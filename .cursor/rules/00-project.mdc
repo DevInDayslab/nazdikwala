@@ -1,0 +1,95 @@
+---
+description: Core engineering rules for the Nazdikwala project
+alwaysApply: true
+---
+
+# Nazdikwala — Core Project Rules
+
+## Change Discipline
+
+For every non-trivial request, first determine:
+
+1. What existing code is relevant?
+2. Which project documentation governs this change?
+3. Which domain owns the behavior?
+4. Which existing abstraction should be reused?
+5. What files actually need to change?
+6. What tests or validation are required?
+
+Do not begin by generating code blindly.
+
+For architectural changes, explain the proposed approach before making broad changes.
+
+Prefer modifying existing abstractions over creating parallel implementations.
+
+## Source of Truth
+
+Before making architectural or domain-level changes, inspect the relevant documentation:
+
+- `docs/PRD.md` — product requirements
+- `docs/ARCHITECTURE.md` — system architecture
+- `docs/DATABASE.md` — persistent data architecture
+- `docs/API.md` — API contracts
+- `docs/DEPLOYMENT.md` — infrastructure and runtime configuration
+
+Do not invent domain behavior when the documentation already defines it.
+
+If documentation conflicts with existing code:
+
+1. Identify the conflict.
+2. Do not silently choose one.
+3. Prefer the documented target architecture unless the task explicitly says otherwise.
+4. Explain the discrepancy before making a broad architectural change.
+
+## General Engineering Principles
+
+- Prefer simple, maintainable solutions over unnecessary abstraction.
+- Do not introduce dependencies unless they provide clear value.
+- Do not duplicate business logic across clients.
+- Business rules belong in the backend/domain layer, not in Flutter UI code.
+- Keep domain boundaries explicit.
+- Preserve backward compatibility unless a breaking change is explicitly requested.
+- Do not refactor unrelated code while implementing a feature.
+- Do not modify unrelated files merely to satisfy formatting preferences.
+
+## Before Coding
+
+Before implementing a non-trivial task:
+
+1. Inspect the existing implementation.
+2. Find the relevant domain/documentation.
+3. Identify existing abstractions that should be reused.
+4. Determine dependencies and affected modules.
+5. Implement the smallest coherent change.
+6. Run the relevant checks.
+
+## Do Not Guess
+
+If a required API contract, business rule, database relationship, or product requirement is missing:
+
+- Do not invent a permanent architecture.
+- State what is missing.
+- Use a temporary interface/mock only when appropriate.
+- Keep the implementation easy to replace.
+
+## Code Quality
+
+Production code must be:
+
+- typed
+- testable
+- readable
+- modular
+- deterministic where possible
+- free of unnecessary duplication
+
+Avoid:
+
+- giant files
+- giant classes
+- deeply nested conditionals
+- magic numbers
+- unexplained constants
+- dead code
+- commented-out code
+- premature abstractions

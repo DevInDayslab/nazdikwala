@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.dart_tool/
+build/
+.gradle/
+.idea/
+.vscode/
+node_modules/
+dist/
+coverage/
+*.log
+*.pem
+*.key
+secrets/

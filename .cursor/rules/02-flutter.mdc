@@ -1,0 +1,135 @@
+---
+description: Flutter application development rules
+globs: "**/*.dart,pubspec.yaml"
+alwaysApply: false
+---
+
+# Flutter Rules
+
+## Technology
+
+Use the project's existing Flutter stack.
+
+Primary packages:
+
+- flutter_riverpod
+- riverpod_annotation
+- go_router
+- dio
+- freezed_annotation
+- json_annotation
+- shared_preferences
+- flutter_secure_storage
+- cached_network_image
+- flutter_svg
+- google_fonts
+- shimmer
+- intl
+- share_plus
+- url_launcher
+
+Do not replace these libraries with alternatives without explicit approval.
+
+Always prefer the latest stable versions compatible with the project's Flutter/Dart SDK.
+
+## Architecture
+
+Use a feature-oriented structure.
+
+Prefer:
+
+```
+lib/
+  core/
+  features/
+    auth/
+    home/
+    vendors/
+    products/
+    cart/
+    orders/
+    profile/
+```
+
+Each feature should separate concerns where complexity justifies it:
+
+- presentation
+- application
+- domain
+- data
+
+Do not create unnecessary layers for trivial functionality.
+
+## UI
+
+Widgets should primarily be responsible for presentation.
+
+Do not place:
+
+- API calls
+- database logic
+- financial calculations
+- authentication business rules
+- complex state transitions
+
+directly inside widgets.
+
+## State Management
+
+Use Riverpod as the application's state-management solution.
+
+Prefer:
+
+- providers
+- Notifiers
+- AsyncNotifier
+- generated Riverpod providers where appropriate
+
+Do not introduce:
+
+- Bloc
+- Cubit
+- Provider
+- GetX
+- MobX
+
+unless explicitly requested.
+
+## Navigation
+
+Use GoRouter.
+
+Do not create an independent navigation system.
+
+## Networking
+
+Use Dio through a centralized API client.
+
+Do not create arbitrary Dio instances throughout the application.
+
+## Serialization
+
+Use:
+
+- Freezed
+- json_serializable
+- generated code
+
+Do not manually duplicate serialization logic when code generation is appropriate.
+
+## Secure Storage
+
+Sensitive credentials/tokens must use `flutter_secure_storage`.
+
+Do not store authentication secrets in SharedPreferences.
+
+SharedPreferences is suitable for non-sensitive preferences only.
+
+## Generated Files
+
+Do not manually edit generated files such as:
+
+- `*.g.dart`
+- `*.freezed.dart`
+
+Regenerate them using the project's code-generation workflow.

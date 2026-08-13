@@ -1,0 +1,39 @@
+---
+description: Testing rules for the Nazdikwala project
+alwaysApply: true
+---
+
+# Testing Rules
+
+Tests should focus on business behavior rather than implementation details.
+
+Prioritize tests for:
+
+- authentication
+- authorization
+- order state transitions
+- payment handling
+- webhook idempotency
+- refunds
+- wallet transactions
+- settlements
+- coupon validation
+- delivery state transitions
+- booking rules
+
+For Flutter, prioritize:
+
+- provider behavior
+- repository behavior
+- model serialization
+- important user flows
+- critical widgets
+
+Do not create tests merely to increase coverage numbers.
+
+When changing existing behavior:
+
+1. Find relevant tests.
+2. Update them if behavior intentionally changed.
+3. Add regression coverage for important bugs.
+4. Run the relevant test suite.

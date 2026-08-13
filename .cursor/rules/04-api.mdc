@@ -1,0 +1,58 @@
+---
+description: API integration rules for all clients
+alwaysApply: true
+---
+
+# API Rules
+
+The Fastify API is the only application interface to backend business logic.
+
+Before implementing an API integration, inspect:
+
+`docs/API.md`
+
+## API Contract
+
+Do not invent endpoints when an API contract exists.
+
+Do not invent:
+
+- endpoint names
+- HTTP methods
+- request fields
+- response fields
+- error formats
+- authentication semantics
+
+If the endpoint does not exist yet, create a repository abstraction that can be implemented once the API contract is finalized.
+
+## API Client
+
+Use the centralized Dio client.
+
+The client must handle common concerns such as:
+
+- base URL
+- authentication headers
+- timeouts
+- serialization
+- common error handling
+- interceptors
+
+## Authentication
+
+Authentication tokens must not be logged.
+
+Never include:
+
+- access tokens
+- refresh tokens
+- passwords
+- API keys
+- payment secrets
+
+in logs.
+
+## Errors
+
+Convert API errors into application-level errors rather than exposing raw Dio exceptions throughout the UI.

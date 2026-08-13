@@ -1,0 +1,36 @@
+---
+description: Git and change-management rules
+alwaysApply: true
+---
+
+# Git Rules
+
+Keep changes focused.
+
+Do not mix unrelated:
+
+- features
+- refactors
+- formatting changes
+- dependency upgrades
+
+in one change unless explicitly requested.
+
+Before finishing a task:
+
+- inspect changed files
+- remove debugging code
+- remove unused imports
+- verify generated files
+- run relevant tests
+- run formatter/linter
+
+Never commit:
+
+- `.env`
+- secrets
+- credentials
+- generated private configuration
+- local database dumps
+
+Do not rewrite Git history unless explicitly requested.

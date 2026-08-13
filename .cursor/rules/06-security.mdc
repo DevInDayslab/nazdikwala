@@ -1,0 +1,65 @@
+---
+description: Security rules for Nazdikwala
+alwaysApply: true
+---
+
+# Security Rules
+
+Never commit secrets.
+
+Never place secrets in:
+
+- source code
+- Git
+- seed data
+- documentation
+- logs
+- client applications
+
+Examples:
+
+- database passwords
+- JWT secrets
+- Razorpay secrets
+- WhatsApp credentials
+- Firebase credentials
+- storage credentials
+
+## Logging
+
+Never log:
+
+- passwords
+- authentication tokens
+- payment secrets
+- sensitive personal information
+
+Development logging must still follow the same principle.
+
+## Authorization
+
+Never trust client-provided authorization claims.
+
+The backend must verify:
+
+- user identity
+- vendor membership
+- permissions
+- ownership
+- resource access
+
+## Financial Operations
+
+Financial operations require server-side authorization and validation.
+
+Never trust monetary values calculated by the client.
+
+The backend must calculate authoritative:
+
+- subtotal
+- tax
+- discounts
+- platform fees
+- delivery fees
+- total
+- settlement amounts

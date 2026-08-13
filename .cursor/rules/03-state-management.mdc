@@ -1,0 +1,70 @@
+---
+description: Riverpod state-management rules
+globs: "**/*.dart"
+alwaysApply: false
+---
+
+# Riverpod Rules
+
+Riverpod is the single state-management solution.
+
+## Provider Responsibilities
+
+Providers should represent application state or application dependencies.
+
+Avoid putting presentation-only state into global providers unless it genuinely needs shared lifecycle/state.
+
+## Async Operations
+
+Prefer Riverpod's modern APIs:
+
+- AsyncNotifier
+- Notifier
+- FutureProvider
+- StreamProvider
+
+Use generated providers where appropriate.
+
+## Repository Pattern
+
+For API-backed features:
+
+```
+UI
+↓
+Riverpod
+↓
+Application / Use Case
+↓
+Repository
+↓
+Dio API Client
+```
+
+Do not make widgets call Dio directly.
+
+## Error Handling
+
+Do not silently swallow errors.
+
+Represent loading, success, and failure states explicitly.
+
+Avoid:
+
+```dart
+try {
+  ...
+} catch (_) {}
+```
+
+unless there is a deliberate reason to ignore the error.
+
+## Provider Lifecycle
+
+Do not use `autoDispose` blindly.
+
+Choose provider lifetimes based on actual state ownership.
+
+## Dependency Injection
+
+Use Riverpod for dependency injection rather than introducing another DI framework.

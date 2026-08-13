@@ -1,0 +1,78 @@
+---
+description: PostgreSQL and Drizzle database rules
+globs: "**/*.ts,**/*.sql"
+alwaysApply: true
+---
+
+# Database Rules
+
+PostgreSQL is the source of truth for persistent business state.
+
+Drizzle ORM is the database access layer.
+
+Before changing database architecture, inspect:
+
+`docs/DATABASE.md`
+
+## Database Access
+
+Only the backend may access PostgreSQL.
+
+Flutter and web clients must never connect directly to PostgreSQL.
+
+## IDs
+
+Use UUID primary keys for internal entities unless the documented schema explicitly requires otherwise.
+
+Public identifiers should be separate from internal database IDs.
+
+## Money
+
+Persist monetary values using PostgreSQL numeric types.
+
+Never use floating-point database columns for financial amounts.
+
+## Timestamps
+
+Use timezone-aware timestamps (`timestamptz`) for event timestamps.
+
+## Financial Data
+
+Financial records are immutable.
+
+Do not silently overwrite historical:
+
+- payments
+- refunds
+- wallet transactions
+- ledger entries
+- settlements
+
+Corrections must be represented through new records.
+
+## Historical Data
+
+Orders must preserve historical snapshots.
+
+Never reconstruct historical orders from the current product catalogue.
+
+## Migrations
+
+All schema changes must use Drizzle migrations.
+
+Never manually modify production schema.
+
+Migration files must be committed to Git.
+
+## Constraints
+
+Prefer database constraints for invariants that PostgreSQL can reliably enforce.
+
+Examples:
+
+- unique identifiers
+- foreign keys
+- valid numeric ranges
+- uniqueness relationships
+
+Business workflow validation remains in the backend.

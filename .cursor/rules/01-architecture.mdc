@@ -1,0 +1,67 @@
+---
+description: Nazdikwala system architecture and domain boundary rules
+alwaysApply: true
+---
+
+# Architecture Rules
+
+Nazdikwala consists of:
+
+- Flutter customer application
+- Flutter vendor application
+- Next.js vendor dashboard
+- Next.js admin panel
+- Fastify + TypeScript backend
+- PostgreSQL
+- Drizzle ORM
+
+All clients communicate with the Fastify API.
+
+Clients must never access PostgreSQL directly.
+
+Clients must never contain authoritative business state.
+
+## Domain Ownership
+
+The backend is responsible for:
+
+- authentication
+- authorization
+- order state transitions
+- payment state
+- financial calculations
+- coupon validation
+- vendor verification
+- delivery assignment
+- settlement
+- advertising accounting
+- booking validation
+- trust and safety rules
+
+Flutter should consume these capabilities through API contracts.
+
+## Shared Business Logic
+
+Do not implement the same business rule independently in:
+
+- Customer Flutter
+- Vendor Flutter
+- Vendor Web
+- Admin Web
+
+If a rule affects business correctness, it belongs on the backend.
+
+Client-side validation may exist for UX, but backend validation remains authoritative.
+
+## Architecture Changes
+
+Do not introduce:
+
+- another database
+- another ORM
+- another state-management framework
+- direct database access from clients
+- a second API layer
+- unnecessary microservices
+
+without explicit architectural justification.
