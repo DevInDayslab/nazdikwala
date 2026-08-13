@@ -1,0 +1,22 @@
+{
+  "name": "nazdikwala",
+  "private": true,
+  "workspaces": [
+    "apps/vendor-web",
+    "apps/admin-panel",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "bun run --parallel dev:backend dev:vendor-web dev:admin",
+    "dev:backend": "bun run --filter backend dev",
+    "dev:vendor-web": "bun run --filter vendor-web dev",
+    "dev:admin": "bun run --filter admin-panel dev",
+    "dev:customer": "cd apps/customer-app && flutter run",
+    "dev:vendor": "cd apps/vendor-app && flutter run",
+    "build": "bun run --filter backend build && bun run --filter vendor-web build && bun run --filter admin-panel build",
+    "test": "bun run --filter backend test && bun run --filter vendor-web test && bun run --filter admin-panel test",
+    "lint": "bun run --filter backend lint && bun run --filter vendor-web lint && bun run --filter admin-panel lint",
+    "test:flutter": "cd apps/customer-app && flutter test && cd ../vendor-app && flutter test",
+    "analyze:flutter": "cd apps/customer-app && flutter analyze && cd ../vendor-app && flutter analyze"
+  }
+}
