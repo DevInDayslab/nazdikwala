@@ -50,6 +50,11 @@ dependencies:
   freezed_annotation: ^3.1.0
   json_annotation: ^4.12.0
 
+  # Storage & permissions
+  shared_preferences: ^2.5.3
+  permission_handler: ^12.0.1
+  google_fonts: ^6.2.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -1,0 +1,431 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../../../core/constants/app_constants.dart';
+import '../../../core/routing/routes.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/app_logo.dart';
+import '../application/onboarding_provider.dart';
+
+class WelcomeScreen extends ConsumerStatefulWidget {
+  const WelcomeScreen({super.key});
+
+  @override
+  ConsumerState<WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
+  final _phoneController = TextEditingController(text: '98765 43210');
+  final _phoneFocusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _phoneController.dispose();
+    _phoneFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _sendOtp() {
+    final phone = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
+    if (phone.length != 10) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a valid 10-digit number')),
+      );
+      return;
+    }
+
+    ref.read(onboardingProvider.notifier).setPhoneNumber(phone);
+    context.push(AppRoutes.otp);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              AppColors.welcomeBgTop,
+              AppColors.welcomeBgBottom,
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: r.screenPadding,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      VGapPx(20),
+                      const AppLogo(sizeFraction: 0.154),
+                      VGapPx(28),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Welcome to Nazdikwala',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(26),
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                            height: 1.2,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                      ),
+                      VGapPx(10),
+                      Text(
+                        'Find shops, services and deals nearby. Enter your number to get started.',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(15),
+                          fontWeight: FontWeight.w400,
+                          color: AppColors.textSecondary,
+                          height: 1.55,
+                        ),
+                      ),
+                      VGapPx(32),
+                      Text(
+                        'Mobile Number',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(13),
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF4B5563),
+                        ),
+                      ),
+                      VGapPx(10),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          _CountryCodeBox(),
+                          HGapPx(10),
+                          Expanded(
+                            child: _PhoneInputField(
+                              controller: _phoneController,
+                              focusNode: _phoneFocusNode,
+                            ),
+                          ),
+                        ],
+                      ),
+                      VGapPx(24),
+                      _SendOtpButton(onPressed: _sendOtp),
+                      VGapPx(16),
+                      Center(
+                        child: Text.rich(
+                          TextSpan(
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(13),
+                              color: AppColors.textSecondary,
+                              height: 1.4,
+                            ),
+                            children: [
+                              const TextSpan(
+                                text: 'By continuing, you agree to our ',
+                              ),
+                              TextSpan(
+                                text: 'Terms',
+                                style: GoogleFonts.inter(
+                                  fontSize: r.sp(13),
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.welcomeLink,
+                                ),
+                              ),
+                              const TextSpan(text: ' & '),
+                              TextSpan(
+                                text: 'Privacy Policy',
+                                style: GoogleFonts.inter(
+                                  fontSize: r.sp(13),
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.welcomeLink,
+                                ),
+                              ),
+                            ],
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      VGapPx(24),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: r.screenPadding.copyWith(top: 0),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Divider(
+                            color: AppColors.border.withValues(alpha: 0.8),
+                            thickness: 1,
+                          ),
+                        ),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: r.rw(14)),
+                          child: Text(
+                            'or continue with',
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(13),
+                              color: AppColors.textMuted,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Divider(
+                            color: AppColors.border.withValues(alpha: 0.8),
+                            thickness: 1,
+                          ),
+                        ),
+                      ],
+                    ),
+                    VGapPx(20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _SocialButton(
+                            label: 'Google',
+                            onPressed: () {},
+                          ),
+                        ),
+                        HGapPx(12),
+                        Expanded(
+                          child: _SocialButton(
+                            label: 'Truecaller',
+                            onPressed: () {},
+                          ),
+                        ),
+                      ],
+                    ),
+                    VGapPx(20),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CountryCodeBox extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Container(
+      height: r.rh(54),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(12)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusSm),
+        border: Border.all(color: AppColors.inputBorder),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('🇮🇳', style: TextStyle(fontSize: r.sp(20))),
+          HGapPx(6),
+          Text(
+            AppConstants.countryCode,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(15),
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PhoneInputField extends StatelessWidget {
+  const _PhoneInputField({
+    required this.controller,
+    required this.focusNode,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final borderRadius = BorderRadius.circular(r.radiusSm);
+
+    return SizedBox(
+      height: r.rh(54),
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        keyboardType: TextInputType.phone,
+        style: GoogleFonts.inter(
+          fontSize: r.sp(15),
+          fontWeight: FontWeight.w500,
+          color: AppColors.textPrimary,
+        ),
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(10),
+          _PhoneNumberFormatter(),
+        ],
+        decoration: InputDecoration(
+          hintText: '98765 43210',
+          hintStyle: GoogleFonts.inter(
+            fontSize: r.sp(15),
+            color: AppColors.textMuted,
+            fontWeight: FontWeight.w400,
+          ),
+          filled: true,
+          fillColor: AppColors.surface,
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: r.rw(16),
+            vertical: r.rh(16),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: borderRadius,
+            borderSide: const BorderSide(
+              color: AppColors.welcomeButton,
+              width: 1.5,
+            ),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: borderRadius,
+            borderSide: const BorderSide(
+              color: AppColors.welcomeButton,
+              width: 2,
+            ),
+          ),
+          border: OutlineInputBorder(
+            borderRadius: borderRadius,
+            borderSide: const BorderSide(
+              color: AppColors.welcomeButton,
+              width: 1.5,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SendOtpButton extends StatelessWidget {
+  const _SendOtpButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Container(
+      width: double.infinity,
+      height: r.rh(54),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(r.radiusMd),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.welcomeButton.withValues(alpha: 0.28),
+            blurRadius: r.rw(16),
+            offset: Offset(0, r.rh(6)),
+          ),
+        ],
+      ),
+      child: ElevatedButton(
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.welcomeButton,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(r.radiusMd),
+          ),
+          textStyle: GoogleFonts.inter(
+            fontSize: r.sp(16),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        child: const Text('Send OTP'),
+      ),
+    );
+  }
+}
+
+class _SocialButton extends StatelessWidget {
+  const _SocialButton({
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return SizedBox(
+      height: r.rh(50),
+      child: OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: AppColors.surface,
+          side: const BorderSide(color: AppColors.inputBorder),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(r.radiusSm),
+          ),
+          padding: EdgeInsets.zero,
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: r.sp(15),
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PhoneNumberFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final limited = digits.length > 10 ? digits.substring(0, 10) : digits;
+
+    final buffer = StringBuffer();
+    for (var i = 0; i < limited.length; i++) {
+      if (i == 5) buffer.write(' ');
+      buffer.write(limited[i]);
+    }
+
+    final formatted = buffer.toString();
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}

@@ -1,10 +1,20 @@
-import 'package:customer_app/main.dart';
+import 'package:customer_app/features/onboarding/presentation/splash_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('renders customer app placeholder', (WidgetTester tester) async {
-    await tester.pumpWidget(const CustomerApp());
+  testWidgets('renders splash screen', (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
 
-    expect(find.text('Nazdikwala — Customer App'), findsOneWidget);
+    await tester.pumpWidget(
+      const MaterialApp(home: SplashScreen()),
+    );
+
+    expect(
+      find.text('Sab milega. Nazdik bhi, duniya bhar se bhi.'),
+      findsOneWidget,
+    );
+
+    addTearDown(() => tester.binding.setSurfaceSize(null));
   });
 }

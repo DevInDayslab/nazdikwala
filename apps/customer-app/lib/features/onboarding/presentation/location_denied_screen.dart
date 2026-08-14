@@ -1,0 +1,173 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import '../../../core/routing/routes.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/onboarding_widgets.dart';
+import '../../../core/widgets/primary_button.dart';
+
+class LocationDeniedScreen extends StatelessWidget {
+  const LocationDeniedScreen({super.key});
+
+  Future<void> _tryAgain(BuildContext context) async {
+    final status = await Permission.locationWhenInUse.request();
+
+    if (!context.mounted) return;
+
+    if (status.isGranted) {
+      context.go(AppRoutes.address);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final iconSize = r.sq(0.185);
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            OnboardingHeader(
+              currentStep: 2,
+              totalSteps: 3,
+              onBack: () => context.pop(),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: r.screenPadding,
+                child: Column(
+                  children: [
+                    VGapPx(32),
+                    Container(
+                      width: iconSize,
+                      height: iconSize,
+                      decoration: BoxDecoration(
+                        color: AppColors.errorBg,
+                        borderRadius: BorderRadius.circular(r.rw(18)),
+                      ),
+                      child: Icon(
+                        Icons.location_off_rounded,
+                        color: AppColors.error,
+                        size: iconSize * 0.5,
+                      ),
+                    ),
+                    VGapPx(24),
+                    Text(
+                      'Location access denied',
+                      textAlign: TextAlign.center,
+                      style: r.titleLarge,
+                    ),
+                    VGapPx(8),
+                    Text(
+                      "Without location, we can't show shops and prices near you accurately. You can enable it from Settings, or try again below.",
+                      textAlign: TextAlign.center,
+                      style: r.bodyLarge,
+                    ),
+                    VGapPx(28),
+                    Container(
+                      width: double.infinity,
+                      padding: EdgeInsets.all(r.rw(20)),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(r.radiusLg),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'To enable manually:',
+                            style: r.bodyMedium.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          VGapPx(16),
+                          const _StepRow(
+                            number: '1',
+                            text: 'Open phone Settings > Apps > Nazdikwala',
+                          ),
+                          VGapPx(12),
+                          const _StepRow(
+                            number: '2',
+                            text: 'Turn on Location permission',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: r.screenPadding.copyWith(bottom: r.rh(12)),
+              child: PrimaryButton(
+                label: 'Try Again',
+                onPressed: () => _tryAgain(context),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.only(bottom: r.rh(24)),
+              child: Center(
+                child: TextButton(
+                  onPressed: () => context.go(AppRoutes.address),
+                  child: Text(
+                    'Enter address manually',
+                    style: r.bodyMedium.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StepRow extends StatelessWidget {
+  const _StepRow({
+    required this.number,
+    required this.text,
+  });
+
+  final String number;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final badgeSize = r.rw(28);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: badgeSize,
+          height: badgeSize,
+          decoration: BoxDecoration(
+            color: const Color(0xFFEEF0FF),
+            borderRadius: BorderRadius.circular(r.rw(8)),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            number,
+            style: r.labelMedium.copyWith(color: AppColors.primary),
+          ),
+        ),
+        HGapPx(12),
+        Expanded(
+          child: Text(text, style: r.bodyMedium),
+        ),
+      ],
+    );
+  }
+}
