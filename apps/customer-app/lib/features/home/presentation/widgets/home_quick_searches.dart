@@ -9,30 +9,57 @@ class HomeQuickSearchChip extends StatelessWidget {
   const HomeQuickSearchChip({
     super.key,
     required this.label,
+    this.onTap,
   });
 
   final String label;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(14),
-        vertical: r.rh(9),
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(r.radiusXl),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Text(
-        label,
-        style: GoogleFonts.inter(
-          fontSize: r.sp(12),
-          fontWeight: FontWeight.w500,
-          color: AppColors.textSecondary,
+        child: Ink(
+          padding: EdgeInsets.symmetric(
+            horizontal: r.rw(14),
+            vertical: r.rh(10),
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(r.radiusXl),
+            border: Border.all(color: AppColors.border),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: r.rw(6),
+                offset: Offset(0, r.rh(2)),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                LucideIcons.search,
+                size: r.sp(12),
+                color: AppColors.homeNavActive,
+              ),
+              HGapPx(6),
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(12),
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -40,7 +67,12 @@ class HomeQuickSearchChip extends StatelessWidget {
 }
 
 class HomeQuickSearches extends StatelessWidget {
-  const HomeQuickSearches({super.key});
+  const HomeQuickSearches({
+    super.key,
+    this.onSearchTap,
+  });
+
+  final ValueChanged<String>? onSearchTap;
 
   static const _searches = [
     'AC repair near me',
@@ -59,18 +91,25 @@ class HomeQuickSearches extends StatelessWidget {
           padding: r.screenPadding.copyWith(top: 0, bottom: 0),
           child: Row(
             children: [
-              Icon(
-                LucideIcons.zap,
-                size: r.sp(14),
-                color: AppColors.brandOrange,
+              Container(
+                padding: EdgeInsets.all(r.rw(6)),
+                decoration: BoxDecoration(
+                  color: AppColors.brandOrange.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(r.radiusSm),
+                ),
+                child: Icon(
+                  LucideIcons.zap,
+                  size: r.sp(14),
+                  color: AppColors.brandOrange,
+                ),
               ),
-              HGapPx(6),
+              HGapPx(8),
               Text(
-                'Quick searches',
+                'Popular right now',
                 style: GoogleFonts.inter(
-                  fontSize: r.sp(14),
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textSecondary,
+                  fontSize: r.sp(15),
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
                 ),
               ),
             ],
@@ -78,14 +117,18 @@ class HomeQuickSearches extends StatelessWidget {
         ),
         VGapPx(10),
         SizedBox(
-          height: r.rh(38),
+          height: r.rh(42),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: r.screenPadding.copyWith(top: 0, bottom: 0),
             itemCount: _searches.length,
             separatorBuilder: (_, _) => HGapPx(8),
             itemBuilder: (context, index) {
-              return HomeQuickSearchChip(label: _searches[index]);
+              final label = _searches[index];
+              return HomeQuickSearchChip(
+                label: label,
+                onTap: () => onSearchTap?.call(label),
+              );
             },
           ),
         ),

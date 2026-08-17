@@ -1,0 +1,59 @@
+import '../data/messages_models.dart';
+
+abstract final class MessagesFormatters {
+  static String bubbleTimeLabel(DateTime timestamp) {
+    final hour = timestamp.hour;
+    final minute = timestamp.minute.toString().padLeft(2, '0');
+    final period = hour >= 12 ? 'PM' : 'AM';
+    final hour12 = hour % 12 == 0 ? 12 : hour % 12;
+    return '$hour12:$minute $period';
+  }
+
+  static bool isSameDay(DateTime a, DateTime b) {
+    return a.year == b.year && a.month == b.month && a.day == b.day;
+  }
+
+  static String dayDividerLabel(DateTime timestamp) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final messageDay = DateTime(
+      timestamp.year,
+      timestamp.month,
+      timestamp.day,
+    );
+
+    if (messageDay == today) {
+      return 'Today';
+    }
+
+    final yesterday = today.subtract(const Duration(days: 1));
+    if (messageDay == yesterday) {
+      return 'Yesterday';
+    }
+
+    const months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    return '${timestamp.day} ${months[timestamp.month - 1]}';
+  }
+
+  static bool shouldShowDayDivider(List<ChatMessage> messages, int index) {
+    if (index == 0) {
+      return true;
+    }
+    final current = messages[index];
+    final previous = messages[index - 1];
+    return !isSameDay(current.timestamp, previous.timestamp);
+  }
+}

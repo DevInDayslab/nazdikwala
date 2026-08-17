@@ -1,170 +1,121 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../messages/presentation/messages_navigation.dart';
 import '../../onboarding/application/onboarding_provider.dart';
+import 'widgets/profile_widgets.dart';
+
+abstract final class ProfileConstants {
+  static const defaultAvatarUrl =
+      'https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=200&q=80';
+}
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final r = context.r;
-    final state = ref.watch(onboardingProvider);
-    final name = state.fullName.isNotEmpty ? state.fullName : 'Guest';
-    final phone = state.phoneNumber.isNotEmpty
-        ? '+91 ${state.phoneNumber}'
-        : 'No phone added';
+  static String _formatPhone(String phone) {
+    final digits = phone.replaceAll(RegExp(r'\D'), '');
+    if (digits.length == 10) {
+      return '+91 ${digits.substring(0, 5)} ${digits.substring(5)}';
+    }
+    if (digits.length == 12 && digits.startsWith('91')) {
+      final local = digits.substring(2);
+      return '+91 ${local.substring(0, 5)} ${local.substring(5)}';
+    }
+    return phone.isNotEmpty ? phone : '+91 98765 43210';
+  }
 
-    return SafeArea(
-      bottom: false,
-      child: SingleChildScrollView(
-        padding: r.screenPadding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            VGapPx(16),
-            Text(
-              'Profile',
-              style: GoogleFonts.inter(
-                fontSize: r.sp(24),
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            VGapPx(20),
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.all(r.rw(16)),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(r.radiusLg),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: r.rw(56),
-                    height: r.rw(56),
-                    decoration: BoxDecoration(
-                      color: AppColors.homeNavActive.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      LucideIcons.user,
-                      size: r.sp(26),
-                      color: AppColors.homeNavActive,
-                    ),
-                  ),
-                  HGapPx(14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name,
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(16),
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        VGapPx(4),
-                        Text(
-                          phone,
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(13),
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            VGapPx(16),
-            _ProfileTile(
-              icon: LucideIcons.mapPin,
-              label: 'Saved addresses',
-              value: state.city.isNotEmpty ? '${state.city}, MP' : 'Bhopal, MP',
-            ),
-            _ProfileTile(
-              icon: LucideIcons.bell,
-              label: 'Notifications',
-              value: 'Manage alerts',
-            ),
-            _ProfileTile(
-              icon: LucideIcons.circleHelp,
-              label: 'Help & support',
-              value: 'FAQs and contact',
-            ),
-          ],
-        ),
-      ),
+  void _showComingSoon(BuildContext context, String feature) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$feature coming soon')),
     );
   }
-}
-
-class _ProfileTile extends StatelessWidget {
-  const _ProfileTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
 
   @override
-  Widget build(BuildContext context) {
-    final r = context.r;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(onboardingProvider);
+    final name =
+        state.fullName.isNotEmpty ? state.fullName : 'Rahul Sharma';
+    final phone = _formatPhone(state.phoneNumber);
 
-    return Container(
-      margin: EdgeInsets.only(bottom: r.rh(10)),
-      padding: EdgeInsets.all(r.rw(14)),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: r.iconSm, color: AppColors.homeNavActive),
-          HGapPx(12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(14),
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
+    return Scaffold(
+      backgroundColor: AppColors.homeBg,
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          physics: const BouncingScrollPhysics(),
+          padding: EdgeInsets.only(bottom: context.r.rh(24)),
+          children: [
+            const ProfileHeader(),
+            VGapPx(16),
+            ProfileUserCard(
+              name: name,
+              phone: phone,
+              avatarUrl: ProfileConstants.defaultAvatarUrl,
+              onEdit: () => _showComingSoon(context, 'Edit profile'),
+            ),
+            VGapPx(14),
+            ProfilePremiumBanner(
+              onUpgrade: () => _showComingSoon(context, 'Premium upgrade'),
+            ),
+            VGapPx(14),
+            ProfileMenuGroup(
+              items: [
+                ProfileMenuItem(
+                  label: 'Messages',
+                  icon: LucideIcons.messageCircle,
+                  onTap: () => openMessages(context),
                 ),
-                VGapPx(2),
-                Text(
-                  value,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(12),
-                    color: AppColors.textMuted,
-                  ),
+                ProfileMenuItem(
+                  label: 'Saved Addresses',
+                  icon: LucideIcons.mapPin,
+                  onTap: () => _showComingSoon(context, 'Saved addresses'),
                 ),
               ],
             ),
-          ),
-          Icon(
-            LucideIcons.chevronRight,
-            size: r.sp(16),
-            color: AppColors.textMuted,
-          ),
-        ],
+            VGapPx(12),
+            ProfileMenuGroup(
+              items: [
+                ProfileMenuItem(
+                  label: 'Wishlist',
+                  icon: LucideIcons.heart,
+                  onTap: () => _showComingSoon(context, 'Wishlist'),
+                ),
+                ProfileMenuItem(
+                  label: 'Ad Wallet',
+                  icon: LucideIcons.wallet,
+                  onTap: () => _showComingSoon(context, 'Ad wallet'),
+                ),
+              ],
+            ),
+            VGapPx(12),
+            ProfileMenuGroup(
+              items: [
+                ProfileMenuItem(
+                  label: 'Help Center',
+                  icon: LucideIcons.circleHelp,
+                  onTap: () => _showComingSoon(context, 'Help center'),
+                ),
+                ProfileMenuItem(
+                  label: 'Terms & Conditions',
+                  icon: LucideIcons.shieldCheck,
+                  onTap: () => _showComingSoon(context, 'Terms & conditions'),
+                ),
+              ],
+            ),
+            VGapPx(12),
+            ProfileLogoutTile(
+              onTap: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Logged out')),
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

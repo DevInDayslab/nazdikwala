@@ -8,8 +8,20 @@ abstract final class AppRoutes {
   static const address = '/onboarding/address';
   static const notifications = '/onboarding/notifications';
   static const home = '/home';
+  static const shopsNearYou = '/home/shops';
+  static String shopDetailPath(String shopId) => '/home/shops/$shopId';
+  static String productDetailPath(String productId) => '/home/products/$productId';
+  static const jobsNearYou = '/home/jobs';
+  static const urbanServices = '/home/services';
+  static const punjabiDhaba = '/home/food/punjabi-dhaba';
   static const search = '/search';
   static const orders = '/orders';
+  static String rateOrderPath(String orderId) => '/orders/rate/$orderId';
   static const cart = '/cart';
+  static String checkoutPath(String sellerId) => '/cart/checkout/$sellerId';
+  static String checkoutConfirmationPath(String sellerId) =>
+      '/cart/checkout/$sellerId/confirmed';
   static const profile = '/profile';
+  static const messages = '/messages';
+  static String chatPath(String conversationId) => '/messages/$conversationId';
 }

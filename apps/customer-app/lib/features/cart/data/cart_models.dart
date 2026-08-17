@@ -1,0 +1,113 @@
+import 'package:flutter/material.dart';
+
+class CartLineItem {
+  const CartLineItem({
+    required this.productId,
+    required this.productName,
+    required this.sellerId,
+    required this.sellerName,
+    required this.unitPrice,
+    required this.mrp,
+    required this.quantity,
+    required this.imageColor,
+    required this.placeholderIcon,
+    this.imageUrl,
+  });
+
+  final String productId;
+  final String productName;
+  final String sellerId;
+  final String sellerName;
+  final int unitPrice;
+  final int mrp;
+  final int quantity;
+  final Color imageColor;
+  final IconData placeholderIcon;
+  final String? imageUrl;
+
+  int get lineTotal => unitPrice * quantity;
+  int get lineSavings => (mrp - unitPrice) * quantity;
+
+  CartLineItem copyWith({
+    int? quantity,
+  }) {
+    return CartLineItem(
+      productId: productId,
+      productName: productName,
+      sellerId: sellerId,
+      sellerName: sellerName,
+      unitPrice: unitPrice,
+      mrp: mrp,
+      quantity: quantity ?? this.quantity,
+      imageColor: imageColor,
+      placeholderIcon: placeholderIcon,
+      imageUrl: imageUrl,
+    );
+  }
+
+  String get lineKey => '$sellerId::$productId';
+}
+
+class CartSellerGroup {
+  const CartSellerGroup({
+    required this.sellerId,
+    required this.sellerName,
+    required this.items,
+  });
+
+  final String sellerId;
+  final String sellerName;
+  final List<CartLineItem> items;
+
+  int get itemTotal => items.fold(0, (sum, item) => sum + item.lineTotal);
+  int get itemCount => items.fold(0, (sum, item) => sum + item.quantity);
+}
+
+class CartState {
+  const CartState({
+    this.items = const [],
+    this.couponApplied = false,
+  });
+
+  final List<CartLineItem> items;
+  final bool couponApplied;
+
+  bool get isEmpty => items.isEmpty;
+
+  int get totalItemCount =>
+      items.fold(0, (sum, item) => sum + item.quantity);
+
+  int get subtotal => items.fold(0, (sum, item) => sum + item.lineTotal);
+
+  int get totalSavings =>
+      items.fold(0, (sum, item) => sum + item.lineSavings);
+
+  int get grandTotal => subtotal;
+
+  List<CartSellerGroup> get sellerGroups {
+    final groups = <String, List<CartLineItem>>{};
+    for (final item in items) {
+      groups.putIfAbsent(item.sellerId, () => []).add(item);
+    }
+
+    return groups.entries
+        .map(
+          (entry) => CartSellerGroup(
+            sellerId: entry.key,
+            sellerName: entry.value.first.sellerName,
+            items: entry.value,
+          ),
+        )
+        .toList();
+  }
+
+  CartState copyWith({
+    List<CartLineItem>? items,
+    bool? couponApplied,
+  }) {
+    return CartState(
+      items: items ?? this.items,
+      couponApplied: couponApplied ?? this.couponApplied,
+    );
+  }
+}

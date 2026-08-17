@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../cart/application/cart_provider.dart';
 import '../../home/presentation/widgets/home_bottom_nav.dart';
+import '../../orders/application/orders_provider.dart';
+import '../../orders/presentation/rate_order_navigation.dart';
 
-class CustomerShell extends StatelessWidget {
+class CustomerShell extends ConsumerStatefulWidget {
   const CustomerShell({
     super.key,
     required this.navigationShell,
@@ -13,18 +17,42 @@ class CustomerShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
 
   @override
+  ConsumerState<CustomerShell> createState() => _CustomerShellState();
+}
+
+class _CustomerShellState extends ConsumerState<CustomerShell> {
+  String? _shownReviewOrderId;
+
+  @override
   Widget build(BuildContext context) {
-    final selected = HomeNavItem.values[navigationShell.currentIndex];
+    final selected = HomeNavItem.values[widget.navigationShell.currentIndex];
+    final cartCount = ref.watch(
+      cartProvider.select((state) => state.totalItemCount),
+    );
+
+    ref.listen<String?>(
+      ordersProvider.select((state) => state.pendingReviewOrderId),
+      (previous, next) {
+        if (next == null || next == _shownReviewOrderId) {
+          return;
+        }
+        _shownReviewOrderId = next;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          openRateOrder(next);
+        });
+      },
+    );
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
-      body: navigationShell,
+      body: widget.navigationShell,
       bottomNavigationBar: HomeBottomNav(
         selected: selected,
+        cartBadgeCount: cartCount,
         onItemSelected: (item) {
-          navigationShell.goBranch(
+          widget.navigationShell.goBranch(
             item.index,
-            initialLocation: item.index == navigationShell.currentIndex,
+            initialLocation: item.index == widget.navigationShell.currentIndex,
           );
         },
       ),

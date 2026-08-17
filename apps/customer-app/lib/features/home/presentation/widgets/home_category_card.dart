@@ -12,6 +12,7 @@ class HomeCategoryCard extends StatelessWidget {
     required this.subtitle,
     required this.iconColor,
     required this.iconBgColor,
+    this.onTap,
   });
 
   final IconData icon;
@@ -19,26 +20,32 @@ class HomeCategoryCard extends StatelessWidget {
   final String subtitle;
   final Color iconColor;
   final Color iconBgColor;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return Container(
-      padding: EdgeInsets.all(r.rw(12)),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: r.rw(6),
-            offset: Offset(0, r.rh(2)),
+        child: Ink(
+          padding: EdgeInsets.all(r.rw(12)),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(r.radiusLg),
+            border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: r.rw(6),
+                offset: Offset(0, r.rh(2)),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Column(
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
@@ -75,6 +82,8 @@ class HomeCategoryCard extends StatelessWidget {
             ),
           ),
         ],
+          ),
+        ),
       ),
     );
   }

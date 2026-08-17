@@ -14,12 +14,22 @@ class HomeFeedSection extends StatelessWidget {
     this.sponsoredBanner = HomeMockData.sponsoredBanner,
     this.sellers = HomeMockData.topSellers,
     this.products = HomeMockData.topProducts,
+    this.brands = HomeMockData.topBrands,
+    this.onSellersSeeAll,
+    this.onProductsSeeAll,
+    this.onBrandsSeeAll,
+    this.onBrandTap,
   });
 
   final String city;
   final HomeSponsoredBannerData sponsoredBanner;
   final List<HomeSellerItem> sellers;
   final List<HomeProductItem> products;
+  final List<HomeBrandItem> brands;
+  final VoidCallback? onSellersSeeAll;
+  final VoidCallback? onProductsSeeAll;
+  final VoidCallback? onBrandsSeeAll;
+  final ValueChanged<HomeBrandItem>? onBrandTap;
 
   @override
   Widget build(BuildContext context) {
@@ -28,9 +38,21 @@ class HomeFeedSection extends StatelessWidget {
       children: [
         HomeSponsoredBanner(data: sponsoredBanner),
         const VGapPx(20),
-        HomeSellersSection(sellers: sellers),
+        HomeSellersSection(
+          sellers: sellers,
+          onSeeAll: onSellersSeeAll,
+        ),
         const VGapPx(20),
-        HomeProductsSection(products: products),
+        HomeProductsSection(
+          products: products,
+          onSeeAll: onProductsSeeAll,
+        ),
+        const VGapPx(20),
+        HomeBrandsSection(
+          brands: brands,
+          onSeeAll: onBrandsSeeAll,
+          onBrandTap: onBrandTap,
+        ),
         const VGapPx(20),
         HomeTrustBanner(headline: HomeMockData.trustHeadline(city)),
         const VGapPx(16),
