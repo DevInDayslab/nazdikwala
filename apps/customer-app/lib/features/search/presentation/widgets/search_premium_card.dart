@@ -6,11 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 
 class SearchPremiumCard extends StatelessWidget {
-  const SearchPremiumCard({
-    super.key,
-    this.onUnlockPremium,
-    this.onWatchAd,
-  });
+  const SearchPremiumCard({super.key, this.onUnlockPremium, this.onWatchAd});
 
   final VoidCallback? onUnlockPremium;
   final VoidCallback? onWatchAd;

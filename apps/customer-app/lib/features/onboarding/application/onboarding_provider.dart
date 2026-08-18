@@ -1,63 +1,26 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class OnboardingState {
-  const OnboardingState({
-    this.phoneNumber = '',
-    this.fullName = '',
-    this.houseNumber = '',
-    this.street = 'MP Nagar Zone 2',
-    this.city = 'Bhopal',
-    this.pincode = '462011',
-    this.addressLabel = 'Home',
-    this.isAuthenticated = false,
-    this.isOnboardingComplete = false,
-  });
+import '../data/onboarding_local_store.dart';
+import '../domain/onboarding_state.dart';
 
-  final String phoneNumber;
-  final String fullName;
-  final String houseNumber;
-  final String street;
-  final String city;
-  final String pincode;
-  final String addressLabel;
-  final bool isAuthenticated;
-  final bool isOnboardingComplete;
-
-  OnboardingState copyWith({
-    String? phoneNumber,
-    String? fullName,
-    String? houseNumber,
-    String? street,
-    String? city,
-    String? pincode,
-    String? addressLabel,
-    bool? isAuthenticated,
-    bool? isOnboardingComplete,
-  }) {
-    return OnboardingState(
-      phoneNumber: phoneNumber ?? this.phoneNumber,
-      fullName: fullName ?? this.fullName,
-      houseNumber: houseNumber ?? this.houseNumber,
-      street: street ?? this.street,
-      city: city ?? this.city,
-      pincode: pincode ?? this.pincode,
-      addressLabel: addressLabel ?? this.addressLabel,
-      isAuthenticated: isAuthenticated ?? this.isAuthenticated,
-      isOnboardingComplete: isOnboardingComplete ?? this.isOnboardingComplete,
-    );
-  }
-}
+export '../domain/onboarding_state.dart';
 
 class OnboardingNotifier extends Notifier<OnboardingState> {
+  OnboardingLocalStore get _store => ref.read(onboardingLocalStoreProvider);
+
   @override
-  OnboardingState build() => const OnboardingState();
+  OnboardingState build() {
+    return _store.load();
+  }
 
   void setPhoneNumber(String phone) {
     state = state.copyWith(phoneNumber: phone);
+    _persist();
   }
 
   void setFullName(String name) {
     state = state.copyWith(fullName: name);
+    _persist();
   }
 
   void setAddress({
@@ -74,14 +37,21 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
       pincode: pincode,
       addressLabel: addressLabel,
     );
+    _persist();
   }
 
   void markAuthenticated() {
     state = state.copyWith(isAuthenticated: true);
+    _persist();
   }
 
-  void completeOnboarding() {
+  Future<void> completeOnboarding() {
     state = state.copyWith(isOnboardingComplete: true);
+    return _persist();
+  }
+
+  Future<void> _persist() {
+    return _store.save(state);
   }
 }
 

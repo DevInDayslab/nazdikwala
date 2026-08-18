@@ -1,5 +1,13 @@
 import 'package:flutter/material.dart';
 
+enum ShopsFilterType { nearby, topRated, favorites, deals }
+
+enum ShopsQuickFilterType { quickFilters, openNow, underOneKm }
+
+enum ShopFulfillmentMode { visit, delivery }
+
+enum ShopReportReason { fraud, fakeListing }
+
 class ShopItem {
   const ShopItem({
     required this.id,
@@ -15,8 +23,14 @@ class ShopItem {
     this.distance,
     this.isOpen,
     this.openTill,
+    this.opensAt,
     this.isVerified = false,
     this.isSponsored = false,
+    this.locality,
+    this.nazdikwalaId,
+    this.supportsDelivery = true,
+    this.supportsBooking = false,
+    this.completedOrdersCount,
   });
 
   final String id;
@@ -32,8 +46,27 @@ class ShopItem {
   final String? distance;
   final bool? isOpen;
   final String? openTill;
+  final String? opensAt;
   final bool isVerified;
   final bool isSponsored;
+  final String? locality;
+  final String? nazdikwalaId;
+  final bool supportsDelivery;
+  final bool supportsBooking;
+  final int? completedOrdersCount;
+
+  bool get isRestaurant => category == 'Restaurant';
+
+  String get hoursRange {
+    final start = opensAt ?? '10:00 AM';
+    final end = openTill ?? '10:00 PM';
+    return '$start – $end';
+  }
+
+  String get hoursLabel {
+    final status = isOpen == true ? 'Open now' : 'Closed';
+    return '$status • $hoursRange';
+  }
 }
 
 class ShopHighlight {
@@ -68,35 +101,45 @@ class ShopProductPreview {
   final String? imageUrl;
 }
 
+class ShopOffer {
+  const ShopOffer({required this.title, required this.subtitle});
+
+  final String title;
+  final String subtitle;
+}
+
+class ShopReviewPreview {
+  const ShopReviewPreview({
+    required this.initials,
+    required this.rating,
+    required this.backgroundColor,
+  });
+
+  final String initials;
+  final double rating;
+  final Color backgroundColor;
+}
+
 class ShopDetail {
   const ShopDetail({
     required this.shop,
     required this.highlights,
     required this.products,
+    required this.offers,
+    required this.reviews,
     this.about,
+    this.reviewHighlight,
+    this.catalogueCount,
   });
 
   final ShopItem shop;
   final List<ShopHighlight> highlights;
   final List<ShopProductPreview> products;
+  final List<ShopOffer> offers;
+  final List<ShopReviewPreview> reviews;
   final String? about;
-}
+  final String? reviewHighlight;
+  final int? catalogueCount;
 
-enum ShopsFilterType {
-  nearby,
-  topRated,
-  favorites,
-  deals,
-}
-
-enum ShopsQuickFilterType {
-  quickFilters,
-  openNow,
-  underOneKm,
-}
-
-enum ShopDetailTab {
-  about,
-  products,
-  reviews,
+  int get itemCount => catalogueCount ?? products.length;
 }

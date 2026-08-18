@@ -44,6 +44,10 @@ abstract final class AppColors {
   static const categoryStayBg = Color(0xFFEFF6FF);
   static const promoGreen = Color(0xFF16A34A);
   static const promoGreenBg = Color(0xFFDCFCE7);
+  static const promoNearYou = Color(0xFF10853F);
+  static const promoNearYouBg = Color(0xFFF7F8F7);
+  static const promoPro = Color(0xFF5C00D2);
+  static const promoProBg = Color(0xFFF6F4FF);
 
   // Search screen
   static const searchChipBg = Color(0xFFEEF2FF);

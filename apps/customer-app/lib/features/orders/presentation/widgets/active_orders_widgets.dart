@@ -4,31 +4,47 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
-import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../messages/presentation/messages_navigation.dart';
 import '../../data/orders_models.dart';
+import 'orders_shared_widgets.dart';
 
-class ActiveOrdersList extends StatelessWidget {
-  const ActiveOrdersList({
+class ActiveOrdersSliver extends StatelessWidget {
+  const ActiveOrdersSliver({
     super.key,
     required this.orders,
+    this.onHelp,
+    this.onRate,
+    this.onReorder,
+    this.onOpen,
   });
 
   final List<ActiveOrder> orders;
+  final ValueChanged<ActiveOrder>? onHelp;
+  final ValueChanged<ActiveOrder>? onRate;
+  final ValueChanged<ActiveOrder>? onReorder;
+  final ValueChanged<ActiveOrder>? onOpen;
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.only(bottom: context.r.rh(24)),
+    return SliverList.separated(
       itemCount: orders.length,
-      separatorBuilder: (_, _) => VGapPx(12),
+      separatorBuilder: (_, _) => VGapPx(14),
       itemBuilder: (context, index) {
         final order = orders[index];
         if (order.showDetailedTracking) {
-          return ActiveOrderTrackingCard(order: order);
+          return ActiveOrderTrackingCard(
+            order: order,
+            onHelp: () => onHelp?.call(order),
+            onRate: () => onRate?.call(order),
+            onReorder: () => onReorder?.call(order),
+            onOpen: () => onOpen?.call(order),
+          );
         }
-        return ActiveOrderSummaryCard(order: order);
+        return ActiveOrderSummaryCard(
+          order: order,
+          onHelp: () => onHelp?.call(order),
+          onOpen: () => onOpen?.call(order),
+        );
       },
     );
   }
@@ -38,107 +54,54 @@ class ActiveOrderTrackingCard extends StatelessWidget {
   const ActiveOrderTrackingCard({
     super.key,
     required this.order,
+    this.onHelp,
+    this.onRate,
+    this.onReorder,
+    this.onOpen,
   });
 
   final ActiveOrder order;
+  final VoidCallback? onHelp;
+  final VoidCallback? onRate;
+  final VoidCallback? onReorder;
+  final VoidCallback? onOpen;
+
+  bool get _delivered => order.currentStage == OrderStage.delivered;
 
   @override
   Widget build(BuildContext context) {
-    final r = context.r;
-    final imageSize = r.rw(52);
-
-    return Container(
-      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-      padding: EdgeInsets.all(r.rw(14)),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: r.rw(8),
-            offset: Offset(0, r.rh(2)),
-          ),
-        ],
-      ),
+    return OrdersCardChrome(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              HomeCardImage(
-                width: imageSize,
-                height: imageSize,
-                imageColor: order.imageColor,
-                placeholderIcon: order.placeholderIcon,
-                imageUrl: order.imageUrl,
-                borderRadius: BorderRadius.circular(r.radiusMd),
-              ),
-              HGapPx(12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      order.productName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(14),
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                        height: 1.25,
-                      ),
-                    ),
-                    VGapPx(4),
-                    Text(
-                      'Order #${order.orderNumber} · ${order.sellerName}',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(12),
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (order.etaMinutes != null)
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: r.rw(10),
-                    vertical: r.rh(5),
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.warningBg,
-                    borderRadius: BorderRadius.circular(r.rw(999)),
-                  ),
-                  child: Text(
-                    'ETA ${order.etaMinutes} min',
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(11),
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.brandOrange,
-                    ),
-                  ),
-                ),
-            ],
+          OrderStoreHeader(
+            storeName: order.sellerName,
+            locality: order.locality,
+            totalAmount: order.totalAmount,
+            imageColor: order.imageColor,
+            placeholderIcon: order.placeholderIcon,
+            imageUrl: order.imageUrl,
+            savedAmount: order.savedAmount,
+            onTap: onOpen,
           ),
+          if (order.items.isNotEmpty) ...[
+            VGapPx(12),
+            OrderLineItemsBox(items: order.items),
+          ],
           VGapPx(16),
           OrderProgressTracker(currentStage: order.currentStage),
-          if (order.trackingImageUrl != null) ...[
+          if (order.trackingImageUrl != null && !_delivered) ...[
             VGapPx(14),
             ClipRRect(
-              borderRadius: BorderRadius.circular(r.radiusMd),
+              borderRadius: BorderRadius.circular(context.r.rw(14)),
               child: Image.network(
                 order.trackingImageUrl!,
                 width: double.infinity,
-                height: r.rh(140),
+                height: context.r.rh(140),
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => Container(
                   width: double.infinity,
-                  height: r.rh(140),
+                  height: context.r.rh(140),
                   color: AppColors.border,
                 ),
               ),
@@ -148,9 +111,46 @@ class ActiveOrderTrackingCard extends StatelessWidget {
             VGapPx(14),
             _DriverRow(driver: order.driver!, orderId: order.id),
           ],
+          VGapPx(12),
+          Divider(height: 1, color: AppColors.border.withValues(alpha: 0.85)),
+          VGapPx(12),
+          OrderFulfillmentStatusRow(
+            activityType: order.activityType,
+            statusMessage: _statusMessage(order),
+          ),
+          VGapPx(14),
+          if (_delivered)
+            OrderCardActions(
+              leftLabel: 'Rate Order',
+              rightLabel: 'Order Again',
+              onLeft: onRate ?? () {},
+              onRight: onReorder ?? () {},
+            )
+          else
+            OrderCardActions(
+              leftLabel: order.etaMinutes == null
+                  ? 'Track Order'
+                  : 'ETA ${order.etaMinutes} min',
+              rightLabel: 'Need Help',
+              onLeft: onOpen ?? () {},
+              onRight: onHelp ?? () {},
+            ),
         ],
       ),
     );
+  }
+
+  static String _statusMessage(ActiveOrder order) {
+    if (order.currentStage == OrderStage.delivered) {
+      return order.deliveredLabel ?? 'Delivered';
+    }
+    return switch (order.currentStage) {
+      OrderStage.initiated => 'Requested',
+      OrderStage.confirmed => 'Confirmed',
+      OrderStage.packing => 'Packing',
+      OrderStage.outForDelivery => 'Out for delivery',
+      OrderStage.delivered => 'Delivered',
+    };
   }
 }
 
@@ -158,79 +158,48 @@ class ActiveOrderSummaryCard extends StatelessWidget {
   const ActiveOrderSummaryCard({
     super.key,
     required this.order,
+    this.onHelp,
+    this.onOpen,
   });
 
   final ActiveOrder order;
+  final VoidCallback? onHelp;
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final r = context.r;
-    final imageSize = r.rw(52);
-
-    return Container(
-      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-      padding: EdgeInsets.all(r.rw(14)),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
-      ),
-      child: Row(
+    return OrdersCardChrome(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          HomeCardImage(
-            width: imageSize,
-            height: imageSize,
+          OrderStoreHeader(
+            storeName: order.sellerName,
+            locality: order.locality,
+            totalAmount: order.totalAmount,
             imageColor: order.imageColor,
             placeholderIcon: order.placeholderIcon,
             imageUrl: order.imageUrl,
-            borderRadius: BorderRadius.circular(r.radiusMd),
+            savedAmount: order.savedAmount,
+            onTap: onOpen,
           ),
-          HGapPx(12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  order.productName,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(14),
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                VGapPx(4),
-                Text(
-                  'Order #${order.orderNumber} · ${order.sellerName}',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(12),
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ],
-            ),
+          if (order.items.isNotEmpty) ...[
+            VGapPx(12),
+            OrderLineItemsBox(items: order.items),
+          ],
+          VGapPx(12),
+          Divider(height: 1, color: AppColors.border.withValues(alpha: 0.85)),
+          VGapPx(12),
+          OrderFulfillmentStatusRow(
+            activityType: order.activityType,
+            statusMessage: order.statusLabel ?? 'In progress',
           ),
-          if (order.statusLabel != null)
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: r.rw(10),
-                vertical: r.rh(5),
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.homeNavActive.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(r.rw(999)),
-              ),
-              child: Text(
-                order.statusLabel!,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(11),
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.homeNavActive,
-                ),
-              ),
-            ),
+          VGapPx(14),
+          OrderCardActions(
+            leftLabel: 'View Status',
+            rightLabel: 'Need Help',
+            onLeft: onOpen ?? () {},
+            onRight: onHelp ?? () {},
+          ),
         ],
       ),
     );
@@ -238,10 +207,7 @@ class ActiveOrderSummaryCard extends StatelessWidget {
 }
 
 class OrderProgressTracker extends StatelessWidget {
-  const OrderProgressTracker({
-    super.key,
-    required this.currentStage,
-  });
+  const OrderProgressTracker({super.key, required this.currentStage});
 
   final OrderStage currentStage;
 
@@ -324,10 +290,7 @@ class OrderProgressTracker extends StatelessWidget {
 }
 
 class _StageDot extends StatelessWidget {
-  const _StageDot({
-    required this.isCompleted,
-    required this.isCurrent,
-  });
+  const _StageDot({required this.isCompleted, required this.isCurrent});
 
   final bool isCompleted;
   final bool isCurrent;
@@ -345,11 +308,7 @@ class _StageDot extends StatelessWidget {
           color: AppColors.success,
           shape: BoxShape.circle,
         ),
-        child: Icon(
-          LucideIcons.check,
-          size: r.sp(12),
-          color: Colors.white,
-        ),
+        child: Icon(LucideIcons.check, size: r.sp(12), color: Colors.white),
       );
     }
 
@@ -377,10 +336,7 @@ class _StageDot extends StatelessWidget {
 }
 
 class _DriverRow extends StatelessWidget {
-  const _DriverRow({
-    required this.driver,
-    required this.orderId,
-  });
+  const _DriverRow({required this.driver, required this.orderId});
 
   final OrderDriver driver;
   final String orderId;
@@ -449,11 +405,7 @@ class _DriverRow extends StatelessWidget {
       width: size,
       height: size,
       color: AppColors.border,
-      child: Icon(
-        LucideIcons.user,
-        size: r.sp(18),
-        color: AppColors.textMuted,
-      ),
+      child: Icon(LucideIcons.user, size: r.sp(18), color: AppColors.textMuted),
     );
   }
 }

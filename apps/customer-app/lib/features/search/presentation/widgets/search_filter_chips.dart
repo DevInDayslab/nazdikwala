@@ -44,10 +44,7 @@ class SearchFilterChips extends StatelessWidget {
 }
 
 class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.onRemove,
-  });
+  const _FilterChip({required this.label, required this.onRemove});
 
   final String label;
   final VoidCallback onRemove;
@@ -57,10 +54,7 @@ class _FilterChip extends StatelessWidget {
     final r = context.r;
 
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(12),
-        vertical: r.rh(7),
-      ),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(12), vertical: r.rh(7)),
       decoration: BoxDecoration(
         color: AppColors.searchChipBg,
         borderRadius: BorderRadius.circular(r.radiusXl),

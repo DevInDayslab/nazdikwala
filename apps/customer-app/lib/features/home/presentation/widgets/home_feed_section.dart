@@ -11,32 +11,26 @@ class HomeFeedSection extends StatelessWidget {
   const HomeFeedSection({
     super.key,
     required this.city,
-    this.sponsoredBanner = HomeMockData.sponsoredBanner,
+    this.sponsoredBanners = HomeMockData.sponsoredBanners,
     this.sellers = HomeMockData.topSellers,
     this.products = HomeMockData.topProducts,
-    this.brands = HomeMockData.topBrands,
     this.onSellersSeeAll,
     this.onProductsSeeAll,
-    this.onBrandsSeeAll,
-    this.onBrandTap,
   });
 
   final String city;
-  final HomeSponsoredBannerData sponsoredBanner;
+  final List<HomeSponsoredBannerData> sponsoredBanners;
   final List<HomeSellerItem> sellers;
   final List<HomeProductItem> products;
-  final List<HomeBrandItem> brands;
   final VoidCallback? onSellersSeeAll;
   final VoidCallback? onProductsSeeAll;
-  final VoidCallback? onBrandsSeeAll;
-  final ValueChanged<HomeBrandItem>? onBrandTap;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        HomeSponsoredBanner(data: sponsoredBanner),
+        HomeSponsoredBanner(banners: sponsoredBanners),
         const VGapPx(20),
         HomeSellersSection(
           sellers: sellers,
@@ -46,12 +40,6 @@ class HomeFeedSection extends StatelessWidget {
         HomeProductsSection(
           products: products,
           onSeeAll: onProductsSeeAll,
-        ),
-        const VGapPx(20),
-        HomeBrandsSection(
-          brands: brands,
-          onSeeAll: onBrandsSeeAll,
-          onBrandTap: onBrandTap,
         ),
         const VGapPx(20),
         HomeTrustBanner(headline: HomeMockData.trustHeadline(city)),

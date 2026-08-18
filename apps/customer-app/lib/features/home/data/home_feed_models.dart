@@ -7,6 +7,10 @@ class HomeSponsoredBannerData {
     this.subtitle,
     this.ctaLabel,
     this.promoCode,
+    this.etaLabel,
+    this.backgroundStart = const Color(0xFF1A1F3D),
+    this.backgroundEnd = const Color(0xFF171A33),
+    this.accentColor = const Color(0xFFF26522),
   });
 
   final String badgeLabel;
@@ -14,6 +18,10 @@ class HomeSponsoredBannerData {
   final String? subtitle;
   final String? ctaLabel;
   final String? promoCode;
+  final String? etaLabel;
+  final Color backgroundStart;
+  final Color backgroundEnd;
+  final Color accentColor;
 }
 
 class HomeSellerItem {
@@ -24,7 +32,10 @@ class HomeSellerItem {
     required this.rating,
     required this.imageColor,
     required this.placeholderIcon,
+    this.shopId,
     this.imageUrl,
+    this.badgeLabel,
+    this.offerLabel,
   });
 
   final String name;
@@ -33,7 +44,10 @@ class HomeSellerItem {
   final double rating;
   final Color imageColor;
   final IconData placeholderIcon;
+  final String? shopId;
   final String? imageUrl;
+  final String? badgeLabel;
+  final String? offerLabel;
 }
 
 class HomeProductItem {
@@ -45,43 +59,19 @@ class HomeProductItem {
     required this.discountPercent,
     required this.imageColor,
     required this.placeholderIcon,
+    this.shortName,
     this.imageUrl,
   });
 
   final String id;
   final String name;
+  final String? shortName;
   final String originalPrice;
   final String salePrice;
   final int discountPercent;
   final Color imageColor;
   final IconData placeholderIcon;
   final String? imageUrl;
-}
 
-class HomeBrandItem {
-  const HomeBrandItem({
-    required this.name,
-    required this.accentColor,
-  });
-
-  final String name;
-  final Color accentColor;
-}
-
-class HomeQuickAction {
-  const HomeQuickAction({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.backgroundColor,
-    required this.iconColor,
-    this.onTap,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final Color backgroundColor;
-  final Color iconColor;
-  final VoidCallback? onTap;
+  String get cardLabel => shortName ?? name;
 }

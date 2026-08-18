@@ -7,11 +7,7 @@ import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../data/search_models.dart';
 
 class SearchResultCard extends StatelessWidget {
-  const SearchResultCard({
-    super.key,
-    required this.item,
-    this.onChatSeller,
-  });
+  const SearchResultCard({super.key, required this.item, this.onChatSeller});
 
   final SearchResultItem item;
   final VoidCallback? onChatSeller;
@@ -128,22 +124,19 @@ class _ResultBadge extends StatelessWidget {
 
     final (label, bg, fg) = switch (type) {
       SearchResultBadgeType.exactMatch => (
-          'Exact Match',
-          AppColors.searchBadgeGreenBg,
-          AppColors.searchBadgeGreen,
-        ),
+        'Exact Match',
+        AppColors.searchBadgeGreenBg,
+        AppColors.searchBadgeGreen,
+      ),
       SearchResultBadgeType.topRatedSeller => (
-          'Top Rated Seller',
-          AppColors.searchBadgeOrangeBg,
-          AppColors.searchBadgeOrange,
-        ),
+        'Top Rated Seller',
+        AppColors.searchBadgeOrangeBg,
+        AppColors.searchBadgeOrange,
+      ),
     };
 
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(8),
-        vertical: r.rh(3),
-      ),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(8), vertical: r.rh(3)),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(r.radiusSm),

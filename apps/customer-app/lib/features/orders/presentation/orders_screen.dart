@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../application/orders_provider.dart';
+import '../data/orders_filters.dart';
 import '../data/orders_mock_data.dart';
 import '../data/orders_models.dart';
+import 'order_detail_navigation.dart';
+import 'rate_order_navigation.dart';
 import 'widgets/active_orders_widgets.dart';
 import 'widgets/orders_shared_widgets.dart';
 import 'widgets/past_orders_widgets.dart';
@@ -18,164 +22,145 @@ class OrdersScreen extends ConsumerStatefulWidget {
 }
 
 class _OrdersScreenState extends ConsumerState<OrdersScreen> {
-  OrdersTab _selectedTab = OrdersTab.active;
-  PastOrderFilter _pastFilter = PastOrderFilter.all;
+  OrderCategoryFilter _filter = OrderCategoryFilter.all;
+  bool _showBanner = true;
 
-  List<PastOrder> get _filteredPastOrders {
-    final orders = OrdersMockData.pastOrders;
-    final now = DateTime.now();
-
-    return switch (_pastFilter) {
-      PastOrderFilter.all => orders,
-      PastOrderFilter.thisMonth => orders.where((order) {
-          return order.date.year == now.year && order.date.month == now.month;
-        }).toList(),
-      PastOrderFilter.delivered => orders
-          .where((order) => order.status == PastOrderStatus.delivered)
-          .toList(),
-      PastOrderFilter.cancelled => orders
-          .where((order) => order.status == PastOrderStatus.cancelled)
-          .toList(),
-    };
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final ordersState = ref.watch(ordersProvider);
-    final activeCount = ordersState.activeOrders
-        .where((order) => order.currentStage != OrderStage.delivered)
-        .length;
+    final activeOrders = OrdersFilters.active(
+      ordersState.activeOrders,
+      _filter,
+    );
+    final pastOrders = OrdersFilters.past(OrdersMockData.pastOrders, _filter);
+    final isEmpty = activeOrders.isEmpty && pastOrders.isEmpty;
+    final hasLiveDelivery = ordersState.activeOrders.any(
+      (order) => order.currentStage == OrderStage.outForDelivery,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            OrdersHeader(
-              subtitle: _selectedTab == OrdersTab.active
-                  ? '$activeCount in progress'
-                  : '',
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  AppColors.homeNavActive.withValues(alpha: 0.06),
+                  AppColors.homeBg,
+                ],
+              ),
             ),
-            VGapPx(16),
-            OrdersTabSwitcher(
-              selected: _selectedTab,
-              onChanged: (tab) => setState(() => _selectedTab = tab),
+            child: SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  OrdersHeader(onHelp: () => _showMessage('Help coming soon')),
+                  OrdersCategoryTabs(
+                    selected: _filter,
+                    onSelected: (filter) {
+                      setState(() => _filter = filter);
+                    },
+                  ),
+                ],
+              ),
             ),
-            VGapPx(16),
-            Expanded(
-              child: _selectedTab == OrdersTab.active
-                  ? _ActiveOrdersTab(
-                      orders: ordersState.activeOrders,
-                      onHelp: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Help coming soon')),
+          ),
+          Expanded(
+            child: Stack(
+              children: [
+                if (isEmpty)
+                  const OrdersEmptyState(message: 'No orders found')
+                else
+                  CustomScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    slivers: [
+                      SliverToBoxAdapter(child: VGapPx(8)),
+                      if (activeOrders.isNotEmpty) ...[
+                        const SliverToBoxAdapter(
+                          child: _SectionLabel(label: 'In progress'),
+                        ),
+                        ActiveOrdersSliver(
+                          orders: activeOrders,
+                          onHelp: (_) => _showMessage('Help coming soon'),
+                          onRate: (order) => openRateOrder(order.id),
+                          onReorder: (_) => _showMessage('Reorder coming soon'),
+                          onOpen: (order) => openOrderDetail(order.id),
+                        ),
+                        SliverToBoxAdapter(child: VGapPx(18)),
+                      ],
+                      if (pastOrders.isNotEmpty) ...[
+                        if (activeOrders.isNotEmpty)
+                          const SliverToBoxAdapter(
+                            child: _SectionLabel(label: 'Earlier'),
+                          ),
+                        PastOrdersList(
+                          orders: pastOrders,
+                          onReorder: (_) => _showMessage('Reorder coming soon'),
+                          onRate: (order) => openRateOrder(order.id),
+                          onOpen: (order) => openOrderDetail(order.id),
+                        ),
+                      ],
+                      SliverToBoxAdapter(child: VGapPx(_showBanner ? 92 : 28)),
+                    ],
+                  ),
+                if (_showBanner)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: OrdersPromoBanner(
+                      message: hasLiveDelivery
+                          ? 'Your order is out for delivery'
+                          : 'Need help with an order?',
+                      actionLabel: hasLiveDelivery ? 'Track' : 'Help',
+                      onAction: () {
+                        _showMessage(
+                          hasLiveDelivery
+                              ? 'Tracking is on this page'
+                              : 'Help coming soon',
                         );
                       },
-                    )
-                  : _PastOrdersTab(
-                      stats: OrdersMockData.pastOrdersStats,
-                      orders: _filteredPastOrders,
-                      selectedFilter: _pastFilter,
-                      onFilterSelected: (filter) {
-                        setState(() => _pastFilter = filter);
-                      },
+                      onClose: () => setState(() => _showBanner = false),
                     ),
+                  ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _ActiveOrdersTab extends StatelessWidget {
-  const _ActiveOrdersTab({
-    required this.orders,
-    required this.onHelp,
-  });
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel({required this.label});
 
-  final List<ActiveOrder> orders;
-  final VoidCallback onHelp;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    if (orders.isEmpty) {
-      return Center(
-        child: Text(
-          'No active orders',
-          style: TextStyle(
-            color: AppColors.textMuted,
-            fontSize: context.r.sp(14),
-          ),
+    final r = context.r;
+
+    return Padding(
+      padding: r.screenPadding.copyWith(top: 0, bottom: r.rh(10)),
+      child: Text(
+        label,
+        style: GoogleFonts.inter(
+          fontSize: r.sp(13),
+          fontWeight: FontWeight.w700,
+          color: AppColors.textMuted,
         ),
-      );
-    }
-
-    return Column(
-      children: [
-        Expanded(child: ActiveOrdersList(orders: orders)),
-        VGapPx(12),
-        OrdersHelpButton(onTap: onHelp),
-        VGapPx(12),
-      ],
-    );
-  }
-}
-
-class _PastOrdersTab extends StatelessWidget {
-  const _PastOrdersTab({
-    required this.stats,
-    required this.orders,
-    required this.selectedFilter,
-    required this.onFilterSelected,
-  });
-
-  final PastOrdersStats stats;
-  final List<PastOrder> orders;
-  final PastOrderFilter selectedFilter;
-  final ValueChanged<PastOrderFilter> onFilterSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        PastOrdersStatsCard(stats: stats),
-        VGapPx(14),
-        PastOrdersFilterChips(
-          selected: selectedFilter,
-          onSelected: onFilterSelected,
-        ),
-        VGapPx(14),
-        Expanded(
-          child: orders.isEmpty
-              ? Center(
-                  child: Text(
-                    'No orders found',
-                    style: TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: context.r.sp(14),
-                    ),
-                  ),
-                )
-              : PastOrdersList(
-                  orders: orders,
-                  onReorder: (_) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Reorder coming soon')),
-                    );
-                  },
-                  onInvoice: (_) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Invoice download coming soon'),
-                      ),
-                    );
-                  },
-                ),
-        ),
-      ],
+      ),
     );
   }
 }

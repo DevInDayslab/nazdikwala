@@ -7,15 +7,12 @@ import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../onboarding/application/onboarding_provider.dart';
-import 'widgets/home_ai_card.dart';
 import 'widgets/home_category_row.dart';
+import 'widgets/home_explore_header.dart';
 import 'widgets/home_feed_section.dart';
 import 'widgets/home_header.dart';
 import 'widgets/home_promo_cards.dart';
-import 'widgets/home_quick_actions.dart';
-import 'widgets/home_quick_searches.dart';
 import 'widgets/home_search_bar.dart';
-import 'widgets/home_shop_id_field.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -40,10 +37,7 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final onboarding = ref.watch(onboardingProvider);
-    final city = onboarding.city;
-    final location = city.isNotEmpty ? '$city, MP' : 'Bhopal, MP';
-    final userName = onboarding.fullName;
-
+    final city = onboarding.city.isNotEmpty ? onboarding.city : 'Bhopal';
     final categories = [
       HomeCategoryItem(
         icon: LucideIcons.store,
@@ -96,15 +90,17 @@ class HomeScreen extends ConsumerWidget {
       ),
     ];
 
+    final r = context.r;
+
     return Container(
       color: AppColors.homeBg,
       child: SafeArea(
         bottom: false,
-        child: SingleChildScrollView(
+        child: CustomScrollView(
           physics: const BouncingScrollPhysics(),
-          child: Column(
-            children: [
-              Container(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -116,57 +112,44 @@ class HomeScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                child: Column(
-                  children: [
-                    HomeTopBar(userName: userName),
-                    VGapPx(12),
-                    HomeQuickActions(
-                      onEmergencyTap: () =>
-                          _showComingSoon(context, 'Emergency helpline'),
-                      onMedicalTap: () => context.push(AppRoutes.shopsNearYou),
-                      onLateNightTap: () =>
-                          context.push(AppRoutes.punjabiDhaba),
-                      onSecondHandTap: () =>
-                          _showComingSoon(context, 'Second hand marketplace'),
-                    ),
-                    VGapPx(14),
-                    HomeSearchBar(
-                      location: location,
-                      onSearchTap: () => _openSearch(context),
-                    ),
-                    VGapPx(12),
-                    HomeAiCard(onTap: () => _openSearch(context)),
-                  ],
+                child: const HomeTopBar(),
+              ),
+            ),
+            PinnedHeaderSliver(
+              child: ColoredBox(
+                color: AppColors.homeBg,
+                child: Padding(
+                  padding: EdgeInsets.only(top: r.rh(12), bottom: r.rh(12)),
+                  child: HomeSearchBar(onSearchTap: () => _openSearch(context)),
                 ),
               ),
-              VGapPx(18),
-              const HomeSectionLabel(
-                title: 'Explore',
-                subtitle: 'Everything you need, one tap away',
+            ),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: HomeExploreHeaderDelegate(
+                items: categories,
+                maxExtent: HomeExploreHeaderDelegate.maxExtentFor(context),
+                minExtent: HomeCategoryStrip.heightFor(context),
               ),
-              VGapPx(12),
-              HomeCategoryRow(items: categories),
-              VGapPx(18),
-              HomePromoCards(
-                onNearYouTap: () => context.push(AppRoutes.shopsNearYou),
-                onGoBeyondTap: () => _openSearchTab(context),
+            ),
+            SliverToBoxAdapter(
+              child: Column(
+                children: [
+                  VGapPx(18),
+                  HomePromoCards(
+                    onNearYouTap: () => context.push(AppRoutes.shopsNearYou),
+                    onGoBeyondTap: () => _openSearchTab(context),
+                  ),
+                  VGapPx(18),
+                  HomeFeedSection(
+                    city: city,
+                    onSellersSeeAll: () => context.push(AppRoutes.shopsNearYou),
+                    onProductsSeeAll: () => _openSearch(context),
+                  ),
+                ],
               ),
-              VGapPx(18),
-              HomeQuickSearches(onSearchTap: (_) => _openSearch(context)),
-              VGapPx(14),
-              HomeShopIdField(
-                onTap: () => _showComingSoon(context, 'Shop ID lookup'),
-              ),
-              VGapPx(22),
-              HomeFeedSection(
-                city: city,
-                onSellersSeeAll: () => context.push(AppRoutes.shopsNearYou),
-                onProductsSeeAll: () => _openSearch(context),
-                onBrandsSeeAll: () => _openSearch(context),
-                onBrandTap: (_) => _openSearch(context),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

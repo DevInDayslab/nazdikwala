@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_responsive.dart';
@@ -55,15 +56,8 @@ class HomeBrandTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return RichText(
-      textAlign: TextAlign.center,
-      text: TextSpan(
-        style: TextStyle(
-          fontSize: r.sp(fontSizeDesign),
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.5,
-          height: 1.1,
-        ),
+    return Text.rich(
+      TextSpan(
         children: const [
           TextSpan(
             text: 'nazdik',
@@ -71,9 +65,17 @@ class HomeBrandTitle extends StatelessWidget {
           ),
           TextSpan(
             text: 'wala',
-            style: TextStyle(color: AppColors.textPrimary),
+            style: TextStyle(color: AppColors.homeNavy),
           ),
         ],
+      ),
+      textAlign: TextAlign.center,
+      maxLines: 1,
+      style: GoogleFonts.inter(
+        fontSize: r.sp(fontSizeDesign),
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.6,
+        height: 1.1,
       ),
     );
   }
