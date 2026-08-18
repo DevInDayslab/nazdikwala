@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
-import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../data/messages_models.dart';
+import 'conversation_avatar.dart';
 
 class MessagesListTile extends StatelessWidget {
   const MessagesListTile({
@@ -19,22 +20,30 @@ class MessagesListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final avatarSize = r.rw(48);
+    final avatarSize = r.rw(52);
+    final isUnread = !conversation.isRead;
+    final kindColor = conversationKindColor(conversation.kind);
+    final kindBg = conversationKindBgColor(conversation.kind);
 
     return Material(
-      color: Colors.transparent,
+      color: isUnread
+          ? AppColors.homeNavActive.withValues(alpha: 0.03)
+          : Colors.transparent,
       child: InkWell(
         onTap: onTap,
         child: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: r.rw(16),
-            vertical: r.rh(14),
+            horizontal: r.rw(14),
+            vertical: r.rh(13),
           ),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _ConversationAvatar(
+              ConversationAvatar(
                 conversation: conversation,
                 size: avatarSize,
+                showOnlineIndicator:
+                    conversation.kind == ConversationKind.seller,
               ),
               HGapPx(12),
               Expanded(
@@ -50,7 +59,8 @@ class MessagesListTile extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
                               fontSize: r.sp(15),
-                              fontWeight: FontWeight.w700,
+                              fontWeight:
+                                  isUnread ? FontWeight.w800 : FontWeight.w700,
                               color: AppColors.textPrimary,
                             ),
                           ),
@@ -59,74 +69,81 @@ class MessagesListTile extends StatelessWidget {
                         Text(
                           conversation.timeLabel,
                           style: GoogleFonts.inter(
-                            fontSize: r.sp(12),
-                            fontWeight: FontWeight.w500,
-                            color: conversation.isRead
-                                ? AppColors.textMuted
-                                : AppColors.homeNavActive,
+                            fontSize: r.sp(11),
+                            fontWeight:
+                                isUnread ? FontWeight.w700 : FontWeight.w500,
+                            color: isUnread
+                                ? AppColors.homeNavActive
+                                : AppColors.textMuted,
                           ),
                         ),
                       ],
                     ),
-                    VGapPx(4),
-                    Text(
-                      conversation.lastMessagePreview,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(13),
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.textMuted,
-                      ),
+                    VGapPx(6),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: r.rw(7),
+                            vertical: r.rh(2),
+                          ),
+                          decoration: BoxDecoration(
+                            color: kindBg,
+                            borderRadius: BorderRadius.circular(r.radiusSm),
+                          ),
+                          child: Text(
+                            conversationKindLabel(conversation.kind),
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(9),
+                              fontWeight: FontWeight.w700,
+                              color: kindColor,
+                            ),
+                          ),
+                        ),
+                        HGapPx(8),
+                        Expanded(
+                          child: Text(
+                            conversation.lastMessagePreview,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(12),
+                              fontWeight: isUnread
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: isUnread
+                                  ? AppColors.textSecondary
+                                  : AppColors.textMuted,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                        if (isUnread) ...[
+                          HGapPx(8),
+                          Container(
+                            width: r.rw(10),
+                            height: r.rw(10),
+                            decoration: const BoxDecoration(
+                              color: AppColors.homeNavActive,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),
               ),
+              HGapPx(4),
+              Icon(
+                LucideIcons.chevronRight,
+                size: r.sp(16),
+                color: AppColors.textMuted.withValues(alpha: 0.7),
+              ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ConversationAvatar extends StatelessWidget {
-  const _ConversationAvatar({
-    required this.conversation,
-    required this.size,
-  });
-
-  final Conversation conversation;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    if (conversation.imageUrl != null) {
-      return ClipOval(
-        child: HomeCardImage(
-          width: size,
-          height: size,
-          imageColor: conversation.avatarColor ?? AppColors.border,
-          placeholderIcon: conversation.avatarIcon ?? Icons.store,
-          imageUrl: conversation.imageUrl,
-          borderRadius: BorderRadius.circular(size / 2),
-        ),
-      );
-    }
-
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: conversation.avatarColor ?? AppColors.border,
-        shape: BoxShape.circle,
-      ),
-      child: Icon(
-        conversation.avatarIcon ?? Icons.chat_bubble_outline,
-        size: r.sp(20),
-        color: conversation.iconColor ?? AppColors.textSecondary,
       ),
     );
   }

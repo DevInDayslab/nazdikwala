@@ -61,6 +61,10 @@ class CartSellerGroup {
 
   int get itemTotal => items.fold(0, (sum, item) => sum + item.lineTotal);
   int get itemCount => items.fold(0, (sum, item) => sum + item.quantity);
+  int get totalMrp =>
+      items.fold(0, (sum, item) => sum + (item.mrp * item.quantity));
+  int get totalSavings =>
+      items.fold(0, (sum, item) => sum + item.lineSavings);
 }
 
 class CartState {
@@ -78,6 +82,8 @@ class CartState {
       items.fold(0, (sum, item) => sum + item.quantity);
 
   int get subtotal => items.fold(0, (sum, item) => sum + item.lineTotal);
+
+  int get totalMrp => items.fold(0, (sum, item) => sum + (item.mrp * item.quantity));
 
   int get totalSavings =>
       items.fold(0, (sum, item) => sum + item.lineSavings);

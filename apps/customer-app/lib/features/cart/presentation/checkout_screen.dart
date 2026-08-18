@@ -6,8 +6,10 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../application/cart_provider.dart';
+import '../application/checkout_delivery_provider.dart';
 import '../data/cart_models.dart';
 import '../data/checkout_constants.dart';
+import '../data/checkout_delivery_models.dart';
 import 'checkout_navigation.dart';
 import 'widgets/checkout_widgets.dart';
 
@@ -25,6 +27,7 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   CheckoutPaymentMethod _paymentMethod = CheckoutPaymentMethod.upi;
+  bool _isProceeding = false;
 
   CartSellerGroup? _sellerGroup(CartState cart) {
     for (final group in cart.sellerGroups) {
@@ -48,11 +51,35 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     return '$name, $street, $city, $pincode';
   }
 
+  void _syncDeliverySelectionIfNeeded(
+    CheckoutDeliveryConfig config,
+    CheckoutDeliverySelection selection,
+  ) {
+    final resolved = resolveCheckoutDeliverySelection(
+      selection: selection,
+      config: config,
+    );
+    if (resolved.mode != selection.mode ||
+        resolved.fastDeliveryEnabled != selection.fastDeliveryEnabled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final notifier =
+            checkoutDeliveryNotifier(ref, widget.sellerId);
+        notifier.setMode(resolved.mode);
+        notifier.setFastDelivery(resolved.fastDeliveryEnabled);
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
     final profile = ref.watch(onboardingProvider);
     final group = _sellerGroup(cart);
+    final deliverySelection =
+        watchCheckoutDeliverySelection(ref, widget.sellerId);
+    final deliveryNotifier =
+        checkoutDeliveryNotifier(ref, widget.sellerId);
 
     if (group == null) {
       return Scaffold(
@@ -72,8 +99,34 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       );
     }
 
-    final deliveryFee = CheckoutConstants.standardDeliveryFee;
-    final totalPayable = group.itemTotal + deliveryFee;
+    final deliveryConfig = checkoutDeliveryConfigFor(group);
+    _syncDeliverySelectionIfNeeded(deliveryConfig, deliverySelection);
+    final resolvedSelection = resolveCheckoutDeliverySelection(
+      selection: deliverySelection,
+      config: deliveryConfig,
+    );
+
+    final isDelivery = resolvedSelection.isDelivery;
+    final deliveryFee = checkoutDeliveryFee(
+      group: group,
+      selection: resolvedSelection,
+    );
+    final totalPayable = checkoutTotalPayable(
+      group: group,
+      selection: resolvedSelection,
+    );
+
+    Future<void> proceedToConfirmation() async {
+      if (_isProceeding) return;
+      setState(() => _isProceeding = true);
+      try {
+        await openCheckoutConfirmation(context, widget.sellerId);
+      } finally {
+        if (mounted) {
+          setState(() => _isProceeding = false);
+        }
+      }
+    }
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -87,24 +140,48 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               child: ListView(
                 physics: const BouncingScrollPhysics(),
                 children: [
-                  CheckoutOrderSummaryCard(
-                    itemCount: group.itemCount,
-                    sellerName: group.sellerName,
-                    itemTotal: group.itemTotal,
-                  ),
+                  CheckoutOrderSummaryCard(group: group),
+                  if (group.totalSavings > 0) ...[
+                    VGapPx(12),
+                    CheckoutSavingsBanner(savings: group.totalSavings),
+                  ],
                   VGapPx(12),
-                  CheckoutAddressCard(
-                    addressLine: _formatAddress(profile),
-                    onChange: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Address change coming soon'),
-                        ),
-                      );
-                    },
+                  CheckoutDeliveryOptionCard(
+                    config: deliveryConfig,
+                    selection: resolvedSelection,
+                    onModeSelected: deliveryNotifier.setMode,
                   ),
-                  VGapPx(12),
-                  CheckoutDeliveryFeeCard(deliveryFee: deliveryFee),
+                  if (isDelivery) ...[
+                    VGapPx(12),
+                    CheckoutAddressCard(
+                      addressLine: _formatAddress(profile),
+                      onChange: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Address change coming soon'),
+                          ),
+                        );
+                      },
+                    ),
+                    if (deliveryConfig.supportsFastDelivery) ...[
+                      VGapPx(12),
+                      CheckoutFastDeliveryCard(
+                        enabled: resolvedSelection.fastDeliveryEnabled,
+                        surcharge: deliveryConfig.fastDeliverySurcharge,
+                        onChanged: deliveryNotifier.setFastDelivery,
+                      ),
+                    ],
+                    if (deliveryFee > 0 || deliveryConfig.deliveryFee > 0) ...[
+                      VGapPx(12),
+                      CheckoutDeliveryFeeCard(
+                        deliveryFee: deliveryFee,
+                        fastDeliveryEnabled:
+                            resolvedSelection.fastDeliveryEnabled,
+                        fastDeliverySurcharge:
+                            deliveryConfig.fastDeliverySurcharge,
+                      ),
+                    ],
+                  ],
                   VGapPx(12),
                   CheckoutPaymentCard(
                     selectedMethod: _paymentMethod,
@@ -113,16 +190,19 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     },
                   ),
                   VGapPx(12),
-                  CheckoutTotalCard(totalPayable: totalPayable),
+                  CheckoutTotalCard(
+                    itemTotal: group.itemTotal,
+                    deliveryFee: deliveryFee,
+                    totalPayable: totalPayable,
+                  ),
                   VGapPx(24),
                 ],
               ),
             ),
             CheckoutBottomBar(
               totalPayable: totalPayable,
-              onProceed: () {
-                openCheckoutConfirmation(context, widget.sellerId);
-              },
+              isLoading: _isProceeding,
+              onProceed: proceedToConfirmation,
             ),
           ],
         ),

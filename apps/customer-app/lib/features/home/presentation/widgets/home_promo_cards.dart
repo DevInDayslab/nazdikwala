@@ -54,7 +54,7 @@ class _NearYouCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(r.radiusLg),
         child: Ink(
-          padding: EdgeInsets.all(r.rw(14)),
+          padding: EdgeInsets.all(r.rw(10)),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
@@ -80,11 +80,11 @@ class _NearYouCard extends StatelessWidget {
             clipBehavior: Clip.hardEdge,
             children: [
               Positioned(
-                right: r.rw(-8),
-                bottom: r.rh(-8),
+                right: r.rw(-6),
+                bottom: r.rh(-6),
                 child: Icon(
                   LucideIcons.mapPinned,
-                  size: r.sp(52),
+                  size: r.sp(40),
                   color: AppColors.promoGreen.withValues(alpha: 0.12),
                 ),
               ),
@@ -94,30 +94,30 @@ class _NearYouCard extends StatelessWidget {
                   Text(
                     'Near You',
                     style: GoogleFonts.inter(
-                      fontSize: r.sp(15),
+                      fontSize: r.sp(14),
                       fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
                     ),
                   ),
-                  VGapPx(4),
+                  VGapPx(2),
                   Text(
                     '24 stores within 1 km',
                     style: GoogleFonts.inter(
-                      fontSize: r.sp(11),
+                      fontSize: r.sp(10),
                       fontWeight: FontWeight.w600,
                       color: AppColors.textSecondary,
                     ),
                   ),
-                  VGapPx(2),
+                  VGapPx(1),
                   Text(
                     'Groceries, food & more',
                     style: GoogleFonts.inter(
-                      fontSize: r.sp(10),
+                      fontSize: r.sp(9),
                       fontWeight: FontWeight.w400,
                       color: AppColors.textMuted,
                     ),
                   ),
-                  VGapPx(12),
+                  VGapPx(8),
                   _PromoCta(
                     label: 'Explore Now',
                     color: AppColors.promoGreen,
@@ -148,7 +148,7 @@ class _GoBeyondCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(r.radiusLg),
         child: Ink(
-          padding: EdgeInsets.all(r.rw(14)),
+          padding: EdgeInsets.all(r.rw(10)),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
@@ -171,65 +171,69 @@ class _GoBeyondCard extends StatelessWidget {
             clipBehavior: Clip.hardEdge,
             children: [
               Positioned(
-                right: r.rw(-6),
-                bottom: r.rh(-6),
+                right: r.rw(-4),
+                bottom: r.rh(-4),
                 child: Icon(
                   LucideIcons.globe,
-                  size: r.sp(52),
+                  size: r.sp(40),
                   color: Colors.white.withValues(alpha: 0.08),
                 ),
               ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: r.rw(8),
-                      vertical: r.rh(3),
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.brandOrange.withValues(alpha: 0.9),
-                      borderRadius: BorderRadius.circular(r.radiusSm),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'PRO',
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(9),
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
+                  Row(
+                    children: [
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: r.rw(6),
+                          vertical: r.rh(2),
                         ),
-                        HGapPx(3),
-                        Icon(
-                          LucideIcons.sparkles,
-                          size: r.sp(9),
-                          color: Colors.white,
+                        decoration: BoxDecoration(
+                          color: AppColors.brandOrange.withValues(alpha: 0.9),
+                          borderRadius: BorderRadius.circular(r.radiusSm),
                         ),
-                      ],
-                    ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'PRO',
+                              style: GoogleFonts.inter(
+                                fontSize: r.sp(8),
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                            HGapPx(2),
+                            Icon(
+                              LucideIcons.sparkles,
+                              size: r.sp(8),
+                              color: Colors.white,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  VGapPx(8),
+                  VGapPx(4),
                   Text(
                     'Go Beyond',
                     style: GoogleFonts.inter(
-                      fontSize: r.sp(15),
+                      fontSize: r.sp(14),
                       fontWeight: FontWeight.w800,
                       color: Colors.white,
                     ),
                   ),
-                  VGapPx(4),
+                  VGapPx(2),
                   Text(
                     'Compare sellers globally',
                     style: GoogleFonts.inter(
-                      fontSize: r.sp(11),
+                      fontSize: r.sp(10),
                       fontWeight: FontWeight.w400,
                       color: Colors.white.withValues(alpha: 0.72),
                     ),
                   ),
-                  VGapPx(12),
+                  VGapPx(8),
                   _PromoCta(
                     label: 'Explore Pro',
                     color: AppColors.brandOrange,
@@ -267,15 +271,15 @@ class _PromoCta extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(r.radiusMd),
+        borderRadius: BorderRadius.circular(r.radiusSm),
         child: Container(
           padding: EdgeInsets.symmetric(
-            horizontal: r.rw(12),
-            vertical: r.rh(7),
+            horizontal: r.rw(10),
+            vertical: r.rh(5),
           ),
           decoration: BoxDecoration(
             color: light ? color : color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(r.radiusMd),
+            borderRadius: BorderRadius.circular(r.radiusSm),
             border: light
                 ? null
                 : Border.all(color: color.withValues(alpha: 0.25)),
@@ -289,16 +293,16 @@ class _PromoCta extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
-                    fontSize: r.sp(11),
+                    fontSize: r.sp(10),
                     fontWeight: FontWeight.w700,
                     color: light ? Colors.white : color,
                   ),
                 ),
               ),
-              HGapPx(4),
+              HGapPx(3),
               Icon(
                 LucideIcons.arrowRight,
-                size: r.sp(12),
+                size: r.sp(11),
                 color: light ? Colors.white : color,
               ),
             ],

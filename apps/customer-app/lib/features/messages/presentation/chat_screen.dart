@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_responsive.dart';
 import '../application/messages_provider.dart';
 import '../data/messages_models.dart';
 import 'widgets/chat_header.dart';
@@ -22,6 +25,8 @@ class ChatScreen extends ConsumerStatefulWidget {
 }
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
+  int _scrollToken = 0;
+
   @override
   void initState() {
     super.initState();
@@ -30,6 +35,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           .read(messagesProvider.notifier)
           .markConversationRead(widget.conversationId);
     });
+  }
+
+  void _sendMessage(String text) {
+    ref
+        .read(messagesProvider.notifier)
+        .sendMessage(widget.conversationId, text);
+    setState(() => _scrollToken++);
   }
 
   @override
@@ -41,10 +53,32 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (conversation == null) {
       return Scaffold(
         backgroundColor: AppColors.homeBg,
-        body: Center(
-          child: Text(
-            'Conversation not found',
-            style: TextStyle(color: AppColors.textMuted),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: context.r.screenPadding.copyWith(top: context.r.rh(8)),
+                child: Row(
+                  children: [
+                    IconButton(
+                      onPressed: () => context.pop(),
+                      icon: Icon(
+                        LucideIcons.arrowLeft,
+                        size: context.r.iconMd,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Expanded(
+                child: Center(
+                  child: Text(
+                    'Conversation not found',
+                    style: TextStyle(color: AppColors.textMuted),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -60,23 +94,44 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               conversation: conversation,
               onBack: () => context.pop(),
               onCall: conversation.kind == ConversationKind.seller
-                  ? () {}
+                  ? () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Calling ${conversation.title}...'),
+                        ),
+                      );
+                    }
+                  : null,
+              onInfo: conversation.kind != ConversationKind.seller
+                  ? () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Conversation details'),
+                        ),
+                      );
+                    }
                   : null,
             ),
             Expanded(
               child: messages.isEmpty
-                  ? _EmptyThreadState()
-                  : ChatMessageList(messages: messages),
+                  ? ChatEmptyThreadState(
+                      conversation: conversation,
+                      onQuickReply: conversation.allowsReply
+                          ? _sendMessage
+                          : null,
+                    )
+                  : ChatMessageList(
+                      messages: messages,
+                      scrollToBottomToken: _scrollToken,
+                    ),
             ),
             if (conversation.allowsReply)
-              ChatInputBar(
-                onSend: (text) => ref
-                    .read(messagesProvider.notifier)
-                    .sendMessage(widget.conversationId, text),
-              )
+              ChatInputBar(onSend: _sendMessage)
             else
               ChatReadOnlyNotice(
                 message: _readOnlyMessage(conversation.kind),
+                actionLabel: _readOnlyActionLabel(conversation.kind),
+                onAction: _readOnlyAction(context, conversation.kind),
               ),
           ],
         ),
@@ -87,22 +142,124 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   String _readOnlyMessage(ConversationKind kind) {
     return switch (kind) {
       ConversationKind.orderUpdate =>
-        'This is an automated order update. Replies are not available.',
-      ConversationKind.restockAlert =>
-        'Restock alerts are automated. Tap a product to shop.',
+        'Automated order updates. Replies are not available for this thread.',
       ConversationKind.seller => '',
       ConversationKind.support => '',
     };
   }
+
+  String? _readOnlyActionLabel(ConversationKind kind) {
+    return switch (kind) {
+      ConversationKind.orderUpdate => 'Track order',
+      _ => null,
+    };
+  }
+
+  VoidCallback? _readOnlyAction(
+    BuildContext context,
+    ConversationKind kind,
+  ) {
+    return switch (kind) {
+      ConversationKind.orderUpdate => () {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Opening order tracking...')),
+          );
+        },
+      _ => null,
+    };
+  }
 }
 
-class _EmptyThreadState extends StatelessWidget {
+class ChatEmptyThreadState extends StatelessWidget {
+  const ChatEmptyThreadState({
+    super.key,
+    required this.conversation,
+    this.onQuickReply,
+  });
+
+  final Conversation conversation;
+  final ValueChanged<String>? onQuickReply;
+
   @override
   Widget build(BuildContext context) {
+    final r = context.r;
+    final quickReplies = conversation.kind == ConversationKind.seller
+        ? const [
+            'Is this item available?',
+            'What are your store timings?',
+            'Can I get a better price?',
+          ]
+        : const [
+            'I need help with my order',
+            'How do refunds work?',
+          ];
+
     return Center(
-      child: Text(
-        'No messages yet. Start the conversation.',
-        style: TextStyle(color: AppColors.textMuted),
+      child: Padding(
+        padding: r.screenPadding,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: r.rw(72),
+              height: r.rw(72),
+              decoration: BoxDecoration(
+                color: AppColors.homeNavActive.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                LucideIcons.messageCircle,
+                size: r.sp(30),
+                color: AppColors.homeNavActive,
+              ),
+            ),
+            VGapPx(16),
+            Text(
+              'Start chatting with ${conversation.title}',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(16),
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            VGapPx(8),
+            Text(
+              'Send a message to begin the conversation.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                fontWeight: FontWeight.w400,
+                color: AppColors.textMuted,
+                height: 1.45,
+              ),
+            ),
+            if (onQuickReply != null) ...[
+              VGapPx(20),
+              Wrap(
+                spacing: r.rw(8),
+                runSpacing: r.rh(8),
+                alignment: WrapAlignment.center,
+                children: quickReplies.map((reply) {
+                  return ActionChip(
+                    label: Text(
+                      reply,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(12),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    backgroundColor: AppColors.surface,
+                    side: BorderSide(
+                      color: AppColors.border.withValues(alpha: 0.85),
+                    ),
+                    onPressed: () => onQuickReply!(reply),
+                  );
+                }).toList(),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

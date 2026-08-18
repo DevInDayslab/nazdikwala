@@ -13,9 +13,11 @@ class DealLockedBanner extends StatelessWidget {
   const DealLockedBanner({
     super.key,
     required this.timestamp,
+    this.paymentMarked = false,
   });
 
   final String timestamp;
+  final bool paymentMarked;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +49,7 @@ class DealLockedBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Deal Locked!',
+                  paymentMarked ? 'Deal Locked!' : 'Deal Secured',
                   style: GoogleFonts.inter(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w800,
@@ -56,7 +58,9 @@ class DealLockedBanner extends StatelessWidget {
                 ),
                 VGapPx(2),
                 Text(
-                  'Token paid • seller notified',
+                  paymentMarked
+                      ? 'Token paid • seller notified'
+                      : 'Complete payment to lock your deal',
                   style: GoogleFonts.inter(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
@@ -83,20 +87,20 @@ class DealLockedBanner extends StatelessWidget {
 class ConfirmationProductCard extends StatelessWidget {
   const ConfirmationProductCard({
     super.key,
-    required this.item,
-    required this.sellerName,
-    required this.sellerPayAmount,
-    this.extraItemCount = 0,
+    required this.group,
+    this.deliveryFee = 0,
+    required this.totalPayable,
   });
 
-  final CartLineItem item;
-  final String sellerName;
-  final int sellerPayAmount;
-  final int extraItemCount;
+  final CartSellerGroup group;
+  final int deliveryFee;
+  final int totalPayable;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final primaryItem = group.items.first;
+    final extraItemCount = group.itemCount - primaryItem.quantity;
     final imageSize = r.rw(56);
 
     return Container(
@@ -115,9 +119,9 @@ class ConfirmationProductCard extends StatelessWidget {
               HomeCardImage(
                 width: imageSize,
                 height: imageSize,
-                imageColor: item.imageColor,
-                placeholderIcon: item.placeholderIcon,
-                imageUrl: item.imageUrl,
+                imageColor: primaryItem.imageColor,
+                placeholderIcon: primaryItem.placeholderIcon,
+                imageUrl: primaryItem.imageUrl,
                 borderRadius: BorderRadius.circular(r.radiusMd),
               ),
               HGapPx(12),
@@ -126,7 +130,7 @@ class ConfirmationProductCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.productName,
+                      primaryItem.productName,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
@@ -138,7 +142,9 @@ class ConfirmationProductCard extends StatelessWidget {
                     ),
                     VGapPx(4),
                     Text(
-                      'Sold by $sellerName',
+                      'Sold by ${group.sellerName}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
                         fontSize: r.sp(12),
                         fontWeight: FontWeight.w500,
@@ -161,9 +167,43 @@ class ConfirmationProductCard extends StatelessWidget {
               ),
             ],
           ),
+          if (group.totalSavings > 0) ...[
+            VGapPx(12),
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(
+                horizontal: r.rw(10),
+                vertical: r.rh(8),
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.promoGreenBg,
+                borderRadius: BorderRadius.circular(r.radiusSm),
+              ),
+              child: Text(
+                'Total savings ${CartFormatters.inr(group.totalSavings)}',
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(11),
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.promoGreen,
+                ),
+              ),
+            ),
+          ],
           VGapPx(14),
           Divider(color: AppColors.border.withValues(alpha: 0.9), height: 1),
           VGapPx(12),
+          _PayRow(
+            label: 'Item total',
+            value: CartFormatters.inr(group.itemTotal),
+          ),
+          if (deliveryFee > 0) ...[
+            VGapPx(8),
+            _PayRow(
+              label: 'Delivery fee',
+              value: CartFormatters.inr(deliveryFee),
+            ),
+          ],
+          VGapPx(10),
           Row(
             children: [
               Text(
@@ -176,7 +216,7 @@ class ConfirmationProductCard extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                CartFormatters.inr(sellerPayAmount),
+                CartFormatters.inr(totalPayable),
                 style: GoogleFonts.inter(
                   fontSize: r.sp(16),
                   fontWeight: FontWeight.w800,
@@ -187,6 +227,43 @@ class ConfirmationProductCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _PayRow extends StatelessWidget {
+  const _PayRow({
+    required this.label,
+    required this.value,
+  });
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Row(
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: r.sp(12),
+            fontWeight: FontWeight.w500,
+            color: AppColors.textMuted,
+          ),
+        ),
+        const Spacer(),
+        Text(
+          value,
+          style: GoogleFonts.inter(
+            fontSize: r.sp(12),
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -220,10 +297,14 @@ class ConfirmationSectionTitle extends StatelessWidget {
 class ConfirmationDeliveryCard extends StatelessWidget {
   const ConfirmationDeliveryCard({
     super.key,
-    this.label = 'Pickup by Self — No charges',
+    required this.label,
+    this.addressLine,
+    this.isDelivery = false,
   });
 
   final String label;
+  final String? addressLine;
+  final bool isDelivery;
 
   @override
   Widget build(BuildContext context) {
@@ -244,21 +325,41 @@ class ConfirmationDeliveryCard extends StatelessWidget {
         ),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
-            LucideIcons.house,
+            isDelivery ? LucideIcons.truck : LucideIcons.store,
             size: r.sp(18),
             color: AppColors.homeNavActive,
           ),
           HGapPx(12),
           Expanded(
-            child: Text(
-              label,
-              style: GoogleFonts.inter(
-                fontSize: r.sp(14),
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(14),
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                if (isDelivery && addressLine != null) ...[
+                  VGapPx(6),
+                  Text(
+                    addressLine!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(12),
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textMuted,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ],

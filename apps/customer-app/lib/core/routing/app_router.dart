@@ -16,9 +16,11 @@ import '../../features/onboarding/presentation/notifications_screen.dart';
 import '../../features/onboarding/presentation/otp_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
 import '../../features/onboarding/presentation/welcome_screen.dart';
+import '../../features/orders/presentation/order_track_screen.dart';
 import '../../features/orders/presentation/orders_screen.dart';
 import '../../features/orders/presentation/rate_order_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/profile/presentation/profile_screens.dart';
 import '../../features/search/presentation/search_screen.dart';
 import '../../features/services/presentation/urban_services_screen.dart';
 import '../../features/shell/presentation/customer_shell.dart';
@@ -144,6 +146,14 @@ GoRouter createAppRouter() {
                 builder: (context, state) => const OrdersScreen(),
                 routes: [
                   GoRoute(
+                    path: 'track/:orderId',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) {
+                      final orderId = state.pathParameters['orderId']!;
+                      return OrderTrackScreen(orderId: orderId);
+                    },
+                  ),
+                  GoRoute(
                     path: 'rate/:orderId',
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) {
@@ -186,6 +196,43 @@ GoRouter createAppRouter() {
               GoRoute(
                 path: AppRoutes.profile,
                 builder: (context, state) => const ProfileScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const EditProfileScreen(),
+                  ),
+                  GoRoute(
+                    path: 'addresses',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const SavedAddressesScreen(),
+                  ),
+                  GoRoute(
+                    path: 'wishlist',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const WishlistScreen(),
+                  ),
+                  GoRoute(
+                    path: 'wallet',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const AdWalletScreen(),
+                  ),
+                  GoRoute(
+                    path: 'help',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const HelpCenterScreen(),
+                  ),
+                  GoRoute(
+                    path: 'terms',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const TermsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'premium',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const PremiumUpgradeScreen(),
+                  ),
+                ],
               ),
             ],
           ),

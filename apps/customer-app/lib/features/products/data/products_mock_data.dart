@@ -25,6 +25,39 @@ abstract final class ProductsMockData {
         'https://images.unsplash.com/photo-1601529350150-fdfaa3d46974?w=200&q=80',
   );
 
+  static const _raviSeller = ProductSellerInfo(
+    shopId: 'ravi-electronics',
+    name: 'Ravi Electronics',
+    rating: 4.5,
+    distance: '1.5 km away',
+    imageColor: Color(0xFF1E293B),
+    placeholderIcon: LucideIcons.smartphone,
+    imageUrl:
+        'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=200&q=80',
+  );
+
+  static const _smartBazaarSeller = ProductSellerInfo(
+    shopId: 'smart-bazaar',
+    name: 'Smart Bazaar',
+    rating: 4.5,
+    distance: '420 m away',
+    imageColor: Color(0xFF7C2D12),
+    placeholderIcon: LucideIcons.shoppingBasket,
+    imageUrl:
+        'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=200&q=80',
+  );
+
+  static const _freshMartSeller = ProductSellerInfo(
+    shopId: 'fresh-mart',
+    name: 'Fresh Mart',
+    rating: 4.4,
+    distance: '550 m away',
+    imageColor: Color(0xFF065F46),
+    placeholderIcon: LucideIcons.store,
+    imageUrl:
+        'https://images.unsplash.com/photo-1578916171728-46686e7418d8?w=200&q=80',
+  );
+
   static final Map<String, ProductDetail> _catalog = {
     'o-general-ac': const ProductDetail(
       id: 'o-general-ac',
@@ -117,7 +150,7 @@ abstract final class ProductsMockData {
       savingsLabel: 'You save ₹5,000 (20%)',
       rating: 4.6,
       reviewCount: 89,
-      seller: _shivSeller,
+      seller: _raviSeller,
       fulfillmentOptions: const [
         ProductFulfillmentOption(
           type: ProductFulfillmentType.pickup,
@@ -150,7 +183,7 @@ abstract final class ProductsMockData {
       savingsLabel: 'You save ₹1,500 (30%)',
       rating: 4.7,
       reviewCount: 56,
-      seller: _shivSeller,
+      seller: _freshMartSeller,
       fulfillmentOptions: const [
         ProductFulfillmentOption(
           type: ProductFulfillmentType.pickup,
@@ -214,7 +247,7 @@ abstract final class ProductsMockData {
       savingsLabel: 'You save ₹1,000 (29%)',
       rating: 4.4,
       reviewCount: 78,
-      seller: _shivSeller,
+      seller: _raviSeller,
       fulfillmentOptions: const [
         ProductFulfillmentOption(
           type: ProductFulfillmentType.pickup,
@@ -246,7 +279,7 @@ abstract final class ProductsMockData {
       savingsLabel: 'You save ₹1,000 (33%)',
       rating: 4.3,
       reviewCount: 145,
-      seller: _shivSeller,
+      seller: _raviSeller,
       fulfillmentOptions: const [
         ProductFulfillmentOption(
           type: ProductFulfillmentType.pickup,
@@ -278,7 +311,7 @@ abstract final class ProductsMockData {
       savingsLabel: 'You save ₹300 (23%)',
       rating: 4.5,
       reviewCount: 42,
-      seller: _shivSeller,
+      seller: _freshMartSeller,
       fulfillmentOptions: const [
         ProductFulfillmentOption(
           type: ProductFulfillmentType.pickup,
@@ -310,7 +343,7 @@ abstract final class ProductsMockData {
       savingsLabel: 'You save ₹50 (25%)',
       rating: 4.6,
       reviewCount: 88,
-      seller: _shivSeller,
+      seller: _smartBazaarSeller,
       fulfillmentOptions: const [
         ProductFulfillmentOption(
           type: ProductFulfillmentType.pickup,
@@ -342,7 +375,7 @@ abstract final class ProductsMockData {
       savingsLabel: 'You save ₹100 (25%)',
       rating: 4.4,
       reviewCount: 64,
-      seller: _shivSeller,
+      seller: _smartBazaarSeller,
       fulfillmentOptions: const [
         ProductFulfillmentOption(
           type: ProductFulfillmentType.pickup,

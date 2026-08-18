@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-enum OrdersTab { active, past }
-
 enum OrderStage {
   initiated,
   confirmed,
@@ -11,6 +9,8 @@ enum OrderStage {
 }
 
 enum PastOrderFilter { all, thisMonth, delivered, cancelled }
+
+enum OrdersFilter { all, inProgress, delivered, cancelled }
 
 enum PastOrderStatus { delivered, cancelled }
 
@@ -35,6 +35,7 @@ class ActiveOrder {
     required this.imageColor,
     required this.placeholderIcon,
     required this.currentStage,
+    required this.createdAt,
     this.imageUrl,
     this.itemCount,
     this.etaMinutes,
@@ -54,6 +55,7 @@ class ActiveOrder {
   final String? imageUrl;
   final int? itemCount;
   final OrderStage currentStage;
+  final DateTime createdAt;
   final int? etaMinutes;
   final String? statusLabel;
   final OrderDriver? driver;

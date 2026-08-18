@@ -7,44 +7,114 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../data/messages_formatters.dart';
 import '../../data/messages_models.dart';
 
-class ChatMessageList extends StatelessWidget {
+class ChatMessageList extends StatefulWidget {
   const ChatMessageList({
     super.key,
     required this.messages,
+    this.scrollToBottomToken = 0,
   });
 
   final List<ChatMessage> messages;
+  final int scrollToBottomToken;
+
+  @override
+  State<ChatMessageList> createState() => _ChatMessageListState();
+}
+
+class _ChatMessageListState extends State<ChatMessageList> {
+  final _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+  }
+
+  @override
+  void didUpdateWidget(covariant ChatMessageList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.scrollToBottomToken != widget.scrollToBottomToken ||
+        oldWidget.messages.length != widget.messages.length) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToBottom() {
+    if (!_scrollController.hasClients) return;
+    _scrollController.animateTo(
+      _scrollController.position.maxScrollExtent,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return ListView.builder(
-      padding: EdgeInsets.fromLTRB(
-        r.rw(16),
-        r.rh(16),
-        r.rw(16),
-        r.rh(8),
-      ),
-      itemCount: messages.length,
-      itemBuilder: (context, index) {
-        final message = messages[index];
-        final showDivider =
-            MessagesFormatters.shouldShowDayDivider(messages, index);
-
-        return Column(
-          children: [
-            if (showDivider) ...[
-              ChatDayDivider(label: MessagesFormatters.dayDividerLabel(
-                message.timestamp,
-              )),
-              VGapPx(16),
-            ],
-            ChatMessageBubble(message: message),
-            VGapPx(12),
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            AppColors.background,
+            AppColors.background.withValues(alpha: 0.96),
           ],
-        );
-      },
+        ),
+      ),
+      child: ListView.builder(
+        controller: _scrollController,
+        physics: const BouncingScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(
+          r.rw(14),
+          r.rh(12),
+          r.rw(14),
+          r.rh(12),
+        ),
+        itemCount: widget.messages.length,
+        itemBuilder: (context, index) {
+          final message = widget.messages[index];
+          final previous =
+              index > 0 ? widget.messages[index - 1] : null;
+          final next = index < widget.messages.length - 1
+              ? widget.messages[index + 1]
+              : null;
+          final showDivider = MessagesFormatters.shouldShowDayDivider(
+            widget.messages,
+            index,
+          );
+          final isGroupedWithPrevious =
+              MessagesFormatters.isGroupedWithPrevious(previous, message);
+          final isGroupedWithNext =
+              MessagesFormatters.isGroupedWithNext(message, next);
+
+          return Column(
+            children: [
+              if (showDivider) ...[
+                ChatDayDivider(
+                  label: MessagesFormatters.dayDividerLabel(
+                    message.timestamp,
+                  ),
+                ),
+                VGapPx(14),
+              ],
+              ChatMessageBubble(
+                message: message,
+                isGroupedWithPrevious: isGroupedWithPrevious,
+                isGroupedWithNext: isGroupedWithNext,
+              ),
+              VGapPx(isGroupedWithNext ? 4 : 10),
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -61,18 +131,28 @@ class ChatDayDivider extends StatelessWidget {
     return Center(
       child: Container(
         padding: EdgeInsets.symmetric(
-          horizontal: r.rw(14),
-          vertical: r.rh(6),
+          horizontal: r.rw(12),
+          vertical: r.rh(5),
         ),
         decoration: BoxDecoration(
-          color: AppColors.border.withValues(alpha: 0.65),
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(r.radiusXl),
+          border: Border.all(
+            color: AppColors.border.withValues(alpha: 0.75),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: r.rw(6),
+              offset: Offset(0, r.rh(1)),
+            ),
+          ],
         ),
         child: Text(
           label,
           style: GoogleFonts.inter(
-            fontSize: r.sp(12),
-            fontWeight: FontWeight.w500,
+            fontSize: r.sp(11),
+            fontWeight: FontWeight.w600,
             color: AppColors.textSecondary,
           ),
         ),
@@ -82,44 +162,61 @@ class ChatDayDivider extends StatelessWidget {
 }
 
 class ChatMessageBubble extends StatelessWidget {
-  const ChatMessageBubble({super.key, required this.message});
+  const ChatMessageBubble({
+    super.key,
+    required this.message,
+    this.isGroupedWithPrevious = false,
+    this.isGroupedWithNext = false,
+  });
 
   final ChatMessage message;
+  final bool isGroupedWithPrevious;
+  final bool isGroupedWithNext;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final isCustomer = message.sender == MessageSender.customer;
-    final isSystem = message.sender == MessageSender.system;
-    final align = isCustomer || isSystem
-        ? Alignment.centerLeft
-        : Alignment.centerRight;
 
-    final backgroundColor = isCustomer || isSystem
-        ? AppColors.surface
-        : AppColors.homeNavActive;
-    final textColor = isCustomer || isSystem
-        ? AppColors.textPrimary
-        : Colors.white;
+    if (message.sender == MessageSender.system) {
+      return _SystemMessageBubble(
+        message: message,
+        isGroupedWithPrevious: isGroupedWithPrevious,
+      );
+    }
 
-    final borderRadius = BorderRadius.only(
-      topLeft: Radius.circular(r.radiusLg),
-      topRight: Radius.circular(r.radiusLg),
-      bottomLeft: Radius.circular(isCustomer || isSystem ? r.rw(4) : r.radiusLg),
-      bottomRight: Radius.circular(
-        isCustomer || isSystem ? r.radiusLg : r.rw(4),
-      ),
-    );
+    final isOutgoing = message.sender == MessageSender.customer;
+    final backgroundColor =
+        isOutgoing ? AppColors.homeNavActive : AppColors.surface;
+    final textColor = isOutgoing ? Colors.white : AppColors.textPrimary;
+
+    final topLeft = r.radiusLg;
+    final topRight = r.radiusLg;
+    final bottomLeft = isOutgoing
+        ? (isGroupedWithNext ? r.rw(10) : r.rw(4))
+        : (isGroupedWithNext ? r.rw(10) : r.radiusLg);
+    final bottomRight = isOutgoing
+        ? (isGroupedWithNext ? r.rw(10) : r.radiusLg)
+        : (isGroupedWithNext ? r.rw(10) : r.rw(4));
 
     return Align(
-      alignment: align,
+      alignment: isOutgoing ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: r.w(0.72)),
+        constraints: BoxConstraints(maxWidth: r.w(0.76)),
         child: Column(
-          crossAxisAlignment: isCustomer || isSystem
-              ? CrossAxisAlignment.start
-              : CrossAxisAlignment.end,
+          crossAxisAlignment:
+              isOutgoing ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
+            if (!isGroupedWithPrevious) ...[
+              Text(
+                isOutgoing ? 'You' : 'Seller',
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(10),
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textMuted,
+                ),
+              ),
+              VGapPx(4),
+            ],
             Container(
               padding: EdgeInsets.symmetric(
                 horizontal: r.rw(14),
@@ -127,16 +224,24 @@ class ChatMessageBubble extends StatelessWidget {
               ),
               decoration: BoxDecoration(
                 color: backgroundColor,
-                borderRadius: borderRadius,
-                boxShadow: isCustomer || isSystem
-                    ? [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: r.rw(6),
-                          offset: Offset(0, r.rh(2)),
-                        ),
-                      ]
-                    : null,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(topLeft),
+                  topRight: Radius.circular(topRight),
+                  bottomLeft: Radius.circular(bottomLeft),
+                  bottomRight: Radius.circular(bottomRight),
+                ),
+                border: isOutgoing
+                    ? null
+                    : Border.all(
+                        color: AppColors.border.withValues(alpha: 0.75),
+                      ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.04),
+                    blurRadius: r.rw(8),
+                    offset: Offset(0, r.rh(2)),
+                  ),
+                ],
               ),
               child: Text(
                 message.text,
@@ -144,33 +249,112 @@ class ChatMessageBubble extends StatelessWidget {
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w400,
                   color: textColor,
-                  height: 1.4,
+                  height: 1.45,
                 ),
               ),
             ),
-            VGapPx(4),
-            Row(
-              mainAxisSize: MainAxisSize.min,
+            if (!isGroupedWithNext) ...[
+              VGapPx(4),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    MessagesFormatters.bubbleTimeLabel(message.timestamp),
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(10),
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  if (isOutgoing) ...[
+                    HGapPx(4),
+                    Icon(
+                      message.isRead
+                          ? LucideIcons.checkCheck
+                          : LucideIcons.check,
+                      size: r.sp(12),
+                      color: message.isRead
+                          ? AppColors.homeNavActive
+                          : AppColors.textMuted,
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SystemMessageBubble extends StatelessWidget {
+  const _SystemMessageBubble({
+    required this.message,
+    required this.isGroupedWithPrevious,
+  });
+
+  final ChatMessage message;
+  final bool isGroupedWithPrevious;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Padding(
+      padding: EdgeInsets.only(top: isGroupedWithPrevious ? 0 : r.rh(2)),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: r.w(0.88)),
+          child: Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: r.rw(12),
+              vertical: r.rh(10),
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.warningBg,
+              borderRadius: BorderRadius.circular(r.radiusMd),
+              border: Border.all(
+                color: AppColors.warning.withValues(alpha: 0.2),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  MessagesFormatters.bubbleTimeLabel(message.timestamp),
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(11),
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.textMuted,
+                Icon(
+                  LucideIcons.bell,
+                  size: r.sp(14),
+                  color: AppColors.warning,
+                ),
+                HGapPx(8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        message.text,
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(12),
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                          height: 1.4,
+                        ),
+                      ),
+                      VGapPx(4),
+                      Text(
+                        MessagesFormatters.bubbleTimeLabel(message.timestamp),
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(10),
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                if (!isCustomer && !isSystem && message.isRead) ...[
-                  HGapPx(4),
-                  Icon(
-                    LucideIcons.checkCheck,
-                    size: r.sp(12),
-                    color: AppColors.homeNavActive,
-                  ),
-                ],
               ],
             ),
-          ],
+          ),
         ),
       ),
     );

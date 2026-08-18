@@ -83,6 +83,10 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
   void completeOnboarding() {
     state = state.copyWith(isOnboardingComplete: true);
   }
+
+  void reset() {
+    state = const OnboardingState();
+  }
 }
 
 final onboardingProvider =

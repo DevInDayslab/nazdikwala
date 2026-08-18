@@ -5,7 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 
-class ChatInputBar extends StatelessWidget {
+class ChatInputBar extends StatefulWidget {
   const ChatInputBar({
     super.key,
     required this.onSend,
@@ -18,81 +18,86 @@ class ChatInputBar extends StatelessWidget {
   final String placeholder;
 
   @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return _ChatInputBarStateful(
-      onSend: onSend,
-      enabled: enabled,
-      placeholder: placeholder,
-      r: r,
-    );
-  }
+  State<ChatInputBar> createState() => _ChatInputBarState();
 }
 
-class _ChatInputBarStateful extends StatefulWidget {
-  const _ChatInputBarStateful({
-    required this.onSend,
-    required this.enabled,
-    required this.placeholder,
-    required this.r,
-  });
-
-  final ValueChanged<String> onSend;
-  final bool enabled;
-  final String placeholder;
-  final AppResponsive r;
-
-  @override
-  State<_ChatInputBarStateful> createState() => _ChatInputBarStatefulState();
-}
-
-class _ChatInputBarStatefulState extends State<_ChatInputBarStateful> {
+class _ChatInputBarState extends State<ChatInputBar> {
   final _controller = TextEditingController();
+  final _focusNode = FocusNode();
+  bool _canSend = false;
 
   @override
   void dispose() {
     _controller.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
   void _submit() {
-    if (!widget.enabled) {
-      return;
-    }
+    if (!widget.enabled || !_canSend) return;
     final text = _controller.text;
-    if (text.trim().isEmpty) {
-      return;
-    }
     widget.onSend(text);
     _controller.clear();
+    setState(() => _canSend = false);
+    _focusNode.requestFocus();
   }
 
   @override
   Widget build(BuildContext context) {
-    final r = widget.r;
+    final r = context.r;
 
     return Container(
       padding: EdgeInsets.fromLTRB(
-        r.rw(16),
+        r.rw(12),
         r.rh(10),
-        r.rw(16),
-        r.rh(12),
+        r.rw(12),
+        r.rh(10),
       ),
       decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(
           top: BorderSide(color: AppColors.border.withValues(alpha: 0.8)),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: r.rw(10),
+            offset: Offset(0, -r.rh(2)),
+          ),
+        ],
       ),
       child: SafeArea(
         top: false,
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
+            _ComposerIconButton(
+              icon: LucideIcons.paperclip,
+              onTap: widget.enabled
+                  ? () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Attachments coming soon'),
+                        ),
+                      );
+                    }
+                  : null,
+            ),
+            HGapPx(8),
             Expanded(
               child: TextField(
                 controller: _controller,
+                focusNode: _focusNode,
                 enabled: widget.enabled,
+                minLines: 1,
+                maxLines: 4,
+                textCapitalization: TextCapitalization.sentences,
+                onChanged: (value) {
+                  final canSend = value.trim().isNotEmpty;
+                  if (canSend != _canSend) {
+                    setState(() => _canSend = canSend);
+                  }
+                },
                 onSubmitted: (_) => _submit(),
                 style: GoogleFonts.inter(
                   fontSize: r.sp(14),
@@ -109,8 +114,8 @@ class _ChatInputBarStatefulState extends State<_ChatInputBarStateful> {
                     color: AppColors.textMuted,
                   ),
                   contentPadding: EdgeInsets.symmetric(
-                    horizontal: r.rw(16),
-                    vertical: r.rh(12),
+                    horizontal: r.rw(14),
+                    vertical: r.rh(11),
                   ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(r.radiusXl),
@@ -129,22 +134,28 @@ class _ChatInputBarStatefulState extends State<_ChatInputBarStateful> {
                 ),
               ),
             ),
-            HGapPx(10),
-            Material(
-              color: widget.enabled
-                  ? AppColors.homeNavActive
-                  : AppColors.textMuted,
-              shape: const CircleBorder(),
-              child: InkWell(
-                onTap: widget.enabled ? _submit : null,
-                customBorder: const CircleBorder(),
-                child: SizedBox(
-                  width: r.rw(44),
-                  height: r.rw(44),
-                  child: Icon(
-                    LucideIcons.arrowRight,
-                    size: r.iconSm,
-                    color: Colors.white,
+            HGapPx(8),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              child: Material(
+                color: _canSend && widget.enabled
+                    ? AppColors.homeNavActive
+                    : AppColors.border,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  onTap: _canSend && widget.enabled ? _submit : null,
+                  customBorder: const CircleBorder(),
+                  child: SizedBox(
+                    width: r.rw(44),
+                    height: r.rw(44),
+                    child: Icon(
+                      LucideIcons.send,
+                      size: r.sp(16),
+                      color: _canSend && widget.enabled
+                          ? Colors.white
+                          : AppColors.textMuted,
+                    ),
                   ),
                 ),
               ),
@@ -156,10 +167,50 @@ class _ChatInputBarStatefulState extends State<_ChatInputBarStateful> {
   }
 }
 
+class _ComposerIconButton extends StatelessWidget {
+  const _ComposerIconButton({
+    required this.icon,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Material(
+      color: AppColors.background,
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: SizedBox(
+          width: r.rw(40),
+          height: r.rw(40),
+          child: Icon(
+            icon,
+            size: r.sp(16),
+            color: onTap == null ? AppColors.textMuted : AppColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class ChatReadOnlyNotice extends StatelessWidget {
-  const ChatReadOnlyNotice({super.key, required this.message});
+  const ChatReadOnlyNotice({
+    super.key,
+    required this.message,
+    this.actionLabel,
+    this.onAction,
+  });
 
   final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -167,26 +218,70 @@ class ChatReadOnlyNotice extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(16),
-        vertical: r.rh(12),
+      padding: EdgeInsets.fromLTRB(
+        r.rw(14),
+        r.rh(12),
+        r.rw(14),
+        r.rh(12),
       ),
       decoration: BoxDecoration(
-        color: AppColors.warningBg,
+        color: AppColors.surface,
         border: Border(
           top: BorderSide(color: AppColors.border.withValues(alpha: 0.8)),
         ),
       ),
       child: SafeArea(
         top: false,
-        child: Text(
-          message,
-          textAlign: TextAlign.center,
-          style: GoogleFonts.inter(
-            fontSize: r.sp(12),
-            fontWeight: FontWeight.w500,
-            color: AppColors.textSecondary,
-          ),
+        child: Row(
+          children: [
+            Container(
+              width: r.rw(34),
+              height: r.rw(34),
+              decoration: BoxDecoration(
+                color: AppColors.warningBg,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                LucideIcons.info,
+                size: r.sp(15),
+                color: AppColors.warning,
+              ),
+            ),
+            HGapPx(10),
+            Expanded(
+              child: Text(
+                message,
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(12),
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                  height: 1.4,
+                ),
+              ),
+            ),
+            if (actionLabel != null && onAction != null) ...[
+              HGapPx(8),
+              TextButton(
+                onPressed: onAction,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.homeNavActive,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: r.rw(10),
+                    vertical: r.rh(6),
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  actionLabel!,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(12),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
