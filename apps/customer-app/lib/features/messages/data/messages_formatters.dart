@@ -56,4 +56,24 @@ abstract final class MessagesFormatters {
     final previous = messages[index - 1];
     return !isSameDay(current.timestamp, previous.timestamp);
   }
+
+  static bool isGroupedWithPrevious(
+    ChatMessage? previous,
+    ChatMessage current,
+  ) {
+    if (previous == null) return false;
+    if (previous.sender != current.sender) return false;
+    if (current.sender == MessageSender.system) return false;
+    return current.timestamp.difference(previous.timestamp).inMinutes < 5;
+  }
+
+  static bool isGroupedWithNext(
+    ChatMessage current,
+    ChatMessage? next,
+  ) {
+    if (next == null) return false;
+    if (current.sender != next.sender) return false;
+    if (current.sender == MessageSender.system) return false;
+    return next.timestamp.difference(current.timestamp).inMinutes < 5;
+  }
 }

@@ -1,6 +1,4 @@
 abstract final class CheckoutMockData {
-  static const tokenAmount = 500;
-
   static String sellerUpiId(String sellerId) {
     return switch (sellerId) {
       'shiv-electronics' => 'shiv.electronics@upi',

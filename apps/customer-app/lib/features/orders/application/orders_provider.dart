@@ -51,6 +51,15 @@ class OrdersState {
     }
     return OrdersMockData.reviewInfoFor(orderId);
   }
+
+  ActiveOrder? activeOrderById(String orderId) {
+    for (final order in activeOrders) {
+      if (order.id == orderId) {
+        return order;
+      }
+    }
+    return null;
+  }
 }
 
 class OrdersNotifier extends Notifier<OrdersState> {
@@ -99,6 +108,7 @@ class OrdersNotifier extends Notifier<OrdersState> {
         imageUrl: order.imageUrl,
         itemCount: order.itemCount,
         currentStage: nextStage,
+        createdAt: order.createdAt,
         etaMinutes: delivered ? null : order.etaMinutes,
         statusLabel: delivered ? 'Delivered' : order.statusLabel,
         driver: delivered ? null : order.driver,
@@ -168,6 +178,7 @@ class OrdersNotifier extends Notifier<OrdersState> {
         imageUrl: order.imageUrl,
         itemCount: order.itemCount,
         currentStage: OrderStage.delivered,
+        createdAt: order.createdAt,
         statusLabel: 'Delivered',
         trackingImageUrl: order.trackingImageUrl,
         showDetailedTracking: order.showDetailedTracking,

@@ -4,7 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'orders_models.dart';
 
 abstract final class OrdersMockData {
-  static const activeOrders = [
+  static final activeOrders = [
     ActiveOrder(
       id: 'order-ac',
       orderNumber: 'NZ48213',
@@ -15,6 +15,7 @@ abstract final class OrdersMockData {
       imageUrl:
           'https://images.unsplash.com/photo-1631545806609-01f817099c98?w=400&q=80',
       currentStage: OrderStage.outForDelivery,
+      createdAt: DateTime(2026, 8, 18, 10, 30),
       etaMinutes: 5,
       showDetailedTracking: true,
       trackingImageUrl:
@@ -36,6 +37,7 @@ abstract final class OrdersMockData {
       imageUrl:
           'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=400&q=80',
       currentStage: OrderStage.confirmed,
+      createdAt: DateTime(2026, 8, 18, 8, 15),
       itemCount: 6,
       statusLabel: 'Confirmed',
     ),

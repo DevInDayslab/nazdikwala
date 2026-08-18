@@ -21,7 +21,10 @@ class HomeSponsoredBanner extends StatelessWidget {
     return Container(
       margin: r.screenPadding.copyWith(top: 0, bottom: 0),
       width: double.infinity,
-      padding: EdgeInsets.all(r.rw(16)),
+      padding: EdgeInsets.symmetric(
+        horizontal: r.rw(12),
+        vertical: r.rh(10),
+      ),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -47,8 +50,8 @@ class HomeSponsoredBanner extends StatelessWidget {
             children: [
               Container(
                 padding: EdgeInsets.symmetric(
-                  horizontal: r.rw(10),
-                  vertical: r.rh(4),
+                  horizontal: r.rw(8),
+                  vertical: r.rh(3),
                 ),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
@@ -57,7 +60,7 @@ class HomeSponsoredBanner extends StatelessWidget {
                 child: Text(
                   data.badgeLabel,
                   style: GoogleFonts.inter(
-                    fontSize: r.sp(10),
+                    fontSize: r.sp(9),
                     fontWeight: FontWeight.w800,
                     color: AppColors.homeNavy,
                     letterSpacing: 0.4,
@@ -67,8 +70,8 @@ class HomeSponsoredBanner extends StatelessWidget {
               const Spacer(),
               Container(
                 padding: EdgeInsets.symmetric(
-                  horizontal: r.rw(8),
-                  vertical: r.rh(4),
+                  horizontal: r.rw(6),
+                  vertical: r.rh(2),
                 ),
                 decoration: BoxDecoration(
                   color: AppColors.brandOrange,
@@ -96,33 +99,33 @@ class HomeSponsoredBanner extends StatelessWidget {
               ),
             ],
           ),
-          VGapPx(12),
+          VGapPx(8),
           Text(
             data.headline,
             style: GoogleFonts.inter(
-              fontSize: r.sp(17),
+              fontSize: r.sp(14),
               fontWeight: FontWeight.w800,
               color: Colors.white,
-              height: 1.25,
+              height: 1.2,
             ),
           ),
           if (data.subtitle != null) ...[
-            VGapPx(6),
+            VGapPx(3),
             Text(
               data.subtitle!,
               style: GoogleFonts.inter(
-                fontSize: r.sp(12),
+                fontSize: r.sp(10),
                 fontWeight: FontWeight.w400,
                 color: Colors.white.withValues(alpha: 0.75),
               ),
             ),
           ],
           if (data.ctaLabel != null && data.promoCode != null) ...[
-            VGapPx(12),
+            VGapPx(8),
             Container(
               padding: EdgeInsets.symmetric(
-                horizontal: r.rw(12),
-                vertical: r.rh(8),
+                horizontal: r.rw(10),
+                vertical: r.rh(5),
               ),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.12),
@@ -137,7 +140,7 @@ class HomeSponsoredBanner extends StatelessWidget {
                   Text(
                     '${data.ctaLabel!}: ',
                     style: GoogleFonts.inter(
-                      fontSize: r.sp(11),
+                      fontSize: r.sp(10),
                       fontWeight: FontWeight.w500,
                       color: Colors.white.withValues(alpha: 0.85),
                     ),
@@ -145,7 +148,7 @@ class HomeSponsoredBanner extends StatelessWidget {
                   Text(
                     data.promoCode!,
                     style: GoogleFonts.inter(
-                      fontSize: r.sp(12),
+                      fontSize: r.sp(11),
                       fontWeight: FontWeight.w800,
                       color: AppColors.brandOrange,
                     ),
@@ -154,7 +157,7 @@ class HomeSponsoredBanner extends StatelessWidget {
               ),
             ),
           ],
-          VGapPx(12),
+          VGapPx(8),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -180,8 +183,8 @@ class _Dot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: active ? r.rw(16) : r.rw(6),
-      height: r.rw(6),
+      width: active ? r.rw(14) : r.rw(5),
+      height: r.rw(5),
       decoration: BoxDecoration(
         color: active
             ? Colors.white

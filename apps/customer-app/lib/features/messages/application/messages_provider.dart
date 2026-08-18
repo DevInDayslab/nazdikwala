@@ -23,6 +23,10 @@ class MessagesNotifier extends Notifier<MessagesState> {
     state = state.copyWith(searchQuery: query);
   }
 
+  void setFilter(MessagesFilter filter) {
+    state = state.copyWith(activeFilter: filter);
+  }
+
   void markConversationRead(String conversationId) {
     final conversations = state.conversations
         .map(
@@ -31,7 +35,19 @@ class MessagesNotifier extends Notifier<MessagesState> {
               : conversation,
         )
         .toList();
-    state = state.copyWith(conversations: conversations);
+
+    final threads = Map<String, List<ChatMessage>>.from(state.threads);
+    final messages = threads[conversationId];
+    if (messages != null) {
+      threads[conversationId] = messages
+          .map((message) => message.copyWith(isRead: true))
+          .toList();
+    }
+
+    state = state.copyWith(
+      conversations: conversations,
+      threads: threads,
+    );
   }
 
   void sendMessage(String conversationId, String text) {
@@ -50,6 +66,7 @@ class MessagesNotifier extends Notifier<MessagesState> {
       sender: MessageSender.customer,
       text: trimmed,
       timestamp: DateTime.now(),
+      isRead: true,
     );
 
     final threads = Map<String, List<ChatMessage>>.from(state.threads);
