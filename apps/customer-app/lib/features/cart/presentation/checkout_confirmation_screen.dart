@@ -1,0 +1,188 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_responsive.dart';
+import '../../messages/presentation/messages_navigation.dart';
+import '../../shops/data/shops_mock_data.dart';
+import '../application/cart_provider.dart';
+import '../data/cart_models.dart';
+import '../data/checkout_mock_data.dart';
+import 'widgets/checkout_confirmation_widgets.dart';
+
+class CheckoutConfirmationScreen extends ConsumerStatefulWidget {
+  const CheckoutConfirmationScreen({
+    super.key,
+    required this.sellerId,
+  });
+
+  final String sellerId;
+
+  @override
+  ConsumerState<CheckoutConfirmationScreen> createState() =>
+      _CheckoutConfirmationScreenState();
+}
+
+class _CheckoutConfirmationScreenState
+    extends ConsumerState<CheckoutConfirmationScreen> {
+  SellerTokenPaymentTab _paymentTab = SellerTokenPaymentTab.upi;
+  bool _hasMarkedPaid = false;
+  late final String _lockedAt;
+  late final String _notifiedAt;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _lockedAt = formatClockTime(now);
+    _notifiedAt = _lockedAt;
+  }
+
+  CartSellerGroup? _sellerGroup(CartState cart) {
+    for (final group in cart.sellerGroups) {
+      if (group.sellerId == widget.sellerId) {
+        return group;
+      }
+    }
+    return null;
+  }
+
+  void _copyUpi(String upiId) {
+    Clipboard.setData(ClipboardData(text: upiId));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('UPI ID copied')),
+    );
+  }
+
+  void _markPaid() {
+    setState(() => _hasMarkedPaid = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Seller will confirm your payment shortly')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cart = ref.watch(cartProvider);
+    final group = _sellerGroup(cart);
+
+    if (group == null || group.items.isEmpty) {
+      return Scaffold(
+        backgroundColor: AppColors.homeBg,
+        body: SafeArea(
+          child: Column(
+            children: [
+              _ConfirmationHeader(onBack: () => context.pop()),
+              const Expanded(
+                child: Center(child: Text('Order details not found.')),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final primaryItem = group.items.first;
+    final extraItemCount = group.itemCount - primaryItem.quantity;
+    final shop = ShopsMockData.shopById(widget.sellerId);
+    final upiId = CheckoutMockData.sellerUpiId(widget.sellerId);
+    final bankDetails = CheckoutMockData.sellerBankAccount(widget.sellerId);
+
+    return Scaffold(
+      backgroundColor: AppColors.homeBg,
+      body: SafeArea(
+        child: Column(
+          children: [
+            _ConfirmationHeader(onBack: () => context.pop()),
+            VGapPx(12),
+            Expanded(
+              child: ListView(
+                physics: const BouncingScrollPhysics(),
+                children: [
+                  DealLockedBanner(timestamp: _lockedAt),
+                  VGapPx(12),
+                  ConfirmationProductCard(
+                    item: primaryItem,
+                    sellerName: group.sellerName,
+                    sellerPayAmount: group.itemTotal,
+                    extraItemCount: extraItemCount > 0 ? extraItemCount : 0,
+                  ),
+                  VGapPx(16),
+                  const ConfirmationSectionTitle(title: '1. Delivery option'),
+                  VGapPx(8),
+                  const ConfirmationDeliveryCard(),
+                  VGapPx(16),
+                  const ConfirmationSectionTitle(title: '2. Connect with seller'),
+                  VGapPx(8),
+                  ConfirmationConnectSellerCard(
+                    sellerName: group.sellerName,
+                    imageColor: shop?.imageColor ?? primaryItem.imageColor,
+                    placeholderIcon:
+                        shop?.placeholderIcon ?? primaryItem.placeholderIcon,
+                    imageUrl: shop?.imageUrl,
+                    onChat: () => openShopChat(context, widget.sellerId),
+                  ),
+                  VGapPx(16),
+                  const ConfirmationSectionTitle(title: '3. Pay token to seller'),
+                  VGapPx(8),
+                  ConfirmationTokenPaymentCard(
+                    selectedTab: _paymentTab,
+                    onTabSelected: (tab) => setState(() => _paymentTab = tab),
+                    upiId: upiId,
+                    bankDetails: bankDetails,
+                    tokenAmount: CheckoutMockData.tokenAmount,
+                    onCopyUpi: () => _copyUpi(upiId),
+                    onMarkPaid: _markPaid,
+                    hasMarkedPaid: _hasMarkedPaid,
+                  ),
+                  VGapPx(16),
+                  const ConfirmationSectionTitle(
+                    title: '4. Waiting for confirmation',
+                  ),
+                  VGapPx(8),
+                  ConfirmationWaitingCard(
+                    timestamp: _notifiedAt,
+                    sellerNotified: _hasMarkedPaid,
+                  ),
+                  VGapPx(24),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ConfirmationHeader extends StatelessWidget {
+  const _ConfirmationHeader({required this.onBack});
+
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Padding(
+      padding: r.screenPadding.copyWith(top: r.rh(8), bottom: r.rh(4)),
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: onBack,
+            icon: Icon(
+              LucideIcons.arrowLeft,
+              size: r.iconMd,
+              color: AppColors.textPrimary,
+            ),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+          ),
+        ],
+      ),
+    );
+  }
+}

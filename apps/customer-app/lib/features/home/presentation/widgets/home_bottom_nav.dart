@@ -11,10 +11,12 @@ class HomeBottomNav extends StatelessWidget {
   const HomeBottomNav({
     super.key,
     this.selected = HomeNavItem.home,
+    this.cartBadgeCount = 0,
     this.onItemSelected,
   });
 
   final HomeNavItem selected;
+  final int cartBadgeCount;
   final ValueChanged<HomeNavItem>? onItemSelected;
 
   @override
@@ -64,6 +66,7 @@ class HomeBottomNav extends StatelessWidget {
                 icon: LucideIcons.shoppingCart,
                 label: 'Cart',
                 isSelected: selected == HomeNavItem.cart,
+                badgeCount: cartBadgeCount,
                 onTap: () => onItemSelected?.call(HomeNavItem.cart),
               ),
               _NavItem(
@@ -85,12 +88,14 @@ class _NavItem extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.isSelected,
+    this.badgeCount = 0,
     this.onTap,
   });
 
   final IconData icon;
   final String label;
   final bool isSelected;
+  final int badgeCount;
   final VoidCallback? onTap;
 
   @override
@@ -107,7 +112,38 @@ class _NavItem extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: r.sp(22), color: color),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(icon, size: r.sp(22), color: color),
+                if (badgeCount > 0)
+                  Positioned(
+                    right: -r.rw(6),
+                    top: -r.rh(4),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: r.rw(badgeCount > 9 ? 4 : 5),
+                        vertical: r.rh(2),
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.homeNavActive,
+                        borderRadius: BorderRadius.circular(r.rw(999)),
+                      ),
+                      constraints: BoxConstraints(minWidth: r.rw(16)),
+                      child: Text(
+                        badgeCount > 99 ? '99+' : '$badgeCount',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(9),
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          height: 1.1,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
             VGapPx(4),
             Text(
               label,

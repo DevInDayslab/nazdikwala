@@ -3,7 +3,11 @@ import 'package:go_router/go_router.dart';
 
 import 'routes.dart';
 import '../../features/cart/presentation/cart_screen.dart';
+import '../../features/cart/presentation/checkout_confirmation_screen.dart';
+import '../../features/cart/presentation/checkout_screen.dart';
+import '../../features/food/presentation/punjabi_dhaba_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/jobs/presentation/jobs_near_you_screen.dart';
 import '../../features/onboarding/presentation/address_screen.dart';
 import '../../features/onboarding/presentation/location_denied_screen.dart';
 import '../../features/onboarding/presentation/location_screen.dart';
@@ -13,9 +17,16 @@ import '../../features/onboarding/presentation/otp_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
 import '../../features/onboarding/presentation/welcome_screen.dart';
 import '../../features/orders/presentation/orders_screen.dart';
+import '../../features/orders/presentation/rate_order_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/search/presentation/search_screen.dart';
+import '../../features/services/presentation/urban_services_screen.dart';
 import '../../features/shell/presentation/customer_shell.dart';
+import '../../features/products/presentation/product_detail_screen.dart';
+import '../../features/messages/presentation/chat_screen.dart';
+import '../../features/messages/presentation/messages_screen.dart';
+import '../../features/shops/presentation/shop_detail_screen.dart';
+import '../../features/shops/presentation/shops_near_you_screen.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -56,6 +67,21 @@ GoRouter createAppRouter() {
         path: AppRoutes.notifications,
         builder: (context, state) => const NotificationsScreen(),
       ),
+      GoRoute(
+        path: AppRoutes.messages,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const MessagesScreen(),
+        routes: [
+          GoRoute(
+            path: ':conversationId',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) {
+              final conversationId = state.pathParameters['conversationId']!;
+              return ChatScreen(conversationId: conversationId);
+            },
+          ),
+        ],
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return CustomerShell(navigationShell: navigationShell);
@@ -66,6 +92,40 @@ GoRouter createAppRouter() {
               GoRoute(
                 path: AppRoutes.home,
                 builder: (context, state) => const HomeScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'shops',
+                    builder: (context, state) => const ShopsNearYouScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':shopId',
+                        builder: (context, state) {
+                          final shopId = state.pathParameters['shopId']!;
+                          return ShopDetailScreen(shopId: shopId);
+                        },
+                      ),
+                    ],
+                  ),
+                  GoRoute(
+                    path: 'products/:productId',
+                    builder: (context, state) {
+                      final productId = state.pathParameters['productId']!;
+                      return ProductDetailScreen(productId: productId);
+                    },
+                  ),
+                  GoRoute(
+                    path: 'jobs',
+                    builder: (context, state) => const JobsNearYouScreen(),
+                  ),
+                  GoRoute(
+                    path: 'services',
+                    builder: (context, state) => const UrbanServicesScreen(),
+                  ),
+                  GoRoute(
+                    path: 'food/punjabi-dhaba',
+                    builder: (context, state) => const PunjabiDhabaScreen(),
+                  ),
+                ],
               ),
             ],
           ),
@@ -82,6 +142,16 @@ GoRouter createAppRouter() {
               GoRoute(
                 path: AppRoutes.orders,
                 builder: (context, state) => const OrdersScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'rate/:orderId',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) {
+                      final orderId = state.pathParameters['orderId']!;
+                      return RateOrderScreen(orderId: orderId);
+                    },
+                  ),
+                ],
               ),
             ],
           ),
@@ -90,6 +160,24 @@ GoRouter createAppRouter() {
               GoRoute(
                 path: AppRoutes.cart,
                 builder: (context, state) => const CartScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'checkout/:sellerId',
+                    builder: (context, state) {
+                      final sellerId = state.pathParameters['sellerId']!;
+                      return CheckoutScreen(sellerId: sellerId);
+                    },
+                    routes: [
+                      GoRoute(
+                        path: 'confirmed',
+                        builder: (context, state) {
+                          final sellerId = state.pathParameters['sellerId']!;
+                          return CheckoutConfirmationScreen(sellerId: sellerId);
+                        },
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),

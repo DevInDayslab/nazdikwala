@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_responsive.dart';
+import '../../messages/presentation/messages_navigation.dart';
 import '../data/search_mock_data.dart';
 import '../data/search_models.dart';
 import 'widgets/search_filter_chips.dart';
@@ -53,7 +54,10 @@ class _SearchScreenState extends State<SearchScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SearchTopBar(query: widget.initialQuery),
+            SearchTopBar(
+              query: widget.initialQuery,
+              onChatTap: () => openMessages(context),
+            ),
             VGapPx(12),
             SearchFilterChips(
               filters: _filters,
@@ -63,7 +67,11 @@ class _SearchScreenState extends State<SearchScreen> {
             ...widget.results.map(
               (result) => Padding(
                 padding: EdgeInsets.only(bottom: r.rh(12)),
-                child: SearchResultCard(item: result),
+                child: SearchResultCard(
+                  item: result,
+                  onChatSeller: () =>
+                      openSellerChat(context, result.sellerName),
+                ),
               ),
             ),
             const SearchPremiumCard(),

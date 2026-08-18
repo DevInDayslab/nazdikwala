@@ -1,0 +1,704 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_responsive.dart';
+import '../../../home/presentation/widgets/home_card_image.dart';
+import '../../data/cart_formatters.dart';
+import '../../data/cart_models.dart';
+import '../../data/checkout_mock_data.dart';
+
+class DealLockedBanner extends StatelessWidget {
+  const DealLockedBanner({
+    super.key,
+    required this.timestamp,
+  });
+
+  final String timestamp;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Container(
+      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
+      padding: EdgeInsets.symmetric(
+        horizontal: r.rw(14),
+        vertical: r.rh(12),
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.successBg,
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        border: Border.all(
+          color: AppColors.success.withValues(alpha: 0.2),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            LucideIcons.circleCheck,
+            size: r.sp(18),
+            color: AppColors.success,
+          ),
+          HGapPx(10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Deal Locked!',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(14),
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.success,
+                  ),
+                ),
+                VGapPx(2),
+                Text(
+                  'Token paid • seller notified',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(12),
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            timestamp,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(13),
+              fontWeight: FontWeight.w700,
+              color: AppColors.success,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ConfirmationProductCard extends StatelessWidget {
+  const ConfirmationProductCard({
+    super.key,
+    required this.item,
+    required this.sellerName,
+    required this.sellerPayAmount,
+    this.extraItemCount = 0,
+  });
+
+  final CartLineItem item;
+  final String sellerName;
+  final int sellerPayAmount;
+  final int extraItemCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final imageSize = r.rw(56);
+
+    return Container(
+      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
+      padding: EdgeInsets.all(r.rw(14)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              HomeCardImage(
+                width: imageSize,
+                height: imageSize,
+                imageColor: item.imageColor,
+                placeholderIcon: item.placeholderIcon,
+                imageUrl: item.imageUrl,
+                borderRadius: BorderRadius.circular(r.radiusMd),
+              ),
+              HGapPx(12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.productName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(14),
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                        height: 1.25,
+                      ),
+                    ),
+                    VGapPx(4),
+                    Text(
+                      'Sold by $sellerName',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(12),
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    if (extraItemCount > 0) ...[
+                      VGapPx(2),
+                      Text(
+                        '+$extraItemCount more ${extraItemCount == 1 ? 'item' : 'items'}',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(11),
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.homeNavActive,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          VGapPx(14),
+          Divider(color: AppColors.border.withValues(alpha: 0.9), height: 1),
+          VGapPx(12),
+          Row(
+            children: [
+              Text(
+                'You Pay to Seller',
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(13),
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                CartFormatters.inr(sellerPayAmount),
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(16),
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ConfirmationSectionTitle extends StatelessWidget {
+  const ConfirmationSectionTitle({
+    super.key,
+    required this.title,
+  });
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Padding(
+      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+      child: Text(
+        title,
+        style: GoogleFonts.inter(
+          fontSize: r.sp(12),
+          fontWeight: FontWeight.w700,
+          color: AppColors.textMuted,
+        ),
+      ),
+    );
+  }
+}
+
+class ConfirmationDeliveryCard extends StatelessWidget {
+  const ConfirmationDeliveryCard({
+    super.key,
+    this.label = 'Pickup by Self — No charges',
+  });
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Container(
+      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
+      padding: EdgeInsets.symmetric(
+        horizontal: r.rw(14),
+        vertical: r.rh(14),
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        border: Border.all(
+          color: AppColors.homeNavActive,
+          width: 1.5,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            LucideIcons.house,
+            size: r.sp(18),
+            color: AppColors.homeNavActive,
+          ),
+          HGapPx(12),
+          Expanded(
+            child: Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(14),
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ConfirmationConnectSellerCard extends StatelessWidget {
+  const ConfirmationConnectSellerCard({
+    super.key,
+    required this.sellerName,
+    required this.imageColor,
+    required this.placeholderIcon,
+    this.imageUrl,
+    required this.onChat,
+  });
+
+  final String sellerName;
+  final Color imageColor;
+  final IconData placeholderIcon;
+  final String? imageUrl;
+  final VoidCallback onChat;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final avatarSize = r.rw(44);
+
+    return Container(
+      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
+      padding: EdgeInsets.all(r.rw(14)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
+      ),
+      child: Row(
+        children: [
+          HomeCardImage(
+            width: avatarSize,
+            height: avatarSize,
+            imageColor: imageColor,
+            placeholderIcon: placeholderIcon,
+            imageUrl: imageUrl,
+            borderRadius: BorderRadius.circular(avatarSize / 2),
+          ),
+          HGapPx(12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  sellerName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(14),
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                VGapPx(2),
+                Text(
+                  'Typically replies in 5 mins',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(12),
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          HGapPx(8),
+          FilledButton.icon(
+            onPressed: onChat,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.homeNavActive,
+              foregroundColor: Colors.white,
+              padding: EdgeInsets.symmetric(
+                horizontal: r.rw(14),
+                vertical: r.rh(10),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(r.radiusLg),
+              ),
+            ),
+            icon: Icon(LucideIcons.messageCircle, size: r.sp(14)),
+            label: Text(
+              'Chat',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ConfirmationTokenPaymentCard extends StatelessWidget {
+  const ConfirmationTokenPaymentCard({
+    super.key,
+    required this.selectedTab,
+    required this.onTabSelected,
+    required this.upiId,
+    required this.bankDetails,
+    required this.tokenAmount,
+    required this.onCopyUpi,
+    required this.onMarkPaid,
+    this.hasMarkedPaid = false,
+  });
+
+  final SellerTokenPaymentTab selectedTab;
+  final ValueChanged<SellerTokenPaymentTab> onTabSelected;
+  final String upiId;
+  final String bankDetails;
+  final int tokenAmount;
+  final VoidCallback onCopyUpi;
+  final VoidCallback onMarkPaid;
+  final bool hasMarkedPaid;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Container(
+      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
+      padding: EdgeInsets.all(r.rw(14)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _PaymentTab(
+                label: 'UPI',
+                selected: selectedTab == SellerTokenPaymentTab.upi,
+                onTap: () => onTabSelected(SellerTokenPaymentTab.upi),
+              ),
+              _PaymentTab(
+                label: 'QR Code',
+                selected: selectedTab == SellerTokenPaymentTab.qrCode,
+                onTap: () => onTabSelected(SellerTokenPaymentTab.qrCode),
+              ),
+              _PaymentTab(
+                label: 'Bank Transfer',
+                selected: selectedTab == SellerTokenPaymentTab.bankTransfer,
+                onTap: () => onTabSelected(SellerTokenPaymentTab.bankTransfer),
+              ),
+            ],
+          ),
+          VGapPx(14),
+          _buildTabContent(context),
+          VGapPx(14),
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.symmetric(
+              horizontal: r.rw(12),
+              vertical: r.rh(10),
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.warningBg,
+              borderRadius: BorderRadius.circular(r.radiusMd),
+              border: Border.all(
+                color: AppColors.warning.withValues(alpha: 0.25),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  LucideIcons.triangleAlert,
+                  size: r.sp(16),
+                  color: AppColors.warning,
+                ),
+                HGapPx(8),
+                Expanded(
+                  child: Text(
+                    'Payment goes directly to the seller. Nazdikwala does not hold this payment.',
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(12),
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          VGapPx(14),
+          FilledButton.icon(
+            onPressed: hasMarkedPaid ? null : onMarkPaid,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.homeNavActive,
+              foregroundColor: Colors.white,
+              disabledBackgroundColor:
+                  AppColors.homeNavActive.withValues(alpha: 0.45),
+              minimumSize: Size(double.infinity, r.rh(50)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(r.radiusLg),
+              ),
+            ),
+            icon: Icon(
+              hasMarkedPaid ? LucideIcons.circleCheck : LucideIcons.lock,
+              size: r.sp(16),
+            ),
+            label: Text(
+              hasMarkedPaid
+                  ? 'Payment Marked'
+                  : 'I Have Paid ${CartFormatters.inr(tokenAmount)}',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(14),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTabContent(BuildContext context) {
+    final r = context.r;
+
+    return switch (selectedTab) {
+      SellerTokenPaymentTab.upi => Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(
+            horizontal: r.rw(12),
+            vertical: r.rh(12),
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.homeBg,
+            borderRadius: BorderRadius.circular(r.radiusMd),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'UPI ID',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(11),
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    VGapPx(4),
+                    Text(
+                      upiId,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(14),
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton.icon(
+                onPressed: onCopyUpi,
+                icon: Icon(LucideIcons.copy, size: r.sp(14)),
+                label: Text(
+                  'Copy',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(13),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.homeNavActive,
+                ),
+              ),
+            ],
+          ),
+        ),
+      SellerTokenPaymentTab.qrCode => Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(r.rw(16)),
+          decoration: BoxDecoration(
+            color: AppColors.homeBg,
+            borderRadius: BorderRadius.circular(r.radiusMd),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: r.rw(120),
+                height: r.rw(120),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(r.radiusMd),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Icon(
+                  LucideIcons.qrCode,
+                  size: r.sp(56),
+                  color: AppColors.textMuted,
+                ),
+              ),
+              VGapPx(10),
+              Text(
+                'Scan seller QR to pay token',
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(12),
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      SellerTokenPaymentTab.bankTransfer => Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(
+            horizontal: r.rw(12),
+            vertical: r.rh(12),
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.homeBg,
+            borderRadius: BorderRadius.circular(r.radiusMd),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Text(
+            bankDetails,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(13),
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+              height: 1.45,
+            ),
+          ),
+        ),
+    };
+  }
+}
+
+class _PaymentTab extends StatelessWidget {
+  const _PaymentTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          children: [
+            Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected
+                    ? AppColors.homeNavActive
+                    : AppColors.textMuted,
+              ),
+            ),
+            VGapPx(8),
+            Container(
+              height: 2,
+              decoration: BoxDecoration(
+                color: selected ? AppColors.homeNavActive : Colors.transparent,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ConfirmationWaitingCard extends StatelessWidget {
+  const ConfirmationWaitingCard({
+    super.key,
+    required this.timestamp,
+    this.sellerNotified = true,
+  });
+
+  final String timestamp;
+  final bool sellerNotified;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Container(
+      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
+      padding: EdgeInsets.all(r.rw(14)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              sellerNotified
+                  ? 'Seller notified of your payment'
+                  : 'Waiting for seller confirmation',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+          Text(
+            timestamp,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(13),
+              fontWeight: FontWeight.w700,
+              color: AppColors.brandOrange,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
