@@ -7,6 +7,7 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../home/data/home_feed_models.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../home/presentation/widgets/home_product_card.dart';
+import '../../../home/presentation/widgets/home_section_header.dart';
 import '../../data/shops_models.dart';
 import '../shop_navigation.dart';
 
@@ -526,12 +527,20 @@ class ShopDetailProductsSection extends StatelessWidget {
   const ShopDetailProductsSection({
     super.key,
     required this.products,
+    this.title = 'Products',
+    this.subtitle = 'From this shop',
+    this.icon = LucideIcons.tag,
+    this.carousel = false,
     this.onViewAll,
   });
 
-  static const previewCount = 6;
+  static const previewCount = 10;
 
   final List<ShopProductPreview> products;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final bool carousel;
   final VoidCallback? onViewAll;
 
   @override
@@ -540,36 +549,42 @@ class ShopDetailProductsSection extends StatelessWidget {
 
     final r = context.r;
     final preview = products.take(previewCount).toList();
-    final showViewAll = onViewAll != null;
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final spacing = r.rw(10);
-            final tileWidth = (constraints.maxWidth - spacing) / 2;
-            final extent = HomeProductCard.tileHeightForWidth(tileWidth, r);
-
-            return GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
+        HomeSectionHeader(
+          icon: icon,
+          title: title,
+          subtitle: subtitle,
+          onSeeAll: onViewAll,
+          padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+        ),
+        VGapPx(12),
+        if (carousel)
+          _ShopMenuCarousel(
+            products: preview,
+            onItemTap: onViewAll,
+          )
+        else
+          SizedBox(
+            height: HomeProductCard.gridHeight(r),
+            child: GridView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+              physics: const BouncingScrollPhysics(),
               itemCount: preview.length,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
-                crossAxisSpacing: spacing,
-                mainAxisSpacing: r.rh(12),
-                mainAxisExtent: extent,
+                mainAxisExtent: HomeProductCard.tileWidth(r),
+                mainAxisSpacing: r.rw(10),
+                crossAxisSpacing: r.rh(14),
               ),
               itemBuilder: (context, index) {
                 return HomeProductCard(item: _toHomeProduct(preview[index]));
               },
-            );
-          },
-        ),
-        if (showViewAll) ...[
-          VGapPx(12),
-          _ShopViewAllButton(onTap: onViewAll!),
-        ],
+            ),
+          ),
       ],
     );
   }
@@ -589,10 +604,103 @@ class ShopDetailProductsSection extends StatelessWidget {
   }
 }
 
-class _ShopViewAllButton extends StatelessWidget {
-  const _ShopViewAllButton({required this.onTap});
+class _ShopMenuCarousel extends StatefulWidget {
+  const _ShopMenuCarousel({required this.products, this.onItemTap});
 
-  final VoidCallback onTap;
+  final List<ShopProductPreview> products;
+  final VoidCallback? onItemTap;
+
+  @override
+  State<_ShopMenuCarousel> createState() => _ShopMenuCarouselState();
+}
+
+class _ShopMenuCarouselState extends State<_ShopMenuCarousel> {
+  late final PageController _controller;
+  int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = PageController(viewportFraction: 0.72);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final products = widget.products;
+    final imageHeight = r.rh(128);
+    final cardHeight = imageHeight + r.rh(52);
+
+    return Column(
+      children: [
+        SizedBox(
+          height: cardHeight,
+          child: PageView.builder(
+            controller: _controller,
+            padEnds: false,
+            physics: const BouncingScrollPhysics(),
+            itemCount: products.length,
+            onPageChanged: (index) => setState(() => _index = index),
+            itemBuilder: (context, index) {
+              return Padding(
+                padding: EdgeInsets.only(
+                  left: index == 0 ? r.screenPadding.left : r.rw(5),
+                  right: index == products.length - 1
+                      ? r.screenPadding.right
+                      : r.rw(5),
+                ),
+                child: _MenuCarouselCard(
+                  product: products[index],
+                  imageHeight: imageHeight,
+                  onTap: widget.onItemTap,
+                ),
+              );
+            },
+          ),
+        ),
+        if (products.length > 1) ...[
+          VGapPx(12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < products.length; i++) ...[
+                if (i > 0) HGapPx(5),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: i == _index ? r.rw(16) : r.rw(6),
+                  height: r.rh(6),
+                  decoration: BoxDecoration(
+                    color: i == _index
+                        ? AppColors.homeNavActive
+                        : AppColors.border,
+                    borderRadius: BorderRadius.circular(r.rw(8)),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _MenuCarouselCard extends StatelessWidget {
+  const _MenuCarouselCard({
+    required this.product,
+    required this.imageHeight,
+    this.onTap,
+  });
+
+  final ShopProductPreview product;
+  final double imageHeight;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -602,36 +710,40 @@ class _ShopViewAllButton extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(r.rw(18)),
-        child: Ink(
-          width: double.infinity,
-          padding: EdgeInsets.symmetric(vertical: r.rh(13)),
-          decoration: BoxDecoration(
-            color: AppColors.homeNavActive.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(r.rw(18)),
-            border: Border.all(
-              color: AppColors.homeNavActive.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            HomeCardImage(
+              width: double.infinity,
+              height: imageHeight,
+              imageColor: product.imageColor,
+              placeholderIcon: product.placeholderIcon,
+              imageUrl: product.imageUrl,
+              borderRadius: BorderRadius.circular(r.radiusLg),
             ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                'View All',
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(14),
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.homeNavActive,
-                ),
+            VGapPx(8),
+            Text(
+              product.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+                height: 1.2,
               ),
-              HGapPx(4),
-              Icon(
-                LucideIcons.chevronRight,
-                size: r.sp(16),
-                color: AppColors.homeNavActive,
+            ),
+            VGapPx(2),
+            Text(
+              product.price,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(12),
+                fontWeight: FontWeight.w600,
+                color: AppColors.textMuted,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

@@ -8,16 +8,14 @@ import '../../data/shops_models.dart';
 import '../shop_navigation.dart';
 
 class SponsoredShopCard extends StatelessWidget {
-  const SponsoredShopCard({
-    super.key,
-    required this.shop,
-    this.onTap,
-  });
+  const SponsoredShopCard({super.key, required this.shop, this.onTap});
 
   final ShopItem shop;
   final VoidCallback? onTap;
 
-  static double listHeight(AppResponsive r) => r.rh(178);
+  static double imageHeight(AppResponsive r) => r.rw(118);
+
+  static double listHeight(AppResponsive r) => imageHeight(r) + r.rh(56);
 
   void _handleTap(BuildContext context) {
     if (onTap != null) {
@@ -32,107 +30,104 @@ class SponsoredShopCard extends StatelessWidget {
     final r = context.r;
     final width = r.rw(210);
     final hasOffer = shop.offer != null;
-    final footerHeight = r.rh(hasOffer ? 42 : 24);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxHeight = constraints.maxHeight;
-        final imageHeight = maxHeight.isFinite
-            ? (maxHeight - footerHeight).clamp(r.rh(96), r.rh(118))
-            : r.rh(118);
-
-        return Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => _handleTap(context),
-            borderRadius: BorderRadius.circular(r.radiusLg),
-            child: SizedBox(
-              width: width,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _handleTap(context),
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        child: SizedBox(
+          width: width,
+          height: listHeight(r),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
                 children: [
-                  Stack(
-                    children: [
-                      HomeCardImage(
-                        width: width,
-                        height: imageHeight,
-                        imageColor: shop.imageColor,
-                        placeholderIcon: shop.placeholderIcon,
-                        imageUrl: shop.imageUrl,
-                        borderRadius: BorderRadius.circular(r.radiusLg),
+                  HomeCardImage(
+                    width: width,
+                    height: imageHeight(r),
+                    imageColor: shop.imageColor,
+                    placeholderIcon: shop.placeholderIcon,
+                    imageUrl: shop.imageUrl,
+                    borderRadius: BorderRadius.circular(r.radiusLg),
+                  ),
+                  Positioned(
+                    top: r.rh(8),
+                    left: r.rw(8),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: r.rw(8),
+                        vertical: r.rh(3),
                       ),
-                      Positioned(
-                        top: r.rh(8),
-                        left: r.rw(8),
-                        child: Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: r.rw(8),
-                            vertical: r.rh(3),
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.homeNavActive,
-                            borderRadius: BorderRadius.circular(r.radiusSm),
-                          ),
-                          child: Text(
-                            'Sponsored',
-                            style: GoogleFonts.inter(
-                              fontSize: r.sp(9),
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
+                      decoration: BoxDecoration(
+                        color: AppColors.homeNavActive,
+                        borderRadius: BorderRadius.circular(r.radiusSm),
+                      ),
+                      child: Text(
+                        'Sponsored',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(9),
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
                         ),
                       ),
-                    ],
-                  ),
-                  VGapPx(6),
-                  Text(
-                    shop.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(14),
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                      height: 1.2,
                     ),
                   ),
-                  if (hasOffer) ...[
-                    VGapPx(2),
-                    Text(
-                      shop.offer!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(11),
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.promoGreen,
-                        height: 1.2,
-                      ),
-                    ),
-                  ],
                 ],
               ),
-            ),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(top: r.rh(8)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        shop.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(14),
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                          height: 1.2,
+                        ),
+                      ),
+                      if (hasOffer) ...[
+                        VGapPx(4),
+                        Text(
+                          shop.offer!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(11),
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.promoGreen,
+                            height: 1.2,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
 
 class TopRatedShopCard extends StatelessWidget {
-  const TopRatedShopCard({
-    super.key,
-    required this.shop,
-    this.onTap,
-  });
+  const TopRatedShopCard({super.key, required this.shop, this.onTap});
 
   final ShopItem shop;
   final VoidCallback? onTap;
 
-  static double listHeight(AppResponsive r) => r.rh(148);
+  static double imageSize(AppResponsive r) => r.rw(118);
+
+  static double listHeight(AppResponsive r) => imageSize(r) + r.rh(48);
 
   void _handleTap(BuildContext context) {
     if (onTap != null) {
@@ -145,75 +140,70 @@ class TopRatedShopCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final width = r.rw(118);
-    final footerHeight = r.rh(38);
+    final width = imageSize(r);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxHeight = constraints.maxHeight;
-        final imageSize = maxHeight.isFinite
-            ? (maxHeight - footerHeight).clamp(r.rw(80), r.rw(92))
-            : r.rw(92);
-
-        return Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => _handleTap(context),
-            borderRadius: BorderRadius.circular(r.radiusMd),
-            child: SizedBox(
-              width: width,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  HomeCardImage(
-                    width: imageSize,
-                    height: imageSize,
-                    imageColor: shop.imageColor,
-                    placeholderIcon: shop.placeholderIcon,
-                    imageUrl: shop.imageUrl,
-                    borderRadius: BorderRadius.circular(r.radiusMd),
-                  ),
-                  VGapPx(6),
-                  Text(
-                    shop.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(13),
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                      height: 1.2,
-                    ),
-                  ),
-                  VGapPx(2),
-                  Text(
-                    '● Open · ${shop.distance}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(11),
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.promoGreen,
-                      height: 1.2,
-                    ),
-                  ),
-                ],
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _handleTap(context),
+        borderRadius: BorderRadius.circular(r.radiusMd),
+        child: SizedBox(
+          width: width,
+          height: listHeight(r),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              HomeCardImage(
+                width: width,
+                height: width,
+                imageColor: shop.imageColor,
+                placeholderIcon: shop.placeholderIcon,
+                imageUrl: shop.imageUrl,
+                borderRadius: BorderRadius.circular(r.radiusMd),
               ),
-            ),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(top: r.rh(8)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        shop.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(13),
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                          height: 1.2,
+                        ),
+                      ),
+                      VGapPx(4),
+                      Text(
+                        '● Open · ${shop.distance}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(11),
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.promoGreen,
+                          height: 1.2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
 
 class ShopListCard extends StatelessWidget {
-  const ShopListCard({
-    super.key,
-    required this.shop,
-    this.onTap,
-  });
+  const ShopListCard({super.key, required this.shop, this.onTap});
 
   final ShopItem shop;
   final VoidCallback? onTap;
@@ -236,9 +226,8 @@ class ShopListCard extends StatelessWidget {
       child: InkWell(
         onTap: () => _handleTap(context),
         borderRadius: BorderRadius.circular(r.radiusLg),
-        child: Container(
-          margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-          padding: EdgeInsets.all(r.rw(10)),
+        child: Ink(
+          padding: EdgeInsets.all(r.rw(12)),
           decoration: BoxDecoration(
             color: AppColors.surface,
             borderRadius: BorderRadius.circular(r.radiusLg),
@@ -252,7 +241,7 @@ class ShopListCard extends StatelessWidget {
             ],
           ),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               HomeCardImage(
                 width: imageSize,
@@ -275,6 +264,7 @@ class ShopListCard extends StatelessWidget {
                         fontSize: r.sp(14),
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
+                        height: 1.2,
                       ),
                     ),
                     VGapPx(4),
@@ -286,7 +276,7 @@ class ShopListCard extends StatelessWidget {
                         fontSize: r.sp(11),
                         fontWeight: FontWeight.w400,
                         color: AppColors.textMuted,
-                        height: 1.3,
+                        height: 1.35,
                       ),
                     ),
                     if (shop.offer != null) ...[
@@ -299,6 +289,7 @@ class ShopListCard extends StatelessWidget {
                           fontSize: r.sp(12),
                           fontWeight: FontWeight.w700,
                           color: AppColors.promoGreen,
+                          height: 1.2,
                         ),
                       ),
                     ],

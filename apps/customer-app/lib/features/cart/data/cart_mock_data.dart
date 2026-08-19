@@ -38,11 +38,24 @@ abstract final class CartMockData {
       sellerName: 'Ravi Electronics',
       unitPrice: 1999,
       mrp: 2999,
-      quantity: 1,
+      quantity: 2,
       imageColor: Color(0xFF475569),
       placeholderIcon: LucideIcons.headphones,
       imageUrl:
           'https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=400&q=80',
+    ),
+    CartLineItem(
+      productId: 'butter-chicken',
+      productName: 'Butter Chicken',
+      sellerId: 'punjabi-dhaba',
+      sellerName: 'Punjabi Dhaba',
+      unitPrice: 320,
+      mrp: 320,
+      quantity: 1,
+      imageColor: Color(0xFFB45309),
+      placeholderIcon: LucideIcons.utensils,
+      imageUrl:
+          'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?w=400&q=80',
     ),
   ];
 }

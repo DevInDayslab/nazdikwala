@@ -28,9 +28,7 @@ class CartLineItem {
   int get lineTotal => unitPrice * quantity;
   int get lineSavings => (mrp - unitPrice) * quantity;
 
-  CartLineItem copyWith({
-    int? quantity,
-  }) {
+  CartLineItem copyWith({int? quantity}) {
     return CartLineItem(
       productId: productId,
       productName: productName,
@@ -63,32 +61,41 @@ class CartSellerGroup {
   int get itemCount => items.fold(0, (sum, item) => sum + item.quantity);
   int get totalMrp =>
       items.fold(0, (sum, item) => sum + (item.mrp * item.quantity));
-  int get totalSavings =>
-      items.fold(0, (sum, item) => sum + item.lineSavings);
+  int get totalSavings => items.fold(0, (sum, item) => sum + item.lineSavings);
 }
 
 class CartState {
-  const CartState({
-    this.items = const [],
-    this.couponApplied = false,
-  });
+  const CartState({this.items = const [], this.couponApplied = false});
 
   final List<CartLineItem> items;
   final bool couponApplied;
 
   bool get isEmpty => items.isEmpty;
 
-  int get totalItemCount =>
-      items.fold(0, (sum, item) => sum + item.quantity);
+  int get totalItemCount => items.fold(0, (sum, item) => sum + item.quantity);
 
   int get subtotal => items.fold(0, (sum, item) => sum + item.lineTotal);
 
-  int get totalMrp => items.fold(0, (sum, item) => sum + (item.mrp * item.quantity));
+  int get totalMrp =>
+      items.fold(0, (sum, item) => sum + (item.mrp * item.quantity));
 
-  int get totalSavings =>
-      items.fold(0, (sum, item) => sum + item.lineSavings);
+  int get totalSavings => items.fold(0, (sum, item) => sum + item.lineSavings);
 
   int get grandTotal => subtotal;
+
+  int quantityFor({required String sellerId, required String productId}) {
+    final key = '$sellerId::$productId';
+    for (final item in items) {
+      if (item.lineKey == key) return item.quantity;
+    }
+    return 0;
+  }
+
+  int subtotalForSeller(String sellerId) {
+    return items
+        .where((item) => item.sellerId == sellerId)
+        .fold(0, (sum, item) => sum + item.lineTotal);
+  }
 
   List<CartSellerGroup> get sellerGroups {
     final groups = <String, List<CartLineItem>>{};
@@ -107,10 +114,7 @@ class CartState {
         .toList();
   }
 
-  CartState copyWith({
-    List<CartLineItem>? items,
-    bool? couponApplied,
-  }) {
+  CartState copyWith({List<CartLineItem>? items, bool? couponApplied}) {
     return CartState(
       items: items ?? this.items,
       couponApplied: couponApplied ?? this.couponApplied,

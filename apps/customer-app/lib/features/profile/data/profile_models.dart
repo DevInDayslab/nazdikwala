@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../products/data/product_models.dart';
+
 class SavedAddress {
   const SavedAddress({
     required this.id,
@@ -59,7 +61,38 @@ class WishlistItem {
     required this.imageColor,
     required this.placeholderIcon,
     this.imageUrl,
+    this.shopId,
+    this.mrp,
+    this.discountPercent = 0,
+    this.quantityLabel,
+    this.rating,
+    this.reviewCount,
+    this.salePriceLabel,
+    this.mrpLabel,
+    this.savingsLabel,
   });
+
+  factory WishlistItem.fromProduct(ProductDetail product) {
+    return WishlistItem(
+      id: 'wl-${product.id}',
+      productId: product.id,
+      name: product.name,
+      storeName: product.seller.name,
+      shopId: product.seller.shopId,
+      price: _parseAmount(product.salePrice),
+      mrp: _parseAmount(product.mrp),
+      discountPercent: product.discountPercent,
+      quantityLabel: product.quantityLabel ?? product.subtitle,
+      rating: product.rating,
+      reviewCount: product.reviewCount,
+      salePriceLabel: product.salePrice,
+      mrpLabel: product.mrp,
+      savingsLabel: product.savingsLabel,
+      imageColor: product.imageColor,
+      placeholderIcon: product.placeholderIcon,
+      imageUrl: product.imageUrl,
+    );
+  }
 
   final String id;
   final String productId;
@@ -69,6 +102,61 @@ class WishlistItem {
   final Color imageColor;
   final IconData placeholderIcon;
   final String? imageUrl;
+  final String? shopId;
+  final int? mrp;
+  final int discountPercent;
+  final String? quantityLabel;
+  final double? rating;
+  final int? reviewCount;
+  final String? salePriceLabel;
+  final String? mrpLabel;
+  final String? savingsLabel;
+
+  bool get hasDiscount => discountPercent > 0 && displaySalePrice != displayMrp;
+
+  String get displaySalePrice => salePriceLabel ?? '₹$price';
+
+  String get displayMrp =>
+      mrpLabel ?? (mrp != null ? '₹$mrp' : displaySalePrice);
+
+  ProductDetail toProductDetail() {
+    return ProductDetail(
+      id: productId,
+      name: name,
+      subtitle: quantityLabel ?? storeName,
+      breadcrumbs: const ['Home', 'Wishlist'],
+      imageColor: imageColor,
+      placeholderIcon: placeholderIcon,
+      imageUrl: imageUrl,
+      galleryImageUrls: [?imageUrl],
+      mrp: displayMrp,
+      salePrice: displaySalePrice,
+      discountPercent: discountPercent,
+      savingsLabel: savingsLabel ?? '',
+      rating: rating ?? 0,
+      reviewCount: reviewCount ?? 0,
+      quantityLabel: quantityLabel,
+      seller: ProductSellerInfo(
+        shopId: shopId ?? 'wishlist',
+        name: storeName,
+        rating: rating ?? 4.5,
+        distance: '',
+        imageColor: imageColor,
+        placeholderIcon: placeholderIcon,
+      ),
+      fulfillmentOptions: const [
+        ProductFulfillmentOption(
+          type: ProductFulfillmentType.pickup,
+          title: 'Pickup by Self',
+          subtitle: 'No delivery charges',
+        ),
+      ],
+    );
+  }
+}
+
+int _parseAmount(String value) {
+  return int.tryParse(value.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
 }
 
 class WalletTransaction {
@@ -86,10 +174,7 @@ class WalletTransaction {
 }
 
 class FaqItem {
-  const FaqItem({
-    required this.question,
-    required this.answer,
-  });
+  const FaqItem({required this.question, required this.answer});
 
   final String question;
   final String answer;
@@ -119,9 +204,15 @@ class ProfilePreferences {
   }
 }
 
+abstract final class ProfileGenders {
+  static const options = ['Male', 'Female', 'Other', 'Prefer not to say'];
+}
+
 class ProfileState {
   const ProfileState({
     this.email = 'rahul.sharma@email.com',
+    this.gender = '',
+    this.dateOfBirth,
     this.isPremium = false,
     this.preferences = const ProfilePreferences(),
     this.addresses = const [],
@@ -131,6 +222,8 @@ class ProfileState {
   });
 
   final String email;
+  final String gender;
+  final DateTime? dateOfBirth;
   final bool isPremium;
   final ProfilePreferences preferences;
   final List<SavedAddress> addresses;
@@ -140,6 +233,8 @@ class ProfileState {
 
   ProfileState copyWith({
     String? email,
+    String? gender,
+    DateTime? dateOfBirth,
     bool? isPremium,
     ProfilePreferences? preferences,
     List<SavedAddress>? addresses,
@@ -149,6 +244,8 @@ class ProfileState {
   }) {
     return ProfileState(
       email: email ?? this.email,
+      gender: gender ?? this.gender,
+      dateOfBirth: dateOfBirth ?? this.dateOfBirth,
       isPremium: isPremium ?? this.isPremium,
       preferences: preferences ?? this.preferences,
       addresses: addresses ?? this.addresses,

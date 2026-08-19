@@ -30,20 +30,34 @@ class SearchNotifier extends Notifier<SearchState> {
     return SearchState(recentSearches: stored ?? SearchMockData.recentSearches);
   }
 
+  List<String> _recentsWith(String trimmed) {
+    return [
+      trimmed,
+      ...state.recentSearches.where(
+        (item) => item.toLowerCase() != trimmed.toLowerCase(),
+      ),
+    ].take(searchRecentLimit).toList();
+  }
+
   Future<void> submit(String query) {
     final trimmed = query.trim();
     if (trimmed.isEmpty) {
       return clearQuery();
     }
 
-    final recents = [
-      trimmed,
-      ...state.recentSearches.where(
-        (item) => item.toLowerCase() != trimmed.toLowerCase(),
-      ),
-    ].take(searchRecentLimit).toList();
-
+    final recents = _recentsWith(trimmed);
     state = state.copyWith(activeQuery: trimmed, recentSearches: recents);
+    return _store.saveRecent(recents);
+  }
+
+  Future<void> rememberRecent(String query) {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      return Future.value();
+    }
+
+    final recents = _recentsWith(trimmed);
+    state = state.copyWith(recentSearches: recents);
     return _store.saveRecent(recents);
   }
 

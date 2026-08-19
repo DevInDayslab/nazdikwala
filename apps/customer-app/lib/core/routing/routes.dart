@@ -9,17 +9,21 @@ abstract final class AppRoutes {
   static const notifications = '/onboarding/notifications';
   static const home = '/home';
   static const shopsNearYou = '/home/shops';
-  static String shopDetailPath(String shopId) => '/home/shops/$shopId';
-  static String productDetailPath(String productId) =>
-      '/home/products/$productId';
+  static String shopDetailPath(String shopId) => '/shops/$shopId';
+  static String shopCataloguePath(String shopId) => '/shop-catalogue/$shopId';
+  static String productDetailPath(String productId) => '/products/$productId';
   static const jobsNearYou = '/home/jobs';
   static const urbanServices = '/home/services';
   static const punjabiDhaba = '/home/food/punjabi-dhaba';
   static const search = '/search';
-  static const orders = '/orders';
-  static String rateOrderPath(String orderId) => '/orders/rate/$orderId';
-  static String orderDetailPath(String orderId) => '/orders/detail/$orderId';
-  static String trackOrderPath(String orderId) => '/orders/track/$orderId';
+  static const categories = '/categories';
+  static const orders = '/profile/orders';
+  static String rateOrderPath(String orderId) =>
+      '/profile/orders/rate/$orderId';
+  static String orderDetailPath(String orderId) =>
+      '/profile/orders/detail/$orderId';
+  static String trackOrderPath(String orderId) =>
+      '/profile/orders/track/$orderId';
   static const cart = '/cart';
   static String checkoutPath(String sellerId) => '/cart/checkout/$sellerId';
   static String checkoutConfirmationPath(String sellerId) =>
@@ -28,7 +32,6 @@ abstract final class AppRoutes {
   static const profileEdit = '/profile/edit';
   static const profileAddresses = '/profile/addresses';
   static const profileWishlist = '/profile/wishlist';
-  static const profileWallet = '/profile/wallet';
   static const profileHelp = '/profile/help';
   static const profileTerms = '/profile/terms';
   static const profilePremium = '/profile/premium';

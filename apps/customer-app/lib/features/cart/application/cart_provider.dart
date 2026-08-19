@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../products/data/product_models.dart';
 import '../data/cart_formatters.dart';
+import '../data/cart_mock_data.dart';
 import '../data/cart_models.dart';
 
 final cartProvider = NotifierProvider<CartNotifier, CartState>(
@@ -12,7 +13,7 @@ class CartNotifier extends Notifier<CartState> {
   @override
   CartState build() {
     ref.keepAlive();
-    return const CartState();
+    return const CartState(items: CartMockData.initialItems);
   }
 
   void addProduct(ProductDetail product, {int quantity = 1}) {

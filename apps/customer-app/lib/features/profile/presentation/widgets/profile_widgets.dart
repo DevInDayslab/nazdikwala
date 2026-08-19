@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../home/presentation/widgets/home_card_image.dart';
 
 class ProfileHeroCard extends StatelessWidget {
   const ProfileHeroCard({
@@ -26,182 +27,132 @@ class ProfileHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final avatarSize = r.rw(68);
+    final avatarSize = r.rw(56);
 
     return Container(
       margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-      padding: EdgeInsets.all(r.rw(16)),
+      padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(14), r.rw(12), r.rh(14)),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.homeNavy,
-            AppColors.homeNavActive,
-          ],
-        ),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(r.radiusLg),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
         boxShadow: [
           BoxShadow(
-            color: AppColors.homeNavy.withValues(alpha: 0.2),
-            blurRadius: r.rw(14),
-            offset: Offset(0, r.rh(5)),
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: r.rw(8),
+            offset: Offset(0, r.rh(2)),
           ),
         ],
       ),
-      child: Column(
+      child: Row(
         children: [
-          Row(
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(avatarSize / 2),
-                    child: Image.network(
-                      avatarUrl,
-                      width: avatarSize,
-                      height: avatarSize,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => _avatarFallback(r, avatarSize),
-                    ),
-                  ),
-                  if (isPremium)
-                    Positioned(
-                      right: -2,
-                      bottom: -2,
-                      child: Container(
-                        padding: EdgeInsets.all(r.rw(4)),
-                        decoration: const BoxDecoration(
-                          color: AppColors.brandOrange,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          LucideIcons.crown,
-                          size: r.sp(12),
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              HGapPx(14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          HomeCardImage(
+            width: avatarSize,
+            height: avatarSize,
+            imageColor: AppColors.homeNavActive,
+            placeholderIcon: LucideIcons.user,
+            imageUrl: avatarUrl,
+            borderRadius: BorderRadius.circular(avatarSize / 2),
+          ),
+          HGapPx(12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Text(
-                      name,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(18),
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                    VGapPx(4),
-                    Text(
-                      phone,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(12),
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white.withValues(alpha: 0.8),
-                      ),
-                    ),
-                    VGapPx(2),
-                    Text(
-                      email,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(11),
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white.withValues(alpha: 0.65),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Material(
-                color: Colors.white.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(r.radiusMd),
-                child: InkWell(
-                  onTap: onEdit,
-                  borderRadius: BorderRadius.circular(r.radiusMd),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: r.rw(10),
-                      vertical: r.rh(8),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          LucideIcons.pencil,
-                          size: r.sp(14),
-                          color: Colors.white,
+                    Flexible(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(16),
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                          height: 1.2,
                         ),
-                        HGapPx(4),
-                        Text(
-                          'Edit',
+                      ),
+                    ),
+                    if (isPremium) ...[
+                      HGapPx(6),
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: r.rw(7),
+                          vertical: r.rh(3),
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.warningBg,
+                          borderRadius: BorderRadius.circular(r.rw(999)),
+                        ),
+                        child: Text(
+                          'Premium',
                           style: GoogleFonts.inter(
-                            fontSize: r.sp(12),
+                            fontSize: r.sp(10),
                             fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                            color: AppColors.brandOrange,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
+                  ],
+                ),
+                VGapPx(4),
+                Text(
+                  phone,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(12),
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary,
                   ),
                 ),
-              ),
-            ],
-          ),
-          if (isPremium) ...[
-            VGapPx(12),
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.symmetric(
-                horizontal: r.rw(12),
-                vertical: r.rh(8),
-              ),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(r.radiusMd),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    LucideIcons.sparkles,
-                    size: r.sp(14),
-                    color: AppColors.brandOrange,
+                VGapPx(2),
+                Text(
+                  email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(12),
+                    fontWeight: FontWeight.w400,
+                    color: AppColors.textMuted,
                   ),
-                  HGapPx(8),
-                  Text(
-                    'Nazdikwala Premium member',
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(12),
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
+          HGapPx(8),
+          _CircleActionButton(icon: LucideIcons.pencil, onTap: onEdit),
         ],
       ),
     );
   }
+}
 
-  Widget _avatarFallback(AppResponsive r, double size) {
-    return Container(
-      width: size,
-      height: size,
-      color: Colors.white.withValues(alpha: 0.2),
-      child: Icon(
-        LucideIcons.user,
-        size: r.sp(28),
-        color: Colors.white,
+class _CircleActionButton extends StatelessWidget {
+  const _CircleActionButton({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: r.rw(38),
+          height: r.rw(38),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+          ),
+          child: Icon(icon, size: r.iconSm, color: AppColors.homeNavActive),
+        ),
       ),
     );
   }
@@ -212,51 +163,41 @@ class ProfileQuickStats extends StatelessWidget {
     super.key,
     required this.ordersCount,
     required this.wishlistCount,
-    required this.walletBalance,
     required this.onOrdersTap,
     required this.onWishlistTap,
-    required this.onWalletTap,
   });
 
   final int ordersCount;
   final int wishlistCount;
-  final String walletBalance;
   final VoidCallback onOrdersTap;
   final VoidCallback onWishlistTap;
-  final VoidCallback onWalletTap;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return Padding(
-      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+    return Container(
+      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
+      ),
       child: Row(
         children: [
           Expanded(
-            child: _StatCard(
+            child: _StatCell(
               label: 'Orders',
               value: '$ordersCount',
-              icon: LucideIcons.package,
               onTap: onOrdersTap,
             ),
           ),
-          HGapPx(10),
+          Container(width: 1, height: r.rh(36), color: AppColors.border),
           Expanded(
-            child: _StatCard(
+            child: _StatCell(
               label: 'Wishlist',
               value: '$wishlistCount',
-              icon: LucideIcons.heart,
               onTap: onWishlistTap,
-            ),
-          ),
-          HGapPx(10),
-          Expanded(
-            child: _StatCard(
-              label: 'Wallet',
-              value: walletBalance,
-              icon: LucideIcons.wallet,
-              onTap: onWalletTap,
             ),
           ),
         ],
@@ -265,17 +206,15 @@ class ProfileQuickStats extends StatelessWidget {
   }
 }
 
-class _StatCard extends StatelessWidget {
-  const _StatCard({
+class _StatCell extends StatelessWidget {
+  const _StatCell({
     required this.label,
     required this.value,
-    required this.icon,
     required this.onTap,
   });
 
   final String label;
   final String value;
-  final IconData icon;
   final VoidCallback onTap;
 
   @override
@@ -283,39 +222,30 @@ class _StatCard extends StatelessWidget {
     final r = context.r;
 
     return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(r.radiusLg),
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        child: Ink(
-          padding: EdgeInsets.symmetric(
-            horizontal: r.rw(10),
-            vertical: r.rh(12),
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(r.radiusLg),
-            border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
-          ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: r.rh(14)),
           child: Column(
             children: [
-              Icon(icon, size: r.sp(18), color: AppColors.homeNavActive),
-              VGapPx(6),
               Text(
                 value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.inter(
-                  fontSize: r.sp(14),
+                  fontSize: r.sp(15),
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
                 ),
               ),
-              VGapPx(2),
+              VGapPx(4),
               Text(
                 label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.inter(
-                  fontSize: r.sp(10),
+                  fontSize: r.sp(11),
                   fontWeight: FontWeight.w500,
                   color: AppColors.textMuted,
                 ),
@@ -346,70 +276,68 @@ class ProfilePremiumBanner extends StatelessWidget {
 
     final r = context.r;
 
-    return Container(
-      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-      padding: EdgeInsets.all(r.rw(14)),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF2A2D7A), Color(0xFF4B4FA8)],
-        ),
-        borderRadius: BorderRadius.circular(r.radiusLg),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onUpgrade,
+          borderRadius: BorderRadius.circular(r.radiusLg),
+          child: Ink(
+            padding: EdgeInsets.fromLTRB(
+              r.rw(14),
+              r.rh(14),
+              r.rw(12),
+              r.rh(14),
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.promoProBg,
+              borderRadius: BorderRadius.circular(r.radiusLg),
+              border: Border.all(
+                color: AppColors.homeNavActive.withValues(alpha: 0.12),
+              ),
+            ),
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Icon(
-                      LucideIcons.crown,
-                      size: r.sp(16),
-                      color: AppColors.brandOrange,
-                    ),
-                    HGapPx(6),
-                    Text(
-                      'Go Premium',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(15),
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
+                Icon(
+                  LucideIcons.crown,
+                  size: r.sp(16),
+                  color: AppColors.homeNavActive,
                 ),
-                VGapPx(4),
-                Text(
-                  'City-wide search & price history',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(11),
-                    fontWeight: FontWeight.w500,
-                    color: Colors.white.withValues(alpha: 0.75),
+                HGapPx(10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Go Premium',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(14),
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      VGapPx(2),
+                      Text(
+                        'City-wide search & price history',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(12),
+                          fontWeight: FontWeight.w400,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+                Icon(
+                  LucideIcons.chevronRight,
+                  size: r.sp(16),
+                  color: AppColors.textMuted,
                 ),
               ],
             ),
           ),
-          FilledButton(
-            onPressed: onUpgrade,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.brandOrange,
-              foregroundColor: Colors.white,
-              padding: EdgeInsets.symmetric(
-                horizontal: r.rw(14),
-                vertical: r.rh(8),
-              ),
-            ),
-            child: Text(
-              'Upgrade',
-              style: GoogleFonts.inter(
-                fontSize: r.sp(12),
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -425,14 +353,14 @@ class ProfileSectionTitle extends StatelessWidget {
     final r = context.r;
 
     return Padding(
-      padding: r.screenPadding.copyWith(top: r.rh(4), bottom: r.rh(8)),
+      padding: r.screenPadding.copyWith(top: r.rh(18), bottom: r.rh(8)),
       child: Text(
         title,
         style: GoogleFonts.inter(
-          fontSize: r.sp(13),
-          fontWeight: FontWeight.w700,
-          color: AppColors.textMuted,
-          letterSpacing: 0.3,
+          fontSize: r.sp(15),
+          fontWeight: FontWeight.w800,
+          color: AppColors.textPrimary,
+          height: 1.2,
         ),
       ),
     );
@@ -464,8 +392,8 @@ class ProfileMenuGroup extends StatelessWidget {
               if (index < items.length - 1)
                 Divider(
                   height: 1,
-                  indent: r.rw(52),
-                  color: AppColors.border.withValues(alpha: 0.9),
+                  indent: r.rw(44),
+                  color: AppColors.border.withValues(alpha: 0.7),
                 ),
             ],
           );
@@ -503,8 +431,7 @@ class ProfileMenuTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final color =
-        item.isDestructive ? AppColors.error : AppColors.textPrimary;
+    final color = item.isDestructive ? AppColors.error : AppColors.textPrimary;
 
     return Material(
       color: Colors.transparent,
@@ -514,27 +441,17 @@ class ProfileMenuTile extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.symmetric(
             horizontal: r.rw(14),
-            vertical: r.rh(13),
+            vertical: r.rh(12),
           ),
           child: Row(
             children: [
               if (item.icon != null) ...[
-                Container(
-                  width: r.rw(32),
-                  height: r.rw(32),
-                  decoration: BoxDecoration(
-                    color: item.isDestructive
-                        ? AppColors.errorBg
-                        : AppColors.homeBg,
-                    borderRadius: BorderRadius.circular(r.radiusSm),
-                  ),
-                  child: Icon(
-                    item.icon,
-                    size: r.sp(16),
-                    color: item.isDestructive
-                        ? AppColors.error
-                        : AppColors.homeNavActive,
-                  ),
+                Icon(
+                  item.icon,
+                  size: r.sp(18),
+                  color: item.isDestructive
+                      ? AppColors.error
+                      : AppColors.homeNavActive,
                 ),
                 HGapPx(12),
               ],
@@ -586,11 +503,13 @@ class ProfileSubScreenScaffold extends StatelessWidget {
     required this.title,
     required this.child,
     this.floatingAction,
+    this.actions,
   });
 
   final String title;
   final Widget child;
   final Widget? floatingAction;
+  final List<Widget>? actions;
 
   @override
   Widget build(BuildContext context) {
@@ -604,7 +523,12 @@ class ProfileSubScreenScaffold extends StatelessWidget {
         child: Column(
           children: [
             Padding(
-              padding: r.screenPadding.copyWith(top: r.rh(8), bottom: 0),
+              padding: EdgeInsets.fromLTRB(
+                r.rw(4),
+                r.rh(8),
+                r.screenPadding.right,
+                r.rh(8),
+              ),
               child: Row(
                 children: [
                   IconButton(
@@ -614,20 +538,26 @@ class ProfileSubScreenScaffold extends StatelessWidget {
                       size: r.iconMd,
                       color: AppColors.textPrimary,
                     ),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
+                    style: IconButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: Size(r.rw(40), r.rw(40)),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
                   ),
-                  HGapPx(12),
+                  HGapPx(8),
                   Expanded(
                     child: Text(
                       title,
                       style: GoogleFonts.inter(
-                        fontSize: r.sp(20),
+                        fontSize: r.sp(22),
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
+                        height: 1.15,
                       ),
                     ),
                   ),
+                  ...?actions,
                 ],
               ),
             ),

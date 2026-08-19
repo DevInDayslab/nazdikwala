@@ -9,10 +9,7 @@ import '../../orders/application/orders_provider.dart';
 import '../../orders/presentation/rate_order_navigation.dart';
 
 class CustomerShell extends ConsumerStatefulWidget {
-  const CustomerShell({
-    super.key,
-    required this.navigationShell,
-  });
+  const CustomerShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
@@ -25,7 +22,10 @@ class _CustomerShellState extends ConsumerState<CustomerShell> {
 
   @override
   Widget build(BuildContext context) {
-    final selected = HomeNavItem.values[widget.navigationShell.currentIndex];
+    final branchIndex = widget.navigationShell.currentIndex;
+    final selected = branchIndex >= 0 && branchIndex < HomeNavItem.values.length
+        ? HomeNavItem.values[branchIndex]
+        : HomeNavItem.home;
     final cartCount = ref.watch(
       cartProvider.select((state) => state.totalItemCount),
     );
@@ -50,9 +50,11 @@ class _CustomerShellState extends ConsumerState<CustomerShell> {
         selected: selected,
         cartBadgeCount: cartCount,
         onItemSelected: (item) {
+          final maxIndex = HomeNavItem.values.length - 1;
+          final index = item.index.clamp(0, maxIndex);
           widget.navigationShell.goBranch(
-            item.index,
-            initialLocation: item.index == widget.navigationShell.currentIndex,
+            index,
+            initialLocation: index == widget.navigationShell.currentIndex,
           );
         },
       ),

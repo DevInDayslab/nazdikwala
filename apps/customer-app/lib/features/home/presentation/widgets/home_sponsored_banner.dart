@@ -69,7 +69,7 @@ class _HomeSponsoredBannerState extends State<HomeSponsoredBanner> {
     if (banners.isEmpty) return const SizedBox.shrink();
 
     return Padding(
-      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+      padding: r.homePadding.copyWith(top: 0, bottom: 0),
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(r.radiusLg),

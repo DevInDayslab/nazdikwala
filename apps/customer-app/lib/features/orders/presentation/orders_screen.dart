@@ -52,7 +52,12 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
             bottom: false,
             child: Column(
               children: [
-                OrdersHeader(onHelp: () => _showMessage('Help coming soon')),
+                OrdersHeader(
+                  onHelp: () => _showMessage('Help coming soon'),
+                  onBack: Navigator.of(context).canPop()
+                      ? () => Navigator.of(context).pop()
+                      : null,
+                ),
                 OrdersCategoryTabs(
                   selected: _filter,
                   onSelected: (filter) {

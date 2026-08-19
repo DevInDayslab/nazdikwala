@@ -9,9 +9,10 @@ import '../../data/orders_formatters.dart';
 import '../../data/orders_models.dart';
 
 class OrdersHeader extends StatelessWidget {
-  const OrdersHeader({super.key, this.onHelp});
+  const OrdersHeader({super.key, this.onHelp, this.onBack});
 
   final VoidCallback? onHelp;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -21,6 +22,19 @@ class OrdersHeader extends StatelessWidget {
       padding: r.screenPadding.copyWith(top: r.rh(8), bottom: 0),
       child: Row(
         children: [
+          if (onBack != null) ...[
+            IconButton(
+              onPressed: onBack,
+              icon: Icon(
+                LucideIcons.arrowLeft,
+                size: r.iconMd,
+                color: AppColors.textPrimary,
+              ),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+            ),
+            HGapPx(12),
+          ],
           Expanded(
             child: Text(
               'My Orders',

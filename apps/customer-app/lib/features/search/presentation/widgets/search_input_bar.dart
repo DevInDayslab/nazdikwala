@@ -6,20 +6,21 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import 'search_bar_camera_search_icon.dart';
 
 class SearchInputBar extends StatefulWidget {
   const SearchInputBar({
     super.key,
     required this.controller,
+    this.focusNode,
     this.onSubmitted,
-    this.onClear,
     this.onCameraTap,
     this.onQrTap,
   });
 
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final ValueChanged<String>? onSubmitted;
-  final VoidCallback? onClear;
   final VoidCallback? onCameraTap;
   final VoidCallback? onQrTap;
 
@@ -147,8 +148,11 @@ class _SearchInputBarState extends State<SearchInputBar> {
                   ),
                   TextField(
                     controller: widget.controller,
+                    focusNode: widget.focusNode,
                     textInputAction: TextInputAction.search,
                     onSubmitted: widget.onSubmitted,
+                    onTapOutside: (_) =>
+                        FocusManager.instance.primaryFocus?.unfocus(),
                     cursorColor: AppColors.homeNavActive,
                     style: GoogleFonts.inter(
                       fontSize: r.sp(14),
@@ -169,26 +173,6 @@ class _SearchInputBarState extends State<SearchInputBar> {
                 ],
               ),
             ),
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: widget.controller,
-              builder: (context, value, _) {
-                if (value.text.isEmpty) {
-                  return const SizedBox.shrink();
-                }
-                return GestureDetector(
-                  onTap: widget.onClear,
-                  behavior: HitTestBehavior.opaque,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: r.rw(6)),
-                    child: Icon(
-                      LucideIcons.x,
-                      size: r.sp(16),
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                );
-              },
-            ),
             GestureDetector(
               onTap: widget.onQrTap,
               behavior: HitTestBehavior.opaque,
@@ -204,38 +188,12 @@ class _SearchInputBarState extends State<SearchInputBar> {
                 ),
               ),
             ),
-            GestureDetector(
-              onTap: widget.onCameraTap,
-              behavior: HitTestBehavior.opaque,
-              child: SizedBox(
-                width: r.rw(36),
-                height: r.rw(36),
-                child: Center(
-                  child: Icon(
-                    LucideIcons.camera,
-                    size: r.sp(18),
-                    color: AppColors.homeNavActive,
-                  ),
-                ),
-              ),
-            ),
-            HGapPx(4),
-            GestureDetector(
-              onTap: () => widget.onSubmitted?.call(widget.controller.text),
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                width: r.rw(40),
-                height: r.rw(40),
-                decoration: const BoxDecoration(
-                  color: AppColors.homeNavActive,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  LucideIcons.search,
-                  size: r.sp(18),
-                  color: Colors.white,
-                ),
-              ),
+            SearchBarCameraSearchIcon(
+              controller: widget.controller,
+              onCameraTap: widget.onCameraTap,
+              onSearchTap: () =>
+                  widget.onSubmitted?.call(widget.controller.text),
+              idleColor: AppColors.homeNavActive,
             ),
           ],
         ),

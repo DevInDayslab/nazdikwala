@@ -61,6 +61,7 @@ class HomeLandingSection extends StatelessWidget {
               label: 'Shop',
               iconColor: AppColors.categoryShop,
               iconBgColor: AppColors.categoryShopBg,
+              imageAsset: HomeCategoryAssets.shop,
               onTap: () => context.push(AppRoutes.shopsNearYou),
             ),
             HomeCategoryItem(
@@ -68,6 +69,7 @@ class HomeLandingSection extends StatelessWidget {
               label: 'Services',
               iconColor: AppColors.categoryServices,
               iconBgColor: AppColors.categoryServicesBg,
+              imageAsset: HomeCategoryAssets.services,
               onTap: () => context.push(AppRoutes.urbanServices),
             ),
             HomeCategoryItem(
@@ -75,6 +77,7 @@ class HomeLandingSection extends StatelessWidget {
               label: 'Jobs',
               iconColor: AppColors.categoryJobs,
               iconBgColor: AppColors.categoryJobsBg,
+              imageAsset: HomeCategoryAssets.jobs,
               onTap: () => context.push(AppRoutes.jobsNearYou),
             ),
             HomeCategoryItem(
@@ -82,6 +85,7 @@ class HomeLandingSection extends StatelessWidget {
               label: 'Food',
               iconColor: AppColors.categoryFood,
               iconBgColor: AppColors.categoryFoodBg,
+              imageAsset: HomeCategoryAssets.food,
               onTap: () => context.push(AppRoutes.punjabiDhaba),
             ),
             HomeCategoryItem(
@@ -89,6 +93,7 @@ class HomeLandingSection extends StatelessWidget {
               label: 'Fun',
               iconColor: AppColors.categoryFun,
               iconBgColor: AppColors.categoryFunBg,
+              imageAsset: HomeCategoryAssets.fun,
               onTap: () => onComingSoon?.call('Fun & events'),
             ),
             HomeCategoryItem(
@@ -96,6 +101,7 @@ class HomeLandingSection extends StatelessWidget {
               label: 'Stay',
               iconColor: AppColors.categoryStay,
               iconBgColor: AppColors.categoryStayBg,
+              imageAsset: HomeCategoryAssets.stay,
               onTap: () => onComingSoon?.call('Hotels & stays'),
             ),
           ],
@@ -322,7 +328,7 @@ class _LandingSearchBar extends StatelessWidget {
       onSearchTap!();
       return;
     }
-    context.push(AppRoutes.search);
+    context.go(AppRoutes.search);
   }
 
   @override

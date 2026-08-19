@@ -30,7 +30,7 @@ class HomeSellersSection extends StatelessWidget {
         ),
         VGapPx(12),
         Padding(
-          padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+          padding: r.homePadding.copyWith(top: 0, bottom: 0),
           child: GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -56,7 +56,7 @@ class HomeSellersSection extends StatelessWidget {
         if (onSeeAll != null) ...[
           VGapPx(12),
           Padding(
-            padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+            padding: r.homePadding.copyWith(top: 0, bottom: 0),
             child: _ViewMoreButton(onTap: onSeeAll!),
           ),
         ],
@@ -150,7 +150,7 @@ class HomeProductsSection extends StatelessWidget {
           height: HomeProductCard.gridHeight(r),
           child: GridView.builder(
             scrollDirection: Axis.horizontal,
-            padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+            padding: r.homePadding.copyWith(top: 0, bottom: 0),
             physics: const BouncingScrollPhysics(),
             itemCount: products.length,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

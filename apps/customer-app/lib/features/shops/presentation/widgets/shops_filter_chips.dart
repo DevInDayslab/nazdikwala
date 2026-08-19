@@ -27,55 +27,82 @@ class ShopsFilterChips extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return SizedBox(
-      height: r.rh(38),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-        itemCount: _filters.length,
-        separatorBuilder: (_, _) => HGapPx(8),
-        itemBuilder: (context, index) {
-          final (type, label, icon) = _filters[index];
-          final isSelected = selected == type;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+      child: Row(
+        children: [
+          for (var i = 0; i < _filters.length; i++) ...[
+            if (i > 0) HGapPx(8),
+            _FilterChip(
+              label: _filters[i].$2,
+              icon: _filters[i].$3,
+              isSelected: selected == _filters[i].$1,
+              onTap: () => onSelected(_filters[i].$1),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
 
-          return GestureDetector(
-            onTap: () => onSelected(type),
-            child: Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: r.rw(14),
-                vertical: r.rh(8),
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.icon,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(r.radiusXl),
+        child: Ink(
+          padding: EdgeInsets.symmetric(
+            horizontal: r.rw(14),
+            vertical: r.rh(8),
+          ),
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.homeNavActive : AppColors.surface,
+            borderRadius: BorderRadius.circular(r.radiusXl),
+            border: Border.all(
+              color: isSelected ? AppColors.homeNavActive : AppColors.border,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: r.sp(14),
+                color: isSelected ? Colors.white : AppColors.textPrimary,
               ),
-              decoration: BoxDecoration(
-                color: isSelected ? AppColors.homeNavActive : AppColors.surface,
-                borderRadius: BorderRadius.circular(r.radiusXl),
-                border: Border.all(
-                  color: isSelected
-                      ? AppColors.homeNavActive
-                      : AppColors.border,
+              HGapPx(6),
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(12),
+                  fontWeight: FontWeight.w600,
+                  color: isSelected ? Colors.white : AppColors.textPrimary,
+                  height: 1.1,
                 ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    icon,
-                    size: r.sp(14),
-                    color: isSelected ? Colors.white : AppColors.textPrimary,
-                  ),
-                  HGapPx(6),
-                  Text(
-                    label,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(12),
-                      fontWeight: FontWeight.w600,
-                      color: isSelected ? Colors.white : AppColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -101,51 +128,80 @@ class ShopsQuickFilterChips extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return SizedBox(
-      height: r.rh(34),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-        itemCount: _filters.length,
-        separatorBuilder: (_, _) => HGapPx(8),
-        itemBuilder: (context, index) {
-          final (type, label) = _filters[index];
-          final isSelected = selected == type;
-          final isPrimary = type == ShopsQuickFilterType.quickFilters;
-
-          return GestureDetector(
-            onTap: () => onSelected(type),
-            child: Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: r.rw(12),
-                vertical: r.rh(7),
-              ),
-              decoration: BoxDecoration(
-                color: isPrimary
-                    ? AppColors.brandOrange.withValues(alpha: 0.12)
-                    : isSelected
-                        ? AppColors.border.withValues(alpha: 0.5)
-                        : AppColors.surface,
-                borderRadius: BorderRadius.circular(r.radiusXl),
-                border: Border.all(
-                  color: isPrimary
-                      ? AppColors.brandOrange.withValues(alpha: 0.35)
-                      : AppColors.border,
-                ),
-              ),
-              child: Text(
-                label,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(11),
-                  fontWeight: FontWeight.w600,
-                  color: isPrimary
-                      ? AppColors.brandOrange
-                      : AppColors.textSecondary,
-                ),
-              ),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+      child: Row(
+        children: [
+          for (var i = 0; i < _filters.length; i++) ...[
+            if (i > 0) HGapPx(8),
+            _QuickFilterChip(
+              label: _filters[i].$2,
+              type: _filters[i].$1,
+              isSelected: selected == _filters[i].$1,
+              onTap: () => onSelected(_filters[i].$1),
             ),
-          );
-        },
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickFilterChip extends StatelessWidget {
+  const _QuickFilterChip({
+    required this.label,
+    required this.type,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final ShopsQuickFilterType type;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final isPrimary = type == ShopsQuickFilterType.quickFilters;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(r.radiusXl),
+        child: Ink(
+          padding: EdgeInsets.symmetric(
+            horizontal: r.rw(12),
+            vertical: r.rh(7),
+          ),
+          decoration: BoxDecoration(
+            color: isPrimary
+                ? AppColors.brandOrange.withValues(alpha: 0.12)
+                : isSelected
+                ? AppColors.border.withValues(alpha: 0.5)
+                : AppColors.surface,
+            borderRadius: BorderRadius.circular(r.radiusXl),
+            border: Border.all(
+              color: isPrimary
+                  ? AppColors.brandOrange.withValues(alpha: 0.35)
+                  : AppColors.border,
+            ),
+          ),
+          child: Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(11),
+              fontWeight: FontWeight.w600,
+              color: isPrimary
+                  ? AppColors.brandOrange
+                  : AppColors.textSecondary,
+              height: 1.1,
+            ),
+          ),
+        ),
       ),
     );
   }

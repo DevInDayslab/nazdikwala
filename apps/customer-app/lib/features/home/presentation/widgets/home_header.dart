@@ -17,7 +17,7 @@ class HomeTopBar extends StatelessWidget {
     final r = context.r;
 
     return Padding(
-      padding: r.screenPadding.copyWith(top: r.rh(8), bottom: 0),
+      padding: r.homePadding.copyWith(top: r.rh(8), bottom: 0),
       child: Row(
         children: [
           Expanded(
@@ -129,7 +129,7 @@ class HomeSectionLabel extends StatelessWidget {
     final r = context.r;
 
     return Padding(
-      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+      padding: r.homePadding.copyWith(top: 0, bottom: 0),
       child: SizedBox(
         width: double.infinity,
         child: Column(

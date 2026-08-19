@@ -18,7 +18,7 @@ class HomeTrustBanner extends StatelessWidget {
     final r = context.r;
 
     return Container(
-      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
+      margin: r.homePadding.copyWith(top: 0, bottom: 0),
       padding: EdgeInsets.symmetric(
         horizontal: r.rw(16),
         vertical: r.rh(16),

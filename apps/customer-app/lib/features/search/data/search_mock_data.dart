@@ -5,6 +5,8 @@ import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../home/data/home_feed_models.dart';
 import '../../home/data/home_mock_data.dart';
+import '../../shops/data/shops_mock_data.dart';
+import '../../shops/data/shops_models.dart';
 import 'search_models.dart';
 
 abstract final class SearchMockData {
@@ -214,6 +216,175 @@ abstract final class SearchMockData {
   );
 
   static List<HomeSellerItem> get suggestedSellers => HomeMockData.topSellers;
+
+  static const exploreChips = [
+    ExploreChipData(id: ExploreChipId.all, label: 'All'),
+    ExploreChipData(id: ExploreChipId.shops, label: 'Shops'),
+    ExploreChipData(id: ExploreChipId.products, label: 'Products'),
+    ExploreChipData(id: ExploreChipId.food, label: 'Food'),
+    ExploreChipData(id: ExploreChipId.services, label: 'Services'),
+  ];
+
+  static const _sponsoredProductIds = {'iphone-15', 'daily-essentials'};
+
+  static final List<ExploreTile> exploreTiles = _buildExploreTiles();
+
+  static List<ExploreTile> exploreTilesFor(ExploreChipId chip) {
+    if (chip == ExploreChipId.all) {
+      return exploreTiles;
+    }
+    return exploreTiles.where((tile) => tile.chipId == chip).toList();
+  }
+
+  static ExploreChipId _chipForCategory(String category) {
+    final value = category.toLowerCase();
+    if (value.contains('restaurant') || value.contains('food')) {
+      return ExploreChipId.food;
+    }
+    if (value.contains('salon') ||
+        value.contains('tailor') ||
+        value.contains('service')) {
+      return ExploreChipId.services;
+    }
+    return ExploreChipId.shops;
+  }
+
+  static ExploreChipId _chipForProduct(HomeProductItem product) {
+    final value = '${product.name} ${product.shortName ?? ''}'.toLowerCase();
+    if (value.contains('veg') || value.contains('food')) {
+      return ExploreChipId.food;
+    }
+    return ExploreChipId.products;
+  }
+
+  static SearchResultItem? _resultForProduct(String productId) {
+    for (final item in results) {
+      if (item.productId == productId) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  static ExploreTile _tileFromProduct(HomeProductItem product) {
+    final match = _resultForProduct(product.id);
+    return ExploreTile(
+      id: 'product-${product.id}',
+      kind: ExploreTileKind.product,
+      title: product.cardLabel,
+      subtitle: product.salePrice,
+      chipId: _chipForProduct(product),
+      imageColor: product.imageColor,
+      placeholderIcon: product.placeholderIcon,
+      imageUrl: product.imageUrl,
+      isSponsored: _sponsoredProductIds.contains(product.id),
+      productId: product.id,
+      shopId: match?.shopId,
+      sellerName: match?.sellerName,
+      distance: match?.distance,
+      offer: product.salePrice,
+      ctaLabel: 'View product',
+      rating: match?.sellerRating,
+    );
+  }
+
+  static ExploreTile _tileFromSeller(HomeSellerItem seller) {
+    return ExploreTile(
+      id: 'shop-${seller.shopId ?? seller.name}',
+      kind: ExploreTileKind.shop,
+      title: seller.name,
+      subtitle: seller.distance,
+      chipId: _chipForCategory(seller.category),
+      imageColor: seller.imageColor,
+      placeholderIcon: seller.placeholderIcon,
+      imageUrl: seller.imageUrl,
+      shopId: seller.shopId,
+      sellerName: seller.name,
+      distance: seller.distance,
+      offer: seller.offerLabel,
+      ctaLabel: 'Shop Now',
+      rating: seller.rating,
+    );
+  }
+
+  static ExploreTile _tileFromShop(ShopItem shop) {
+    return ExploreTile(
+      id: 'shop-${shop.id}',
+      kind: ExploreTileKind.shop,
+      title: shop.name,
+      subtitle: shop.offer ?? shop.distance,
+      chipId: _chipForCategory(shop.category ?? ''),
+      imageColor: shop.imageColor,
+      placeholderIcon: shop.placeholderIcon,
+      imageUrl: shop.coverImageUrl ?? shop.imageUrl,
+      isSponsored: shop.isSponsored,
+      shopId: shop.id,
+      sellerName: shop.name,
+      distance: shop.distance,
+      offer: shop.offer,
+      ctaLabel: 'Shop Now',
+      rating: shop.rating,
+    );
+  }
+
+  static List<ExploreTile> _buildExploreTiles() {
+    final products = HomeMockData.topProducts.map(_tileFromProduct).toList();
+    final sponsoredShopIds = {
+      for (final shop in ShopsMockData.sponsoredShops) shop.id,
+    };
+    final sellers = HomeMockData.topSellers
+        .where(
+          (seller) =>
+              seller.shopId == null ||
+              !sponsoredShopIds.contains(seller.shopId),
+        )
+        .map(_tileFromSeller)
+        .toList();
+    final seenShopIds = {
+      for (final seller in sellers)
+        if (seller.shopId != null) seller.shopId!,
+    };
+    final extraShops = ShopsMockData.topRatedShops
+        .where(
+          (shop) =>
+              !sponsoredShopIds.contains(shop.id) &&
+              !seenShopIds.contains(shop.id),
+        )
+        .map(_tileFromShop)
+        .toList();
+
+    final organic = <ExploreTile>[];
+    final longest = [
+      products.length,
+      sellers.length,
+      extraShops.length,
+    ].reduce((a, b) => a > b ? a : b);
+    for (var i = 0; i < longest; i++) {
+      if (i < products.length) {
+        organic.add(products[i]);
+      }
+      if (i < sellers.length) {
+        organic.add(sellers[i]);
+      }
+      if (i < extraShops.length) {
+        organic.add(extraShops[i]);
+      }
+    }
+
+    final sponsored = ShopsMockData.sponsoredShops.map(_tileFromShop).toList();
+    final mixed = <ExploreTile>[];
+    var sponsoredIndex = 0;
+    for (var i = 0; i < organic.length; i++) {
+      mixed.add(organic[i]);
+      if ((i + 1) % 4 == 0 && sponsoredIndex < sponsored.length) {
+        mixed.add(sponsored[sponsoredIndex++]);
+      }
+    }
+    while (sponsoredIndex < sponsored.length) {
+      mixed.add(sponsored[sponsoredIndex++]);
+    }
+    return mixed;
+  }
 
   static String _normalize(String value) {
     return value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();

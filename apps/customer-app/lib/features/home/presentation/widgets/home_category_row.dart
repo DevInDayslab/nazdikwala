@@ -4,12 +4,23 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 
+abstract final class HomeCategoryAssets {
+  static const shop = 'assets/images/home/category_shop.png';
+  static const services = 'assets/images/home/category_services.png';
+  static const jobs = 'assets/images/home/category_jobs.png';
+  static const food = 'assets/images/home/category_food.png';
+  static const fun = 'assets/images/home/category_fun.png';
+  static const stay = 'assets/images/home/category_stay.png';
+  static const more = 'assets/images/home/category_more.png';
+}
+
 class HomeCategoryItem {
   const HomeCategoryItem({
     required this.icon,
     required this.label,
     required this.iconColor,
     required this.iconBgColor,
+    this.imageAsset,
     this.onTap,
   });
 
@@ -17,6 +28,7 @@ class HomeCategoryItem {
   final String label;
   final Color iconColor;
   final Color iconBgColor;
+  final String? imageAsset;
   final VoidCallback? onTap;
 }
 
@@ -30,7 +42,7 @@ class HomeCategoryRow extends StatelessWidget {
 
   static double itemSizeFor(BuildContext context) {
     final r = context.r;
-    final leftPad = r.screenPadding.left;
+    final leftPad = r.homePadding.left;
     final gap = r.rw(12);
     final screenWidth = MediaQuery.sizeOf(context).width;
     return (screenWidth - leftPad - 4 * gap) / _visibleCount;
@@ -61,7 +73,7 @@ class HomeCategoryRow extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         primary: false,
-        padding: EdgeInsets.symmetric(horizontal: r.screenPadding.left),
+        padding: EdgeInsets.symmetric(horizontal: r.homePadding.left),
         itemCount: items.length,
         separatorBuilder: (_, _) => SizedBox(width: gap),
         itemBuilder: (context, index) {
@@ -77,22 +89,38 @@ class HomeCategoryStrip extends StatelessWidget {
   const HomeCategoryStrip({
     super.key,
     required this.items,
-    this.selectedIndex = 0,
+    this.selectedIndex,
   });
 
   final List<HomeCategoryItem> items;
-  final int selectedIndex;
+  final int? selectedIndex;
 
   /// Partial next tile so the strip reads as a horizontal carousel.
   static const _visibleCount = 5.2;
+  static const _labelFontSize = 10.0;
+  static const _labelHeightFactor = 1.2;
 
-  static double heightFor(BuildContext context) => context.r.rh(76);
+  static double glyphSizeFor(BuildContext context) => context.r.rw(40);
+
+  static double heightFor(BuildContext context) {
+    final r = context.r;
+    final labelHeight =
+        MediaQuery.textScalerOf(context).scale(r.sp(_labelFontSize)) *
+        _labelHeightFactor;
+    return glyphSizeFor(context) +
+        r.rh(4) +
+        labelHeight +
+        r.rh(4) +
+        r.rh(3) +
+        r.rh(8) +
+        2;
+  }
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final height = heightFor(context);
-    final leftPad = r.screenPadding.left;
+    final leftPad = r.homePadding.left;
     final itemWidth =
         (MediaQuery.sizeOf(context).width - leftPad) / _visibleCount;
 
@@ -109,7 +137,7 @@ class HomeCategoryStrip extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           physics: const BouncingScrollPhysics(),
           primary: false,
-          padding: EdgeInsets.symmetric(horizontal: leftPad / 2),
+          padding: EdgeInsets.symmetric(horizontal: leftPad),
           itemCount: items.length,
           itemBuilder: (context, index) {
             return _CategoryStripItem(
@@ -138,7 +166,6 @@ class _CategoryStripItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final color = isSelected ? AppColors.homeNavy : item.iconColor;
 
     return Material(
       color: Colors.transparent,
@@ -149,7 +176,10 @@ class _CategoryStripItem extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Icon(item.icon, size: r.sp(22), color: color),
+              _CategoryGlyph(
+                item: item,
+                size: HomeCategoryStrip.glyphSizeFor(context),
+              ),
               VGapPx(4),
               Text(
                 item.label,
@@ -157,12 +187,13 @@ class _CategoryStripItem extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
-                  fontSize: r.sp(10),
+                  fontSize: r.sp(HomeCategoryStrip._labelFontSize),
+                  height: HomeCategoryStrip._labelHeightFactor,
                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                   color: AppColors.homeNavy,
                 ),
               ),
-              VGapPx(6),
+              VGapPx(4),
               AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
                 curve: Curves.easeOut,
@@ -202,32 +233,7 @@ class _CategoryCircle extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: size,
-                height: size,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      item.iconBgColor,
-                      item.iconBgColor.withValues(alpha: 0.65),
-                    ],
-                  ),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: item.iconColor.withValues(alpha: 0.18),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: item.iconColor.withValues(alpha: 0.12),
-                      blurRadius: r.rw(10),
-                      offset: Offset(0, r.rh(4)),
-                    ),
-                  ],
-                ),
-                child: Icon(item.icon, size: r.sp(24), color: item.iconColor),
-              ),
+              _CategoryGlyph(item: item, size: size),
               VGapPx(8),
               Text(
                 item.label,
@@ -244,6 +250,72 @@ class _CategoryCircle extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CategoryGlyph extends StatelessWidget {
+  const _CategoryGlyph({
+    required this.item,
+    required this.size,
+  });
+
+  final HomeCategoryItem item;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final asset = item.imageAsset;
+    final plateLight = Color.lerp(Colors.white, item.iconColor, 0.22)!;
+    final plateDeep = Color.lerp(Colors.white, item.iconColor, 0.38)!;
+    final rim = item.iconColor.withValues(alpha: 0.42);
+
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [plateLight, plateDeep],
+        ),
+        border: Border.all(color: rim, width: (size * 0.03).clamp(1.4, 2.4)),
+        boxShadow: [
+          BoxShadow(
+            color: item.iconColor.withValues(alpha: 0.32),
+            blurRadius: r.rw(12),
+            offset: Offset(0, r.rh(4)),
+          ),
+          BoxShadow(
+            color: item.iconColor.withValues(alpha: 0.12),
+            blurRadius: r.rw(4),
+            offset: Offset(0, r.rh(1)),
+          ),
+        ],
+      ),
+      child: ClipOval(
+        child: asset != null
+            ? Transform.scale(
+                scale: 1.12,
+                child: Image.asset(
+                  asset,
+                  width: size,
+                  height: size,
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.high,
+                ),
+              )
+            : ColoredBox(
+                color: plateLight,
+                child: Icon(
+                  item.icon,
+                  size: size * 0.42,
+                  color: item.iconColor,
+                ),
+              ),
       ),
     );
   }

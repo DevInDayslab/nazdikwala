@@ -54,6 +54,8 @@ class HomeCardImage extends StatelessWidget {
       return _Placeholder(
         color: imageColor,
         icon: placeholderIcon,
+        width: width,
+        height: height,
       );
     }
 
@@ -65,6 +67,8 @@ class HomeCardImage extends StatelessWidget {
       return _Placeholder(
         color: imageColor,
         icon: placeholderIcon,
+        width: width,
+        height: height,
       );
     }
 
@@ -92,14 +96,18 @@ class _Placeholder extends StatelessWidget {
   const _Placeholder({
     required this.color,
     required this.icon,
+    required this.width,
+    required this.height,
   });
 
   final Color color;
   final IconData icon;
+  final double width;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
-    final r = context.r;
+    final side = width < height ? width : height;
 
     return Container(
       width: double.infinity,
@@ -107,7 +115,7 @@ class _Placeholder extends StatelessWidget {
       color: color,
       child: Icon(
         icon,
-        size: r.sp(28),
+        size: side * 0.42,
         color: Colors.white.withValues(alpha: 0.85),
       ),
     );

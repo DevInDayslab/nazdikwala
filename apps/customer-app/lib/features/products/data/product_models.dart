@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 
-enum ProductFulfillmentType {
-  pickup,
-  delivery,
-}
+enum ProductFulfillmentType { pickup, delivery }
 
 class ProductSellerInfo {
   const ProductSellerInfo({
@@ -37,6 +34,13 @@ class ProductFulfillmentOption {
   final String subtitle;
 }
 
+class ProductSpec {
+  const ProductSpec({required this.label, required this.value});
+
+  final String label;
+  final String value;
+}
+
 class ProductDetail {
   const ProductDetail({
     required this.id,
@@ -58,6 +62,10 @@ class ProductDetail {
     this.badgeLabel,
     this.isVerified = true,
     this.dealDuration,
+    this.quantityLabel,
+    this.highlights = const [],
+    this.information,
+    this.returnPolicyLabel = '7-day replacement',
   });
 
   final String id;
@@ -79,4 +87,47 @@ class ProductDetail {
   final Duration? dealDuration;
   final ProductSellerInfo seller;
   final List<ProductFulfillmentOption> fulfillmentOptions;
+  final String? quantityLabel;
+  final List<ProductSpec> highlights;
+  final String? information;
+  final String returnPolicyLabel;
+
+  List<String> get galleryImages {
+    if (galleryImageUrls.isNotEmpty) return galleryImageUrls;
+    final url = imageUrl;
+    if (url != null && url.isNotEmpty) return [url];
+    return const [];
+  }
+
+  String get netQuantityDisplay {
+    final label = quantityLabel?.trim();
+    if (label != null && label.isNotEmpty) {
+      return label.toLowerCase().startsWith('net')
+          ? label
+          : 'Net quantity: $label';
+    }
+    return 'Net quantity: $subtitle';
+  }
+
+  String get reviewCountLabel {
+    if (reviewCount >= 1000) {
+      final value = reviewCount / 1000;
+      final text = value >= 10 || value == value.roundToDouble()
+          ? value.round().toString()
+          : value.toStringAsFixed(1);
+      return '${text}k';
+    }
+    return reviewCount.toString();
+  }
+
+  bool get hasDelivery => fulfillmentOptions.any(
+    (option) => option.type == ProductFulfillmentType.delivery,
+  );
+
+  ProductFulfillmentOption? optionFor(ProductFulfillmentType type) {
+    for (final option in fulfillmentOptions) {
+      if (option.type == type) return option;
+    }
+    return null;
+  }
 }

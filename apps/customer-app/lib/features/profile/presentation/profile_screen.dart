@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../onboarding/application/onboarding_provider.dart';
-import '../../orders/data/orders_formatters.dart';
 import '../../orders/data/orders_mock_data.dart';
 import '../application/profile_provider.dart';
 import 'widgets/profile_widgets.dart';
@@ -37,7 +37,9 @@ class ProfileScreen extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Log out?'),
-        content: const Text('You will need to sign in again to access your account.'),
+        content: const Text(
+          'You will need to sign in again to access your account.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
@@ -63,11 +65,14 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final onboarding = ref.watch(onboardingProvider);
     final profile = ref.watch(profileProvider);
-    final name =
-        onboarding.fullName.isNotEmpty ? onboarding.fullName : 'Rahul Sharma';
+    final name = onboarding.fullName.isNotEmpty
+        ? onboarding.fullName
+        : 'Rahul Sharma';
     final phone = formatPhone(onboarding.phoneNumber);
     final ordersCount =
         OrdersMockData.activeOrders.length + OrdersMockData.pastOrders.length;
+
+    final r = context.r;
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -75,9 +80,26 @@ class ProfileScreen extends ConsumerWidget {
         bottom: false,
         child: ListView(
           physics: const BouncingScrollPhysics(),
-          padding: EdgeInsets.only(bottom: context.r.rh(24)),
+          padding: EdgeInsets.only(bottom: r.rh(24)),
           children: [
-            VGapPx(8),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                r.screenPadding.left,
+                r.rh(8),
+                r.screenPadding.right,
+                0,
+              ),
+              child: Text(
+                'Profile',
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(22),
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                  height: 1.15,
+                ),
+              ),
+            ),
+            VGapPx(16),
             ProfileHeroCard(
               name: name,
               phone: phone,
@@ -90,10 +112,8 @@ class ProfileScreen extends ConsumerWidget {
             ProfileQuickStats(
               ordersCount: ordersCount,
               wishlistCount: profile.wishlist.length,
-              walletBalance: OrdersFormatters.inr(profile.walletBalance),
-              onOrdersTap: () => context.go(AppRoutes.orders),
+              onOrdersTap: () => context.push(AppRoutes.orders),
               onWishlistTap: () => context.push(AppRoutes.profileWishlist),
-              onWalletTap: () => context.push(AppRoutes.profileWallet),
             ),
             VGapPx(14),
             ProfilePremiumBanner(
@@ -101,9 +121,15 @@ class ProfileScreen extends ConsumerWidget {
               onUpgrade: () => context.push(AppRoutes.profilePremium),
             ),
             if (!profile.isPremium) VGapPx(14),
-            const ProfileSectionTitle(title: 'ACCOUNT'),
+            const ProfileSectionTitle(title: 'Account'),
             ProfileMenuGroup(
               items: [
+                ProfileMenuItem(
+                  label: 'My Orders',
+                  subtitle: '$ordersCount orders',
+                  icon: LucideIcons.package,
+                  onTap: () => context.push(AppRoutes.orders),
+                ),
                 ProfileMenuItem(
                   label: 'Saved Addresses',
                   subtitle: '${profile.addresses.length} saved',
@@ -116,15 +142,9 @@ class ProfileScreen extends ConsumerWidget {
                   icon: LucideIcons.heart,
                   onTap: () => context.push(AppRoutes.profileWishlist),
                 ),
-                ProfileMenuItem(
-                  label: 'Ad Wallet',
-                  subtitle: OrdersFormatters.inr(profile.walletBalance),
-                  icon: LucideIcons.wallet,
-                  onTap: () => context.push(AppRoutes.profileWallet),
-                ),
               ],
             ),
-            const ProfileSectionTitle(title: 'NOTIFICATIONS'),
+            const ProfileSectionTitle(title: 'Notifications'),
             ProfileMenuGroup(
               items: [
                 ProfileMenuItem(
@@ -161,13 +181,14 @@ class ProfileScreen extends ConsumerWidget {
                   trailing: Switch.adaptive(
                     value: profile.preferences.smsAlerts,
                     activeThumbColor: AppColors.homeNavActive,
-                    onChanged:
-                        ref.read(profileProvider.notifier).toggleSmsAlerts,
+                    onChanged: ref
+                        .read(profileProvider.notifier)
+                        .toggleSmsAlerts,
                   ),
                 ),
               ],
             ),
-            const ProfileSectionTitle(title: 'SUPPORT'),
+            const ProfileSectionTitle(title: 'Support'),
             ProfileMenuGroup(
               items: [
                 ProfileMenuItem(

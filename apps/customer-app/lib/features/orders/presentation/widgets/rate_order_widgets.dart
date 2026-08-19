@@ -17,29 +17,65 @@ class RateOrderHeader extends StatelessWidget {
     final r = context.r;
 
     return Padding(
-      padding: r.screenPadding.copyWith(top: r.rh(8), bottom: r.rh(4)),
+      padding: EdgeInsets.fromLTRB(
+        r.homePadding.left,
+        r.rh(8),
+        r.screenPadding.right,
+        r.rh(8),
+      ),
       child: Row(
         children: [
-          IconButton(
-            onPressed: onBack,
-            icon: Icon(
-              LucideIcons.arrowLeft,
-              size: r.iconMd,
-              color: AppColors.textPrimary,
-            ),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-          ),
-          HGapPx(12),
+          _RateOrderBackButton(onTap: onBack),
+          HGapPx(8),
           Text(
             'Rate Your Order',
             style: GoogleFonts.inter(
               fontSize: r.sp(20),
               fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
+              color: AppColors.homeNavy,
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _RateOrderBackButton extends StatelessWidget {
+  const _RateOrderBackButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: r.rw(38),
+          height: r.rw(38),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: r.rw(6),
+                offset: Offset(0, r.rh(2)),
+              ),
+            ],
+          ),
+          child: Icon(
+            LucideIcons.arrowLeft,
+            size: r.iconSm,
+            color: AppColors.homeNavActive,
+          ),
+        ),
       ),
     );
   }

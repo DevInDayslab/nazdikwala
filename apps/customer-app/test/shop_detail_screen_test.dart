@@ -31,8 +31,28 @@ void main() {
     expect(find.text('Report issue'), findsOneWidget);
     expect(find.text('iPhone 15'), findsOneWidget);
     expect(find.text('Smartphone 128GB'), findsOneWidget);
-    expect(find.text('View All'), findsOneWidget);
+    expect(find.text('Products'), findsOneWidget);
+    expect(find.text('See all'), findsOneWidget);
     expect(find.text('More like this'), findsOneWidget);
+  });
+
+  testWidgets('restaurant shop detail uses the storefront layout', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: ShopDetailScreen(shopId: 'punjabi-dhaba')),
+    );
+    await tester.pump();
+
+    expect(find.text('Punjabi Dhaba'), findsWidgets);
+    expect(find.text('NW-PD-4412'), findsWidgets);
+    expect(find.text('Menu'), findsOneWidget);
+    expect(find.text('Popular dishes'), findsOneWidget);
+    expect(find.text('About Punjabi Dhaba'), findsOneWidget);
+    expect(find.text('Butter Chicken'), findsOneWidget);
+    expect(find.text('Dal Makhani'), findsOneWidget);
   });
 
   testWidgets('shop detail hides delivery when the shop is visit-only', (
@@ -49,6 +69,7 @@ void main() {
     expect(find.text('Visit'), findsNothing);
     expect(find.text('Delivery'), findsNothing);
     expect(find.text('Place Order'), findsNothing);
-    expect(find.text('View All'), findsOneWidget);
+    expect(find.text('Products'), findsOneWidget);
+    expect(find.text('See all'), findsOneWidget);
   });
 }

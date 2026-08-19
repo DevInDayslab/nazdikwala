@@ -79,3 +79,83 @@ class SearchTrendingTag {
   final String label;
   final String query;
 }
+
+enum ExploreTileKind { product, shop }
+
+enum ExploreChipId { all, shops, products, food, services }
+
+class ExploreChipData {
+  const ExploreChipData({required this.id, required this.label});
+
+  final ExploreChipId id;
+  final String label;
+}
+
+class ExploreTile {
+  const ExploreTile({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.chipId,
+    required this.imageColor,
+    required this.placeholderIcon,
+    this.subtitle,
+    this.imageUrl,
+    this.isSponsored = false,
+    this.productId,
+    this.shopId,
+    this.sellerName,
+    this.distance,
+    this.offer,
+    this.ctaLabel,
+    this.rating,
+  });
+
+  final String id;
+  final ExploreTileKind kind;
+  final String title;
+  final ExploreChipId chipId;
+  final Color imageColor;
+  final IconData placeholderIcon;
+  final String? subtitle;
+  final String? imageUrl;
+  final bool isSponsored;
+  final String? productId;
+  final String? shopId;
+  final String? sellerName;
+  final String? distance;
+  final String? offer;
+  final String? ctaLabel;
+  final double? rating;
+
+  String get headerTitle => sellerName ?? title;
+
+  String get ctaText {
+    final label = ctaLabel;
+    if (label != null && label.isNotEmpty) {
+      return label;
+    }
+    return kind == ExploreTileKind.product ? 'View product' : 'Shop Now';
+  }
+
+  String? get overlayText => offer ?? subtitle;
+
+  String? get headerMeta {
+    if (isSponsored) {
+      final dist = distance;
+      if (dist == null || dist.isEmpty) {
+        return 'Ad';
+      }
+      return 'Ad · $dist';
+    }
+
+    final parts = <String>[
+      if (distance != null && distance!.isNotEmpty) distance!,
+      if (rating != null) rating!.toStringAsFixed(1),
+    ];
+    if (parts.isEmpty) {
+      return null;
+    }
+    return parts.join(' · ');
+  }
+}

@@ -6,9 +6,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../food/data/food_mock_data.dart';
+import '../../food/presentation/widgets/food_widgets.dart';
+import '../../messages/presentation/messages_navigation.dart';
 import '../data/shops_mock_data.dart';
 import '../data/shops_models.dart';
-import '../../messages/presentation/messages_navigation.dart';
+import 'shop_catalogue_navigation.dart';
 import 'widgets/shop_detail_content.dart';
 import 'widgets/shop_detail_header.dart';
 
@@ -50,6 +53,17 @@ class _ShopDetailScreenState extends State<ShopDetailScreen> {
 
   void _openDirections(ShopItem shop) {
     _showMessage('Directions to ${shop.name} coming soon');
+  }
+
+  void _openBooking(ShopItem shop) {
+    final restaurant = FoodMockData.tryRestaurantFor(shop.id);
+    if (shop.isRestaurant && restaurant != null) {
+      showRestaurantBookingSheet(context: context, restaurant: restaurant);
+      return;
+    }
+    _showMessage(
+      shop.isRestaurant ? 'Table booking coming soon' : 'Booking coming soon',
+    );
   }
 
   void _showMessage(String message) {
@@ -279,11 +293,7 @@ class _ShopDetailScreenState extends State<ShopDetailScreen> {
                       onChat: () => openShopChat(context, shop.id),
                       onDirections: () => _openDirections(shop),
                       onBook: shop.supportsBooking
-                          ? () => _showMessage(
-                              shop.isRestaurant
-                                  ? 'Table booking coming soon'
-                                  : 'Booking coming soon',
-                            )
+                          ? () => _openBooking(shop)
                           : null,
                     ),
                   ),
@@ -305,12 +315,28 @@ class _ShopDetailScreenState extends State<ShopDetailScreen> {
                       ],
                       ShopDetailOffersSection(offers: detail.offers),
                       VGapPx(16),
-                      ShopDetailProductsSection(
-                        products: detail.products,
-                        onViewAll: detail.itemCount > 6
-                            ? () => _showMessage('Full catalogue coming soon')
-                            : null,
-                      ),
+                    ],
+                  ),
+                ),
+                ShopDetailProductsSection(
+                  products: detail.products,
+                  title: shop.isRestaurant ? 'Menu' : 'Products',
+                  subtitle: shop.isRestaurant
+                      ? 'Popular dishes'
+                      : 'From this shop',
+                  icon: shop.isRestaurant
+                      ? LucideIcons.utensils
+                      : LucideIcons.tag,
+                  carousel: shop.isRestaurant,
+                  onViewAll: detail.products.isNotEmpty
+                      ? () => openShopCatalogue(context, shop.id)
+                      : null,
+                ),
+                Padding(
+                  padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       VGapPx(8),
                       ShopDetailLinkRow(
                         title: 'Hours & shop ID',

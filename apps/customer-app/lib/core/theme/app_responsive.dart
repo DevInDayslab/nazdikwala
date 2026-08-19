@@ -49,6 +49,10 @@ class AppResponsive {
   EdgeInsets get screenPadding =>
       EdgeInsets.symmetric(horizontal: w(0.0615));
 
+  /// Half of [screenPadding], used for home feed gutters.
+  EdgeInsets get homePadding =>
+      EdgeInsets.symmetric(horizontal: w(0.0615) / 2);
+
   double get radiusSm => rw(12);
   double get radiusMd => rw(14);
   double get radiusLg => rw(16);
