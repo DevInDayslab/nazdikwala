@@ -99,22 +99,7 @@ class HomeScreen extends ConsumerWidget {
         child: CustomScrollView(
           physics: const BouncingScrollPhysics(),
           slivers: [
-            SliverToBoxAdapter(
-              child: Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      AppColors.homeNavActive.withValues(alpha: 0.06),
-                      AppColors.homeBg,
-                    ],
-                  ),
-                ),
-                child: const HomeTopBar(),
-              ),
-            ),
+            const SliverToBoxAdapter(child: HomeTopBar()),
             PinnedHeaderSliver(
               child: ColoredBox(
                 color: AppColors.homeBg,

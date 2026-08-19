@@ -48,31 +48,18 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
       backgroundColor: AppColors.homeBg,
       body: Column(
         children: [
-          Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  AppColors.homeNavActive.withValues(alpha: 0.06),
-                  AppColors.homeBg,
-                ],
-              ),
-            ),
-            child: SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  OrdersHeader(onHelp: () => _showMessage('Help coming soon')),
-                  OrdersCategoryTabs(
-                    selected: _filter,
-                    onSelected: (filter) {
-                      setState(() => _filter = filter);
-                    },
-                  ),
-                ],
-              ),
+          SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                OrdersHeader(onHelp: () => _showMessage('Help coming soon')),
+                OrdersCategoryTabs(
+                  selected: _filter,
+                  onSelected: (filter) {
+                    setState(() => _filter = filter);
+                  },
+                ),
+              ],
             ),
           ),
           Expanded(

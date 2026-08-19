@@ -46,15 +46,43 @@ class ShopDetailHero extends StatelessWidget {
         Positioned(
           left: 0,
           right: 0,
-          bottom: 0,
-          height: r.rh(120),
+          top: 0,
+          height: topInset + r.rh(88),
           child: const DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Colors.transparent, Color(0x99000000)],
+                colors: [Color(0x99000000), Colors.transparent],
               ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.transparent,
+                  Color(0x66000000),
+                  Color(0xCC000000),
+                ],
+                stops: [0, 0.42, 1],
+              ),
+            ),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                r.rw(16),
+                r.rh(56),
+                r.rw(16),
+                r.rh(40),
+              ),
+              child: _ShopBannerOverlay(shop: shop),
             ),
           ),
         ),
@@ -78,6 +106,58 @@ class ShopDetailHero extends StatelessWidget {
                 icon: LucideIcons.ellipsisVertical,
                 onTap: onMore,
               ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ShopBannerOverlay extends StatelessWidget {
+  const _ShopBannerOverlay({required this.shop});
+
+  final ShopItem shop;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final title = shop.offer ?? shop.category ?? shop.name;
+    final isOpen = shop.isOpen == true;
+    final statusText = isOpen
+        ? shop.statusLabel
+        : '${shop.statusLabel} • ${shop.reopenLabel}';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.inter(
+            fontSize: r.sp(shop.offer != null ? 16 : 18),
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+            height: 1.2,
+            shadows: const [
+              Shadow(color: Color(0x66000000), blurRadius: 8),
+            ],
+          ),
+        ),
+        VGapPx(4),
+        Text(
+          statusText,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.inter(
+            fontSize: r.sp(12),
+            fontWeight: FontWeight.w700,
+            color: isOpen ? const Color(0xFF4ADE80) : const Color(0xFFF87171),
+            height: 1.2,
+            shadows: const [
+              Shadow(color: Color(0x66000000), blurRadius: 6),
             ],
           ),
         ),
@@ -116,20 +196,23 @@ class ShopDetailGlassButton extends StatelessWidget {
             decoration: BoxDecoration(
               color: onLightBackground
                   ? AppColors.homeBg
-                  : Colors.black.withValues(alpha: 0.42),
+                  : AppColors.surface,
               shape: BoxShape.circle,
-              border: onLightBackground
-                  ? Border.all(color: AppColors.border)
-                  : null,
+              border: Border.all(
+                color: AppColors.border.withValues(alpha: 0.8),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.18),
+                  blurRadius: r.rw(8),
+                  offset: Offset(0, r.rh(2)),
+                ),
+              ],
             ),
             child: Icon(
               icon,
               size: r.sp(16),
-              color: filled
-                  ? AppColors.error
-                  : onLightBackground
-                  ? AppColors.textPrimary
-                  : Colors.white,
+              color: filled ? AppColors.error : AppColors.homeNavy,
               fill: filled ? 1 : 0,
             ),
           ),
@@ -258,20 +341,20 @@ class ShopOpenStatusChip extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: r.rw(8), vertical: r.rh(3)),
       decoration: BoxDecoration(
         color: isOpen
-            ? AppColors.homeNavActive.withValues(alpha: 0.12)
-            : AppColors.border,
+            ? AppColors.promoGreen.withValues(alpha: 0.12)
+            : AppColors.error.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(r.radiusXl),
       ),
       child: Text(
         isOpen
             ? (shop.openTill != null
                   ? 'Open till ${shop.openTill}'
-                  : 'Open now')
-            : 'Closed',
+                  : shop.statusLabel)
+            : shop.reopenLabel,
         style: GoogleFonts.inter(
           fontSize: r.sp(10),
           fontWeight: FontWeight.w700,
-          color: isOpen ? AppColors.homeNavActive : AppColors.textMuted,
+          color: isOpen ? AppColors.promoGreen : AppColors.error,
         ),
       ),
     );
@@ -402,7 +485,10 @@ class ShopDetailInfoCard extends StatelessWidget {
             icon: LucideIcons.clock,
             iconColor: shop.isOpen == true
                 ? AppColors.promoGreen
-                : AppColors.textMuted,
+                : AppColors.error,
+            textColor: shop.isOpen == true
+                ? AppColors.promoGreen
+                : AppColors.error,
             text: shop.hoursLabel,
           ),
           VGapPx(12),
@@ -457,12 +543,14 @@ class _ShopMetaLine extends StatelessWidget {
     required this.icon,
     required this.text,
     required this.iconColor,
+    this.textColor,
     this.onTap,
   });
 
   final IconData icon;
   final String text;
   final Color iconColor;
+  final Color? textColor;
   final VoidCallback? onTap;
 
   @override
@@ -482,7 +570,7 @@ class _ShopMetaLine extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: r.sp(12),
               fontWeight: FontWeight.w500,
-              color: AppColors.textSecondary,
+              color: textColor ?? AppColors.textSecondary,
               height: 1.2,
             ),
           ),
@@ -665,14 +753,14 @@ class ShopDetailFulfillmentToggle extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: shop.isOpen == true
                                 ? AppColors.promoGreen
-                                : AppColors.textMuted,
+                                : AppColors.error,
                             shape: BoxShape.circle,
                           ),
                         ),
                         HGapPx(5),
                         Flexible(
                           child: Text(
-                            shop.isOpen == true ? 'Open now' : 'Closed',
+                            shop.statusLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
@@ -680,7 +768,7 @@ class ShopDetailFulfillmentToggle extends StatelessWidget {
                               fontWeight: FontWeight.w600,
                               color: shop.isOpen == true
                                   ? AppColors.promoGreen
-                                  : AppColors.textMuted,
+                                  : AppColors.error,
                             ),
                           ),
                         ),

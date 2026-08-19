@@ -63,9 +63,16 @@ class ShopItem {
     return '$start – $end';
   }
 
+  String get statusLabel =>
+      isOpen == true ? 'Open now' : 'Closed at the moment';
+
+  String get reopenLabel => 'Opens at ${opensAt ?? '10:00 AM'}';
+
   String get hoursLabel {
-    final status = isOpen == true ? 'Open now' : 'Closed';
-    return '$status • $hoursRange';
+    if (isOpen == true) {
+      return 'Open now • $hoursRange';
+    }
+    return '$statusLabel • $reopenLabel';
   }
 }
 
