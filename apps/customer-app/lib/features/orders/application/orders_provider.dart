@@ -35,6 +35,15 @@ class OrdersState {
     );
   }
 
+  ActiveOrder? activeOrderById(String orderId) {
+    for (final order in activeOrders) {
+      if (order.id == orderId) {
+        return order;
+      }
+    }
+    return null;
+  }
+
   OrderReviewInfo? reviewInfoFor(String orderId) {
     for (final order in activeOrders) {
       if (order.id == orderId) {
@@ -50,15 +59,6 @@ class OrdersState {
       }
     }
     return OrdersMockData.reviewInfoFor(orderId);
-  }
-
-  ActiveOrder? activeOrderById(String orderId) {
-    for (final order in activeOrders) {
-      if (order.id == orderId) {
-        return order;
-      }
-    }
-    return null;
   }
 }
 
@@ -98,22 +98,11 @@ class OrdersNotifier extends Notifier<OrdersState> {
         newlyDeliveredId = order.id;
       }
 
-      return ActiveOrder(
-        id: order.id,
-        orderNumber: order.orderNumber,
-        productName: order.productName,
-        sellerName: order.sellerName,
-        imageColor: order.imageColor,
-        placeholderIcon: order.placeholderIcon,
-        imageUrl: order.imageUrl,
-        itemCount: order.itemCount,
+      return order.copyWith(
         currentStage: nextStage,
-        createdAt: order.createdAt,
-        etaMinutes: delivered ? null : order.etaMinutes,
+        clearEta: delivered,
         statusLabel: delivered ? 'Delivered' : order.statusLabel,
-        driver: delivered ? null : order.driver,
-        trackingImageUrl: order.trackingImageUrl,
-        showDetailedTracking: order.showDetailedTracking,
+        clearDriver: delivered,
         deliveredLabel: delivered ? _deliveredLabel() : order.deliveredLabel,
       );
     }).toList();
@@ -168,20 +157,11 @@ class OrdersNotifier extends Notifier<OrdersState> {
       if (order.id != orderId) {
         return order;
       }
-      return ActiveOrder(
-        id: order.id,
-        orderNumber: order.orderNumber,
-        productName: order.productName,
-        sellerName: order.sellerName,
-        imageColor: order.imageColor,
-        placeholderIcon: order.placeholderIcon,
-        imageUrl: order.imageUrl,
-        itemCount: order.itemCount,
+      return order.copyWith(
         currentStage: OrderStage.delivered,
-        createdAt: order.createdAt,
         statusLabel: 'Delivered',
-        trackingImageUrl: order.trackingImageUrl,
-        showDetailedTracking: order.showDetailedTracking,
+        clearEta: true,
+        clearDriver: true,
         deliveredLabel: _deliveredLabel(),
       );
     }).toList();

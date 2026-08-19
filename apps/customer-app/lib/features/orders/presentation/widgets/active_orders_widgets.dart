@@ -4,72 +4,47 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
-import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../messages/presentation/messages_navigation.dart';
-import '../../data/orders_list_helper.dart';
 import '../../data/orders_models.dart';
 import 'orders_shared_widgets.dart';
-import 'past_orders_widgets.dart';
 
-class AllOrdersList extends StatelessWidget {
-  const AllOrdersList({
+class ActiveOrdersSliver extends StatelessWidget {
+  const ActiveOrdersSliver({
     super.key,
-    required this.items,
-    this.onReorder,
-    this.onInvoice,
-    this.onTrack,
+    required this.orders,
+    this.onHelp,
     this.onRate,
+    this.onReorder,
+    this.onOpen,
   });
 
-  final List<OrdersListItem> items;
-  final ValueChanged<PastOrder>? onReorder;
-  final ValueChanged<PastOrder>? onInvoice;
-  final ValueChanged<ActiveOrder>? onTrack;
-  final ValueChanged<PastOrder>? onRate;
+  final List<ActiveOrder> orders;
+  final ValueChanged<ActiveOrder>? onHelp;
+  final ValueChanged<ActiveOrder>? onRate;
+  final ValueChanged<ActiveOrder>? onReorder;
+  final ValueChanged<ActiveOrder>? onOpen;
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.only(bottom: context.r.rh(24)),
-      itemCount: items.length,
-      separatorBuilder: (context, index) {
-        final current = items[index];
-        final next = index + 1 < items.length ? items[index + 1] : null;
-        if (current is OrdersSectionHeaderItem ||
-            next is OrdersSectionHeaderItem) {
-          return VGapPx(10);
-        }
-        return VGapPx(12);
-      },
+    return SliverList.separated(
+      itemCount: orders.length,
+      separatorBuilder: (_, _) => VGapPx(14),
       itemBuilder: (context, index) {
-        final item = items[index];
-        switch (item) {
-          case OrdersSectionHeaderItem(:final title, :final subtitle):
-            return OrdersSectionHeader(title: title, subtitle: subtitle);
-          case OrdersEntryItem(:final entry):
-            switch (entry) {
-              case ActiveOrderEntry(:final order):
-                if (order.showDetailedTracking &&
-                    order.currentStage != OrderStage.delivered) {
-                  return ActiveOrderTrackingCard(
-                    order: order,
-                    onTrack: () => onTrack?.call(order),
-                  );
-                }
-                return ActiveOrderSummaryCard(
-                  order: order,
-                  onTrack: () => onTrack?.call(order),
-                );
-              case PastOrderEntry(:final order):
-                return PastOrderCard(
-                  order: order,
-                  onReorder: () => onReorder?.call(order),
-                  onInvoice: () => onInvoice?.call(order),
-                  onRate: () => onRate?.call(order),
-                );
-            }
+        final order = orders[index];
+        if (order.showDetailedTracking) {
+          return ActiveOrderTrackingCard(
+            order: order,
+            onHelp: () => onHelp?.call(order),
+            onRate: () => onRate?.call(order),
+            onReorder: () => onReorder?.call(order),
+            onOpen: () => onOpen?.call(order),
+          );
         }
+        return ActiveOrderSummaryCard(
+          order: order,
+          onHelp: () => onHelp?.call(order),
+          onOpen: () => onOpen?.call(order),
+        );
       },
     );
   }
@@ -79,167 +54,103 @@ class ActiveOrderTrackingCard extends StatelessWidget {
   const ActiveOrderTrackingCard({
     super.key,
     required this.order,
-    this.onTrack,
+    this.onHelp,
+    this.onRate,
+    this.onReorder,
+    this.onOpen,
   });
 
   final ActiveOrder order;
-  final VoidCallback? onTrack;
+  final VoidCallback? onHelp;
+  final VoidCallback? onRate;
+  final VoidCallback? onReorder;
+  final VoidCallback? onOpen;
+
+  bool get _delivered => order.currentStage == OrderStage.delivered;
 
   @override
   Widget build(BuildContext context) {
-    final r = context.r;
-    final imageSize = r.rw(64);
-    final statusLabel = activeOrderStatusLabel(order);
-    final statusSubtitle = activeOrderStatusSubtitle(order);
-
-    return OrderCardShell(
-      statusBar: OrderStatusBar(
-        label: statusLabel,
-        subtitle: statusSubtitle,
-        accentColor: AppColors.brandOrange,
-        backgroundColor: AppColors.warningBg,
-        leadingIcon: LucideIcons.truck,
-        trailing: order.etaMinutes != null
-            ? OrderStatusBadge(
-                label: '${order.etaMinutes} min',
-                color: AppColors.brandOrange,
-                backgroundColor: Colors.white,
-              )
-            : null,
-      ),
+    return OrdersCardChrome(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              HomeCardImage(
-                width: imageSize,
-                height: imageSize,
-                imageColor: order.imageColor,
-                placeholderIcon: order.placeholderIcon,
-                imageUrl: order.imageUrl,
-                borderRadius: BorderRadius.circular(r.radiusMd),
-              ),
-              HGapPx(12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      order.productName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(14),
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                        height: 1.3,
-                      ),
-                    ),
-                    VGapPx(6),
-                    Text(
-                      order.sellerName,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(12),
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    VGapPx(2),
-                    Text(
-                      'Order #${order.orderNumber}',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(11),
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          OrderStoreHeader(
+            storeName: order.sellerName,
+            locality: order.locality,
+            totalAmount: order.totalAmount,
+            imageColor: order.imageColor,
+            placeholderIcon: order.placeholderIcon,
+            imageUrl: order.imageUrl,
+            savedAmount: order.savedAmount,
+            onTap: onOpen,
           ),
-          VGapPx(14),
+          if (order.items.isNotEmpty) ...[
+            VGapPx(12),
+            OrderLineItemsBox(items: order.items),
+          ],
+          VGapPx(16),
           OrderProgressTracker(currentStage: order.currentStage),
-          if (order.trackingImageUrl != null) ...[
+          if (order.trackingImageUrl != null && !_delivered) ...[
             VGapPx(14),
             ClipRRect(
-              borderRadius: BorderRadius.circular(r.radiusMd),
-              child: Stack(
-                children: [
-                  Image.network(
-                    order.trackingImageUrl!,
-                    width: double.infinity,
-                    height: r.rh(120),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                      width: double.infinity,
-                      height: r.rh(120),
-                      color: AppColors.border,
-                    ),
-                  ),
-                  Positioned(
-                    left: r.rw(10),
-                    bottom: r.rh(10),
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: r.rw(8),
-                        vertical: r.rh(4),
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.55),
-                        borderRadius: BorderRadius.circular(r.radiusSm),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            LucideIcons.mapPin,
-                            size: r.sp(12),
-                            color: Colors.white,
-                          ),
-                          HGapPx(4),
-                          Text(
-                            'Live tracking',
-                            style: GoogleFonts.inter(
-                              fontSize: r.sp(10),
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+              borderRadius: BorderRadius.circular(context.r.rw(14)),
+              child: Image.network(
+                order.trackingImageUrl!,
+                width: double.infinity,
+                height: context.r.rh(140),
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                  width: double.infinity,
+                  height: context.r.rh(140),
+                  color: AppColors.border,
+                ),
               ),
             ),
           ],
           if (order.driver != null) ...[
             VGapPx(14),
-            OrderDriverSection(driver: order.driver!, orderId: order.id),
+            _DriverRow(driver: order.driver!, orderId: order.id),
           ],
-          VGapPx(14),
-          Row(
-            children: [
-              OrderActionButton(
-                label: 'Track order',
-                icon: LucideIcons.mapPinned,
-                primary: true,
-                onTap: onTrack ?? () {},
-              ),
-              HGapPx(10),
-              OrderActionButton(
-                label: 'Help',
-                icon: LucideIcons.headphones,
-                onTap: () {},
-              ),
-            ],
+          VGapPx(12),
+          Divider(height: 1, color: AppColors.border.withValues(alpha: 0.85)),
+          VGapPx(12),
+          OrderFulfillmentStatusRow(
+            activityType: order.activityType,
+            statusMessage: _statusMessage(order),
           ),
+          VGapPx(14),
+          if (_delivered)
+            OrderCardActions(
+              leftLabel: 'Rate Order',
+              rightLabel: 'Order Again',
+              onLeft: onRate ?? () {},
+              onRight: onReorder ?? () {},
+            )
+          else
+            OrderCardActions(
+              leftLabel: order.etaMinutes == null
+                  ? 'Track Order'
+                  : 'ETA ${order.etaMinutes} min',
+              rightLabel: 'Need Help',
+              onLeft: onOpen ?? () {},
+              onRight: onHelp ?? () {},
+            ),
         ],
       ),
     );
+  }
+
+  static String _statusMessage(ActiveOrder order) {
+    if (order.currentStage == OrderStage.delivered) {
+      return order.deliveredLabel ?? 'Delivered';
+    }
+    return switch (order.currentStage) {
+      OrderStage.initiated => 'Requested',
+      OrderStage.confirmed => 'Confirmed',
+      OrderStage.packing => 'Packing',
+      OrderStage.outForDelivery => 'Out for delivery',
+      OrderStage.delivered => 'Delivered',
+    };
   }
 }
 
@@ -247,106 +158,48 @@ class ActiveOrderSummaryCard extends StatelessWidget {
   const ActiveOrderSummaryCard({
     super.key,
     required this.order,
-    this.onTrack,
+    this.onHelp,
+    this.onOpen,
   });
 
   final ActiveOrder order;
-  final VoidCallback? onTrack;
+  final VoidCallback? onHelp;
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final r = context.r;
-    final imageSize = r.rw(64);
-    final isDelivered = order.currentStage == OrderStage.delivered;
-    final statusLabel = activeOrderStatusLabel(order);
-    final accentColor =
-        isDelivered ? AppColors.promoGreen : AppColors.homeNavActive;
-    final backgroundColor =
-        isDelivered ? AppColors.successBg : AppColors.searchChipBg;
-
-    return OrderCardShell(
-      statusBar: OrderStatusBar(
-        label: statusLabel,
-        subtitle: activeOrderStatusSubtitle(order),
-        accentColor: accentColor,
-        backgroundColor: backgroundColor,
-        leadingIcon: isDelivered ? LucideIcons.circleCheck : LucideIcons.clock,
-      ),
+    return OrdersCardChrome(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              HomeCardImage(
-                width: imageSize,
-                height: imageSize,
-                imageColor: order.imageColor,
-                placeholderIcon: order.placeholderIcon,
-                imageUrl: order.imageUrl,
-                borderRadius: BorderRadius.circular(r.radiusMd),
-              ),
-              HGapPx(12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      order.productName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(14),
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                        height: 1.3,
-                      ),
-                    ),
-                    VGapPx(6),
-                    Text(
-                      order.sellerName,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(12),
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    VGapPx(2),
-                    Text(
-                      'Order #${order.orderNumber}'
-                      '${order.itemCount != null ? ' · ${order.itemCount} items' : ''}',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(11),
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          OrderStoreHeader(
+            storeName: order.sellerName,
+            locality: order.locality,
+            totalAmount: order.totalAmount,
+            imageColor: order.imageColor,
+            placeholderIcon: order.placeholderIcon,
+            imageUrl: order.imageUrl,
+            savedAmount: order.savedAmount,
+            onTap: onOpen,
           ),
-          if (!isDelivered) ...[
-            VGapPx(14),
-            OrderProgressTracker(currentStage: order.currentStage, compact: true),
-            VGapPx(14),
-            Row(
-              children: [
-                OrderActionButton(
-                  label: 'Track order',
-                  icon: LucideIcons.mapPinned,
-                  primary: true,
-                  onTap: onTrack ?? () {},
-                ),
-                HGapPx(10),
-                OrderActionButton(
-                  label: 'Help',
-                  icon: LucideIcons.headphones,
-                  onTap: () {},
-                ),
-              ],
-            ),
+          if (order.items.isNotEmpty) ...[
+            VGapPx(12),
+            OrderLineItemsBox(items: order.items),
           ],
+          VGapPx(12),
+          Divider(height: 1, color: AppColors.border.withValues(alpha: 0.85)),
+          VGapPx(12),
+          OrderFulfillmentStatusRow(
+            activityType: order.activityType,
+            statusMessage: order.statusLabel ?? 'In progress',
+          ),
+          VGapPx(14),
+          OrderCardActions(
+            leftLabel: 'View Status',
+            rightLabel: 'Need Help',
+            onLeft: onOpen ?? () {},
+            onRight: onHelp ?? () {},
+          ),
         ],
       ),
     );
@@ -354,20 +207,15 @@ class ActiveOrderSummaryCard extends StatelessWidget {
 }
 
 class OrderProgressTracker extends StatelessWidget {
-  const OrderProgressTracker({
-    super.key,
-    required this.currentStage,
-    this.compact = false,
-  });
+  const OrderProgressTracker({super.key, required this.currentStage});
 
   final OrderStage currentStage;
-  final bool compact;
 
   static const _labels = [
-    'Placed',
+    'Initiated',
     'Confirmed',
-    'Packed',
-    'On the way',
+    'Packing',
+    'Out for Delivery',
     'Delivered',
   ];
 
@@ -381,7 +229,7 @@ class OrderProgressTracker extends StatelessWidget {
     return Column(
       children: [
         SizedBox(
-          height: r.rw(compact ? 20 : 24),
+          height: r.rw(24),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final stepWidth = constraints.maxWidth / (_labels.length - 1);
@@ -392,26 +240,20 @@ class OrderProgressTracker extends StatelessWidget {
                   Positioned(
                     left: stepWidth * 0.5,
                     right: stepWidth * 0.5,
-                    top: r.rw(compact ? 9 : 11),
+                    top: r.rw(11),
                     child: Container(
                       height: 2,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            AppColors.promoGreen.withValues(alpha: 0.5),
-                            AppColors.border,
-                          ],
-                        ),
-                      ),
+                      color: AppColors.success.withValues(alpha: 0.35),
                     ),
                   ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: List.generate(_labels.length, (index) {
+                      final isCompleted = index < current;
+                      final isCurrent = index == current;
                       return _StageDot(
-                        isCompleted: index < current,
-                        isCurrent: index == current,
-                        compact: compact,
+                        isCompleted: isCompleted,
+                        isCurrent: isCurrent,
                       );
                     }),
                   ),
@@ -420,64 +262,53 @@ class OrderProgressTracker extends StatelessWidget {
             },
           ),
         ),
-        if (!compact) ...[
-          VGapPx(8),
-          Row(
-            children: List.generate(_labels.length, (index) {
-              final isCurrent = index == current;
-              return Expanded(
-                child: Text(
-                  _labels[index],
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(9),
-                    fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
-                    color: isCurrent
-                        ? AppColors.homeNavActive
-                        : AppColors.textMuted,
-                    height: 1.2,
-                  ),
+        VGapPx(8),
+        Row(
+          children: List.generate(_labels.length, (index) {
+            final isCurrent = index == current;
+            return Expanded(
+              child: Text(
+                _labels[index],
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(9),
+                  fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
+                  color: isCurrent
+                      ? AppColors.homeNavActive
+                      : AppColors.textMuted,
+                  height: 1.2,
                 ),
-              );
-            }),
-          ),
-        ],
+              ),
+            );
+          }),
+        ),
       ],
     );
   }
 }
 
 class _StageDot extends StatelessWidget {
-  const _StageDot({
-    required this.isCompleted,
-    required this.isCurrent,
-    this.compact = false,
-  });
+  const _StageDot({required this.isCompleted, required this.isCurrent});
 
   final bool isCompleted;
   final bool isCurrent;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final size = r.rw(compact ? 18 : 22);
+    final size = r.rw(22);
 
     if (isCompleted) {
       return Container(
         width: size,
         height: size,
         decoration: const BoxDecoration(
-          color: AppColors.promoGreen,
+          color: AppColors.success,
           shape: BoxShape.circle,
         ),
-        child: Icon(
-          LucideIcons.check,
-          size: r.sp(compact ? 10 : 12),
-          color: Colors.white,
-        ),
+        child: Icon(LucideIcons.check, size: r.sp(12), color: Colors.white),
       );
     }
 
@@ -485,15 +316,9 @@ class _StageDot extends StatelessWidget {
       return Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           color: AppColors.homeNavActive,
           shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.homeNavActive.withValues(alpha: 0.35),
-              blurRadius: r.rw(6),
-            ),
-          ],
         ),
       );
     }
@@ -504,18 +329,14 @@ class _StageDot extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface,
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.border, width: 2),
+        border: Border.all(color: AppColors.success, width: 2),
       ),
     );
   }
 }
 
-class OrderDriverSection extends StatelessWidget {
-  const OrderDriverSection({
-    super.key,
-    required this.driver,
-    required this.orderId,
-  });
+class _DriverRow extends StatelessWidget {
+  const _DriverRow({required this.driver, required this.orderId});
 
   final OrderDriver driver;
   final String orderId;
@@ -525,72 +346,57 @@ class OrderDriverSection extends StatelessWidget {
     final r = context.r;
     final avatarSize = r.rw(40);
 
-    return Container(
-      padding: EdgeInsets.all(r.rw(10)),
-      decoration: BoxDecoration(
-        color: AppColors.homeBg,
-        borderRadius: BorderRadius.circular(r.radiusMd),
-      ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(avatarSize / 2),
-            child: driver.photoUrl != null
-                ? Image.network(
-                    driver.photoUrl!,
-                    width: avatarSize,
-                    height: avatarSize,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => _avatarFallback(r, avatarSize),
-                  )
-                : _avatarFallback(r, avatarSize),
-          ),
-          HGapPx(12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Delivery partner',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(10),
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textMuted,
-                  ),
+    return Row(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(avatarSize / 2),
+          child: driver.photoUrl != null
+              ? Image.network(
+                  driver.photoUrl!,
+                  width: avatarSize,
+                  height: avatarSize,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => _avatarFallback(r, avatarSize),
+                )
+              : _avatarFallback(r, avatarSize),
+        ),
+        HGapPx(12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                driver.name,
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(14),
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
                 ),
-                VGapPx(2),
-                Text(
-                  driver.name,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(13),
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
+              ),
+              VGapPx(2),
+              Text(
+                driver.vehicleInfo,
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(12),
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textMuted,
                 ),
-                Text(
-                  driver.vehicleInfo,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(11),
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-          _CircleActionButton(
-            icon: LucideIcons.phone,
-            color: AppColors.promoGreen,
-            onTap: () {},
-          ),
-          HGapPx(8),
-          _CircleActionButton(
-            icon: LucideIcons.messageCircle,
-            color: AppColors.homeNavActive,
-            onTap: () => openOrderChat(context, orderId),
-          ),
-        ],
-      ),
+        ),
+        _CircleActionButton(
+          icon: LucideIcons.phone,
+          color: AppColors.success,
+          onTap: () {},
+        ),
+        HGapPx(8),
+        _CircleActionButton(
+          icon: LucideIcons.messageCircle,
+          color: AppColors.homeNavActive,
+          onTap: () => openOrderChat(context, orderId),
+        ),
+      ],
     );
   }
 
@@ -599,11 +405,7 @@ class OrderDriverSection extends StatelessWidget {
       width: size,
       height: size,
       color: AppColors.border,
-      child: Icon(
-        LucideIcons.user,
-        size: r.sp(18),
-        color: AppColors.textMuted,
-      ),
+      child: Icon(LucideIcons.user, size: r.sp(18), color: AppColors.textMuted),
     );
   }
 }
@@ -622,7 +424,7 @@ class _CircleActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final size = r.rw(36);
+    final size = r.rw(40);
 
     return Material(
       color: color.withValues(alpha: 0.12),
@@ -633,7 +435,7 @@ class _CircleActionButton extends StatelessWidget {
         child: SizedBox(
           width: size,
           height: size,
-          child: Icon(icon, size: r.sp(15), color: color),
+          child: Icon(icon, size: r.sp(16), color: color),
         ),
       ),
     );

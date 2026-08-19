@@ -67,6 +67,6 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Camera access is needed to identify products using visual search.</string>
+	<string>Camera access is needed to scan shop QR codes and identify products.</string>
 </dict>
 </plist>

@@ -7,11 +7,7 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../data/search_models.dart';
 
 class SearchLockedSection extends StatelessWidget {
-  const SearchLockedSection({
-    super.key,
-    required this.data,
-    this.onUnlock,
-  });
+  const SearchLockedSection({super.key, required this.data, this.onUnlock});
 
   final SearchLockedRegionData data;
   final VoidCallback? onUnlock;

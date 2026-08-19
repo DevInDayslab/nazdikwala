@@ -1,15 +1,9 @@
 import 'package:flutter/material.dart';
 
-enum SearchResultBadgeType {
-  exactMatch,
-  topRatedSeller,
-}
+enum SearchResultBadgeType { exactMatch, topRatedSeller }
 
 class SearchFilterChipData {
-  const SearchFilterChipData({
-    required this.id,
-    required this.label,
-  });
+  const SearchFilterChipData({required this.id, required this.label});
 
   final String id;
   final String label;
@@ -27,6 +21,8 @@ class SearchResultItem {
     required this.placeholderIcon,
     this.badge,
     this.imageUrl,
+    this.productId,
+    this.shopId,
   });
 
   final String name;
@@ -39,6 +35,8 @@ class SearchResultItem {
   final IconData placeholderIcon;
   final SearchResultBadgeType? badge;
   final String? imageUrl;
+  final String? productId;
+  final String? shopId;
 }
 
 class SearchLockedRegionData {
@@ -53,4 +51,31 @@ class SearchLockedRegionData {
   final int resultCount;
   final String subtitle;
   final String unlockLabel;
+}
+
+class SearchPopularCategory {
+  const SearchPopularCategory({
+    required this.id,
+    required this.label,
+    required this.icon,
+    required this.iconColor,
+    required this.iconBgColor,
+    this.query,
+    this.route,
+  });
+
+  final String id;
+  final String label;
+  final IconData icon;
+  final Color iconColor;
+  final Color iconBgColor;
+  final String? query;
+  final String? route;
+}
+
+class SearchTrendingTag {
+  const SearchTrendingTag({required this.label, required this.query});
+
+  final String label;
+  final String query;
 }

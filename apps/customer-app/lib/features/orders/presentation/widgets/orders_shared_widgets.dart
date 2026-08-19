@@ -4,15 +4,14 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../home/presentation/widgets/home_card_image.dart';
+import '../../data/orders_formatters.dart';
 import '../../data/orders_models.dart';
 
 class OrdersHeader extends StatelessWidget {
-  const OrdersHeader({
-    super.key,
-    required this.subtitle,
-  });
+  const OrdersHeader({super.key, this.onHelp});
 
-  final String subtitle;
+  final VoidCallback? onHelp;
 
   @override
   Widget build(BuildContext context) {
@@ -20,507 +19,741 @@ class OrdersHeader extends StatelessWidget {
 
     return Padding(
       padding: r.screenPadding.copyWith(top: r.rh(8), bottom: 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Text(
-            'Your Orders',
-            style: GoogleFonts.inter(
-              fontSize: r.sp(22),
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-              letterSpacing: -0.3,
-            ),
-          ),
-          if (subtitle.isNotEmpty) ...[
-            VGapPx(2),
-            Text(
-              subtitle,
+          Expanded(
+            child: Text(
+              'My Orders',
               style: GoogleFonts.inter(
-                fontSize: r.sp(12),
-                fontWeight: FontWeight.w500,
-                color: AppColors.textMuted,
+                fontSize: r.sp(24),
+                fontWeight: FontWeight.w800,
+                color: AppColors.homeNavy,
               ),
             ),
-          ],
+          ),
+          _HeaderCircleButton(icon: LucideIcons.circleHelp, onTap: onHelp),
         ],
       ),
     );
   }
 }
 
-class OrdersSearchBar extends StatelessWidget {
-  const OrdersSearchBar({
-    super.key,
-    required this.controller,
-    required this.onChanged,
-  });
+class _HeaderCircleButton extends StatelessWidget {
+  const _HeaderCircleButton({required this.icon, this.onTap});
 
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Padding(
-      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-      child: TextField(
-        controller: controller,
-        onChanged: onChanged,
-        style: GoogleFonts.inter(
-          fontSize: r.sp(13),
-          fontWeight: FontWeight.w500,
-          color: AppColors.textPrimary,
-        ),
-        decoration: InputDecoration(
-          hintText: 'Search by product, store or order ID',
-          hintStyle: GoogleFonts.inter(
-            fontSize: r.sp(13),
-            fontWeight: FontWeight.w400,
-            color: AppColors.textMuted,
-          ),
-          prefixIcon: Icon(
-            LucideIcons.search,
-            size: r.sp(18),
-            color: AppColors.textMuted,
-          ),
-          suffixIcon: controller.text.isNotEmpty
-              ? IconButton(
-                  onPressed: () {
-                    controller.clear();
-                    onChanged('');
-                  },
-                  icon: Icon(
-                    LucideIcons.x,
-                    size: r.sp(16),
-                    color: AppColors.textMuted,
-                  ),
-                )
-              : null,
-          filled: true,
-          fillColor: AppColors.surface,
-          contentPadding: EdgeInsets.symmetric(
-            horizontal: r.rw(14),
-            vertical: r.rh(12),
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(r.radiusLg),
-            borderSide: BorderSide(color: AppColors.border),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(r.radiusLg),
-            borderSide: BorderSide(color: AppColors.border),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(r.radiusLg),
-            borderSide: const BorderSide(
-              color: AppColors.homeNavActive,
-              width: 1.5,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class OrdersFilterChips extends StatelessWidget {
-  const OrdersFilterChips({
-    super.key,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final OrdersFilter selected;
-  final ValueChanged<OrdersFilter> onSelected;
-
-  static const _labels = {
-    OrdersFilter.all: 'All',
-    OrdersFilter.inProgress: 'In progress',
-    OrdersFilter.delivered: 'Delivered',
-    OrdersFilter.cancelled: 'Cancelled',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return SizedBox(
-      height: r.rh(36),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-        itemCount: OrdersFilter.values.length,
-        separatorBuilder: (_, _) => HGapPx(8),
-        itemBuilder: (context, index) {
-          final filter = OrdersFilter.values[index];
-          final isSelected = filter == selected;
-
-          return Material(
-            color: isSelected ? AppColors.homeNavActive : AppColors.surface,
-            borderRadius: BorderRadius.circular(r.rw(999)),
-            child: InkWell(
-              onTap: () => onSelected(filter),
-              borderRadius: BorderRadius.circular(r.rw(999)),
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: r.rw(14),
-                  vertical: r.rh(8),
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(r.rw(999)),
-                  border: Border.all(
-                    color: isSelected
-                        ? AppColors.homeNavActive
-                        : AppColors.border,
-                  ),
-                ),
-                child: Text(
-                  _labels[filter]!,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(12),
-                    fontWeight: FontWeight.w600,
-                    color: isSelected ? Colors.white : AppColors.textSecondary,
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class OrdersSectionHeader extends StatelessWidget {
-  const OrdersSectionHeader({
-    super.key,
-    required this.title,
-    this.subtitle,
-  });
-
-  final String title;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Padding(
-      padding: r.screenPadding.copyWith(top: r.rh(4), bottom: 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(15),
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          if (subtitle != null) ...[
-            VGapPx(2),
-            Text(
-              subtitle!,
-              style: GoogleFonts.inter(
-                fontSize: r.sp(11),
-                fontWeight: FontWeight.w500,
-                color: AppColors.textMuted,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class OrderCardShell extends StatelessWidget {
-  const OrderCardShell({
-    super.key,
-    required this.child,
-    this.statusBar,
-    this.onTap,
-  });
-
-  final Widget child;
-  final Widget? statusBar;
+  final IconData icon;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return Padding(
-      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        clipBehavior: Clip.antiAlias,
-        elevation: 0,
-        child: InkWell(
-          onTap: onTap,
-          child: Ink(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(r.radiusLg),
-              border: Border.all(
-                color: AppColors.border.withValues(alpha: 0.75),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: r.rw(38),
+          height: r.rw(38),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: r.rw(6),
+                offset: Offset(0, r.rh(2)),
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: r.rw(10),
-                  offset: Offset(0, r.rh(3)),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ?statusBar,
-                Padding(
-                  padding: EdgeInsets.all(r.rw(14)),
-                  child: child,
-                ),
-              ],
-            ),
+            ],
           ),
+          child: Icon(icon, size: r.iconSm, color: AppColors.homeNavActive),
         ),
       ),
     );
   }
 }
 
-class OrderStatusBar extends StatelessWidget {
-  const OrderStatusBar({
+class OrdersCategoryTabs extends StatelessWidget {
+  const OrdersCategoryTabs({
     super.key,
-    required this.label,
-    required this.accentColor,
-    required this.backgroundColor,
-    this.subtitle,
-    this.trailing,
-    this.leadingIcon,
+    required this.selected,
+    required this.onSelected,
   });
 
-  final String label;
-  final String? subtitle;
-  final Color accentColor;
-  final Color backgroundColor;
-  final Widget? trailing;
-  final IconData? leadingIcon;
+  final OrderCategoryFilter selected;
+  final ValueChanged<OrderCategoryFilter> onSelected;
+
+  static const _labels = {
+    OrderCategoryFilter.all: 'All',
+    OrderCategoryFilter.delivery: 'Delivery',
+    OrderCategoryFilter.pickup: 'Pickup',
+    OrderCategoryFilter.bookings: 'Bookings',
+    OrderCategoryFilter.food: 'Food',
+  };
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(14),
-        vertical: r.rh(10),
-      ),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        border: Border(
-          left: BorderSide(color: accentColor, width: 3),
-        ),
-      ),
+    return SingleChildScrollView(
+      key: const Key('orders-category-tabs'),
+      scrollDirection: Axis.horizontal,
+      padding: r.screenPadding.copyWith(top: r.rh(16), bottom: r.rh(4)),
       child: Row(
+        children: OrderCategoryFilter.values.map((filter) {
+          final isSelected = filter == selected;
+          return Padding(
+            padding: EdgeInsets.only(right: r.rw(8)),
+            child: _CategoryTab(
+              label: _labels[filter]!,
+              selected: isSelected,
+              onTap: () => onSelected(filter),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
+
+class _CategoryTab extends StatelessWidget {
+  const _CategoryTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
         children: [
-          if (leadingIcon != null) ...[
-            Icon(leadingIcon, size: r.sp(16), color: accentColor),
-            HGapPx(8),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(13),
-                    fontWeight: FontWeight.w700,
-                    color: accentColor,
-                  ),
-                ),
-                if (subtitle != null) ...[
-                  VGapPx(2),
-                  Text(
-                    subtitle!,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(11),
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ],
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: EdgeInsets.symmetric(
+              horizontal: r.rw(14),
+              vertical: r.rh(8),
+            ),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.homeNavActive : AppColors.surface,
+              borderRadius: BorderRadius.circular(r.rw(999)),
+              border: Border.all(
+                color: selected
+                    ? AppColors.homeNavActive
+                    : AppColors.border.withValues(alpha: 0.9),
+              ),
+              boxShadow: selected
+                  ? [
+                      BoxShadow(
+                        color: AppColors.homeNavActive.withValues(alpha: 0.18),
+                        blurRadius: r.rw(8),
+                        offset: Offset(0, r.rh(2)),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                fontWeight: FontWeight.w700,
+                color: selected ? Colors.white : AppColors.textSecondary,
+              ),
             ),
           ),
-          if (trailing != null) trailing!,
+          VGapPx(6),
+          SizedBox(
+            height: r.rh(7),
+            child: selected
+                ? CustomPaint(
+                    size: Size(r.rw(12), r.rh(7)),
+                    painter: const _TabCaretPainter(),
+                  )
+                : const SizedBox.shrink(),
+          ),
         ],
       ),
     );
   }
 }
 
-class OrderStatusBadge extends StatelessWidget {
-  const OrderStatusBadge({
-    super.key,
-    required this.label,
-    required this.color,
-    required this.backgroundColor,
-  });
+class _TabCaretPainter extends CustomPainter {
+  const _TabCaretPainter();
 
-  final String label;
-  final Color color;
-  final Color backgroundColor;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width / 2, size.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = AppColors.homeNavActive);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class OrdersCardChrome extends StatelessWidget {
+  const OrdersCardChrome({super.key, required this.child});
+
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(8),
-        vertical: r.rh(4),
-      ),
+      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
+      padding: EdgeInsets.all(r.rw(14)),
       decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(r.rw(999)),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: r.rw(8),
+            offset: Offset(0, r.rh(2)),
+          ),
+        ],
       ),
-      child: Text(
-        label,
-        style: GoogleFonts.inter(
-          fontSize: r.sp(10),
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
+      child: child,
+    );
+  }
+}
+
+class OrderStoreHeader extends StatelessWidget {
+  const OrderStoreHeader({
+    super.key,
+    required this.storeName,
+    required this.locality,
+    required this.totalAmount,
+    required this.imageColor,
+    required this.placeholderIcon,
+    this.imageUrl,
+    this.savedAmount,
+    this.dateLabel,
+    this.onTap,
+  });
+
+  final String storeName;
+  final String locality;
+  final int totalAmount;
+  final Color imageColor;
+  final IconData placeholderIcon;
+  final String? imageUrl;
+  final int? savedAmount;
+  final String? dateLabel;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final logoSize = r.rw(52);
+
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          HomeCardImage(
+            width: logoSize,
+            height: logoSize,
+            imageColor: imageColor,
+            placeholderIcon: placeholderIcon,
+            imageUrl: imageUrl,
+            borderRadius: BorderRadius.circular(r.radiusMd),
+          ),
+          HGapPx(12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        storeName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(15),
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    HGapPx(8),
+                    Text(
+                      OrdersFormatters.inr(totalAmount),
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(15),
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.homeNavy,
+                      ),
+                    ),
+                    Icon(
+                      LucideIcons.chevronRight,
+                      size: r.sp(16),
+                      color: AppColors.textMuted,
+                    ),
+                  ],
+                ),
+                VGapPx(4),
+                Text(
+                  locality,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(12),
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+                if (savedAmount != null) ...[
+                  VGapPx(6),
+                  OrderSavingsRow(amount: savedAmount!),
+                ],
+                if (dateLabel != null) ...[
+                  VGapPx(6),
+                  Text(
+                    dateLabel!,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(12),
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class OrderActionButton extends StatelessWidget {
-  const OrderActionButton({
-    super.key,
-    required this.label,
-    required this.onTap,
-    this.icon,
-    this.primary = false,
-    this.expanded = true,
-  });
+class OrderSavingsRow extends StatelessWidget {
+  const OrderSavingsRow({super.key, required this.amount});
 
-  final String label;
-  final IconData? icon;
-  final VoidCallback onTap;
-  final bool primary;
-  final bool expanded;
+  final int amount;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
-    final button = Material(
-      color: primary
-          ? AppColors.homeNavActive
-          : AppColors.homeBg,
-      borderRadius: BorderRadius.circular(r.radiusMd),
-      child: InkWell(
-        onTap: onTap,
+    return Row(
+      children: [
+        Flexible(
+          child: Text(
+            'Saved with offer',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(12),
+              fontWeight: FontWeight.w500,
+              color: AppColors.textMuted,
+            ),
+          ),
+        ),
+        HGapPx(6),
+        Text(
+          OrdersFormatters.inr(amount),
+          style: GoogleFonts.inter(
+            fontSize: r.sp(12),
+            fontWeight: FontWeight.w700,
+            color: AppColors.promoGreen,
+          ),
+        ),
+        HGapPx(4),
+        Icon(
+          Icons.monetization_on_rounded,
+          size: r.sp(14),
+          color: const Color(0xFFF59E0B),
+        ),
+      ],
+    );
+  }
+}
+
+class OrderLineItemsBox extends StatelessWidget {
+  const OrderLineItemsBox({super.key, required this.items});
+
+  final List<OrderLineItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final r = context.r;
+    final preview = items.first;
+    final extraCount = items.length - 1;
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(horizontal: r.rw(12), vertical: r.rh(10)),
+      decoration: BoxDecoration(
+        color: AppColors.homeBg,
         borderRadius: BorderRadius.circular(r.radiusMd),
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: r.rh(10)),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: r.sp(14),
-                  color: primary ? Colors.white : AppColors.textSecondary,
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (preview.isVeg != null)
+            Padding(
+              padding: EdgeInsets.only(top: r.rh(2), right: r.rw(8)),
+              child: _VegMark(isVeg: preview.isVeg!),
+            ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${preview.quantity} X ${preview.name}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(13),
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-                HGapPx(6),
+                if (preview.note != null) ...[
+                  VGapPx(2),
+                  Text(
+                    preview.note!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(11),
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+                if (extraCount > 0) ...[
+                  VGapPx(2),
+                  Text(
+                    '+$extraCount more',
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(11),
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VegMark extends StatelessWidget {
+  const _VegMark({required this.isVeg});
+
+  final bool isVeg;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final color = isVeg ? AppColors.success : AppColors.error;
+
+    return Container(
+      width: r.rw(12),
+      height: r.rw(12),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(r.rw(3)),
+      ),
+    );
+  }
+}
+
+class OrderFulfillmentStatusRow extends StatelessWidget {
+  const OrderFulfillmentStatusRow({
+    super.key,
+    required this.activityType,
+    required this.statusMessage,
+    this.isPositive = true,
+  });
+
+  final OrderActivityType activityType;
+  final String statusMessage;
+  final bool isPositive;
+
+  IconData get _icon => switch (activityType) {
+    OrderActivityType.delivery => LucideIcons.bike,
+    OrderActivityType.pickup => LucideIcons.store,
+    OrderActivityType.booking => LucideIcons.calendarCheck,
+  };
+
+  String get _label => switch (activityType) {
+    OrderActivityType.delivery => 'home delivery',
+    OrderActivityType.pickup => 'self pickup',
+    OrderActivityType.booking => 'service booking',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final statusColor = isPositive ? AppColors.success : AppColors.error;
+
+    return Row(
+      children: [
+        Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: r.rw(10),
+            vertical: r.rh(5),
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.searchChipBg,
+            borderRadius: BorderRadius.circular(r.rw(999)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(_icon, size: r.sp(12), color: AppColors.searchChipText),
+              HGapPx(6),
               Text(
-                label,
+                _label,
                 style: GoogleFonts.inter(
-                  fontSize: r.sp(12),
+                  fontSize: r.sp(11),
                   fontWeight: FontWeight.w700,
-                  color: primary ? Colors.white : AppColors.textSecondary,
+                  color: AppColors.searchChipText,
                 ),
               ),
             ],
           ),
         ),
+        const Spacer(),
+        Icon(
+          isPositive ? LucideIcons.circleCheck : LucideIcons.circleX,
+          size: r.sp(14),
+          color: statusColor,
+        ),
+        HGapPx(6),
+        Flexible(
+          child: Text(
+            statusMessage,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(12),
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class OrderCardActions extends StatelessWidget {
+  const OrderCardActions({
+    super.key,
+    required this.leftLabel,
+    required this.rightLabel,
+    required this.onLeft,
+    required this.onRight,
+  });
+
+  final String leftLabel;
+  final String rightLabel;
+  final VoidCallback onLeft;
+  final VoidCallback onRight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: OrderGhostButton(label: leftLabel, onTap: onLeft),
+        ),
+        HGapPx(10),
+        Expanded(
+          child: OrderGhostButton(
+            label: rightLabel,
+            onTap: onRight,
+            emphasized: true,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class OrderGhostButton extends StatelessWidget {
+  const OrderGhostButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.emphasized = false,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final bool emphasized;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final foreground = emphasized
+        ? AppColors.homeNavActive
+        : AppColors.textSecondary;
+    final background = emphasized
+        ? AppColors.homeNavActive.withValues(alpha: 0.08)
+        : AppColors.homeBg;
+
+    return Material(
+      color: background,
+      borderRadius: BorderRadius.circular(r.radiusMd),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(r.radiusMd),
+        child: Container(
+          padding: EdgeInsets.symmetric(vertical: r.rh(11)),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(r.radiusMd),
+            border: Border.all(
+              color: emphasized
+                  ? AppColors.homeNavActive.withValues(alpha: 0.18)
+                  : AppColors.border.withValues(alpha: 0.9),
+            ),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(13),
+              fontWeight: FontWeight.w700,
+              color: foreground,
+            ),
+          ),
+        ),
       ),
     );
+  }
+}
 
-    if (!expanded) {
-      return button;
-    }
+class OrdersPromoBanner extends StatelessWidget {
+  const OrdersPromoBanner({
+    super.key,
+    required this.message,
+    required this.actionLabel,
+    required this.onAction,
+    required this.onClose,
+  });
 
-    return Expanded(child: button);
+  final String message;
+  final String actionLabel;
+  final VoidCallback onAction;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Container(
+      margin: r.screenPadding.copyWith(bottom: r.rh(12)),
+      padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(12), r.rw(10), r.rh(12)),
+      decoration: BoxDecoration(
+        color: AppColors.promoProBg,
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        border: Border.all(color: AppColors.promoPro.withValues(alpha: 0.12)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: r.rw(8),
+            offset: Offset(0, r.rh(2)),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              message,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                fontWeight: FontWeight.w600,
+                color: AppColors.homeNavy,
+              ),
+            ),
+          ),
+          HGapPx(8),
+          Material(
+            color: AppColors.homeNavActive,
+            borderRadius: BorderRadius.circular(r.rw(12)),
+            child: InkWell(
+              onTap: onAction,
+              borderRadius: BorderRadius.circular(r.rw(12)),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: r.rw(16),
+                  vertical: r.rh(8),
+                ),
+                child: Text(
+                  actionLabel,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(13),
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          HGapPx(4),
+          GestureDetector(
+            onTap: onClose,
+            child: Padding(
+              padding: EdgeInsets.all(r.rw(4)),
+              child: Icon(
+                LucideIcons.circleX,
+                size: r.sp(16),
+                color: AppColors.textMuted,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
 class OrdersEmptyState extends StatelessWidget {
-  const OrdersEmptyState({
-    super.key,
-    required this.title,
-    this.subtitle,
-  });
+  const OrdersEmptyState({super.key, required this.message});
 
-  final String title;
-  final String? subtitle;
+  final String message;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
     return Center(
-      child: Padding(
-        padding: r.screenPadding,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: r.rw(72),
-              height: r.rw(72),
-              decoration: BoxDecoration(
-                color: AppColors.homeNavActive.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                LucideIcons.packageOpen,
-                size: r.sp(32),
-                color: AppColors.homeNavActive,
-              ),
-            ),
-            VGapPx(16),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: r.sp(16),
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            if (subtitle != null) ...[
-              VGapPx(6),
-              Text(
-                subtitle!,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(13),
-                  fontWeight: FontWeight.w400,
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ],
-          ],
+      child: Text(
+        message,
+        style: GoogleFonts.inter(
+          fontSize: r.sp(14),
+          fontWeight: FontWeight.w500,
+          color: AppColors.textMuted,
         ),
       ),
     );

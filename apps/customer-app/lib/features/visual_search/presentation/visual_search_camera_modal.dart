@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../home/presentation/widgets/home_card_image.dart';
 import '../data/visual_search_mock_data.dart';
+import 'widgets/camera_scan_chrome.dart';
 
 class VisualSearchCameraModal extends StatefulWidget {
   const VisualSearchCameraModal({super.key});
@@ -171,27 +172,15 @@ class _VisualSearchCameraModalState extends State<VisualSearchCameraModal>
               children: [
                 Align(
                   alignment: Alignment.center,
-                  child: _ScanFrame(size: r.rw(220)),
-                ),
-                Positioned(
-                  top: r.rh(8),
-                  left: r.rw(8),
-                  child: _TopIconButton(
-                    icon: LucideIcons.x,
-                    onTap: () => Navigator.of(context).pop(),
-                  ),
-                ),
-                Positioned(
-                  top: r.rh(8),
-                  right: r.rw(8),
-                  child: _TopIconButton(
-                    icon: LucideIcons.zap,
-                    isActive: _flashOn,
-                    onTap: _toggleFlash,
-                  ),
+                  child: CameraScanFrame(size: r.rw(220)),
                 ),
               ],
             ),
+          ),
+          CameraScanTopControls(
+            flashOn: _flashOn,
+            onClose: () => Navigator.of(context).pop(),
+            onToggleFlash: _toggleFlash,
           ),
           Align(
             alignment: Alignment.bottomCenter,
@@ -225,14 +214,7 @@ class _VisualSearchCameraModalState extends State<VisualSearchCameraModal>
                     children: [
                       Row(
                         children: [
-                          Container(
-                            width: r.rw(8),
-                            height: r.rw(8),
-                            decoration: const BoxDecoration(
-                              color: AppColors.brandOrange,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
+                          const CameraScanStatusDot(),
                           HGapPx(8),
                           Text(
                             VisualSearchMockData.statusLabel,
@@ -408,199 +390,4 @@ class _CameraBackground extends StatelessWidget {
       ),
     );
   }
-}
-
-class _TopIconButton extends StatelessWidget {
-  const _TopIconButton({
-    required this.icon,
-    required this.onTap,
-    this.isActive = false,
-  });
-
-  final IconData icon;
-  final VoidCallback onTap;
-  final bool isActive;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Material(
-      color: Colors.black.withValues(alpha: 0.28),
-      shape: const CircleBorder(),
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: SizedBox(
-          width: r.rw(40),
-          height: r.rw(40),
-          child: Icon(
-            icon,
-            size: r.iconSm,
-            color: isActive ? AppColors.brandOrange : Colors.white,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ScanFrame extends StatelessWidget {
-  const _ScanFrame({required this.size});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    final corner = r.rw(28);
-    final stroke = r.rw(3.5);
-
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Stack(
-        children: [
-          _CornerBracket(
-            top: 0,
-            left: 0,
-            corner: corner,
-            stroke: stroke,
-            topLeft: true,
-          ),
-          _CornerBracket(
-            top: 0,
-            right: 0,
-            corner: corner,
-            stroke: stroke,
-            topRight: true,
-          ),
-          _CornerBracket(
-            bottom: 0,
-            left: 0,
-            corner: corner,
-            stroke: stroke,
-            bottomLeft: true,
-          ),
-          _CornerBracket(
-            bottom: 0,
-            right: 0,
-            corner: corner,
-            stroke: stroke,
-            bottomRight: true,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CornerBracket extends StatelessWidget {
-  const _CornerBracket({
-    required this.corner,
-    required this.stroke,
-    this.top,
-    this.bottom,
-    this.left,
-    this.right,
-    this.topLeft = false,
-    this.topRight = false,
-    this.bottomLeft = false,
-    this.bottomRight = false,
-  });
-
-  final double corner;
-  final double stroke;
-  final double? top;
-  final double? bottom;
-  final double? left;
-  final double? right;
-  final bool topLeft;
-  final bool topRight;
-  final bool bottomLeft;
-  final bool bottomRight;
-
-  @override
-  Widget build(BuildContext context) {
-    return Positioned(
-      top: top,
-      bottom: bottom,
-      left: left,
-      right: right,
-      child: SizedBox(
-        width: corner,
-        height: corner,
-        child: CustomPaint(
-          painter: _CornerPainter(
-            stroke: stroke,
-            topLeft: topLeft,
-            topRight: topRight,
-            bottomLeft: bottomLeft,
-            bottomRight: bottomRight,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CornerPainter extends CustomPainter {
-  _CornerPainter({
-    required this.stroke,
-    required this.topLeft,
-    required this.topRight,
-    required this.bottomLeft,
-    required this.bottomRight,
-  });
-
-  final double stroke;
-  final bool topLeft;
-  final bool topRight;
-  final bool bottomLeft;
-  final bool bottomRight;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = AppColors.brandOrange
-      ..strokeWidth = stroke
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    if (topLeft) {
-      canvas.drawLine(Offset(0, stroke / 2), Offset(size.width, stroke / 2), paint);
-      canvas.drawLine(Offset(stroke / 2, 0), Offset(stroke / 2, size.height), paint);
-    }
-    if (topRight) {
-      canvas.drawLine(Offset(0, stroke / 2), Offset(size.width, stroke / 2), paint);
-      canvas.drawLine(
-        Offset(size.width - stroke / 2, 0),
-        Offset(size.width - stroke / 2, size.height),
-        paint,
-      );
-    }
-    if (bottomLeft) {
-      canvas.drawLine(
-        Offset(0, size.height - stroke / 2),
-        Offset(size.width, size.height - stroke / 2),
-        paint,
-      );
-      canvas.drawLine(Offset(stroke / 2, 0), Offset(stroke / 2, size.height), paint);
-    }
-    if (bottomRight) {
-      canvas.drawLine(
-        Offset(0, size.height - stroke / 2),
-        Offset(size.width, size.height - stroke / 2),
-        paint,
-      );
-      canvas.drawLine(
-        Offset(size.width - stroke / 2, 0),
-        Offset(size.width - stroke / 2, size.height),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

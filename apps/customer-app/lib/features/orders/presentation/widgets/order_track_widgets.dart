@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
+import '../../../messages/presentation/messages_navigation.dart';
 import '../../data/orders_list_helper.dart';
 import '../../data/orders_models.dart';
 
@@ -481,6 +482,132 @@ class OrderTrackMapPreview extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class OrderDriverSection extends StatelessWidget {
+  const OrderDriverSection({
+    super.key,
+    required this.driver,
+    required this.orderId,
+  });
+
+  final OrderDriver driver;
+  final String orderId;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final avatarSize = r.rw(40);
+
+    return Container(
+      padding: EdgeInsets.all(r.rw(10)),
+      decoration: BoxDecoration(
+        color: AppColors.homeBg,
+        borderRadius: BorderRadius.circular(r.radiusMd),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(avatarSize / 2),
+            child: driver.photoUrl != null
+                ? Image.network(
+                    driver.photoUrl!,
+                    width: avatarSize,
+                    height: avatarSize,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => _avatarFallback(r, avatarSize),
+                  )
+                : _avatarFallback(r, avatarSize),
+          ),
+          HGapPx(12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Delivery partner',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(10),
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+                VGapPx(2),
+                Text(
+                  driver.name,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(13),
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                Text(
+                  driver.vehicleInfo,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(11),
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _TrackCircleActionButton(
+            icon: LucideIcons.phone,
+            color: AppColors.promoGreen,
+            onTap: () {},
+          ),
+          HGapPx(8),
+          _TrackCircleActionButton(
+            icon: LucideIcons.messageCircle,
+            color: AppColors.homeNavActive,
+            onTap: () => openOrderChat(context, orderId),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _avatarFallback(AppResponsive r, double size) {
+    return Container(
+      width: size,
+      height: size,
+      color: AppColors.border,
+      child: Icon(LucideIcons.user, size: r.sp(18), color: AppColors.textMuted),
+    );
+  }
+}
+
+class _TrackCircleActionButton extends StatelessWidget {
+  const _TrackCircleActionButton({
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final size = r.rw(40);
+
+    return Material(
+      color: color.withValues(alpha: 0.12),
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Icon(icon, size: r.sp(16), color: color),
+        ),
       ),
     );
   }

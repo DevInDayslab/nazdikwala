@@ -15,7 +15,7 @@ class NotificationsScreen extends ConsumerWidget {
 
   Future<void> _finishOnboarding(BuildContext context, WidgetRef ref) async {
     await Permission.notification.request();
-    ref.read(onboardingProvider.notifier).completeOnboarding();
+    await ref.read(onboardingProvider.notifier).completeOnboarding();
     if (context.mounted) {
       context.go(AppRoutes.home);
     }

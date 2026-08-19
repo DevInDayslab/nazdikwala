@@ -35,21 +35,7 @@ class HomeCardImage extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: radius,
-            child: imageUrl != null
-                ? Image.network(
-                    imageUrl!,
-                    width: width,
-                    height: height,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => _Placeholder(
-                      color: imageColor,
-                      icon: placeholderIcon,
-                    ),
-                  )
-                : _Placeholder(
-                    color: imageColor,
-                    icon: placeholderIcon,
-                  ),
+            child: _buildImage(),
           ),
           if (badge != null)
             Positioned(
@@ -59,6 +45,45 @@ class HomeCardImage extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+
+  Widget _buildImage() {
+    final url = imageUrl;
+    if (url == null || url.isEmpty) {
+      return _Placeholder(
+        color: imageColor,
+        icon: placeholderIcon,
+      );
+    }
+
+    Widget errorBuilder(
+      BuildContext context,
+      Object error,
+      StackTrace? stackTrace,
+    ) {
+      return _Placeholder(
+        color: imageColor,
+        icon: placeholderIcon,
+      );
+    }
+
+    if (url.startsWith('assets/')) {
+      return Image.asset(
+        url,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        errorBuilder: errorBuilder,
+      );
+    }
+
+    return Image.network(
+      url,
+      width: width,
+      height: height,
+      fit: BoxFit.cover,
+      errorBuilder: errorBuilder,
     );
   }
 }

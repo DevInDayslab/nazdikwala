@@ -29,4 +29,20 @@ abstract final class OrdersFormatters {
   static String orderDate(DateTime date) {
     return '${date.day} ${_months[date.month - 1]} ${date.year}';
   }
+
+  static String ordinalDate(DateTime date) {
+    return '${_ordinal(date.day)} ${_months[date.month - 1]}, ${date.year}';
+  }
+
+  static String _ordinal(int day) {
+    if (day >= 11 && day <= 13) {
+      return '${day}th';
+    }
+    return switch (day % 10) {
+      1 => '${day}st',
+      2 => '${day}nd',
+      3 => '${day}rd',
+      _ => '${day}th',
+    };
+  }
 }

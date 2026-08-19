@@ -16,6 +16,7 @@ import '../../features/onboarding/presentation/notifications_screen.dart';
 import '../../features/onboarding/presentation/otp_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
 import '../../features/onboarding/presentation/welcome_screen.dart';
+import '../../features/orders/presentation/order_detail_screen.dart';
 import '../../features/orders/presentation/order_track_screen.dart';
 import '../../features/orders/presentation/orders_screen.dart';
 import '../../features/orders/presentation/rate_order_screen.dart';
@@ -159,6 +160,14 @@ GoRouter createAppRouter() {
                     builder: (context, state) {
                       final orderId = state.pathParameters['orderId']!;
                       return RateOrderScreen(orderId: orderId);
+                    },
+                  ),
+                  GoRoute(
+                    path: 'detail/:orderId',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) {
+                      final orderId = state.pathParameters['orderId']!;
+                      return OrderDetailScreen(orderId: orderId);
                     },
                   ),
                 ],

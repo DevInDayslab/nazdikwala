@@ -67,9 +67,9 @@ abstract final class ProductsMockData {
       imageColor: Color(0xFFE2E8F0),
       placeholderIcon: LucideIcons.airVent,
       imageUrl:
-          'https://images.unsplash.com/photo-1631545806609-01f817099c98?w=800&q=80',
+          'https://images.unsplash.com/photo-1585771724684-38269d66362f?w=800&q=80',
       galleryImageUrls: [
-        'https://images.unsplash.com/photo-1631545806609-01f817099c98?w=400&q=80',
+        'https://images.unsplash.com/photo-1585771724684-38269d66362f?w=400&q=80',
         'https://images.unsplash.com/photo-1585771724684-38269d66362f?w=400&q=80',
         'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=400&q=80',
       ],

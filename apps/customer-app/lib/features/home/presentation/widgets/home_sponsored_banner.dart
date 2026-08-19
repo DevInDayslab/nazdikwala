@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -6,11 +8,119 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../data/home_feed_models.dart';
 
-class HomeSponsoredBanner extends StatelessWidget {
+class HomeSponsoredBanner extends StatefulWidget {
   const HomeSponsoredBanner({
     super.key,
-    required this.data,
+    required this.banners,
   });
+
+  final List<HomeSponsoredBannerData> banners;
+
+  @override
+  State<HomeSponsoredBanner> createState() => _HomeSponsoredBannerState();
+}
+
+class _HomeSponsoredBannerState extends State<HomeSponsoredBanner> {
+  static const _autoPlayInterval = Duration(seconds: 4);
+  static const _animDuration = Duration(milliseconds: 450);
+
+  late final PageController _pageController;
+  Timer? _autoPlayTimer;
+  int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController();
+    _startAutoPlay();
+  }
+
+  @override
+  void dispose() {
+    _autoPlayTimer?.cancel();
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _startAutoPlay() {
+    _autoPlayTimer?.cancel();
+    if (widget.banners.length < 2) return;
+
+    _autoPlayTimer = Timer.periodic(_autoPlayInterval, (_) {
+      if (!mounted || !_pageController.hasClients) return;
+      final next = (_index + 1) % widget.banners.length;
+      _pageController.animateToPage(
+        next,
+        duration: _animDuration,
+        curve: Curves.easeInOutCubic,
+      );
+    });
+  }
+
+  void _onPageChanged(int index) {
+    setState(() => _index = index);
+    _startAutoPlay();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final banners = widget.banners;
+    if (banners.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(r.radiusLg),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.12),
+              blurRadius: r.rw(10),
+              offset: Offset(0, r.rh(4)),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(r.radiusLg),
+          child: SizedBox(
+            height: r.rh(196),
+            child: Stack(
+              children: [
+                PageView.builder(
+                  controller: _pageController,
+                  itemCount: banners.length,
+                  onPageChanged: _onPageChanged,
+                  itemBuilder: (context, index) {
+                    return _SponsoredBannerSlide(data: banners[index]);
+                  },
+                ),
+                if (banners.length > 1)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: r.rh(12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var i = 0; i < banners.length; i++) ...[
+                          if (i > 0) HGapPx(4),
+                          _Dot(active: i == _index, r: r),
+                        ],
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SponsoredBannerSlide extends StatelessWidget {
+  const _SponsoredBannerSlide({required this.data});
 
   final HomeSponsoredBannerData data;
 
@@ -19,29 +129,22 @@ class HomeSponsoredBanner extends StatelessWidget {
     final r = context.r;
 
     return Container(
-      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
       width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(12),
-        vertical: r.rh(10),
+      padding: EdgeInsets.fromLTRB(
+        r.rw(16),
+        r.rh(16),
+        r.rw(16),
+        r.rh(32),
       ),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            AppColors.homeNavy,
-            AppColors.homeNavy.withValues(alpha: 0.88),
+            data.backgroundStart,
+            data.backgroundEnd,
           ],
         ),
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.homeNavy.withValues(alpha: 0.2),
-            blurRadius: r.rw(10),
-            offset: Offset(0, r.rh(4)),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,8 +153,8 @@ class HomeSponsoredBanner extends StatelessWidget {
             children: [
               Container(
                 padding: EdgeInsets.symmetric(
-                  horizontal: r.rw(8),
-                  vertical: r.rh(3),
+                  horizontal: r.rw(10),
+                  vertical: r.rh(4),
                 ),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
@@ -60,72 +163,77 @@ class HomeSponsoredBanner extends StatelessWidget {
                 child: Text(
                   data.badgeLabel,
                   style: GoogleFonts.inter(
-                    fontSize: r.sp(9),
+                    fontSize: r.sp(10),
                     fontWeight: FontWeight.w800,
-                    color: AppColors.homeNavy,
+                    color: data.backgroundStart,
                     letterSpacing: 0.4,
                   ),
                 ),
               ),
               const Spacer(),
-              Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: r.rw(6),
-                  vertical: r.rh(2),
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.brandOrange,
-                  borderRadius: BorderRadius.circular(r.radiusSm),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      LucideIcons.clock,
-                      size: r.sp(10),
-                      color: Colors.white,
-                    ),
-                    HGapPx(4),
-                    Text(
-                      '10 MINS',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(9),
-                        fontWeight: FontWeight.w800,
+              if (data.etaLabel != null)
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: r.rw(8),
+                    vertical: r.rh(4),
+                  ),
+                  decoration: BoxDecoration(
+                    color: data.accentColor,
+                    borderRadius: BorderRadius.circular(r.radiusSm),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        LucideIcons.clock,
+                        size: r.sp(10),
                         color: Colors.white,
                       ),
-                    ),
-                  ],
+                      HGapPx(4),
+                      Text(
+                        data.etaLabel!,
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(9),
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
             ],
           ),
-          VGapPx(8),
+          VGapPx(12),
           Text(
             data.headline,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: GoogleFonts.inter(
-              fontSize: r.sp(14),
+              fontSize: r.sp(17),
               fontWeight: FontWeight.w800,
               color: Colors.white,
-              height: 1.2,
+              height: 1.25,
             ),
           ),
           if (data.subtitle != null) ...[
-            VGapPx(3),
+            VGapPx(6),
             Text(
               data.subtitle!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(
-                fontSize: r.sp(10),
+                fontSize: r.sp(12),
                 fontWeight: FontWeight.w400,
                 color: Colors.white.withValues(alpha: 0.75),
               ),
             ),
           ],
           if (data.ctaLabel != null && data.promoCode != null) ...[
-            VGapPx(8),
+            VGapPx(12),
             Container(
               padding: EdgeInsets.symmetric(
-                horizontal: r.rw(10),
-                vertical: r.rh(5),
+                horizontal: r.rw(12),
+                vertical: r.rh(8),
               ),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.12),
@@ -140,7 +248,7 @@ class HomeSponsoredBanner extends StatelessWidget {
                   Text(
                     '${data.ctaLabel!}: ',
                     style: GoogleFonts.inter(
-                      fontSize: r.sp(10),
+                      fontSize: r.sp(11),
                       fontWeight: FontWeight.w500,
                       color: Colors.white.withValues(alpha: 0.85),
                     ),
@@ -148,26 +256,15 @@ class HomeSponsoredBanner extends StatelessWidget {
                   Text(
                     data.promoCode!,
                     style: GoogleFonts.inter(
-                      fontSize: r.sp(11),
+                      fontSize: r.sp(12),
                       fontWeight: FontWeight.w800,
-                      color: AppColors.brandOrange,
+                      color: data.accentColor,
                     ),
                   ),
                 ],
               ),
             ),
           ],
-          VGapPx(8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _Dot(active: true, r: r),
-              HGapPx(4),
-              _Dot(active: false, r: r),
-              HGapPx(4),
-              _Dot(active: false, r: r),
-            ],
-          ),
         ],
       ),
     );
@@ -182,9 +279,10 @@ class _Dot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: active ? r.rw(14) : r.rw(5),
-      height: r.rw(5),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      width: active ? r.rw(16) : r.rw(6),
+      height: r.rw(6),
       decoration: BoxDecoration(
         color: active
             ? Colors.white

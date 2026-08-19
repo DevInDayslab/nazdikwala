@@ -1,10 +1,83 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/routing/routes.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../home/data/home_feed_models.dart';
+import '../../home/data/home_mock_data.dart';
 import 'search_models.dart';
 
 abstract final class SearchMockData {
-  static const query = 'O General 2 Ton Split AC';
+  static const recentSearches = [
+    'Shiv Electronics',
+    'AC repair',
+    'Fresh vegetables',
+    'Punjabi Dhaba',
+  ];
+
+  static const trending = [
+    SearchTrendingTag(label: '#NearbyShops', query: 'electronics'),
+    SearchTrendingTag(label: '#ACRepair', query: 'AC repair'),
+    SearchTrendingTag(label: '#GroceryDeals', query: 'grocery'),
+    SearchTrendingTag(label: '#PartTimeJobs', query: 'part time'),
+    SearchTrendingTag(label: '#HomeSalon', query: 'salon'),
+    SearchTrendingTag(label: '#PunjabiFood', query: 'punjabi dhaba'),
+  ];
+
+  static const popularCategories = [
+    SearchPopularCategory(
+      id: 'shop',
+      label: 'Shop',
+      icon: LucideIcons.store,
+      iconColor: AppColors.categoryShop,
+      iconBgColor: AppColors.categoryShopBg,
+      query: 'shops',
+      route: AppRoutes.shopsNearYou,
+    ),
+    SearchPopularCategory(
+      id: 'services',
+      label: 'Services',
+      icon: LucideIcons.wrench,
+      iconColor: AppColors.categoryServices,
+      iconBgColor: AppColors.categoryServicesBg,
+      query: 'AC repair',
+      route: AppRoutes.urbanServices,
+    ),
+    SearchPopularCategory(
+      id: 'jobs',
+      label: 'Jobs',
+      icon: LucideIcons.briefcase,
+      iconColor: AppColors.categoryJobs,
+      iconBgColor: AppColors.categoryJobsBg,
+      query: 'part time job',
+      route: AppRoutes.jobsNearYou,
+    ),
+    SearchPopularCategory(
+      id: 'food',
+      label: 'Food',
+      icon: LucideIcons.utensils,
+      iconColor: AppColors.categoryFood,
+      iconBgColor: AppColors.categoryFoodBg,
+      query: 'punjabi dhaba',
+      route: AppRoutes.punjabiDhaba,
+    ),
+    SearchPopularCategory(
+      id: 'fun',
+      label: 'Fun',
+      icon: LucideIcons.ticket,
+      iconColor: AppColors.categoryFun,
+      iconBgColor: AppColors.categoryFunBg,
+      query: 'events',
+    ),
+    SearchPopularCategory(
+      id: 'stay',
+      label: 'Stay',
+      icon: LucideIcons.building2,
+      iconColor: AppColors.categoryStay,
+      iconBgColor: AppColors.categoryStayBg,
+      query: 'hotels',
+    ),
+  ];
 
   static const filters = [
     SearchFilterChipData(id: 'ton', label: '2 Ton'),
@@ -23,6 +96,8 @@ abstract final class SearchMockData {
       badge: SearchResultBadgeType.exactMatch,
       imageColor: Color(0xFF334155),
       placeholderIcon: LucideIcons.airVent,
+      productId: 'o-general-ac',
+      shopId: 'shiv-electronics',
       imageUrl:
           'https://images.unsplash.com/photo-1631545806609-39a7252959d0?w=400&q=80',
     ),
@@ -36,8 +111,98 @@ abstract final class SearchMockData {
       badge: SearchResultBadgeType.topRatedSeller,
       imageColor: Color(0xFF1E293B),
       placeholderIcon: LucideIcons.airVent,
+      productId: 'daikin-ac',
       imageUrl:
           'https://images.unsplash.com/photo-1585771724684-38269c663806?w=400&q=80',
+    ),
+    SearchResultItem(
+      name: 'iPhone 15 128GB',
+      specification: 'Electronics · Smartphone',
+      price: '₹69,999',
+      sellerName: 'Shiv Electronics',
+      sellerRating: 4.8,
+      distance: '180 m',
+      badge: SearchResultBadgeType.topRatedSeller,
+      imageColor: Color(0xFF334155),
+      placeholderIcon: LucideIcons.smartphone,
+      productId: 'iphone-15',
+      shopId: 'shiv-electronics',
+      imageUrl: 'assets/images/home/product_iphone.jpg',
+    ),
+    SearchResultItem(
+      name: 'Fresh Vegetables Pack',
+      specification: 'Grocery · Daily essentials',
+      price: '₹149',
+      sellerName: 'Fresh Mart',
+      sellerRating: 4.7,
+      distance: '320 m',
+      imageColor: Color(0xFF065F46),
+      placeholderIcon: LucideIcons.leaf,
+      productId: 'fresh-vegetables-pack',
+      shopId: 'fresh-mart',
+      imageUrl:
+          'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=600&q=80',
+    ),
+    SearchResultItem(
+      name: 'Running Shoes',
+      specification: 'Footwear · Sports',
+      price: '₹3,499',
+      sellerName: 'Style Studio',
+      sellerRating: 4.6,
+      distance: '900 m',
+      imageColor: Color(0xFFDC2626),
+      placeholderIcon: LucideIcons.footprints,
+      productId: 'running-shoes',
+      imageUrl: 'assets/images/home/product_shoes.jpg',
+    ),
+    SearchResultItem(
+      name: 'Punjabi Thali',
+      specification: 'Restaurant · North Indian',
+      price: '₹249',
+      sellerName: 'Punjabi Dhaba',
+      sellerRating: 4.5,
+      distance: '1.2 km',
+      badge: SearchResultBadgeType.topRatedSeller,
+      imageColor: Color(0xFFB45309),
+      placeholderIcon: LucideIcons.utensils,
+      shopId: 'punjabi-dhaba',
+      imageUrl: 'assets/images/home/seller_restaurant.jpg',
+    ),
+    SearchResultItem(
+      name: 'AC Repair at Home',
+      specification: 'Service · Same day visit',
+      price: '₹299',
+      sellerName: 'Shiv Electronics',
+      sellerRating: 4.7,
+      distance: '1.2 km',
+      imageColor: Color(0xFF1E293B),
+      placeholderIcon: LucideIcons.wrench,
+      shopId: 'shiv-electronics',
+      imageUrl: 'assets/images/home/seller_electronics.jpg',
+    ),
+    SearchResultItem(
+      name: 'Haircut & Styling',
+      specification: 'Salon · 45 mins',
+      price: '₹399',
+      sellerName: 'Style Studio',
+      sellerRating: 4.6,
+      distance: '900 m',
+      imageColor: Color(0xFFDB2777),
+      placeholderIcon: LucideIcons.sparkles,
+      shopId: 'style-studio',
+      imageUrl: 'assets/images/home/seller_salon.jpg',
+    ),
+    SearchResultItem(
+      name: 'Store Helper (Part-time)',
+      specification: 'Job · Evening shift',
+      price: '₹12,000',
+      sellerName: 'Fresh Mart',
+      sellerRating: 4.7,
+      distance: '320 m',
+      imageColor: Color(0xFF059669),
+      placeholderIcon: LucideIcons.briefcase,
+      shopId: 'fresh-mart',
+      imageUrl: 'assets/images/home/seller_grocery.jpg',
     ),
   ];
 
@@ -47,4 +212,28 @@ abstract final class SearchMockData {
     subtitle: 'More sellers, better prices nearby',
     unlockLabel: 'Unlock to see Indore & beyond',
   );
+
+  static List<HomeSellerItem> get suggestedSellers => HomeMockData.topSellers;
+
+  static String _normalize(String value) {
+    return value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+  }
+
+  static List<SearchResultItem> resultsFor(String query) {
+    final q = _normalize(query);
+    if (q.isEmpty) {
+      return const [];
+    }
+
+    final words = q.split(' ').where((word) => word.length > 2);
+    return results.where((item) {
+      final haystack = _normalize(
+        '${item.name} ${item.sellerName} ${item.specification}',
+      );
+      if (haystack.contains(q)) {
+        return true;
+      }
+      return words.isNotEmpty && words.every(haystack.contains);
+    }).toList();
+  }
 }
