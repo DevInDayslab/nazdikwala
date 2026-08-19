@@ -19,23 +19,12 @@ abstract final class MessagesMockData {
       isRead: false,
     ),
     Conversation(
-      id: 'restock-alert',
-      title: 'Restock Alert',
-      lastMessagePreview: 'Crocin available at Apollo',
-      timeLabel: '1h',
-      kind: ConversationKind.restockAlert,
-      avatarColor: Color(0xFFECFDF5),
-      avatarIcon: LucideIcons.plus,
-      iconColor: Color(0xFF16A34A),
-    ),
-    Conversation(
       id: 'shiv-electronics',
       title: 'Shiv Electronics',
       lastMessagePreview: 'Sure, I\'ll keep it ready for pickup',
       timeLabel: '3h',
       kind: ConversationKind.seller,
       shopId: 'shiv-electronics',
-      replyTimeLabel: 'Typically replies in 5 mins',
       imageUrl:
           'https://images.unsplash.com/photo-1601529350150-fdfaa3d46974?w=200&q=80',
     ),
@@ -48,7 +37,6 @@ abstract final class MessagesMockData {
       avatarColor: Color(0xFFF5F3FF),
       avatarIcon: LucideIcons.circleHelp,
       iconColor: Color(0xFF7C3AED),
-      replyTimeLabel: 'Typically replies in 15 mins',
     ),
   ];
 
@@ -71,20 +59,6 @@ abstract final class MessagesMockData {
         sender: MessageSender.system,
         text: 'Order out for delivery!',
         timestamp: _today.subtract(const Duration(minutes: 2)),
-      ),
-    ],
-    'restock-alert': [
-      ChatMessage(
-        id: 'ra-1',
-        sender: MessageSender.system,
-        text: 'Crocin is back in stock at Apollo Pharmacy, 450 m away.',
-        timestamp: _today.subtract(const Duration(hours: 1)),
-      ),
-      ChatMessage(
-        id: 'ra-2',
-        sender: MessageSender.system,
-        text: 'Crocin available at Apollo',
-        timestamp: _today.subtract(const Duration(hours: 1)),
       ),
     ],
     'shiv-electronics': [

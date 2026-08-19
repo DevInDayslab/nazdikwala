@@ -9,6 +9,8 @@ import '../../../core/theme/app_responsive.dart';
 import '../../messages/presentation/messages_navigation.dart';
 import '../../shops/data/shops_mock_data.dart';
 import '../application/cart_provider.dart';
+import '../application/checkout_delivery_provider.dart';
+import '../../onboarding/application/onboarding_provider.dart';
 import '../data/cart_models.dart';
 import '../data/checkout_mock_data.dart';
 import 'widgets/checkout_confirmation_widgets.dart';
@@ -64,9 +66,25 @@ class _CheckoutConfirmationScreenState
     );
   }
 
+  String _formatAddress(OnboardingState profile) {
+    final name = profile.fullName.isNotEmpty
+        ? profile.fullName
+        : 'Rahul Sharma';
+    final street = profile.street.isNotEmpty
+        ? profile.street.replaceAll(' Zone 2', '')
+        : 'MP Nagar';
+    final city = profile.city.isNotEmpty ? profile.city : 'Bhopal';
+    final pincode = profile.pincode.isNotEmpty ? profile.pincode : '462011';
+
+    return '$name, $street, $city, $pincode';
+  }
+
   @override
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
+    final profile = ref.watch(onboardingProvider);
+    final deliverySelection =
+        watchCheckoutDeliverySelection(ref, widget.sellerId);
     final group = _sellerGroup(cart);
 
     if (group == null || group.items.isEmpty) {
@@ -86,10 +104,26 @@ class _CheckoutConfirmationScreenState
     }
 
     final primaryItem = group.items.first;
-    final extraItemCount = group.itemCount - primaryItem.quantity;
     final shop = ShopsMockData.shopById(widget.sellerId);
     final upiId = CheckoutMockData.sellerUpiId(widget.sellerId);
     final bankDetails = CheckoutMockData.sellerBankAccount(widget.sellerId);
+    final deliveryConfig = checkoutDeliveryConfigFor(group);
+    final resolvedSelection = resolveCheckoutDeliverySelection(
+      selection: deliverySelection,
+      config: deliveryConfig,
+    );
+    final deliveryFee = checkoutDeliveryFee(
+      group: group,
+      selection: resolvedSelection,
+    );
+    final payableAmount = checkoutTotalPayable(
+      group: group,
+      selection: resolvedSelection,
+    );
+    final deliveryLabel = checkoutDeliverySummaryLabel(
+      selection: resolvedSelection,
+      config: deliveryConfig,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -102,18 +136,26 @@ class _CheckoutConfirmationScreenState
               child: ListView(
                 physics: const BouncingScrollPhysics(),
                 children: [
-                  DealLockedBanner(timestamp: _lockedAt),
+                  DealLockedBanner(
+                    timestamp: _lockedAt,
+                    paymentMarked: _hasMarkedPaid,
+                  ),
                   VGapPx(12),
                   ConfirmationProductCard(
-                    item: primaryItem,
-                    sellerName: group.sellerName,
-                    sellerPayAmount: group.itemTotal,
-                    extraItemCount: extraItemCount > 0 ? extraItemCount : 0,
+                    group: group,
+                    deliveryFee: deliveryFee,
+                    totalPayable: payableAmount,
                   ),
                   VGapPx(16),
                   const ConfirmationSectionTitle(title: '1. Delivery option'),
                   VGapPx(8),
-                  const ConfirmationDeliveryCard(),
+                  ConfirmationDeliveryCard(
+                    label: deliveryLabel,
+                    isDelivery: resolvedSelection.isDelivery,
+                    addressLine: resolvedSelection.isDelivery
+                        ? _formatAddress(profile)
+                        : null,
+                  ),
                   VGapPx(16),
                   const ConfirmationSectionTitle(title: '2. Connect with seller'),
                   VGapPx(8),
@@ -133,7 +175,7 @@ class _CheckoutConfirmationScreenState
                     onTabSelected: (tab) => setState(() => _paymentTab = tab),
                     upiId: upiId,
                     bankDetails: bankDetails,
-                    tokenAmount: CheckoutMockData.tokenAmount,
+                    tokenAmount: payableAmount,
                     onCopyUpi: () => _copyUpi(upiId),
                     onMarkPaid: _markPaid,
                     hasMarkedPaid: _hasMarkedPaid,

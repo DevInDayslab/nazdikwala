@@ -3,17 +3,36 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../onboarding/application/onboarding_provider.dart';
 import '../application/cart_provider.dart';
+import '../application/checkout_delivery_provider.dart';
 import 'checkout_navigation.dart';
 import 'widgets/cart_widgets.dart';
 
 class CartScreen extends ConsumerWidget {
   const CartScreen({super.key});
 
+  String _deliveryAddressLine(OnboardingState profile) {
+    final street = profile.street.isNotEmpty
+        ? profile.street.replaceAll(' Zone 2', '')
+        : 'MP Nagar';
+    final city = profile.city.isNotEmpty ? profile.city : 'Bhopal';
+    final pincode = profile.pincode.isNotEmpty ? profile.pincode : '462011';
+
+    return '$street, $city $pincode';
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cart = ref.watch(cartProvider);
     final notifier = ref.read(cartProvider.notifier);
+    final profile = ref.watch(onboardingProvider);
+    final deliverySessions = ref.watch(checkoutDeliveryProvider);
+    final addressLabel =
+        profile.addressLabel.isNotEmpty ? profile.addressLabel : 'Home';
+    final addressLine = _deliveryAddressLine(profile);
+    final deliveryFees = cartTotalDeliveryFees(cart, deliverySessions);
+    final payableTotal = cartPayableGrandTotal(cart, deliverySessions);
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -24,11 +43,13 @@ class CartScreen extends ConsumerWidget {
             : Column(
                 children: [
                   CartHeader(itemCount: cart.totalItemCount),
-                  VGapPx(16),
                   Expanded(
                     child: ListView(
                       physics: const BouncingScrollPhysics(),
+                      padding: EdgeInsets.only(bottom: context.r.rh(8)),
                       children: [
+                        CartSavingsBanner(totalSavings: cart.totalSavings),
+                        VGapPx(12),
                         ...cart.sellerGroups.map((group) {
                           return Padding(
                             padding: EdgeInsets.only(
@@ -36,8 +57,11 @@ class CartScreen extends ConsumerWidget {
                             ),
                             child: CartSellerSection(
                               group: group,
+                              addressLabel: addressLabel,
+                              addressLine: addressLine,
                               onIncrement: notifier.incrementQuantity,
                               onDecrement: notifier.decrementQuantity,
+                              onRemove: notifier.removeItem,
                               onCheckout: () {
                                 openCheckout(context, group.sellerId);
                               },
@@ -49,10 +73,13 @@ class CartScreen extends ConsumerWidget {
                           onApply: notifier.toggleCoupon,
                         ),
                         VGapPx(12),
-                        CartOrderSummary(
+                        CartBillDetails(
+                          totalMrp: cart.totalMrp,
                           subtotal: cart.subtotal,
                           totalSavings: cart.totalSavings,
-                          grandTotal: cart.grandTotal,
+                          deliveryFees: deliveryFees,
+                          grandTotal: payableTotal,
+                          itemCount: cart.totalItemCount,
                         ),
                         VGapPx(24),
                       ],

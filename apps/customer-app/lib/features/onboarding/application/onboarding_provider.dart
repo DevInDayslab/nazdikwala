@@ -53,6 +53,10 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
   Future<void> _persist() {
     return _store.save(state);
   }
+
+  void reset() {
+    state = const OnboardingState();
+  }
 }
 
 final onboardingProvider =

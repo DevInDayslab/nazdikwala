@@ -34,8 +34,8 @@ abstract final class CartMockData {
     CartLineItem(
       productId: 'wireless-earbuds',
       productName: 'Wireless Earbuds',
-      sellerId: 'shiv-electronics',
-      sellerName: 'Shiv Electronics',
+      sellerId: 'ravi-electronics',
+      sellerName: 'Ravi Electronics',
       unitPrice: 1999,
       mrp: 2999,
       quantity: 1,

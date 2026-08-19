@@ -35,6 +35,15 @@ class OrdersState {
     );
   }
 
+  ActiveOrder? activeOrderById(String orderId) {
+    for (final order in activeOrders) {
+      if (order.id == orderId) {
+        return order;
+      }
+    }
+    return null;
+  }
+
   OrderReviewInfo? reviewInfoFor(String orderId) {
     for (final order in activeOrders) {
       if (order.id == orderId) {

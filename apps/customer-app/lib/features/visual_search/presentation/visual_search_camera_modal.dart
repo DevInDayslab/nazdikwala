@@ -81,7 +81,6 @@ class _VisualSearchCameraModalState extends State<VisualSearchCameraModal>
         camera,
         ResolutionPreset.high,
         enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.jpeg,
       );
 
       await controller.initialize();
@@ -128,9 +127,18 @@ class _VisualSearchCameraModalState extends State<VisualSearchCameraModal>
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
 
-    if (state == AppLifecycleState.inactive) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
       controller.dispose();
-      _controller = null;
+      if (mounted) {
+        setState(() {
+          _controller = null;
+          _flashOn = false;
+        });
+      } else {
+        _controller = null;
+        _flashOn = false;
+      }
     } else if (state == AppLifecycleState.resumed) {
       _initCamera();
     }
@@ -363,12 +371,22 @@ class _CameraBackground extends StatelessWidget {
       return const ColoredBox(color: Colors.black);
     }
 
-    return FittedBox(
-      fit: BoxFit.cover,
-      child: SizedBox(
-        width: activeController.value.previewSize?.height ?? 1,
-        height: activeController.value.previewSize?.width ?? 1,
-        child: CameraPreview(activeController),
+    final previewSize = activeController.value.previewSize;
+    if (previewSize == null) {
+      return const ColoredBox(color: Colors.black);
+    }
+
+    return ClipRect(
+      child: OverflowBox(
+        alignment: Alignment.center,
+        child: FittedBox(
+          fit: BoxFit.cover,
+          child: SizedBox(
+            width: previewSize.height,
+            height: previewSize.width,
+            child: CameraPreview(activeController),
+          ),
+        ),
       ),
     );
   }

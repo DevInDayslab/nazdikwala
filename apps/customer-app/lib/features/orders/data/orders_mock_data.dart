@@ -4,7 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'orders_models.dart';
 
 abstract final class OrdersMockData {
-  static const activeOrders = [
+  static final activeOrders = [
     ActiveOrder(
       id: 'order-ac',
       orderNumber: 'NZ48213',

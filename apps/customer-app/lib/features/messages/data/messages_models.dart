@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 enum ConversationKind {
   orderUpdate,
-  restockAlert,
   seller,
   support,
 }
@@ -93,39 +92,80 @@ class ChatMessage {
   }
 }
 
+enum MessagesFilter {
+  all('All'),
+  sellers('Sellers'),
+  updates('Updates'),
+  support('Support');
+
+  const MessagesFilter(this.label);
+
+  final String label;
+
+  bool matches(ConversationKind kind) {
+    return switch (this) {
+      MessagesFilter.all => true,
+      MessagesFilter.sellers => kind == ConversationKind.seller,
+      MessagesFilter.updates => kind == ConversationKind.orderUpdate,
+      MessagesFilter.support => kind == ConversationKind.support,
+    };
+  }
+}
+
 class MessagesState {
   const MessagesState({
     required this.conversations,
     required this.threads,
     this.searchQuery = '',
+    this.activeFilter = MessagesFilter.all,
   });
 
   final List<Conversation> conversations;
   final Map<String, List<ChatMessage>> threads;
   final String searchQuery;
+  final MessagesFilter activeFilter;
 
   MessagesState copyWith({
     List<Conversation>? conversations,
     Map<String, List<ChatMessage>>? threads,
     String? searchQuery,
+    MessagesFilter? activeFilter,
   }) {
     return MessagesState(
       conversations: conversations ?? this.conversations,
       threads: threads ?? this.threads,
       searchQuery: searchQuery ?? this.searchQuery,
+      activeFilter: activeFilter ?? this.activeFilter,
     );
   }
 
-  List<Conversation> get filteredConversations {
-    if (searchQuery.trim().isEmpty) {
-      return conversations;
-    }
-    final query = searchQuery.trim().toLowerCase();
-    return conversations.where((conversation) {
+  int get unreadCount =>
+      conversations.where((conversation) => !conversation.isRead).length;
+
+  List<Conversation> get displayConversations {
+    final filtered = conversations.where((conversation) {
+      if (!activeFilter.matches(conversation.kind)) {
+        return false;
+      }
+      if (searchQuery.trim().isEmpty) {
+        return true;
+      }
+      final query = searchQuery.trim().toLowerCase();
       return conversation.title.toLowerCase().contains(query) ||
           conversation.lastMessagePreview.toLowerCase().contains(query);
     }).toList();
+
+    filtered.sort((a, b) {
+      if (a.isRead != b.isRead) {
+        return a.isRead ? 1 : -1;
+      }
+      return 0;
+    });
+
+    return filtered;
   }
+
+  List<Conversation> get filteredConversations => displayConversations;
 
   Conversation? conversationById(String id) {
     for (final conversation in conversations) {

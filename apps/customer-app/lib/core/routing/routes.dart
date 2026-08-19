@@ -19,11 +19,19 @@ abstract final class AppRoutes {
   static const orders = '/orders';
   static String rateOrderPath(String orderId) => '/orders/rate/$orderId';
   static String orderDetailPath(String orderId) => '/orders/detail/$orderId';
+  static String trackOrderPath(String orderId) => '/orders/track/$orderId';
   static const cart = '/cart';
   static String checkoutPath(String sellerId) => '/cart/checkout/$sellerId';
   static String checkoutConfirmationPath(String sellerId) =>
       '/cart/checkout/$sellerId/confirmed';
   static const profile = '/profile';
+  static const profileEdit = '/profile/edit';
+  static const profileAddresses = '/profile/addresses';
+  static const profileWishlist = '/profile/wishlist';
+  static const profileWallet = '/profile/wallet';
+  static const profileHelp = '/profile/help';
+  static const profileTerms = '/profile/terms';
+  static const profilePremium = '/profile/premium';
   static const messages = '/messages';
   static String chatPath(String conversationId) => '/messages/$conversationId';
 }

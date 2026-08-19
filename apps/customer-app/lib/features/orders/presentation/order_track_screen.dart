@@ -1,0 +1,85 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_responsive.dart';
+import '../application/orders_provider.dart';
+import '../data/orders_models.dart';
+import 'widgets/order_track_widgets.dart';
+
+class OrderTrackScreen extends ConsumerWidget {
+  const OrderTrackScreen({
+    super.key,
+    required this.orderId,
+  });
+
+  final String orderId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ordersState = ref.watch(ordersProvider);
+    final order = ordersState.activeOrderById(orderId);
+
+    if (order == null) {
+      return Scaffold(
+        backgroundColor: AppColors.homeBg,
+        body: SafeArea(
+          child: Column(
+            children: [
+              OrderTrackHeader(onBack: () => context.pop()),
+              const Expanded(
+                child: Center(child: Text('Order not found')),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final isDelivered = order.currentStage == OrderStage.delivered;
+
+    return Scaffold(
+      backgroundColor: AppColors.homeBg,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            OrderTrackHeader(onBack: () => context.pop()),
+            Expanded(
+              child: ListView(
+                physics: const BouncingScrollPhysics(),
+                padding: EdgeInsets.only(bottom: context.r.rh(24)),
+                children: [
+                  VGapPx(8),
+                  OrderTrackStatusBanner(order: order),
+                  VGapPx(12),
+                  OrderTrackSummaryCard(order: order),
+                  if (order.trackingImageUrl != null && !isDelivered) ...[
+                    VGapPx(12),
+                    OrderTrackMapPreview(imageUrl: order.trackingImageUrl!),
+                  ],
+                  VGapPx(12),
+                  OrderTrackTimeline(currentStage: order.currentStage),
+                  if (order.driver != null && !isDelivered) ...[
+                    VGapPx(12),
+                    Padding(
+                      padding: context.r.screenPadding.copyWith(
+                        top: 0,
+                        bottom: 0,
+                      ),
+                      child: OrderDriverSection(
+                        driver: order.driver!,
+                        orderId: order.id,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
