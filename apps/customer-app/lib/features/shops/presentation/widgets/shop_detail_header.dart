@@ -141,9 +141,7 @@ class _ShopBannerOverlay extends StatelessWidget {
             fontWeight: FontWeight.w800,
             color: Colors.white,
             height: 1.2,
-            shadows: const [
-              Shadow(color: Color(0x66000000), blurRadius: 8),
-            ],
+            shadows: const [Shadow(color: Color(0x66000000), blurRadius: 8)],
           ),
         ),
         VGapPx(4),
@@ -156,9 +154,7 @@ class _ShopBannerOverlay extends StatelessWidget {
             fontWeight: FontWeight.w700,
             color: isOpen ? const Color(0xFF4ADE80) : const Color(0xFFF87171),
             height: 1.2,
-            shadows: const [
-              Shadow(color: Color(0x66000000), blurRadius: 6),
-            ],
+            shadows: const [Shadow(color: Color(0x66000000), blurRadius: 6)],
           ),
         ),
       ],
@@ -194,9 +190,7 @@ class ShopDetailGlassButton extends StatelessWidget {
           customBorder: const CircleBorder(),
           child: Ink(
             decoration: BoxDecoration(
-              color: onLightBackground
-                  ? AppColors.homeBg
-                  : AppColors.surface,
+              color: onLightBackground ? AppColors.homeBg : AppColors.surface,
               shape: BoxShape.circle,
               border: Border.all(
                 color: AppColors.border.withValues(alpha: 0.8),

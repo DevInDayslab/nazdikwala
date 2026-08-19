@@ -449,6 +449,42 @@ abstract final class ShopsMockData {
           placeholderIcon: LucideIcons.smartphone,
           imageUrl: 'assets/images/home/product_phone.jpg',
         ),
+        ShopProductPreview(
+          id: 'whirlpool-washer',
+          name: 'Whirlpool 7kg Washer',
+          price: '₹16,499',
+          imageColor: Color(0xFF1E3A5F),
+          placeholderIcon: LucideIcons.washingMachine,
+          imageUrl:
+              'https://images.unsplash.com/photo-1626806787461-102c1bfaaea1?w=600&q=80',
+        ),
+        ShopProductPreview(
+          id: 'samsung-fridge',
+          name: 'Samsung 253L Fridge',
+          price: '₹24,990',
+          imageColor: Color(0xFF334155),
+          placeholderIcon: LucideIcons.refrigerator,
+          imageUrl:
+              'https://images.unsplash.com/photo-1571175443880-49e1d25b2bc5?w=600&q=80',
+        ),
+        ShopProductPreview(
+          id: 'hp-15s-laptop',
+          name: 'HP 15s Laptop',
+          price: '₹42,999',
+          imageColor: Color(0xFF0F172A),
+          placeholderIcon: LucideIcons.laptop,
+          imageUrl:
+              'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=600&q=80',
+        ),
+        ShopProductPreview(
+          id: 'mi-power-bank',
+          name: 'Mi 20000mAh Power Bank',
+          price: '₹1,299',
+          imageColor: Color(0xFF475569),
+          placeholderIcon: LucideIcons.batteryCharging,
+          imageUrl:
+              'https://images.unsplash.com/photo-1609091839311-d5369f90ff51?w=600&q=80',
+        ),
       ],
     ),
     'smart-bazaar': ShopDetail(
@@ -552,7 +588,7 @@ abstract final class ShopsMockData {
         ShopProductPreview(
           id: 'butter-chicken',
           name: 'Butter Chicken',
-          price: '₹280',
+          price: '₹320',
           imageColor: Color(0xFFB45309),
           placeholderIcon: LucideIcons.utensils,
           imageUrl:
@@ -561,11 +597,47 @@ abstract final class ShopsMockData {
         ShopProductPreview(
           id: 'dal-makhani',
           name: 'Dal Makhani',
-          price: '₹180',
+          price: '₹220',
           imageColor: Color(0xFF7C2D12),
           placeholderIcon: LucideIcons.utensils,
           imageUrl:
               'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=400&q=80',
+        ),
+        ShopProductPreview(
+          id: 'paneer-tikka',
+          name: 'Paneer Tikka',
+          price: '₹260',
+          imageColor: Color(0xFFEA580C),
+          placeholderIcon: LucideIcons.utensils,
+          imageUrl:
+              'https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?w=400&q=80',
+        ),
+        ShopProductPreview(
+          id: 'garlic-naan',
+          name: 'Garlic Naan',
+          price: '₹40',
+          imageColor: Color(0xFFD97706),
+          placeholderIcon: LucideIcons.utensils,
+          imageUrl:
+              'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=400&q=80',
+        ),
+        ShopProductPreview(
+          id: 'chicken-biryani',
+          name: 'Chicken Biryani',
+          price: '₹280',
+          imageColor: Color(0xFF9A3412),
+          placeholderIcon: LucideIcons.utensils,
+          imageUrl:
+              'https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=400&q=80',
+        ),
+        ShopProductPreview(
+          id: 'mango-lassi',
+          name: 'Mango Lassi',
+          price: '₹90',
+          imageColor: Color(0xFFF59E0B),
+          placeholderIcon: LucideIcons.cupSoda,
+          imageUrl:
+              'https://images.unsplash.com/photo-1527661591475-527312dd65f5?w=400&q=80',
         ),
       ],
     ),

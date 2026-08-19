@@ -9,20 +9,18 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../shops/data/shops_mock_data.dart';
+import '../../../shops/presentation/shop_navigation.dart';
 import '../../application/checkout_delivery_provider.dart';
 import '../../data/cart_formatters.dart';
 import '../../data/cart_models.dart';
 import '../../data/checkout_delivery_models.dart';
 
-// Blinkit-inspired cart accent.
 const _cartAccent = AppColors.promoGreen;
-const _cartAccentBg = AppColors.promoGreenBg;
+
+enum CartCategoryFilter { all, delivery, pickup }
 
 class CartHeader extends StatelessWidget {
-  const CartHeader({
-    super.key,
-    required this.itemCount,
-  });
+  const CartHeader({super.key, required this.itemCount});
 
   final int itemCount;
 
@@ -31,88 +29,165 @@ class CartHeader extends StatelessWidget {
     final r = context.r;
 
     return Padding(
-      padding: r.screenPadding.copyWith(top: r.rh(10), bottom: r.rh(4)),
+      padding: r.screenPadding.copyWith(top: r.rh(8), bottom: 0),
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      'My Cart',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(24),
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                    HGapPx(8),
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: r.rw(8),
-                        vertical: r.rh(3),
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.homeNavActive.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(r.radiusSm),
-                      ),
-                      child: Text(
-                        '$itemCount',
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(12),
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.homeNavActive,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                VGapPx(4),
-                Text(
-                  'Review items before checkout',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(13),
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: r.rw(10),
-              vertical: r.rh(6),
-            ),
-            decoration: BoxDecoration(
-              color: _cartAccentBg,
-              borderRadius: BorderRadius.circular(r.radiusMd),
-              border: Border.all(
-                color: _cartAccent.withValues(alpha: 0.2),
+            child: Text(
+              'My Cart',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(24),
+                fontWeight: FontWeight.w800,
+                color: AppColors.homeNavy,
               ),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  LucideIcons.zap,
-                  size: r.sp(13),
-                  color: _cartAccent,
-                ),
-                HGapPx(4),
-                Text(
-                  'Fast delivery',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(11),
-                    fontWeight: FontWeight.w700,
-                    color: _cartAccent,
-                  ),
-                ),
-              ],
+          ),
+          _HeaderCountBadge(count: itemCount),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderCountBadge extends StatelessWidget {
+  const _HeaderCountBadge({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Container(
+      width: r.rw(38),
+      height: r.rw(38),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: r.rw(6),
+            offset: Offset(0, r.rh(2)),
+          ),
+        ],
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        '$count',
+        style: GoogleFonts.inter(
+          fontSize: r.sp(13),
+          fontWeight: FontWeight.w800,
+          color: AppColors.homeNavActive,
+        ),
+      ),
+    );
+  }
+}
+
+class CartCategoryTabs extends StatelessWidget {
+  const CartCategoryTabs({
+    super.key,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final CartCategoryFilter selected;
+  final ValueChanged<CartCategoryFilter> onSelected;
+
+  static const _labels = {
+    CartCategoryFilter.all: 'All',
+    CartCategoryFilter.delivery: 'Delivery',
+    CartCategoryFilter.pickup: 'Pickup',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return SingleChildScrollView(
+      key: const Key('cart-category-tabs'),
+      scrollDirection: Axis.horizontal,
+      padding: r.screenPadding.copyWith(top: r.rh(16), bottom: r.rh(4)),
+      child: Row(
+        children: CartCategoryFilter.values.map((filter) {
+          final isSelected = filter == selected;
+          return Padding(
+            padding: EdgeInsets.only(right: r.rw(8)),
+            child: _CategoryTab(
+              label: _labels[filter]!,
+              selected: isSelected,
+              onTap: () => onSelected(filter),
             ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
+
+class _CategoryTab extends StatelessWidget {
+  const _CategoryTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: EdgeInsets.symmetric(
+              horizontal: r.rw(14),
+              vertical: r.rh(8),
+            ),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.homeNavActive : AppColors.surface,
+              borderRadius: BorderRadius.circular(r.rw(999)),
+              border: Border.all(
+                color: selected
+                    ? AppColors.homeNavActive
+                    : AppColors.border.withValues(alpha: 0.9),
+              ),
+              boxShadow: selected
+                  ? [
+                      BoxShadow(
+                        color: AppColors.homeNavActive.withValues(alpha: 0.18),
+                        blurRadius: r.rw(8),
+                        offset: Offset(0, r.rh(2)),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                fontWeight: FontWeight.w700,
+                color: selected ? Colors.white : AppColors.textSecondary,
+              ),
+            ),
+          ),
+          VGapPx(6),
+          SizedBox(
+            height: r.rh(7),
+            child: selected
+                ? CustomPaint(
+                    size: Size(r.rw(12), r.rh(7)),
+                    painter: const _TabCaretPainter(),
+                  )
+                : const SizedBox.shrink(),
           ),
         ],
       ),
@@ -120,156 +195,71 @@ class CartHeader extends StatelessWidget {
   }
 }
 
-class CartDeliveryStrip extends StatelessWidget {
-  const CartDeliveryStrip({
-    super.key,
-    required this.addressLabel,
-    required this.addressLine,
-  });
+class _TabCaretPainter extends CustomPainter {
+  const _TabCaretPainter();
 
-  final String addressLabel;
-  final String addressLine;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width / 2, size.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = AppColors.homeNavActive);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class CartSectionLabel extends StatelessWidget {
+  const CartSectionLabel({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Padding(
+      padding: r.screenPadding.copyWith(top: 0, bottom: r.rh(10)),
+      child: Text(
+        label,
+        style: GoogleFonts.inter(
+          fontSize: r.sp(13),
+          fontWeight: FontWeight.w700,
+          color: AppColors.textMuted,
+        ),
+      ),
+    );
+  }
+}
+
+class CartCardChrome extends StatelessWidget {
+  const CartCardChrome({super.key, required this.child});
+
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
     return Container(
-      margin: r.screenPadding.copyWith(top: r.rh(8), bottom: 0),
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(14),
-        vertical: r.rh(12),
-      ),
+      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
+      padding: EdgeInsets.all(r.rw(14)),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: r.rw(36),
-            height: r.rw(36),
-            decoration: BoxDecoration(
-              color: AppColors.homeNavActive.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(r.radiusSm),
-            ),
-            child: Icon(
-              LucideIcons.mapPin,
-              size: r.sp(16),
-              color: AppColors.homeNavActive,
-            ),
-          ),
-          HGapPx(12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Delivering to',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(11),
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-                VGapPx(2),
-                Text(
-                  '$addressLabel · $addressLine',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(13),
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Icon(
-            LucideIcons.chevronRight,
-            size: r.sp(16),
-            color: AppColors.textMuted,
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: r.rw(8),
+            offset: Offset(0, r.rh(2)),
           ),
         ],
       ),
-    );
-  }
-}
-
-class CartSavingsBanner extends StatelessWidget {
-  const CartSavingsBanner({
-    super.key,
-    required this.totalSavings,
-  });
-
-  final int totalSavings;
-
-  @override
-  Widget build(BuildContext context) {
-    if (totalSavings <= 0) return const SizedBox.shrink();
-
-    final r = context.r;
-
-    return Container(
-      margin: r.screenPadding.copyWith(top: r.rh(12), bottom: 0),
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(14),
-        vertical: r.rh(12),
-      ),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            _cartAccent.withValues(alpha: 0.12),
-            _cartAccentBg,
-          ],
-        ),
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: _cartAccent.withValues(alpha: 0.2)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: r.rw(32),
-            height: r.rw(32),
-            decoration: BoxDecoration(
-              color: _cartAccent.withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              LucideIcons.partyPopper,
-              size: r.sp(16),
-              color: _cartAccent,
-            ),
-          ),
-          HGapPx(10),
-          Expanded(
-            child: RichText(
-              text: TextSpan(
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(13),
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textPrimary,
-                  height: 1.35,
-                ),
-                children: [
-                  const TextSpan(text: 'You saved '),
-                  TextSpan(
-                    text: CartFormatters.inr(totalSavings),
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(13),
-                      fontWeight: FontWeight.w800,
-                      color: _cartAccent,
-                    ),
-                  ),
-                  const TextSpan(text: ' on this order!'),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+      child: child,
     );
   }
 }
@@ -298,10 +288,11 @@ class CartSellerSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final r = context.r;
     final shop = ShopsMockData.shopById(group.sellerId);
-    final avatarSize = r.rw(32);
     final deliveryConfig = checkoutDeliveryConfigFor(group);
-    final deliverySelection =
-        watchCheckoutDeliverySelection(ref, group.sellerId);
+    final deliverySelection = watchCheckoutDeliverySelection(
+      ref,
+      group.sellerId,
+    );
     final deliveryNotifier = checkoutDeliveryNotifier(ref, group.sellerId);
     final resolvedSelection = resolvedDeliverySelectionFor(
       group,
@@ -316,274 +307,412 @@ class CartSellerSection extends ConsumerWidget {
       selection: resolvedSelection,
     );
     final isDelivery = resolvedSelection.isDelivery;
+    final locality = shop?.locality ?? shop?.distance ?? group.sellerName;
 
-    return Container(
-      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: r.rw(12),
-            offset: Offset(0, r.rh(3)),
-          ),
-        ],
-      ),
+    return CartCardChrome(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              r.rw(14),
-              r.rh(12),
-              r.rw(14),
-              r.rh(10),
+          _CartStoreHeader(
+            sellerName: group.sellerName,
+            locality: locality,
+            totalAmount: sellerTotal,
+            imageColor:
+                shop?.imageColor ??
+                AppColors.homeNavActive.withValues(alpha: 0.15),
+            placeholderIcon: shop?.placeholderIcon ?? LucideIcons.store,
+            imageUrl: shop?.imageUrl,
+            savedAmount: group.totalSavings > 0 ? group.totalSavings : null,
+            onTap: () => openShopDetail(context, group.sellerId),
+          ),
+          VGapPx(12),
+          _CartLineItemsBox(
+            items: group.items,
+            onIncrement: onIncrement,
+            onDecrement: onDecrement,
+            onRemove: onRemove,
+          ),
+          if (deliveryConfig.supportsPickup ||
+              deliveryConfig.supportsDelivery) ...[
+            VGapPx(12),
+            CartSellerDeliverySelector(
+              config: deliveryConfig,
+              selection: resolvedSelection,
+              onModeSelected: deliveryNotifier.setMode,
             ),
-            child: Row(
+          ],
+          if (isDelivery) ...[
+            VGapPx(10),
+            Row(
               children: [
-                HomeCardImage(
-                  width: avatarSize,
-                  height: avatarSize,
-                  imageColor: shop?.imageColor ??
-                      AppColors.homeNavActive.withValues(alpha: 0.15),
-                  placeholderIcon:
-                      shop?.placeholderIcon ?? LucideIcons.store,
-                  imageUrl: shop?.imageUrl,
-                  borderRadius: BorderRadius.circular(r.radiusSm),
+                Icon(
+                  LucideIcons.mapPin,
+                  size: r.sp(13),
+                  color: AppColors.homeNavActive,
                 ),
-                HGapPx(10),
+                HGapPx(8),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        group.sellerName,
+                  child: Text(
+                    '$addressLabel · $addressLine',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(12),
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textMuted,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          VGapPx(12),
+          Divider(height: 1, color: AppColors.border.withValues(alpha: 0.85)),
+          VGapPx(12),
+          _CartFulfillmentStatusRow(
+            isDelivery: isDelivery,
+            itemCount: group.itemCount,
+            deliveryFee: deliveryFee,
+          ),
+          VGapPx(14),
+          CartCardActions(
+            leftLabel: 'View shop',
+            rightLabel: 'Checkout',
+            onLeft: () => openShopDetail(context, group.sellerId),
+            onRight: onCheckout,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CartStoreHeader extends StatelessWidget {
+  const _CartStoreHeader({
+    required this.sellerName,
+    required this.locality,
+    required this.totalAmount,
+    required this.imageColor,
+    required this.placeholderIcon,
+    required this.onTap,
+    this.imageUrl,
+    this.savedAmount,
+  });
+
+  final String sellerName;
+  final String locality;
+  final int totalAmount;
+  final Color imageColor;
+  final IconData placeholderIcon;
+  final String? imageUrl;
+  final int? savedAmount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final logoSize = r.rw(52);
+
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          HomeCardImage(
+            width: logoSize,
+            height: logoSize,
+            imageColor: imageColor,
+            placeholderIcon: placeholderIcon,
+            imageUrl: imageUrl,
+            borderRadius: BorderRadius.circular(r.radiusMd),
+          ),
+          HGapPx(12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        sellerName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
-                          fontSize: r.sp(14),
-                          fontWeight: FontWeight.w700,
+                          fontSize: r.sp(15),
+                          fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
                         ),
                       ),
-                      VGapPx(2),
-                      Text(
-                        '${group.itemCount} ${group.itemCount == 1 ? 'item' : 'items'}'
-                        '${group.totalSavings > 0 ? ' · Saved ${CartFormatters.inr(group.totalSavings)}' : ''}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(11),
-                          fontWeight: FontWeight.w500,
-                          color: group.totalSavings > 0
-                              ? _cartAccent
-                              : AppColors.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      'Subtotal',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(10),
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                    Text(
-                      CartFormatters.inr(group.itemTotal),
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(14),
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Divider(
-            height: 1,
-            thickness: 1,
-            color: AppColors.border.withValues(alpha: 0.6),
-          ),
-          ...group.items.asMap().entries.map((entry) {
-            final index = entry.key;
-            final item = entry.value;
-            final isLast = index == group.items.length - 1;
-
-            return Column(
-              children: [
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: r.rw(14),
-                    vertical: r.rh(12),
-                  ),
-                  child: CartLineItemRow(
-                    item: item,
-                    onIncrement: () => onIncrement(item.lineKey),
-                    onDecrement: () => onDecrement(item.lineKey),
-                    onRemove: () => onRemove(item.lineKey),
-                  ),
-                ),
-                if (!isLast)
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    indent: r.rw(14),
-                    endIndent: r.rw(14),
-                    color: AppColors.border.withValues(alpha: 0.5),
-                  ),
-              ],
-            );
-          }),
-          if (deliveryConfig.supportsPickup || deliveryConfig.supportsDelivery)
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                r.rw(14),
-                r.rh(4),
-                r.rw(14),
-                r.rh(10),
-              ),
-              child: CartSellerDeliverySelector(
-                config: deliveryConfig,
-                selection: resolvedSelection,
-                onModeSelected: deliveryNotifier.setMode,
-              ),
-            ),
-          if (isDelivery) ...[
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                r.rw(14),
-                0,
-                r.rw(14),
-                r.rh(10),
-              ),
-              child: Container(
-                width: double.infinity,
-                padding: EdgeInsets.symmetric(
-                  horizontal: r.rw(10),
-                  vertical: r.rh(8),
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.homeBg,
-                  borderRadius: BorderRadius.circular(r.radiusSm),
-                  border: Border.all(
-                    color: AppColors.border.withValues(alpha: 0.7),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      LucideIcons.mapPin,
-                      size: r.sp(13),
-                      color: AppColors.homeNavActive,
                     ),
                     HGapPx(8),
-                    Expanded(
-                      child: Text(
-                        '$addressLabel · $addressLine',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(11),
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textSecondary,
-                          height: 1.35,
-                        ),
+                    Text(
+                      CartFormatters.inr(totalAmount),
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(15),
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.homeNavy,
                       ),
+                    ),
+                    Icon(
+                      LucideIcons.chevronRight,
+                      size: r.sp(16),
+                      color: AppColors.textMuted,
                     ),
                   ],
                 ),
-              ),
-            ),
-          ],
-          Divider(
-            height: 1,
-            thickness: 1,
-            color: AppColors.border.withValues(alpha: 0.6),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              r.rw(14),
-              r.rh(10),
-              r.rw(14),
-              r.rh(4),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                VGapPx(4),
+                Text(
+                  locality,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(12),
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+                if (savedAmount != null) ...[
+                  VGapPx(6),
+                  Row(
                     children: [
-                      Text(
-                        'Shop total',
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(12),
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      if (deliveryFee > 0) ...[
-                        VGapPx(2),
-                        Text(
-                          'incl. ${CartFormatters.inr(deliveryFee)} delivery',
+                      Flexible(
+                        child: Text(
+                          'Saved with offer',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
-                            fontSize: r.sp(10),
+                            fontSize: r.sp(12),
                             fontWeight: FontWeight.w500,
                             color: AppColors.textMuted,
                           ),
                         ),
-                      ],
+                      ),
+                      HGapPx(6),
+                      Text(
+                        CartFormatters.inr(savedAmount!),
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(12),
+                          fontWeight: FontWeight.w700,
+                          color: _cartAccent,
+                        ),
+                      ),
+                      HGapPx(4),
+                      Icon(
+                        Icons.monetization_on_rounded,
+                        size: r.sp(14),
+                        color: const Color(0xFFF59E0B),
+                      ),
                     ],
                   ),
-                ),
-                Text(
-                  CartFormatters.inr(sellerTotal),
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(15),
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
+                ],
               ],
             ),
           ),
-          Padding(
-            padding: EdgeInsets.all(r.rw(12)),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: onCheckout,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.homeNavActive,
-                  foregroundColor: Colors.white,
-                  padding: EdgeInsets.symmetric(vertical: r.rh(12)),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(r.radiusMd),
-                  ),
-                ),
-                icon: Icon(LucideIcons.shoppingBag, size: r.sp(16)),
-                label: Text(
-                  'Checkout from ${group.sellerName}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(13),
-                    fontWeight: FontWeight.w700,
-                  ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CartLineItemsBox extends StatelessWidget {
+  const _CartLineItemsBox({
+    required this.items,
+    required this.onIncrement,
+    required this.onDecrement,
+    required this.onRemove,
+  });
+
+  final List<CartLineItem> items;
+  final ValueChanged<String> onIncrement;
+  final ValueChanged<String> onDecrement;
+  final ValueChanged<String> onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(r.rw(12), r.rh(10), r.rw(12), r.rh(10)),
+      decoration: BoxDecoration(
+        color: AppColors.homeBg,
+        borderRadius: BorderRadius.circular(r.radiusMd),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) ...[
+              VGapPx(10),
+              Divider(
+                height: 1,
+                color: AppColors.border.withValues(alpha: 0.6),
+              ),
+              VGapPx(10),
+            ],
+            CartLineItemRow(
+              item: items[i],
+              onIncrement: () => onIncrement(items[i].lineKey),
+              onDecrement: () => onDecrement(items[i].lineKey),
+              onRemove: () => onRemove(items[i].lineKey),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CartFulfillmentStatusRow extends StatelessWidget {
+  const _CartFulfillmentStatusRow({
+    required this.isDelivery,
+    required this.itemCount,
+    required this.deliveryFee,
+  });
+
+  final bool isDelivery;
+  final int itemCount;
+  final int deliveryFee;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final label = isDelivery ? 'home delivery' : 'self pickup';
+    final icon = isDelivery ? LucideIcons.bike : LucideIcons.store;
+    final status = deliveryFee > 0
+        ? 'incl. ${CartFormatters.inr(deliveryFee)} delivery'
+        : '$itemCount ${itemCount == 1 ? 'item' : 'items'}';
+
+    return Row(
+      children: [
+        Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: r.rw(10),
+            vertical: r.rh(5),
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.searchChipBg,
+            borderRadius: BorderRadius.circular(r.rw(999)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: r.sp(12), color: AppColors.searchChipText),
+              HGapPx(6),
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(11),
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.searchChipText,
                 ),
               ),
+            ],
+          ),
+        ),
+        const Spacer(),
+        Icon(LucideIcons.circleCheck, size: r.sp(14), color: AppColors.success),
+        HGapPx(6),
+        Flexible(
+          child: Text(
+            status,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(12),
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
             ),
           ),
-        ],
+        ),
+      ],
+    );
+  }
+}
+
+class CartCardActions extends StatelessWidget {
+  const CartCardActions({
+    super.key,
+    required this.leftLabel,
+    required this.rightLabel,
+    required this.onLeft,
+    required this.onRight,
+  });
+
+  final String leftLabel;
+  final String rightLabel;
+  final VoidCallback onLeft;
+  final VoidCallback onRight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: CartGhostButton(label: leftLabel, onTap: onLeft),
+        ),
+        HGapPx(10),
+        Expanded(
+          child: CartGhostButton(
+            label: rightLabel,
+            onTap: onRight,
+            emphasized: true,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class CartGhostButton extends StatelessWidget {
+  const CartGhostButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.emphasized = false,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final bool emphasized;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final foreground = emphasized
+        ? AppColors.homeNavActive
+        : AppColors.textSecondary;
+    final background = emphasized
+        ? AppColors.homeNavActive.withValues(alpha: 0.08)
+        : AppColors.homeBg;
+
+    return Material(
+      color: background,
+      borderRadius: BorderRadius.circular(r.radiusMd),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(r.radiusMd),
+        child: Container(
+          padding: EdgeInsets.symmetric(vertical: r.rh(11)),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(r.radiusMd),
+            border: Border.all(
+              color: emphasized
+                  ? AppColors.homeNavActive.withValues(alpha: 0.18)
+                  : AppColors.border.withValues(alpha: 0.9),
+            ),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(13),
+              fontWeight: FontWeight.w700,
+              color: foreground,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -603,7 +732,6 @@ class CartSellerDeliverySelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final r = context.r;
     final options = <_SellerDeliveryChipData>[
       if (config.supportsPickup)
         _SellerDeliveryChipData(
@@ -623,32 +751,18 @@ class CartSellerDeliverySelector extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        Text(
-          'How to receive',
-          style: GoogleFonts.inter(
-            fontSize: r.sp(11),
-            fontWeight: FontWeight.w600,
-            color: AppColors.textMuted,
+        for (var i = 0; i < options.length; i++) ...[
+          if (i > 0) HGapPx(8),
+          Expanded(
+            child: _SellerDeliveryChip(
+              data: options[i],
+              selected: selection.mode == options[i].mode,
+              onTap: () => onModeSelected(options[i].mode),
+            ),
           ),
-        ),
-        VGapPx(8),
-        Row(
-          children: [
-            for (var i = 0; i < options.length; i++) ...[
-              if (i > 0) HGapPx(8),
-              Expanded(
-                child: _SellerDeliveryChip(
-                  data: options[i],
-                  selected: selection.mode == options[i].mode,
-                  onTap: () => onModeSelected(options[i].mode),
-                ),
-              ),
-            ],
-          ],
-        ),
+        ],
       ],
     );
   }
@@ -685,7 +799,7 @@ class _SellerDeliveryChip extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(r.radiusSm),
+        borderRadius: BorderRadius.circular(r.radiusMd),
         child: Ink(
           padding: EdgeInsets.symmetric(
             horizontal: r.rw(8),
@@ -695,12 +809,11 @@ class _SellerDeliveryChip extends StatelessWidget {
             color: selected
                 ? AppColors.homeNavActive.withValues(alpha: 0.08)
                 : AppColors.homeBg,
-            borderRadius: BorderRadius.circular(r.radiusSm),
+            borderRadius: BorderRadius.circular(r.radiusMd),
             border: Border.all(
               color: selected
-                  ? AppColors.homeNavActive
-                  : AppColors.border.withValues(alpha: 0.8),
-              width: selected ? 1.5 : 1,
+                  ? AppColors.homeNavActive.withValues(alpha: 0.18)
+                  : AppColors.border.withValues(alpha: 0.9),
             ),
           ),
           child: Row(
@@ -709,15 +822,13 @@ class _SellerDeliveryChip extends StatelessWidget {
               Icon(
                 data.icon,
                 size: r.sp(13),
-                color: selected
-                    ? AppColors.homeNavActive
-                    : AppColors.textMuted,
+                color: selected ? AppColors.homeNavActive : AppColors.textMuted,
               ),
               HGapPx(6),
               Flexible(
                 child: Text(
                   data.label,
-                  maxLines: 2,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: GoogleFonts.inter(
@@ -755,107 +866,71 @@ class CartLineItemRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final imageSize = r.rw(72);
     final hasSavings = item.mrp > item.unitPrice;
 
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        HomeCardImage(
-          width: imageSize,
-          height: imageSize,
-          imageColor: item.imageColor,
-          placeholderIcon: item.placeholderIcon,
-          imageUrl: item.imageUrl,
-          borderRadius: BorderRadius.circular(r.radiusMd),
-        ),
-        HGapPx(12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                item.productName,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                '${item.quantity} X ${item.productName}',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.inter(
                   fontSize: r.sp(13),
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
                   height: 1.3,
                 ),
               ),
-              VGapPx(6),
-              Row(
-                children: [
-                  Text(
-                    CartFormatters.inr(item.unitPrice),
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(14),
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  if (hasSavings) ...[
-                    HGapPx(6),
-                    Text(
-                      CartFormatters.inr(item.mrp),
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(11),
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textMuted,
-                        decoration: TextDecoration.lineThrough,
-                        decorationColor: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                  const Spacer(),
-                  Text(
-                    CartFormatters.inr(item.lineTotal),
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(13),
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
+            ),
+            HGapPx(8),
+            Text(
+              CartFormatters.inr(item.lineTotal),
+              style: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                fontWeight: FontWeight.w800,
+                color: AppColors.homeNavy,
               ),
-              if (hasSavings) ...[
-                VGapPx(4),
-                Text(
-                  'Saved ${CartFormatters.inr(item.lineSavings)}',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(11),
-                    fontWeight: FontWeight.w600,
-                    color: _cartAccent,
-                  ),
+            ),
+          ],
+        ),
+        VGapPx(8),
+        Row(
+          children: [
+            CartQuantityStepper(
+              quantity: item.quantity,
+              onIncrement: onIncrement,
+              onDecrement: onDecrement,
+            ),
+            if (hasSavings) ...[
+              HGapPx(10),
+              Text(
+                'Saved ${CartFormatters.inr(item.lineSavings)}',
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(11),
+                  fontWeight: FontWeight.w600,
+                  color: _cartAccent,
                 ),
-              ],
-              VGapPx(10),
-              Row(
-                children: [
-                  CartQuantityStepper(
-                    quantity: item.quantity,
-                    onIncrement: onIncrement,
-                    onDecrement: onDecrement,
-                  ),
-                  const Spacer(),
-                  GestureDetector(
-                    onTap: onRemove,
-                    behavior: HitTestBehavior.opaque,
-                    child: Padding(
-                      padding: EdgeInsets.all(r.rw(4)),
-                      child: Icon(
-                        LucideIcons.trash2,
-                        size: r.sp(15),
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ),
-                ],
               ),
             ],
-          ),
+            const Spacer(),
+            GestureDetector(
+              onTap: onRemove,
+              behavior: HitTestBehavior.opaque,
+              child: Padding(
+                padding: EdgeInsets.all(r.rw(4)),
+                child: Icon(
+                  LucideIcons.trash2,
+                  size: r.sp(15),
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -879,35 +954,31 @@ class CartQuantityStepper extends StatelessWidget {
     final r = context.r;
 
     return Container(
-      height: r.rw(32),
+      height: r.rw(30),
       decoration: BoxDecoration(
-        color: _cartAccentBg,
+        color: AppColors.homeNavActive.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(r.radiusSm),
-        border: Border.all(color: _cartAccent.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: AppColors.homeNavActive.withValues(alpha: 0.18),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _StepperButton(
-            icon: LucideIcons.minus,
-            onTap: onDecrement,
-          ),
+          _StepperButton(icon: LucideIcons.minus, onTap: onDecrement),
           Container(
-            width: r.rw(30),
+            width: r.rw(28),
             alignment: Alignment.center,
             child: Text(
               '$quantity',
               style: GoogleFonts.inter(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w800,
-                color: _cartAccent,
+                color: AppColors.homeNavActive,
               ),
             ),
           ),
-          _StepperButton(
-            icon: LucideIcons.plus,
-            onTap: onIncrement,
-          ),
+          _StepperButton(icon: LucideIcons.plus, onTap: onIncrement),
         ],
       ),
     );
@@ -915,10 +986,7 @@ class CartQuantityStepper extends StatelessWidget {
 }
 
 class _StepperButton extends StatelessWidget {
-  const _StepperButton({
-    required this.icon,
-    required this.onTap,
-  });
+  const _StepperButton({required this.icon, required this.onTap});
 
   final IconData icon;
   final VoidCallback onTap;
@@ -933,9 +1001,9 @@ class _StepperButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(r.radiusSm),
         child: SizedBox(
-          width: r.rw(32),
-          height: r.rw(32),
-          child: Icon(icon, size: r.sp(14), color: _cartAccent),
+          width: r.rw(30),
+          height: r.rw(30),
+          child: Icon(icon, size: r.sp(14), color: AppColors.homeNavActive),
         ),
       ),
     );
@@ -958,36 +1026,21 @@ class CartCouponCard extends StatelessWidget {
 
     return GestureDetector(
       onTap: onApply,
-      child: Container(
-        margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-        padding: EdgeInsets.symmetric(
-          horizontal: r.rw(14),
-          vertical: r.rh(14),
-        ),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(r.radiusLg),
-          border: Border.all(
-            color: applied
-                ? _cartAccent.withValues(alpha: 0.4)
-                : AppColors.brandOrange.withValues(alpha: 0.35),
-            width: applied ? 1.5 : 1,
-          ),
-        ),
+      child: CartCardChrome(
         child: Row(
           children: [
             Container(
-              width: r.rw(36),
-              height: r.rw(36),
+              width: r.rw(40),
+              height: r.rw(40),
               decoration: BoxDecoration(
-                color: (applied ? _cartAccent : AppColors.brandOrange)
+                color: (applied ? _cartAccent : AppColors.homeNavActive)
                     .withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(r.radiusSm),
+                borderRadius: BorderRadius.circular(r.radiusMd),
               ),
               child: Icon(
                 LucideIcons.ticket,
                 size: r.sp(18),
-                color: applied ? _cartAccent : AppColors.brandOrange,
+                color: applied ? _cartAccent : AppColors.homeNavActive,
               ),
             ),
             HGapPx(12),
@@ -996,10 +1049,10 @@ class CartCouponCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    applied ? 'Coupon applied!' : 'Apply coupon',
+                    applied ? 'Coupon applied' : 'Apply coupon',
                     style: GoogleFonts.inter(
                       fontSize: r.sp(14),
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
                     ),
                   ),
@@ -1009,7 +1062,7 @@ class CartCouponCard extends StatelessWidget {
                         ? 'NAZDIK10 discount active'
                         : 'Save more with available offers',
                     style: GoogleFonts.inter(
-                      fontSize: r.sp(11),
+                      fontSize: r.sp(12),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
                     ),
@@ -1017,24 +1070,12 @@ class CartCouponCard extends StatelessWidget {
                 ],
               ),
             ),
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: r.rw(10),
-                vertical: r.rh(6),
-              ),
-              decoration: BoxDecoration(
-                color: applied
-                    ? _cartAccent.withValues(alpha: 0.1)
-                    : AppColors.homeNavActive.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(r.radiusSm),
-              ),
-              child: Text(
-                applied ? 'Remove' : 'Apply',
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(12),
-                  fontWeight: FontWeight.w700,
-                  color: applied ? _cartAccent : AppColors.homeNavActive,
-                ),
+            Text(
+              applied ? 'Remove' : 'Apply',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                fontWeight: FontWeight.w700,
+                color: applied ? _cartAccent : AppColors.homeNavActive,
               ),
             ),
           ],
@@ -1073,132 +1114,106 @@ class _CartBillDetailsState extends State<CartBillDetails> {
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return Container(
-      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
-      ),
+    return CartCardChrome(
       child: Column(
         children: [
           InkWell(
             onTap: () => setState(() => _expanded = !_expanded),
-            borderRadius: BorderRadius.vertical(
-              top: Radius.circular(r.radiusLg),
-              bottom: Radius.circular(_expanded ? 0 : r.radiusLg),
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(r.rw(16)),
-              child: Row(
-                children: [
-                  Icon(
-                    LucideIcons.receiptText,
-                    size: r.sp(18),
-                    color: AppColors.textSecondary,
-                  ),
-                  HGapPx(10),
-                  Expanded(
-                    child: Text(
-                      'Bill details',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(15),
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    CartFormatters.inr(widget.grandTotal),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Bill details',
                     style: GoogleFonts.inter(
                       fontSize: r.sp(15),
                       fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
                     ),
                   ),
-                  HGapPx(6),
-                  AnimatedRotation(
-                    turns: _expanded ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: Icon(
-                      LucideIcons.chevronDown,
-                      size: r.sp(18),
-                      color: AppColors.textMuted,
-                    ),
+                ),
+                Text(
+                  CartFormatters.inr(widget.grandTotal),
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(15),
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.homeNavy,
                   ),
-                ],
-              ),
+                ),
+                HGapPx(6),
+                AnimatedRotation(
+                  turns: _expanded ? 0.5 : 0,
+                  duration: const Duration(milliseconds: 200),
+                  child: Icon(
+                    LucideIcons.chevronDown,
+                    size: r.sp(16),
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
             ),
           ),
           AnimatedCrossFade(
             firstChild: const SizedBox.shrink(),
-            secondChild: Padding(
-              padding: EdgeInsets.fromLTRB(
-                r.rw(16),
-                0,
-                r.rw(16),
-                r.rh(16),
-              ),
-              child: Column(
-                children: [
-                  Divider(
-                    height: 1,
-                    color: AppColors.border.withValues(alpha: 0.7),
-                  ),
-                  VGapPx(14),
-                  _SummaryRow(
-                    label: 'Item total (${widget.itemCount})',
-                    value: CartFormatters.inr(widget.totalMrp),
-                  ),
-                  if (widget.totalSavings > 0) ...[
-                    VGapPx(10),
-                    _SummaryRow(
-                      label: 'Product discount',
-                      value: '-${CartFormatters.inr(widget.totalSavings)}',
-                      valueColor: _cartAccent,
-                    ),
-                  ],
+            secondChild: Column(
+              children: [
+                VGapPx(12),
+                Divider(
+                  height: 1,
+                  color: AppColors.border.withValues(alpha: 0.85),
+                ),
+                VGapPx(14),
+                _SummaryRow(
+                  label: 'Item total (${widget.itemCount})',
+                  value: CartFormatters.inr(widget.totalMrp),
+                ),
+                if (widget.totalSavings > 0) ...[
                   VGapPx(10),
                   _SummaryRow(
-                    label: 'Subtotal',
-                    value: CartFormatters.inr(widget.subtotal),
-                  ),
-                  if (widget.deliveryFees > 0) ...[
-                    VGapPx(10),
-                    _SummaryRow(
-                      label: 'Delivery fees',
-                      value: CartFormatters.inr(widget.deliveryFees),
-                    ),
-                  ],
-                  VGapPx(14),
-                  Divider(
-                    height: 1,
-                    color: AppColors.border.withValues(alpha: 0.7),
-                  ),
-                  VGapPx(14),
-                  Row(
-                    children: [
-                      Text(
-                        'To pay',
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(15),
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        CartFormatters.inr(widget.grandTotal),
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(18),
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ],
+                    label: 'Product discount',
+                    value: '-${CartFormatters.inr(widget.totalSavings)}',
+                    valueColor: _cartAccent,
                   ),
                 ],
-              ),
+                VGapPx(10),
+                _SummaryRow(
+                  label: 'Subtotal',
+                  value: CartFormatters.inr(widget.subtotal),
+                ),
+                if (widget.deliveryFees > 0) ...[
+                  VGapPx(10),
+                  _SummaryRow(
+                    label: 'Delivery fees',
+                    value: CartFormatters.inr(widget.deliveryFees),
+                  ),
+                ],
+                VGapPx(14),
+                Divider(
+                  height: 1,
+                  color: AppColors.border.withValues(alpha: 0.85),
+                ),
+                VGapPx(14),
+                Row(
+                  children: [
+                    Text(
+                      'To pay',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(15),
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      CartFormatters.inr(widget.grandTotal),
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(18),
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.homeNavy,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
             crossFadeState: _expanded
                 ? CrossFadeState.showSecond
@@ -1258,108 +1273,181 @@ class CartEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      child: Padding(
-        padding: r.screenPadding.copyWith(top: r.rh(48)),
-        child: Column(
-          children: [
-            Container(
-              width: r.rw(120),
-              height: r.rw(120),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    AppColors.homeNavActive.withValues(alpha: 0.12),
-                    _cartAccentBg,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: constraints.maxWidth,
+              minHeight: constraints.maxHeight,
+            ),
+            child: Center(
+              child: Padding(
+                padding: r.screenPadding,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const _EmptyCartIllustration(),
+                    VGapPx(28),
+                    Text(
+                      'Empty Cart',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(24),
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    VGapPx(10),
+                    Text(
+                      "Looks like you haven't added anything yet.\nStart exploring nearby shops!",
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(14),
+                        fontWeight: FontWeight.w400,
+                        color: AppColors.textMuted,
+                        height: 1.5,
+                      ),
+                    ),
+                    VGapPx(28),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: r.rw(280)),
+                      child: Column(
+                        children: [
+                          _EmptyCartCta(
+                            label: 'Start Shopping',
+                            onTap: () => context.go(AppRoutes.home),
+                          ),
+                          VGapPx(8),
+                          _EmptyCartCta(
+                            label: 'Browse Categories',
+                            onTap: () => context.go(AppRoutes.categories),
+                            outlined: true,
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                LucideIcons.shoppingBag,
-                size: r.sp(48),
-                color: AppColors.homeNavActive,
               ),
             ),
-            VGapPx(28),
-            Text(
-              'Your cart is empty',
-              style: GoogleFonts.inter(
-                fontSize: r.sp(22),
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
-              ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _EmptyCartCta extends StatelessWidget {
+  const _EmptyCartCta({
+    required this.label,
+    required this.onTap,
+    this.outlined = false,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final bool outlined;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final radius = BorderRadius.circular(r.radiusXl);
+    final color = AppColors.homeNavActive;
+
+    return SizedBox(
+      width: double.infinity,
+      height: r.rh(44),
+      child: Material(
+        color: outlined ? Colors.transparent : color,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Ink(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: outlined
+                  ? Border.all(color: color.withValues(alpha: 0.16))
+                  : null,
             ),
-            VGapPx(10),
-            Text(
-              'Discover products from nearby stores\nand add them to your cart.',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: r.sp(14),
-                fontWeight: FontWeight.w400,
-                color: AppColors.textMuted,
-                height: 1.5,
-              ),
-            ),
-            VGapPx(32),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () => context.go(AppRoutes.shopsNearYou),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.homeNavActive,
-                  foregroundColor: Colors.white,
-                  padding: EdgeInsets.symmetric(vertical: r.rh(14)),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(r.radiusLg),
-                  ),
-                ),
-                icon: Icon(LucideIcons.store, size: r.sp(18)),
-                label: Text(
-                  'Browse stores',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(15),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-            VGapPx(16),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => context.go(AppRoutes.home),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.homeNavActive,
-                  side: BorderSide(
-                    color: AppColors.homeNavActive.withValues(alpha: 0.35),
-                  ),
-                  padding: EdgeInsets.symmetric(vertical: r.rh(14)),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(r.radiusLg),
-                  ),
-                ),
-                icon: Icon(LucideIcons.house, size: r.sp(18)),
-                label: Text(
-                  'Back to home',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(15),
-                    fontWeight: FontWeight.w700,
-                  ),
+            child: Center(
+              child: Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(14),
+                  fontWeight: FontWeight.w600,
+                  color: outlined ? color : Colors.white,
+                  letterSpacing: -0.1,
                 ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-// Kept for backward compatibility with any external references.
+class _EmptyCartIllustration extends StatelessWidget {
+  const _EmptyCartIllustration();
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final size = r.rw(168);
+
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  AppColors.homeNavActive.withValues(alpha: 0.16),
+                  AppColors.homeNavActive.withValues(alpha: 0.06),
+                  AppColors.homeNavActive.withValues(alpha: 0),
+                ],
+                stops: const [0.32, 0.68, 1],
+              ),
+            ),
+            child: const SizedBox.expand(),
+          ),
+          Container(
+            width: r.rw(108),
+            height: r.rw(108),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.surface,
+              border: Border.all(
+                color: AppColors.homeNavActive.withValues(alpha: 0.08),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.homeNavActive.withValues(alpha: 0.08),
+                  blurRadius: r.rw(18),
+                  offset: Offset(0, r.rh(6)),
+                ),
+              ],
+            ),
+            child: Icon(
+              LucideIcons.shoppingBag,
+              size: r.sp(42),
+              color: AppColors.homeNavActive,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class CartOrderSummary extends StatelessWidget {
   const CartOrderSummary({
     super.key,

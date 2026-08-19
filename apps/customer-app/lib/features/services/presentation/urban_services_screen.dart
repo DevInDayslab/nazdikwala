@@ -17,6 +17,7 @@ class UrbanServicesScreen extends StatefulWidget {
 
 class _UrbanServicesScreenState extends State<UrbanServicesScreen> {
   String _selectedCategoryId = 'plumbers';
+  int _selectedPricingIndex = 0;
   late DateTime _selectedDate;
   String? _selectedTimeSlot = '4:00 PM';
 
@@ -27,7 +28,7 @@ class _UrbanServicesScreenState extends State<UrbanServicesScreen> {
     _selectedDate = dates.length > 1 ? dates[1].date : dates.first.date;
   }
 
-  String _timeSlotTitle() {
+  String _timeSubtitle() {
     const months = [
       'Jan',
       'Feb',
@@ -45,13 +46,22 @@ class _UrbanServicesScreenState extends State<UrbanServicesScreen> {
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     final weekday = weekdays[_selectedDate.weekday - 1];
     final month = months[_selectedDate.month - 1];
-    return 'Available Time Slots — $weekday, ${_selectedDate.day} $month';
+    return '$weekday, ${_selectedDate.day} $month';
+  }
+
+  void _selectCategory(String id) {
+    setState(() {
+      _selectedCategoryId = id;
+      _selectedPricingIndex = 0;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final dates = ServicesMockData.dateOptions();
+    final pricing = ServicesMockData.pricingFor(_selectedCategoryId);
+    final selectedItem = pricing[_selectedPricingIndex];
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -60,8 +70,14 @@ class _UrbanServicesScreenState extends State<UrbanServicesScreen> {
         child: Column(
           children: [
             Padding(
-              padding: r.screenPadding.copyWith(top: r.rh(4), bottom: 0),
+              padding: EdgeInsets.fromLTRB(
+                r.rw(4),
+                r.rh(8),
+                r.screenPadding.right,
+                0,
+              ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   IconButton(
                     onPressed: () => context.pop(),
@@ -70,62 +86,105 @@ class _UrbanServicesScreenState extends State<UrbanServicesScreen> {
                       size: r.iconMd,
                       color: AppColors.textPrimary,
                     ),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
+                    style: IconButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: Size(r.rw(40), r.rw(40)),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
                   ),
                   HGapPx(8),
-                  Text(
-                    'Urban Services',
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(20),
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(top: r.rh(8)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Urban Services',
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(22),
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                              height: 1.15,
+                            ),
+                          ),
+                          VGapPx(2),
+                          Text(
+                            'Book trusted help nearby',
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(13),
+                              fontWeight: FontWeight.w400,
+                              color: AppColors.textMuted,
+                              height: 1.3,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-            VGapPx(12),
+            VGapPx(16),
             ServiceCategoryChips(
               categories: ServicesMockData.categories,
               selectedId: _selectedCategoryId,
-              onSelected: (id) => setState(() => _selectedCategoryId = id),
+              onSelected: _selectCategory,
             ),
-            VGapPx(14),
+            VGapPx(16),
             Expanded(
               child: ListView(
                 physics: const BouncingScrollPhysics(),
+                padding: EdgeInsets.only(bottom: r.rh(12)),
                 children: [
-                  const ServiceProviderCard(
-                    provider: ServicesMockData.plumberProvider,
-                  ),
-                  VGapPx(16),
-                  const ServicePricingList(
-                    items: ServicesMockData.plumberPricing,
+                  ServiceProviderCard(
+                    provider: ServicesMockData.providerFor(_selectedCategoryId),
+                    onCall: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Calling coming soon')),
+                      );
+                    },
                   ),
                   VGapPx(20),
+                  ServicePricingList(
+                    items: pricing,
+                    selectedIndex: _selectedPricingIndex,
+                    onSelected: (index) {
+                      setState(() => _selectedPricingIndex = index);
+                    },
+                  ),
+                  VGapPx(22),
                   ServiceDatePicker(
                     dates: dates,
                     selectedDate: _selectedDate,
                     onSelected: (date) => setState(() => _selectedDate = date),
                   ),
-                  VGapPx(20),
+                  VGapPx(22),
                   ServiceTimeSlotGrid(
-                    title: _timeSlotTitle(),
+                    subtitle: _timeSubtitle(),
                     slots: ServicesMockData.timeSlots,
                     selectedSlot: _selectedTimeSlot,
                     onSelected: (slot) {
                       setState(() => _selectedTimeSlot = slot);
                     },
                   ),
-                  VGapPx(24),
+                  VGapPx(16),
                 ],
               ),
             ),
             ServiceBookNowBar(
+              serviceLabel: selectedItem.label,
+              price: selectedItem.price,
               onBook: () {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Service booking confirmed')),
+                  SnackBar(
+                    content: Text(
+                      '${selectedItem.label} booked for ${_timeSubtitle()}'
+                      '${_selectedTimeSlot != null ? ' · $_selectedTimeSlot' : ''}',
+                    ),
+                    behavior: SnackBarBehavior.floating,
+                  ),
                 );
               },
             ),

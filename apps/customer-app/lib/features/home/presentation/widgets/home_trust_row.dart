@@ -43,7 +43,7 @@ class HomeTrustRow extends StatelessWidget {
     }
 
     return Padding(
-      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+      padding: r.homePadding.copyWith(top: 0, bottom: 0),
       child: row,
     );
   }

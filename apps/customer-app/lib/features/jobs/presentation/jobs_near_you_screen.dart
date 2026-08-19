@@ -24,7 +24,12 @@ class JobsNearYouScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: r.screenPadding.copyWith(top: r.rh(4), bottom: 0),
+              padding: EdgeInsets.fromLTRB(
+                r.rw(4),
+                r.rh(8),
+                r.screenPadding.right,
+                0,
+              ),
               child: Row(
                 children: [
                   IconButton(
@@ -34,21 +39,26 @@ class JobsNearYouScreen extends StatelessWidget {
                       size: r.iconMd,
                       color: AppColors.textPrimary,
                     ),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
+                    style: IconButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: Size(r.rw(40), r.rw(40)),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                  HGapPx(8),
+                  Expanded(
+                    child: Text(
+                      'Jobs Near You',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(22),
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                        height: 1.15,
+                      ),
+                    ),
                   ),
                 ],
-              ),
-            ),
-            Padding(
-              padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-              child: Text(
-                'Jobs Near You',
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(24),
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
               ),
             ),
             VGapPx(16),

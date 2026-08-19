@@ -7,262 +7,264 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../cart/data/cart_formatters.dart';
 import '../../data/food_models.dart';
 
-class RestaurantCoverHeader extends StatelessWidget {
-  const RestaurantCoverHeader({
-    super.key,
-    required this.imageUrl,
-    required this.onBack,
-  });
+Future<void> showRestaurantBookingSheet({
+  required BuildContext context,
+  required RestaurantDetail restaurant,
+}) {
+  final r = context.r;
 
-  final String imageUrl;
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    final height = r.rh(200);
-
-    return Stack(
-      children: [
-        Image.network(
-          imageUrl,
-          width: double.infinity,
-          height: height,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => Container(
-            width: double.infinity,
-            height: height,
-            color: AppColors.border,
-          ),
-        ),
-        Positioned(
-          top: r.rh(8),
-          left: r.screenPadding.left,
-          child: Material(
-            color: Colors.black.withValues(alpha: 0.35),
-            shape: const CircleBorder(),
-            child: InkWell(
-              onTap: onBack,
-              customBorder: const CircleBorder(),
-              child: Padding(
-                padding: EdgeInsets.all(r.rw(8)),
-                child: Icon(
-                  LucideIcons.arrowLeft,
-                  size: r.iconMd,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: AppColors.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(r.radiusXl)),
+    ),
+    builder: (context) => RestaurantBookingSheet(restaurant: restaurant),
+  );
 }
 
-class RestaurantInfoHeader extends StatelessWidget {
-  const RestaurantInfoHeader({
-    super.key,
-    required this.restaurant,
-  });
+class RestaurantBookingSheet extends StatefulWidget {
+  const RestaurantBookingSheet({super.key, required this.restaurant});
 
   final RestaurantDetail restaurant;
 
   @override
-  Widget build(BuildContext context) {
-    final r = context.r;
+  State<RestaurantBookingSheet> createState() => _RestaurantBookingSheetState();
+}
 
-    return Padding(
-      padding: r.screenPadding.copyWith(top: r.rh(14), bottom: 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            restaurant.name,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(22),
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          VGapPx(6),
-          Row(
-            children: [
-              const Icon(
-                Icons.star_rounded,
-                size: 16,
-                color: Color(0xFFF59E0B),
-              ),
-              HGapPx(4),
-              Text(
-                '${restaurant.rating} (${restaurant.reviewCountLabel})',
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(13),
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              _dot(r),
-              Text(
-                restaurant.cuisine,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(13),
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textMuted,
-                ),
-              ),
-              _dot(r),
-              Text(
-                restaurant.distance,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(13),
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textMuted,
-                ),
-              ),
-              _dot(r),
-              Text(
-                restaurant.isOpen ? '● Open' : '● Closed',
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(13),
-                  fontWeight: FontWeight.w600,
-                  color: restaurant.isOpen
-                      ? AppColors.success
-                      : AppColors.error,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
+class _RestaurantBookingSheetState extends State<RestaurantBookingSheet> {
+  late String _selectedGuests;
+  late String _selectedTimeSlot;
+
+  @override
+  void initState() {
+    super.initState();
+    final restaurant = widget.restaurant;
+    final guests = restaurant.guestOptions;
+    final preferred = guests.length > 1 ? guests[1] : guests.first;
+    _selectedGuests = preferred >= 6 ? '6+' : '$preferred';
+    _selectedTimeSlot = restaurant.timeSlots.first;
   }
 
-  Widget _dot(AppResponsive r) {
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: r.rw(6)),
-      child: Text(
-        '·',
-        style: GoogleFonts.inter(
-          fontSize: r.sp(13),
-          color: AppColors.textMuted,
+  List<String> get _guestLabels {
+    return widget.restaurant.guestOptions
+        .map((count) => count >= 6 ? '6+' : '$count')
+        .toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final restaurant = widget.restaurant;
+    final gstAmount =
+        (restaurant.foodTotalApprox * restaurant.gstPercent) ~/ 100;
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(r.rw(20), r.rh(10), r.rw(20), r.rh(16)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: r.rw(36),
+                height: r.rh(4),
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(r.rw(4)),
+                ),
+              ),
+            ),
+            VGapPx(16),
+            Text(
+              'Book a table',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(18),
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            VGapPx(4),
+            Text(
+              restaurant.name,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                fontWeight: FontWeight.w500,
+                color: AppColors.textMuted,
+              ),
+            ),
+            VGapPx(18),
+            _OptionRow(
+              icon: LucideIcons.users,
+              title: 'Guests',
+              options: _guestLabels,
+              selected: _selectedGuests,
+              onSelected: (value) => setState(() => _selectedGuests = value),
+            ),
+            VGapPx(16),
+            _OptionRow(
+              icon: LucideIcons.clock,
+              title: 'Time',
+              options: restaurant.timeSlots,
+              selected: _selectedTimeSlot,
+              onSelected: (value) => setState(() => _selectedTimeSlot = value),
+            ),
+            VGapPx(16),
+            _BillEstimateCard(
+              foodTotal: restaurant.foodTotalApprox,
+              gstPercent: restaurant.gstPercent,
+              gstAmount: gstAmount,
+              serviceCharge: restaurant.serviceCharge,
+            ),
+            VGapPx(18),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Table booked for $_selectedGuests guests at $_selectedTimeSlot',
+                    ),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.homeNavActive,
+                foregroundColor: Colors.white,
+                minimumSize: Size(double.infinity, r.rh(50)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(r.radiusLg),
+                ),
+              ),
+              child: Text(
+                'Book Table',
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(15),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class MenuHighlightsRow extends StatelessWidget {
-  const MenuHighlightsRow({
-    super.key,
-    required this.items,
+class _OptionRow extends StatelessWidget {
+  const _OptionRow({
+    required this.icon,
+    required this.title,
+    required this.options,
+    required this.selected,
+    required this.onSelected,
   });
 
-  final List<MenuHighlight> items;
+  final IconData icon;
+  final String title;
+  final List<String> options;
+  final String selected;
+  final ValueChanged<String> onSelected;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-
-    return Padding(
-      padding: r.screenPadding.copyWith(top: r.rh(16), bottom: 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Menu Highlights',
-            style: GoogleFonts.inter(
-              fontSize: r.sp(15),
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          VGapPx(12),
-          Row(
-            children: items.map((item) {
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    right: item == items.last ? 0 : r.rw(10),
-                  ),
-                  child: _MenuHighlightCard(item: item),
-                ),
-              );
-            }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MenuHighlightCard extends StatelessWidget {
-  const _MenuHighlightCard({required this.item});
-
-  final MenuHighlight item;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    final imageHeight = r.rh(88);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(r.radiusMd),
-          child: item.imageUrl != null
-              ? Image.network(
-                  item.imageUrl!,
-                  width: double.infinity,
-                  height: imageHeight,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(
-                    width: double.infinity,
-                    height: imageHeight,
-                    color: item.imageColor,
-                  ),
-                )
-              : Container(
-                  width: double.infinity,
-                  height: imageHeight,
-                  color: item.imageColor,
+        Row(
+          children: [
+            Icon(icon, size: r.sp(15), color: AppColors.homeNavActive),
+            HGapPx(8),
+            Text(
+              title,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(14),
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+        VGapPx(10),
+        Row(
+          children: [
+            for (var i = 0; i < options.length; i++) ...[
+              if (i > 0) HGapPx(8),
+              Expanded(
+                child: _ChoiceChip(
+                  label: options[i],
+                  selected: options[i] == selected,
+                  onTap: () => onSelected(options[i]),
                 ),
-        ),
-        VGapPx(8),
-        Text(
-          item.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.inter(
-            fontSize: r.sp(13),
-            fontWeight: FontWeight.w800,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        VGapPx(2),
-        Text(
-          CartFormatters.inr(item.price),
-          style: GoogleFonts.inter(
-            fontSize: r.sp(12),
-            fontWeight: FontWeight.w600,
-            color: AppColors.textMuted,
-          ),
+              ),
+            ],
+          ],
         ),
       ],
     );
   }
 }
 
-class RestaurantBillEstimateCard extends StatelessWidget {
-  const RestaurantBillEstimateCard({
-    super.key,
+class _ChoiceChip extends StatelessWidget {
+  const _ChoiceChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        child: Ink(
+          padding: EdgeInsets.symmetric(vertical: r.rh(12)),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.homeNavActive : AppColors.homeBg,
+            borderRadius: BorderRadius.circular(r.radiusLg),
+            border: Border.all(
+              color: selected ? AppColors.homeNavActive : AppColors.border,
+            ),
+          ),
+          child: Center(
+            child: Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                fontWeight: FontWeight.w700,
+                color: selected ? Colors.white : AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BillEstimateCard extends StatelessWidget {
+  const _BillEstimateCard({
     required this.foodTotal,
+    required this.gstPercent,
     required this.gstAmount,
     required this.serviceCharge,
   });
 
   final int foodTotal;
+  final int gstPercent;
   final int gstAmount;
   final int serviceCharge;
 
@@ -271,10 +273,10 @@ class RestaurantBillEstimateCard extends StatelessWidget {
     final r = context.r;
 
     return Container(
-      margin: r.screenPadding.copyWith(top: r.rh(16), bottom: 0),
+      width: double.infinity,
       padding: EdgeInsets.all(r.rw(14)),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.homeBg,
         borderRadius: BorderRadius.circular(r.radiusLg),
         border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
       ),
@@ -282,26 +284,26 @@ class RestaurantBillEstimateCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Bill Estimate',
+            'Bill estimate',
             style: GoogleFonts.inter(
-              fontSize: r.sp(15),
+              fontSize: r.sp(14),
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
             ),
           ),
-          VGapPx(12),
+          VGapPx(10),
           _BillRow(
             label: 'Food total (approx.)',
             value: CartFormatters.inr(foodTotal),
           ),
           VGapPx(8),
           _BillRow(
-            label: 'GST (5%)',
+            label: 'GST ($gstPercent%)',
             value: CartFormatters.inr(gstAmount),
           ),
           VGapPx(8),
           _BillRow(
-            label: 'Service Charge',
+            label: 'Service charge',
             value: serviceCharge == 0
                 ? '₹0 · Not applicable'
                 : CartFormatters.inr(serviceCharge),
@@ -313,10 +315,7 @@ class RestaurantBillEstimateCard extends StatelessWidget {
 }
 
 class _BillRow extends StatelessWidget {
-  const _BillRow({
-    required this.label,
-    required this.value,
-  });
+  const _BillRow({required this.label, required this.value});
 
   final String label;
   final String value;
@@ -346,147 +345,6 @@ class _BillRow extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class RestaurantOptionSection extends StatelessWidget {
-  const RestaurantOptionSection({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.options,
-    required this.selected,
-    required this.onSelected,
-    this.suffixBuilder,
-  });
-
-  final IconData icon;
-  final String title;
-  final List<String> options;
-  final String selected;
-  final ValueChanged<String> onSelected;
-  final String Function(String option)? suffixBuilder;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Padding(
-      padding: r.screenPadding.copyWith(top: r.rh(16), bottom: 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: r.sp(16), color: AppColors.textSecondary),
-              HGapPx(8),
-              Text(
-                title,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(14),
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
-          ),
-          VGapPx(12),
-          Row(
-            children: options.map((option) {
-              final isSelected = option == selected;
-              final label = suffixBuilder?.call(option) ?? option;
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    right: option == options.last ? 0 : r.rw(8),
-                  ),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () => onSelected(option),
-                      borderRadius: BorderRadius.circular(r.radiusMd),
-                      child: Ink(
-                        padding: EdgeInsets.symmetric(vertical: r.rh(12)),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? AppColors.homeNavActive
-                              : AppColors.surface,
-                          borderRadius: BorderRadius.circular(r.radiusMd),
-                          border: Border.all(
-                            color: isSelected
-                                ? AppColors.homeNavActive
-                                : AppColors.border,
-                          ),
-                        ),
-                        child: Center(
-                          child: Text(
-                            label,
-                            style: GoogleFonts.inter(
-                              fontSize: r.sp(13),
-                              fontWeight: FontWeight.w700,
-                              color: isSelected
-                                  ? Colors.white
-                                  : AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class RestaurantBookTableBar extends StatelessWidget {
-  const RestaurantBookTableBar({super.key, required this.onBook});
-
-  final VoidCallback onBook;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        r.screenPadding.left,
-        r.rh(12),
-        r.screenPadding.right,
-        r.rh(12),
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border(
-          top: BorderSide(color: AppColors.border.withValues(alpha: 0.8)),
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: FilledButton(
-          onPressed: onBook,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.homeNavActive,
-            foregroundColor: Colors.white,
-            minimumSize: Size(double.infinity, r.rh(52)),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(r.radiusLg),
-            ),
-          ),
-          child: Text(
-            'Book Table',
-            style: GoogleFonts.inter(
-              fontSize: r.sp(15),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

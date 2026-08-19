@@ -22,6 +22,18 @@ class ProfileNotifier extends Notifier<ProfileState> {
     state = state.copyWith(email: email.trim());
   }
 
+  void updateProfileDetails({
+    String? email,
+    String? gender,
+    DateTime? dateOfBirth,
+  }) {
+    state = state.copyWith(
+      email: email?.trim(),
+      gender: gender,
+      dateOfBirth: dateOfBirth,
+    );
+  }
+
   void upgradeToPremium() {
     state = state.copyWith(isPremium: true);
   }
@@ -69,8 +81,9 @@ class ProfileNotifier extends Notifier<ProfileState> {
   }
 
   void deleteAddress(String addressId) {
-    final addresses =
-        state.addresses.where((item) => item.id != addressId).toList();
+    final addresses = state.addresses
+        .where((item) => item.id != addressId)
+        .toList();
     if (addresses.isEmpty) {
       state = state.copyWith(addresses: addresses);
       return;
@@ -95,17 +108,25 @@ class ProfileNotifier extends Notifier<ProfileState> {
     );
   }
 
-  void addWalletTopUp(int amount) {
-    final transaction = WalletTransaction(
-      id: 'txn-${DateTime.now().millisecondsSinceEpoch}',
-      title: 'Wallet top-up',
-      date: DateTime.now(),
-      amount: amount,
+  bool isWishlisted(String productId) {
+    return state.wishlist.any((item) => item.productId == productId);
+  }
+
+  /// Returns true when the product was added, false when it was removed.
+  bool toggleWishlist(WishlistItem item) {
+    final exists = state.wishlist.any(
+      (entry) => entry.productId == item.productId,
     );
-    state = state.copyWith(
-      walletBalance: state.walletBalance + amount,
-      transactions: [transaction, ...state.transactions],
-    );
+    if (exists) {
+      state = state.copyWith(
+        wishlist: state.wishlist
+            .where((entry) => entry.productId != item.productId)
+            .toList(),
+      );
+      return false;
+    }
+    state = state.copyWith(wishlist: [...state.wishlist, item]);
+    return true;
   }
 
   List<SavedAddress> _withSingleDefault(
@@ -113,9 +134,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
     String defaultId,
   ) {
     return addresses
-        .map(
-          (item) => item.copyWith(isDefault: item.id == defaultId),
-        )
+        .map((item) => item.copyWith(isDefault: item.id == defaultId))
         .toList();
   }
 }

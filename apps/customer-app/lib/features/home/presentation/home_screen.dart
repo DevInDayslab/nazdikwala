@@ -7,17 +7,51 @@ import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../onboarding/application/onboarding_provider.dart';
+import '../../products/presentation/product_navigation.dart';
+import '../../search/application/search_provider.dart';
+import '../../search/data/search_mock_data.dart';
+import '../../search/data/search_models.dart';
+import '../../shops/presentation/shop_navigation.dart';
+import '../../visual_search/presentation/visual_search_camera_modal.dart';
 import 'widgets/home_category_row.dart';
 import 'widgets/home_explore_header.dart';
 import 'widgets/home_feed_section.dart';
 import 'widgets/home_header.dart';
 import 'widgets/home_promo_cards.dart';
 import 'widgets/home_search_bar.dart';
+import 'widgets/home_search_results_window.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
-  void _showComingSoon(BuildContext context, String feature) {
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  late final TextEditingController _searchController;
+  late final FocusNode _searchFocus;
+  final LayerLink _searchLayerLink = LayerLink();
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController();
+    _searchFocus = FocusNode();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  String get _query => _searchController.text.trim();
+
+  bool get _showResults => _query.isNotEmpty;
+
+  void _showComingSoon(String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('$feature coming soon'),
@@ -26,16 +60,44 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  void _openSearch(BuildContext context) {
-    context.push(AppRoutes.search);
-  }
-
-  void _openSearchTab(BuildContext context) {
+  void _openSearchTab() {
     context.go(AppRoutes.search);
   }
 
+  Future<void> _submit(String query) {
+    final trimmed = query.trim();
+    _searchController
+      ..text = trimmed
+      ..selection = TextSelection.collapsed(offset: trimmed.length);
+    setState(() {});
+    if (trimmed.isEmpty) {
+      return Future.value();
+    }
+    _searchFocus.unfocus();
+    return ref.read(searchProvider.notifier).rememberRecent(trimmed);
+  }
+
+  void _clearQuery() {
+    _searchController.clear();
+    _searchFocus.unfocus();
+    setState(() {});
+  }
+
+  void _onResultTap(SearchResultItem item) {
+    _searchFocus.unfocus();
+    final productId = item.productId;
+    if (productId != null && productId.isNotEmpty) {
+      openProductDetail(context, productId);
+      return;
+    }
+    final shopId = item.shopId;
+    if (shopId != null && shopId.isNotEmpty) {
+      openShopDetail(context, shopId);
+    }
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final onboarding = ref.watch(onboardingProvider);
     final city = onboarding.city.isNotEmpty ? onboarding.city : 'Bhopal';
     final categories = [
@@ -44,6 +106,7 @@ class HomeScreen extends ConsumerWidget {
         label: 'Shop',
         iconColor: AppColors.categoryShop,
         iconBgColor: AppColors.categoryShopBg,
+        imageAsset: HomeCategoryAssets.shop,
         onTap: () => context.push(AppRoutes.shopsNearYou),
       ),
       HomeCategoryItem(
@@ -51,6 +114,7 @@ class HomeScreen extends ConsumerWidget {
         label: 'Services',
         iconColor: AppColors.categoryServices,
         iconBgColor: AppColors.categoryServicesBg,
+        imageAsset: HomeCategoryAssets.services,
         onTap: () => context.push(AppRoutes.urbanServices),
       ),
       HomeCategoryItem(
@@ -58,6 +122,7 @@ class HomeScreen extends ConsumerWidget {
         label: 'Jobs',
         iconColor: AppColors.categoryJobs,
         iconBgColor: AppColors.categoryJobsBg,
+        imageAsset: HomeCategoryAssets.jobs,
         onTap: () => context.push(AppRoutes.jobsNearYou),
       ),
       HomeCategoryItem(
@@ -65,6 +130,7 @@ class HomeScreen extends ConsumerWidget {
         label: 'Food',
         iconColor: AppColors.categoryFood,
         iconBgColor: AppColors.categoryFoodBg,
+        imageAsset: HomeCategoryAssets.food,
         onTap: () => context.push(AppRoutes.punjabiDhaba),
       ),
       HomeCategoryItem(
@@ -72,21 +138,24 @@ class HomeScreen extends ConsumerWidget {
         label: 'Fun',
         iconColor: AppColors.categoryFun,
         iconBgColor: AppColors.categoryFunBg,
-        onTap: () => _showComingSoon(context, 'Fun & events'),
+        imageAsset: HomeCategoryAssets.fun,
+        onTap: () => _showComingSoon('Fun & events'),
       ),
       HomeCategoryItem(
         icon: LucideIcons.building2,
         label: 'Stay',
         iconColor: AppColors.categoryStay,
         iconBgColor: AppColors.categoryStayBg,
-        onTap: () => _showComingSoon(context, 'Hotels & stays'),
+        imageAsset: HomeCategoryAssets.stay,
+        onTap: () => _showComingSoon('Hotels & stays'),
       ),
       HomeCategoryItem(
         icon: LucideIcons.layoutGrid,
         label: 'More',
         iconColor: AppColors.textSecondary,
         iconBgColor: AppColors.background,
-        onTap: () => _showComingSoon(context, 'More categories'),
+        imageAsset: HomeCategoryAssets.more,
+        onTap: () => context.go(AppRoutes.categories),
       ),
     ];
 
@@ -96,45 +165,97 @@ class HomeScreen extends ConsumerWidget {
       color: AppColors.homeBg,
       child: SafeArea(
         bottom: false,
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            const SliverToBoxAdapter(child: HomeTopBar()),
-            PinnedHeaderSliver(
-              child: ColoredBox(
-                color: AppColors.homeBg,
-                child: Padding(
-                  padding: EdgeInsets.only(top: r.rh(12), bottom: r.rh(12)),
-                  child: HomeSearchBar(onSearchTap: () => _openSearch(context)),
-                ),
-              ),
-            ),
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: HomeExploreHeaderDelegate(
-                items: categories,
-                maxExtent: HomeExploreHeaderDelegate.maxExtentFor(context),
-                minExtent: HomeCategoryStrip.heightFor(context),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Column(
-                children: [
-                  VGapPx(18),
-                  HomePromoCards(
-                    onNearYouTap: () => context.push(AppRoutes.shopsNearYou),
-                    onGoBeyondTap: () => _openSearchTab(context),
+        child: PopScope(
+          canPop: !_showResults,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) {
+              _clearQuery();
+            }
+          },
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              CustomScrollView(
+                physics: const BouncingScrollPhysics(),
+                slivers: [
+                  const SliverToBoxAdapter(child: HomeTopBar()),
+                  PinnedHeaderSliver(
+                    child: ColoredBox(
+                      color: AppColors.homeBg,
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          top: r.rh(12),
+                          bottom: r.rh(12),
+                        ),
+                        child: CompositedTransformTarget(
+                          link: _searchLayerLink,
+                          child: HomeSearchBar(
+                            controller: _searchController,
+                            focusNode: _searchFocus,
+                            onSubmitted: _submit,
+                            onChanged: (_) => setState(() {}),
+                            onCameraTap: () =>
+                                VisualSearchCameraModal.show(context),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                  VGapPx(18),
-                  HomeFeedSection(
-                    city: city,
-                    onSellersSeeAll: () => context.push(AppRoutes.shopsNearYou),
-                    onProductsSeeAll: () => _openSearch(context),
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: HomeExploreHeaderDelegate(
+                      items: categories,
+                      maxExtent: HomeExploreHeaderDelegate.maxExtentFor(
+                        context,
+                      ),
+                      minExtent: HomeCategoryStrip.heightFor(context),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Column(
+                      children: [
+                        VGapPx(18),
+                        HomePromoCards(
+                          onNearYouTap: () =>
+                              context.push(AppRoutes.shopsNearYou),
+                          onGoBeyondTap: _openSearchTab,
+                        ),
+                        VGapPx(18),
+                        HomeFeedSection(
+                          city: city,
+                          onSellersSeeAll: () =>
+                              context.push(AppRoutes.shopsNearYou),
+                          onProductsSeeAll: () => _searchFocus.requestFocus(),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
-            ),
-          ],
+              if (_showResults)
+                CompositedTransformFollower(
+                  link: _searchLayerLink,
+                  showWhenUnlinked: false,
+                  targetAnchor: Alignment.bottomCenter,
+                  followerAnchor: Alignment.topCenter,
+                  offset: Offset(0, r.rh(8)),
+                  child: SizedBox(
+                    width: MediaQuery.sizeOf(context).width,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: r.homePadding.left,
+                      ),
+                      child: HomeSearchResultsWindow(
+                        query: _query,
+                        results: SearchMockData.resultsFor(_query),
+                        onClose: _clearQuery,
+                        onResultTap: _onResultTap,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

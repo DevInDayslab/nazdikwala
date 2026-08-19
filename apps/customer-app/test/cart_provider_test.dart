@@ -9,26 +9,45 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  CartNotifier cartOf(ProviderContainer container) {
+    final notifier = container.read(cartProvider.notifier);
+    notifier.clearCart();
+    return notifier;
+  }
+
+  test('cart starts with dummy items for the loaded preview', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final cart = container.read(cartProvider);
+    expect(cart.isEmpty, isFalse);
+    expect(cart.items, isNotEmpty);
+    expect(cart.sellerGroups.length, greaterThan(1));
+  });
+
   test('addProduct accumulates multiple distinct products', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
+    final notifier = cartOf(container);
     expect(container.read(cartProvider).items, isEmpty);
 
-    final notifier = container.read(cartProvider.notifier);
     notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
     notifier.addProduct(ProductsMockData.detailFor('running-shoes'));
 
     final items = container.read(cartProvider).items;
     expect(items.length, 2);
-    expect(items.map((item) => item.productId), containsAll(['iphone-15', 'running-shoes']));
+    expect(
+      items.map((item) => item.productId),
+      containsAll(['iphone-15', 'running-shoes']),
+    );
   });
 
   test('addProduct increments quantity for the same product', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
-    final notifier = container.read(cartProvider.notifier);
+    final notifier = cartOf(container);
     final product = ProductsMockData.detailFor('iphone-15');
 
     notifier.addProduct(product);
@@ -43,7 +62,7 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
-    final notifier = container.read(cartProvider.notifier);
+    final notifier = cartOf(container);
     notifier.addProduct(ProductsMockData.detailFor('o-general-ac'));
     notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
 
@@ -95,7 +114,7 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
-    final notifier = container.read(cartProvider.notifier);
+    final notifier = cartOf(container);
     notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
 
     final lineKey = container.read(cartProvider).items.first.lineKey;
@@ -108,7 +127,7 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
-    final notifier = container.read(cartProvider.notifier);
+    final notifier = cartOf(container);
     notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
     notifier.addProduct(ProductsMockData.detailFor('running-shoes'));
 
@@ -125,7 +144,7 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
-    final notifier = container.read(cartProvider.notifier);
+    final notifier = cartOf(container);
     notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
 
     final before = container.read(cartProvider).subtotal;
@@ -135,5 +154,29 @@ void main() {
     final after = container.read(cartProvider);
     expect(after.subtotal, greaterThan(before));
     expect(after.items.first.quantity, 2);
+  });
+
+  test('quantityFor and subtotalForSeller read seller lines', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final notifier = cartOf(container);
+    notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
+    notifier.addProduct(ProductsMockData.detailFor('running-shoes'));
+
+    final cart = container.read(cartProvider);
+    expect(
+      cart.quantityFor(sellerId: 'shiv-electronics', productId: 'iphone-15'),
+      1,
+    );
+    expect(
+      cart.quantityFor(
+        sellerId: 'shiv-electronics',
+        productId: 'running-shoes',
+      ),
+      0,
+    );
+    expect(cart.subtotalForSeller('shiv-electronics'), greaterThan(0));
+    expect(cart.subtotalForSeller('missing-shop'), 0);
   });
 }

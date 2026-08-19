@@ -6,11 +6,20 @@ import '../../../core/theme/app_responsive.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../application/cart_provider.dart';
 import '../application/checkout_delivery_provider.dart';
+import '../data/cart_models.dart';
+import '../data/checkout_delivery_models.dart';
 import 'checkout_navigation.dart';
 import 'widgets/cart_widgets.dart';
 
-class CartScreen extends ConsumerWidget {
+class CartScreen extends ConsumerStatefulWidget {
   const CartScreen({super.key});
+
+  @override
+  ConsumerState<CartScreen> createState() => _CartScreenState();
+}
+
+class _CartScreenState extends ConsumerState<CartScreen> {
+  CartCategoryFilter _filter = CartCategoryFilter.all;
 
   String _deliveryAddressLine(OnboardingState profile) {
     final street = profile.street.isNotEmpty
@@ -22,71 +31,112 @@ class CartScreen extends ConsumerWidget {
     return '$street, $city $pincode';
   }
 
+  List<CartSellerGroup> _filteredGroups(
+    List<CartSellerGroup> groups,
+    Map<String, CheckoutDeliverySelection> sessions,
+  ) {
+    if (_filter == CartCategoryFilter.all) {
+      return groups;
+    }
+
+    return groups.where((group) {
+      final selection = resolvedDeliverySelectionFor(
+        group,
+        sessions[group.sellerId] ?? const CheckoutDeliverySelection(),
+      );
+      return _filter == CartCategoryFilter.delivery
+          ? selection.isDelivery
+          : !selection.isDelivery;
+    }).toList();
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
     final notifier = ref.read(cartProvider.notifier);
     final profile = ref.watch(onboardingProvider);
     final deliverySessions = ref.watch(checkoutDeliveryProvider);
-    final addressLabel =
-        profile.addressLabel.isNotEmpty ? profile.addressLabel : 'Home';
+    final addressLabel = profile.addressLabel.isNotEmpty
+        ? profile.addressLabel
+        : 'Home';
     final addressLine = _deliveryAddressLine(profile);
     final deliveryFees = cartTotalDeliveryFees(cart, deliverySessions);
     final payableTotal = cartPayableGrandTotal(cart, deliverySessions);
+    final groups = _filteredGroups(cart.sellerGroups, deliverySessions);
+    final r = context.r;
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
-      body: SafeArea(
-        bottom: false,
-        child: cart.isEmpty
-            ? const CartEmptyState()
-            : Column(
-                children: [
-                  CartHeader(itemCount: cart.totalItemCount),
-                  Expanded(
-                    child: ListView(
-                      physics: const BouncingScrollPhysics(),
-                      padding: EdgeInsets.only(bottom: context.r.rh(8)),
-                      children: [
-                        CartSavingsBanner(totalSavings: cart.totalSavings),
-                        VGapPx(12),
-                        ...cart.sellerGroups.map((group) {
-                          return Padding(
-                            padding: EdgeInsets.only(
-                              bottom: context.r.rh(12),
-                            ),
-                            child: CartSellerSection(
-                              group: group,
-                              addressLabel: addressLabel,
-                              addressLine: addressLine,
-                              onIncrement: notifier.incrementQuantity,
-                              onDecrement: notifier.decrementQuantity,
-                              onRemove: notifier.removeItem,
-                              onCheckout: () {
-                                openCheckout(context, group.sellerId);
-                              },
-                            ),
-                          );
-                        }),
-                        CartCouponCard(
-                          applied: cart.couponApplied,
-                          onApply: notifier.toggleCoupon,
-                        ),
-                        VGapPx(12),
-                        CartBillDetails(
-                          totalMrp: cart.totalMrp,
-                          subtotal: cart.subtotal,
-                          totalSavings: cart.totalSavings,
-                          deliveryFees: deliveryFees,
-                          grandTotal: payableTotal,
-                          itemCount: cart.totalItemCount,
-                        ),
-                        VGapPx(24),
-                      ],
-                    ),
+      body: Column(
+        children: [
+          SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                CartHeader(itemCount: cart.totalItemCount),
+                if (!cart.isEmpty)
+                  CartCategoryTabs(
+                    selected: _filter,
+                    onSelected: (filter) {
+                      setState(() => _filter = filter);
+                    },
                   ),
-                ],
-              ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: cart.isEmpty
+                ? const CartEmptyState()
+                : groups.isEmpty
+                ? Center(
+                    child: Text(
+                      'No items found',
+                      style: TextStyle(
+                        fontSize: r.sp(14),
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  )
+                : ListView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: EdgeInsets.only(bottom: r.rh(28)),
+                    children: [
+                      VGapPx(8),
+                      const CartSectionLabel(label: 'In your cart'),
+                      ...groups.map((group) {
+                        return Padding(
+                          padding: EdgeInsets.only(bottom: r.rh(14)),
+                          child: CartSellerSection(
+                            group: group,
+                            addressLabel: addressLabel,
+                            addressLine: addressLine,
+                            onIncrement: notifier.incrementQuantity,
+                            onDecrement: notifier.decrementQuantity,
+                            onRemove: notifier.removeItem,
+                            onCheckout: () {
+                              openCheckout(context, group.sellerId);
+                            },
+                          ),
+                        );
+                      }),
+                      CartCouponCard(
+                        applied: cart.couponApplied,
+                        onApply: notifier.toggleCoupon,
+                      ),
+                      VGapPx(14),
+                      CartBillDetails(
+                        totalMrp: cart.totalMrp,
+                        subtotal: cart.subtotal,
+                        totalSavings: cart.totalSavings,
+                        deliveryFees: deliveryFees,
+                        grandTotal: payableTotal,
+                        itemCount: cart.totalItemCount,
+                      ),
+                    ],
+                  ),
+          ),
+        ],
       ),
     );
   }

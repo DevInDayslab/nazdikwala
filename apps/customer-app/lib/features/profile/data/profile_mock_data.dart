@@ -1,6 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
-
+import '../../products/data/products_mock_data.dart';
 import 'profile_models.dart';
 
 abstract final class ProfileMockData {
@@ -24,29 +22,11 @@ abstract final class ProfileMockData {
     ),
   ];
 
-  static const wishlist = [
-    WishlistItem(
-      id: 'wl-1',
-      productId: 'iphone-15',
-      name: 'iPhone 15',
-      storeName: 'Shiv Electronics',
-      price: 42999,
-      imageColor: Color(0xFF1E293B),
-      placeholderIcon: LucideIcons.tv,
-      imageUrl:
-          'https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?w=400&q=80',
-    ),
-    WishlistItem(
-      id: 'wl-2',
-      productId: 'running-shoes',
-      name: 'Running Shoes',
-      storeName: 'Fresh Mart',
-      price: 285,
-      imageColor: Color(0xFF059669),
-      placeholderIcon: LucideIcons.shoppingBasket,
-      imageUrl:
-          'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=400&q=80',
-    ),
+  static final wishlist = [
+    WishlistItem.fromProduct(ProductsMockData.detailFor('iphone-15')),
+    WishlistItem.fromProduct(ProductsMockData.detailFor('running-shoes')),
+    WishlistItem.fromProduct(ProductsMockData.detailFor('bluetooth-speaker')),
+    WishlistItem.fromProduct(ProductsMockData.detailFor('samsung-tv-43')),
   ];
 
   static final transactions = [
@@ -74,7 +54,7 @@ abstract final class ProfileMockData {
     FaqItem(
       question: 'How do I track my order?',
       answer:
-          'Go to Orders, tap Track order on any active delivery, and follow the live status updates.',
+          'Go to Profile > My Orders, tap Track order on any active delivery, and follow the live status updates.',
     ),
     FaqItem(
       question: 'Can I change my delivery address?',
@@ -85,11 +65,6 @@ abstract final class ProfileMockData {
       question: 'How does Nazdikwala Premium work?',
       answer:
           'Premium unlocks city-wide search, unlimited results, and price history across sellers.',
-    ),
-    FaqItem(
-      question: 'What is the Ad Wallet?',
-      answer:
-          'The Ad Wallet stores credits for promoted listings and seller campaigns. Top up anytime from Profile.',
     ),
     FaqItem(
       question: 'How do I contact a seller?',

@@ -36,10 +36,18 @@ abstract final class FoodMockData {
     timeSlots: ['8:00 PM', '8:30 PM'],
   );
 
-  static RestaurantDetail restaurantFor(String id) {
+  static RestaurantDetail? tryRestaurantFor(String id) {
     if (id == punjabiDhaba.id) {
       return punjabiDhaba;
     }
-    throw ArgumentError('Unknown restaurant id: $id');
+    return null;
+  }
+
+  static RestaurantDetail restaurantFor(String id) {
+    final restaurant = tryRestaurantFor(id);
+    if (restaurant == null) {
+      throw ArgumentError('Unknown restaurant id: $id');
+    }
+    return restaurant;
   }
 }

@@ -86,6 +86,16 @@ void main() {
     expect(secondSession.read(searchProvider).recentSearches, isEmpty);
   });
 
+  test('rememberRecent saves recents without activating a query', () async {
+    final prefs = await prefsWith();
+    final container = containerWith(prefs);
+
+    await container.read(searchProvider.notifier).rememberRecent('Fresh Mart');
+
+    expect(container.read(searchProvider).recentSearches.first, 'Fresh Mart');
+    expect(container.read(searchProvider).hasActiveQuery, isFalse);
+  });
+
   test('removeRecent drops one item and keeps the rest', () async {
     final prefs = await prefsWith(
       values: {

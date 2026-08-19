@@ -116,14 +116,16 @@ class SearchSuggestedCard extends StatelessWidget {
                             color: AppColors.brandOrange,
                           ),
                           HGapPx(4),
-                          Text(
-                            '${item.distance} · ${item.category}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
-                              fontSize: r.sp(11),
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.homeNavActive,
+                          Expanded(
+                            child: Text(
+                              '${item.distance} · ${item.category}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: r.sp(11),
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.homeNavActive,
+                              ),
                             ),
                           ),
                         ],

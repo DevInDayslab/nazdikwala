@@ -18,7 +18,7 @@ class HomeShopIdField extends StatelessWidget {
     final r = context.r;
 
     return Padding(
-      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+      padding: r.homePadding.copyWith(top: 0, bottom: 0),
       child: Material(
         color: Colors.transparent,
         child: InkWell(

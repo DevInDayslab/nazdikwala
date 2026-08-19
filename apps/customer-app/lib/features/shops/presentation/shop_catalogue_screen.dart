@@ -1,0 +1,303 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_responsive.dart';
+import '../../cart/application/cart_provider.dart';
+import '../../products/presentation/product_navigation.dart';
+import '../../profile/application/profile_provider.dart';
+import '../../profile/data/profile_models.dart';
+import '../../profile/presentation/widgets/wishlist_widgets.dart';
+import '../data/shop_catalogue_mock_data.dart';
+import '../data/shop_catalogue_models.dart';
+import 'widgets/shop_catalogue_widgets.dart';
+
+class ShopCatalogueScreen extends ConsumerStatefulWidget {
+  const ShopCatalogueScreen({super.key, required this.shopId});
+
+  final String shopId;
+
+  @override
+  ConsumerState<ShopCatalogueScreen> createState() =>
+      _ShopCatalogueScreenState();
+}
+
+class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
+  late final TextEditingController _searchController;
+  String _categoryId = ShopCatalogueCategory.allId;
+  String _query = '';
+  bool _searching = false;
+  bool _vegOnly = false;
+  bool _offersOnly = false;
+  bool _hideBanner = false;
+  CatalogueSortType _sort = CatalogueSortType.relevance;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
+  }
+
+  Future<void> _share(String shopName) async {
+    await copyCatalogueShareText(context, shopName);
+    if (!mounted) return;
+    _showMessage('Catalogue link copied');
+  }
+
+  void _showAddresses() {
+    final addresses = ref.read(profileProvider).addresses;
+    final r = context.r;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(r.radiusXl)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(r.rw(8), r.rh(8), r.rw(8), r.rh(12)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final address in addresses)
+                  ListTile(
+                    title: Text(address.label),
+                    subtitle: Text(address.fullLine),
+                    trailing: address.isDefault
+                        ? Icon(
+                            Icons.check_circle_rounded,
+                            color: AppColors.success,
+                            size: r.sp(18),
+                          )
+                        : null,
+                    onTap: () {
+                      ref
+                          .read(profileProvider.notifier)
+                          .setDefaultAddress(address.id);
+                      Navigator.pop(context);
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final catalogue = ShopCatalogueMockData.forShop(widget.shopId);
+    final shop = catalogue.shop;
+    final profile = ref.watch(profileProvider);
+    final cart = ref.watch(cartProvider);
+    final r = context.r;
+
+    final defaultAddress = profile.addresses
+        .where((address) => address.isDefault)
+        .followedBy(profile.addresses)
+        .firstOrNull;
+    final label = defaultAddress?.label ?? 'Home';
+    final street = defaultAddress == null
+        ? 'your area'
+        : [
+            if (defaultAddress.houseNumber.isNotEmpty)
+              defaultAddress.houseNumber,
+            defaultAddress.street,
+          ].join(' ');
+    final addressLine = 'Delivering to $label: $street';
+
+    final visible = ShopCatalogueQuery.apply(
+      products: catalogue.products,
+      categoryId: _categoryId,
+      query: _query,
+      vegOnly: _vegOnly,
+      offersOnly: _offersOnly,
+      sort: _sort,
+    );
+
+    final remaining =
+        catalogue.freeDeliveryMin - cart.subtotalForSeller(shop.id);
+    final showBanner =
+        shop.supportsDelivery && !_hideBanner && catalogue.products.isNotEmpty;
+
+    return Scaffold(
+      backgroundColor: AppColors.surface,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            ShopCatalogueHeader(
+              title: shop.name,
+              addressLine: addressLine,
+              searching: _searching,
+              searchController: _searchController,
+              onBack: () => context.pop(),
+              onToggleSearch: () {
+                setState(() {
+                  _searching = !_searching;
+                  if (!_searching) {
+                    _searchController.clear();
+                    _query = '';
+                  }
+                });
+              },
+              onShare: () => _share(shop.name),
+              onAddressTap: _showAddresses,
+              onSearchChanged: (value) => setState(() => _query = value),
+            ),
+            ShopCatalogueFilterBar(
+              showVegFilter: catalogue.showVegFilter,
+              vegOnly: _vegOnly,
+              offersOnly: _offersOnly,
+              sort: _sort,
+              onFilters: () => showCatalogueFiltersSheet(
+                context: context,
+                showVegFilter: catalogue.showVegFilter,
+                vegOnly: _vegOnly,
+                offersOnly: _offersOnly,
+                onVegChanged: (value) => setState(() => _vegOnly = value),
+                onOffersChanged: (value) => setState(() => _offersOnly = value),
+              ),
+              onSort: () => showCatalogueSortSheet(
+                context: context,
+                selected: _sort,
+                onSelected: (value) => setState(() => _sort = value),
+              ),
+              onToggleVeg: () => setState(() => _vegOnly = !_vegOnly),
+            ),
+            VGapPx(8),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ShopCatalogueSidebar(
+                    categories: catalogue.categories,
+                    selectedId: _categoryId,
+                    onSelected: (id) => setState(() => _categoryId = id),
+                  ),
+                  VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    color: AppColors.border.withValues(alpha: 0.8),
+                  ),
+                  Expanded(
+                    child: visible.isEmpty
+                        ? Center(
+                            child: Text(
+                              'No products match these filters',
+                              style: GoogleFonts.inter(
+                                fontSize: r.sp(13),
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          )
+                        : GridView.builder(
+                            padding: EdgeInsets.fromLTRB(
+                              r.rw(6),
+                              r.rh(6),
+                              r.rw(8),
+                              r.rh(showBanner ? 108 : 24),
+                            ),
+                            physics: const BouncingScrollPhysics(),
+                            itemCount: visible.length,
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  mainAxisSpacing: r.rh(6),
+                                  crossAxisSpacing: r.rw(6),
+                                  mainAxisExtent: r.rh(320),
+                                ),
+                            itemBuilder: (context, index) {
+                              final product = visible[index];
+                              final lineKey = '${shop.id}::${product.id}';
+                              final quantity = cart.quantityFor(
+                                sellerId: shop.id,
+                                productId: product.id,
+                              );
+                              return ShopCatalogueProductCard(
+                                product: product,
+                                quantity: quantity,
+                                wishlisted: profile.wishlist.any(
+                                  (item) => item.productId == product.id,
+                                ),
+                                onOpen: () => openProductDetail(
+                                  context,
+                                  product.id,
+                                  product: product.toProductDetail(shop),
+                                ),
+                                onAdd: () {
+                                  ref
+                                      .read(cartProvider.notifier)
+                                      .addProduct(
+                                        product.toProductDetail(shop),
+                                      );
+                                },
+                                onIncrement: () {
+                                  ref
+                                      .read(cartProvider.notifier)
+                                      .incrementQuantity(lineKey);
+                                },
+                                onDecrement: () {
+                                  ref
+                                      .read(cartProvider.notifier)
+                                      .decrementQuantity(lineKey);
+                                },
+                                onToggleWishlist: () {
+                                  final added = ref
+                                      .read(profileProvider.notifier)
+                                      .toggleWishlist(
+                                        WishlistItem.fromProduct(
+                                          product.toProductDetail(shop),
+                                        ),
+                                      );
+                                  if (added) {
+                                    showWishlistSavedToast(context);
+                                  }
+                                },
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: showBanner
+          ? SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  r.rw(12),
+                  r.rh(4),
+                  r.rw(12),
+                  r.rh(8),
+                ),
+                child: ShopCatalogueDeliveryBanner(
+                  remaining: remaining < 0 ? 0 : remaining,
+                  onClose: () => setState(() => _hideBanner = true),
+                ),
+              ),
+            )
+          : null,
+    );
+  }
+}

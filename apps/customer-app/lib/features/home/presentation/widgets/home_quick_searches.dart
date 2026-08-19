@@ -88,7 +88,7 @@ class HomeQuickSearches extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+          padding: r.homePadding.copyWith(top: 0, bottom: 0),
           child: Row(
             children: [
               Container(
@@ -120,7 +120,7 @@ class HomeQuickSearches extends StatelessWidget {
           height: r.rh(42),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+            padding: r.homePadding.copyWith(top: 0, bottom: 0),
             itemCount: _searches.length,
             separatorBuilder: (_, _) => HGapPx(8),
             itemBuilder: (context, index) {

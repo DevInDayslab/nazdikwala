@@ -1,22 +1,29 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../search/presentation/widgets/search_bar_camera_search_icon.dart';
 import '../../../visual_search/presentation/visual_search_camera_modal.dart';
 
 class HomeSearchBar extends StatefulWidget {
   const HomeSearchBar({
     super.key,
-    this.onSearchTap,
+    required this.controller,
+    this.focusNode,
+    this.onSubmitted,
+    this.onChanged,
+    this.onCameraTap,
   });
 
-  final VoidCallback? onSearchTap;
+  final TextEditingController controller;
+  final FocusNode? focusNode;
+  final ValueChanged<String>? onSubmitted;
+  final ValueChanged<String>? onChanged;
+  final VoidCallback? onCameraTap;
 
   @override
   State<HomeSearchBar> createState() => _HomeSearchBarState();
@@ -53,18 +60,9 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
     super.dispose();
   }
 
-  void _openSearch(BuildContext context) {
-    if (widget.onSearchTap != null) {
-      widget.onSearchTap!();
-      return;
-    }
-    context.push(AppRoutes.search);
-  }
-
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final actionSize = r.rw(40);
     final placeholderStyle = GoogleFonts.inter(
       fontSize: r.sp(13),
       fontWeight: FontWeight.w400,
@@ -72,105 +70,120 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
     );
 
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: r.rw(16)),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _openSearch(context),
+      padding: EdgeInsets.symmetric(horizontal: r.homePadding.left),
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(6), r.rw(6), r.rh(6)),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(r.rw(28)),
-          child: Ink(
-            width: double.infinity,
-            padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(6), r.rw(6), r.rh(6)),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(r.rw(28)),
-              border: Border.all(color: AppColors.border),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
-                  blurRadius: r.rw(8),
-                  offset: Offset(0, r.rh(1)),
-                ),
-              ],
+          border: Border.all(color: AppColors.border),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: r.rw(8),
+              offset: Offset(0, r.rh(1)),
             ),
-            child: Row(
-              children: [
-                Icon(
-                  LucideIcons.search,
-                  size: r.iconMd,
-                  color: AppColors.textMuted,
-                ),
-                HGapPx(10),
-                Expanded(
-                  child: ClipRect(
-                    child: AnimatedSwitcher(
-                      duration: _animationDuration,
-                      switchInCurve: Curves.easeOut,
-                      switchOutCurve: Curves.easeIn,
-                      layoutBuilder: (currentChild, previousChildren) {
-                        return Stack(
-                          alignment: Alignment.centerLeft,
-                          children: <Widget>[
-                            ...previousChildren,
-                            if (currentChild != null) currentChild,
-                          ],
-                        );
-                      },
-                      transitionBuilder: (child, animation) {
-                        final offset = Tween<Offset>(
-                          begin: const Offset(0, 0.7),
-                          end: Offset.zero,
-                        ).animate(animation);
-                        return FadeTransition(
-                          opacity: animation,
-                          child: SlideTransition(
-                            position: offset,
-                            child: child,
+          ],
+        ),
+        child: Row(
+          children: [
+            GestureDetector(
+              onTap: () => widget.onSubmitted?.call(widget.controller.text),
+              behavior: HitTestBehavior.opaque,
+              child: Icon(
+                LucideIcons.search,
+                size: r.iconMd,
+                color: AppColors.textMuted,
+              ),
+            ),
+            HGapPx(10),
+            Expanded(
+              child: Stack(
+                alignment: Alignment.centerLeft,
+                children: [
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: widget.controller,
+                    builder: (context, value, _) {
+                      if (value.text.isNotEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      return IgnorePointer(
+                        child: ClipRect(
+                          child: AnimatedSwitcher(
+                            duration: _animationDuration,
+                            switchInCurve: Curves.easeOut,
+                            switchOutCurve: Curves.easeIn,
+                            layoutBuilder: (currentChild, previousChildren) {
+                              return Stack(
+                                alignment: Alignment.centerLeft,
+                                children: <Widget>[
+                                  ...previousChildren,
+                                  ?currentChild,
+                                ],
+                              );
+                            },
+                            transitionBuilder: (child, animation) {
+                              final offset = Tween<Offset>(
+                                begin: const Offset(0, 0.7),
+                                end: Offset.zero,
+                              ).animate(animation);
+                              return FadeTransition(
+                                opacity: animation,
+                                child: SlideTransition(
+                                  position: offset,
+                                  child: child,
+                                ),
+                              );
+                            },
+                            child: Text(
+                              _placeholders[_index],
+                              key: ValueKey(_index),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: placeholderStyle,
+                            ),
                           ),
-                        );
-                      },
-                      child: Text(
-                        _placeholders[_index],
-                        key: ValueKey(_index),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: placeholderStyle,
-                      ),
+                        ),
+                      );
+                    },
+                  ),
+                  TextField(
+                    controller: widget.controller,
+                    focusNode: widget.focusNode,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: widget.onSubmitted,
+                    onChanged: widget.onChanged,
+                    onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+                    cursorColor: AppColors.homeNavActive,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(14),
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textPrimary,
+                    ),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: '',
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
+                      fillColor: Colors.transparent,
+                      contentPadding: EdgeInsets.symmetric(vertical: r.rh(10)),
                     ),
                   ),
-                ),
-                GestureDetector(
-                  onTap: () => VisualSearchCameraModal.show(context),
-                  behavior: HitTestBehavior.opaque,
-                  child: SizedBox(
-                    width: r.rw(36),
-                    height: r.rw(36),
-                    child: Center(
-                      child: Icon(
-                        LucideIcons.camera,
-                        size: r.sp(18),
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ),
-                ),
-                HGapPx(4),
-                Container(
-                  width: actionSize,
-                  height: actionSize,
-                  decoration: const BoxDecoration(
-                    color: AppColors.homeNavActive,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    LucideIcons.search,
-                    size: r.sp(18),
-                    color: Colors.white,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+            SearchBarCameraSearchIcon(
+              controller: widget.controller,
+              onCameraTap:
+                  widget.onCameraTap ??
+                  () => VisualSearchCameraModal.show(context),
+              onSearchTap: () =>
+                  widget.onSubmitted?.call(widget.controller.text),
+            ),
+          ],
         ),
       ),
     );

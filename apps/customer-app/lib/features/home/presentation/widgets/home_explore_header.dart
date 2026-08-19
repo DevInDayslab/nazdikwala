@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
@@ -38,16 +37,6 @@ class HomeExploreHeaderDelegate extends SliverPersistentHeaderDelegate {
         HomeCategoryRow.heightFor(context) +
         r.rh(8);
   }
-
-  List<HomeCategoryItem> get _stripItems => [
-    const HomeCategoryItem(
-      icon: LucideIcons.house,
-      label: 'All',
-      iconColor: AppColors.homeNavy,
-      iconBgColor: AppColors.background,
-    ),
-    ...items,
-  ];
 
   @override
   Widget build(
@@ -95,7 +84,7 @@ class HomeExploreHeaderDelegate extends SliverPersistentHeaderDelegate {
                 opacity: compactOpacity,
                 child: Align(
                   alignment: Alignment.bottomCenter,
-                  child: HomeCategoryStrip(items: _stripItems),
+                  child: HomeCategoryStrip(items: items),
                 ),
               ),
             ),

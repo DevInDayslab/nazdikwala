@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import 'routes.dart';
 import '../../features/cart/presentation/cart_screen.dart';
+import '../../features/categories/presentation/categories_screen.dart';
 import '../../features/cart/presentation/checkout_confirmation_screen.dart';
 import '../../features/cart/presentation/checkout_screen.dart';
 import '../../features/food/presentation/punjabi_dhaba_screen.dart';
@@ -20,6 +21,7 @@ import '../../features/orders/presentation/order_detail_screen.dart';
 import '../../features/orders/presentation/order_track_screen.dart';
 import '../../features/orders/presentation/orders_screen.dart';
 import '../../features/orders/presentation/rate_order_screen.dart';
+import '../../features/profile/presentation/edit_profile_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/profile/presentation/profile_screens.dart';
 import '../../features/search/presentation/search_screen.dart';
@@ -28,15 +30,34 @@ import '../../features/shell/presentation/customer_shell.dart';
 import '../../features/products/presentation/product_detail_screen.dart';
 import '../../features/messages/presentation/chat_screen.dart';
 import '../../features/messages/presentation/messages_screen.dart';
+import '../../features/shops/presentation/shop_catalogue_screen.dart';
 import '../../features/shops/presentation/shop_detail_screen.dart';
 import '../../features/shops/presentation/shops_near_you_screen.dart';
+import '../../features/products/data/product_models.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
+
+String? redirectLegacyDetailPaths(String path) {
+  final product = RegExp(r'^/home/products/([^/]+)$').firstMatch(path);
+  if (product != null) {
+    return '/products/${product[1]}';
+  }
+  final catalogue = RegExp(r'^/home/shops/([^/]+)/catalogue$').firstMatch(path);
+  if (catalogue != null) {
+    return '/shop-catalogue/${catalogue[1]}';
+  }
+  final shop = RegExp(r'^/home/shops/([^/]+)$').firstMatch(path);
+  if (shop != null) {
+    return '/shops/${shop[1]}';
+  }
+  return null;
+}
 
 GoRouter createAppRouter() {
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: AppRoutes.splash,
+    redirect: (context, state) => redirectLegacyDetailPaths(state.uri.path),
     routes: [
       GoRoute(
         path: AppRoutes.splash,
@@ -85,6 +106,34 @@ GoRouter createAppRouter() {
           ),
         ],
       ),
+      GoRoute(
+        path: '/shops/:shopId',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) {
+          final shopId = state.pathParameters['shopId']!;
+          return ShopDetailScreen(shopId: shopId);
+        },
+      ),
+      GoRoute(
+        path: '/shop-catalogue/:shopId',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) {
+          final shopId = state.pathParameters['shopId']!;
+          return ShopCatalogueScreen(shopId: shopId);
+        },
+      ),
+      GoRoute(
+        path: '/products/:productId',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) {
+          final productId = state.pathParameters['productId']!;
+          final extra = state.extra;
+          return ProductDetailScreen(
+            productId: productId,
+            product: extra is ProductDetail ? extra : null,
+          );
+        },
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return CustomerShell(navigationShell: navigationShell);
@@ -99,22 +148,6 @@ GoRouter createAppRouter() {
                   GoRoute(
                     path: 'shops',
                     builder: (context, state) => const ShopsNearYouScreen(),
-                    routes: [
-                      GoRoute(
-                        path: ':shopId',
-                        builder: (context, state) {
-                          final shopId = state.pathParameters['shopId']!;
-                          return ShopDetailScreen(shopId: shopId);
-                        },
-                      ),
-                    ],
-                  ),
-                  GoRoute(
-                    path: 'products/:productId',
-                    builder: (context, state) {
-                      final productId = state.pathParameters['productId']!;
-                      return ProductDetailScreen(productId: productId);
-                    },
                   ),
                   GoRoute(
                     path: 'jobs',
@@ -143,34 +176,8 @@ GoRouter createAppRouter() {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: AppRoutes.orders,
-                builder: (context, state) => const OrdersScreen(),
-                routes: [
-                  GoRoute(
-                    path: 'track/:orderId',
-                    parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) {
-                      final orderId = state.pathParameters['orderId']!;
-                      return OrderTrackScreen(orderId: orderId);
-                    },
-                  ),
-                  GoRoute(
-                    path: 'rate/:orderId',
-                    parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) {
-                      final orderId = state.pathParameters['orderId']!;
-                      return RateOrderScreen(orderId: orderId);
-                    },
-                  ),
-                  GoRoute(
-                    path: 'detail/:orderId',
-                    parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) {
-                      final orderId = state.pathParameters['orderId']!;
-                      return OrderDetailScreen(orderId: orderId);
-                    },
-                  ),
-                ],
+                path: AppRoutes.categories,
+                builder: (context, state) => const CategoriesScreen(),
               ),
             ],
           ),
@@ -207,6 +214,37 @@ GoRouter createAppRouter() {
                 builder: (context, state) => const ProfileScreen(),
                 routes: [
                   GoRoute(
+                    path: 'orders',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const OrdersScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'track/:orderId',
+                        parentNavigatorKey: rootNavigatorKey,
+                        builder: (context, state) {
+                          final orderId = state.pathParameters['orderId']!;
+                          return OrderTrackScreen(orderId: orderId);
+                        },
+                      ),
+                      GoRoute(
+                        path: 'rate/:orderId',
+                        parentNavigatorKey: rootNavigatorKey,
+                        builder: (context, state) {
+                          final orderId = state.pathParameters['orderId']!;
+                          return RateOrderScreen(orderId: orderId);
+                        },
+                      ),
+                      GoRoute(
+                        path: 'detail/:orderId',
+                        parentNavigatorKey: rootNavigatorKey,
+                        builder: (context, state) {
+                          final orderId = state.pathParameters['orderId']!;
+                          return OrderDetailScreen(orderId: orderId);
+                        },
+                      ),
+                    ],
+                  ),
+                  GoRoute(
                     path: 'edit',
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) => const EditProfileScreen(),
@@ -220,11 +258,6 @@ GoRouter createAppRouter() {
                     path: 'wishlist',
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) => const WishlistScreen(),
-                  ),
-                  GoRoute(
-                    path: 'wallet',
-                    parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => const AdWalletScreen(),
                   ),
                   GoRoute(
                     path: 'help',

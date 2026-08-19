@@ -12,19 +12,21 @@ class HomeSectionHeader extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.onSeeAll,
+    this.padding,
   });
 
   final IconData icon;
   final String title;
   final String? subtitle;
   final VoidCallback? onSeeAll;
+  final EdgeInsetsGeometry? padding;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
     return Padding(
-      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+      padding: padding ?? r.homePadding.copyWith(top: 0, bottom: 0),
       child: Row(
         children: [
           Container(
