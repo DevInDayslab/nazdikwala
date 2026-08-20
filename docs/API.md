@@ -27,11 +27,21 @@ Planned auth endpoints:
 
 | Method and path | Purpose |
 |---|---|
+| `POST /v1/auth/login` | Exchange MSG91 widget token for access/refresh session |
 | `POST /v1/auth/otp/request` | Request OTP for supported login channel |
 | `POST /v1/auth/otp/verify` | Verify OTP and issue access/refresh tokens |
 | `POST /v1/auth/refresh` | Rotate refresh token |
 | `POST /v1/auth/logout` | Revoke current refresh session |
 | `GET /v1/me` | Return current profile and entitlements |
+
+`POST /v1/auth/login` request body:
+
+```json
+{
+  "access_token": "<msg91-widget-access-token>",
+  "phone": "9876543210"
+}
+```
 
 ## Implemented/current endpoints
 

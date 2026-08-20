@@ -1,3 +1,1 @@
-// Empty schema — application tables will be added during feature development.
-
-export {};
+export * from "./schema/index.js";

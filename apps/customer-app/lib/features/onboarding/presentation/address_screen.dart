@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/onboarding_widgets.dart';
 import '../../../core/widgets/primary_button.dart';
+import '../../profile/application/profile_provider.dart';
 import '../application/onboarding_provider.dart';
 
 class AddressScreen extends ConsumerStatefulWidget {
@@ -22,6 +24,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
   late final TextEditingController _cityController;
   late final TextEditingController _pincodeController;
   String _selectedLabel = 'Home';
+  var _isSaving = false;
 
   @override
   void initState() {
@@ -43,15 +46,55 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
     super.dispose();
   }
 
-  void _saveAndContinue() {
-    ref.read(onboardingProvider.notifier).setAddress(
-          houseNumber: _houseController.text.trim(),
-          street: _streetController.text.trim(),
-          city: _cityController.text.trim(),
-          pincode: _pincodeController.text.trim(),
-          addressLabel: _selectedLabel,
-        );
-    context.push(AppRoutes.notifications);
+  Future<void> _saveAndContinue() async {
+    final houseNumber = _houseController.text.trim();
+    final street = _streetController.text.trim();
+    final city = _cityController.text.trim();
+    final pincode = _pincodeController.text.trim();
+
+    if (houseNumber.isEmpty || street.isEmpty || city.isEmpty || pincode.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please complete your address details')),
+      );
+      return;
+    }
+
+    setState(() => _isSaving = true);
+    try {
+      ref.read(onboardingProvider.notifier).setAddress(
+            houseNumber: houseNumber,
+            street: street,
+            city: city,
+            pincode: pincode,
+            addressLabel: _selectedLabel,
+          );
+
+      if (AppConfig.useApi) {
+        await ref.read(profileProvider.notifier).createAddressFromOnboarding(
+              houseNumber: houseNumber,
+              street: street,
+              city: city,
+              pincode: pincode,
+              addressLabel: _selectedLabel,
+            );
+      }
+
+      if (!mounted) return;
+      context.push(AppRoutes.notifications);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.toString().replaceFirst('Exception: ', ''),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
   }
 
   @override
@@ -194,7 +237,8 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
               padding: r.screenPadding.copyWith(bottom: r.rh(24)),
               child: PrimaryButton(
                 label: 'Save & Continue',
-                onPressed: _saveAndContinue,
+                onPressed: _isSaving ? null : _saveAndContinue,
+                isLoading: _isSaving,
               ),
             ),
           ],

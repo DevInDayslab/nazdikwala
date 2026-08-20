@@ -7,6 +7,8 @@ import '../../../core/theme/app_responsive.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../../visual_search/presentation/visual_search_camera_modal.dart';
+import '../../discovery/application/discovery_provider.dart';
+import '../../discovery/data/vendor_ui_mapper.dart';
 import '../application/search_provider.dart';
 import '../data/search_mock_data.dart';
 import '../data/search_models.dart';
@@ -100,7 +102,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final search = ref.watch(searchProvider);
-    final results = SearchMockData.resultsFor(search.activeQuery);
+    final apiResults = search.hasActiveQuery
+        ? ref.watch(searchResultsProvider(search.activeQuery))
+        : null;
+    final discovery = ref.watch(
+      discoveryResultProvider(
+        DiscoveryQueryParams(
+          vendorKind: _chipVendorKind(_selectedChip),
+          limit: 20,
+        ),
+      ),
+    );
     final exploring = !search.hasActiveQuery && !_focusNode.hasFocus;
 
     return SafeArea(
@@ -118,10 +130,24 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           VGapPx(exploring ? 4 : 18),
           Expanded(
             child: search.hasActiveQuery
-                ? SearchResultsBody(
-                    query: search.activeQuery,
-                    results: results,
-                    lockedRegion: SearchMockData.lockedRegion,
+                ? apiResults == null
+                ? const SizedBox.shrink()
+                : apiResults.when(
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
+                    error: (error, _) => Center(child: Text(error.toString())),
+                    data: (result) => SearchResultsBody(
+                      query: search.activeQuery,
+                      results: [
+                        ...result.products.map(
+                          VendorUiMapper.toSearchResultFromProduct,
+                        ),
+                        ...result.vendors.map(
+                          VendorUiMapper.toSearchResultFromVendor,
+                        ),
+                      ],
+                      lockedRegion: null,
+                    ),
                   )
                 : _focusNode.hasFocus
                 ? SearchDiscoveryBody(
@@ -135,7 +161,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         context.go(AppRoutes.shopsNearYou),
                   )
                 : ExploreGrid(
-                    tiles: SearchMockData.exploreTilesFor(_selectedChip),
+                    tiles: discovery.maybeWhen(
+                      data: (result) {
+                        final vendorTiles = result.vendors
+                            .map(VendorUiMapper.toExploreTileFromVendor)
+                            .toList();
+                        if (vendorTiles.isNotEmpty) {
+                          return vendorTiles;
+                        }
+                        return SearchMockData.exploreTilesFor(_selectedChip);
+                      },
+                      orElse: () =>
+                          SearchMockData.exploreTilesFor(_selectedChip),
+                    ),
                     selectedChip: _selectedChip,
                     onChipSelected: (chip) {
                       setState(() => _selectedChip = chip);
@@ -146,5 +184,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         ],
       ),
     );
+  }
+
+  String? _chipVendorKind(ExploreChipId chip) {
+    switch (chip) {
+      case ExploreChipId.shops:
+      case ExploreChipId.food:
+        return 'SHOP';
+      case ExploreChipId.services:
+        return 'SERVICE_PROVIDER';
+      case ExploreChipId.products:
+      case ExploreChipId.all:
+        return null;
+    }
   }
 }

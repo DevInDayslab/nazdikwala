@@ -20,7 +20,7 @@ class ProfileHeroCard extends StatelessWidget {
   final String name;
   final String phone;
   final String email;
-  final String avatarUrl;
+  final String? avatarUrl;
   final bool isPremium;
   final VoidCallback onEdit;
 

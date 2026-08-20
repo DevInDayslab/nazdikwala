@@ -3,12 +3,15 @@ import 'package:customer_app/core/routing/routes.dart';
 import 'package:customer_app/core/storage/local_preferences.dart';
 import 'package:customer_app/core/theme/app_theme.dart';
 import 'package:customer_app/features/cart/application/cart_provider.dart';
+import 'package:customer_app/features/catalog/application/catalog_provider.dart';
+import 'package:customer_app/features/shops/data/shop_catalogue_mock_data.dart';
 import 'package:customer_app/features/products/data/products_mock_data.dart';
 import 'package:customer_app/features/products/presentation/product_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/session_prefs.dart';
 
 void main() {
   test('similarTo returns other products from the same shop', () {
@@ -103,14 +106,22 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final router = createAppRouter();
+    final prefs = await prefsWithCompletedSession();
+    final router = createAppRouter(prefs: prefs);
     addTearDown(router.dispose);
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          vendorShopCatalogueProvider.overrideWith((ref, shopId) async {
+            final catalogue = ShopCatalogueMockData.forShop(shopId);
+            return ShopCatalogueBundle(
+              shop: catalogue.shop,
+              catalogue: catalogue,
+            );
+          }),
+        ],
         child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
       ),
     );

@@ -1,0 +1,215 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../categories/data/categories_models.dart';
+import '../../home/data/home_feed_models.dart';
+import '../../search/data/search_models.dart';
+import '../../shops/data/shops_models.dart';
+import 'discovery_models.dart';
+
+abstract final class VendorUiMapper {
+  static Color _colorFor(String seed) {
+    final hash = seed.codeUnits.fold<int>(0, (sum, unit) => sum + unit);
+    final palette = [
+      const Color(0xFF7C2D12),
+      const Color(0xFF065F46),
+      const Color(0xFF334155),
+      const Color(0xFF7C3AED),
+      const Color(0xFF1D4ED8),
+      const Color(0xFFBE123C),
+    ];
+    return palette[hash % palette.length];
+  }
+
+  static IconData _iconFor(String? category, {String? vendorKind}) {
+    final value = (category ?? vendorKind ?? '').toLowerCase();
+    if (value.contains('grocery') || value.contains('kirana')) {
+      return LucideIcons.shoppingBasket;
+    }
+    if (value.contains('restaurant') || value.contains('food')) {
+      return LucideIcons.utensils;
+    }
+    if (value.contains('pharmacy') || value.contains('chemist')) {
+      return LucideIcons.pill;
+    }
+    if (value.contains('electronic') || value.contains('mobile')) {
+      return LucideIcons.tv;
+    }
+    if (value.contains('salon') || value.contains('groom')) {
+      return LucideIcons.scissors;
+    }
+    if (value.contains('service')) {
+      return LucideIcons.wrench;
+    }
+    return LucideIcons.store;
+  }
+
+  static ShopItem toShopItem(DiscoveryVendor vendor) {
+    return ShopItem(
+      id: vendor.id,
+      name: vendor.name,
+      imageColor: _colorFor(vendor.id),
+      placeholderIcon: _iconFor(vendor.category, vendorKind: vendor.vendorKind),
+      imageUrl: vendor.imageUrl,
+      coverImageUrl: vendor.coverImageUrl,
+      offer: vendor.offer,
+      category: vendor.category,
+      rating: vendor.rating,
+      reviewCount: vendor.reviewCount.toString(),
+      distance: vendor.distance,
+      isOpen: vendor.isOpen,
+      openTill: vendor.openTill,
+      opensAt: vendor.opensAt,
+      isVerified: vendor.isVerified,
+      isSponsored: vendor.isSponsored,
+      locality: vendor.locality,
+      nazdikwalaId: vendor.nazdikwalaId,
+      supportsDelivery: vendor.supportsDelivery,
+      supportsBooking: vendor.supportsBooking,
+      completedOrdersCount: vendor.completedOrdersCount,
+    );
+  }
+
+  static HomeSellerItem toHomeSeller(DiscoveryVendor vendor) {
+    return HomeSellerItem(
+      name: vendor.name,
+      category: vendor.category ?? 'Local shop',
+      distance: vendor.distance ?? 'Nearby',
+      rating: vendor.rating,
+      imageColor: _colorFor(vendor.id),
+      placeholderIcon: _iconFor(vendor.category, vendorKind: vendor.vendorKind),
+      shopId: vendor.id,
+      imageUrl: vendor.imageUrl,
+      badgeLabel: vendor.isSponsored ? 'Sponsored' : null,
+      offerLabel: vendor.offer,
+    );
+  }
+
+  static HomeProductItem toHomeProduct(DiscoveryProduct product) {
+    String formatMinor(int minor) => '₹${(minor / 100).round()}';
+
+    return HomeProductItem(
+      id: product.id,
+      name: product.name,
+      shortName: product.subtitle,
+      originalPrice: formatMinor(product.mrpMinor),
+      salePrice: formatMinor(product.priceMinor),
+      discountPercent: product.discountPercent,
+      imageColor: _colorFor(product.id),
+      placeholderIcon: LucideIcons.package,
+      imageUrl: product.imageUrl,
+    );
+  }
+
+  static ShopProductPreview toShopProductPreview(DiscoveryProduct product) {
+    return ShopProductPreview(
+      id: product.id,
+      name: product.name,
+      price: '₹${(product.priceMinor / 100).round()}',
+      imageColor: _colorFor(product.id),
+      placeholderIcon: LucideIcons.package,
+      imageUrl: product.imageUrl,
+    );
+  }
+
+  static ShopDetail toShopDetail(
+    DiscoveryVendor vendor,
+    List<DiscoveryProduct> products,
+  ) {
+    final shop = toShopItem(vendor);
+    return ShopDetail(
+      shop: shop,
+      highlights: const [],
+      products: products.map(toShopProductPreview).toList(),
+      offers: vendor.offer == null
+          ? const []
+          : [ShopOffer(title: vendor.offer!, subtitle: 'Available now')],
+      reviews: const [],
+      about: vendor.about ?? vendor.description,
+      catalogueCount: products.length,
+    );
+  }
+
+  static SearchResultItem toSearchResultFromProduct(SearchProductHit hit) {
+    return SearchResultItem(
+      name: hit.product.name,
+      specification: hit.product.subtitle ?? hit.vendor.category ?? 'Product',
+      price: '₹${(hit.product.priceMinor / 100).round()}',
+      sellerName: hit.vendor.name,
+      sellerRating: hit.vendor.rating,
+      distance: hit.vendor.distance ?? 'Nearby',
+      imageColor: _colorFor(hit.product.id),
+      placeholderIcon: LucideIcons.package,
+      imageUrl: hit.product.imageUrl,
+      productId: hit.product.id,
+      shopId: hit.vendor.id,
+    );
+  }
+
+  static SearchResultItem toSearchResultFromVendor(DiscoveryVendor vendor) {
+    return SearchResultItem(
+      name: vendor.name,
+      specification: vendor.category ?? 'Shop',
+      price: vendor.offer ?? 'Visit shop',
+      sellerName: vendor.name,
+      sellerRating: vendor.rating,
+      distance: vendor.distance ?? 'Nearby',
+      imageColor: _colorFor(vendor.id),
+      placeholderIcon: _iconFor(vendor.category, vendorKind: vendor.vendorKind),
+      imageUrl: vendor.imageUrl,
+      shopId: vendor.id,
+      badge: vendor.rating >= 4.5
+          ? SearchResultBadgeType.topRatedSeller
+          : null,
+    );
+  }
+
+  static ExploreTile toExploreTileFromVendor(DiscoveryVendor vendor) {
+    return ExploreTile(
+      id: vendor.id,
+      kind: ExploreTileKind.shop,
+      title: vendor.name,
+      chipId: ExploreChipId.shops,
+      imageColor: _colorFor(vendor.id),
+      placeholderIcon: _iconFor(vendor.category, vendorKind: vendor.vendorKind),
+      subtitle: vendor.category,
+      imageUrl: vendor.imageUrl,
+      isSponsored: vendor.isSponsored,
+      shopId: vendor.id,
+      distance: vendor.distance,
+      offer: vendor.offer,
+      rating: vendor.rating,
+    );
+  }
+
+  static ExploreTile toExploreTileFromProduct(SearchProductHit hit) {
+    return ExploreTile(
+      id: hit.product.id,
+      kind: ExploreTileKind.product,
+      title: hit.product.name,
+      chipId: ExploreChipId.products,
+      imageColor: _colorFor(hit.product.id),
+      placeholderIcon: LucideIcons.package,
+      subtitle: hit.product.subtitle,
+      imageUrl: hit.product.imageUrl,
+      productId: hit.product.id,
+      shopId: hit.vendor.id,
+      sellerName: hit.vendor.name,
+      distance: hit.vendor.distance,
+      rating: hit.product.rating,
+    );
+  }
+
+  static CategoryTileData toCategoryTile(DiscoveryCategory category) {
+    return CategoryTileData(
+      id: category.slug,
+      label: category.name,
+      backgroundColor: _colorFor(category.slug).withValues(alpha: 0.12),
+      placeholderIcon: _iconFor(category.name, vendorKind: category.vendorKind),
+      imageUrl: category.imageUrl,
+      route: null,
+      comingSoon: null,
+      categorySlug: category.slug,
+    );
+  }
+}

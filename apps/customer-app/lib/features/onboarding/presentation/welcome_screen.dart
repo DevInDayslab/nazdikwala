@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_logo.dart';
+import '../../auth/application/auth_provider.dart';
 import '../application/onboarding_provider.dart';
 
 class WelcomeScreen extends ConsumerStatefulWidget {
@@ -19,8 +21,9 @@ class WelcomeScreen extends ConsumerStatefulWidget {
 }
 
 class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
-  final _phoneController = TextEditingController(text: '98765 43210');
+  final _phoneController = TextEditingController();
   final _phoneFocusNode = FocusNode();
+  bool _isSendingOtp = false;
 
   @override
   void dispose() {
@@ -29,7 +32,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     super.dispose();
   }
 
-  void _sendOtp() {
+  Future<void> _sendOtp() async {
+    if (_isSendingOtp) return;
+
     final phone = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
     if (phone.length != 10) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -38,8 +43,36 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       return;
     }
 
-    ref.read(onboardingProvider.notifier).setPhoneNumber(phone);
-    context.push(AppRoutes.otp);
+    FocusScope.of(context).unfocus();
+    setState(() => _isSendingOtp = true);
+
+    try {
+      ref.read(onboardingProvider.notifier).setPhoneNumber(phone);
+
+      if (AppConfig.useApi) {
+        final reqId = await requestLoginOtp(
+          ref,
+          '${AppConstants.countryCode}$phone',
+        );
+        ref.read(onboardingProvider.notifier).setOtpRequestId(reqId);
+      }
+
+      if (!mounted) return;
+      context.push(AppRoutes.otp);
+    } on Exception catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.toString().replaceFirst('Exception: ', ''),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSendingOtp = false);
+      }
+    }
   }
 
   @override
@@ -122,7 +155,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                         ],
                       ),
                       VGapPx(24),
-                      _SendOtpButton(onPressed: _sendOtp),
+                      _SendOtpButton(
+                        onPressed: _sendOtp,
+                        isLoading: _isSendingOtp,
+                      ),
                       VGapPx(16),
                       Center(
                         child: Text.rich(
@@ -327,9 +363,13 @@ class _PhoneInputField extends StatelessWidget {
 }
 
 class _SendOtpButton extends StatelessWidget {
-  const _SendOtpButton({required this.onPressed});
+  const _SendOtpButton({
+    required this.onPressed,
+    this.isLoading = false,
+  });
 
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -349,10 +389,13 @@ class _SendOtpButton extends StatelessWidget {
         ],
       ),
       child: ElevatedButton(
-        onPressed: onPressed,
+        onPressed: isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.welcomeButton,
           foregroundColor: Colors.white,
+          disabledBackgroundColor:
+              AppColors.welcomeButton.withValues(alpha: 0.75),
+          disabledForegroundColor: Colors.white,
           elevation: 0,
           shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(
@@ -363,7 +406,16 @@ class _SendOtpButton extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-        child: const Text('Send OTP'),
+        child: isLoading
+            ? SizedBox(
+                width: r.sp(22),
+                height: r.sp(22),
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: Colors.white,
+                ),
+              )
+            : const Text('Send OTP'),
       ),
     );
   }

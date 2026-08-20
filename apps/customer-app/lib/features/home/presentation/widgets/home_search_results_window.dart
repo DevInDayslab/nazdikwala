@@ -12,12 +12,16 @@ class HomeSearchResultsWindow extends StatelessWidget {
     super.key,
     required this.query,
     required this.results,
+    this.isLoading = false,
+    this.errorMessage,
     this.onClose,
     this.onResultTap,
   });
 
   final String query;
   final List<SearchResultItem> results;
+  final bool isLoading;
+  final String? errorMessage;
   final VoidCallback? onClose;
   final ValueChanged<SearchResultItem>? onResultTap;
 
@@ -80,7 +84,30 @@ class HomeSearchResultsWindow extends StatelessWidget {
               ),
             ),
             Divider(height: 1, color: AppColors.border.withValues(alpha: 0.8)),
-            if (results.isEmpty)
+            if (isLoading)
+              Padding(
+                padding: EdgeInsets.all(r.rh(24)),
+                child: const Center(child: CircularProgressIndicator()),
+              )
+            else if (errorMessage != null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  r.rw(16),
+                  r.rh(18),
+                  r.rw(16),
+                  r.rh(22),
+                ),
+                child: Text(
+                  errorMessage!,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(13),
+                    fontWeight: FontWeight.w400,
+                    color: AppColors.error,
+                  ),
+                ),
+              )
+            else if (results.isEmpty)
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   r.rw(16),

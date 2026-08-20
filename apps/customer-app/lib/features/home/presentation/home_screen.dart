@@ -7,9 +7,13 @@ import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../onboarding/application/onboarding_provider.dart';
+import '../../../core/location/location_provider.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../search/application/search_provider.dart';
-import '../../search/data/search_mock_data.dart';
+import '../../discovery/application/discovery_provider.dart';
+import '../../discovery/data/vendor_ui_mapper.dart';
+import '../../home/data/home_feed_models.dart';
+import '../../home/data/home_mock_data.dart';
 import '../../search/data/search_models.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../../visual_search/presentation/visual_search_camera_modal.dart';
@@ -38,6 +42,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.initState();
     _searchController = TextEditingController();
     _searchFocus = FocusNode();
+    Future.microtask(() => ref.read(geoLocationProvider.future));
   }
 
   @override
@@ -100,6 +105,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final onboarding = ref.watch(onboardingProvider);
     final city = onboarding.city.isNotEmpty ? onboarding.city : 'Bhopal';
+    final discovery = ref.watch(discoveryResultProvider(homeDiscoveryParams));
+    final searchResults = _query.isEmpty
+        ? null
+        : ref.watch(searchResultsProvider(_query));
     final categories = [
       HomeCategoryItem(
         icon: LucideIcons.store,
@@ -160,6 +169,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ];
 
     final r = context.r;
+    final sellers = discovery.maybeWhen(
+      data: (result) =>
+          result.vendors.take(6).map(VendorUiMapper.toHomeSeller).toList(),
+      orElse: () => const <HomeSellerItem>[],
+    );
+    final sponsoredBanners = discovery.maybeWhen(
+      data: (result) {
+        if (result.sponsored.isEmpty) {
+          return HomeMockData.sponsoredBanners;
+        }
+        return result.sponsored
+            .take(2)
+            .map(
+              (vendor) => HomeSponsoredBannerData(
+                badgeLabel: 'Sponsored',
+                headline: vendor.name,
+                subtitle: vendor.offer ?? vendor.category,
+                ctaLabel: 'Shop now',
+              ),
+            )
+            .toList();
+      },
+      orElse: () => HomeMockData.sponsoredBanners,
+    );
 
     return Container(
       color: AppColors.homeBg,
@@ -223,6 +256,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         VGapPx(18),
                         HomeFeedSection(
                           city: city,
+                          sponsoredBanners: sponsoredBanners,
+                          sellers: sellers,
+                          products: discovery.maybeWhen(
+                            data: (result) {
+                              if (result.vendors.isEmpty) {
+                                return HomeMockData.topProducts;
+                              }
+                              final vendor = result.vendors.first;
+                              return ref
+                                  .watch(vendorProductsProvider(vendor.id))
+                                  .maybeWhen(
+                                    data: (products) => products
+                                        .take(4)
+                                        .map(VendorUiMapper.toHomeProduct)
+                                        .toList(),
+                                    orElse: () => HomeMockData.topProducts,
+                                  );
+                            },
+                            orElse: () => HomeMockData.topProducts,
+                          ),
                           onSellersSeeAll: () =>
                               context.push(AppRoutes.shopsNearYou),
                           onProductsSeeAll: () => _searchFocus.requestFocus(),
@@ -247,7 +300,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                       child: HomeSearchResultsWindow(
                         query: _query,
-                        results: SearchMockData.resultsFor(_query),
+                        results: searchResults?.maybeWhen(
+                              data: (result) => [
+                                ...result.products.map(
+                                  VendorUiMapper.toSearchResultFromProduct,
+                                ),
+                                ...result.vendors.map(
+                                  VendorUiMapper.toSearchResultFromVendor,
+                                ),
+                              ],
+                              orElse: () => const <SearchResultItem>[],
+                            ) ??
+                            const <SearchResultItem>[],
+                        isLoading: searchResults?.isLoading ?? false,
+                        errorMessage: searchResults?.hasError == true
+                            ? searchResults!.error.toString()
+                            : null,
                         onClose: _clearQuery,
                         onResultTap: _onResultTap,
                       ),

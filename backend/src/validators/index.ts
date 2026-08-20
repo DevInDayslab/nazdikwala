@@ -1,0 +1,150 @@
+import { z } from "zod";
+
+export const phoneSchema = z
+  .string()
+  .trim()
+  .regex(/^\+?[0-9]{10,15}$/, "Invalid phone number");
+
+export const otpRequestBodySchema = z.object({
+  phone: phoneSchema,
+  channel: z.enum(["sms", "whatsapp"]).optional(),
+});
+
+export const otpVerifyBodySchema = z.object({
+  phone: phoneSchema,
+  otp: z.string().trim().min(4).max(6),
+  name: z.string().trim().min(1).max(255).optional(),
+});
+
+export const authLoginBodySchema = z.object({
+  access_token: z.string().trim().min(1, "access_token is required"),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\d{10}$/, "Phone must be a 10-digit mobile number"),
+});
+
+export const refreshBodySchema = z.object({
+  refreshToken: z.string().min(10),
+});
+
+export const paginationQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  cursor: z.string().optional(),
+});
+
+export const discoveryQuerySchema = paginationQuerySchema.extend({
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+  radiusMeters: z.coerce.number().int().min(50).max(50000).default(5000),
+  query: z.string().trim().optional(),
+  category: z.string().trim().optional(),
+  vendorKind: z.enum(["SHOP", "SERVICE_PROVIDER"]).optional(),
+  openNow: z.coerce.boolean().optional(),
+  lateNight: z.coerce.boolean().optional(),
+  minRating: z.coerce.number().min(0).max(5).optional(),
+  sortBy: z.enum(["nearby", "topRated"]).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+});
+
+export const vendorIdParamsSchema = z.object({
+  vendorId: z.string().uuid(),
+});
+
+export const nazdikwalaIdParamsSchema = z.object({
+  nazdikwalaId: z.string().trim().min(3),
+});
+
+export const productIdParamsSchema = z.object({
+  productId: z.string().uuid(),
+});
+
+export const orderIdParamsSchema = z.object({
+  orderId: z.string().uuid(),
+});
+
+export const addressIdParamsSchema = z.object({
+  addressId: z.string().uuid(),
+});
+
+export const cartPutBodySchema = z.object({
+  vendorId: z.string().uuid(),
+  items: z
+    .array(
+      z.object({
+        productId: z.string().uuid(),
+        quantity: z.number().int().min(1).max(99),
+      }),
+    )
+    .min(1),
+});
+
+export const addressBodySchema = z.object({
+  label: z.string().trim().min(1).max(100),
+  addressLine: z.string().trim().min(1),
+  landmark: z.string().trim().max(255).optional(),
+  city: z.string().trim().min(1).max(100),
+  state: z.string().trim().max(100).optional(),
+  postalCode: z.string().trim().min(1).max(20),
+  latitude: z.coerce.number().optional(),
+  longitude: z.coerce.number().optional(),
+  isDefault: z.boolean().optional(),
+});
+
+export const profileUpdateBodySchema = z.object({
+  name: z.string().trim().min(1).max(255).optional(),
+  email: z.string().email().optional(),
+  gender: z.string().trim().max(50).optional(),
+  dateOfBirth: z.coerce.date().optional(),
+  orderUpdatesEnabled: z.boolean().optional(),
+  offersEnabled: z.boolean().optional(),
+  smsAlertsEnabled: z.boolean().optional(),
+});
+
+export const createOrderBodySchema = z.object({
+  vendorId: z.string().uuid(),
+  fulfillmentType: z.enum([
+    "SELF_PICKUP",
+    "VENDOR_DELIVERY",
+    "PARTNER_DELIVERY",
+  ]),
+  paymentMode: z.enum(["RAZORPAY", "DIRECT_UPI", "COD"]),
+  customerAddressId: z.string().uuid().optional(),
+  customerNotes: z.string().trim().max(500).optional(),
+  couponCode: z.string().trim().max(64).optional(),
+  fastDelivery: z.boolean().optional(),
+});
+
+export const couponValidateBodySchema = z.object({
+  code: z.string().trim().min(1).max(64),
+  vendorId: z.string().uuid(),
+  subtotalMinor: z.number().int().min(0),
+  paymentMode: z.enum(["RAZORPAY", "DIRECT_UPI", "COD"]),
+});
+
+export const reviewBodySchema = z.object({
+  rating: z.number().int().min(1).max(5),
+  comment: z.string().trim().max(1000).optional(),
+});
+
+export const ordersListQuerySchema = paginationQuerySchema.extend({
+  status: z.enum(["active", "past", "all"]).default("all"),
+});
+
+export const categoriesQuerySchema = z.object({
+  vendorKind: z.enum(["SHOP", "SERVICE_PROVIDER"]).optional(),
+});
+
+export const vendorCatalogueQuerySchema = paginationQuerySchema.extend({
+  sectionId: z.string().uuid().optional(),
+});
+
+export const vendorServicesQuerySchema = paginationQuerySchema.extend({
+  sectionId: z.string().uuid().optional(),
+});
+
+export const searchQuerySchema = paginationQuerySchema.extend({
+  q: z.string().trim().min(1),
+  lat: z.coerce.number().optional(),
+  lng: z.coerce.number().optional(),
+});

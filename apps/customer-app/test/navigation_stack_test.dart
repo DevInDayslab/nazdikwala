@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/session_prefs.dart';
+
 void main() {
   Future<void> setPhoneSize(WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -17,9 +19,8 @@ void main() {
   }
 
   Future<GoRouter> pumpApp(WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final router = createAppRouter();
+    final prefs = await prefsWithCompletedSession();
+    final router = createAppRouter(prefs: prefs);
     addTearDown(router.dispose);
 
     await tester.pumpWidget(
