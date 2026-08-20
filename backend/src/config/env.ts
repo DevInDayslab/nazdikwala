@@ -4,6 +4,12 @@ export interface Env {
   nodeEnv: string;
   apiEnv: string;
   databaseUrl: string;
+  jwtSecret: string;
+  jwtAccessTtlSeconds: number;
+  jwtRefreshTtlDays: number;
+  otpTtlSeconds: number;
+  otpDevBypassCode: string;
+  corsOrigins: string[];
   objectStorage: {
     endpoint: string;
     bucket: string;

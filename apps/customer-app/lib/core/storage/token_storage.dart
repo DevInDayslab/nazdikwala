@@ -1,0 +1,27 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
+class TokenStorage {
+  TokenStorage(this._prefs);
+
+  static const _accessTokenKey = 'auth_access_token';
+  static const _refreshTokenKey = 'auth_refresh_token';
+
+  final SharedPreferences _prefs;
+
+  Future<String?> getAccessToken() => Future.value(_prefs.getString(_accessTokenKey));
+
+  Future<String?> getRefreshToken() => Future.value(_prefs.getString(_refreshTokenKey));
+
+  Future<void> saveTokens({
+    required String accessToken,
+    required String refreshToken,
+  }) async {
+    await _prefs.setString(_accessTokenKey, accessToken);
+    await _prefs.setString(_refreshTokenKey, refreshToken);
+  }
+
+  Future<void> clear() async {
+    await _prefs.remove(_accessTokenKey);
+    await _prefs.remove(_refreshTokenKey);
+  }
+}

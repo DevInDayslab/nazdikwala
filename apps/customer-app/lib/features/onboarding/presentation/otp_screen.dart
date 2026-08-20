@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../auth/application/auth_provider.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -118,7 +120,30 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     }
   }
 
-  void _verifyOtp() {
+  Future<void> _verifyOtp() async {
+    final phone = ref.read(onboardingProvider).phoneNumber;
+    final fullPhone = '${AppConstants.countryCode}$phone';
+
+    if (AppConfig.useApi) {
+      try {
+        await verifyLoginOtp(
+          ref,
+          phone: fullPhone,
+          otp: _otp,
+        );
+        ref.read(onboardingProvider.notifier).markAuthenticated();
+        if (!mounted) return;
+        context.go(AppRoutes.name);
+        return;
+      } on Exception catch (error) {
+        if (!mounted) return;
+        setState(() {
+          _errorMessage = error.toString().replaceFirst('Exception: ', '');
+        });
+        return;
+      }
+    }
+
     if (_otp == AppConstants.defaultOtp) {
       ref.read(onboardingProvider.notifier).markAuthenticated();
       context.go(AppRoutes.name);

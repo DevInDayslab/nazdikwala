@@ -17,6 +17,12 @@ export function getConfig(): Env {
     nodeEnv: process.env.NODE_ENV ?? "development",
     apiEnv: process.env.API_ENV ?? "local",
     databaseUrl: process.env.DATABASE_URL ?? "",
+    jwtSecret: process.env.JWT_SECRET ?? "dev-only-change-in-production",
+    jwtAccessTtlSeconds: Number(process.env.JWT_ACCESS_TTL_SECONDS) || 900,
+    jwtRefreshTtlDays: Number(process.env.JWT_REFRESH_TTL_DAYS) || 30,
+    otpTtlSeconds: Number(process.env.OTP_TTL_SECONDS) || 300,
+    otpDevBypassCode: process.env.OTP_DEV_BYPASS_CODE ?? "1234",
+    corsOrigins: (process.env.CORS_ORIGINS ?? "").split(",").filter(Boolean),
     objectStorage: {
       endpoint: process.env.OBJECT_STORAGE_ENDPOINT ?? "",
       bucket: process.env.OBJECT_STORAGE_BUCKET ?? "",

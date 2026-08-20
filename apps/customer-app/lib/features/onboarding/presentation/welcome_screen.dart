@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../auth/application/auth_provider.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -29,7 +31,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     super.dispose();
   }
 
-  void _sendOtp() {
+  Future<void> _sendOtp() async {
     final phone = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
     if (phone.length != 10) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -39,6 +41,27 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     }
 
     ref.read(onboardingProvider.notifier).setPhoneNumber(phone);
+
+    if (AppConfig.useApi) {
+      try {
+        await requestLoginOtp(
+          ref,
+          '${AppConstants.countryCode}$phone',
+        );
+      } on Exception catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error.toString().replaceFirst('Exception: ', ''),
+            ),
+          ),
+        );
+        return;
+      }
+    }
+
+    if (!mounted) return;
     context.push(AppRoutes.otp);
   }
 
