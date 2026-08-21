@@ -31,3 +31,7 @@ export function conflict(message: string) {
 export function unprocessable(message: string) {
   return new AppError(message, 422);
 }
+
+export function tooManyRequests(message: string) {
+  return new AppError(message, 429);
+}

@@ -16,6 +16,14 @@ export const otpVerifyBodySchema = z.object({
   name: z.string().trim().min(1).max(255).optional(),
 });
 
+export const authLoginBodySchema = z.object({
+  access_token: z.string().trim().min(1, "access_token is required"),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\d{10}$/, "Phone must be a 10-digit mobile number"),
+});
+
 export const refreshBodySchema = z.object({
   refreshToken: z.string().min(10),
 });
@@ -31,8 +39,12 @@ export const discoveryQuerySchema = paginationQuerySchema.extend({
   radiusMeters: z.coerce.number().int().min(50).max(50000).default(5000),
   query: z.string().trim().optional(),
   category: z.string().trim().optional(),
+  vendorKind: z.enum(["SHOP", "SERVICE_PROVIDER"]).optional(),
   openNow: z.coerce.boolean().optional(),
+  lateNight: z.coerce.boolean().optional(),
   minRating: z.coerce.number().min(0).max(5).optional(),
+  sortBy: z.enum(["nearby", "topRated"]).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
 });
 
 export const vendorIdParamsSchema = z.object({
@@ -83,7 +95,7 @@ export const profileUpdateBodySchema = z.object({
   name: z.string().trim().min(1).max(255).optional(),
   email: z.string().email().optional(),
   gender: z.string().trim().max(50).optional(),
-  dateOfBirth: z.string().datetime().optional(),
+  dateOfBirth: z.coerce.date().optional(),
   orderUpdatesEnabled: z.boolean().optional(),
   offersEnabled: z.boolean().optional(),
   smsAlertsEnabled: z.boolean().optional(),
@@ -117,6 +129,18 @@ export const reviewBodySchema = z.object({
 
 export const ordersListQuerySchema = paginationQuerySchema.extend({
   status: z.enum(["active", "past", "all"]).default("all"),
+});
+
+export const categoriesQuerySchema = z.object({
+  vendorKind: z.enum(["SHOP", "SERVICE_PROVIDER"]).optional(),
+});
+
+export const vendorCatalogueQuerySchema = paginationQuerySchema.extend({
+  sectionId: z.string().uuid().optional(),
+});
+
+export const vendorServicesQuerySchema = paginationQuerySchema.extend({
+  sectionId: z.string().uuid().optional(),
 });
 
 export const searchQuerySchema = paginationQuerySchema.extend({

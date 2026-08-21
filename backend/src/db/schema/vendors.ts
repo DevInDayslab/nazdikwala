@@ -1,8 +1,10 @@
 import {
   boolean,
+  index,
   integer,
   numeric,
   pgTable,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -13,6 +15,7 @@ import {
 import { users } from "./identity.js";
 import {
   paymentFlowEnum,
+  vendorKindEnum,
   vendorOperationalStatusEnum,
   vendorVerificationStatusEnum,
 } from "./enums.js";
@@ -29,6 +32,7 @@ export const vendors = pgTable("vendors", {
     .notNull()
     .unique(),
   categoryId: uuid("category_id").references(() => categories.id),
+  vendorKind: vendorKindEnum("vendor_kind").notNull().default("SHOP"),
   verificationStatus: vendorVerificationStatusEnum("verification_status")
     .notNull()
     .default("PENDING"),
@@ -73,7 +77,41 @@ export const vendors = pgTable("vendors", {
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
-});
+}, (table) => [
+  index("vendors_category_id_idx").on(table.categoryId),
+  index("vendors_verification_status_idx").on(table.verificationStatus),
+  index("vendors_vendor_kind_idx").on(table.vendorKind),
+  index("vendors_lat_lng_idx").on(table.latitude, table.longitude),
+  index("vendors_is_late_night_idx").on(table.isLateNight),
+  index("vendors_rating_average_idx").on(table.ratingAverage),
+]);
+
+export const vendorOperatingHours = pgTable(
+  "vendor_operating_hours",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    vendorId: uuid("vendor_id")
+      .notNull()
+      .references(() => vendors.id, { onDelete: "cascade" }),
+    dayOfWeek: smallint("day_of_week").notNull(),
+    opensAt: varchar("opens_at", { length: 5 }).notNull(),
+    closesAt: varchar("closes_at", { length: 5 }).notNull(),
+    isClosed: boolean("is_closed").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("vendor_operating_hours_vendor_day_unique").on(
+      table.vendorId,
+      table.dayOfWeek,
+    ),
+    index("vendor_operating_hours_vendor_id_idx").on(table.vendorId),
+  ],
+);
 
 export const vendorPaymentProfiles = pgTable("vendor_payment_profiles", {
   id: uuid("id").primaryKey().defaultRandom(),

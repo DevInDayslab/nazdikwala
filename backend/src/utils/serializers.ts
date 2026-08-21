@@ -1,9 +1,14 @@
 import type { vendors, products, orders, orderItems, users, userAddresses } from "../db/schema/index.js";
+import type { catalogSections, inventory, productPriceHistory, services } from "../db/schema/index.js";
 import { formatDistance, haversineDistanceMeters } from "./geo.js";
 import { parseNumeric, toMinorUnits } from "./money.js";
 
 type VendorRow = typeof vendors.$inferSelect;
 type ProductRow = typeof products.$inferSelect;
+type InventoryRow = typeof inventory.$inferSelect;
+type PriceHistoryRow = typeof productPriceHistory.$inferSelect;
+type CatalogSectionRow = typeof catalogSections.$inferSelect;
+type ServiceRow = typeof services.$inferSelect;
 type OrderRow = typeof orders.$inferSelect;
 type OrderItemRow = typeof orderItems.$inferSelect;
 type UserRow = typeof users.$inferSelect;
@@ -46,7 +51,13 @@ export function serializeAddress(address: AddressRow) {
 
 export function serializeVendorSummary(
   vendor: VendorRow,
-  options?: { lat?: number; lng?: number; categoryName?: string },
+  options?: {
+    lat?: number;
+    lng?: number;
+    categoryName?: string;
+    isOpenNow?: boolean;
+    isFavorite?: boolean;
+  },
 ) {
   const vendorLat = Number(vendor.latitude);
   const vendorLng = Number(vendor.longitude);
@@ -67,16 +78,20 @@ export function serializeVendorSummary(
     id: vendor.id,
     name: vendor.name,
     category: options?.categoryName ?? null,
+    vendorKind: vendor.vendorKind,
     offer: vendor.offerLabel,
     rating: Number(vendor.ratingAverage),
     reviewCount: vendor.ratingCount,
     distance: distanceLabel,
     distanceMeters,
-    isOpen: vendor.operationalStatus === "OPEN",
+    isOpen:
+      options?.isOpenNow ?? vendor.operationalStatus === "OPEN",
     openTill: vendor.closeTime,
     opensAt: vendor.openTime,
+    isLateNight: vendor.isLateNight,
     isVerified: vendor.verificationStatus === "VERIFIED",
     isSponsored: vendor.isSponsored,
+    isFavorite: options?.isFavorite ?? false,
     locality: vendor.locality,
     nazdikwalaId: vendor.uniqueNazdikwalaId,
     supportsDelivery: vendor.supportsDelivery,
@@ -91,7 +106,18 @@ export function serializeVendorSummary(
 
 export function serializeVendorDetail(
   vendor: VendorRow,
-  options?: { lat?: number; lng?: number; categoryName?: string },
+  options?: {
+    lat?: number;
+    lng?: number;
+    categoryName?: string;
+    isOpenNow?: boolean;
+    operatingHours?: Array<{
+      dayOfWeek: number;
+      opensAt: string;
+      closesAt: string;
+      isClosed: boolean;
+    }>;
+  },
 ) {
   return {
     ...serializeVendorSummary(vendor, options),
@@ -102,6 +128,7 @@ export function serializeVendorDetail(
     phone: vendor.phone,
     whatsappNumber: vendor.whatsappNumber,
     operationalStatus: vendor.operationalStatus,
+    operatingHours: options?.operatingHours ?? [],
     deliveryFeeMinor: toMinorUnits(parseNumeric(vendor.deliveryFee)),
     fastDeliverySurchargeMinor: toMinorUnits(
       parseNumeric(vendor.fastDeliverySurcharge),
@@ -110,15 +137,30 @@ export function serializeVendorDetail(
   };
 }
 
-export function serializeProductSummary(product: ProductRow) {
+export function serializeProductSummary(
+  product: ProductRow,
+  options?: {
+    inventory?: InventoryRow | null;
+    sectionId?: string | null;
+    sectionName?: string | null;
+  },
+) {
   const priceMinor = toMinorUnits(parseNumeric(product.price));
   const mrpMinor = toMinorUnits(parseNumeric(product.mrp));
   const discountPercent =
     mrpMinor > 0 ? Math.round(((mrpMinor - priceMinor) / mrpMinor) * 100) : 0;
 
+  const stockQuantity = options?.inventory?.quantity ?? null;
+  const isAvailable =
+    product.isAvailable &&
+    (options?.inventory?.isAvailable ?? true) &&
+    (stockQuantity == null || stockQuantity > 0);
+
   return {
     id: product.id,
     vendorId: product.vendorId,
+    catalogSectionId: options?.sectionId ?? product.catalogSectionId,
+    catalogSectionName: options?.sectionName ?? null,
     name: product.name,
     subtitle: product.subtitle,
     imageUrl: product.imageUrl,
@@ -126,13 +168,103 @@ export function serializeProductSummary(product: ProductRow) {
     mrpMinor,
     discountPercent,
     quantityLabel: product.quantityLabel,
-    isAvailable: product.isAvailable,
+    isAvailable,
     isVeg: product.isVeg,
     rating: Number(product.ratingAverage),
     reviewCount: product.reviewCount,
     supportsPickup: product.supportsPickup,
     supportsDelivery: product.supportsDelivery,
     deliveryFeeMinor: toMinorUnits(parseNumeric(product.deliveryFee)),
+    stockQuantity,
+    stockLeft: stockQuantity,
+  };
+}
+
+export function serializeProductCatalogItem(
+  product: ProductRow,
+  inventoryRow?: InventoryRow | null,
+) {
+  return serializeProductSummary(product, { inventory: inventoryRow });
+}
+
+export function serializeCatalogSection(section: CatalogSectionRow) {
+  return {
+    id: section.id,
+    name: section.name,
+    slug: section.slug,
+    description: section.description,
+    imageUrl: section.imageUrl,
+    sortOrder: section.sortOrder,
+  };
+}
+
+export function serializeServiceSummary(service: ServiceRow) {
+  return {
+    id: service.id,
+    vendorId: service.vendorId,
+    catalogSectionId: service.catalogSectionId,
+    name: service.name,
+    description: service.description,
+    priceMinor: toMinorUnits(parseNumeric(service.price)),
+    durationMinutes: service.durationMinutes,
+    imageUrl: service.imageUrl,
+    isAvailable: service.isAvailable,
+    sortOrder: service.sortOrder,
+  };
+}
+
+export function serializeProductDetail(input: {
+  product: ProductRow;
+  inventory?: InventoryRow | null;
+  vendor: VendorRow;
+  highlights: Array<{ label: string; value: string }>;
+  priceHistory: PriceHistoryRow[];
+  sectionName?: string | null;
+}) {
+  const summary = serializeProductSummary(input.product, {
+    inventory: input.inventory,
+    sectionName: input.sectionName,
+  });
+
+  return {
+    ...summary,
+    description: input.product.description,
+    galleryImageUrls: input.product.galleryUrls ?? [],
+    returnPolicyLabel: input.product.returnPolicyLabel,
+    information: input.product.information,
+    highlights: input.highlights.map((h) => ({
+      label: h.label,
+      value: h.value,
+    })),
+    priceHistory: input.priceHistory.map((entry) => ({
+      priceMinor: toMinorUnits(parseNumeric(entry.price)),
+      mrpMinor: toMinorUnits(parseNumeric(entry.mrp)),
+      effectiveFrom: entry.effectiveFrom.toISOString(),
+      effectiveTo: entry.effectiveTo?.toISOString() ?? null,
+    })),
+    seller: {
+      shopId: input.vendor.id,
+      name: input.vendor.name,
+      rating: Number(input.vendor.ratingAverage),
+      locality: input.vendor.locality,
+      imageUrl: input.vendor.imageUrl,
+      vendorKind: input.vendor.vendorKind,
+    },
+    fulfillmentOptions: [
+      input.product.supportsPickup && {
+        type: "pickup",
+        title: "Pickup by Self",
+        subtitle: "No delivery charges",
+      },
+      input.product.supportsDelivery && {
+        type: "delivery",
+        title: "Delivery to Address",
+        subtitle:
+          parseNumeric(input.product.deliveryFee) > 0
+            ? `Delivery charges ₹${parseNumeric(input.product.deliveryFee)}`
+            : "No delivery charges",
+      },
+    ].filter(Boolean),
   };
 }
 

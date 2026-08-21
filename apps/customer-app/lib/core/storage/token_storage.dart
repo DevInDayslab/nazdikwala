@@ -8,9 +8,13 @@ class TokenStorage {
 
   final SharedPreferences _prefs;
 
-  Future<String?> getAccessToken() => Future.value(_prefs.getString(_accessTokenKey));
+  String? get accessTokenOrNull => _prefs.getString(_accessTokenKey);
 
-  Future<String?> getRefreshToken() => Future.value(_prefs.getString(_refreshTokenKey));
+  String? get refreshTokenOrNull => _prefs.getString(_refreshTokenKey);
+
+  Future<String?> getAccessToken() => Future.value(accessTokenOrNull);
+
+  Future<String?> getRefreshToken() => Future.value(refreshTokenOrNull);
 
   Future<void> saveTokens({
     required String accessToken,

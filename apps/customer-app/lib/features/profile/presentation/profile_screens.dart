@@ -24,6 +24,14 @@ class SavedAddressesScreen extends ConsumerStatefulWidget {
 }
 
 class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(profileProvider.notifier).loadProfile();
+    });
+  }
+
   void _openAddressSheet({SavedAddress? address}) {
     showModalBottomSheet<void>(
       context: context,
@@ -36,14 +44,26 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
       ),
       builder: (context) => _AddressFormSheet(
         address: address,
-        onSave: (saved) {
+        onSave: (saved) async {
           final notifier = ref.read(profileProvider.notifier);
-          if (address == null) {
-            notifier.addAddress(saved);
-          } else {
-            notifier.updateAddress(saved);
+          try {
+            if (address == null) {
+              await notifier.addAddress(saved);
+            } else {
+              await notifier.updateAddress(saved);
+            }
+            if (!context.mounted) return;
+            Navigator.of(context).pop();
+          } catch (error) {
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  error.toString().replaceFirst('Exception: ', ''),
+                ),
+              ),
+            );
           }
-          Navigator.of(context).pop();
         },
       ),
     );
@@ -61,9 +81,23 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () {
-              ref.read(profileProvider.notifier).deleteAddress(address.id);
-              Navigator.of(context).pop();
+            onPressed: () async {
+              try {
+                await ref
+                    .read(profileProvider.notifier)
+                    .deleteAddress(address.id);
+                if (!context.mounted) return;
+                Navigator.of(context).pop();
+              } catch (error) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      error.toString().replaceFirst('Exception: ', ''),
+                    ),
+                  ),
+                );
+              }
             },
             child: const Text(
               'Delete',
@@ -100,10 +134,23 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                       address: address,
                       onEdit: () => _openAddressSheet(address: address),
                       onDelete: () => _confirmDelete(address),
-                      onSetDefault: () {
-                        ref
-                            .read(profileProvider.notifier)
-                            .setDefaultAddress(address.id);
+                      onSetDefault: () async {
+                        try {
+                          await ref
+                              .read(profileProvider.notifier)
+                              .setDefaultAddress(address.id);
+                        } catch (error) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                error
+                                    .toString()
+                                    .replaceFirst('Exception: ', ''),
+                              ),
+                            ),
+                          );
+                        }
                       },
                     ),
                   );
@@ -683,7 +730,7 @@ class _AddressFormSheet extends StatefulWidget {
   const _AddressFormSheet({required this.onSave, this.address});
 
   final SavedAddress? address;
-  final ValueChanged<SavedAddress> onSave;
+  final Future<void> Function(SavedAddress) onSave;
 
   @override
   State<_AddressFormSheet> createState() => _AddressFormSheetState();
@@ -719,12 +766,10 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     super.dispose();
   }
 
-  void _save() {
-    widget.onSave(
+  Future<void> _save() async {
+    await widget.onSave(
       SavedAddress(
-        id:
-            widget.address?.id ??
-            'addr-${DateTime.now().millisecondsSinceEpoch}',
+        id: widget.address?.id ?? '',
         label: _labelController.text.trim(),
         houseNumber: _houseController.text.trim(),
         street: _streetController.text.trim(),

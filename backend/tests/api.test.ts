@@ -6,17 +6,21 @@ import type { FastifyInstance } from "fastify";
 describe("v1 API", () => {
   let app: FastifyInstance;
   const hasDatabase = Boolean(process.env.DATABASE_URL);
+  const originalFetch = globalThis.fetch;
 
   beforeAll(async () => {
     process.env.NODE_ENV = "test";
     process.env.API_ENV = "local";
     process.env.JWT_SECRET = "test-secret";
+    process.env.JWT_REFRESH_SECRET = "test-refresh-secret";
+    process.env.MSG91_AUTH_KEY = "test-msg91-key";
 
     app = buildApp();
     await app.ready();
   });
 
   afterAll(async () => {
+    globalThis.fetch = originalFetch;
     await app.close();
   });
 
@@ -36,30 +40,63 @@ describe("v1 API", () => {
     expect(Array.isArray(body.data)).toBe(true);
   });
 
-  it("authenticates with dev OTP flow", async () => {
+  it("returns verified nearby vendors for discovery", async () => {
     if (!hasDatabase) return;
 
-    const phone = "+919876543210";
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/discovery?lat=23.2599&lng=77.4126&radiusMeters=5000",
+    });
 
-    await app.inject({
+    expect(response.statusCode).toBe(200);
+    const body = response.json() as {
+      vendors: Array<{ id: string; name: string }>;
+      sponsored: unknown[];
+    };
+    expect(Array.isArray(body.vendors)).toBe(true);
+    expect(body.vendors.length).toBeGreaterThan(0);
+    expect(body.vendors.every((vendor) => vendor.id && vendor.name)).toBe(true);
+    expect(
+      body.vendors.some((vendor) => vendor.name === "Pending Grocery"),
+    ).toBe(false);
+  });
+
+  it("rejects legacy backend OTP request endpoint", async () => {
+    if (!hasDatabase) return;
+
+    const response = await app.inject({
       method: "POST",
       url: "/v1/auth/otp/request",
-      payload: { phone },
+      payload: { phone: "+919876543210" },
     });
 
-    const verifyResponse = await app.inject({
+    expect(response.statusCode).toBe(400);
+    const body = response.json() as { message: string };
+    expect(body.message).toContain("MSG91 widget");
+  });
+
+  it("authenticates with MSG91 login flow for a new customer", async () => {
+    if (!hasDatabase) return;
+
+    globalThis.fetch = ((async () =>
+      new Response(JSON.stringify({ type: "success", mobile: "9876543210" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })) as unknown) as typeof fetch;
+
+    const loginResponse = await app.inject({
       method: "POST",
-      url: "/v1/auth/otp/verify",
-      payload: { phone, otp: "1234", name: "Test User" },
+      url: "/v1/auth/login",
+      payload: { access_token: "dummy.msg91.token", phone: "9876543210" },
     });
 
-    expect(verifyResponse.statusCode).toBe(200);
-    const body = verifyResponse.json() as {
+    expect(loginResponse.statusCode).toBe(200);
+    const body = loginResponse.json() as {
       accessToken: string;
       user: { phone: string };
     };
     expect(body.accessToken).toBeTruthy();
-    expect(body.user.phone).toBe(phone);
+    expect(body.user.phone).toBe("+919876543210");
 
     const meResponse = await app.inject({
       method: "GET",
@@ -69,4 +106,165 @@ describe("v1 API", () => {
 
     expect(meResponse.statusCode).toBe(200);
   });
+
+  it("rejects login with invalid MSG91 token", async () => {
+    if (!hasDatabase) return;
+
+    globalThis.fetch = ((async () =>
+      new Response(JSON.stringify({ type: "error", message: "Invalid token" }), {
+        status: 401,
+        headers: { "content-type": "application/json" },
+      })) as unknown) as typeof fetch;
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/auth/login",
+      payload: { access_token: "bad-token", phone: "9876543210" },
+    });
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  it("updates customer profile with PATCH /v1/me", async () => {
+    if (!hasDatabase) return;
+
+    globalThis.fetch = ((async () =>
+      new Response(JSON.stringify({ type: "success", mobile: "9876543211" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })) as unknown) as typeof fetch;
+
+    const loginResponse = await app.inject({
+      method: "POST",
+      url: "/v1/auth/login",
+      payload: { access_token: "dummy.msg91.token", phone: "9876543211" },
+    });
+
+    expect(loginResponse.statusCode).toBe(200);
+    const loginBody = loginResponse.json() as { accessToken: string };
+
+    const updateResponse = await app.inject({
+      method: "PATCH",
+      url: "/v1/me",
+      headers: { authorization: `Bearer ${loginBody.accessToken}` },
+      payload: {
+        name: "Updated Name",
+        email: "updated@example.com",
+        gender: "Male",
+        dateOfBirth: "1998-04-12T00:00:00.000Z",
+      },
+    });
+
+    expect(updateResponse.statusCode).toBe(200);
+    const updated = updateResponse.json() as {
+      name: string;
+      email: string;
+      gender: string;
+    };
+    expect(updated.name).toBe("Updated Name");
+    expect(updated.email).toBe("updated@example.com");
+    expect(updated.gender).toBe("Male");
+  });
+
+  it("returns unauthorized for /v1/me without token", async () => {
+    if (!hasDatabase) return;
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/me",
+    });
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  it(
+    "returns storefront, catalogue, and services for verified vendors",
+    async () => {
+    if (!hasDatabase) return;
+
+    const discoveryResponse = await app.inject({
+      method: "GET",
+      url: "/v1/discovery?lat=23.2599&lng=77.4126&radiusMeters=5000",
+    });
+    expect(discoveryResponse.statusCode).toBe(200);
+    const discovery = discoveryResponse.json() as {
+      vendors: Array<{ id: string; name: string; vendorKind?: string }>;
+    };
+
+    const shop = discovery.vendors.find(
+      (vendor) => vendor.name === "Smart Bazaar",
+    );
+    const serviceProvider = discovery.vendors.find(
+      (vendor) => vendor.name === "Style Studio",
+    );
+    expect(shop).toBeTruthy();
+    expect(serviceProvider).toBeTruthy();
+
+    const storefrontResponse = await app.inject({
+      method: "GET",
+      url: `/v1/vendors/${shop!.id}/storefront?lat=23.2599&lng=77.4126`,
+    });
+    expect(storefrontResponse.statusCode).toBe(200);
+    const storefront = storefrontResponse.json() as {
+      vendorKind: string;
+      sections: unknown[];
+      vendor: { name: string; isVerified: boolean };
+    };
+    expect(storefront.vendorKind).toBe("SHOP");
+    expect(storefront.vendor.isVerified).toBe(true);
+    expect(storefront.sections.length).toBeGreaterThan(0);
+
+    const catalogueResponse = await app.inject({
+      method: "GET",
+      url: `/v1/vendors/${shop!.id}/catalogue`,
+    });
+    expect(catalogueResponse.statusCode).toBe(200);
+    const catalogue = catalogueResponse.json() as {
+      products: Array<{ id: string; priceMinor: number; mrpMinor: number }>;
+      total: number;
+    };
+    expect(catalogue.total).toBeGreaterThan(0);
+    expect(catalogue.products[0]?.priceMinor).toBeGreaterThan(0);
+
+    const servicesDenied = await app.inject({
+      method: "GET",
+      url: `/v1/vendors/${shop!.id}/services`,
+    });
+    expect(servicesDenied.statusCode).toBe(403);
+
+    const servicesResponse = await app.inject({
+      method: "GET",
+      url: `/v1/vendors/${serviceProvider!.id}/services`,
+    });
+    expect(servicesResponse.statusCode).toBe(200);
+    const services = servicesResponse.json() as {
+      services: Array<{ id: string; name: string; priceMinor: number }>;
+      total: number;
+    };
+    expect(services.total).toBeGreaterThan(0);
+
+    const catalogueDenied = await app.inject({
+      method: "GET",
+      url: `/v1/vendors/${serviceProvider!.id}/catalogue`,
+    });
+    expect(catalogueDenied.statusCode).toBe(403);
+
+    const productId = catalogue.products[0]!.id;
+    const productResponse = await app.inject({
+      method: "GET",
+      url: `/v1/products/${productId}`,
+    });
+    expect(productResponse.statusCode).toBe(200);
+    const product = productResponse.json() as {
+      id: string;
+      vendorId: string;
+      priceMinor: number;
+      mrpMinor: number;
+      isAvailable: boolean;
+    };
+    expect(product.vendorId).toBe(shop!.id);
+    expect(product.mrpMinor).toBeGreaterThanOrEqual(product.priceMinor);
+    },
+    20000,
+  );
 });

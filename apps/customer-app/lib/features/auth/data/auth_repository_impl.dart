@@ -10,8 +10,27 @@ class AuthRepositoryImpl implements AuthRepository {
   final TokenStorage _tokenStorage;
 
   @override
+  Future<AuthSession> loginWithMsg91Token({
+    required String phone,
+    required String accessToken,
+  }) async {
+    final body = await _apiClient.postJson(
+      '/v1/auth/login',
+      body: {
+        'phone': phone,
+        'access_token': accessToken,
+      },
+    );
+
+    return _sessionFromAuthResponse(body, fallbackPhone: phone);
+  }
+
+  @override
   Future<void> requestOtp(String phone) async {
-    await _apiClient.postJson('/v1/auth/otp/request', body: {'phone': phone});
+    await _apiClient.postJson(
+      '/v1/auth/otp/request',
+      body: {'phone': phone},
+    );
   }
 
   @override
@@ -25,23 +44,30 @@ class AuthRepositoryImpl implements AuthRepository {
       body: {
         'phone': phone,
         'otp': otp,
-        if (name != null) 'name': name,
+        if (name != null && name.isNotEmpty) 'name': name,
       },
     );
 
-    final accessToken = body['accessToken'] as String? ?? '';
+    return _sessionFromAuthResponse(body, fallbackPhone: phone);
+  }
+
+  Future<AuthSession> _sessionFromAuthResponse(
+    Map<String, dynamic> body, {
+    required String fallbackPhone,
+  }) async {
+    final sessionAccessToken = body['accessToken'] as String? ?? '';
     final refreshToken = body['refreshToken'] as String? ?? '';
     await _tokenStorage.saveTokens(
-      accessToken: accessToken,
+      accessToken: sessionAccessToken,
       refreshToken: refreshToken,
     );
 
     final user = body['user'] as Map<String, dynamic>? ?? {};
     return AuthSession(
-      accessToken: accessToken,
+      accessToken: sessionAccessToken,
       refreshToken: refreshToken,
       userId: user['id'] as String? ?? '',
-      phone: user['phone'] as String? ?? phone,
+      phone: user['phone'] as String? ?? fallbackPhone,
       name: user['name'] as String?,
     );
   }

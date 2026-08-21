@@ -72,12 +72,12 @@ class SearchResultsBody extends StatelessWidget {
     super.key,
     required this.query,
     required this.results,
-    required this.lockedRegion,
+    this.lockedRegion,
   });
 
   final String query;
   final List<SearchResultItem> results;
-  final SearchLockedRegionData lockedRegion;
+  final SearchLockedRegionData? lockedRegion;
 
   @override
   Widget build(BuildContext context) {
@@ -113,8 +113,10 @@ class SearchResultsBody extends StatelessWidget {
           ),
         ),
         const SearchPremiumCard(),
-        VGapPx(16),
-        SearchLockedSection(data: lockedRegion),
+        if (lockedRegion != null) ...[
+          VGapPx(16),
+          SearchLockedSection(data: lockedRegion!),
+        ],
       ],
     );
   }

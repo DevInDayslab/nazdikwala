@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -43,11 +43,41 @@ export class AuthRepository {
   }
 
   async createOtpChallenge(phone: string, codeHash: string, expiresAt: Date) {
+    await this.consumeActiveOtpChallenges(phone);
     const rows = await this.db
       .insert(otpChallenges)
       .values({ phone, codeHash, expiresAt })
       .returning();
     return rows[0];
+  }
+
+  async countOtpChallengesSince(phone: string, since: Date) {
+    const rows = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(otpChallenges)
+      .where(
+        and(eq(otpChallenges.phone, phone), gt(otpChallenges.createdAt, since)),
+      );
+    return rows[0]?.count ?? 0;
+  }
+
+  async findLatestOtpChallenge(phone: string) {
+    const rows = await this.db
+      .select()
+      .from(otpChallenges)
+      .where(eq(otpChallenges.phone, phone))
+      .orderBy(desc(otpChallenges.createdAt))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async consumeActiveOtpChallenges(phone: string) {
+    await this.db
+      .update(otpChallenges)
+      .set({ consumedAt: new Date() })
+      .where(
+        and(eq(otpChallenges.phone, phone), isNull(otpChallenges.consumedAt)),
+      );
   }
 
   async findValidOtpChallenge(phone: string) {

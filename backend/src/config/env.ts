@@ -5,10 +5,13 @@ export interface Env {
   apiEnv: string;
   databaseUrl: string;
   jwtSecret: string;
+  jwtRefreshSecret: string;
   jwtAccessTtlSeconds: number;
   jwtRefreshTtlDays: number;
+  msg91AuthKey: string;
   otpTtlSeconds: number;
-  otpDevBypassCode: string;
+  otpResendCooldownSeconds: number;
+  otpMaxRequestsPerHour: number;
   corsOrigins: string[];
   objectStorage: {
     endpoint: string;

@@ -1,9 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../config/app_config.dart';
+import '../config/device_config.dart';
 import '../storage/local_preferences.dart';
 import '../storage/token_storage.dart';
+import 'api_error_mapper.dart';
 
 class ApiException implements Exception {
   ApiException(this.message, {this.statusCode});
@@ -19,7 +20,7 @@ class ApiClient {
   ApiClient(this._tokenStorage) {
     _dio = Dio(
       BaseOptions(
-        baseUrl: AppConfig.apiBaseUrl,
+        baseUrl: DeviceConfig.apiBaseUrl,
         connectTimeout: const Duration(seconds: 15),
         receiveTimeout: const Duration(seconds: 30),
         headers: {'Content-Type': 'application/json'},
@@ -65,52 +66,62 @@ class ApiClient {
   Future<Map<String, dynamic>> getJson(
     String path, {
     Map<String, dynamic>? queryParameters,
-  }) async {
-    final response = await _dio.get<Map<String, dynamic>>(
-      path,
-      queryParameters: queryParameters,
-    );
-    return response.data ?? {};
+  }) {
+    return runApiRequest(() async {
+      final response = await _dio.get<Map<String, dynamic>>(
+        path,
+        queryParameters: queryParameters,
+      );
+      return response.data ?? {};
+    });
   }
 
   Future<Map<String, dynamic>> postJson(
     String path, {
     Map<String, dynamic>? body,
     Map<String, dynamic>? queryParameters,
-  }) async {
-    final response = await _dio.post<Map<String, dynamic>>(
-      path,
-      data: body,
-      queryParameters: queryParameters,
-    );
-    return response.data ?? {};
+  }) {
+    return runApiRequest(() async {
+      final response = await _dio.post<Map<String, dynamic>>(
+        path,
+        data: body,
+        queryParameters: queryParameters,
+      );
+      return response.data ?? {};
+    });
   }
 
   Future<Map<String, dynamic>> putJson(
     String path, {
     Map<String, dynamic>? body,
-  }) async {
-    final response = await _dio.put<Map<String, dynamic>>(
-      path,
-      data: body,
-    );
-    return response.data ?? {};
+  }) {
+    return runApiRequest(() async {
+      final response = await _dio.put<Map<String, dynamic>>(
+        path,
+        data: body,
+      );
+      return response.data ?? {};
+    });
   }
 
   Future<Map<String, dynamic>> patchJson(
     String path, {
     Map<String, dynamic>? body,
-  }) async {
-    final response = await _dio.patch<Map<String, dynamic>>(
-      path,
-      data: body,
-    );
-    return response.data ?? {};
+  }) {
+    return runApiRequest(() async {
+      final response = await _dio.patch<Map<String, dynamic>>(
+        path,
+        data: body,
+      );
+      return response.data ?? {};
+    });
   }
 
-  Future<Map<String, dynamic>> deleteJson(String path) async {
-    final response = await _dio.delete<Map<String, dynamic>>(path);
-    return response.data ?? {};
+  Future<Map<String, dynamic>> deleteJson(String path) {
+    return runApiRequest(() async {
+      final response = await _dio.delete<Map<String, dynamic>>(path);
+      return response.data ?? {};
+    });
   }
 }
 

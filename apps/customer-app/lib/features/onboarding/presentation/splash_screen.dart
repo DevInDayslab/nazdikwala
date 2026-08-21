@@ -5,10 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../../core/routing/routes.dart';
+import '../../../core/config/app_config.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../application/onboarding_provider.dart';
+import '../application/startup_routing.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -23,11 +25,33 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(seconds: 5), () {
-      if (!mounted) return;
-      final completed = ref.read(onboardingProvider).isOnboardingComplete;
-      context.go(completed ? AppRoutes.home : AppRoutes.welcome);
-    });
+    _timer = Timer(const Duration(seconds: 5), _navigateNext);
+  }
+
+  Future<void> _navigateNext() async {
+    if (!mounted) return;
+
+    final accessToken = ref.read(tokenStorageProvider).accessTokenOrNull;
+    final onboarding = ref.read(onboardingProvider);
+    final hasSession = hasUsableAuthSession(
+      onboarding: onboarding,
+      accessToken: accessToken,
+    );
+
+    // Previous mock/local runs may have left onboarding marked complete without
+    // a real auth token. Always prefer the session when USE_API is enabled.
+    if (AppConfig.useApi && !hasSession) {
+      if (onboarding.isAuthenticated || onboarding.isOnboardingComplete) {
+        await ref.read(onboardingProvider.notifier).clearStaleSessionFlags();
+      }
+    }
+
+    if (!mounted) return;
+    final destination = resolvePostSplashLocation(
+      onboarding: ref.read(onboardingProvider),
+      accessToken: accessToken,
+    );
+    context.go(destination);
   }
 
   @override

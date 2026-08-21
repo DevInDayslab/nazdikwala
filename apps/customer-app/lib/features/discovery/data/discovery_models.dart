@@ -1,0 +1,283 @@
+class DiscoveryCategory {
+  const DiscoveryCategory({
+    required this.id,
+    required this.name,
+    required this.slug,
+    required this.vendorKind,
+    this.description,
+    this.icon,
+    this.imageUrl,
+  });
+
+  factory DiscoveryCategory.fromJson(Map<String, dynamic> json) {
+    return DiscoveryCategory(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      slug: json['slug'] as String,
+      vendorKind: json['vendorKind'] as String? ?? 'SHOP',
+      description: json['description'] as String?,
+      icon: json['icon'] as String?,
+      imageUrl: json['imageUrl'] as String?,
+    );
+  }
+
+  final String id;
+  final String name;
+  final String slug;
+  final String vendorKind;
+  final String? description;
+  final String? icon;
+  final String? imageUrl;
+}
+
+class DiscoveryVendor {
+  const DiscoveryVendor({
+    required this.id,
+    required this.name,
+    this.category,
+    this.vendorKind,
+    this.offer,
+    this.rating = 0,
+    this.reviewCount = 0,
+    this.distance,
+    this.distanceMeters,
+    this.isOpen = false,
+    this.openTill,
+    this.opensAt,
+    this.isLateNight = false,
+    this.isVerified = false,
+    this.isSponsored = false,
+    this.isFavorite = false,
+    this.locality,
+    this.nazdikwalaId,
+    this.supportsDelivery = true,
+    this.supportsBooking = false,
+    this.completedOrdersCount = 0,
+    this.imageUrl,
+    this.coverImageUrl,
+    this.about,
+    this.address,
+    this.city,
+    this.description,
+  });
+
+  factory DiscoveryVendor.fromJson(Map<String, dynamic> json) {
+    return DiscoveryVendor(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      category: json['category'] as String?,
+      vendorKind: json['vendorKind'] as String?,
+      offer: json['offer'] as String?,
+      rating: (json['rating'] as num?)?.toDouble() ?? 0,
+      reviewCount: json['reviewCount'] as int? ?? 0,
+      distance: json['distance'] as String?,
+      distanceMeters: json['distanceMeters'] as int?,
+      isOpen: json['isOpen'] as bool? ?? false,
+      openTill: json['openTill'] as String?,
+      opensAt: json['opensAt'] as String?,
+      isLateNight: json['isLateNight'] as bool? ?? false,
+      isVerified: json['isVerified'] as bool? ?? false,
+      isSponsored: json['isSponsored'] as bool? ?? false,
+      isFavorite: json['isFavorite'] as bool? ?? false,
+      locality: json['locality'] as String?,
+      nazdikwalaId: json['nazdikwalaId'] as String?,
+      supportsDelivery: json['supportsDelivery'] as bool? ?? true,
+      supportsBooking: json['supportsBooking'] as bool? ?? false,
+      completedOrdersCount: json['completedOrdersCount'] as int? ?? 0,
+      imageUrl: json['imageUrl'] as String?,
+      coverImageUrl: json['coverImageUrl'] as String?,
+      about: json['about'] as String?,
+      address: json['address'] as String?,
+      city: json['city'] as String?,
+      description: json['description'] as String?,
+    );
+  }
+
+  final String id;
+  final String name;
+  final String? category;
+  final String? vendorKind;
+  final String? offer;
+  final double rating;
+  final int reviewCount;
+  final String? distance;
+  final int? distanceMeters;
+  final bool isOpen;
+  final String? openTill;
+  final String? opensAt;
+  final bool isLateNight;
+  final bool isVerified;
+  final bool isSponsored;
+  final bool isFavorite;
+  final String? locality;
+  final String? nazdikwalaId;
+  final bool supportsDelivery;
+  final bool supportsBooking;
+  final int completedOrdersCount;
+  final String? imageUrl;
+  final String? coverImageUrl;
+  final String? about;
+  final String? address;
+  final String? city;
+  final String? description;
+}
+
+class DiscoveryProduct {
+  const DiscoveryProduct({
+    required this.id,
+    required this.vendorId,
+    required this.name,
+    this.subtitle,
+    this.imageUrl,
+    this.priceMinor = 0,
+    this.mrpMinor = 0,
+    this.discountPercent = 0,
+    this.isAvailable = true,
+    this.rating = 0,
+    this.reviewCount = 0,
+  });
+
+  factory DiscoveryProduct.fromJson(Map<String, dynamic> json) {
+    return DiscoveryProduct(
+      id: json['id'] as String,
+      vendorId: json['vendorId'] as String,
+      name: json['name'] as String,
+      subtitle: json['subtitle'] as String?,
+      imageUrl: json['imageUrl'] as String?,
+      priceMinor: json['priceMinor'] as int? ?? 0,
+      mrpMinor: json['mrpMinor'] as int? ?? 0,
+      discountPercent: json['discountPercent'] as int? ?? 0,
+      isAvailable: json['isAvailable'] as bool? ?? true,
+      rating: (json['rating'] as num?)?.toDouble() ?? 0,
+      reviewCount: json['reviewCount'] as int? ?? 0,
+    );
+  }
+
+  final String id;
+  final String vendorId;
+  final String name;
+  final String? subtitle;
+  final String? imageUrl;
+  final int priceMinor;
+  final int mrpMinor;
+  final int discountPercent;
+  final bool isAvailable;
+  final double rating;
+  final int reviewCount;
+}
+
+class DiscoveryResult {
+  const DiscoveryResult({
+    this.sponsored = const [],
+    this.vendors = const [],
+    this.nextCursor,
+    this.total = 0,
+  });
+
+  factory DiscoveryResult.fromJson(Map<String, dynamic> json) {
+    return DiscoveryResult(
+      sponsored: (json['sponsored'] as List<dynamic>? ?? [])
+          .map((item) => DiscoveryVendor.fromJson(item as Map<String, dynamic>))
+          .toList(),
+      vendors: (json['vendors'] as List<dynamic>? ?? [])
+          .map((item) => DiscoveryVendor.fromJson(item as Map<String, dynamic>))
+          .toList(),
+      nextCursor: json['nextCursor'] as String?,
+      total: json['total'] as int? ?? 0,
+    );
+  }
+
+  final List<DiscoveryVendor> sponsored;
+  final List<DiscoveryVendor> vendors;
+  final String? nextCursor;
+  final int total;
+}
+
+class SearchResult {
+  const SearchResult({
+    this.products = const [],
+    this.vendors = const [],
+  });
+
+  factory SearchResult.fromJson(Map<String, dynamic> json) {
+    final products = (json['products'] as List<dynamic>? ?? [])
+        .map((item) {
+          final map = item as Map<String, dynamic>;
+          return SearchProductHit(
+            product: DiscoveryProduct.fromJson(
+              map['product'] as Map<String, dynamic>,
+            ),
+            vendor: DiscoveryVendor.fromJson(
+              map['vendor'] as Map<String, dynamic>,
+            ),
+          );
+        })
+        .toList();
+
+    final vendors = (json['vendors'] as List<dynamic>? ?? [])
+        .map((item) => DiscoveryVendor.fromJson(item as Map<String, dynamic>))
+        .toList();
+
+    return SearchResult(products: products, vendors: vendors);
+  }
+
+  final List<SearchProductHit> products;
+  final List<DiscoveryVendor> vendors;
+}
+
+class SearchProductHit {
+  const SearchProductHit({
+    required this.product,
+    required this.vendor,
+  });
+
+  final DiscoveryProduct product;
+  final DiscoveryVendor vendor;
+}
+
+class DiscoveryQuery {
+  const DiscoveryQuery({
+    required this.lat,
+    required this.lng,
+    this.radiusMeters = 5000,
+    this.query,
+    this.category,
+    this.vendorKind,
+    this.openNow,
+    this.lateNight,
+    this.minRating,
+    this.sortBy,
+    this.limit = 10,
+    this.cursor,
+  });
+
+  final double lat;
+  final double lng;
+  final int radiusMeters;
+  final String? query;
+  final String? category;
+  final String? vendorKind;
+  final bool? openNow;
+  final bool? lateNight;
+  final double? minRating;
+  final String? sortBy;
+  final int limit;
+  final String? cursor;
+
+  Map<String, dynamic> toQueryParameters() {
+    return {
+      'lat': lat,
+      'lng': lng,
+      'radiusMeters': radiusMeters,
+      if (query != null && query!.isNotEmpty) 'query': query,
+      if (category != null && category!.isNotEmpty) 'category': category,
+      if (vendorKind != null) 'vendorKind': vendorKind,
+      if (openNow == true) 'openNow': true,
+      if (lateNight == true) 'lateNight': true,
+      if (minRating != null) 'minRating': minRating,
+      if (sortBy != null) 'sortBy': sortBy,
+      'limit': limit,
+      if (cursor != null) 'cursor': cursor,
+    };
+  }
+}

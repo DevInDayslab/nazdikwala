@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -14,6 +15,11 @@ import '../../profile/application/profile_provider.dart';
 import '../../profile/data/profile_models.dart';
 import '../../profile/presentation/widgets/wishlist_widgets.dart';
 import '../../shops/presentation/shop_catalogue_navigation.dart';
+import '../../catalog/application/catalog_provider.dart';
+import '../../catalog/data/catalog_ui_mapper.dart';
+import '../../discovery/application/discovery_provider.dart';
+import '../../discovery/data/vendor_ui_mapper.dart';
+import '../../shops/data/shops_models.dart';
 import '../data/product_models.dart';
 import '../data/products_mock_data.dart';
 import 'product_navigation.dart';
@@ -25,42 +31,85 @@ import 'widgets/product_detail_product_rail.dart';
 import 'widgets/product_detail_service_cards.dart';
 import 'widgets/product_detail_widgets.dart';
 
-class ProductDetailScreen extends StatelessWidget {
+class ProductDetailScreen extends ConsumerWidget {
   const ProductDetailScreen({super.key, required this.productId, this.product});
 
   final String productId;
   final ProductDetail? product;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final r = context.r;
     final resolved = product ?? ProductsMockData.tryDetailFor(productId);
 
-    if (resolved == null) {
-      return Scaffold(
+    if (resolved != null) {
+      return _ProductDetailBody(product: resolved);
+    }
+
+    if (!AppConfig.useApi) {
+      return _notFoundScaffold(r);
+    }
+
+    final detailAsync = ref.watch(productDetailProvider(productId));
+    return detailAsync.when(
+      loading: () => const Scaffold(
         backgroundColor: AppColors.homeBg,
-        body: SafeArea(
-          child: Center(
-            child: Text(
-              'Product not found',
-              style: TextStyle(
-                fontSize: r.sp(14),
-                color: AppColors.textSecondary,
-              ),
+        body: Center(child: CircularProgressIndicator()),
+      ),
+      error: (_, __) => _notFoundScaffold(r),
+      data: (response) {
+        final vendorAsync = ref.watch(vendorDetailProvider(response.vendorId));
+        return vendorAsync.when(
+          loading: () => const Scaffold(
+            backgroundColor: AppColors.homeBg,
+            body: Center(child: CircularProgressIndicator()),
+          ),
+          error: (_, __) => _notFoundScaffold(r),
+          data: (vendor) {
+            final shop = VendorUiMapper.toShopItem(vendor);
+            final mapped = CatalogUiMapper.toProductDetail(
+              product: response,
+              shop: shop,
+            );
+            return _ProductDetailBody(
+              product: mapped,
+              vendorId: response.vendorId,
+              shop: shop,
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _notFoundScaffold(AppResponsive r) {
+    return Scaffold(
+      backgroundColor: AppColors.homeBg,
+      body: SafeArea(
+        child: Center(
+          child: Text(
+            'Product not found',
+            style: TextStyle(
+              fontSize: r.sp(14),
+              color: AppColors.textSecondary,
             ),
           ),
         ),
-      );
-    }
-
-    return _ProductDetailBody(product: resolved);
+      ),
+    );
   }
 }
 
 class _ProductDetailBody extends ConsumerStatefulWidget {
-  const _ProductDetailBody({required this.product});
+  const _ProductDetailBody({
+    required this.product,
+    this.vendorId,
+    this.shop,
+  });
 
   final ProductDetail product;
+  final String? vendorId;
+  final ShopItem? shop;
 
   @override
   ConsumerState<_ProductDetailBody> createState() => _ProductDetailBodyState();
@@ -343,8 +392,28 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
         .wishlist
         .map((item) => item.productId)
         .toSet();
-    final similar = ProductsMockData.similarTo(product.id);
-    final alsoLike = ProductsMockData.youMightAlsoLike(product.id);
+    final catalogueAsync = widget.vendorId == null || widget.shop == null
+        ? null
+        : ref.watch(vendorCatalogueProvider(widget.vendorId!));
+    final relatedProducts = catalogueAsync?.maybeWhen(
+          data: (catalogue) => catalogue.allProducts
+              .where((item) => item.id != product.id)
+              .map(
+                (item) => CatalogUiMapper.toProductDetailFromCatalogProduct(
+                  product: item,
+                  shop: widget.shop!,
+                ),
+              )
+              .toList(),
+          orElse: () => <ProductDetail>[],
+        ) ??
+        <ProductDetail>[];
+    final similar = relatedProducts.isNotEmpty
+        ? relatedProducts.take(6).toList()
+        : ProductsMockData.similarTo(product.id);
+    final alsoLike = relatedProducts.length > 1
+        ? relatedProducts.skip(1).take(6).toList()
+        : ProductsMockData.youMightAlsoLike(product.id);
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -9,22 +10,27 @@ import '../../../core/theme/app_responsive.dart';
 import '../../food/data/food_mock_data.dart';
 import '../../food/presentation/widgets/food_widgets.dart';
 import '../../messages/presentation/messages_navigation.dart';
-import '../data/shops_mock_data.dart';
+import '../../catalog/application/catalog_provider.dart';
+import '../../catalog/data/catalog_models.dart';
+import '../../catalog/data/catalog_ui_mapper.dart';
+import '../../discovery/application/discovery_provider.dart';
+import '../../discovery/data/discovery_models.dart';
+import '../../discovery/data/vendor_ui_mapper.dart';
 import '../data/shops_models.dart';
 import 'shop_catalogue_navigation.dart';
 import 'widgets/shop_detail_content.dart';
 import 'widgets/shop_detail_header.dart';
 
-class ShopDetailScreen extends StatefulWidget {
+class ShopDetailScreen extends ConsumerStatefulWidget {
   const ShopDetailScreen({super.key, required this.shopId});
 
   final String shopId;
 
   @override
-  State<ShopDetailScreen> createState() => _ShopDetailScreenState();
+  ConsumerState<ShopDetailScreen> createState() => _ShopDetailScreenState();
 }
 
-class _ShopDetailScreenState extends State<ShopDetailScreen> {
+class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
   final _scrollController = ScrollController();
 
   bool _isFavorite = false;
@@ -257,12 +263,62 @@ class _ShopDetailScreenState extends State<ShopDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final detail = ShopsMockData.detailFor(widget.shopId);
-    final shop = detail.shop;
+    final vendorAsync = ref.watch(vendorDetailProvider(widget.shopId));
+    final isServiceProvider = vendorAsync.maybeWhen(
+      data: (vendor) => vendor.vendorKind == 'SERVICE_PROVIDER',
+      orElse: () => false,
+    );
+    final productsAsync = isServiceProvider
+        ? const AsyncValue<List<DiscoveryProduct>>.data([])
+        : ref.watch(vendorProductsProvider(widget.shopId));
+    final servicesAsync = isServiceProvider
+        ? ref.watch(vendorServicesCatalogueProvider(widget.shopId))
+        : const AsyncValue.data(VendorServiceCatalogue());
     final r = context.r;
-    final similar = ShopsMockData.similarTo(shop.id);
 
-    return Scaffold(
+    return vendorAsync.when(
+      loading: () => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      ),
+      error: (error, _) => Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(error.toString(), textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () {
+                  ref.invalidate(vendorDetailProvider(widget.shopId));
+                  ref.invalidate(vendorProductsProvider(widget.shopId));
+                  ref.invalidate(vendorServicesCatalogueProvider(widget.shopId));
+                },
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      data: (vendor) {
+        final isServiceProvider = vendor.vendorKind == 'SERVICE_PROVIDER';
+        final products = productsAsync.maybeWhen(
+          data: (value) => value,
+          orElse: () => <DiscoveryProduct>[],
+        );
+        final serviceItems = servicesAsync.maybeWhen(
+          data: (catalogue) => catalogue.allServices,
+          orElse: () => const <CatalogServiceItem>[],
+        );
+        final detail = VendorUiMapper.toShopDetail(vendor, products);
+        final shop = detail.shop;
+        final cataloguePreviews = isServiceProvider
+            ? serviceItems
+                .map(CatalogUiMapper.toShopServicePreview)
+                .toList()
+            : detail.products;
+        final similar = <ShopItem>[];
+
+        return Scaffold(
       backgroundColor: AppColors.homeBg,
       body: Stack(
         children: [
@@ -319,16 +375,24 @@ class _ShopDetailScreenState extends State<ShopDetailScreen> {
                   ),
                 ),
                 ShopDetailProductsSection(
-                  products: detail.products,
-                  title: shop.isRestaurant ? 'Menu' : 'Products',
-                  subtitle: shop.isRestaurant
-                      ? 'Popular dishes'
-                      : 'From this shop',
-                  icon: shop.isRestaurant
-                      ? LucideIcons.utensils
-                      : LucideIcons.tag,
-                  carousel: shop.isRestaurant,
-                  onViewAll: detail.products.isNotEmpty
+                  products: cataloguePreviews,
+                  title: isServiceProvider
+                      ? 'Services'
+                      : shop.isRestaurant
+                          ? 'Menu'
+                          : 'Products',
+                  subtitle: isServiceProvider
+                      ? 'Available services'
+                      : shop.isRestaurant
+                          ? 'Popular dishes'
+                          : 'From this shop',
+                  icon: isServiceProvider
+                      ? LucideIcons.sparkles
+                      : shop.isRestaurant
+                          ? LucideIcons.utensils
+                          : LucideIcons.tag,
+                  carousel: shop.isRestaurant && !isServiceProvider,
+                  onViewAll: !isServiceProvider && cataloguePreviews.isNotEmpty
                       ? () => openShopCatalogue(context, shop.id)
                       : null,
                 ),
@@ -386,6 +450,8 @@ class _ShopDetailScreenState extends State<ShopDetailScreen> {
           ),
         ],
       ),
+    );
+      },
     );
   }
 }

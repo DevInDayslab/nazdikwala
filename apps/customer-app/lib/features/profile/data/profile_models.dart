@@ -49,6 +49,41 @@ class SavedAddress {
       isDefault: isDefault ?? this.isDefault,
     );
   }
+
+  factory SavedAddress.fromJson(Map<String, dynamic> json) {
+    final addressLine = json['addressLine'] as String? ?? '';
+    var houseNumber = '';
+    var street = addressLine;
+    if (addressLine.contains(',')) {
+      final separatorIndex = addressLine.indexOf(',');
+      houseNumber = addressLine.substring(0, separatorIndex).trim();
+      street = addressLine.substring(separatorIndex + 1).trim();
+    }
+
+    return SavedAddress(
+      id: json['id'] as String? ?? '',
+      label: json['label'] as String? ?? 'Home',
+      houseNumber: houseNumber,
+      street: street,
+      city: json['city'] as String? ?? '',
+      pincode: json['postalCode'] as String? ?? '',
+      isDefault: json['isDefault'] as bool? ?? false,
+    );
+  }
+
+  Map<String, dynamic> toApiBody() {
+    final parts = [
+      if (houseNumber.isNotEmpty) houseNumber,
+      if (street.isNotEmpty) street,
+    ];
+    return {
+      'label': label,
+      'addressLine': parts.join(', '),
+      'city': city,
+      'postalCode': pincode,
+      'isDefault': isDefault,
+    };
+  }
 }
 
 class WishlistItem {
@@ -210,7 +245,11 @@ abstract final class ProfileGenders {
 
 class ProfileState {
   const ProfileState({
-    this.email = 'rahul.sharma@email.com',
+    this.userId = '',
+    this.name = '',
+    this.phone = '',
+    this.email = '',
+    this.profileImageUrl,
     this.gender = '',
     this.dateOfBirth,
     this.isPremium = false,
@@ -219,9 +258,16 @@ class ProfileState {
     this.wishlist = const [],
     this.walletBalance = 0,
     this.transactions = const [],
+    this.isLoading = false,
+    this.isLoaded = false,
+    this.errorMessage,
   });
 
+  final String userId;
+  final String name;
+  final String phone;
   final String email;
+  final String? profileImageUrl;
   final String gender;
   final DateTime? dateOfBirth;
   final bool isPremium;
@@ -230,9 +276,16 @@ class ProfileState {
   final List<WishlistItem> wishlist;
   final int walletBalance;
   final List<WalletTransaction> transactions;
+  final bool isLoading;
+  final bool isLoaded;
+  final String? errorMessage;
 
   ProfileState copyWith({
+    String? userId,
+    String? name,
+    String? phone,
     String? email,
+    String? profileImageUrl,
     String? gender,
     DateTime? dateOfBirth,
     bool? isPremium,
@@ -241,9 +294,16 @@ class ProfileState {
     List<WishlistItem>? wishlist,
     int? walletBalance,
     List<WalletTransaction>? transactions,
+    bool? isLoading,
+    bool? isLoaded,
+    String? errorMessage,
   }) {
     return ProfileState(
+      userId: userId ?? this.userId,
+      name: name ?? this.name,
+      phone: phone ?? this.phone,
       email: email ?? this.email,
+      profileImageUrl: profileImageUrl ?? this.profileImageUrl,
       gender: gender ?? this.gender,
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
       isPremium: isPremium ?? this.isPremium,
@@ -252,6 +312,9 @@ class ProfileState {
       wishlist: wishlist ?? this.wishlist,
       walletBalance: walletBalance ?? this.walletBalance,
       transactions: transactions ?? this.transactions,
+      isLoading: isLoading ?? this.isLoading,
+      isLoaded: isLoaded ?? this.isLoaded,
+      errorMessage: errorMessage,
     );
   }
 }

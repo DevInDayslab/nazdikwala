@@ -2,12 +2,9 @@ import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
 import type { AuthUser } from "../types/auth.js";
 import { badRequest, unauthorized } from "../utils/errors.js";
-import {
-  generateOtp,
-  generateRefreshToken,
-  hashValue,
-} from "../utils/crypto.js";
+import { generateRefreshToken, hashValue } from "../utils/crypto.js";
 import { signAccessToken } from "../utils/jwt.js";
+import { verifyMsg91AccessToken } from "../utils/msg91.js";
 import { serializeUser } from "../utils/serializers.js";
 
 export class AuthService {
@@ -16,62 +13,40 @@ export class AuthService {
     private readonly config: Env,
   ) {}
 
-  async requestOtp(phone: string) {
-    const otp =
-      this.config.nodeEnv !== "production"
-        ? this.config.otpDevBypassCode
-        : generateOtp(4);
-
-    const expiresAt = new Date(
-      Date.now() + this.config.otpTtlSeconds * 1000,
+  async requestOtp(_phone: string) {
+    throw badRequest(
+      "Phone OTP is handled by the MSG91 widget on the client.",
     );
-
-    await this.repos.auth.createOtpChallenge(
-      phone,
-      hashValue(otp),
-      expiresAt,
-    );
-
-    if (this.config.nodeEnv !== "production") {
-      console.info(`[auth] OTP for ${phone}: ${otp}`);
-    }
-
-    return {
-      phone,
-      expiresInSeconds: this.config.otpTtlSeconds,
-      ...(this.config.nodeEnv !== "production" ? { devOtp: otp } : {}),
-    };
   }
 
-  async verifyOtp(phone: string, otp: string, name?: string) {
-    const challenge = await this.repos.auth.findValidOtpChallenge(phone);
-    const bypass =
-      this.config.nodeEnv !== "production" &&
-      otp === this.config.otpDevBypassCode;
+  async verifyOtp(_phone: string, _otp: string, _name?: string) {
+    throw badRequest(
+      "Phone OTP is handled by the MSG91 widget on the client.",
+    );
+  }
 
-    if (!challenge && !bypass) {
-      throw badRequest("OTP expired or not found");
+  async loginWithMsg91(accessToken: string, phoneHint: string) {
+    if (!this.config.msg91AuthKey) {
+      throw unauthorized("MSG91 auth key is not configured");
     }
 
-    if (challenge && hashValue(otp) !== challenge.codeHash && !bypass) {
-      throw badRequest("Invalid OTP");
-    }
-
-    if (challenge) {
-      await this.repos.auth.consumeOtpChallenge(challenge.id);
-    }
+    const phone = await verifyMsg91AccessToken({
+      accessToken,
+      authKey: this.config.msg91AuthKey,
+      phoneHint,
+    });
 
     let user = await this.repos.auth.findUserByPhone(phone);
     if (!user) {
-      user = await this.repos.auth.createUser({ phone, name });
-    } else if (name && !user.name) {
-      user = await this.repos.auth.updateUserName(user.id, name);
+      user = await this.repos.auth.createUser({ phone, role: "CUSTOMER" });
+    } else if (user.role !== "CUSTOMER") {
+      throw unauthorized("Phone number is not registered as a customer account");
     }
 
     const tokens = await this.issueTokens({
       id: user.id,
       phone: user.phone,
-      role: user.role,
+      role: "CUSTOMER",
     });
 
     return {

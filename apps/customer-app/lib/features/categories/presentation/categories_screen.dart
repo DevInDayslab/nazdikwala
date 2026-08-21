@@ -1,23 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../discovery/application/discovery_provider.dart';
+import '../../discovery/data/vendor_ui_mapper.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../../visual_search/presentation/visual_search_camera_modal.dart';
 import '../data/categories_mock_data.dart';
 import '../data/categories_models.dart';
 import 'widgets/categories_widgets.dart';
 
-class CategoriesScreen extends StatefulWidget {
+class CategoriesScreen extends ConsumerStatefulWidget {
   const CategoriesScreen({super.key});
 
   @override
-  State<CategoriesScreen> createState() => _CategoriesScreenState();
+  ConsumerState<CategoriesScreen> createState() => _CategoriesScreenState();
 }
 
-class _CategoriesScreenState extends State<CategoriesScreen> {
+class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   final _sectionKeys = <String, GlobalKey>{
     for (final chip in CategoriesMockData.chips) chip.sectionId: GlobalKey(),
   };
@@ -50,6 +53,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   }
 
   void _openTile(CategoryTileData item) {
+    final slug = item.categorySlug;
+    if (slug != null && slug.isNotEmpty) {
+      context.push('${AppRoutes.shopsNearYou}?category=$slug');
+      return;
+    }
     _openDestination(
       shopId: item.shopId,
       route: item.route,
@@ -80,8 +88,52 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     );
   }
 
+  List<CategorySectionData> _sections(
+    List<CategoryTileData> shopTiles,
+    List<CategoryTileData> serviceTiles,
+  ) {
+    return CategoriesMockData.sections.map((section) {
+      if (section.id == 'shop' && shopTiles.isNotEmpty) {
+        return CategorySectionData(
+          id: section.id,
+          title: section.title,
+          items: shopTiles,
+        );
+      }
+      if (section.id == 'services' && serviceTiles.isNotEmpty) {
+        return CategorySectionData(
+          id: section.id,
+          title: section.title,
+          items: serviceTiles,
+        );
+      }
+      return section;
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final shopCategories = ref.watch(discoveryCategoriesProvider('SHOP'));
+    final serviceCategories = ref.watch(
+      discoveryCategoriesProvider('SERVICE_PROVIDER'),
+    );
+
+    final shopTiles = shopCategories.maybeWhen(
+      data: (categories) =>
+          categories.map(VendorUiMapper.toCategoryTile).toList(),
+      orElse: () => CategoriesMockData.sections
+          .firstWhere((section) => section.id == 'shop')
+          .items,
+    );
+    final serviceTiles = serviceCategories.maybeWhen(
+      data: (categories) =>
+          categories.map(VendorUiMapper.toCategoryTile).toList(),
+      orElse: () => CategoriesMockData.sections
+          .firstWhere((section) => section.id == 'services')
+          .items,
+    );
+    final sections = _sections(shopTiles, serviceTiles);
+
     return Scaffold(
       backgroundColor: AppColors.homeBg,
       body: SafeArea(
@@ -104,7 +156,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 key: const Key('categories-scroll'),
                 physics: const BouncingScrollPhysics(),
                 slivers: [
-                  for (final section in CategoriesMockData.sections) ...[
+                  for (final section in sections) ...[
                     SliverToBoxAdapter(
                       key: _sectionKeys[section.id],
                       child: CategoriesSectionTitle(title: section.title),

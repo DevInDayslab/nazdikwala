@@ -63,4 +63,17 @@ void main() {
     expect(restored.houseNumber, '24B');
     expect(restored.city, 'Bhopal');
   });
+
+  test('clearStaleSessionFlags resets auth completion markers', () async {
+    final prefs = await prefsWith();
+    final container = containerWith(prefs);
+
+    container.read(onboardingProvider.notifier).markAuthenticated();
+    await container.read(onboardingProvider.notifier).completeOnboarding();
+    await container.read(onboardingProvider.notifier).clearStaleSessionFlags();
+
+    final cleared = container.read(onboardingProvider);
+    expect(cleared.isAuthenticated, isFalse);
+    expect(cleared.isOnboardingComplete, isFalse);
+  });
 }

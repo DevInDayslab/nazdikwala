@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
-import { authenticate } from "../middleware/authenticate.js";
+import { authenticate, optionalAuthenticate } from "../middleware/authenticate.js";
 import { validateBody, validateParams, validateQuery } from "../middleware/validate.js";
 import type { AuthenticatedRequest } from "../types/auth.js";
 import { notFound } from "../utils/errors.js";
@@ -9,6 +9,7 @@ import {
   addressBodySchema,
   addressIdParamsSchema,
   cartPutBodySchema,
+  categoriesQuerySchema,
   couponValidateBodySchema,
   createOrderBodySchema,
   discoveryQuerySchema,
@@ -17,13 +18,16 @@ import {
   ordersListQuerySchema,
   otpRequestBodySchema,
   otpVerifyBodySchema,
+  authLoginBodySchema,
   paginationQuerySchema,
   productIdParamsSchema,
   profileUpdateBodySchema,
   refreshBodySchema,
   reviewBodySchema,
   searchQuerySchema,
+  vendorCatalogueQuerySchema,
   vendorIdParamsSchema,
+  vendorServicesQuerySchema,
 } from "../validators/index.js";
 
 const paymentOrderBodySchema = z.object({ orderId: z.string().uuid() });
@@ -34,6 +38,15 @@ const notificationIdParamsSchema = z.object({
 export async function registerV1Routes(app: FastifyInstance) {
   const services = app.services!;
   const repos = app.repos!;
+
+  app.post(
+    "/auth/login",
+    { preHandler: validateBody(authLoginBodySchema) },
+    async (request) => {
+      const body = request.body as { access_token: string; phone: string };
+      return services.auth.loginWithMsg91(body.access_token, body.phone);
+    },
+  );
 
   app.post(
     "/auth/otp/request",
@@ -167,18 +180,29 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   app.get(
     "/discovery",
-    { preHandler: validateQuery(discoveryQuerySchema) },
+    {
+      preHandler: [optionalAuthenticate, validateQuery(discoveryQuerySchema)],
+    },
     async (request) => {
       const query = request.query as Parameters<
         typeof services.discovery.discover
       >[0];
-      return services.discovery.discover(query);
+      const user = (request as AuthenticatedRequest).user;
+      return services.discovery.discover({
+        ...query,
+        userId: user?.id,
+      });
     },
   );
 
-  app.get("/categories", async () => {
-    return { data: await services.discovery.listCategories() };
-  });
+  app.get(
+    "/categories",
+    { preHandler: validateQuery(categoriesQuerySchema) },
+    async (request) => {
+      const query = request.query as { vendorKind?: "SHOP" | "SERVICE_PROVIDER" };
+      return { data: await services.discovery.listCategories(query.vendorKind) };
+    },
+  );
 
   app.get(
     "/vendors/:vendorId",
@@ -205,6 +229,50 @@ export async function registerV1Routes(app: FastifyInstance) {
         query.lat ? Number(query.lat) : undefined,
         query.lng ? Number(query.lng) : undefined,
       );
+    },
+  );
+
+  app.get(
+    "/vendors/:vendorId/storefront",
+    { preHandler: validateParams(vendorIdParamsSchema) },
+    async (request) => {
+      const { vendorId } = request.params as { vendorId: string };
+      const query = request.query as { lat?: string; lng?: string };
+      return services.catalog.getStorefront(
+        vendorId,
+        query.lat ? Number(query.lat) : undefined,
+        query.lng ? Number(query.lng) : undefined,
+      );
+    },
+  );
+
+  app.get(
+    "/vendors/:vendorId/catalogue",
+    {
+      preHandler: [
+        validateParams(vendorIdParamsSchema),
+        validateQuery(vendorCatalogueQuerySchema),
+      ],
+    },
+    async (request) => {
+      const { vendorId } = request.params as { vendorId: string };
+      const query = request.query as { limit: number; cursor?: string };
+      return services.catalog.getCatalogue(vendorId, query);
+    },
+  );
+
+  app.get(
+    "/vendors/:vendorId/services",
+    {
+      preHandler: [
+        validateParams(vendorIdParamsSchema),
+        validateQuery(vendorServicesQuerySchema),
+      ],
+    },
+    async (request) => {
+      const { vendorId } = request.params as { vendorId: string };
+      const query = request.query as { limit: number; cursor?: string };
+      return services.catalog.getVendorServices(vendorId, query);
     },
   );
 
@@ -251,8 +319,20 @@ export async function registerV1Routes(app: FastifyInstance) {
     "/search",
     { preHandler: validateQuery(searchQuerySchema) },
     async (request) => {
-      const query = request.query as { q: string; limit: number };
-      return { data: await services.discovery.search(query.q, query.limit) };
+      const query = request.query as {
+        q: string;
+        limit: number;
+        lat?: number;
+        lng?: number;
+      };
+      return {
+        data: await services.discovery.search(
+          query.q,
+          query.limit,
+          query.lat,
+          query.lng,
+        ),
+      };
     },
   );
 

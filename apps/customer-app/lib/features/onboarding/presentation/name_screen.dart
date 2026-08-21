@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/onboarding_widgets.dart';
 import '../../../core/widgets/primary_button.dart';
+import '../../profile/application/profile_provider.dart';
 import '../application/onboarding_provider.dart';
 
 class NameScreen extends ConsumerStatefulWidget {
@@ -17,7 +19,15 @@ class NameScreen extends ConsumerStatefulWidget {
 }
 
 class _NameScreenState extends ConsumerState<NameScreen> {
-  final _nameController = TextEditingController(text: 'Rahul Sharma');
+  late final TextEditingController _nameController;
+  var _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final existingName = ref.read(onboardingProvider).fullName;
+    _nameController = TextEditingController(text: existingName);
+  }
 
   @override
   void dispose() {
@@ -25,7 +35,7 @@ class _NameScreenState extends ConsumerState<NameScreen> {
     super.dispose();
   }
 
-  void _continue() {
+  Future<void> _continue() async {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -34,8 +44,28 @@ class _NameScreenState extends ConsumerState<NameScreen> {
       return;
     }
 
-    ref.read(onboardingProvider.notifier).setFullName(name);
-    context.push(AppRoutes.location);
+    setState(() => _isSaving = true);
+    try {
+      ref.read(onboardingProvider.notifier).setFullName(name);
+      if (AppConfig.useApi) {
+        await ref.read(profileProvider.notifier).updateName(name);
+      }
+      if (!mounted) return;
+      context.push(AppRoutes.location);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.toString().replaceFirst('Exception: ', ''),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
   }
 
   @override
@@ -83,7 +113,11 @@ class _NameScreenState extends ConsumerState<NameScreen> {
             ),
             Padding(
               padding: r.screenPadding.copyWith(bottom: r.rh(24)),
-              child: PrimaryButton(label: 'Continue', onPressed: _continue),
+              child: PrimaryButton(
+                label: 'Continue',
+                onPressed: _isSaving ? null : _continue,
+                isLoading: _isSaving,
+              ),
             ),
           ],
         ),

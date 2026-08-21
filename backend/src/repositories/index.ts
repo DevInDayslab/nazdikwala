@@ -9,6 +9,7 @@ import { OrderRepository } from "../repositories/order.repository.js";
 import { ProductRepository } from "../repositories/product.repository.js";
 import { UserRepository } from "../repositories/user.repository.js";
 import { VendorRepository } from "../repositories/vendor.repository.js";
+import { CatalogRepository } from "../repositories/catalog.repository.js";
 import {
   JobsRepository,
   ServicesRepository,
@@ -24,6 +25,7 @@ export function createRepositories(db: PostgresJsDatabase<typeof schema>) {
     order: new OrderRepository(db),
     coupon: new CouponRepository(db),
     notification: new NotificationRepository(db),
+    catalog: new CatalogRepository(db),
     jobs: new JobsRepository(db),
     services: new ServicesRepository(db),
   };

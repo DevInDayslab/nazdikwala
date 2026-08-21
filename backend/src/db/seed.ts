@@ -1,16 +1,22 @@
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
 import {
+  catalogSections,
   categories,
   coupons,
+  inventory,
   jobs,
   productHighlights,
+  productPriceHistory,
   products,
   services,
+  vendorOperatingHours,
   vendorPaymentProfiles,
   vendors,
 } from "./schema/index.js";
+import { PLATFORM_CATEGORIES } from "./seed/platform-categories.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -24,69 +30,54 @@ const db = drizzle(client);
 const BHOPAL_LAT = 23.2599;
 const BHOPAL_LNG = 77.4126;
 
+function defaultWeekHours(opensAt: string, closesAt: string) {
+  return Array.from({ length: 7 }, (_, dayOfWeek) => ({
+    dayOfWeek,
+    opensAt,
+    closesAt,
+    isClosed: false,
+  }));
+}
+
+async function seedOperatingHours(
+  vendorId: string,
+  hours: ReturnType<typeof defaultWeekHours>,
+) {
+  for (const hour of hours) {
+    await db
+      .insert(vendorOperatingHours)
+      .values({ vendorId, ...hour })
+      .onConflictDoNothing();
+  }
+}
+
 async function seed() {
   console.info("Seeding development data...");
 
-  const categoryRows = await db
+  await db
     .insert(categories)
-    .values([
-      {
-        name: "Grocery",
-        slug: "grocery",
-        icon: "shopping-basket",
-        imageUrl:
-          "https://images.unsplash.com/photo-1542838132-92c53300491e?w=400&q=80",
-      },
-      {
-        name: "Restaurant",
-        slug: "restaurant",
-        icon: "utensils",
-        imageUrl:
-          "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=400&q=80",
-      },
-      {
-        name: "Electronics",
-        slug: "electronics",
-        icon: "tv",
-      },
-      {
-        name: "Pharmacy",
-        slug: "pharmacy",
-        icon: "pill",
-      },
-      {
-        name: "Salon",
-        slug: "salon",
-        icon: "scissors",
-      },
-      {
-        name: "Services",
-        slug: "services",
-        icon: "wrench",
-      },
-      {
-        name: "Jobs",
-        slug: "jobs",
-        icon: "briefcase",
-      },
-    ])
-    .onConflictDoNothing()
-    .returning();
-
-  const categoryBySlug = Object.fromEntries(
-    categoryRows.map((c) => [c.slug, c.id]),
-  );
+    .values(
+      PLATFORM_CATEGORIES.map((category) => ({
+        name: category.name,
+        slug: category.slug,
+        vendorKind: category.vendorKind,
+        icon: category.icon,
+        imageUrl: category.imageUrl,
+      })),
+    )
+    .onConflictDoNothing();
 
   const allCategories = await db.select().from(categories);
-  for (const c of allCategories) {
-    categoryBySlug[c.slug] = c.id;
-  }
+  const categoryBySlug = Object.fromEntries(
+    allCategories.map((category) => [category.slug, category.id]),
+  );
 
   const vendorSeed = [
     {
       name: "Smart Bazaar",
       uniqueNazdikwalaId: "NW-SB-1042",
-      categorySlug: "grocery",
+      categorySlug: "grocery-kirana",
+      vendorKind: "SHOP" as const,
       locality: "MP Nagar",
       ratingAverage: "4.50",
       ratingCount: 320,
@@ -100,6 +91,7 @@ async function seed() {
       offerLabel: "10% OFF · Free Delivery",
       openTime: "9:00 AM",
       closeTime: "10:00 PM",
+      hours24: { opensAt: "09:00", closesAt: "22:00" },
       isSponsored: true,
       verificationStatus: "VERIFIED" as const,
       deliveryFee: "0.00",
@@ -107,7 +99,8 @@ async function seed() {
     {
       name: "Fresh Mart",
       uniqueNazdikwalaId: "NW-FM-2108",
-      categorySlug: "grocery",
+      categorySlug: "grocery-kirana",
+      vendorKind: "SHOP" as const,
       locality: "New Market",
       ratingAverage: "4.40",
       ratingCount: 210,
@@ -121,6 +114,7 @@ async function seed() {
       offerLabel: "15% OFF · Same Day",
       openTime: "8:00 AM",
       closeTime: "9:30 PM",
+      hours24: { opensAt: "08:00", closesAt: "21:30" },
       isSponsored: true,
       verificationStatus: "VERIFIED" as const,
       deliveryFee: "29.00",
@@ -128,7 +122,8 @@ async function seed() {
     {
       name: "Shiv Electronics",
       uniqueNazdikwalaId: "NW-SE-3310",
-      categorySlug: "electronics",
+      categorySlug: "electronics-mobiles",
+      vendorKind: "SHOP" as const,
       locality: "MP Nagar",
       ratingAverage: "4.60",
       ratingCount: 512,
@@ -139,11 +134,13 @@ async function seed() {
         "https://images.unsplash.com/photo-1601529350150-fdfaa3d46974?w=400&q=80",
       verificationStatus: "VERIFIED" as const,
       deliveryFee: "49.00",
+      hours24: { opensAt: "10:00", closesAt: "22:30" },
     },
     {
       name: "City Pharmacy",
       uniqueNazdikwalaId: "NW-CP-0901",
-      categorySlug: "pharmacy",
+      categorySlug: "pharmacy-chemist",
+      vendorKind: "SHOP" as const,
       locality: "TT Nagar",
       ratingAverage: "4.50",
       ratingCount: 340,
@@ -154,11 +151,13 @@ async function seed() {
         "https://images.unsplash.com/photo-1587854692152-cf660aba24e3?w=400&q=80",
       verificationStatus: "VERIFIED" as const,
       deliveryFee: "19.00",
+      hours24: { opensAt: "08:00", closesAt: "22:00" },
     },
     {
       name: "Punjabi Dhaba",
       uniqueNazdikwalaId: "NW-PD-4412",
-      categorySlug: "restaurant",
+      categorySlug: "restaurant-food",
+      vendorKind: "SHOP" as const,
       locality: "New Market",
       ratingAverage: "4.50",
       ratingCount: 1200,
@@ -173,11 +172,13 @@ async function seed() {
       deliveryFee: "39.00",
       paymentFlow: "DIRECT_UPI" as const,
       upiId: "punjabidhaba@upi",
+      hours24: { opensAt: "11:00", closesAt: "23:00" },
     },
     {
       name: "Style Studio",
       uniqueNazdikwalaId: "NW-SS-7721",
-      categorySlug: "salon",
+      categorySlug: "salons-grooming",
+      vendorKind: "SERVICE_PROVIDER" as const,
       locality: "Arera Colony",
       ratingAverage: "4.60",
       ratingCount: 860,
@@ -187,6 +188,43 @@ async function seed() {
       verificationStatus: "VERIFIED" as const,
       supportsDelivery: false,
       deliveryFee: "0.00",
+      hours24: { opensAt: "10:00", closesAt: "20:00" },
+    },
+    {
+      name: "Midnight Kitchen",
+      uniqueNazdikwalaId: "NW-MK-9901",
+      categorySlug: "restaurant-food",
+      vendorKind: "SHOP" as const,
+      locality: "MP Nagar",
+      ratingAverage: "4.30",
+      ratingCount: 180,
+      completedOrdersCount: 640,
+      latitude: String(BHOPAL_LAT + 0.0015),
+      longitude: String(BHOPAL_LNG - 0.001),
+      imageUrl:
+        "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=400&q=80",
+      offerLabel: "Late night bites",
+      isLateNight: true,
+      verificationStatus: "VERIFIED" as const,
+      deliveryFee: "49.00",
+      openTime: "6:00 PM",
+      closeTime: "2:00 AM",
+      hours24: { opensAt: "18:00", closesAt: "02:00" },
+    },
+    {
+      name: "Pending Grocery",
+      uniqueNazdikwalaId: "NW-PG-0001",
+      categorySlug: "grocery-kirana",
+      vendorKind: "SHOP" as const,
+      locality: "Hidden",
+      ratingAverage: "0.00",
+      ratingCount: 0,
+      completedOrdersCount: 0,
+      latitude: String(BHOPAL_LAT),
+      longitude: String(BHOPAL_LNG),
+      verificationStatus: "PENDING" as const,
+      deliveryFee: "0.00",
+      hours24: { opensAt: "09:00", closesAt: "21:00" },
     },
   ];
 
@@ -199,6 +237,7 @@ async function seed() {
         name: v.name,
         uniqueNazdikwalaId: v.uniqueNazdikwalaId,
         categoryId: categoryBySlug[v.categorySlug],
+        vendorKind: v.vendorKind,
         locality: v.locality,
         city: "Bhopal",
         state: "Madhya Pradesh",
@@ -212,6 +251,7 @@ async function seed() {
         offerLabel: v.offerLabel,
         openTime: v.openTime ?? "10:00 AM",
         closeTime: v.closeTime ?? "10:00 PM",
+        isLateNight: v.isLateNight ?? false,
         isSponsored: v.isSponsored ?? false,
         supportsBooking: v.supportsBooking ?? false,
         supportsDelivery: v.supportsDelivery ?? true,
@@ -228,6 +268,10 @@ async function seed() {
     const vendor = rows[0];
     if (vendor) {
       vendorIds[v.uniqueNazdikwalaId] = vendor.id;
+      await seedOperatingHours(
+        vendor.id,
+        defaultWeekHours(v.hours24.opensAt, v.hours24.closesAt),
+      );
       await db
         .insert(vendorPaymentProfiles)
         .values({
@@ -256,7 +300,7 @@ async function seed() {
       .values([
         {
           vendorId: smartBazaarId,
-          categoryId: categoryBySlug.grocery,
+          categoryId: categoryBySlug["grocery-kirana"],
           name: "Amul Taaza Milk",
           subtitle: "500 ml",
           quantityLabel: "500 ml",
@@ -272,7 +316,7 @@ async function seed() {
         },
         {
           vendorId: smartBazaarId,
-          categoryId: categoryBySlug.grocery,
+          categoryId: categoryBySlug["grocery-kirana"],
           name: "Maggi 2-Minute Noodles",
           subtitle: "70 g",
           quantityLabel: "70 g",
@@ -288,7 +332,7 @@ async function seed() {
         },
         {
           vendorId: smartBazaarId,
-          categoryId: categoryBySlug.grocery,
+          categoryId: categoryBySlug["grocery-kirana"],
           name: "Britannia Good Day Cookies",
           subtitle: "200 g",
           quantityLabel: "200 g",
@@ -302,6 +346,7 @@ async function seed() {
           reviewCount: 56,
         },
       ])
+      .onConflictDoNothing()
       .returning();
 
     for (const product of productRows) {
@@ -324,7 +369,7 @@ async function seed() {
     await db.insert(products).values([
       {
         vendorId: shivElectronicsId,
-        categoryId: categoryBySlug.electronics,
+        categoryId: categoryBySlug["electronics-mobiles"],
         name: "boAt Rockerz 450",
         subtitle: "Wireless Headphones",
         price: "1499.00",
@@ -344,7 +389,7 @@ async function seed() {
     await db.insert(products).values([
       {
         vendorId: punjabiDhabaId,
-        categoryId: categoryBySlug.restaurant,
+        categoryId: categoryBySlug["restaurant-food"],
         name: "Butter Chicken",
         subtitle: "Full portion",
         price: "220.00",
@@ -360,7 +405,7 @@ async function seed() {
       },
       {
         vendorId: punjabiDhabaId,
-        categoryId: categoryBySlug.restaurant,
+        categoryId: categoryBySlug["restaurant-food"],
         name: "Paneer Tikka",
         subtitle: "Half portion",
         price: "180.00",
@@ -405,7 +450,7 @@ async function seed() {
   if (freshMartId) {
     await db.insert(jobs).values({
       vendorId: freshMartId,
-      categoryId: categoryBySlug.jobs,
+      categoryId: categoryBySlug["grocery-kirana"],
       title: "Store Helper",
       description: "Assist with stocking and customer service.",
       employmentType: "Full-time",
@@ -422,7 +467,7 @@ async function seed() {
   if (styleStudioId) {
     await db.insert(services).values({
       vendorId: styleStudioId,
-      categoryId: categoryBySlug.salon,
+      categoryId: categoryBySlug["salons-grooming"],
       name: "Haircut & Styling",
       description: "Professional haircut with wash and styling.",
       price: "299.00",
@@ -432,8 +477,139 @@ async function seed() {
     });
   }
 
+  await seedCatalogSectionsAndInventory({
+    smartBazaarId,
+    punjabiDhabaId,
+    styleStudioId,
+  });
+
   console.info("Seed complete");
   await client.end();
+}
+
+async function seedCatalogSectionsAndInventory(input: {
+  smartBazaarId?: string;
+  punjabiDhabaId?: string;
+  styleStudioId?: string;
+}) {
+  if (input.smartBazaarId) {
+    const dairySectionId = await getOrCreateSection(
+      input.smartBazaarId,
+      "Dairy",
+      "dairy",
+      1,
+    );
+    const snacksSectionId = await getOrCreateSection(
+      input.smartBazaarId,
+      "Snacks",
+      "snacks",
+      2,
+    );
+
+    const smartProducts = await db
+      .select()
+      .from(products)
+      .where(eq(products.vendorId, input.smartBazaarId));
+
+    for (const product of smartProducts) {
+      const sectionId = product.name.toLowerCase().includes("milk")
+        ? dairySectionId
+        : snacksSectionId;
+      await db
+        .update(products)
+        .set({ catalogSectionId: sectionId })
+        .where(eq(products.id, product.id));
+
+      await db
+        .insert(inventory)
+        .values({
+          productId: product.id,
+          quantity: product.name.toLowerCase().includes("milk") ? 42 : 120,
+          isAvailable: true,
+        })
+        .onConflictDoNothing();
+
+      if (product.name.toLowerCase().includes("milk")) {
+        await db.insert(productPriceHistory).values({
+          productId: product.id,
+          price: "25.00",
+          mrp: "28.00",
+          effectiveFrom: new Date("2025-01-01T00:00:00.000Z"),
+          effectiveTo: new Date("2025-06-01T00:00:00.000Z"),
+        });
+        await db.insert(productPriceHistory).values({
+          productId: product.id,
+          price: product.price,
+          mrp: product.mrp,
+          effectiveFrom: new Date("2025-06-01T00:00:00.000Z"),
+        });
+      }
+    }
+  }
+
+  if (input.punjabiDhabaId) {
+    const mainsSectionId = await getOrCreateSection(
+      input.punjabiDhabaId,
+      "Main Course",
+      "main-course",
+      1,
+    );
+    const dhabaProducts = await db
+      .select()
+      .from(products)
+      .where(eq(products.vendorId, input.punjabiDhabaId));
+    for (const product of dhabaProducts) {
+      await db
+        .update(products)
+        .set({ catalogSectionId: mainsSectionId })
+        .where(eq(products.id, product.id));
+      await db
+        .insert(inventory)
+        .values({ productId: product.id, quantity: null, isAvailable: true })
+        .onConflictDoNothing();
+    }
+  }
+
+  if (input.styleStudioId) {
+    const groomingSectionId = await getOrCreateSection(
+      input.styleStudioId,
+      "Grooming",
+      "grooming",
+      1,
+    );
+    const studioServices = await db
+      .select()
+      .from(services)
+      .where(eq(services.vendorId, input.styleStudioId));
+    for (const service of studioServices) {
+      await db
+        .update(services)
+        .set({ catalogSectionId: groomingSectionId })
+        .where(eq(services.id, service.id));
+    }
+  }
+}
+
+async function getOrCreateSection(
+  vendorId: string,
+  name: string,
+  slug: string,
+  sortOrder: number,
+) {
+  const existing = await db
+    .select()
+    .from(catalogSections)
+    .where(eq(catalogSections.vendorId, vendorId));
+  const match = existing.find((section) => section.slug === slug);
+  if (match) {
+    return match.id;
+  }
+
+  const rows = await db
+    .insert(catalogSections)
+    .values({ vendorId, name, slug, sortOrder })
+    .returning();
+  return rows[0]!.id;
 }
 
 seed().catch(async (error) => {

@@ -7,6 +7,9 @@ class OnboardingState {
     this.city = 'Bhopal',
     this.pincode = '462011',
     this.addressLabel = 'Home',
+    this.latitude,
+    this.longitude,
+    this.otpRequestId = '',
     this.isAuthenticated = false,
     this.isOnboardingComplete = false,
   });
@@ -18,6 +21,9 @@ class OnboardingState {
   final String city;
   final String pincode;
   final String addressLabel;
+  final double? latitude;
+  final double? longitude;
+  final String otpRequestId;
   final bool isAuthenticated;
   final bool isOnboardingComplete;
 
@@ -29,6 +35,9 @@ class OnboardingState {
     String? city,
     String? pincode,
     String? addressLabel,
+    double? latitude,
+    double? longitude,
+    String? otpRequestId,
     bool? isAuthenticated,
     bool? isOnboardingComplete,
   }) {
@@ -40,6 +49,9 @@ class OnboardingState {
       city: city ?? this.city,
       pincode: pincode ?? this.pincode,
       addressLabel: addressLabel ?? this.addressLabel,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      otpRequestId: otpRequestId ?? this.otpRequestId,
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
       isOnboardingComplete: isOnboardingComplete ?? this.isOnboardingComplete,
     );
@@ -54,6 +66,9 @@ class OnboardingState {
       'city': city,
       'pincode': pincode,
       'addressLabel': addressLabel,
+      'latitude': latitude,
+      'longitude': longitude,
+      'otpRequestId': otpRequestId,
       'isAuthenticated': isAuthenticated,
       'isOnboardingComplete': isOnboardingComplete,
     };
@@ -68,6 +83,9 @@ class OnboardingState {
       city: json['city'] as String? ?? 'Bhopal',
       pincode: json['pincode'] as String? ?? '462011',
       addressLabel: json['addressLabel'] as String? ?? 'Home',
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      otpRequestId: json['otpRequestId'] as String? ?? '',
       isAuthenticated: json['isAuthenticated'] as bool? ?? false,
       isOnboardingComplete: json['isOnboardingComplete'] as bool? ?? false,
     );

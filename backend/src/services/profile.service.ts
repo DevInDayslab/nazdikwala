@@ -1,10 +1,10 @@
 import type { Repositories } from "../repositories/index.js";
-import { badRequest, notFound } from "../utils/errors.js";
+import { badRequest, forbidden, notFound } from "../utils/errors.js";
 import { fromMinorUnits, parseNumeric, toMinorUnits } from "../utils/money.js";
 import {
   serializeAddress,
   serializeCart,
-  serializeProductSummary,
+  serializeProductDetail,
   serializeUser,
 } from "../utils/serializers.js";
 
@@ -17,7 +17,7 @@ export class ProfileService {
       name?: string;
       email?: string;
       gender?: string;
-      dateOfBirth?: string;
+      dateOfBirth?: string | Date;
       orderUpdatesEnabled?: boolean;
       offersEnabled?: boolean;
       smsAlertsEnabled?: boolean;
@@ -28,7 +28,9 @@ export class ProfileService {
       email: input.email,
       gender: input.gender,
       dateOfBirth: input.dateOfBirth
-        ? new Date(input.dateOfBirth)
+        ? input.dateOfBirth instanceof Date
+          ? input.dateOfBirth
+          : new Date(input.dateOfBirth)
         : undefined,
       orderUpdatesEnabled: input.orderUpdatesEnabled,
       offersEnabled: input.offersEnabled,
@@ -123,45 +125,32 @@ export class ProductService {
   constructor(private readonly repos: Repositories) {}
 
   async getProduct(productId: string) {
-    const product = await this.repos.product.findById(productId);
-    if (!product) throw notFound("Product not found");
+    const row = await this.repos.catalog.findProductWithInventory(productId);
+    if (!row || !row.product.isActive) {
+      throw notFound("Product not found");
+    }
 
-    const vendor = await this.repos.vendor.findById(product.vendorId);
-    if (!vendor) throw notFound("Vendor not found");
+    const vendor = await this.repos.vendor.findVerifiedById(row.product.vendorId);
+    if (!vendor) {
+      throw notFound("Product not found");
+    }
+    if (vendor.vendorKind !== "SHOP") {
+      throw forbidden("This vendor does not offer products");
+    }
 
     const highlights = await this.repos.product.listHighlights(productId);
-    const summary = serializeProductSummary(product);
+    const priceHistory = await this.repos.catalog.listPriceHistory(productId);
+    const sections = await this.repos.catalog.listSectionsByVendor(vendor.id);
+    const section = sections.find((s) => s.id === row.product.catalogSectionId);
 
-    return {
-      ...summary,
-      description: product.description,
-      galleryImageUrls: product.galleryUrls ?? [],
-      returnPolicyLabel: product.returnPolicyLabel,
-      information: product.information,
-      highlights: highlights.map((h) => ({ label: h.label, value: h.value })),
-      seller: {
-        shopId: vendor.id,
-        name: vendor.name,
-        rating: Number(vendor.ratingAverage),
-        locality: vendor.locality,
-        imageUrl: vendor.imageUrl,
-      },
-      fulfillmentOptions: [
-        product.supportsPickup && {
-          type: "pickup",
-          title: "Pickup by Self",
-          subtitle: "No delivery charges",
-        },
-        product.supportsDelivery && {
-          type: "delivery",
-          title: "Delivery to Address",
-          subtitle:
-            parseNumeric(product.deliveryFee) > 0
-              ? `Delivery charges ₹${parseNumeric(product.deliveryFee)}`
-              : "No delivery charges",
-        },
-      ].filter(Boolean),
-    };
+    return serializeProductDetail({
+      product: row.product,
+      inventory: row.inventory,
+      vendor,
+      highlights,
+      priceHistory,
+      sectionName: section?.name,
+    });
   }
 }
 

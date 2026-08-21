@@ -7,6 +7,8 @@ export const userRoleEnum = pgEnum("user_role", [
   "ADMIN",
 ]);
 
+export const vendorKindEnum = pgEnum("vendor_kind", ["SHOP", "SERVICE_PROVIDER"]);
+
 export const vendorVerificationStatusEnum = pgEnum("vendor_verification_status", [
   "PENDING",
   "VERIFIED",
