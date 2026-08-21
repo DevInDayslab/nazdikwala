@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/widgets/app_back_button.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../data/shop_catalogue_models.dart';
 
@@ -41,22 +42,14 @@ class ShopCatalogueHeader extends StatelessWidget {
     final r = context.r;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(r.rw(8), r.rh(4), r.rw(12), r.rh(8)),
+      padding: r.headerPadding(top: 4, bottom: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              IconButton(
-                onPressed: onBack,
-                icon: Icon(
-                  LucideIcons.arrowLeft,
-                  size: r.iconMd,
-                  color: AppColors.textPrimary,
-                ),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-              ),
+              AppBackButton(onPressed: onBack),
+              SizedBox(width: r.headerBackGap),
               Expanded(
                 child: searching
                     ? TextField(
@@ -648,6 +641,100 @@ class ShopCatalogueProductCard extends StatelessWidget {
   }
 }
 
+class ShopCatalogueViewCartBar extends StatelessWidget {
+  const ShopCatalogueViewCartBar({
+    super.key,
+    required this.itemCount,
+    required this.priceLabel,
+    required this.onTap,
+  });
+
+  final int itemCount;
+  final String priceLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final itemLabel = '$itemCount ${itemCount == 1 ? 'item' : 'items'}';
+
+    return Container(
+      key: const Key('shop-catalogue-view-cart'),
+      padding: EdgeInsets.fromLTRB(
+        r.screenPadding.left,
+        r.rh(10),
+        r.screenPadding.right,
+        r.rh(10),
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border(
+          top: BorderSide(color: AppColors.border.withValues(alpha: 0.8)),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: r.rw(10),
+            offset: Offset(0, -r.rh(2)),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    itemLabel,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(11),
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  VGapPx(2),
+                  Text(
+                    priceLabel,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(16),
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            HGapPx(12),
+            FilledButton(
+              onPressed: onTap,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.homeNavActive,
+                foregroundColor: Colors.white,
+                minimumSize: Size(r.rw(148), r.rh(48)),
+                padding: EdgeInsets.symmetric(horizontal: r.rw(18)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(r.radiusLg),
+                ),
+              ),
+              child: Text(
+                'View Cart',
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(15),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class ShopCatalogueDeliveryBanner extends StatelessWidget {
   const ShopCatalogueDeliveryBanner({
     super.key,
@@ -926,9 +1013,9 @@ Future<void> showCatalogueFiltersSheet({
           return SafeArea(
             child: Padding(
               padding: EdgeInsets.fromLTRB(
-                r.rw(16),
+                r.screenPadding.left,
                 r.rh(8),
-                r.rw(16),
+                r.screenPadding.right,
                 r.rh(16),
               ),
               child: Column(

@@ -174,7 +174,12 @@ class _QrBottomSheet extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(r.rw(20), r.rh(18), r.rw(20), r.rh(16)),
+          padding: EdgeInsets.fromLTRB(
+            r.screenPadding.left,
+            r.rh(18),
+            r.screenPadding.right,
+            r.rh(16),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

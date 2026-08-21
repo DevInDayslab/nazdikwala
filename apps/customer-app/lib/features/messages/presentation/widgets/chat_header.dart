@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/widgets/app_back_button.dart';
 import '../../data/messages_models.dart';
 import 'conversation_avatar.dart';
 
@@ -29,7 +30,7 @@ class ChatHeader extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.fromLTRB(
-        r.rw(8),
+        r.headerLeadingInset,
         r.rh(8),
         r.rw(10),
         r.rh(14),
@@ -57,17 +58,8 @@ class ChatHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          IconButton(
-            onPressed: onBack,
-            icon: Icon(
-              LucideIcons.arrowLeft,
-              size: r.iconMd,
-              color: Colors.white,
-            ),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-          ),
-          HGapPx(8),
+          AppBackButton(onPressed: onBack, color: Colors.white),
+          SizedBox(width: r.headerBackGap),
           ConversationAvatar(
             conversation: conversation,
             size: avatarSize,

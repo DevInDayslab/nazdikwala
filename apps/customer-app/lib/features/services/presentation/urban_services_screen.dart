@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/app_back_button.dart';
 import '../data/services_mock_data.dart';
 import 'widgets/services_widgets.dart';
 
@@ -70,56 +70,36 @@ class _UrbanServicesScreenState extends State<UrbanServicesScreen> {
         child: Column(
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(
-                r.rw(4),
-                r.rh(8),
-                r.screenPadding.right,
-                0,
-              ),
-              child: Row(
+              padding: r.headerPadding(),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  IconButton(
-                    onPressed: () => context.pop(),
-                    icon: Icon(
-                      LucideIcons.arrowLeft,
-                      size: r.iconMd,
-                      color: AppColors.textPrimary,
-                    ),
-                    style: IconButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      minimumSize: Size(r.rw(40), r.rw(40)),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
-                    ),
+                  Row(
+                    children: [
+                      AppBackButton(onPressed: () => context.pop()),
+                      SizedBox(width: r.headerBackGap),
+                      Expanded(
+                        child: Text(
+                          'Urban Services',
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(22),
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                            height: 1.15,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  HGapPx(8),
-                  Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(top: r.rh(8)),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Urban Services',
-                            style: GoogleFonts.inter(
-                              fontSize: r.sp(22),
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary,
-                              height: 1.15,
-                            ),
-                          ),
-                          VGapPx(2),
-                          Text(
-                            'Book trusted help nearby',
-                            style: GoogleFonts.inter(
-                              fontSize: r.sp(13),
-                              fontWeight: FontWeight.w400,
-                              color: AppColors.textMuted,
-                              height: 1.3,
-                            ),
-                          ),
-                        ],
+                  Padding(
+                    padding: EdgeInsets.only(left: r.rw(48)),
+                    child: Text(
+                      'Book trusted help nearby',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(13),
+                        fontWeight: FontWeight.w400,
+                        color: AppColors.textMuted,
+                        height: 1.3,
                       ),
                     ),
                   ),

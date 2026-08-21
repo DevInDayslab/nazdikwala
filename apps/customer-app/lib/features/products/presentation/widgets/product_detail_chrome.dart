@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/widgets/app_back_button.dart';
 import '../../data/product_models.dart';
 
 class ProductDetailCircleButton extends StatelessWidget {
@@ -103,21 +104,15 @@ class ProductDetailCompactBar extends StatelessWidget {
           ),
           child: Padding(
             padding: EdgeInsets.fromLTRB(
-              r.rw(8),
+              r.headerLeadingInset,
               topInset + r.rh(6),
-              r.rw(12),
+              r.screenPadding.right,
               r.rh(10),
             ),
             child: Row(
               children: [
-                IconButton(
-                  onPressed: onBack,
-                  icon: Icon(
-                    LucideIcons.arrowLeft,
-                    size: r.iconMd,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
+                AppBackButton(onPressed: onBack),
+                SizedBox(width: r.headerBackGap),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/app_back_button.dart';
 import '../../messages/presentation/messages_navigation.dart';
 import '../../shops/data/shops_mock_data.dart';
 import '../application/cart_provider.dart';
@@ -210,19 +210,10 @@ class _ConfirmationHeader extends StatelessWidget {
     final r = context.r;
 
     return Padding(
-      padding: r.screenPadding.copyWith(top: r.rh(8), bottom: r.rh(4)),
+      padding: r.headerPadding(bottom: 4),
       child: Row(
         children: [
-          IconButton(
-            onPressed: onBack,
-            icon: Icon(
-              LucideIcons.arrowLeft,
-              size: r.iconMd,
-              color: AppColors.textPrimary,
-            ),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-          ),
+          AppBackButton(onPressed: onBack),
         ],
       ),
     );

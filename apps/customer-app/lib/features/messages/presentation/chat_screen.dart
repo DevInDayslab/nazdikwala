@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/app_back_button.dart';
 import '../application/messages_provider.dart';
 import '../data/messages_models.dart';
 import 'widgets/chat_header.dart';
@@ -57,16 +58,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           child: Column(
             children: [
               Padding(
-                padding: context.r.screenPadding.copyWith(top: context.r.rh(8)),
+                padding: context.r.headerPadding(),
                 child: Row(
                   children: [
-                    IconButton(
-                      onPressed: () => context.pop(),
-                      icon: Icon(
-                        LucideIcons.arrowLeft,
-                        size: context.r.iconMd,
-                      ),
-                    ),
+                    AppBackButton(onPressed: () => context.pop()),
                   ],
                 ),
               ),

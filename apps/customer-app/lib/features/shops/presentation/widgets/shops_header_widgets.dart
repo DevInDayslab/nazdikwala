@@ -13,6 +13,7 @@ class ShopsSectionHeader extends StatelessWidget {
     this.iconColor,
     this.onSeeAll,
     this.showSeeAll = true,
+    this.padding,
   });
 
   final String title;
@@ -20,13 +21,14 @@ class ShopsSectionHeader extends StatelessWidget {
   final Color? iconColor;
   final VoidCallback? onSeeAll;
   final bool showSeeAll;
+  final EdgeInsetsGeometry? padding;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
     return Padding(
-      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+      padding: padding ?? r.screenPadding.copyWith(top: 0, bottom: 0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [

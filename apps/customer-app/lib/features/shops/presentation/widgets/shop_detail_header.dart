@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/widgets/app_back_button.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../data/shops_models.dart';
 
@@ -77,9 +78,9 @@ class ShopDetailHero extends StatelessWidget {
             ),
             child: Padding(
               padding: EdgeInsets.fromLTRB(
-                r.rw(16),
+                r.screenPadding.left,
                 r.rh(56),
-                r.rw(16),
+                r.screenPadding.right,
                 r.rh(40),
               ),
               child: _ShopBannerOverlay(shop: shop),
@@ -88,8 +89,8 @@ class ShopDetailHero extends StatelessWidget {
         ),
         Positioned(
           top: topInset + r.rh(8),
-          left: r.rw(16),
-          right: r.rw(16),
+          left: r.screenPadding.left,
+          right: r.screenPadding.right,
           child: Row(
             children: [
               ShopDetailGlassButton(icon: LucideIcons.arrowLeft, onTap: onBack),
@@ -259,21 +260,15 @@ class ShopDetailCompactBar extends StatelessWidget {
           ),
           child: Padding(
             padding: EdgeInsets.fromLTRB(
-              r.rw(8),
+              r.headerLeadingInset,
               topInset + r.rh(6),
-              r.rw(12),
+              r.screenPadding.right,
               r.rh(10),
             ),
             child: Row(
               children: [
-                IconButton(
-                  onPressed: onBack,
-                  icon: Icon(
-                    LucideIcons.arrowLeft,
-                    size: r.iconMd,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
+                AppBackButton(onPressed: onBack),
+                SizedBox(width: r.headerBackGap),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -667,113 +662,6 @@ class _MetaCell extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class ShopDetailFulfillmentToggle extends StatelessWidget {
-  const ShopDetailFulfillmentToggle({
-    super.key,
-    required this.shop,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final ShopItem shop;
-  final ShopFulfillmentMode selected;
-  final ValueChanged<ShopFulfillmentMode> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    final modes = [
-      ShopFulfillmentMode.visit,
-      if (shop.supportsDelivery) ShopFulfillmentMode.delivery,
-    ];
-
-    if (modes.length == 1) {
-      return const SizedBox.shrink();
-    }
-
-    return Container(
-      padding: EdgeInsets.all(r.rw(4)),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEEF0F4),
-        borderRadius: BorderRadius.circular(r.radiusXl),
-      ),
-      child: Row(
-        children: modes.map((mode) {
-          final isSelected = mode == selected;
-          return Expanded(
-            child: GestureDetector(
-              onTap: () => onSelected(mode),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: EdgeInsets.symmetric(
-                  vertical: r.rh(12),
-                  horizontal: r.rw(10),
-                ),
-                decoration: BoxDecoration(
-                  color: isSelected ? AppColors.surface : Colors.transparent,
-                  borderRadius: BorderRadius.circular(r.radiusXl - 4),
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.06),
-                            blurRadius: r.rw(8),
-                            offset: Offset(0, r.rh(2)),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      mode == ShopFulfillmentMode.visit ? 'Visit' : 'Delivery',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(14),
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    VGapPx(4),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: r.rw(6),
-                          height: r.rw(6),
-                          decoration: BoxDecoration(
-                            color: shop.isOpen == true
-                                ? AppColors.promoGreen
-                                : AppColors.error,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        HGapPx(5),
-                        Flexible(
-                          child: Text(
-                            shop.statusLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
-                              fontSize: r.sp(11),
-                              fontWeight: FontWeight.w600,
-                              color: shop.isOpen == true
-                                  ? AppColors.promoGreen
-                                  : AppColors.error,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }).toList(),
       ),
     );
   }

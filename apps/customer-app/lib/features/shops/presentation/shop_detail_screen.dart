@@ -29,7 +29,6 @@ class _ShopDetailScreenState extends State<ShopDetailScreen> {
 
   bool _isFavorite = false;
   bool _showCompactBar = false;
-  ShopFulfillmentMode _fulfillment = ShopFulfillmentMode.visit;
 
   @override
   void initState() {
@@ -94,7 +93,12 @@ class _ShopDetailScreenState extends State<ShopDetailScreen> {
       ),
       builder: (context) {
         return Padding(
-          padding: EdgeInsets.fromLTRB(r.rw(20), r.rh(16), r.rw(20), r.rh(28)),
+          padding: EdgeInsets.fromLTRB(
+            r.screenPadding.left,
+            r.rh(16),
+            r.screenPadding.right,
+            r.rh(28),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,9 +200,9 @@ class _ShopDetailScreenState extends State<ShopDetailScreen> {
         return SafeArea(
           child: Padding(
             padding: EdgeInsets.fromLTRB(
-              r.rw(20),
+              r.screenPadding.left,
               r.rh(16),
-              r.rw(20),
+              r.screenPadding.right,
               r.rh(20),
             ),
             child: Column(
@@ -284,89 +288,89 @@ class _ShopDetailScreenState extends State<ShopDetailScreen> {
                 ),
                 Transform.translate(
                   offset: Offset(0, -r.rh(28)),
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(r.rw(16), 0, r.rw(16), 0),
-                    child: ShopDetailInfoCard(
-                      shop: shop,
-                      onInfo: () => _showShopInfo(detail),
-                      onCall: () => _showMessage('Calling coming soon'),
-                      onChat: () => openShopChat(context, shop.id),
-                      onDirections: () => _openDirections(shop),
-                      onBook: shop.supportsBooking
-                          ? () => _openBooking(shop)
-                          : null,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: r.screenPadding.copyWith(top: 0, bottom: 0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (shop.supportsDelivery) ...[
-                        ShopDetailFulfillmentToggle(
-                          shop: shop,
-                          selected: _fulfillment,
-                          onSelected: (mode) {
-                            setState(() => _fulfillment = mode);
-                          },
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          r.screenPadding.left,
+                          0,
+                          r.screenPadding.right,
+                          0,
                         ),
-                        VGapPx(16),
-                      ],
-                      ShopDetailOffersSection(offers: detail.offers),
-                      VGapPx(16),
-                    ],
-                  ),
-                ),
-                ShopDetailProductsSection(
-                  products: detail.products,
-                  title: shop.isRestaurant ? 'Menu' : 'Products',
-                  subtitle: shop.isRestaurant
-                      ? 'Popular dishes'
-                      : 'From this shop',
-                  icon: shop.isRestaurant
-                      ? LucideIcons.utensils
-                      : LucideIcons.tag,
-                  carousel: shop.isRestaurant,
-                  onViewAll: detail.products.isNotEmpty
-                      ? () => openShopCatalogue(context, shop.id)
-                      : null,
-                ),
-                Padding(
-                  padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      VGapPx(8),
-                      ShopDetailLinkRow(
-                        title: 'Hours & shop ID',
-                        subtitle: shop.nazdikwalaId,
-                        onTap: () => _showShopInfo(detail),
-                      ),
-                      ShopDetailLinkRow(
-                        title: 'Report issue',
-                        subtitle:
-                            'If you notice fraud or a fake listing, please tell us.',
-                        onTap: () => _showReportSheet(shop),
-                      ),
-                      VGapPx(8),
-                      if (detail.about != null) ...[
-                        ShopDetailAboutSection(
-                          shopName: shop.name,
-                          about: detail.about!,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ShopDetailInfoCard(
+                              shop: shop,
+                              onInfo: () => _showShopInfo(detail),
+                              onCall: () => _showMessage('Calling coming soon'),
+                              onChat: () => openShopChat(context, shop.id),
+                              onDirections: () => _openDirections(shop),
+                              onBook: shop.supportsBooking
+                                  ? () => _openBooking(shop)
+                                  : null,
+                            ),
+                            VGapPx(8),
+                            ShopDetailOffersSection(offers: detail.offers),
+                            VGapPx(16),
+                          ],
                         ),
-                        VGapPx(22),
-                      ],
-                      ShopDetailGallerySection(highlights: detail.highlights),
-                      VGapPx(22),
-                      ShopDetailRatingsSection(
-                        shop: shop,
-                        reviews: detail.reviews,
-                        reviewHighlight: detail.reviewHighlight,
                       ),
-                      VGapPx(22),
-                      ShopDetailSimilarSection(shops: similar),
-                      VGapPx(32),
+                      ShopDetailProductsSection(
+                        products: detail.products,
+                        title: shop.isRestaurant ? 'Menu' : 'Products',
+                        subtitle: shop.isRestaurant
+                            ? 'Popular dishes'
+                            : 'From this shop',
+                        icon: shop.isRestaurant
+                            ? LucideIcons.utensils
+                            : LucideIcons.tag,
+                        carousel: shop.isRestaurant,
+                        onViewAll: detail.products.isNotEmpty
+                            ? () => openShopCatalogue(context, shop.id)
+                            : null,
+                      ),
+                      Padding(
+                        padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            VGapPx(8),
+                            ShopDetailLinkRow(
+                              title: 'Hours & shop ID',
+                              subtitle: shop.nazdikwalaId,
+                              onTap: () => _showShopInfo(detail),
+                            ),
+                            ShopDetailLinkRow(
+                              title: 'Report issue',
+                              subtitle:
+                                  'If you notice fraud or a fake listing, please tell us.',
+                              onTap: () => _showReportSheet(shop),
+                            ),
+                            VGapPx(8),
+                            if (detail.about != null) ...[
+                              ShopDetailAboutSection(
+                                shopName: shop.name,
+                                about: detail.about!,
+                              ),
+                              VGapPx(22),
+                            ],
+                            ShopDetailGallerySection(
+                              highlights: detail.highlights,
+                            ),
+                            VGapPx(22),
+                            ShopDetailRatingsSection(
+                              shop: shop,
+                              reviews: detail.reviews,
+                              reviewHighlight: detail.reviewHighlight,
+                            ),
+                            VGapPx(22),
+                            ShopDetailSimilarSection(shops: similar),
+                            VGapPx(32),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),

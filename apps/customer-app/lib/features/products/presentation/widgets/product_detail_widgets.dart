@@ -28,7 +28,7 @@ class ProductDetailFulfillmentSection extends StatelessWidget {
     final r = context.r;
 
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: r.rw(16)),
+      padding: EdgeInsets.symmetric(horizontal: r.screenPadding.left),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -173,7 +173,12 @@ class _ProductDetailBottomBarState
     final count = cart.totalItemCount;
 
     return Container(
-      padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(12), r.rw(16), r.rh(12)),
+      padding: EdgeInsets.fromLTRB(
+        r.screenPadding.left,
+        r.rh(12),
+        r.screenPadding.right,
+        r.rh(12),
+      ),
       decoration: BoxDecoration(
         color: AppColors.surface,
         boxShadow: [

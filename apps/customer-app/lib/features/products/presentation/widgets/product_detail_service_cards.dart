@@ -29,7 +29,7 @@ class ProductDetailServiceCards extends StatelessWidget {
         : product.seller.distance;
 
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: r.rw(16)),
+      padding: EdgeInsets.symmetric(horizontal: r.screenPadding.left),
       child: Row(
         children: [
           Expanded(

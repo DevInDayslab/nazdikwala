@@ -131,7 +131,7 @@ class ShopsQuickFilterChips extends StatelessWidget {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
-      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+      padding: r.homePadding.copyWith(top: 0, bottom: 0),
       child: Row(
         children: [
           for (var i = 0; i < _filters.length; i++) ...[

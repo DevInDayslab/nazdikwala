@@ -82,83 +82,90 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final r = context.r;
+
     return Scaffold(
       backgroundColor: AppColors.homeBg,
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            VGapPx(8),
-            CategoriesSearchBar(
-              onTap: _openSearch,
-              onCameraTap: () => VisualSearchCameraModal.show(context),
-            ),
-            VGapPx(10),
-            CategoriesChipRow(
-              chips: CategoriesMockData.chips,
-              selectedSectionId: _selectedSectionId,
-              onSelected: _scrollToSection,
-            ),
-            Expanded(
-              child: CustomScrollView(
-                key: const Key('categories-scroll'),
-                physics: const BouncingScrollPhysics(),
-                slivers: [
-                  for (final section in CategoriesMockData.sections) ...[
-                    SliverToBoxAdapter(
-                      key: _sectionKeys[section.id],
-                      child: CategoriesSectionTitle(title: section.title),
-                    ),
-                    SliverToBoxAdapter(
-                      child: CategoriesTileRow(
-                        items: section.items,
-                        onTap: _openTile,
-                        rows: section.items.length >= 6 ? 2 : 1,
-                      ),
-                    ),
-                  ],
-                  SliverToBoxAdapter(
-                    key: _sectionKeys['spotlight'],
-                    child: const CategoriesSectionTitle(
-                      title: 'Stores in spotlight',
-                    ),
+        child: CustomScrollView(
+          key: const Key('categories-scroll'),
+          physics: const BouncingScrollPhysics(),
+          slivers: [
+            PinnedHeaderSliver(
+              child: ColoredBox(
+                color: AppColors.homeBg,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: r.rh(8)),
+                  child: CategoriesSearchBar(
+                    onTap: _openSearch,
+                    onCameraTap: () => VisualSearchCameraModal.show(context),
                   ),
-                  SliverToBoxAdapter(
-                    child: CategoriesSpotlightRow(
-                      key: const Key('spotlight-stores'),
-                      stores: CategoriesMockData.spotlightStores,
-                      onTap: _openSpotlight,
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    key: _sectionKeys['lifestyle'],
-                    child: const CategoriesSectionTitle(
-                      title: 'Picks for your lifestyle',
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: CategoriesSpotlightRow(
-                      key: const Key('lifestyle-picks'),
-                      stores: CategoriesMockData.lifestylePicks,
-                      onTap: _openSpotlight,
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    key: _sectionKeys['experiences'],
-                    child: CategoriesSectionTitle(
-                      title: CategoriesMockData.experiences.title,
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: CategoriesTileRow(
-                      items: CategoriesMockData.experiences.items,
-                      onTap: _openTile,
-                    ),
-                  ),
-                  SliverToBoxAdapter(child: VGapPx(28)),
-                ],
+                ),
               ),
             ),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: CategoriesChipHeaderDelegate(
+                chips: CategoriesMockData.chips,
+                selectedSectionId: _selectedSectionId,
+                onSelected: _scrollToSection,
+                maxExtent: CategoriesChipHeaderDelegate.maxExtentFor(context),
+                minExtent: CategoriesChipHeaderDelegate.minExtentFor(context),
+              ),
+            ),
+            for (final section in CategoriesMockData.sections) ...[
+              SliverToBoxAdapter(
+                key: _sectionKeys[section.id],
+                child: CategoriesSectionTitle(title: section.title),
+              ),
+              SliverToBoxAdapter(
+                child: CategoriesTileRow(
+                  items: section.items,
+                  onTap: _openTile,
+                  rows: section.items.length >= 6 ? 2 : 1,
+                ),
+              ),
+            ],
+            SliverToBoxAdapter(
+              key: _sectionKeys['spotlight'],
+              child: const CategoriesSectionTitle(
+                title: 'Stores in spotlight',
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: CategoriesSpotlightRow(
+                key: const Key('spotlight-stores'),
+                stores: CategoriesMockData.spotlightStores,
+                onTap: _openSpotlight,
+              ),
+            ),
+            SliverToBoxAdapter(
+              key: _sectionKeys['lifestyle'],
+              child: const CategoriesSectionTitle(
+                title: 'Picks for your lifestyle',
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: CategoriesSpotlightRow(
+                key: const Key('lifestyle-picks'),
+                stores: CategoriesMockData.lifestylePicks,
+                onTap: _openSpotlight,
+              ),
+            ),
+            SliverToBoxAdapter(
+              key: _sectionKeys['experiences'],
+              child: CategoriesSectionTitle(
+                title: CategoriesMockData.experiences.title,
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: CategoriesTileRow(
+                items: CategoriesMockData.experiences.items,
+                onTap: _openTile,
+              ),
+            ),
+            SliverToBoxAdapter(child: VGapPx(28)),
           ],
         ),
       ),

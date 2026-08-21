@@ -203,9 +203,9 @@ class _VisualSearchCameraModalState extends State<VisualSearchCameraModal>
                 top: false,
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
-                    r.rw(20),
+                    r.screenPadding.left,
                     r.rh(18),
-                    r.rw(20),
+                    r.screenPadding.right,
                     r.rh(16),
                   ),
                   child: Column(

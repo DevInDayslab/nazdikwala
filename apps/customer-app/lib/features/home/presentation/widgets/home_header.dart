@@ -54,6 +54,7 @@ class _LocationButton extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
+        key: const Key('home-location-button'),
         onTap: onTap,
         customBorder: const CircleBorder(),
         child: Container(

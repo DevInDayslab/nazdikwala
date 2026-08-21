@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
+import '../../application/orders_provider.dart';
 import '../../data/orders_formatters.dart';
 import '../../data/orders_models.dart';
 import 'active_orders_widgets.dart';
@@ -27,11 +29,11 @@ class OrderDetailHeader extends StatelessWidget {
     final r = context.r;
 
     return Padding(
-      padding: r.screenPadding.copyWith(top: r.rh(8), bottom: r.rh(8)),
+      padding: r.headerPadding(bottom: 8),
       child: Row(
         children: [
           _CircleIconButton(icon: LucideIcons.arrowLeft, onTap: onBack),
-          HGapPx(10),
+          SizedBox(width: r.headerBackGap),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -230,42 +232,102 @@ class OrderStatusCard extends StatelessWidget {
   }
 }
 
-class OrderRateCard extends StatelessWidget {
+class OrderRateCard extends ConsumerStatefulWidget {
   const OrderRateCard({
     super.key,
     required this.order,
     required this.expanded,
     required this.onToggle,
-    required this.onRate,
   });
 
   final OrderDetail order;
   final bool expanded;
   final VoidCallback onToggle;
-  final VoidCallback onRate;
+
+  @override
+  ConsumerState<OrderRateCard> createState() => _OrderRateCardState();
+}
+
+class _OrderRateCardState extends ConsumerState<OrderRateCard> {
+  late final TextEditingController _commentController;
+  int? _draftRating;
+
+  @override
+  void initState() {
+    super.initState();
+    _commentController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _commentController.dispose();
+    super.dispose();
+  }
+
+  bool _isSubmitted(OrderReview? submitted) {
+    return submitted != null || widget.order.rating != null;
+  }
+
+  int? _shownRating(OrderReview? submitted) {
+    return submitted?.rating ?? widget.order.rating ?? _draftRating;
+  }
+
+  void _selectRating(int rating) {
+    final submitted = ref.read(ordersProvider).reviewFor(widget.order.id);
+    if (_isSubmitted(submitted)) {
+      return;
+    }
+    setState(() => _draftRating = rating);
+  }
+
+  void _submit() {
+    final rating = _draftRating;
+    if (rating == null) {
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    ref
+        .read(ordersProvider.notifier)
+        .submitReview(
+          widget.order.id,
+          rating: rating,
+          comment: _commentController.text,
+        );
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Thank you for your review'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (!order.canRate) {
+    if (!widget.order.canRate) {
       return const SizedBox.shrink();
     }
 
+    final submittedReview = ref.watch(
+      ordersProvider.select((state) => state.reviewFor(widget.order.id)),
+    );
+    final submitted = _isSubmitted(submittedReview);
+    final shownRating = _shownRating(submittedReview);
     final r = context.r;
-    final title = order.activityType == OrderActivityType.booking
-        ? 'Rate ${order.shopName}'
-        : 'Rate ${order.shopName}';
+    final showForm = widget.expanded && !submitted && _draftRating != null;
 
     return OrdersCardChrome(
       child: Column(
         children: [
           GestureDetector(
-            onTap: onToggle,
+            onTap: widget.onToggle,
             behavior: HitTestBehavior.opaque,
             child: Row(
               children: [
                 Expanded(
                   child: Text(
-                    title,
+                    'Rate ${widget.order.shopName}',
                     style: GoogleFonts.inter(
                       fontSize: r.sp(16),
                       fontWeight: FontWeight.w800,
@@ -274,22 +336,26 @@ class OrderRateCard extends StatelessWidget {
                   ),
                 ),
                 Icon(
-                  expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                  widget.expanded
+                      ? LucideIcons.chevronUp
+                      : LucideIcons.chevronDown,
                   size: r.sp(18),
                   color: AppColors.textMuted,
                 ),
               ],
             ),
           ),
-          if (expanded) ...[
+          if (widget.expanded) ...[
             VGapPx(14),
-            GestureDetector(
-              onTap: onRate,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(5, (index) {
-                  final filled = order.rating != null && index < order.rating!;
-                  return Padding(
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(5, (index) {
+                final star = index + 1;
+                final filled = shownRating != null && star <= shownRating;
+                return GestureDetector(
+                  key: Key('order-rate-star-$star'),
+                  onTap: () => _selectRating(star),
+                  child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: r.rw(4)),
                     child: Icon(
                       filled ? Icons.star_rounded : Icons.star_outline_rounded,
@@ -298,21 +364,85 @@ class OrderRateCard extends StatelessWidget {
                           ? const Color(0xFFF59E0B)
                           : AppColors.border,
                     ),
-                  );
-                }),
-              ),
+                  ),
+                );
+              }),
             ),
             VGapPx(8),
             Text(
-              order.rating == null
+              submitted
+                  ? 'Thanks for rating'
+                  : _draftRating == null
                   ? 'Tap to rate this order'
-                  : 'Thanks for rating',
+                  : 'Add a comment if you like, then submit',
+              textAlign: TextAlign.center,
               style: GoogleFonts.inter(
                 fontSize: r.sp(12),
                 fontWeight: FontWeight.w500,
                 color: AppColors.textMuted,
               ),
             ),
+            if (showForm) ...[
+              VGapPx(14),
+              TextField(
+                key: const Key('order-rate-comment'),
+                controller: _commentController,
+                maxLines: 3,
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(13),
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textPrimary,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'How was your order? (optional)',
+                  hintStyle: GoogleFonts.inter(
+                    fontSize: r.sp(13),
+                    fontWeight: FontWeight.w400,
+                    color: AppColors.textMuted,
+                  ),
+                  filled: true,
+                  fillColor: AppColors.homeBg,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(r.radiusMd),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(r.radiusMd),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(r.radiusMd),
+                    borderSide: const BorderSide(
+                      color: AppColors.homeNavActive,
+                    ),
+                  ),
+                  contentPadding: EdgeInsets.all(r.rw(12)),
+                ),
+              ),
+              VGapPx(12),
+              SizedBox(
+                width: double.infinity,
+                height: r.rh(44),
+                child: FilledButton(
+                  key: const Key('order-rate-submit'),
+                  onPressed: _submit,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.homeNavActive,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(r.radiusMd),
+                    ),
+                  ),
+                  child: Text(
+                    'Submit review',
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(14),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ],
       ),

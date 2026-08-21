@@ -11,6 +11,7 @@ import '../data/cart_models.dart';
 import '../data/checkout_constants.dart';
 import '../data/checkout_delivery_models.dart';
 import 'checkout_navigation.dart';
+import 'widgets/checkout_payment_widgets.dart';
 import 'widgets/checkout_widgets.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
@@ -183,17 +184,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     ],
                   ],
                   VGapPx(12),
+                  CheckoutTotalCard(
+                    itemTotal: group.itemTotal,
+                    deliveryFee: deliveryFee,
+                    totalPayable: totalPayable,
+                    savings: group.totalSavings,
+                  ),
+                  VGapPx(12),
                   CheckoutPaymentCard(
                     selectedMethod: _paymentMethod,
                     onMethodSelected: (method) {
                       setState(() => _paymentMethod = method);
                     },
-                  ),
-                  VGapPx(12),
-                  CheckoutTotalCard(
-                    itemTotal: group.itemTotal,
-                    deliveryFee: deliveryFee,
-                    totalPayable: totalPayable,
                   ),
                   VGapPx(24),
                 ],
@@ -201,6 +203,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ),
             CheckoutBottomBar(
               totalPayable: totalPayable,
+              selectedMethod: _paymentMethod,
               isLoading: _isProceeding,
               onProceed: proceedToConfirmation,
             ),

@@ -87,9 +87,9 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
           : ListView(
               physics: const BouncingScrollPhysics(),
               padding: EdgeInsets.fromLTRB(
-                r.rw(16),
+                r.screenPadding.left,
                 r.rh(8),
-                r.rw(16),
+                r.screenPadding.right,
                 r.rh(24),
               ),
               children: [
@@ -150,9 +150,9 @@ class WishlistScreen extends ConsumerWidget {
             )
           : GridView.builder(
               padding: EdgeInsets.fromLTRB(
-                r.rw(16),
+                r.screenPadding.left,
                 r.rh(8),
-                r.rw(16),
+                r.screenPadding.right,
                 r.rh(24),
               ),
               physics: const BouncingScrollPhysics(),
@@ -741,8 +741,8 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
 
     return Padding(
       padding: EdgeInsets.only(
-        left: r.rw(16),
-        right: r.rw(16),
+        left: r.screenPadding.left,
+        right: r.screenPadding.right,
         top: r.rh(10),
         bottom: MediaQuery.viewInsetsOf(context).bottom + r.rh(16),
       ),

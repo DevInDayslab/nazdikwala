@@ -5,11 +5,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/app_back_button.dart';
 import '../../messages/presentation/messages_navigation.dart';
 import '../application/orders_provider.dart';
 import '../data/orders_mock_data.dart';
 import '../data/orders_models.dart';
-import 'rate_order_navigation.dart';
 import 'widgets/order_detail_widgets.dart';
 import 'widgets/orders_shared_widgets.dart';
 
@@ -40,21 +40,26 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
       return null;
     }
 
-    final live = ref.watch(ordersProvider).activeOrders.where((order) {
-      return order.id == widget.orderId;
-    }).firstOrNull;
+    final ordersState = ref.watch(ordersProvider);
+    final live = ordersState.activeOrderById(widget.orderId);
+    final review = ordersState.reviewFor(widget.orderId);
+    var detail = base;
 
-    if (live == null) {
-      return base;
+    if (live != null) {
+      detail = detail.copyWith(
+        currentStage: live.currentStage,
+        driver: live.driver,
+        clearDriver: live.driver == null,
+        etaMinutes: live.etaMinutes,
+        clearEta: live.etaMinutes == null,
+      );
     }
 
-    return base.copyWith(
-      currentStage: live.currentStage,
-      driver: live.driver,
-      clearDriver: live.driver == null,
-      etaMinutes: live.etaMinutes,
-      clearEta: live.etaMinutes == null,
-    );
+    if (review != null) {
+      detail = detail.copyWith(rating: review.rating);
+    }
+
+    return detail;
   }
 
   @override
@@ -69,15 +74,10 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
             ? Column(
                 children: [
                   Padding(
-                    padding: context.r.screenPadding.copyWith(
-                      top: context.r.rh(8),
-                    ),
+                    padding: context.r.headerPadding(),
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: IconButton(
-                        onPressed: () => context.pop(),
-                        icon: const Icon(Icons.arrow_back),
-                      ),
+                      child: AppBackButton(onPressed: () => context.pop()),
                     ),
                   ),
                   const Expanded(
@@ -87,23 +87,10 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
               )
             : Column(
                 children: [
-                  Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          AppColors.homeNavActive.withValues(alpha: 0.06),
-                          AppColors.homeBg,
-                        ],
-                      ),
-                    ),
-                    child: OrderDetailHeader(
-                      order: order,
-                      onBack: () => context.pop(),
-                      onChat: () => openOrderChat(context, order.id),
-                    ),
+                  OrderDetailHeader(
+                    order: order,
+                    onBack: () => context.pop(),
+                    onChat: () => openOrderChat(context, order.id),
                   ),
                   Expanded(
                     child: ListView(
@@ -120,7 +107,6 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                             onToggle: () {
                               setState(() => _rateExpanded = !_rateExpanded);
                             },
-                            onRate: () => openRateOrder(order.id),
                           ),
                         ],
                         if (order.driver != null &&

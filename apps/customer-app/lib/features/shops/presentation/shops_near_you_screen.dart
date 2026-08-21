@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/app_back_button.dart';
 import '../data/shops_mock_data.dart';
 import '../data/shops_models.dart';
 import 'widgets/shops_cards.dart';
@@ -40,56 +41,36 @@ class _ShopsNearYouScreenState extends State<ShopsNearYouScreen> {
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  r.rw(4),
-                  r.rh(8),
-                  r.screenPadding.right,
-                  0,
-                ),
-                child: Row(
+                padding: r.headerPadding(),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    IconButton(
-                      onPressed: () => context.pop(),
-                      icon: Icon(
-                        LucideIcons.arrowLeft,
-                        size: r.iconMd,
-                        color: AppColors.textPrimary,
-                      ),
-                      style: IconButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        minimumSize: Size(r.rw(40), r.rw(40)),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        visualDensity: VisualDensity.compact,
-                      ),
+                    Row(
+                      children: [
+                        AppBackButton(onPressed: () => context.pop()),
+                        SizedBox(width: r.headerBackGap),
+                        Expanded(
+                          child: Text(
+                            'Shops Near You',
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(22),
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                              height: 1.15,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    HGapPx(8),
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(top: r.rh(8)),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Shops Near You',
-                              style: GoogleFonts.inter(
-                                fontSize: r.sp(22),
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary,
-                                height: 1.15,
-                              ),
-                            ),
-                            VGapPx(2),
-                            Text(
-                              'Find the best shops around you',
-                              style: GoogleFonts.inter(
-                                fontSize: r.sp(13),
-                                fontWeight: FontWeight.w400,
-                                color: AppColors.textMuted,
-                                height: 1.3,
-                              ),
-                            ),
-                          ],
+                    Padding(
+                      padding: EdgeInsets.only(left: r.rw(48)),
+                      child: Text(
+                        'Find the best shops around you',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(13),
+                          fontWeight: FontWeight.w400,
+                          color: AppColors.textMuted,
+                          height: 1.3,
                         ),
                       ),
                     ),
@@ -155,10 +136,11 @@ class _ShopsNearYouScreenState extends State<ShopsNearYouScreen> {
               ),
             ),
             SliverToBoxAdapter(child: VGapPx(20)),
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: ShopsSectionHeader(
                 title: 'All Shops Near You',
                 showSeeAll: false,
+                padding: r.homePadding.copyWith(top: 0, bottom: 0),
               ),
             ),
             SliverToBoxAdapter(child: VGapPx(12)),
@@ -173,17 +155,24 @@ class _ShopsNearYouScreenState extends State<ShopsNearYouScreen> {
             SliverToBoxAdapter(child: VGapPx(12)),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
-                r.screenPadding.left,
+                r.homePadding.left,
                 0,
-                r.screenPadding.right,
+                r.homePadding.right,
                 r.rh(24),
               ),
-              sliver: SliverList.separated(
-                itemCount: ShopsMockData.allShops.length,
-                separatorBuilder: (_, _) => VGapPx(10),
-                itemBuilder: (context, index) {
-                  return ShopListCard(shop: ShopsMockData.allShops[index]);
-                },
+              sliver: SliverGrid(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: r.rw(10),
+                  mainAxisSpacing: r.rh(12),
+                  mainAxisExtent: ShopListCard.cardHeight(r),
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    return ShopListCard(shop: ShopsMockData.allShops[index]);
+                  },
+                  childCount: ShopsMockData.allShops.length,
+                ),
               ),
             ),
           ],

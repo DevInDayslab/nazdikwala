@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -5,34 +7,156 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
+import '../../../home/presentation/widgets/home_category_row.dart';
 import '../../data/categories_models.dart';
 
-class CategoriesSearchBar extends StatelessWidget {
+HomeCategoryItem _categoryItemFor(
+  CategoryChipData chip, {
+  VoidCallback? onTap,
+}) {
+  final visual = _visualFor(chip.sectionId);
+  return HomeCategoryItem(
+    icon: visual.icon,
+    label: chip.label,
+    iconColor: visual.color,
+    iconBgColor: visual.background,
+    imageAsset: visual.asset,
+    onTap: onTap,
+  );
+}
+
+({
+  IconData icon,
+  Color color,
+  Color background,
+  String asset,
+}) _visualFor(String sectionId) {
+  switch (sectionId) {
+    case 'shop':
+      return (
+        icon: LucideIcons.store,
+        color: AppColors.categoryShop,
+        background: AppColors.categoryShopBg,
+        asset: HomeCategoryAssets.shop,
+      );
+    case 'services':
+      return (
+        icon: LucideIcons.wrench,
+        color: AppColors.categoryServices,
+        background: AppColors.categoryServicesBg,
+        asset: HomeCategoryAssets.services,
+      );
+    case 'food':
+      return (
+        icon: LucideIcons.utensils,
+        color: AppColors.categoryFood,
+        background: AppColors.categoryFoodBg,
+        asset: HomeCategoryAssets.food,
+      );
+    case 'jobs':
+      return (
+        icon: LucideIcons.briefcase,
+        color: AppColors.categoryJobs,
+        background: AppColors.categoryJobsBg,
+        asset: HomeCategoryAssets.jobs,
+      );
+    case 'spotlight':
+      return (
+        icon: LucideIcons.layoutGrid,
+        color: AppColors.textSecondary,
+        background: AppColors.background,
+        asset: HomeCategoryAssets.more,
+      );
+    case 'lifestyle':
+      return (
+        icon: LucideIcons.ticket,
+        color: AppColors.categoryFun,
+        background: AppColors.categoryFunBg,
+        asset: HomeCategoryAssets.fun,
+      );
+    case 'experiences':
+      return (
+        icon: LucideIcons.building2,
+        color: AppColors.categoryStay,
+        background: AppColors.categoryStayBg,
+        asset: HomeCategoryAssets.stay,
+      );
+    default:
+      return (
+        icon: LucideIcons.layoutGrid,
+        color: AppColors.textSecondary,
+        background: AppColors.background,
+        asset: HomeCategoryAssets.more,
+      );
+  }
+}
+
+class CategoriesSearchBar extends StatefulWidget {
   const CategoriesSearchBar({super.key, this.onTap, this.onCameraTap});
 
   final VoidCallback? onTap;
   final VoidCallback? onCameraTap;
 
   @override
+  State<CategoriesSearchBar> createState() => _CategoriesSearchBarState();
+}
+
+class _CategoriesSearchBarState extends State<CategoriesSearchBar> {
+  static const _placeholders = [
+    'Search shops, food, jobs...',
+    'Search Products',
+    'Search Services',
+    'Search nearby stores...',
+  ];
+
+  static const _cycleDuration = Duration(seconds: 2);
+  static const _animationDuration = Duration(milliseconds: 350);
+
+  int _index = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(_cycleDuration, (_) {
+      if (!mounted) return;
+      setState(() {
+        _index = (_index + 1) % _placeholders.length;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final placeholderStyle = GoogleFonts.inter(
+      fontSize: r.sp(13),
+      fontWeight: FontWeight.w400,
+      color: AppColors.textMuted,
+    );
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: r.homePadding.left),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(r.rw(16)),
+          onTap: widget.onTap,
+          borderRadius: BorderRadius.circular(r.rw(28)),
           child: Ink(
             padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(10), r.rw(6), r.rh(10)),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(r.rw(16)),
+              borderRadius: BorderRadius.circular(r.rw(28)),
               border: Border.all(color: AppColors.border),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
+                  color: Colors.black.withValues(alpha: 0.06),
                   blurRadius: r.rw(8),
                   offset: Offset(0, r.rh(1)),
                 ),
@@ -47,19 +171,45 @@ class CategoriesSearchBar extends StatelessWidget {
                 ),
                 HGapPx(10),
                 Expanded(
-                  child: Text(
-                    'Search shops, food, jobs...',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(13),
-                      fontWeight: FontWeight.w400,
-                      color: AppColors.textMuted,
+                  child: ClipRect(
+                    child: AnimatedSwitcher(
+                      duration: _animationDuration,
+                      switchInCurve: Curves.easeOut,
+                      switchOutCurve: Curves.easeIn,
+                      layoutBuilder: (currentChild, previousChildren) {
+                        return Stack(
+                          alignment: Alignment.centerLeft,
+                          children: <Widget>[
+                            ...previousChildren,
+                            ?currentChild,
+                          ],
+                        );
+                      },
+                      transitionBuilder: (child, animation) {
+                        final offset = Tween<Offset>(
+                          begin: const Offset(0, 0.7),
+                          end: Offset.zero,
+                        ).animate(animation);
+                        return FadeTransition(
+                          opacity: animation,
+                          child: SlideTransition(
+                            position: offset,
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: Text(
+                        _placeholders[_index],
+                        key: ValueKey(_index),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: placeholderStyle,
+                      ),
                     ),
                   ),
                 ),
                 GestureDetector(
-                  onTap: onCameraTap,
+                  onTap: widget.onCameraTap,
                   behavior: HitTestBehavior.opaque,
                   child: SizedBox(
                     width: r.rw(36),
@@ -80,12 +230,13 @@ class CategoriesSearchBar extends StatelessWidget {
   }
 }
 
-class CategoriesChipRow extends StatelessWidget {
-  const CategoriesChipRow({
-    super.key,
+class CategoriesChipHeaderDelegate extends SliverPersistentHeaderDelegate {
+  CategoriesChipHeaderDelegate({
     required this.chips,
     required this.selectedSectionId,
     required this.onSelected,
+    required this.maxExtent,
+    required this.minExtent,
   });
 
   final List<CategoryChipData> chips;
@@ -93,52 +244,95 @@ class CategoriesChipRow extends StatelessWidget {
   final ValueChanged<String> onSelected;
 
   @override
-  Widget build(BuildContext context) {
-    final r = context.r;
+  final double maxExtent;
 
-    return SizedBox(
-      height: r.rh(36),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.symmetric(horizontal: r.homePadding.left),
-        itemCount: chips.length,
-        separatorBuilder: (_, _) => HGapPx(18),
-        itemBuilder: (context, index) {
-          final chip = chips[index];
-          final selected = chip.sectionId == selectedSectionId;
-          return GestureDetector(
-            onTap: () => onSelected(chip.sectionId),
-            behavior: HitTestBehavior.opaque,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Text(
-                  chip.label,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(13),
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                    color: selected
-                        ? AppColors.homeNavy
-                        : AppColors.textSecondary,
+  @override
+  final double minExtent;
+
+  static double maxExtentFor(BuildContext context) {
+    final r = context.r;
+    return HomeCategoryRow.heightFor(context, showSelection: true) +
+        r.rh(8) +
+        r.rh(8);
+  }
+
+  static double minExtentFor(BuildContext context) {
+    return HomeCategoryStrip.heightFor(context);
+  }
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final range = (maxExtent - minExtent).clamp(1.0, double.infinity);
+    final t = (shrinkOffset / range).clamp(0.0, 1.0);
+    final largeOpacity = (1.0 - t / 0.55).clamp(0.0, 1.0);
+    final compactOpacity = ((t - 0.38) / 0.42).clamp(0.0, 1.0);
+
+    final selectedIndex = chips.indexWhere(
+      (c) => c.sectionId == selectedSectionId,
+    );
+    final resolvedIndex = selectedIndex < 0 ? null : selectedIndex;
+    final items = [
+      for (final chip in chips)
+        _categoryItemFor(chip, onTap: () => onSelected(chip.sectionId)),
+    ];
+
+    return ClipRect(
+      child: ColoredBox(
+        color: AppColors.homeBg,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            IgnorePointer(
+              ignoring: largeOpacity < 0.2,
+              child: Opacity(
+                opacity: largeOpacity,
+                child: Transform.scale(
+                  alignment: Alignment.topCenter,
+                  scale: 1.0 - (0.1 * t),
+                  child: OverflowBox(
+                    alignment: Alignment.topCenter,
+                    maxHeight: double.infinity,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const VGapPx(8),
+                        HomeCategoryRow(items: items, selectedIndex: resolvedIndex),
+                        const VGapPx(8),
+                      ],
+                    ),
                   ),
                 ),
-                VGapPx(6),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  height: r.rh(2.5),
-                  width: selected ? r.rw(22) : 0,
-                  decoration: BoxDecoration(
-                    color: AppColors.homeNavy,
-                    borderRadius: BorderRadius.circular(r.rw(2)),
-                  ),
-                ),
-              ],
+              ),
             ),
-          );
-        },
+            IgnorePointer(
+              ignoring: compactOpacity < 0.5,
+              child: Opacity(
+                opacity: compactOpacity,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: HomeCategoryStrip(
+                    items: items,
+                    selectedIndex: resolvedIndex,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
+  }
+
+  @override
+  bool shouldRebuild(covariant CategoriesChipHeaderDelegate oldDelegate) {
+    return maxExtent != oldDelegate.maxExtent ||
+        minExtent != oldDelegate.minExtent ||
+        selectedSectionId != oldDelegate.selectedSectionId ||
+        chips.length != oldDelegate.chips.length;
   }
 }
 

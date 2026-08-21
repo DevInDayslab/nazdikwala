@@ -4,8 +4,6 @@ enum ShopsFilterType { nearby, topRated, favorites, deals }
 
 enum ShopsQuickFilterType { quickFilters, openNow, underOneKm }
 
-enum ShopFulfillmentMode { visit, delivery }
-
 enum ShopReportReason { fraud, fakeListing }
 
 class ShopItem {
