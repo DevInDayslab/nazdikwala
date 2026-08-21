@@ -2,11 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/app_config.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../onboarding/application/onboarding_provider.dart';
+import '../../profile/application/profile_provider.dart';
 import '../application/cart_provider.dart';
 import '../application/checkout_delivery_provider.dart';
+import '../application/checkout_order_repository_provider.dart';
 import '../data/cart_models.dart';
 import '../data/checkout_constants.dart';
 import '../data/checkout_delivery_models.dart';
@@ -71,6 +75,92 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
   }
 
+  String _fulfillmentType(CheckoutDeliverySelection selection) {
+    return selection.isDelivery ? 'VENDOR_DELIVERY' : 'SELF_PICKUP';
+  }
+
+  String _paymentMode() {
+    return switch (_paymentMethod) {
+      CheckoutPaymentMethod.upi => 'DIRECT_UPI',
+      CheckoutPaymentMethod.cards || CheckoutPaymentMethod.netbanking =>
+        'RAZORPAY',
+    };
+  }
+
+  Future<void> proceedToConfirmation() async {
+    if (_isProceeding) return;
+    setState(() => _isProceeding = true);
+    try {
+      if (!AppConfig.useApi) {
+        await openCheckoutConfirmation(context, widget.sellerId);
+        return;
+      }
+
+      final onboarding = ref.read(onboardingProvider);
+      if (!onboarding.isAuthenticated) {
+        throw Exception('Please sign in to place an order');
+      }
+
+      final cartNotifier = ref.read(cartProvider.notifier);
+      await cartNotifier.syncSellerCart(widget.sellerId);
+
+      final deliverySelection = ref.read(checkoutDeliveryProvider)[widget.sellerId] ??
+          const CheckoutDeliverySelection();
+      final group = _sellerGroup(ref.read(cartProvider));
+      if (group == null) {
+        throw Exception('No items found for this seller');
+      }
+      final deliveryConfig = checkoutDeliveryConfigFor(group);
+      final resolvedSelection = resolveCheckoutDeliverySelection(
+        selection: deliverySelection,
+        config: deliveryConfig,
+      );
+
+      String? addressId;
+      if (resolvedSelection.isDelivery) {
+        final addresses = ref.read(profileProvider).addresses;
+        final defaultAddress = addresses
+            .where((a) => a.isDefault)
+            .followedBy(addresses)
+            .firstOrNull;
+        addressId = defaultAddress?.id;
+        if (addressId == null || addressId.isEmpty) {
+          throw Exception('Add a delivery address before placing this order');
+        }
+      }
+
+      final order = await ref.read(checkoutOrderRepositoryProvider).createOrder(
+            vendorId: widget.sellerId,
+            fulfillmentType: _fulfillmentType(resolvedSelection),
+            paymentMode: _paymentMode(),
+            customerAddressId: addressId,
+            fastDelivery: resolvedSelection.fastDeliveryEnabled,
+          );
+
+      // Independent per-vendor order: clear only this seller from the cart.
+      cartNotifier.removeSellerItems(widget.sellerId);
+
+      if (!mounted) return;
+      await openCheckoutConfirmation(
+        context,
+        widget.sellerId,
+        orderId: order.id,
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      final message = error is ApiException
+          ? error.message
+          : error.toString().replaceFirst('Exception: ', '');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isProceeding = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
@@ -115,18 +205,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       group: group,
       selection: resolvedSelection,
     );
-
-    Future<void> proceedToConfirmation() async {
-      if (_isProceeding) return;
-      setState(() => _isProceeding = true);
-      try {
-        await openCheckoutConfirmation(context, widget.sellerId);
-      } finally {
-        if (mounted) {
-          setState(() => _isProceeding = false);
-        }
-      }
-    }
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,

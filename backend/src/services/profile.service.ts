@@ -185,22 +185,33 @@ export class CartService {
     vendorId: string,
     items: Array<{ productId: string; quantity: number }>,
   ) {
-    const vendor = await this.repos.vendor.findById(vendorId);
+    const vendor = await this.repos.vendor.findVerifiedById(vendorId);
     if (!vendor) throw notFound("Vendor not found");
+    if (vendor.vendorKind !== "SHOP") {
+      throw forbidden("Only shop vendors support cart checkout");
+    }
+
+    if (items.length === 0) {
+      const existing = await this.repos.cart.findActiveCart(userId);
+      if (existing) {
+        await this.repos.cart.replaceCart(userId, vendorId, []);
+      }
+      return { items: [], subtotalMinor: 0, itemCount: 0 };
+    }
 
     const resolvedItems = [];
     for (const item of items) {
-      const product = await this.repos.product.findById(item.productId);
-      if (!product || product.vendorId !== vendorId) {
+      const row = await this.repos.catalog.findProductWithInventory(item.productId);
+      if (!row || row.product.vendorId !== vendorId || !row.product.isActive) {
         throw badRequest("Invalid product for vendor");
       }
-      if (!product.isAvailable) {
-        throw badRequest(`${product.name} is not available`);
+      if (!this.repos.catalog.isProductAvailable(row.product, row.inventory)) {
+        throw badRequest(`${row.product.name} is not available`);
       }
       resolvedItems.push({
         productId: item.productId,
         quantity: item.quantity,
-        unitPrice: product.price,
+        unitPrice: row.product.price,
       });
     }
 

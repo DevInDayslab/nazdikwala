@@ -20,9 +20,15 @@ ApiException apiExceptionFromDio(DioException error) {
         'Check your internet connection and try again.',
       );
     case DioExceptionType.connectionError:
+      final isLocal =
+          serverUrl.contains('127.0.0.1') || serverUrl.contains('localhost');
       return ApiException(
-        'Unable to connect to the server. '
-        'Check your internet connection and try again.',
+        isLocal
+            ? 'Unable to reach the local API at $serverUrl. '
+                'Keep the backend running and ensure adb reverse is set '
+                '(adb reverse tcp:8080 tcp:8080), then tap Retry.'
+            : 'Unable to connect to the server. '
+                'Check your internet connection and try again.',
       );
     case DioExceptionType.badResponse:
       final data = error.response?.data;

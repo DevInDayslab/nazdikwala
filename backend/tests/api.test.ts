@@ -264,6 +264,22 @@ describe("v1 API", () => {
     };
     expect(product.vendorId).toBe(shop!.id);
     expect(product.mrpMinor).toBeGreaterThanOrEqual(product.priceMinor);
+
+    const sectionId = (
+      storefrontResponse.json() as { sections: Array<{ id: string }> }
+    ).sections[0]!.id;
+    const sectionCatalogueResponse = await app.inject({
+      method: "GET",
+      url: `/v1/vendors/${shop!.id}/catalogue?sectionId=${sectionId}`,
+    });
+    expect(sectionCatalogueResponse.statusCode).toBe(200);
+    const sectionCatalogue = sectionCatalogueResponse.json() as {
+      sections: Array<{ id: string; products: unknown[] }>;
+      total: number;
+    };
+    expect(sectionCatalogue.sections).toHaveLength(1);
+    expect(sectionCatalogue.sections[0]!.id).toBe(sectionId);
+    expect(sectionCatalogue.total).toBeGreaterThan(0);
     },
     20000,
   );

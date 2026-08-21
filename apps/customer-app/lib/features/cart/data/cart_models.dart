@@ -65,10 +65,15 @@ class CartSellerGroup {
 }
 
 class CartState {
-  const CartState({this.items = const [], this.couponApplied = false});
+  const CartState({
+    this.items = const [],
+    this.couponApplied = false,
+    this.syncError,
+  });
 
   final List<CartLineItem> items;
   final bool couponApplied;
+  final String? syncError;
 
   bool get isEmpty => items.isEmpty;
 
@@ -114,10 +119,16 @@ class CartState {
         .toList();
   }
 
-  CartState copyWith({List<CartLineItem>? items, bool? couponApplied}) {
+  CartState copyWith({
+    List<CartLineItem>? items,
+    bool? couponApplied,
+    String? syncError,
+    bool clearSyncError = false,
+  }) {
     return CartState(
       items: items ?? this.items,
       couponApplied: couponApplied ?? this.couponApplied,
+      syncError: clearSyncError ? null : (syncError ?? this.syncError),
     );
   }
 }

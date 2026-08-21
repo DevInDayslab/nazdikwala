@@ -1,6 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_config.dart';
+import '../../../core/network/api_client.dart';
+import '../../onboarding/application/onboarding_provider.dart';
 import '../../products/data/product_models.dart';
+import '../application/cart_repository_provider.dart';
 import '../data/cart_formatters.dart';
 import '../data/cart_mock_data.dart';
 import '../data/cart_models.dart';
@@ -10,10 +14,80 @@ final cartProvider = NotifierProvider<CartNotifier, CartState>(
 );
 
 class CartNotifier extends Notifier<CartState> {
+  String? _lastVendorId;
+
+  bool get isApiEnabled => AppConfig.useApi;
+  bool get canSyncWithBackend =>
+      AppConfig.useApi && ref.read(onboardingProvider).isAuthenticated;
+
   @override
   CartState build() {
     ref.keepAlive();
+    ref.listen(onboardingProvider, (previous, next) {
+      if (!AppConfig.useApi) return;
+      if (next.isAuthenticated && previous?.isAuthenticated != true) {
+        Future.microtask(refreshFromApi);
+      }
+      if (!next.isAuthenticated && previous?.isAuthenticated == true) {
+        _lastVendorId = null;
+        state = const CartState();
+      }
+    });
+
+    if (AppConfig.useApi) {
+      if (ref.read(onboardingProvider).isAuthenticated) {
+        Future.microtask(refreshFromApi);
+      }
+      return const CartState();
+    }
     return const CartState(items: CartMockData.initialItems);
+  }
+
+  Future<void> refreshFromApi() async {
+    if (!canSyncWithBackend) return;
+
+    try {
+      final cart = await ref.read(cartRepositoryProvider).getCart();
+      if (cart != null) {
+        if (cart.items.isNotEmpty) {
+          _lastVendorId = cart.items.first.sellerId;
+        }
+        state = cart.copyWith(clearSyncError: true);
+      } else {
+        state = const CartState();
+      }
+    } on Object catch (error) {
+      state = state.copyWith(syncError: _errorMessage(error));
+    }
+  }
+
+  Future<void> _syncToApi() async {
+    if (!canSyncWithBackend) return;
+
+    final vendorId = state.items.isNotEmpty
+        ? state.items.first.sellerId
+        : _lastVendorId;
+    if (vendorId == null || vendorId.isEmpty) {
+      return;
+    }
+
+    try {
+      final cart = await ref.read(cartRepositoryProvider).replaceCart(
+            vendorId: vendorId,
+            items: state.items,
+          );
+      if (cart.items.isNotEmpty) {
+        _lastVendorId = cart.items.first.sellerId;
+      }
+      state = cart.copyWith(clearSyncError: true);
+    } on Object catch (error) {
+      state = state.copyWith(syncError: _errorMessage(error));
+    }
+  }
+
+  String _errorMessage(Object error) {
+    if (error is ApiException) return error.message;
+    return error.toString().replaceFirst('Exception: ', '');
   }
 
   void addProduct(ProductDetail product, {int quantity = 1}) {
@@ -48,7 +122,9 @@ class CartNotifier extends Notifier<CartState> {
       );
     }
 
-    state = state.copyWith(items: items);
+    _lastVendorId = product.seller.shopId;
+    state = state.copyWith(items: items, clearSyncError: true);
+    Future.microtask(_syncToApi);
   }
 
   void incrementQuantity(String lineKey) {
@@ -71,17 +147,57 @@ class CartNotifier extends Notifier<CartState> {
   }
 
   void removeItem(String lineKey) {
+    if (state.items.isNotEmpty) {
+      _lastVendorId = state.items.first.sellerId;
+    }
     state = state.copyWith(
       items: state.items.where((item) => item.lineKey != lineKey).toList(),
+      clearSyncError: true,
     );
+    Future.microtask(_syncToApi);
   }
 
   void toggleCoupon() {
     state = state.copyWith(couponApplied: !state.couponApplied);
   }
 
-  void clearCart() {
-    state = const CartState();
+  void removeSellerItems(String sellerId) {
+    if (state.items.any((item) => item.sellerId == sellerId)) {
+      _lastVendorId = sellerId;
+    }
+    state = state.copyWith(
+      items: state.items.where((item) => item.sellerId != sellerId).toList(),
+      clearSyncError: true,
+    );
+    Future.microtask(_syncToApi);
+  }
+
+  /// Sync only one seller's lines to the single-vendor backend cart.
+  Future<void> syncSellerCart(String sellerId) async {
+    if (!canSyncWithBackend) return;
+    final sellerItems =
+        state.items.where((item) => item.sellerId == sellerId).toList();
+    if (sellerItems.isEmpty) {
+      throw Exception('No items found for this seller');
+    }
+
+    try {
+      final cart = await ref.read(cartRepositoryProvider).replaceCart(
+            vendorId: sellerId,
+            items: sellerItems,
+          );
+      _lastVendorId = sellerId;
+      // Keep other sellers locally; merge API lines for this seller.
+      final otherItems =
+          state.items.where((item) => item.sellerId != sellerId).toList();
+      state = CartState(
+        items: [...otherItems, ...cart.items],
+        couponApplied: state.couponApplied,
+      );
+    } on Object catch (error) {
+      state = state.copyWith(syncError: _errorMessage(error));
+      rethrow;
+    }
   }
 
   void _updateQuantity(
@@ -95,8 +211,7 @@ class CartNotifier extends Notifier<CartState> {
       return item;
     }).toList();
 
-    state = state.copyWith(
-      items: updated,
-    );
+    state = state.copyWith(items: updated, clearSyncError: true);
+    Future.microtask(_syncToApi);
   }
 }

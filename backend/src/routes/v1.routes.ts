@@ -4,7 +4,8 @@ import { z } from "zod";
 import { authenticate, optionalAuthenticate } from "../middleware/authenticate.js";
 import { validateBody, validateParams, validateQuery } from "../middleware/validate.js";
 import type { AuthenticatedRequest } from "../types/auth.js";
-import { notFound } from "../utils/errors.js";
+import { badRequest, notFound } from "../utils/errors.js";
+import { relocateSeedData } from "../db/relocate-vendors.js";
 import {
   addressBodySchema,
   addressIdParamsSchema,
@@ -14,12 +15,18 @@ import {
   createOrderBodySchema,
   discoveryQuerySchema,
   nazdikwalaIdParamsSchema,
+  orderCancelBodySchema,
   orderIdParamsSchema,
+  orderRejectBodySchema,
+  orderStatusBodySchema,
   ordersListQuerySchema,
   otpRequestBodySchema,
   otpVerifyBodySchema,
   authLoginBodySchema,
   paginationQuerySchema,
+  paymentConfirmationBodySchema,
+  mediaUploadIntentBodySchema,
+  mediaAssetParamsSchema,
   productIdParamsSchema,
   profileUpdateBodySchema,
   refreshBodySchema,
@@ -27,6 +34,7 @@ import {
   searchQuerySchema,
   vendorCatalogueQuerySchema,
   vendorIdParamsSchema,
+  vendorOrderParamsSchema,
   vendorServicesQuerySchema,
 } from "../validators/index.js";
 
@@ -256,7 +264,11 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
     async (request) => {
       const { vendorId } = request.params as { vendorId: string };
-      const query = request.query as { limit: number; cursor?: string };
+      const query = request.query as {
+        limit: number;
+        cursor?: string;
+        sectionId?: string;
+      };
       return services.catalog.getCatalogue(vendorId, query);
     },
   );
@@ -271,7 +283,11 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
     async (request) => {
       const { vendorId } = request.params as { vendorId: string };
-      const query = request.query as { limit: number; cursor?: string };
+      const query = request.query as {
+        limit: number;
+        cursor?: string;
+        sectionId?: string;
+      };
       return services.catalog.getVendorServices(vendorId, query);
     },
   );
@@ -404,6 +420,245 @@ export async function registerV1Routes(app: FastifyInstance) {
   );
 
   app.post(
+    "/orders/:orderId/cancel",
+    {
+      preHandler: [
+        authenticate,
+        validateParams(orderIdParamsSchema),
+        validateBody(orderCancelBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { orderId } = request.params as { orderId: string };
+      const body = request.body as { reason?: string };
+      return services.order.cancelOrder(user.id, orderId, body.reason);
+    },
+  );
+
+  app.post(
+    "/orders/:orderId/payment-confirmations",
+    {
+      preHandler: [
+        authenticate,
+        validateParams(orderIdParamsSchema),
+        validateBody(paymentConfirmationBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { orderId } = request.params as { orderId: string };
+      const body = request.body as {
+        role: "customer" | "vendor";
+        vendorId?: string;
+        screenshotAssetId?: string;
+        outcome?: "received" | "denied";
+        reason?: string;
+      };
+
+      if (body.role === "vendor" && body.outcome === "denied") {
+        if (!body.vendorId) {
+          throw badRequest("vendorId is required when denying payment");
+        }
+        return services.order.denyPayment(
+          user.id,
+          orderId,
+          body.vendorId,
+          body.reason,
+        );
+      }
+
+      return services.order.confirmPayment(
+        user.id,
+        orderId,
+        body.role,
+        body.vendorId,
+        body.screenshotAssetId,
+      );
+    },
+  );
+
+  app.post(
+    "/media/upload-intents",
+    {
+      preHandler: [authenticate, validateBody(mediaUploadIntentBodySchema)],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as {
+        purpose:
+          | "payment_screenshot"
+          | "product_image"
+          | "profile_image"
+          | "generic";
+        contentType: string;
+        byteSize?: number;
+      };
+      return services.media.createUploadIntent(user.id, body);
+    },
+  );
+
+  app.put(
+    "/media/:assetId/content",
+    {
+      preHandler: [authenticate, validateParams(mediaAssetParamsSchema)],
+    },
+    async (request, reply) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { assetId } = request.params as { assetId: string };
+      const contentType = request.headers["content-type"];
+      const raw = request.body;
+      let buffer: Buffer;
+      if (Buffer.isBuffer(raw)) {
+        buffer = raw;
+      } else if (typeof raw === "string") {
+        buffer = Buffer.from(raw);
+      } else if (raw instanceof Uint8Array) {
+        buffer = Buffer.from(raw);
+      } else {
+        throw badRequest("Expected raw binary upload body");
+      }
+      const asset = await services.media.uploadContent(
+        user.id,
+        assetId,
+        buffer,
+        typeof contentType === "string" ? contentType.split(";")[0]?.trim() : undefined,
+      );
+      return reply.send(asset);
+    },
+  );
+
+  app.get(
+    "/media/:assetId",
+    {
+      preHandler: [authenticate, validateParams(mediaAssetParamsSchema)],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { assetId } = request.params as { assetId: string };
+      const vendorId =
+        typeof request.query === "object" &&
+        request.query &&
+        "vendorId" in request.query
+          ? String((request.query as { vendorId?: string }).vendorId ?? "")
+          : undefined;
+      return services.media.getAsset(
+        user.id,
+        assetId,
+        vendorId ? { vendorId } : undefined,
+      );
+    },
+  );
+
+  app.get(
+    "/media/:assetId/content",
+    {
+      preHandler: [authenticate, validateParams(mediaAssetParamsSchema)],
+    },
+    async (request, reply) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { assetId } = request.params as { assetId: string };
+      const vendorId =
+        typeof request.query === "object" &&
+        request.query &&
+        "vendorId" in request.query
+          ? String((request.query as { vendorId?: string }).vendorId ?? "") ||
+            undefined
+          : undefined;
+      const content = await services.media.readContent(
+        user.id,
+        assetId,
+        vendorId,
+      );
+      return reply
+        .header("Content-Type", content.mimeType)
+        .send(content.bytes);
+    },
+  );
+
+  app.get(
+    "/vendors/:vendorId/orders/:orderId",
+    {
+      preHandler: [authenticate, validateParams(vendorOrderParamsSchema)],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { vendorId, orderId } = request.params as {
+        vendorId: string;
+        orderId: string;
+      };
+      return services.order.getOrder(user.id, orderId, { vendorId });
+    },
+  );
+
+  app.post(
+    "/vendors/:vendorId/orders/:orderId/accept",
+    {
+      preHandler: [authenticate, validateParams(vendorOrderParamsSchema)],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { vendorId, orderId } = request.params as {
+        vendorId: string;
+        orderId: string;
+      };
+      return services.order.acceptOrder(vendorId, orderId, user.id);
+    },
+  );
+
+  app.post(
+    "/vendors/:vendorId/orders/:orderId/reject",
+    {
+      preHandler: [
+        authenticate,
+        validateParams(vendorOrderParamsSchema),
+        validateBody(orderRejectBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { vendorId, orderId } = request.params as {
+        vendorId: string;
+        orderId: string;
+      };
+      const body = request.body as { reason?: string };
+      return services.order.rejectOrder(
+        vendorId,
+        orderId,
+        body.reason,
+        user.id,
+      );
+    },
+  );
+
+  app.post(
+    "/vendors/:vendorId/orders/:orderId/status",
+    {
+      preHandler: [
+        authenticate,
+        validateParams(vendorOrderParamsSchema),
+        validateBody(orderStatusBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { vendorId, orderId } = request.params as {
+        vendorId: string;
+        orderId: string;
+      };
+      const body = request.body as {
+        toStatus: "PACKING" | "OUT_FOR_DELIVERY" | "DELIVERED" | "COMPLETED";
+      };
+      return services.order.updateOrderStatus(
+        vendorId,
+        orderId,
+        body.toStatus,
+        user.id,
+      );
+    },
+  );
+
+  app.post(
     "/orders/:orderId/reviews",
     {
       preHandler: [
@@ -527,4 +782,29 @@ export async function registerV1Routes(app: FastifyInstance) {
       })),
     };
   });
+
+  if (app.config.apiEnv !== "production") {
+    app.post("/dev/relocate-vendors", async (request) => {
+      const body = request.body as { lat?: number; lng?: number };
+      const lat = Number(body.lat);
+      const lng = Number(body.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        throw badRequest("lat and lng are required");
+      }
+
+      const { vendorsUpdated, jobsUpdated } = await relocateSeedData(
+        app.db!,
+        lat,
+        lng,
+      );
+      return {
+        success: true,
+        updated: vendorsUpdated,
+        vendorsUpdated,
+        jobsUpdated,
+        lat,
+        lng,
+      };
+    });
+  }
 }

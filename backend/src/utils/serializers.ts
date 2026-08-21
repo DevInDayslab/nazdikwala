@@ -289,6 +289,28 @@ export function serializeOrderDetail(
   order: OrderRow,
   items: OrderItemRow[],
   vendor: VendorRow,
+  extras?: {
+    timeline?: Array<{
+      fromStatus: string | null;
+      toStatus: string;
+      reason: string | null;
+      createdAt: Date;
+    }>;
+    actions?: string[];
+    paymentConfirmation?: {
+      status: string;
+      screenshotAssetId: string | null;
+      screenshot: {
+        assetId: string;
+        url: string | null;
+        mimeType: string;
+        status: string;
+      } | null;
+      claimedAt: string;
+      capturedAt: string | null;
+    } | null;
+    viewerUserId?: string;
+  },
 ) {
   return {
     ...serializeOrderSummary(order, vendor.name),
@@ -321,6 +343,22 @@ export function serializeOrderDetail(
     couponLabel: order.couponLabel,
     placedAt: order.createdAt.toISOString(),
     fastDelivery: order.fastDelivery === 1,
+    acceptedAt: order.acceptedAt?.toISOString() ?? null,
+    rejectedAt: order.rejectedAt?.toISOString() ?? null,
+    cancelledAt: order.cancelledAt?.toISOString() ?? null,
+    deliveredAt: order.deliveredAt?.toISOString() ?? null,
+    completedAt: order.completedAt?.toISOString() ?? null,
+    customerMarkedPaidAt: order.customerMarkedPaidAt?.toISOString() ?? null,
+    disputeDeadlineAt: order.disputeDeadlineAt?.toISOString() ?? null,
+    paymentConfirmation: extras?.paymentConfirmation ?? null,
+    timeline:
+      extras?.timeline?.map((entry) => ({
+        fromStatus: entry.fromStatus,
+        toStatus: entry.toStatus,
+        reason: entry.reason,
+        createdAt: entry.createdAt.toISOString(),
+      })) ?? [],
+    actions: extras?.actions ?? [],
   };
 }
 

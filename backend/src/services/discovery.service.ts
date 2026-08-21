@@ -150,6 +150,26 @@ export class DiscoveryService {
         isOpenNow: this.isVendorOpen(entry.vendor, hoursByVendor),
       }));
 
+    if (
+      filtered.length === 0 &&
+      process.env.API_ENV !== "production" &&
+      candidates.length > 0
+    ) {
+      filtered = candidates
+        .map((vendor) => ({
+          vendor,
+          distanceMeters: haversineDistanceMeters(
+            input.lat,
+            input.lng,
+            Number(vendor.latitude),
+            Number(vendor.longitude),
+          ),
+          isFavorite: favoriteIds.has(vendor.id),
+          isOpenNow: this.isVendorOpen(vendor, hoursByVendor),
+        }))
+        .sort((a, b) => a.distanceMeters - b.distanceMeters);
+    }
+
     if (input.openNow) {
       filtered = filtered.filter((entry) => entry.isOpenNow);
     }

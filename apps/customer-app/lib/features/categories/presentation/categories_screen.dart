@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/location/location_provider.dart';
 import '../../discovery/application/discovery_provider.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
 import '../../shops/presentation/shop_navigation.dart';
@@ -21,11 +22,23 @@ class CategoriesScreen extends ConsumerStatefulWidget {
 }
 
 class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
+  static const _foodCategorySlugs = {
+    'restaurant-food',
+    'bakery-sweets',
+    'cafe-beverages',
+  };
+
   final _sectionKeys = <String, GlobalKey>{
     for (final chip in CategoriesMockData.chips) chip.sectionId: GlobalKey(),
   };
 
   String _selectedSectionId = CategoriesMockData.chips.first.sectionId;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() => ref.read(geoLocationProvider.future));
+  }
 
   void _showComingSoon(String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -91,6 +104,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   List<CategorySectionData> _sections(
     List<CategoryTileData> shopTiles,
     List<CategoryTileData> serviceTiles,
+    List<CategoryTileData> foodTiles,
   ) {
     return CategoriesMockData.sections.map((section) {
       if (section.id == 'shop' && shopTiles.isNotEmpty) {
@@ -107,6 +121,13 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
           items: serviceTiles,
         );
       }
+      if (section.id == 'food' && foodTiles.isNotEmpty) {
+        return CategorySectionData(
+          id: section.id,
+          title: section.title,
+          items: foodTiles,
+        );
+      }
       return section;
     }).toList();
   }
@@ -119,20 +140,71 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     );
 
     final shopTiles = shopCategories.maybeWhen(
-      data: (categories) =>
-          categories.map(VendorUiMapper.toCategoryTile).toList(),
-      orElse: () => CategoriesMockData.sections
-          .firstWhere((section) => section.id == 'shop')
-          .items,
+      data: (categories) {
+        final tiles = categories
+            .where((category) => !_foodCategorySlugs.contains(category.slug))
+            .map(VendorUiMapper.toCategoryTile)
+            .toList();
+        if (tiles.isEmpty) {
+          return CategoriesMockData.shopNearby.items;
+        }
+        return tiles;
+      },
+      orElse: () => CategoriesMockData.shopNearby.items,
+    );
+    final foodTiles = shopCategories.maybeWhen(
+      data: (categories) {
+        final tiles = categories
+            .where((category) => _foodCategorySlugs.contains(category.slug))
+            .map(VendorUiMapper.toCategoryTile)
+            .toList();
+        if (tiles.isEmpty) {
+          return CategoriesMockData.foodDining.items;
+        }
+        return tiles;
+      },
+      orElse: () => CategoriesMockData.foodDining.items,
     );
     final serviceTiles = serviceCategories.maybeWhen(
-      data: (categories) =>
-          categories.map(VendorUiMapper.toCategoryTile).toList(),
-      orElse: () => CategoriesMockData.sections
-          .firstWhere((section) => section.id == 'services')
-          .items,
+      data: (categories) {
+        final tiles =
+            categories.map(VendorUiMapper.toCategoryTile).toList();
+        if (tiles.isEmpty) {
+          return CategoriesMockData.homeServices.items;
+        }
+        return tiles;
+      },
+      orElse: () => CategoriesMockData.homeServices.items,
     );
-    final sections = _sections(shopTiles, serviceTiles);
+    final spotlightStores = ref
+        .watch(discoveryResultProvider(shopsDiscoveryParams))
+        .maybeWhen(
+          data: (result) {
+            if (result.vendors.isEmpty) {
+              return CategoriesMockData.spotlightStores;
+            }
+            return result.vendors
+                .take(4)
+                .map(VendorUiMapper.toCategorySpotlight)
+                .toList();
+          },
+          orElse: () => CategoriesMockData.spotlightStores,
+        );
+    final lifestylePicks = ref
+        .watch(discoveryResultProvider(shopsDiscoveryParams))
+        .maybeWhen(
+          data: (result) {
+            if (result.sponsored.isEmpty) {
+              return CategoriesMockData.lifestylePicks;
+            }
+            return result.sponsored
+                .take(4)
+                .map(VendorUiMapper.toCategorySpotlight)
+                .toList();
+          },
+          orElse: () => CategoriesMockData.lifestylePicks,
+        );
+    final sections = _sections(shopTiles, serviceTiles, foodTiles);
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -178,7 +250,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                   SliverToBoxAdapter(
                     child: CategoriesSpotlightRow(
                       key: const Key('spotlight-stores'),
-                      stores: CategoriesMockData.spotlightStores,
+                      stores: spotlightStores,
                       onTap: _openSpotlight,
                     ),
                   ),
@@ -191,7 +263,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                   SliverToBoxAdapter(
                     child: CategoriesSpotlightRow(
                       key: const Key('lifestyle-picks'),
-                      stores: CategoriesMockData.lifestylePicks,
+                      stores: lifestylePicks,
                       onTap: _openSpotlight,
                     ),
                   ),

@@ -80,12 +80,14 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? body,
     Map<String, dynamic>? queryParameters,
+    Map<String, String>? headers,
   }) {
     return runApiRequest(() async {
       final response = await _dio.post<Map<String, dynamic>>(
         path,
         data: body,
         queryParameters: queryParameters,
+        options: headers == null ? null : Options(headers: headers),
       );
       return response.data ?? {};
     });
@@ -120,6 +122,26 @@ class ApiClient {
   Future<Map<String, dynamic>> deleteJson(String path) {
     return runApiRequest(() async {
       final response = await _dio.delete<Map<String, dynamic>>(path);
+      return response.data ?? {};
+    });
+  }
+
+  Future<Map<String, dynamic>> putBytes(
+    String path, {
+    required List<int> bytes,
+    required String contentType,
+  }) {
+    return runApiRequest(() async {
+      final response = await _dio.put<Map<String, dynamic>>(
+        path,
+        data: bytes,
+        options: Options(
+          headers: {
+            Headers.contentTypeHeader: contentType,
+            Headers.contentLengthHeader: bytes.length,
+          },
+        ),
+      );
       return response.data ?? {};
     });
   }

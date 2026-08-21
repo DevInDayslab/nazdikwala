@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -84,8 +85,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final phone = ProfileScreen.formatPhone(
       profile.phone.isNotEmpty ? profile.phone : onboarding.phoneNumber,
     );
-    final ordersCount =
-        OrdersMockData.activeOrders.length + OrdersMockData.pastOrders.length;
+    final ordersCount = AppConfig.useApi
+        ? profile.ordersCount
+        : (OrdersMockData.activeOrders.length +
+            OrdersMockData.pastOrders.length);
+    final savedCount = profile.savedItemsCount;
     final avatarUrl = profile.profileImageUrl;
 
     final r = context.r;
@@ -127,7 +131,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             VGapPx(14),
             ProfileQuickStats(
               ordersCount: ordersCount,
-              wishlistCount: profile.wishlist.length,
+              wishlistCount: savedCount,
+              wishlistLabel: AppConfig.useApi ? 'Saved' : 'Wishlist',
               onOrdersTap: () => context.push(AppRoutes.orders),
               onWishlistTap: () => context.push(AppRoutes.profileWishlist),
             ),
@@ -153,8 +158,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   onTap: () => context.push(AppRoutes.profileAddresses),
                 ),
                 ProfileMenuItem(
-                  label: 'Wishlist',
-                  subtitle: '${profile.wishlist.length} items',
+                  label: AppConfig.useApi ? 'Saved shops' : 'Wishlist',
+                  subtitle: AppConfig.useApi
+                      ? '$savedCount saved'
+                      : '$savedCount items',
                   icon: LucideIcons.heart,
                   onTap: () => context.push(AppRoutes.profileWishlist),
                 ),

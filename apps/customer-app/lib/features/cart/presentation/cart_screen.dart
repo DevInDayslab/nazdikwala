@@ -63,6 +63,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final deliveryFees = cartTotalDeliveryFees(cart, deliverySessions);
     final payableTotal = cartPayableGrandTotal(cart, deliverySessions);
     final groups = _filteredGroups(cart.sellerGroups, deliverySessions);
+    final syncError = cart.syncError;
+    final needsLogin =
+        notifier.isApiEnabled && !profile.isAuthenticated;
     final r = context.r;
 
     return Scaffold(
@@ -74,6 +77,28 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             child: Column(
               children: [
                 CartHeader(itemCount: cart.totalItemCount),
+                if (needsLogin)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(r.rw(16), 0, r.rw(16), r.rh(8)),
+                    child: Text(
+                      'Sign in to sync your cart with the server.',
+                      style: TextStyle(
+                        fontSize: r.sp(12),
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ),
+                if (syncError != null && syncError.isNotEmpty)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(r.rw(16), 0, r.rw(16), r.rh(8)),
+                    child: Text(
+                      syncError,
+                      style: TextStyle(
+                        fontSize: r.sp(12),
+                        color: AppColors.error,
+                      ),
+                    ),
+                  ),
                 if (!cart.isEmpty)
                   CartCategoryTabs(
                     selected: _filter,

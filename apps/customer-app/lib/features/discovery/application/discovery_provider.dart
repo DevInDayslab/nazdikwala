@@ -75,14 +75,16 @@ final vendorProductsProvider =
 
 final searchResultsProvider = FutureProvider.family<SearchResult, String>(
   (ref, query) async {
-    if (!AppConfig.useApi || query.trim().isEmpty) {
+    final trimmed = query.trim();
+    if (!AppConfig.useApi || trimmed.isEmpty) {
       return const SearchResult();
     }
     final coordinates = ref.watch(currentCoordinatesProvider);
     return ref.watch(discoveryRepositoryProvider).search(
-          query,
+          trimmed,
           lat: coordinates.latitude,
           lng: coordinates.longitude,
+          radiusMeters: homeDiscoveryParams.radiusMeters,
         );
   },
 );
@@ -111,6 +113,32 @@ class DiscoveryQueryParams {
   final String? sortBy;
   final int limit;
   final String? cursor;
+
+  DiscoveryQueryParams copyWith({
+    int? radiusMeters,
+    String? query,
+    String? category,
+    String? vendorKind,
+    bool? openNow,
+    bool? lateNight,
+    double? minRating,
+    String? sortBy,
+    int? limit,
+    String? cursor,
+  }) {
+    return DiscoveryQueryParams(
+      radiusMeters: radiusMeters ?? this.radiusMeters,
+      query: query ?? this.query,
+      category: category ?? this.category,
+      vendorKind: vendorKind ?? this.vendorKind,
+      openNow: openNow ?? this.openNow,
+      lateNight: lateNight ?? this.lateNight,
+      minRating: minRating ?? this.minRating,
+      sortBy: sortBy ?? this.sortBy,
+      limit: limit ?? this.limit,
+      cursor: cursor ?? this.cursor,
+    );
+  }
 
   @override
   bool operator ==(Object other) {
@@ -143,7 +171,11 @@ class DiscoveryQueryParams {
 }
 
 const homeDiscoveryParams = DiscoveryQueryParams(limit: 10);
-const shopsDiscoveryParams = DiscoveryQueryParams(limit: 20);
+const shopsDiscoveryParams = DiscoveryQueryParams(
+  vendorKind: 'SHOP',
+  radiusMeters: 50000,
+  limit: 20,
+);
 const topRatedDiscoveryParams = DiscoveryQueryParams(
   sortBy: 'topRated',
   limit: 10,

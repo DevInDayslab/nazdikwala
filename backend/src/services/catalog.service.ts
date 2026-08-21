@@ -12,6 +12,7 @@ import {
 type PaginationInput = {
   limit?: number;
   cursor?: string;
+  sectionId?: string;
 };
 
 export class CatalogService {
@@ -80,9 +81,21 @@ export class CatalogService {
     const offset = input.cursor ? Number.parseInt(input.cursor, 10) || 0 : 0;
 
     const sections = await this.repos.catalog.listSectionsByVendor(vendorId);
-    const productRows = await this.repos.catalog.listAvailableProductsByVendor(
+    if (
+      input.sectionId &&
+      !sections.some((section) => section.id === input.sectionId)
+    ) {
+      throw notFound("Section not found");
+    }
+
+    let productRows = await this.repos.catalog.listAvailableProductsByVendor(
       vendorId,
     );
+    if (input.sectionId) {
+      productRows = productRows.filter(
+        (row) => row.product.catalogSectionId === input.sectionId,
+      );
+    }
 
     const sectionMap = new Map(
       sections.map((section) => [
@@ -108,14 +121,21 @@ export class CatalogService {
       unsectioned.push(item);
     }
 
-    const groupedSections = [...sectionMap.values()].filter(
+    let groupedSections = [...sectionMap.values()].filter(
       (section) => section.products.length > 0,
     );
+    if (input.sectionId) {
+      groupedSections = groupedSections.filter(
+        (section) => section.id === input.sectionId,
+      );
+    }
 
-    const flatProducts = [
-      ...groupedSections.flatMap((section) => section.products),
-      ...unsectioned,
-    ];
+    const flatProducts = input.sectionId
+      ? groupedSections.flatMap((section) => section.products)
+      : [
+          ...groupedSections.flatMap((section) => section.products),
+          ...unsectioned,
+        ];
     const page = flatProducts.slice(offset, offset + limit);
     const nextOffset = offset + page.length;
     const nextCursor =
@@ -138,7 +158,19 @@ export class CatalogService {
     const offset = input.cursor ? Number.parseInt(input.cursor, 10) || 0 : 0;
 
     const sections = await this.repos.catalog.listSectionsByVendor(vendorId);
-    const serviceRows = await this.repos.catalog.listServicesByVendor(vendorId);
+    if (
+      input.sectionId &&
+      !sections.some((section) => section.id === input.sectionId)
+    ) {
+      throw notFound("Section not found");
+    }
+
+    let serviceRows = await this.repos.catalog.listServicesByVendor(vendorId);
+    if (input.sectionId) {
+      serviceRows = serviceRows.filter(
+        (service) => service.catalogSectionId === input.sectionId,
+      );
+    }
 
     const sectionMap = new Map(
       sections.map((section) => [
@@ -164,14 +196,21 @@ export class CatalogService {
       unsectioned.push(item);
     }
 
-    const groupedSections = [...sectionMap.values()].filter(
+    let groupedSections = [...sectionMap.values()].filter(
       (section) => section.services.length > 0,
     );
+    if (input.sectionId) {
+      groupedSections = groupedSections.filter(
+        (section) => section.id === input.sectionId,
+      );
+    }
 
-    const flatServices = [
-      ...groupedSections.flatMap((section) => section.services),
-      ...unsectioned,
-    ];
+    const flatServices = input.sectionId
+      ? groupedSections.flatMap((section) => section.services)
+      : [
+          ...groupedSections.flatMap((section) => section.services),
+          ...unsectioned,
+        ];
     const page = flatServices.slice(offset, offset + limit);
     const nextOffset = offset + page.length;
     const nextCursor =

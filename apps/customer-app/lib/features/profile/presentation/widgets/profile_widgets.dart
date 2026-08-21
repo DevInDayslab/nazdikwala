@@ -165,12 +165,14 @@ class ProfileQuickStats extends StatelessWidget {
     required this.wishlistCount,
     required this.onOrdersTap,
     required this.onWishlistTap,
+    this.wishlistLabel = 'Wishlist',
   });
 
   final int ordersCount;
   final int wishlistCount;
   final VoidCallback onOrdersTap;
   final VoidCallback onWishlistTap;
+  final String wishlistLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -195,7 +197,7 @@ class ProfileQuickStats extends StatelessWidget {
           Container(width: 1, height: r.rh(36), color: AppColors.border),
           Expanded(
             child: _StatCell(
-              label: 'Wishlist',
+              label: wishlistLabel,
               value: '$wishlistCount',
               onTap: onWishlistTap,
             ),

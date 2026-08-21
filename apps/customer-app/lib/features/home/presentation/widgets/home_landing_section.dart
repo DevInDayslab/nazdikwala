@@ -85,7 +85,9 @@ class HomeLandingSection extends StatelessWidget {
               iconColor: AppColors.categoryFood,
               iconBgColor: AppColors.categoryFoodBg,
               imageAsset: HomeCategoryAssets.food,
-              onTap: () => context.push(AppRoutes.punjabiDhaba),
+              onTap: () => context.push(
+                '${AppRoutes.shopsNearYou}?category=restaurant-food',
+              ),
             ),
             HomeCategoryItem(
               icon: LucideIcons.ticket,

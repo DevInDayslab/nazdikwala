@@ -14,14 +14,28 @@ class DealLockedBanner extends StatelessWidget {
     super.key,
     required this.timestamp,
     this.paymentMarked = false,
+    this.awaitingAcceptance = false,
+    this.orderNumber,
   });
 
   final String timestamp;
   final bool paymentMarked;
+  final bool awaitingAcceptance;
+  final String? orderNumber;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final title = paymentMarked
+        ? 'Payment marked'
+        : awaitingAcceptance
+            ? 'Request sent'
+            : 'Deal Secured';
+    final subtitle = paymentMarked
+        ? 'Seller notified${orderNumber != null ? ' • $orderNumber' : ''}'
+        : awaitingAcceptance
+            ? 'Waiting for shop to accept (5 min)${orderNumber != null ? ' • $orderNumber' : ''}'
+            : 'Complete payment to lock your deal';
 
     return Container(
       margin: r.screenPadding.copyWith(top: 0, bottom: 0),
@@ -49,7 +63,7 @@ class DealLockedBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  paymentMarked ? 'Deal Locked!' : 'Deal Secured',
+                  title,
                   style: GoogleFonts.inter(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w800,
@@ -58,9 +72,7 @@ class DealLockedBanner extends StatelessWidget {
                 ),
                 VGapPx(2),
                 Text(
-                  paymentMarked
-                      ? 'Token paid • seller notified'
-                      : 'Complete payment to lock your deal',
+                  subtitle,
                   style: GoogleFonts.inter(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
@@ -472,8 +484,10 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
     required this.bankDetails,
     required this.tokenAmount,
     required this.onCopyUpi,
-    required this.onMarkPaid,
+    this.onMarkPaid,
+    this.onOpenUpi,
     this.hasMarkedPaid = false,
+    this.isMarkingPaid = false,
   });
 
   final SellerTokenPaymentTab selectedTab;
@@ -482,8 +496,10 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
   final String bankDetails;
   final int tokenAmount;
   final VoidCallback onCopyUpi;
-  final VoidCallback onMarkPaid;
+  final VoidCallback? onMarkPaid;
+  final VoidCallback? onOpenUpi;
   final bool hasMarkedPaid;
+  final bool isMarkingPaid;
 
   @override
   Widget build(BuildContext context) {
@@ -559,8 +575,29 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
             ),
           ),
           VGapPx(14),
+          if (onOpenUpi != null) ...[
+            OutlinedButton.icon(
+              onPressed: hasMarkedPaid ? null : onOpenUpi,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.homeNavActive,
+                minimumSize: Size(double.infinity, r.rh(46)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(r.radiusLg),
+                ),
+              ),
+              icon: Icon(LucideIcons.smartphone, size: r.sp(16)),
+              label: Text(
+                'Pay with UPI app',
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(14),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            VGapPx(10),
+          ],
           FilledButton.icon(
-            onPressed: hasMarkedPaid ? null : onMarkPaid,
+            onPressed: hasMarkedPaid || isMarkingPaid ? null : onMarkPaid,
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.homeNavActive,
               foregroundColor: Colors.white,
@@ -578,7 +615,9 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
             label: Text(
               hasMarkedPaid
                   ? 'Payment Marked'
-                  : 'I Have Paid ${CartFormatters.inr(tokenAmount)}',
+                  : isMarkingPaid
+                      ? 'Submitting...'
+                      : 'I Have Paid ${CartFormatters.inr(tokenAmount)}',
               style: GoogleFonts.inter(
                 fontSize: r.sp(14),
                 fontWeight: FontWeight.w700,
@@ -759,10 +798,12 @@ class ConfirmationWaitingCard extends StatelessWidget {
     super.key,
     required this.timestamp,
     this.sellerNotified = true,
+    this.message,
   });
 
   final String timestamp;
   final bool sellerNotified;
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
@@ -780,9 +821,10 @@ class ConfirmationWaitingCard extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              sellerNotified
-                  ? 'Seller notified of your payment'
-                  : 'Waiting for seller confirmation',
+              message ??
+                  (sellerNotified
+                      ? 'Seller notified of your payment'
+                      : 'Waiting for seller confirmation'),
               style: GoogleFonts.inter(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w600,

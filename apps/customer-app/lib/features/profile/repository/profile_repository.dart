@@ -69,4 +69,10 @@ abstract class ProfileRepository {
   Future<SavedAddress> updateAddress(SavedAddress address);
 
   Future<void> deleteAddress(String addressId);
+
+  Future<List<FavoriteShop>> listFavorites();
+
+  Future<void> addFavorite(String vendorId);
+
+  Future<void> removeFavorite(String vendorId);
 }

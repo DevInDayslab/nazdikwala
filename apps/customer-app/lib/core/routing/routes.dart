@@ -26,8 +26,11 @@ abstract final class AppRoutes {
       '/profile/orders/track/$orderId';
   static const cart = '/cart';
   static String checkoutPath(String sellerId) => '/cart/checkout/$sellerId';
-  static String checkoutConfirmationPath(String sellerId) =>
-      '/cart/checkout/$sellerId/confirmed';
+  static String checkoutConfirmationPath(String sellerId, {String? orderId}) {
+    final base = '/cart/checkout/$sellerId/confirmed';
+    if (orderId == null || orderId.isEmpty) return base;
+    return '$base?orderId=$orderId';
+  }
   static const profile = '/profile';
   static const profileEdit = '/profile/edit';
   static const profileAddresses = '/profile/addresses';

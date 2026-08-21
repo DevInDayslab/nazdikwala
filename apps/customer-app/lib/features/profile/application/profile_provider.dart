@@ -1,8 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/config/device_config.dart';
+import '../../../core/location/location_provider.dart';
 import '../../../core/network/api_client.dart';
+import '../../discovery/application/discovery_provider.dart';
 import '../../onboarding/application/onboarding_provider.dart';
+import '../../orders/application/orders_provider.dart';
+import '../../orders/application/orders_repository_provider.dart';
+import '../../orders/data/orders_mock_data.dart';
 import '../data/profile_mock_data.dart';
 import '../data/profile_models.dart';
 import '../data/profile_repository_impl.dart';
@@ -21,10 +27,15 @@ class ProfileNotifier extends Notifier<ProfileState> {
 
   @override
   ProfileState build() {
+    if (AppConfig.useApi) {
+      return const ProfileState();
+    }
     return ProfileState(
       wishlist: List<WishlistItem>.from(ProfileMockData.wishlist),
       walletBalance: 650,
       transactions: List<WalletTransaction>.from(ProfileMockData.transactions),
+      ordersCount:
+          OrdersMockData.activeOrders.length + OrdersMockData.pastOrders.length,
     );
   }
 
@@ -51,15 +62,133 @@ class ProfileNotifier extends Notifier<ProfileState> {
 
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
-      final profile = await _repository.getMe();
-      final addresses = await _repository.listAddresses();
+      var profile = await _repository.getMe();
+      profile = await _ensureProfileDetails(profile);
+
+      var addresses = await _repository.listAddresses();
+      addresses = await _ensureDefaultAddress(addresses);
+
+      var favorites = await _repository.listFavorites();
+      favorites = await _ensureFavorites(favorites);
+
+      final ordersCount = await _loadOrdersCount();
+
       _applyUserProfile(profile);
-      state = state.copyWith(addresses: addresses);
+      state = state.copyWith(
+        addresses: addresses,
+        favorites: favorites,
+        wishlist: const [],
+        ordersCount: ordersCount,
+        walletBalance: 0,
+        transactions: const [],
+      );
     } catch (error) {
       state = state.copyWith(
         isLoading: false,
         errorMessage: _errorMessage(error),
       );
+    }
+  }
+
+  Future<UserProfile> _ensureProfileDetails(UserProfile profile) async {
+    final onboarding = ref.read(onboardingProvider);
+    final needsName =
+        (profile.name == null || profile.name!.trim().isEmpty) &&
+        onboarding.fullName.trim().isNotEmpty;
+
+    if (!needsName) {
+      return profile;
+    }
+
+    return _repository.updateProfile(name: onboarding.fullName.trim());
+  }
+
+  Future<List<SavedAddress>> _ensureDefaultAddress(
+    List<SavedAddress> addresses,
+  ) async {
+    if (addresses.isNotEmpty) {
+      return addresses;
+    }
+
+    final onboarding = ref.read(onboardingProvider);
+    final city = onboarding.city.trim().isNotEmpty
+        ? onboarding.city.trim()
+        : 'Nearby';
+    final street = onboarding.street.trim().isNotEmpty
+        ? onboarding.street.trim()
+        : 'Near you';
+    final houseNumber = onboarding.houseNumber.trim();
+    final pincode = onboarding.pincode.trim().isNotEmpty
+        ? onboarding.pincode.trim()
+        : '000000';
+    final label = onboarding.addressLabel.trim().isNotEmpty
+        ? onboarding.addressLabel.trim()
+        : 'Home';
+
+    final coords = DeviceConfig.hasDevFixedLocation
+        ? (
+            lat: DeviceConfig.devFixedLat!,
+            lng: DeviceConfig.devFixedLng!,
+          )
+        : (
+            lat: ref.read(currentCoordinatesProvider).latitude,
+            lng: ref.read(currentCoordinatesProvider).longitude,
+          );
+
+    final created = await _repository.createAddress(
+      SavedAddress(
+        id: '',
+        label: label,
+        houseNumber: houseNumber,
+        street: street,
+        city: city,
+        pincode: pincode,
+        isDefault: true,
+        latitude: coords.lat,
+        longitude: coords.lng,
+      ),
+    );
+    return [created];
+  }
+
+  Future<List<FavoriteShop>> _ensureFavorites(
+    List<FavoriteShop> favorites,
+  ) async {
+    if (favorites.isNotEmpty) {
+      return favorites;
+    }
+
+    try {
+      final discovery = await ref.read(
+        discoveryResultProvider(shopsDiscoveryParams).future,
+      );
+      final vendors = discovery.vendors.take(3).toList();
+      if (vendors.isEmpty) {
+        return favorites;
+      }
+
+      for (final vendor in vendors) {
+        await _repository.addFavorite(vendor.id);
+      }
+      return _repository.listFavorites();
+    } on Object {
+      return favorites;
+    }
+  }
+
+  Future<int> _loadOrdersCount() async {
+    final onboarding = ref.read(onboardingProvider);
+    if (!onboarding.isAuthenticated) {
+      return 0;
+    }
+
+    try {
+      await ref.read(ordersProvider.notifier).refresh();
+      final active = ref.read(ordersProvider).activeOrders.length;
+      final past = await ref.read(ordersRepositoryProvider).listPastOrders();
+      return active + past.length;
+    } on Object {
+      return 0;
     }
   }
 
@@ -281,6 +410,24 @@ class ProfileNotifier extends Notifier<ProfileState> {
     await updateAddress(address.copyWith(isDefault: true));
   }
 
+  Future<void> removeFavorite(String vendorId) async {
+    if (!AppConfig.useApi) {
+      state = state.copyWith(
+        favorites: state.favorites
+            .where((item) => item.vendorId != vendorId)
+            .toList(),
+      );
+      return;
+    }
+
+    await _repository.removeFavorite(vendorId);
+    state = state.copyWith(
+      favorites: state.favorites
+          .where((item) => item.vendorId != vendorId)
+          .toList(),
+    );
+  }
+
   void upgradeToPremium() {
     state = state.copyWith(isPremium: true);
   }
@@ -312,10 +459,16 @@ class ProfileNotifier extends Notifier<ProfileState> {
   }
 
   void reset() {
+    if (AppConfig.useApi) {
+      state = const ProfileState();
+      return;
+    }
     state = ProfileState(
       wishlist: List<WishlistItem>.from(ProfileMockData.wishlist),
       walletBalance: 650,
       transactions: List<WalletTransaction>.from(ProfileMockData.transactions),
+      ordersCount:
+          OrdersMockData.activeOrders.length + OrdersMockData.pastOrders.length,
     );
   }
 

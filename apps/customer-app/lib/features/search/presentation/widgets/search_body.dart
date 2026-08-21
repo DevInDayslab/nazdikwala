@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../home/data/home_feed_models.dart';
 import '../../../messages/presentation/messages_navigation.dart';
 import '../../data/search_mock_data.dart';
 import '../../data/search_models.dart';
@@ -19,6 +20,7 @@ class SearchDiscoveryBody extends StatelessWidget {
   const SearchDiscoveryBody({
     super.key,
     required this.recentSearches,
+    this.suggestedSellers = const [],
     this.onRecentSelect,
     this.onRecentRemove,
     this.onClearRecents,
@@ -28,6 +30,7 @@ class SearchDiscoveryBody extends StatelessWidget {
   });
 
   final List<String> recentSearches;
+  final List<HomeSellerItem> suggestedSellers;
   final ValueChanged<String>? onRecentSelect;
   final ValueChanged<String>? onRecentRemove;
   final VoidCallback? onClearRecents;
@@ -37,6 +40,10 @@ class SearchDiscoveryBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sellers = suggestedSellers.isNotEmpty
+        ? suggestedSellers
+        : SearchMockData.suggestedSellers;
+
     return ListView(
       physics: const BouncingScrollPhysics(),
       padding: EdgeInsets.only(bottom: context.r.rh(16)),
@@ -59,7 +66,7 @@ class SearchDiscoveryBody extends StatelessWidget {
         ),
         VGapPx(22),
         SearchSuggestedSection(
-          sellers: SearchMockData.suggestedSellers,
+          sellers: sellers,
           onSeeAll: onSuggestedSeeAll,
         ),
       ],
@@ -73,11 +80,13 @@ class SearchResultsBody extends StatelessWidget {
     required this.query,
     required this.results,
     this.lockedRegion,
+    this.onResultTap,
   });
 
   final String query;
   final List<SearchResultItem> results;
   final SearchLockedRegionData? lockedRegion;
+  final ValueChanged<SearchResultItem>? onResultTap;
 
   @override
   Widget build(BuildContext context) {
@@ -108,6 +117,7 @@ class SearchResultsBody extends StatelessWidget {
             padding: EdgeInsets.only(bottom: r.rh(12)),
             child: SearchResultCard(
               item: result,
+              onTap: () => onResultTap?.call(result),
               onChatSeller: () => openSellerChat(context, result.sellerName),
             ),
           ),
@@ -118,6 +128,61 @@ class SearchResultsBody extends StatelessWidget {
           SearchLockedSection(data: lockedRegion!),
         ],
       ],
+    );
+  }
+}
+
+class SearchErrorBody extends StatelessWidget {
+  const SearchErrorBody({super.key, required this.message, this.onRetry});
+
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Center(
+      child: Padding(
+        padding: r.screenPadding,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              LucideIcons.wifiOff,
+              size: r.sp(36),
+              color: AppColors.error,
+            ),
+            VGapPx(12),
+            Text(
+              'Couldn’t load results',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(16),
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            VGapPx(6),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                fontWeight: FontWeight.w400,
+                color: AppColors.textMuted,
+              ),
+            ),
+            if (onRetry != null) ...[
+              VGapPx(16),
+              TextButton(
+                onPressed: onRetry,
+                child: const Text('Try again'),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
