@@ -1,0 +1,775 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_responsive.dart';
+import '../domain/catalog_item.dart';
+
+/// Add or edit a catalogue item (local preview until product APIs exist).
+class AddEditItemScreen extends StatefulWidget {
+  const AddEditItemScreen({
+    super.key,
+    this.initialItem,
+    this.onSave,
+    this.onBack,
+    this.onPickPhoto,
+  });
+
+  final CatalogItem? initialItem;
+  final ValueChanged<CatalogItem>? onSave;
+  final VoidCallback? onBack;
+
+  /// Test seam for photo picking. Defaults to [ImagePicker].
+  final Future<String?> Function(ImageSource source)? onPickPhoto;
+
+  bool get isEditing => initialItem != null;
+
+  @override
+  State<AddEditItemScreen> createState() => _AddEditItemScreenState();
+}
+
+class _AddEditItemScreenState extends State<AddEditItemScreen> {
+  late final TextEditingController _titleController;
+  late final TextEditingController _descriptionController;
+  late final TextEditingController _priceController;
+  late CatalogItemCategory _category;
+  late bool _isActive;
+  String? _photoPath;
+
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.initialItem;
+    _titleController = TextEditingController(text: item?.name ?? '');
+    _descriptionController = TextEditingController(
+      text: item?.description ?? '',
+    );
+    _priceController = TextEditingController(
+      text: item == null || item.priceRupees == 0 ? '' : '${item.priceRupees}',
+    );
+    _category = item?.category ?? CatalogItemCategory.dairy;
+    _isActive = item?.isAvailable ?? true;
+    _titleController.addListener(_onFormChanged);
+    _priceController.addListener(_onFormChanged);
+  }
+
+  void _onFormChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _titleController
+      ..removeListener(_onFormChanged)
+      ..dispose();
+    _descriptionController.dispose();
+    _priceController
+      ..removeListener(_onFormChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _handleBack() {
+    if (widget.onBack != null) {
+      widget.onBack!();
+      return;
+    }
+    Navigator.of(context).maybePop();
+  }
+
+  bool get _canSave {
+    final title = _titleController.text.trim();
+    final price = int.tryParse(_priceController.text.trim());
+    return title.isNotEmpty && price != null && price >= 0;
+  }
+
+  void _save() {
+    if (!_canSave) return;
+
+    final price = int.parse(_priceController.text.trim());
+    final existing = widget.initialItem;
+    final item = CatalogItem(
+      id: existing?.id ?? 'item-${DateTime.now().millisecondsSinceEpoch}',
+      name: _titleController.text.trim(),
+      description: _descriptionController.text.trim(),
+      priceLabel: '₹$price',
+      category: _category,
+      isAvailable: _isActive,
+      imageUrl: existing?.imageUrl,
+    );
+
+    if (widget.onSave != null) {
+      widget.onSave!(item);
+      return;
+    }
+    Navigator.of(context).pop(item);
+  }
+
+  Future<void> _openPhotoPicker() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(context.r.radiusXl),
+        ),
+      ),
+      builder: (context) {
+        final r = context.r;
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(r.rw(8), r.rh(8), r.rw(8), r.rh(12)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: r.rw(36),
+                    height: r.rh(4),
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(r.rw(999)),
+                    ),
+                  ),
+                ),
+                VGapPx(16),
+                Padding(
+                  padding: r.screenPadding,
+                  child: Text(
+                    'Product photo',
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(16),
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.vendorDark,
+                    ),
+                  ),
+                ),
+                VGapPx(8),
+                ListTile(
+                  key: const Key('item_photo_gallery'),
+                  leading: const Icon(
+                    Icons.photo_library_outlined,
+                    color: AppColors.vendorDark,
+                  ),
+                  title: Text(
+                    'Choose from gallery',
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(14),
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.vendorDark,
+                    ),
+                  ),
+                  onTap: () => Navigator.pop(context, ImageSource.gallery),
+                ),
+                ListTile(
+                  key: const Key('item_photo_camera'),
+                  leading: const Icon(
+                    Icons.photo_camera_outlined,
+                    color: AppColors.vendorDark,
+                  ),
+                  title: Text(
+                    'Take a photo',
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(14),
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.vendorDark,
+                    ),
+                  ),
+                  onTap: () => Navigator.pop(context, ImageSource.camera),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (!mounted || source == null) return;
+
+    final path = widget.onPickPhoto != null
+        ? await widget.onPickPhoto!(source)
+        : (await ImagePicker().pickImage(
+            source: source,
+            imageQuality: 90,
+          ))?.path;
+
+    if (!mounted || path == null) return;
+    setState(() => _photoPath = path);
+  }
+
+  Future<void> _openCategoryPicker() async {
+    final selected = await showModalBottomSheet<CatalogItemCategory>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(context.r.radiusXl),
+        ),
+      ),
+      builder: (context) {
+        final r = context.r;
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(r.rw(8), r.rh(8), r.rw(8), r.rh(12)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: r.rw(36),
+                    height: r.rh(4),
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(r.rw(999)),
+                    ),
+                  ),
+                ),
+                VGapPx(16),
+                Padding(
+                  padding: r.screenPadding,
+                  child: Text(
+                    'Category',
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(16),
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.vendorDark,
+                    ),
+                  ),
+                ),
+                VGapPx(8),
+                for (final category in CatalogItemCategory.values)
+                  ListTile(
+                    key: Key('item_category_${category.name}'),
+                    title: Text(
+                      category.label,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(14),
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.vendorDark,
+                      ),
+                    ),
+                    trailing: category == _category
+                        ? Icon(
+                            LucideIcons.check,
+                            size: r.sp(18),
+                            color: AppColors.brandOrange,
+                          )
+                        : null,
+                    onTap: () => Navigator.pop(context, category),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (!mounted || selected == null) return;
+    setState(() => _category = selected);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final title = widget.isEditing ? 'Edit Item' : 'Add Item';
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark.copyWith(
+        statusBarColor: Colors.transparent,
+      ),
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  r.rw(16),
+                  r.rh(8),
+                  r.rw(16),
+                  r.rh(8),
+                ),
+                child: Row(
+                  children: [
+                    _BackButton(onTap: _handleBack),
+                    Expanded(
+                      child: Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(18),
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: r.rw(40)),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: r.screenInsets(top: r.rh(8), bottom: r.rh(24)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _PhotoUploadCard(
+                        photoPath: _photoPath,
+                        onTap: _openPhotoPicker,
+                      ),
+                      VGapPx(22),
+                      Text(
+                        'BASIC DETAILS',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(11),
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      VGapPx(10),
+                      _SectionCard(
+                        children: [
+                          _LabeledField(
+                            fieldKey: const Key('item_title_field'),
+                            label: 'TITLE',
+                            controller: _titleController,
+                            hintText: 'Item name',
+                            textCapitalization: TextCapitalization.words,
+                          ),
+                          VGapPx(16),
+                          _LabeledField(
+                            fieldKey: const Key('item_description_field'),
+                            label: 'DESCRIPTION',
+                            controller: _descriptionController,
+                            hintText: 'Short description',
+                            maxLines: 2,
+                            textCapitalization: TextCapitalization.sentences,
+                          ),
+                        ],
+                      ),
+                      VGapPx(22),
+                      Text(
+                        'PRICING & INVENTORY',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(11),
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      VGapPx(10),
+                      _SectionCard(
+                        children: [
+                          _PriceRow(controller: _priceController),
+                          VGapPx(4),
+                          const Divider(height: 1, color: AppColors.border),
+                          _CategoryRow(
+                            category: _category,
+                            onTap: _openCategoryPicker,
+                          ),
+                          const Divider(height: 1, color: AppColors.border),
+                          _ActiveRow(
+                            isActive: _isActive,
+                            onChanged: (value) {
+                              setState(() => _isActive = value);
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: r.screenInsets(top: r.rh(8), bottom: r.rh(16)),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: r.buttonHeight,
+                  child: ElevatedButton(
+                    key: const Key('save_item_button'),
+                    onPressed: _canSave ? _save : null,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.vendorDark,
+                      disabledBackgroundColor: AppColors.vendorDark.withValues(
+                        alpha: 0.45,
+                      ),
+                      foregroundColor: Colors.white,
+                      disabledForegroundColor: Colors.white.withValues(
+                        alpha: 0.6,
+                      ),
+                      elevation: 0,
+                      shadowColor: Colors.transparent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(r.radiusMd),
+                      ),
+                      textStyle: GoogleFonts.inter(
+                        fontSize: r.sp(16),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    child: const Text('Save Item'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BackButton extends StatelessWidget {
+  const _BackButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Material(
+      color: const Color(0xFFEEF0F4),
+      shape: const CircleBorder(),
+      child: InkWell(
+        key: const Key('add_edit_item_back'),
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: SizedBox(
+          width: r.rw(40),
+          height: r.rw(40),
+          child: Icon(
+            LucideIcons.chevronLeft,
+            size: r.sp(22),
+            color: AppColors.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PhotoUploadCard extends StatelessWidget {
+  const _PhotoUploadCard({required this.photoPath, required this.onTap});
+
+  final String? photoPath;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final hasPhoto = photoPath != null;
+
+    return Material(
+      color: const Color(0xFFF3F4F7),
+      borderRadius: BorderRadius.circular(r.rw(18)),
+      child: InkWell(
+        key: const Key('item_photo_picker'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(r.rw(18)),
+        child: Ink(
+          height: r.rh(168),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF3F4F7),
+            borderRadius: BorderRadius.circular(r.rw(18)),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: hasPhoto
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(r.rw(18)),
+                  child: Image.file(
+                    File(photoPath!),
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    height: double.infinity,
+                  ),
+                )
+              : Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      LucideIcons.camera,
+                      size: r.sp(28),
+                      color: AppColors.textMuted,
+                    ),
+                    VGapPx(12),
+                    Text(
+                      'Tap to upload product photo',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(14),
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    VGapPx(4),
+                    Text(
+                      'AI Camera or Gallery',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(12),
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(16), r.rw(16), r.rh(16)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.rw(16)),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.8)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: r.rw(10),
+            offset: Offset(0, r.rh(2)),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+  }
+}
+
+class _LabeledField extends StatelessWidget {
+  const _LabeledField({
+    required this.label,
+    required this.controller,
+    this.fieldKey,
+    this.hintText,
+    this.maxLines = 1,
+    this.textCapitalization = TextCapitalization.none,
+  });
+
+  final Key? fieldKey;
+  final String label;
+  final TextEditingController controller;
+  final String? hintText;
+  final int maxLines;
+  final TextCapitalization textCapitalization;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: r.sp(10.5),
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.9,
+            color: AppColors.textMuted,
+          ),
+        ),
+        VGapPx(8),
+        TextField(
+          key: fieldKey,
+          controller: controller,
+          maxLines: maxLines,
+          textCapitalization: textCapitalization,
+          style: GoogleFonts.inter(
+            fontSize: r.sp(15),
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+            height: 1.3,
+          ),
+          decoration: InputDecoration(
+            hintText: hintText,
+            hintStyle: GoogleFonts.inter(
+              fontSize: r.sp(15),
+              fontWeight: FontWeight.w500,
+              color: AppColors.textMuted,
+            ),
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(
+              horizontal: r.rw(12),
+              vertical: r.rh(12),
+            ),
+            filled: true,
+            fillColor: AppColors.background,
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(r.rw(12)),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(r.rw(12)),
+              borderSide: const BorderSide(
+                color: AppColors.vendorDark,
+                width: 1.3,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PriceRow extends StatelessWidget {
+  const _PriceRow({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: r.rh(6)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Price (₹)',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(14),
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          SizedBox(
+            width: r.rw(88),
+            child: TextField(
+              key: const Key('item_price_field'),
+              controller: controller,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.right,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(6),
+              ],
+              style: GoogleFonts.inter(
+                fontSize: r.sp(15),
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+              decoration: const InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                hintText: '0',
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({required this.category, required this.onTap});
+
+  final CatalogItemCategory category;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return InkWell(
+      key: const Key('item_category_row'),
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: r.rh(14)),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Category',
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(14),
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            Text(
+              category.label,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(14),
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            HGapPx(4),
+            Icon(
+              LucideIcons.chevronRight,
+              size: r.sp(16),
+              color: AppColors.textMuted,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActiveRow extends StatelessWidget {
+  const _ActiveRow({required this.isActive, required this.onChanged});
+
+  final bool isActive;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Padding(
+      padding: EdgeInsets.only(top: r.rh(8)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Item is Active',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(14),
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          Switch.adaptive(
+            key: const Key('item_active_toggle'),
+            value: isActive,
+            onChanged: onChanged,
+            activeThumbColor: Colors.white,
+            activeTrackColor: AppColors.brandOrange,
+            inactiveThumbColor: Colors.white,
+            inactiveTrackColor: const Color(0xFFE5E7EB),
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ],
+      ),
+    );
+  }
+}

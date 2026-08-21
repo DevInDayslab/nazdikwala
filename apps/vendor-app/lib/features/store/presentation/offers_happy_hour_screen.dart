@@ -1,0 +1,426 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_responsive.dart';
+
+/// Vendor-funded coupon + late-night clearance controls (local until offer APIs exist).
+class OffersHappyHourScreen extends StatefulWidget {
+  const OffersHappyHourScreen({
+    super.key,
+    this.initialDiscountPercent = 15,
+    this.initialMinOrderRupees = 200,
+    this.initialLateNightClearanceEnabled = true,
+    this.onBack,
+    this.onCreateCoupon,
+    this.onLateNightClearanceChanged,
+  });
+
+  final int initialDiscountPercent;
+  final int initialMinOrderRupees;
+  final bool initialLateNightClearanceEnabled;
+  final VoidCallback? onBack;
+  final void Function(int discountPercent, int minOrderRupees)? onCreateCoupon;
+  final ValueChanged<bool>? onLateNightClearanceChanged;
+
+  @override
+  State<OffersHappyHourScreen> createState() => _OffersHappyHourScreenState();
+}
+
+class _OffersHappyHourScreenState extends State<OffersHappyHourScreen> {
+  late final TextEditingController _discountController;
+  late final TextEditingController _minOrderController;
+  late bool _lateNightClearanceEnabled;
+
+  @override
+  void initState() {
+    super.initState();
+    _discountController = TextEditingController(
+      text: '${widget.initialDiscountPercent}',
+    );
+    _minOrderController = TextEditingController(
+      text: '${widget.initialMinOrderRupees}',
+    );
+    _lateNightClearanceEnabled = widget.initialLateNightClearanceEnabled;
+    _discountController.addListener(_onFormChanged);
+    _minOrderController.addListener(_onFormChanged);
+  }
+
+  void _onFormChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _discountController
+      ..removeListener(_onFormChanged)
+      ..dispose();
+    _minOrderController
+      ..removeListener(_onFormChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _handleBack() {
+    if (widget.onBack != null) {
+      widget.onBack!();
+      return;
+    }
+    Navigator.of(context).maybePop();
+  }
+
+  int? get _discountPercent {
+    final raw = _discountController.text.trim();
+    if (raw.isEmpty) return null;
+    return int.tryParse(raw);
+  }
+
+  int? get _minOrderRupees {
+    final raw = _minOrderController.text.trim();
+    if (raw.isEmpty) return null;
+    return int.tryParse(raw);
+  }
+
+  bool get _canCreateCoupon {
+    final discount = _discountPercent;
+    final minOrder = _minOrderRupees;
+    return discount != null &&
+        discount > 0 &&
+        discount <= 100 &&
+        minOrder != null &&
+        minOrder >= 0;
+  }
+
+  void _createCoupon() {
+    if (!_canCreateCoupon) return;
+    final discount = _discountPercent!;
+    final minOrder = _minOrderRupees!;
+
+    if (widget.onCreateCoupon != null) {
+      widget.onCreateCoupon!(discount, minOrder);
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$discount% off on orders ₹$minOrder+ created'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _setLateNightClearance(bool enabled) {
+    setState(() => _lateNightClearanceEnabled = enabled);
+    widget.onLateNightClearanceChanged?.call(enabled);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark.copyWith(
+        statusBarColor: Colors.transparent,
+      ),
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: r.screenInsets(top: r.rh(8), bottom: r.rh(12)),
+                child: Row(
+                  children: [
+                    _BackButton(onTap: _handleBack),
+                    HGapPx(12),
+                    Expanded(
+                      child: Text(
+                        'Offers & Happy Hour',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(20),
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: r.screenInsets(top: r.rh(8), bottom: r.rh(24)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'CREATE A COUPON',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(11),
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.7,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      VGapPx(12),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _CouponField(
+                              fieldKey: const Key('offers_discount_field'),
+                              label: 'DISCOUNT %',
+                              controller: _discountController,
+                              suffixText: '%',
+                              hintText: '15',
+                            ),
+                          ),
+                          HGapPx(12),
+                          Expanded(
+                            child: _CouponField(
+                              fieldKey: const Key('offers_min_order_field'),
+                              label: 'MIN. ORDER (₹)',
+                              controller: _minOrderController,
+                              prefixText: '₹',
+                              hintText: '200',
+                            ),
+                          ),
+                        ],
+                      ),
+                      VGapPx(16),
+                      SizedBox(
+                        height: r.buttonHeight,
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          key: const Key('offers_create_coupon_button'),
+                          onPressed: _canCreateCoupon ? _createCoupon : null,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.brandOrange,
+                            disabledBackgroundColor: AppColors.brandOrange
+                                .withValues(alpha: 0.45),
+                            foregroundColor: Colors.white,
+                            disabledForegroundColor: Colors.white.withValues(
+                              alpha: 0.85,
+                            ),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(r.rw(14)),
+                            ),
+                          ),
+                          child: Text(
+                            'Create Coupon',
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(16),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                      VGapPx(20),
+                      _LateNightClearanceCard(
+                        enabled: _lateNightClearanceEnabled,
+                        onChanged: _setLateNightClearance,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BackButton extends StatelessWidget {
+  const _BackButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Material(
+      color: const Color(0xFFEEF0F4),
+      borderRadius: BorderRadius.circular(r.rw(12)),
+      child: InkWell(
+        key: const Key('offers_happy_hour_back'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(r.rw(12)),
+        child: SizedBox(
+          width: r.rw(40),
+          height: r.rw(40),
+          child: Icon(
+            LucideIcons.chevronLeft,
+            size: r.sp(22),
+            color: AppColors.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CouponField extends StatelessWidget {
+  const _CouponField({
+    required this.fieldKey,
+    required this.label,
+    required this.controller,
+    required this.hintText,
+    this.prefixText,
+    this.suffixText,
+  });
+
+  final Key fieldKey;
+  final String label;
+  final TextEditingController controller;
+  final String hintText;
+  final String? prefixText;
+  final String? suffixText;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: r.sp(11),
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.4,
+            color: AppColors.textMuted,
+          ),
+        ),
+        VGapPx(8),
+        TextField(
+          key: fieldKey,
+          controller: controller,
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(prefixText == null ? 3 : 6),
+          ],
+          style: GoogleFonts.inter(
+            fontSize: r.sp(16),
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: hintText,
+            hintStyle: GoogleFonts.inter(
+              fontSize: r.sp(16),
+              fontWeight: FontWeight.w600,
+              color: AppColors.textMuted,
+            ),
+            prefixText: prefixText,
+            prefixStyle: GoogleFonts.inter(
+              fontSize: r.sp(16),
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+            suffixText: suffixText,
+            suffixStyle: GoogleFonts.inter(
+              fontSize: r.sp(16),
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+            filled: true,
+            fillColor: AppColors.surface,
+            contentPadding: EdgeInsets.symmetric(
+              horizontal: r.rw(14),
+              vertical: r.rh(14),
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(r.rw(12)),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(r.rw(12)),
+              borderSide: BorderSide(
+                color: AppColors.border.withValues(alpha: 0.95),
+              ),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(r.rw(12)),
+              borderSide: const BorderSide(
+                color: AppColors.vendorDark,
+                width: 1.5,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LateNightClearanceCard extends StatelessWidget {
+  const _LateNightClearanceCard({
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: r.rw(16), vertical: r.rh(16)),
+      decoration: BoxDecoration(
+        color: AppColors.vendorDark,
+        borderRadius: BorderRadius.circular(r.rw(16)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Late-Night Clearance',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(15),
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+                VGapPx(4),
+                Text(
+                  'Auto 30% off after 10:00 PM',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(12),
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.vendorDarkTextMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          HGapPx(10),
+          Switch.adaptive(
+            key: const Key('offers_late_night_toggle'),
+            value: enabled,
+            onChanged: onChanged,
+            activeThumbColor: Colors.white,
+            activeTrackColor: AppColors.brandOrange,
+            inactiveThumbColor: Colors.white,
+            inactiveTrackColor: AppColors.vendorDarkCard,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ],
+      ),
+    );
+  }
+}

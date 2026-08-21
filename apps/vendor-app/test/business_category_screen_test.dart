@@ -1,0 +1,206 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vendor_app/core/theme/app_colors.dart';
+import 'package:vendor_app/features/onboarding/data/device_location_service.dart';
+import 'package:vendor_app/features/onboarding/data/shop_location_local_store.dart';
+import 'package:vendor_app/features/onboarding/domain/vendor_business_category.dart';
+import 'package:vendor_app/features/onboarding/presentation/business_category_screen.dart';
+import 'package:vendor_app/features/onboarding/presentation/shop_setup_screen.dart';
+
+class _FakeDeviceLocationService implements DeviceLocationService {
+  @override
+  Future<bool> isServiceEnabled() async => true;
+
+  @override
+  Future<LocationPermissionOutcome> requestPermission() async =>
+      LocationPermissionOutcome.granted;
+
+  @override
+  Future<DevicePosition> getCurrentPosition() async {
+    return const DevicePosition(
+      latitude: 23.2332,
+      longitude: 77.4343,
+      accuracyMeters: 12,
+    );
+  }
+
+  @override
+  Future<String> reverseGeocode({
+    required double latitude,
+    required double longitude,
+  }) async {
+    return 'MP Nagar Zone 2, Bhopal';
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  void setPhoneSize(WidgetTester tester) {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
+  Future<Widget> wrap(Widget child) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    return ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        deviceLocationServiceProvider.overrideWithValue(
+          _FakeDeviceLocationService(),
+        ),
+      ],
+      child: MaterialApp(home: child),
+    );
+  }
+
+  test('official taxonomy has 14 shop and 11 service categories', () {
+    expect(VendorBusinessCategories.shop, hasLength(14));
+    expect(VendorBusinessCategories.serviceProviders, hasLength(11));
+    expect(VendorBusinessCategories.all, hasLength(25));
+  });
+
+  testWidgets('category screen starts with nothing selected',
+      (WidgetTester tester) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(await wrap(const BusinessCategoryScreen()));
+
+    expect(find.text('What do you sell?'), findsOneWidget);
+    expect(find.text('Step 3 of 6'), findsOneWidget);
+    expect(find.text('Retail & Kirana'), findsOneWidget);
+    expect(find.text('Food & Dining'), findsOneWidget);
+    expect(find.text('Urban Services'), findsOneWidget);
+    expect(find.text('SELECT TYPE'), findsNothing);
+    expect(find.byIcon(Icons.check_rounded), findsNothing);
+
+    final next = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    expect(next.onPressed, isNull);
+  });
+
+  testWidgets('selecting food shows subtypes, FSSAI, and brand orange check',
+      (WidgetTester tester) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(await wrap(const BusinessCategoryScreen()));
+
+    await tester.tap(find.text('Food & Dining'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('SELECT TYPE'), findsOneWidget);
+    expect(find.text('Bakery & Sweets'), findsOneWidget);
+    expect(find.text('Restaurant & Food'), findsOneWidget);
+    expect(find.text('Cafe & Beverages'), findsOneWidget);
+    expect(find.text('FSSAI LICENSE NUMBER'), findsOneWidget);
+
+    final check = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.byIcon(Icons.check_rounded),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    final decoration = check.decoration! as BoxDecoration;
+    expect(decoration.color, AppColors.brandOrange);
+  });
+
+  testWidgets('selecting retail shows shop subtypes and requires a type',
+      (WidgetTester tester) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(await wrap(const BusinessCategoryScreen()));
+
+    await tester.tap(find.text('Retail & Kirana'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('FSSAI LICENSE NUMBER'), findsNothing);
+    expect(find.text('Grocery & Kirana'), findsOneWidget);
+    expect(find.text('Pharmacy & Chemist'), findsOneWidget);
+    expect(find.text('Electronics & Mobiles'), findsOneWidget);
+
+    var next = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    expect(next.onPressed, isNull);
+
+    await tester.tap(find.text('Grocery & Kirana'));
+    await tester.pumpAndSettle();
+
+    next = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    expect(next.onPressed, isNotNull);
+  });
+
+  testWidgets('selecting services shows official service subtypes',
+      (WidgetTester tester) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(await wrap(const BusinessCategoryScreen()));
+
+    await tester.tap(find.text('Urban Services'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Plumbers'), findsOneWidget);
+    expect(find.text('Electricians'), findsOneWidget);
+    expect(find.text('Salons & Grooming'), findsOneWidget);
+    expect(find.text('Maid & Labour'), findsOneWidget);
+    expect(find.text('Other'), findsOneWidget);
+    expect(find.text('FSSAI LICENSE NUMBER'), findsNothing);
+  });
+
+  testWidgets('other type shows custom field and requires text',
+      (WidgetTester tester) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(await wrap(const BusinessCategoryScreen()));
+
+    await tester.tap(find.text('Food & Dining'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Other'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('CUSTOM TYPE'), findsOneWidget);
+    expect(find.text('e.g. Hardware store'), findsOneWidget);
+
+    var next = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    expect(next.onPressed, isNull);
+
+    await tester.enterText(find.byType(TextField).first, 'Cloud kitchen');
+    await tester.pump();
+
+    next = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    expect(next.onPressed, isNotNull);
+  });
+
+  testWidgets('shop setup next opens store banner then category',
+      (WidgetTester tester) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(await wrap(const ShopSetupScreen()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump();
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add your store banner'), findsOneWidget);
+    expect(find.text('Tell us about your shop'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('store_banner_skip')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('What do you sell?'), findsOneWidget);
+    expect(find.text('Step 3 of 6'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add your store banner'), findsOneWidget);
+    expect(find.text('What do you sell?'), findsNothing);
+  });
+}

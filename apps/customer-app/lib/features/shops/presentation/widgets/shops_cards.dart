@@ -125,6 +125,10 @@ class TopRatedShopCard extends StatelessWidget {
   final ShopItem shop;
   final VoidCallback? onTap;
 
+  /// Square shop-panel ratio. Vendor onboarding crops storefront photos to this
+  /// (`ShopPanelImage.aspectRatio` in vendor-app) so listings link cleanly.
+  static const double imageAspectRatio = 1;
+
   static double imageSize(AppResponsive r) => r.rw(118);
 
   static double listHeight(AppResponsive r) => imageSize(r) + r.rh(48);
@@ -155,7 +159,7 @@ class TopRatedShopCard extends StatelessWidget {
             children: [
               HomeCardImage(
                 width: width,
-                height: width,
+                height: width / imageAspectRatio,
                 imageColor: shop.imageColor,
                 placeholderIcon: shop.placeholderIcon,
                 imageUrl: shop.imageUrl,
