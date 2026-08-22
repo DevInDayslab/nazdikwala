@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/location/location_provider.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
-import '../../../core/location/location_provider.dart';
 import '../../discovery/application/discovery_provider.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
 import '../../shops/presentation/shop_navigation.dart';
@@ -134,6 +134,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final r = context.r;
     final shopCategories = ref.watch(discoveryCategoriesProvider('SHOP'));
     final serviceCategories = ref.watch(
       discoveryCategoriesProvider('SERVICE_PROVIDER'),
@@ -210,79 +211,84 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       backgroundColor: AppColors.homeBg,
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            VGapPx(8),
-            CategoriesSearchBar(
-              onTap: _openSearch,
-              onCameraTap: () => VisualSearchCameraModal.show(context),
-            ),
-            VGapPx(10),
-            CategoriesChipRow(
-              chips: CategoriesMockData.chips,
-              selectedSectionId: _selectedSectionId,
-              onSelected: _scrollToSection,
-            ),
-            Expanded(
-              child: CustomScrollView(
-                key: const Key('categories-scroll'),
-                physics: const BouncingScrollPhysics(),
-                slivers: [
-                  for (final section in sections) ...[
-                    SliverToBoxAdapter(
-                      key: _sectionKeys[section.id],
-                      child: CategoriesSectionTitle(title: section.title),
-                    ),
-                    SliverToBoxAdapter(
-                      child: CategoriesTileRow(
-                        items: section.items,
-                        onTap: _openTile,
-                        rows: section.items.length >= 6 ? 2 : 1,
-                      ),
-                    ),
-                  ],
-                  SliverToBoxAdapter(
-                    key: _sectionKeys['spotlight'],
-                    child: const CategoriesSectionTitle(
-                      title: 'Stores in spotlight',
-                    ),
+        child: CustomScrollView(
+          key: const Key('categories-scroll'),
+          physics: const BouncingScrollPhysics(),
+          slivers: [
+            PinnedHeaderSliver(
+              child: ColoredBox(
+                color: AppColors.homeBg,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: r.rh(8)),
+                  child: CategoriesSearchBar(
+                    onTap: _openSearch,
+                    onCameraTap: () => VisualSearchCameraModal.show(context),
                   ),
-                  SliverToBoxAdapter(
-                    child: CategoriesSpotlightRow(
-                      key: const Key('spotlight-stores'),
-                      stores: spotlightStores,
-                      onTap: _openSpotlight,
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    key: _sectionKeys['lifestyle'],
-                    child: const CategoriesSectionTitle(
-                      title: 'Picks for your lifestyle',
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: CategoriesSpotlightRow(
-                      key: const Key('lifestyle-picks'),
-                      stores: lifestylePicks,
-                      onTap: _openSpotlight,
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    key: _sectionKeys['experiences'],
-                    child: CategoriesSectionTitle(
-                      title: CategoriesMockData.experiences.title,
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: CategoriesTileRow(
-                      items: CategoriesMockData.experiences.items,
-                      onTap: _openTile,
-                    ),
-                  ),
-                  SliverToBoxAdapter(child: VGapPx(28)),
-                ],
+                ),
               ),
             ),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: CategoriesChipHeaderDelegate(
+                chips: CategoriesMockData.chips,
+                selectedSectionId: _selectedSectionId,
+                onSelected: _scrollToSection,
+                maxExtent: CategoriesChipHeaderDelegate.maxExtentFor(context),
+                minExtent: CategoriesChipHeaderDelegate.minExtentFor(context),
+              ),
+            ),
+            for (final section in sections) ...[
+              SliverToBoxAdapter(
+                key: _sectionKeys[section.id],
+                child: CategoriesSectionTitle(title: section.title),
+              ),
+              SliverToBoxAdapter(
+                child: CategoriesTileRow(
+                  items: section.items,
+                  onTap: _openTile,
+                  rows: section.items.length >= 6 ? 2 : 1,
+                ),
+              ),
+            ],
+            SliverToBoxAdapter(
+              key: _sectionKeys['spotlight'],
+              child: const CategoriesSectionTitle(
+                title: 'Stores in spotlight',
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: CategoriesSpotlightRow(
+                key: const Key('spotlight-stores'),
+                stores: spotlightStores,
+                onTap: _openSpotlight,
+              ),
+            ),
+            SliverToBoxAdapter(
+              key: _sectionKeys['lifestyle'],
+              child: const CategoriesSectionTitle(
+                title: 'Picks for your lifestyle',
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: CategoriesSpotlightRow(
+                key: const Key('lifestyle-picks'),
+                stores: lifestylePicks,
+                onTap: _openSpotlight,
+              ),
+            ),
+            SliverToBoxAdapter(
+              key: _sectionKeys['experiences'],
+              child: CategoriesSectionTitle(
+                title: CategoriesMockData.experiences.title,
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: CategoriesTileRow(
+                items: CategoriesMockData.experiences.items,
+                onTap: _openTile,
+              ),
+            ),
+            SliverToBoxAdapter(child: VGapPx(28)),
           ],
         ),
       ),

@@ -535,6 +535,7 @@ class ShopDetailProductsSection extends StatelessWidget {
   });
 
   static const previewCount = 10;
+  static const compactRowLimit = 4;
 
   final List<ShopProductPreview> products;
   final String title;
@@ -543,12 +544,16 @@ class ShopDetailProductsSection extends StatelessWidget {
   final bool carousel;
   final VoidCallback? onViewAll;
 
+  static int _compactColumnCount(int productCount) =>
+      productCount == 3 ? 3 : 2;
+
   @override
   Widget build(BuildContext context) {
     if (products.isEmpty) return const SizedBox.shrink();
 
     final r = context.r;
     final preview = products.take(previewCount).toList();
+    final items = preview.map(_toHomeProduct).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -561,7 +566,9 @@ class ShopDetailProductsSection extends StatelessWidget {
           padding: r.screenPadding.copyWith(top: 0, bottom: 0),
         ),
         VGapPx(12),
-        if (carousel)
+        if (preview.length <= compactRowLimit)
+          _ShopProductsCompactGrid(items: items)
+        else if (carousel)
           _ShopMenuCarousel(
             products: preview,
             onItemTap: onViewAll,
@@ -573,7 +580,7 @@ class ShopDetailProductsSection extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               padding: r.screenPadding.copyWith(top: 0, bottom: 0),
               physics: const BouncingScrollPhysics(),
-              itemCount: preview.length,
+              itemCount: items.length,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 mainAxisExtent: HomeProductCard.tileWidth(r),
@@ -581,7 +588,7 @@ class ShopDetailProductsSection extends StatelessWidget {
                 crossAxisSpacing: r.rh(14),
               ),
               itemBuilder: (context, index) {
-                return HomeProductCard(item: _toHomeProduct(preview[index]));
+                return HomeProductCard(item: items[index]);
               },
             ),
           ),
@@ -589,7 +596,7 @@ class ShopDetailProductsSection extends StatelessWidget {
     );
   }
 
-  HomeProductItem _toHomeProduct(ShopProductPreview product) {
+  static HomeProductItem _toHomeProduct(ShopProductPreview product) {
     return HomeProductItem(
       id: product.id,
       name: product.name,
@@ -600,6 +607,45 @@ class ShopDetailProductsSection extends StatelessWidget {
       imageColor: product.imageColor,
       placeholderIcon: product.placeholderIcon,
       imageUrl: product.imageUrl,
+    );
+  }
+}
+
+class _ShopProductsCompactGrid extends StatelessWidget {
+  const _ShopProductsCompactGrid({required this.items});
+
+  final List<HomeProductItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final columns = ShopDetailProductsSection._compactColumnCount(items.length);
+    final spacing = r.rw(10);
+
+    return Padding(
+      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final tileWidth =
+              (constraints.maxWidth - spacing * (columns - 1)) / columns;
+          final tileHeight = HomeProductCard.tileHeightForWidth(tileWidth, r);
+
+          return GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: items.length,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              mainAxisExtent: tileHeight,
+              mainAxisSpacing: r.rh(14),
+              crossAxisSpacing: spacing,
+            ),
+            itemBuilder: (context, index) {
+              return HomeProductCard(item: items[index]);
+            },
+          );
+        },
+      ),
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:customer_app/features/cart/application/cart_provider.dart';
 import 'package:customer_app/features/shops/data/shop_catalogue_mock_data.dart';
 import 'package:customer_app/features/shops/data/shop_catalogue_models.dart';
 import 'package:customer_app/features/shops/presentation/shop_catalogue_screen.dart';
@@ -83,5 +84,42 @@ void main() {
     expect(find.text('Sort'), findsOneWidget);
     expect(find.text('ADD'), findsWidgets);
     expect(find.text('iPhone 15 128GB'), findsOneWidget);
+    expect(find.text('View Cart'), findsOneWidget);
+    expect(find.byKey(const Key('shop-catalogue-view-cart')), findsOneWidget);
+  });
+
+  testWidgets('view cart appears after adding a product from this shop', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.read(cartProvider.notifier).clearCart();
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: ShopCatalogueScreen(shopId: 'shiv-electronics'),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('View Cart'), findsNothing);
+
+    await tester.tap(find.text('ADD').first);
+    await tester.pump();
+
+    expect(
+      container.read(cartProvider).itemCountForSeller('shiv-electronics'),
+      1,
+    );
+    expect(find.text('View Cart'), findsOneWidget);
+    expect(find.byKey(const Key('shop-catalogue-view-cart')), findsOneWidget);
   });
 }

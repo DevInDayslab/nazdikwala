@@ -149,15 +149,15 @@ class _ProductDetailGalleryState extends State<ProductDetailGallery> {
                 ),
               ),
             Positioned(
-              left: r.rw(16),
-              right: r.rw(16),
+              left: r.screenPadding.left,
+              right: r.screenPadding.right,
               bottom: r.rh(18),
               child: _HeroOverlayCopy(product: widget.product),
             ),
             Positioned(
               top: topInset + r.rh(8),
-              left: r.rw(16),
-              right: r.rw(16),
+              left: r.screenPadding.left,
+              right: r.screenPadding.right,
               child: Row(
                 children: [
                   ProductDetailCircleButton(

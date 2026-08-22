@@ -33,9 +33,14 @@ class HomeCategoryItem {
 }
 
 class HomeCategoryRow extends StatelessWidget {
-  const HomeCategoryRow({super.key, required this.items});
+  const HomeCategoryRow({
+    super.key,
+    required this.items,
+    this.selectedIndex,
+  });
 
   final List<HomeCategoryItem> items;
+  final int? selectedIndex;
 
   /// Full categories plus a partial next tile, so the row reads as scrollable.
   static const _visibleCount = 4.4;
@@ -52,13 +57,14 @@ class HomeCategoryRow extends StatelessWidget {
   static const _labelHeightFactor = 1.2;
   static const _labelGap = 8.0;
 
-  static double heightFor(BuildContext context) {
+  static double heightFor(BuildContext context, {bool showSelection = false}) {
     final r = context.r;
     final labelHeight =
         MediaQuery.textScalerOf(context).scale(r.sp(_labelFontSize)) *
         _labelHeightFactor;
     // Extra 2px covers subpixel rounding from scaled font metrics.
-    return itemSizeFor(context) + r.rh(_labelGap) + labelHeight + 2;
+    final selectionHeight = showSelection ? r.rh(4) + r.rh(3) + r.rh(6) : 0;
+    return itemSizeFor(context) + r.rh(_labelGap) + labelHeight + 2 + selectionHeight;
   }
 
   @override
@@ -66,9 +72,10 @@ class HomeCategoryRow extends StatelessWidget {
     final r = context.r;
     final itemSize = itemSizeFor(context);
     final gap = r.rw(12);
+    final showSelection = selectedIndex != null;
 
     return SizedBox(
-      height: heightFor(context),
+      height: heightFor(context, showSelection: showSelection),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -77,7 +84,11 @@ class HomeCategoryRow extends StatelessWidget {
         itemCount: items.length,
         separatorBuilder: (_, _) => SizedBox(width: gap),
         itemBuilder: (context, index) {
-          return _CategoryCircle(item: items[index], size: itemSize);
+          return _CategoryCircle(
+            item: items[index],
+            size: itemSize,
+            isSelected: showSelection ? index == selectedIndex : null,
+          );
         },
       ),
     );
@@ -214,14 +225,20 @@ class _CategoryStripItem extends StatelessWidget {
 }
 
 class _CategoryCircle extends StatelessWidget {
-  const _CategoryCircle({required this.item, required this.size});
+  const _CategoryCircle({
+    required this.item,
+    required this.size,
+    this.isSelected,
+  });
 
   final HomeCategoryItem item;
   final double size;
+  final bool? isSelected;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final selected = isSelected == true;
 
     return Material(
       color: Colors.transparent,
@@ -243,10 +260,26 @@ class _CategoryCircle extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: r.sp(HomeCategoryRow._labelFontSize),
                   height: HomeCategoryRow._labelHeightFactor,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: selected || isSelected == null
+                      ? FontWeight.w700
+                      : FontWeight.w600,
                   color: AppColors.textPrimary,
                 ),
               ),
+              if (isSelected != null) ...[
+                VGapPx(4),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOut,
+                  height: r.rh(3),
+                  width: selected ? r.rw(28) : 0,
+                  decoration: BoxDecoration(
+                    color: AppColors.homeNavy,
+                    borderRadius: BorderRadius.circular(r.rw(2)),
+                  ),
+                ),
+                VGapPx(6),
+              ],
             ],
           ),
         ),

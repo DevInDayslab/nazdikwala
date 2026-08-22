@@ -22,23 +22,27 @@ final pastOrdersProvider = FutureProvider<List<PastOrder>>((ref) async {
 class OrdersState {
   const OrdersState({
     this.activeOrders = const [],
-    this.reviewedOrderIds = const {},
+    this.reviews = const {},
     this.pendingReviewOrderId,
   });
 
   final List<ActiveOrder> activeOrders;
-  final Set<String> reviewedOrderIds;
+  final Map<String, OrderReview> reviews;
   final String? pendingReviewOrderId;
+
+  bool isReviewed(String orderId) => reviews.containsKey(orderId);
+
+  OrderReview? reviewFor(String orderId) => reviews[orderId];
 
   OrdersState copyWith({
     List<ActiveOrder>? activeOrders,
-    Set<String>? reviewedOrderIds,
+    Map<String, OrderReview>? reviews,
     String? pendingReviewOrderId,
     bool clearPendingReview = false,
   }) {
     return OrdersState(
       activeOrders: activeOrders ?? this.activeOrders,
-      reviewedOrderIds: reviewedOrderIds ?? this.reviewedOrderIds,
+      reviews: reviews ?? this.reviews,
       pendingReviewOrderId: clearPendingReview
           ? null
           : pendingReviewOrderId ?? this.pendingReviewOrderId,
@@ -87,6 +91,11 @@ class OrdersNotifier extends Notifier<OrdersState> {
 
     final initial = OrdersState(
       activeOrders: List<ActiveOrder>.from(OrdersMockData.activeOrders),
+      reviews: {
+        for (final order in OrdersMockData.pastOrders)
+          if (order.rating != null)
+            order.id: OrderReview(orderId: order.id, rating: order.rating!),
+      },
     );
     _startDeliverySimulation();
     return initial;
@@ -139,7 +148,7 @@ class OrdersNotifier extends Notifier<OrdersState> {
     }
 
     final orderId = newlyDeliveredId!;
-    if (state.reviewedOrderIds.contains(orderId)) {
+    if (state.isReviewed(orderId)) {
       state = state.copyWith(activeOrders: updated);
       return;
     }
@@ -193,7 +202,7 @@ class OrdersNotifier extends Notifier<OrdersState> {
       );
     }).toList();
 
-    final alreadyReviewed = state.reviewedOrderIds.contains(orderId);
+    final alreadyReviewed = state.isReviewed(orderId);
 
     state = state.copyWith(
       activeOrders: updated,
@@ -205,10 +214,18 @@ class OrdersNotifier extends Notifier<OrdersState> {
     state = state.copyWith(clearPendingReview: true);
   }
 
-  void submitReview(String orderId) {
-    state = state.copyWith(
-      reviewedOrderIds: {...state.reviewedOrderIds, orderId},
-      clearPendingReview: true,
+  void submitReview(
+    String orderId, {
+    required int rating,
+    String comment = '',
+  }) {
+    final trimmed = comment.trim();
+    final next = Map<String, OrderReview>.from(state.reviews);
+    next[orderId] = OrderReview(
+      orderId: orderId,
+      rating: rating.clamp(1, 5),
+      comment: trimmed.isEmpty ? null : trimmed,
     );
+    state = state.copyWith(reviews: next, clearPendingReview: true);
   }
 }

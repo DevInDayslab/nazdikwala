@@ -193,7 +193,12 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
       ),
       builder: (context) {
         return Padding(
-          padding: EdgeInsets.fromLTRB(r.rw(20), r.rh(16), r.rw(20), r.rh(28)),
+          padding: EdgeInsets.fromLTRB(
+            r.screenPadding.left,
+            r.rh(16),
+            r.screenPadding.right,
+            r.rh(28),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

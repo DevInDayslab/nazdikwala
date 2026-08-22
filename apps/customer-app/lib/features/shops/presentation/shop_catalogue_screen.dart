@@ -6,6 +6,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../cart/application/cart_provider.dart';
+import '../../cart/data/cart_formatters.dart';
+import '../../cart/presentation/cart_navigation.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../profile/application/profile_provider.dart';
 import '../../profile/data/profile_models.dart';
@@ -175,6 +177,9 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
 
     final remaining =
         catalogue.freeDeliveryMin - cart.subtotalForSeller(shop.id);
+    final shopItemCount = cart.itemCountForSeller(shop.id);
+    final shopSubtotal = cart.subtotalForSeller(shop.id);
+    final hasShopItems = shopItemCount > 0;
     final showBanner =
         shop.supportsDelivery && !_hideBanner && catalogue.products.isNotEmpty;
 
@@ -322,22 +327,35 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: showBanner
-          ? SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  r.rw(12),
-                  r.rh(4),
-                  r.rw(12),
-                  r.rh(8),
-                ),
-                child: ShopCatalogueDeliveryBanner(
-                  remaining: remaining < 0 ? 0 : remaining,
-                  onClose: () => setState(() => _hideBanner = true),
-                ),
-              ),
-            )
-          : null,
+      bottomNavigationBar: (!showBanner && !hasShopItems)
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (showBanner)
+                  SafeArea(
+                    bottom: !hasShopItems,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        r.rw(12),
+                        r.rh(4),
+                        r.rw(12),
+                        r.rh(hasShopItems ? 4 : 8),
+                      ),
+                      child: ShopCatalogueDeliveryBanner(
+                        remaining: remaining < 0 ? 0 : remaining,
+                        onClose: () => setState(() => _hideBanner = true),
+                      ),
+                    ),
+                  ),
+                if (hasShopItems)
+                  ShopCatalogueViewCartBar(
+                    itemCount: shopItemCount,
+                    priceLabel: CartFormatters.inr(shopSubtotal),
+                    onTap: () => goToCart(context),
+                  ),
+              ],
+            ),
     );
   }
 }

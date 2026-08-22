@@ -17,6 +17,7 @@ import '../../home/data/home_mock_data.dart';
 import '../../search/data/search_models.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../../visual_search/presentation/visual_search_camera_modal.dart';
+import 'location_picker_sheet.dart';
 import 'widgets/home_category_row.dart';
 import 'widgets/home_explore_header.dart';
 import 'widgets/home_feed_section.dart';
@@ -232,7 +233,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               CustomScrollView(
                 physics: const BouncingScrollPhysics(),
                 slivers: [
-                  const SliverToBoxAdapter(child: HomeTopBar()),
+                  SliverToBoxAdapter(
+                    child: HomeTopBar(
+                      onLocationTap: () => showLocationPickerSheet(context),
+                    ),
+                  ),
                   PinnedHeaderSliver(
                     child: ColoredBox(
                       color: AppColors.homeBg,

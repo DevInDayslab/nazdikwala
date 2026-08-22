@@ -13,6 +13,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/app_back_button.dart';
 import '../../messages/presentation/messages_navigation.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../shops/data/shops_mock_data.dart';
@@ -547,20 +548,10 @@ class _ConfirmationHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
     return Padding(
-      padding: EdgeInsets.fromLTRB(r.rw(8), r.rh(4), r.rw(16), r.rh(4)),
+      padding: r.headerPadding(bottom: 4),
       child: Row(
         children: [
-          IconButton(
-            onPressed: onBack,
-            icon: Icon(LucideIcons.arrowLeft, size: r.sp(20)),
-          ),
-          Text(
-            'Order status',
-            style: TextStyle(
-              fontSize: r.sp(18),
-              fontWeight: FontWeight.w800,
-            ),
-          ),
+          AppBackButton(onPressed: onBack),
         ],
       ),
     );

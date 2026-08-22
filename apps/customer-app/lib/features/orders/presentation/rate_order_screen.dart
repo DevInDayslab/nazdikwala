@@ -8,10 +8,7 @@ import '../application/orders_provider.dart';
 import 'widgets/rate_order_widgets.dart';
 
 class RateOrderScreen extends ConsumerStatefulWidget {
-  const RateOrderScreen({
-    super.key,
-    required this.orderId,
-  });
+  const RateOrderScreen({super.key, required this.orderId});
 
   final String orderId;
 
@@ -47,9 +44,7 @@ class _RateOrderScreenState extends ConsumerState<RateOrderScreen> {
           child: Column(
             children: [
               RateOrderHeader(onBack: () => context.pop()),
-              const Expanded(
-                child: Center(child: Text('Order not found')),
-              ),
+              const Expanded(child: Center(child: Text('Order not found'))),
             ],
           ),
         ),
@@ -98,7 +93,13 @@ class _RateOrderScreenState extends ConsumerState<RateOrderScreen> {
             ),
             RateOrderSubmitBar(
               onSubmit: () {
-                ref.read(ordersProvider.notifier).submitReview(widget.orderId);
+                ref
+                    .read(ordersProvider.notifier)
+                    .submitReview(
+                      widget.orderId,
+                      rating: _rating,
+                      comment: _commentController.text,
+                    );
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Thank you for your review')),
                 );

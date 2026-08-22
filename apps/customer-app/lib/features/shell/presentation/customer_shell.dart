@@ -6,7 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../cart/application/cart_provider.dart';
 import '../../home/presentation/widgets/home_bottom_nav.dart';
 import '../../orders/application/orders_provider.dart';
-import '../../orders/presentation/rate_order_navigation.dart';
+import '../../orders/presentation/order_detail_navigation.dart';
 
 class CustomerShell extends ConsumerStatefulWidget {
   const CustomerShell({super.key, required this.navigationShell});
@@ -38,7 +38,7 @@ class _CustomerShellState extends ConsumerState<CustomerShell> {
         }
         _shownReviewOrderId = next;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          openRateOrder(next);
+          openOrderDetail(next);
         });
       },
     );

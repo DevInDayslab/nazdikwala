@@ -62,7 +62,12 @@ class _RestaurantBookingSheetState extends State<RestaurantBookingSheet> {
 
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(r.rw(20), r.rh(10), r.rw(20), r.rh(16)),
+        padding: EdgeInsets.fromLTRB(
+          r.screenPadding.left,
+          r.rh(10),
+          r.screenPadding.right,
+          r.rh(16),
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -71,7 +71,7 @@ class _SearchInputBarState extends State<SearchInputBar> {
     );
 
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: r.rw(16)),
+      padding: EdgeInsets.symmetric(horizontal: r.screenPadding.left),
       child: Container(
         padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(4), r.rw(6), r.rh(4)),
         decoration: BoxDecoration(

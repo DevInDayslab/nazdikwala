@@ -9,7 +9,6 @@ import '../data/orders_filters.dart';
 import '../data/orders_mock_data.dart';
 import '../data/orders_models.dart';
 import 'order_detail_navigation.dart';
-import 'rate_order_navigation.dart';
 import 'widgets/active_orders_widgets.dart';
 import 'widgets/orders_shared_widgets.dart';
 import 'widgets/past_orders_widgets.dart';
@@ -91,7 +90,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                         ActiveOrdersSliver(
                           orders: activeOrders,
                           onHelp: (_) => _showMessage('Help coming soon'),
-                          onRate: (order) => openRateOrder(order.id),
+                          onRate: (order) => openOrderDetail(order.id),
                           onReorder: (_) => _showMessage('Reorder coming soon'),
                           onOpen: (order) => openOrderDetail(order.id),
                         ),
@@ -105,7 +104,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                         PastOrdersList(
                           orders: pastOrders,
                           onReorder: (_) => _showMessage('Reorder coming soon'),
-                          onRate: (order) => openRateOrder(order.id),
+                          onRate: (order) => openOrderDetail(order.id),
                           onOpen: (order) => openOrderDetail(order.id),
                         ),
                       ],

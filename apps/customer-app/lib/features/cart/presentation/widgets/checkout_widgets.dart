@@ -5,9 +5,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/widgets/app_back_button.dart';
 import '../../data/cart_formatters.dart';
 import '../../data/cart_models.dart';
-import '../../data/checkout_constants.dart';
 import '../../data/checkout_delivery_models.dart';
 
 class CheckoutHeader extends StatelessWidget {
@@ -23,26 +23,60 @@ class CheckoutHeader extends StatelessWidget {
     final r = context.r;
 
     return Padding(
-      padding: r.screenPadding.copyWith(top: r.rh(8), bottom: r.rh(4)),
+      padding: r.headerPadding(bottom: 4),
       child: Row(
         children: [
-          IconButton(
-            onPressed: onBack,
-            icon: Icon(
-              LucideIcons.arrowLeft,
-              size: r.iconMd,
-              color: AppColors.textPrimary,
+          AppBackButton(onPressed: onBack),
+          SizedBox(width: r.headerBackGap),
+          Expanded(
+            child: Text(
+              'Checkout',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(20),
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
             ),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
           ),
-          HGapPx(12),
+          const CheckoutSecureBadge(),
+        ],
+      ),
+    );
+  }
+}
+
+class CheckoutSecureBadge extends StatelessWidget {
+  const CheckoutSecureBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: r.rw(8),
+        vertical: r.rh(5),
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.homeBg,
+        borderRadius: BorderRadius.circular(r.radiusSm),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.9)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            LucideIcons.lock,
+            size: r.sp(11),
+            color: AppColors.textSecondary,
+          ),
+          HGapPx(4),
           Text(
-            'Checkout',
+            '100% Secure',
             style: GoogleFonts.inter(
-              fontSize: r.sp(20),
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
+              fontSize: r.sp(10),
+              fontWeight: FontWeight.w700,
+              color: AppColors.textSecondary,
             ),
           ),
         ],
@@ -679,285 +713,6 @@ class CheckoutDeliveryFeeCard extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class CheckoutPaymentCard extends StatelessWidget {
-  const CheckoutPaymentCard({
-    super.key,
-    required this.selectedMethod,
-    required this.onMethodSelected,
-  });
-
-  final CheckoutPaymentMethod selectedMethod;
-  final ValueChanged<CheckoutPaymentMethod> onMethodSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return CheckoutCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Pay with Razorpay',
-            style: GoogleFonts.inter(
-              fontSize: r.sp(16),
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          VGapPx(14),
-          Wrap(
-            spacing: r.rw(10),
-            runSpacing: r.rh(10),
-            children: [
-              _PaymentChip(
-                label: 'UPI',
-                selected: selectedMethod == CheckoutPaymentMethod.upi,
-                onTap: () => onMethodSelected(CheckoutPaymentMethod.upi),
-              ),
-              _PaymentChip(
-                label: 'Cards',
-                selected: selectedMethod == CheckoutPaymentMethod.cards,
-                onTap: () => onMethodSelected(CheckoutPaymentMethod.cards),
-              ),
-              _PaymentChip(
-                label: 'Netbanking',
-                selected: selectedMethod == CheckoutPaymentMethod.netbanking,
-                onTap: () => onMethodSelected(CheckoutPaymentMethod.netbanking),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PaymentChip extends StatelessWidget {
-  const _PaymentChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(r.radiusMd),
-        child: Ink(
-          padding: EdgeInsets.symmetric(
-            horizontal: r.rw(18),
-            vertical: r.rh(10),
-          ),
-          decoration: BoxDecoration(
-            color: selected
-                ? AppColors.homeNavActive.withValues(alpha: 0.08)
-                : AppColors.homeBg,
-            borderRadius: BorderRadius.circular(r.radiusMd),
-            border: Border.all(
-              color: selected
-                  ? AppColors.homeNavActive
-                  : AppColors.border.withValues(alpha: 0.9),
-            ),
-          ),
-          child: Text(
-            label,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(13),
-              fontWeight: FontWeight.w600,
-              color: selected
-                  ? AppColors.homeNavActive
-                  : AppColors.textSecondary,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class CheckoutTotalCard extends StatelessWidget {
-  const CheckoutTotalCard({
-    super.key,
-    required this.itemTotal,
-    required this.deliveryFee,
-    required this.totalPayable,
-  });
-
-  final int itemTotal;
-  final int deliveryFee;
-  final int totalPayable;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return CheckoutCard(
-      child: Column(
-        children: [
-          _TotalRow(
-            label: 'Item total',
-            value: CartFormatters.inr(itemTotal),
-          ),
-          if (deliveryFee > 0) ...[
-            VGapPx(10),
-            _TotalRow(
-              label: 'Delivery fee',
-              value: CartFormatters.inr(deliveryFee),
-            ),
-          ],
-          VGapPx(12),
-          Divider(
-            height: 1,
-            color: AppColors.border.withValues(alpha: 0.7),
-          ),
-          VGapPx(12),
-          Row(
-            children: [
-              Text(
-                'Total Payable',
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(16),
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                CartFormatters.inr(totalPayable),
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(18),
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TotalRow extends StatelessWidget {
-  const _TotalRow({
-    required this.label,
-    required this.value,
-  });
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(13),
-              fontWeight: FontWeight.w500,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ),
-        Text(
-          value,
-          style: GoogleFonts.inter(
-            fontSize: r.sp(13),
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class CheckoutBottomBar extends StatelessWidget {
-  const CheckoutBottomBar({
-    super.key,
-    required this.totalPayable,
-    required this.onProceed,
-    this.isLoading = false,
-  });
-
-  final int totalPayable;
-  final VoidCallback onProceed;
-  final bool isLoading;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        r.screenPadding.left,
-        r.rh(12),
-        r.screenPadding.right,
-        r.rh(12),
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border(
-          top: BorderSide(color: AppColors.border.withValues(alpha: 0.8)),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: r.rw(10),
-            offset: Offset(0, -r.rh(2)),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: FilledButton(
-          onPressed: isLoading ? null : onProceed,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.homeNavActive,
-            foregroundColor: Colors.white,
-            disabledBackgroundColor:
-                AppColors.homeNavActive.withValues(alpha: 0.5),
-            minimumSize: Size(double.infinity, r.rh(52)),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(r.radiusLg),
-            ),
-          ),
-          child: isLoading
-              ? SizedBox(
-                  width: r.rw(22),
-                  height: r.rw(22),
-                  child: const CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: Colors.white,
-                  ),
-                )
-              : Text(
-                  'Proceed to Pay ${CartFormatters.inr(totalPayable)}',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(15),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-        ),
       ),
     );
   }

@@ -26,7 +26,12 @@ class ProductDetailInfoSheet extends StatelessWidget {
     return Container(
       width: double.infinity,
       margin: EdgeInsets.only(top: r.rh(8)),
-      padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(20), r.rw(16), r.rh(16)),
+      padding: EdgeInsets.fromLTRB(
+        r.screenPadding.left,
+        r.rh(20),
+        r.screenPadding.right,
+        r.rh(16),
+      ),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(r.rw(28))),

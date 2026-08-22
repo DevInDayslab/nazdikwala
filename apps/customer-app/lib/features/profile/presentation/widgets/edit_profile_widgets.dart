@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/widgets/app_back_button.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 
 abstract final class ProfileDateFormat {
@@ -37,22 +38,12 @@ class EditProfileHeader extends StatelessWidget {
     final r = context.r;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(r.rw(4), r.rh(4), r.screenPadding.right, 0),
+      padding: r.headerPadding(top: 4),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: IconButton(
+        child: AppBackButton(
           onPressed: onBack,
-          icon: Icon(
-            LucideIcons.arrowLeft,
-            size: r.iconMd,
-            color: AppColors.homeNavActive,
-          ),
-          style: IconButton.styleFrom(
-            padding: EdgeInsets.zero,
-            minimumSize: Size(r.rw(40), r.rw(40)),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            visualDensity: VisualDensity.compact,
-          ),
+          color: AppColors.homeNavActive,
         ),
       ),
     );

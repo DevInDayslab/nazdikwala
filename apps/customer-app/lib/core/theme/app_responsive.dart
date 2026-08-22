@@ -37,7 +37,7 @@ class AppResponsive {
   double sq(double fraction) => shortestSide * fraction;
 
   EdgeInsets paddingSymmetric({
-    double horizontalFraction = 0.0615,
+    double horizontalFraction = 0.03075,
     double verticalFraction = 0,
   }) {
     return EdgeInsets.symmetric(
@@ -46,12 +46,33 @@ class AppResponsive {
     );
   }
 
+  /// Horizontal page gutter used across screens.
+  /// Matches the home feed (~12 design px on a 390-wide layout).
   EdgeInsets get screenPadding =>
-      EdgeInsets.symmetric(horizontal: w(0.0615));
+      EdgeInsets.symmetric(horizontal: w(0.03075));
 
-  /// Half of [screenPadding], used for home feed gutters.
-  EdgeInsets get homePadding =>
-      EdgeInsets.symmetric(horizontal: w(0.0615) / 2);
+  /// Same as [screenPadding]. Kept for existing home-feed call sites.
+  EdgeInsets get homePadding => screenPadding;
+
+  /// Left inset for headers that include a back button.
+  /// Tight so the icon sits near the edge; the tap target provides the rest.
+  double get headerLeadingInset => rw(4);
+
+  /// Gap between a header back button and the title.
+  double get headerBackGap => rw(8);
+
+  /// Compact back-button tap target used across screen headers.
+  Size get backButtonSize => Size(rw(40), rw(40));
+
+  /// Padding for standard screen headers with a leading back button.
+  EdgeInsets headerPadding({double top = 8, double bottom = 0}) {
+    return EdgeInsets.fromLTRB(
+      headerLeadingInset,
+      rh(top),
+      screenPadding.right,
+      rh(bottom),
+    );
+  }
 
   double get radiusSm => rw(12);
   double get radiusMd => rw(14);

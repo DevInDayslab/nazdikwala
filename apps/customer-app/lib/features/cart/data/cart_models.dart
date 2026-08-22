@@ -96,6 +96,12 @@ class CartState {
     return 0;
   }
 
+  int itemCountForSeller(String sellerId) {
+    return items
+        .where((item) => item.sellerId == sellerId)
+        .fold(0, (sum, item) => sum + item.quantity);
+  }
+
   int subtotalForSeller(String sellerId) {
     return items
         .where((item) => item.sellerId == sellerId)

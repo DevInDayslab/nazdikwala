@@ -8,6 +8,7 @@ import '../../../core/location/location_provider.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/app_back_button.dart';
 import '../../discovery/application/discovery_provider.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
 import '../data/shops_models.dart';
@@ -121,57 +122,36 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
               slivers: [
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      r.rw(4),
-                      r.rh(8),
-                      r.screenPadding.right,
-                      0,
-                    ),
+                    padding: r.headerPadding(),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        IconButton(
-                          onPressed: () => context.pop(),
-                          icon: Icon(
-                            LucideIcons.arrowLeft,
-                            size: r.iconMd,
-                            color: AppColors.textPrimary,
-                          ),
-                          style: IconButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            minimumSize: Size(r.rw(40), r.rw(40)),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ),
-                        HGapPx(8),
+                        AppBackButton(onPressed: () => context.pop()),
+                        SizedBox(width: r.headerBackGap),
                         Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(top: r.rh(8)),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Shops Near You',
-                                  style: GoogleFonts.inter(
-                                    fontSize: r.sp(22),
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.textPrimary,
-                                    height: 1.15,
-                                  ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Shops Near You',
+                                style: GoogleFonts.inter(
+                                  fontSize: r.sp(22),
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                  height: 1.15,
                                 ),
-                                VGapPx(2),
-                                Text(
-                                  'Find the best shops around you',
-                                  style: GoogleFonts.inter(
-                                    fontSize: r.sp(13),
-                                    fontWeight: FontWeight.w400,
-                                    color: AppColors.textMuted,
-                                    height: 1.3,
-                                  ),
+                              ),
+                              VGapPx(2),
+                              Text(
+                                'Find the best shops around you',
+                                style: GoogleFonts.inter(
+                                  fontSize: r.sp(13),
+                                  fontWeight: FontWeight.w400,
+                                  color: AppColors.textMuted,
+                                  height: 1.3,
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       ],

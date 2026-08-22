@@ -34,7 +34,12 @@ class ProductDetailProductRail extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(8), r.rw(16), r.rh(12)),
+          padding: EdgeInsets.fromLTRB(
+            r.screenPadding.left,
+            r.rh(8),
+            r.screenPadding.right,
+            r.rh(12),
+          ),
           child: Text(
             title,
             style: GoogleFonts.inter(
@@ -47,7 +52,7 @@ class ProductDetailProductRail extends StatelessWidget {
         SizedBox(
           height: r.rh(292),
           child: ListView.separated(
-            padding: EdgeInsets.symmetric(horizontal: r.rw(16)),
+            padding: EdgeInsets.symmetric(horizontal: r.screenPadding.left),
             scrollDirection: Axis.horizontal,
             itemCount: products.length,
             separatorBuilder: (_, _) => HGapPx(10),

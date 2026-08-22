@@ -24,6 +24,9 @@ void main() {
     await tester.pump();
 
     expect(find.text('Search shops, food, jobs...'), findsOneWidget);
+    expect(find.text('Shop'), findsOneWidget);
+    expect(find.text('Services'), findsOneWidget);
+    expect(find.text('Food'), findsOneWidget);
     expect(find.text('Shop nearby'), findsOneWidget);
     expect(find.text('Grocery'), findsOneWidget);
     expect(find.text('Electronics'), findsWidgets);

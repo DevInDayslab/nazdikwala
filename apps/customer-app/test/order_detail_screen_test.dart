@@ -1,3 +1,4 @@
+import 'package:customer_app/features/orders/application/orders_provider.dart';
 import 'package:customer_app/features/orders/presentation/order_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,5 +63,49 @@ void main() {
     await tester.pump();
 
     expect(find.text('Order not found'), findsOneWidget);
+  });
+
+  testWidgets('order rating stays on the detail page', (tester) async {
+    await setPhoneSize(tester);
+    late ProviderContainer container;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: Builder(
+          builder: (context) {
+            container = ProviderScope.containerOf(context);
+            return const MaterialApp(
+              home: OrderDetailScreen(orderId: 'past-dhaba'),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Tap to rate this order'), findsOneWidget);
+    expect(find.text('Rate Your Order'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('order-rate-star-5')));
+    await tester.pump();
+
+    expect(find.text('Rate Your Order'), findsNothing);
+    expect(find.byKey(const Key('order-rate-comment')), findsOneWidget);
+    expect(find.byKey(const Key('order-rate-submit')), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('order-rate-comment')),
+      'Great food',
+    );
+    await tester.tap(find.byKey(const Key('order-rate-submit')));
+    await tester.pump();
+
+    expect(find.text('Thanks for rating'), findsOneWidget);
+    expect(find.text('Rate Your Order'), findsNothing);
+    expect(find.byKey(const Key('order-rate-submit')), findsNothing);
+
+    final review = container.read(ordersProvider).reviewFor('past-dhaba');
+    expect(review?.rating, 5);
+    expect(review?.comment, 'Great food');
   });
 }

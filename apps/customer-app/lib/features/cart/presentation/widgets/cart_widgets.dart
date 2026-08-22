@@ -376,12 +376,7 @@ class CartSellerSection extends ConsumerWidget {
             deliveryFee: deliveryFee,
           ),
           VGapPx(14),
-          CartCardActions(
-            leftLabel: 'View shop',
-            rightLabel: 'Checkout',
-            onLeft: () => openShopDetail(context, group.sellerId),
-            onRight: onCheckout,
-          ),
+          CartCheckoutButton(onTap: onCheckout),
         ],
       ),
     );
@@ -631,85 +626,38 @@ class _CartFulfillmentStatusRow extends StatelessWidget {
   }
 }
 
-class CartCardActions extends StatelessWidget {
-  const CartCardActions({
-    super.key,
-    required this.leftLabel,
-    required this.rightLabel,
-    required this.onLeft,
-    required this.onRight,
-  });
+class CartCheckoutButton extends StatelessWidget {
+  const CartCheckoutButton({super.key, required this.onTap});
 
-  final String leftLabel;
-  final String rightLabel;
-  final VoidCallback onLeft;
-  final VoidCallback onRight;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: CartGhostButton(label: leftLabel, onTap: onLeft),
-        ),
-        HGapPx(10),
-        Expanded(
-          child: CartGhostButton(
-            label: rightLabel,
-            onTap: onRight,
-            emphasized: true,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class CartGhostButton extends StatelessWidget {
-  const CartGhostButton({
-    super.key,
-    required this.label,
-    required this.onTap,
-    this.emphasized = false,
-  });
-
-  final String label;
   final VoidCallback onTap;
-  final bool emphasized;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final foreground = emphasized
-        ? AppColors.homeNavActive
-        : AppColors.textSecondary;
-    final background = emphasized
-        ? AppColors.homeNavActive.withValues(alpha: 0.08)
-        : AppColors.homeBg;
+    final radius = BorderRadius.circular(r.radiusMd);
+    const color = AppColors.homeNavActive;
 
     return Material(
-      color: background,
-      borderRadius: BorderRadius.circular(r.radiusMd),
+      color: Colors.transparent,
+      borderRadius: radius,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(r.radiusMd),
+        borderRadius: radius,
         child: Container(
-          padding: EdgeInsets.symmetric(vertical: r.rh(11)),
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(vertical: r.rh(10)),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(r.radiusMd),
-            border: Border.all(
-              color: emphasized
-                  ? AppColors.homeNavActive.withValues(alpha: 0.18)
-                  : AppColors.border.withValues(alpha: 0.9),
-            ),
+            borderRadius: radius,
+            border: Border.all(color: color.withValues(alpha: 0.45), width: 1),
           ),
           child: Text(
-            label,
+            'Checkout',
             textAlign: TextAlign.center,
             style: GoogleFonts.inter(
               fontSize: r.sp(13),
-              fontWeight: FontWeight.w700,
-              color: foreground,
+              fontWeight: FontWeight.w600,
+              color: color,
+              letterSpacing: -0.1,
             ),
           ),
         ),

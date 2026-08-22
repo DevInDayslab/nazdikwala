@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/location/location_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/app_back_button.dart';
 import '../application/jobs_provider.dart';
 import '../data/jobs_models.dart';
 import 'widgets/job_cards.dart';
@@ -38,29 +38,11 @@ class _JobsNearYouScreenState extends ConsumerState<JobsNearYouScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(
-                r.rw(4),
-                r.rh(8),
-                r.screenPadding.right,
-                0,
-              ),
+              padding: r.headerPadding(),
               child: Row(
                 children: [
-                  IconButton(
-                    onPressed: () => context.pop(),
-                    icon: Icon(
-                      LucideIcons.arrowLeft,
-                      size: r.iconMd,
-                      color: AppColors.textPrimary,
-                    ),
-                    style: IconButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      minimumSize: Size(r.rw(40), r.rw(40)),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
-                  HGapPx(8),
+                  AppBackButton(onPressed: () => context.pop()),
+                  SizedBox(width: r.headerBackGap),
                   Expanded(
                     child: Text(
                       'Jobs Near You',

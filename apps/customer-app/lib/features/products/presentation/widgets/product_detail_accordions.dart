@@ -31,7 +31,7 @@ class _ProductDetailAccordionsState extends State<ProductDetailAccordions> {
         : highlights.take(4).toList();
 
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: r.rw(16)),
+      padding: EdgeInsets.symmetric(horizontal: r.screenPadding.left),
       child: Column(
         children: [
           if (highlights.isNotEmpty)

@@ -24,8 +24,8 @@ void main() {
     expect(find.text('NW-SE-3310'), findsWidgets);
     expect(find.text('350 m  •  MP Nagar'), findsOneWidget);
     expect(find.text('Open now • 10:00 AM – 10:30 PM'), findsOneWidget);
-    expect(find.text('Visit'), findsOneWidget);
-    expect(find.text('Delivery'), findsOneWidget);
+    expect(find.text('Visit'), findsNothing);
+    expect(find.text('Delivery'), findsNothing);
     expect(find.text('Place Order'), findsNothing);
     expect(find.text('About Shiv Electronics'), findsOneWidget);
     expect(find.text('Report issue'), findsOneWidget);
@@ -34,6 +34,24 @@ void main() {
     expect(find.text('Products'), findsOneWidget);
     expect(find.text('See all'), findsOneWidget);
     expect(find.text('More like this'), findsOneWidget);
+    expect(find.text('Exchange extra ₹2,000'), findsOneWidget);
+  });
+
+  testWidgets('shop detail keeps offer banners close to shop details', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: ShopDetailScreen(shopId: 'shiv-electronics')),
+    );
+    await tester.pump();
+
+    final statsBottom = tester.getBottomLeft(find.text('orders completed'));
+    final offerTop = tester.getTopLeft(find.text('Exchange extra ₹2,000'));
+
+    expect(offerTop.dy, greaterThan(statsBottom.dy));
+    expect(offerTop.dy - statsBottom.dy, lessThan(48));
   });
 
   testWidgets('restaurant shop detail uses the storefront layout', (
@@ -55,7 +73,26 @@ void main() {
     expect(find.text('Dal Makhani'), findsOneWidget);
   });
 
-  testWidgets('shop detail hides delivery when the shop is visit-only', (
+  testWidgets('shop detail places a few products in a compact row', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: ShopDetailScreen(shopId: 'smart-bazaar')),
+    );
+    await tester.pump();
+
+    expect(find.text('Fresh Vegetables Pack'), findsOneWidget);
+    expect(find.text('Daily Essentials'), findsOneWidget);
+
+    final first = tester.getTopLeft(find.text('Fresh Vegetables Pack'));
+    final second = tester.getTopLeft(find.text('Daily Essentials'));
+    expect(first.dy, closeTo(second.dy, 2));
+    expect(second.dx, greaterThan(first.dx));
+  });
+
+  testWidgets('shop detail does not show visit or delivery toggles', (
     tester,
   ) async {
     await setPhoneSize(tester);

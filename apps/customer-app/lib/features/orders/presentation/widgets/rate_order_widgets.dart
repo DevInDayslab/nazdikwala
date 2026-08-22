@@ -17,16 +17,11 @@ class RateOrderHeader extends StatelessWidget {
     final r = context.r;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        r.homePadding.left,
-        r.rh(8),
-        r.screenPadding.right,
-        r.rh(8),
-      ),
+      padding: r.headerPadding(bottom: 8),
       child: Row(
         children: [
           _RateOrderBackButton(onTap: onBack),
-          HGapPx(8),
+          SizedBox(width: r.headerBackGap),
           Text(
             'Rate Your Order',
             style: GoogleFonts.inter(
@@ -99,7 +94,7 @@ class RateOrderProductCard extends StatelessWidget {
     final imageSize = r.rw(72);
 
     return Container(
-      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
+      margin: r.homePadding.copyWith(top: 0, bottom: 0),
       padding: EdgeInsets.all(r.rw(20)),
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -176,7 +171,7 @@ class RateOrderCommentCard extends StatelessWidget {
     final r = context.r;
 
     return Container(
-      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
+      margin: r.homePadding.copyWith(top: 0, bottom: 0),
       padding: EdgeInsets.all(r.rw(14)),
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -248,7 +243,7 @@ class RateOrderProblemSection extends StatelessWidget {
     final r = context.r;
 
     return Padding(
-      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+      padding: r.homePadding.copyWith(top: 0, bottom: 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -378,9 +373,9 @@ class RateOrderSubmitBar extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.fromLTRB(
-        r.screenPadding.left,
+        r.homePadding.left,
         r.rh(12),
-        r.screenPadding.right,
+        r.homePadding.right,
         r.rh(12),
       ),
       decoration: BoxDecoration(

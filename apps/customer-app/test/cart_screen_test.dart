@@ -56,7 +56,7 @@ void main() {
     expect(find.text('Pickup'), findsOneWidget);
     expect(find.text('In your cart'), findsOneWidget);
     expect(find.text('Shiv Electronics'), findsOneWidget);
-    expect(find.text('View shop'), findsWidgets);
+    expect(find.text('View shop'), findsNothing);
     expect(find.text('Checkout'), findsWidgets);
   });
 }

@@ -1,4 +1,5 @@
 import 'package:customer_app/features/orders/presentation/orders_screen.dart';
+import 'package:customer_app/features/orders/presentation/widgets/orders_shared_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +33,24 @@ void main() {
     expect(find.text('Fresh Mart'), findsWidgets);
     expect(find.text('home delivery'), findsWidgets);
     expect(find.text('Your order is out for delivery'), findsOneWidget);
+  });
+
+  testWidgets('orders header back button sits near the leading edge', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrdersHeader(onBack: () {}),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final backLeft = tester.getTopLeft(find.byTooltip('Back')).dx;
+    expect(backLeft, closeTo(4, 1));
   });
 
   testWidgets('bookings tab shows service shops only', (tester) async {

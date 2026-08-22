@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/widgets/app_back_button.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 
 class ProfileHeroCard extends StatelessWidget {
@@ -525,29 +526,11 @@ class ProfileSubScreenScaffold extends StatelessWidget {
         child: Column(
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(
-                r.rw(4),
-                r.rh(8),
-                r.screenPadding.right,
-                r.rh(8),
-              ),
+              padding: r.headerPadding(bottom: 8),
               child: Row(
                 children: [
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(
-                      LucideIcons.arrowLeft,
-                      size: r.iconMd,
-                      color: AppColors.textPrimary,
-                    ),
-                    style: IconButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      minimumSize: Size(r.rw(40), r.rw(40)),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
-                  HGapPx(8),
+                  AppBackButton(onPressed: () => Navigator.of(context).pop()),
+                  SizedBox(width: r.headerBackGap),
                   Expanded(
                     child: Text(
                       title,

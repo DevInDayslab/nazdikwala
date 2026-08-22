@@ -137,6 +137,18 @@ class ActiveOrder {
   }
 }
 
+class OrderReview {
+  const OrderReview({
+    required this.orderId,
+    required this.rating,
+    this.comment,
+  });
+
+  final String orderId;
+  final int rating;
+  final String? comment;
+}
+
 class OrderReviewInfo {
   const OrderReviewInfo({
     required this.orderId,
@@ -404,6 +416,7 @@ class OrderDetail {
     bool clearDriver = false,
     int? etaMinutes,
     bool clearEta = false,
+    int? rating,
   }) {
     return OrderDetail(
       id: id,
@@ -429,7 +442,7 @@ class OrderDetail {
       driver: clearDriver ? null : driver ?? this.driver,
       currentStage: currentStage ?? this.currentStage,
       pastStatus: pastStatus,
-      rating: rating,
+      rating: rating ?? this.rating,
       isVerified: isVerified,
       isFood: isFood,
       etaMinutes: clearEta ? null : etaMinutes ?? this.etaMinutes,

@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/widgets/app_back_button.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../data/shops_models.dart';
 
@@ -77,9 +78,9 @@ class ShopDetailHero extends StatelessWidget {
             ),
             child: Padding(
               padding: EdgeInsets.fromLTRB(
-                r.rw(16),
+                r.screenPadding.left,
                 r.rh(56),
-                r.rw(16),
+                r.screenPadding.right,
                 r.rh(40),
               ),
               child: _ShopBannerOverlay(shop: shop),
@@ -88,8 +89,8 @@ class ShopDetailHero extends StatelessWidget {
         ),
         Positioned(
           top: topInset + r.rh(8),
-          left: r.rw(16),
-          right: r.rw(16),
+          left: r.screenPadding.left,
+          right: r.screenPadding.right,
           child: Row(
             children: [
               ShopDetailGlassButton(icon: LucideIcons.arrowLeft, onTap: onBack),
@@ -259,21 +260,15 @@ class ShopDetailCompactBar extends StatelessWidget {
           ),
           child: Padding(
             padding: EdgeInsets.fromLTRB(
-              r.rw(8),
+              r.headerLeadingInset,
               topInset + r.rh(6),
-              r.rw(12),
+              r.screenPadding.right,
               r.rh(10),
             ),
             child: Row(
               children: [
-                IconButton(
-                  onPressed: onBack,
-                  icon: Icon(
-                    LucideIcons.arrowLeft,
-                    size: r.iconMd,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
+                AppBackButton(onPressed: onBack),
+                SizedBox(width: r.headerBackGap),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/widgets/app_back_button.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../data/orders_formatters.dart';
 import '../../data/orders_models.dart';
@@ -19,21 +20,12 @@ class OrdersHeader extends StatelessWidget {
     final r = context.r;
 
     return Padding(
-      padding: r.screenPadding.copyWith(top: r.rh(8), bottom: 0),
+      padding: r.headerPadding(),
       child: Row(
         children: [
           if (onBack != null) ...[
-            IconButton(
-              onPressed: onBack,
-              icon: Icon(
-                LucideIcons.arrowLeft,
-                size: r.iconMd,
-                color: AppColors.textPrimary,
-              ),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-            ),
-            HGapPx(12),
+            AppBackButton(onPressed: onBack!),
+            SizedBox(width: r.headerBackGap),
           ],
           Expanded(
             child: Text(

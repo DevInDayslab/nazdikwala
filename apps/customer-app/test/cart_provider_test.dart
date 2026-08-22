@@ -177,6 +177,8 @@ void main() {
       0,
     );
     expect(cart.subtotalForSeller('shiv-electronics'), greaterThan(0));
+    expect(cart.itemCountForSeller('shiv-electronics'), 1);
     expect(cart.subtotalForSeller('missing-shop'), 0);
+    expect(cart.itemCountForSeller('missing-shop'), 0);
   });
 }
