@@ -17,12 +17,15 @@ Future<void> openCheckout(BuildContext context, String sellerId) async {
 
 Future<void> openCheckoutConfirmation(
   BuildContext context,
-  String sellerId,
-) async {
+  String sellerId, {
+  String? orderId,
+}) async {
   if (_checkoutNavigationBusy) return;
   _checkoutNavigationBusy = true;
   try {
-    await context.push(AppRoutes.checkoutConfirmationPath(sellerId));
+    await context.push(
+      AppRoutes.checkoutConfirmationPath(sellerId, orderId: orderId),
+    );
   } finally {
     _checkoutNavigationBusy = false;
   }

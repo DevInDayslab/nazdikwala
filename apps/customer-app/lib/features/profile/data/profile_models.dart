@@ -11,6 +11,8 @@ class SavedAddress {
     required this.city,
     required this.pincode,
     this.isDefault = false,
+    this.latitude,
+    this.longitude,
   });
 
   final String id;
@@ -20,6 +22,8 @@ class SavedAddress {
   final String city;
   final String pincode;
   final bool isDefault;
+  final double? latitude;
+  final double? longitude;
 
   String get fullLine {
     final parts = [
@@ -38,6 +42,8 @@ class SavedAddress {
     String? city,
     String? pincode,
     bool? isDefault,
+    double? latitude,
+    double? longitude,
   }) {
     return SavedAddress(
       id: id ?? this.id,
@@ -47,8 +53,78 @@ class SavedAddress {
       city: city ?? this.city,
       pincode: pincode ?? this.pincode,
       isDefault: isDefault ?? this.isDefault,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
     );
   }
+
+  factory SavedAddress.fromJson(Map<String, dynamic> json) {
+    final addressLine = json['addressLine'] as String? ?? '';
+    var houseNumber = '';
+    var street = addressLine;
+    if (addressLine.contains(',')) {
+      final separatorIndex = addressLine.indexOf(',');
+      houseNumber = addressLine.substring(0, separatorIndex).trim();
+      street = addressLine.substring(separatorIndex + 1).trim();
+    }
+
+    return SavedAddress(
+      id: json['id'] as String? ?? '',
+      label: json['label'] as String? ?? 'Home',
+      houseNumber: houseNumber,
+      street: street,
+      city: json['city'] as String? ?? '',
+      pincode: json['postalCode'] as String? ?? '',
+      isDefault: json['isDefault'] as bool? ?? false,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+    );
+  }
+
+  Map<String, dynamic> toApiBody() {
+    final parts = [
+      if (houseNumber.isNotEmpty) houseNumber,
+      if (street.isNotEmpty) street,
+    ];
+    return {
+      'label': label,
+      'addressLine': parts.join(', '),
+      'city': city,
+      'postalCode': pincode,
+      'isDefault': isDefault,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
+    };
+  }
+}
+
+class FavoriteShop {
+  const FavoriteShop({
+    required this.vendorId,
+    required this.name,
+    this.nazdikwalaId,
+    this.locality,
+    this.imageUrl,
+    this.favoritedAt,
+  });
+
+  factory FavoriteShop.fromJson(Map<String, dynamic> json) {
+    return FavoriteShop(
+      vendorId: json['vendorId'] as String? ?? '',
+      name: json['name'] as String? ?? 'Shop',
+      nazdikwalaId: json['nazdikwalaId'] as String?,
+      locality: json['locality'] as String?,
+      imageUrl: json['imageUrl'] as String?,
+      favoritedAt: json['favoritedAt'] as String?,
+    );
+  }
+
+  final String vendorId;
+  final String name;
+  final String? nazdikwalaId;
+  final String? locality;
+  final String? imageUrl;
+  final String? favoritedAt;
 }
 
 class WishlistItem {
@@ -210,48 +286,87 @@ abstract final class ProfileGenders {
 
 class ProfileState {
   const ProfileState({
-    this.email = 'rahul.sharma@email.com',
+    this.userId = '',
+    this.name = '',
+    this.phone = '',
+    this.email = '',
+    this.profileImageUrl,
     this.gender = '',
     this.dateOfBirth,
     this.isPremium = false,
     this.preferences = const ProfilePreferences(),
     this.addresses = const [],
+    this.favorites = const [],
     this.wishlist = const [],
     this.walletBalance = 0,
     this.transactions = const [],
+    this.ordersCount = 0,
+    this.isLoading = false,
+    this.isLoaded = false,
+    this.errorMessage,
   });
 
+  final String userId;
+  final String name;
+  final String phone;
   final String email;
+  final String? profileImageUrl;
   final String gender;
   final DateTime? dateOfBirth;
   final bool isPremium;
   final ProfilePreferences preferences;
   final List<SavedAddress> addresses;
+  final List<FavoriteShop> favorites;
   final List<WishlistItem> wishlist;
   final int walletBalance;
   final List<WalletTransaction> transactions;
+  final int ordersCount;
+  final bool isLoading;
+  final bool isLoaded;
+  final String? errorMessage;
+
+  int get savedItemsCount =>
+      favorites.isNotEmpty ? favorites.length : wishlist.length;
 
   ProfileState copyWith({
+    String? userId,
+    String? name,
+    String? phone,
     String? email,
+    String? profileImageUrl,
     String? gender,
     DateTime? dateOfBirth,
     bool? isPremium,
     ProfilePreferences? preferences,
     List<SavedAddress>? addresses,
+    List<FavoriteShop>? favorites,
     List<WishlistItem>? wishlist,
     int? walletBalance,
     List<WalletTransaction>? transactions,
+    int? ordersCount,
+    bool? isLoading,
+    bool? isLoaded,
+    String? errorMessage,
   }) {
     return ProfileState(
+      userId: userId ?? this.userId,
+      name: name ?? this.name,
+      phone: phone ?? this.phone,
       email: email ?? this.email,
+      profileImageUrl: profileImageUrl ?? this.profileImageUrl,
       gender: gender ?? this.gender,
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
       isPremium: isPremium ?? this.isPremium,
       preferences: preferences ?? this.preferences,
       addresses: addresses ?? this.addresses,
+      favorites: favorites ?? this.favorites,
       wishlist: wishlist ?? this.wishlist,
       walletBalance: walletBalance ?? this.walletBalance,
       transactions: transactions ?? this.transactions,
+      ordersCount: ordersCount ?? this.ordersCount,
+      isLoading: isLoading ?? this.isLoading,
+      isLoaded: isLoaded ?? this.isLoaded,
+      errorMessage: errorMessage,
     );
   }
 }

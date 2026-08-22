@@ -1,22 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/location/location_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../catalog/data/catalog_models.dart';
+import '../application/urban_services_provider.dart';
 import '../data/services_mock_data.dart';
+import '../data/services_models.dart';
 import 'widgets/services_widgets.dart';
 
-class UrbanServicesScreen extends StatefulWidget {
+class UrbanServicesScreen extends ConsumerStatefulWidget {
   const UrbanServicesScreen({super.key});
 
   @override
-  State<UrbanServicesScreen> createState() => _UrbanServicesScreenState();
+  ConsumerState<UrbanServicesScreen> createState() =>
+      _UrbanServicesScreenState();
 }
 
-class _UrbanServicesScreenState extends State<UrbanServicesScreen> {
-  String _selectedCategoryId = 'plumbers';
+class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
+  String? _selectedCategoryId;
   int _selectedPricingIndex = 0;
   late DateTime _selectedDate;
   String? _selectedTimeSlot = '4:00 PM';
@@ -26,6 +32,7 @@ class _UrbanServicesScreenState extends State<UrbanServicesScreen> {
     super.initState();
     final dates = ServicesMockData.dateOptions();
     _selectedDate = dates.length > 1 ? dates[1].date : dates.first.date;
+    Future.microtask(() => ref.read(geoLocationProvider.future));
   }
 
   String _timeSubtitle() {
@@ -59,9 +66,30 @@ class _UrbanServicesScreenState extends State<UrbanServicesScreen> {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final categoriesAsync = ref.watch(urbanServiceCategoriesProvider);
     final dates = ServicesMockData.dateOptions();
-    final pricing = ServicesMockData.pricingFor(_selectedCategoryId);
-    final selectedItem = pricing[_selectedPricingIndex];
+    final String resolvedCategoryId = _selectedCategoryId ??
+        categoriesAsync.maybeWhen(
+          data: (categories) =>
+              categories.isNotEmpty ? categories.first.id : 'salons-grooming',
+          orElse: () => 'salons-grooming',
+        ) ??
+        'salons-grooming';
+    final vendorsAsync = ref.watch(urbanServiceVendorsProvider(resolvedCategoryId));
+    final vendorId = vendorsAsync.maybeWhen(
+      data: (vendors) => vendors.isNotEmpty ? vendors.first.id : null,
+      orElse: () => null,
+    );
+    final servicesAsync = vendorId == null
+        ? const AsyncValue.data(<CatalogServiceItem>[])
+        : ref.watch(urbanVendorServicesProvider(vendorId));
+    final pricing = servicesAsync.maybeWhen(
+      data: (services) => ServicesUiMapper.toPricingItems(services),
+      orElse: () => const <ServicePricingItem>[],
+    );
+    final selectedItem = pricing.isNotEmpty
+        ? pricing[_selectedPricingIndex.clamp(0, pricing.length - 1)]
+        : const ServicePricingItem(label: 'Service', price: 0);
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -107,10 +135,20 @@ class _UrbanServicesScreenState extends State<UrbanServicesScreen> {
               ),
             ),
             VGapPx(16),
-            ServiceCategoryChips(
-              categories: ServicesMockData.categories,
-              selectedId: _selectedCategoryId,
-              onSelected: _selectCategory,
+            categoriesAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (_, __) => ServiceCategoryChips(
+                categories: ServicesMockData.categories,
+                selectedId: resolvedCategoryId,
+                onSelected: _selectCategory,
+              ),
+              data: (categories) => ServiceCategoryChips(
+                categories: categories.isNotEmpty
+                    ? categories
+                    : ServicesMockData.categories,
+                selectedId: resolvedCategoryId,
+                onSelected: _selectCategory,
+              ),
             ),
             VGapPx(16),
             Expanded(
@@ -118,22 +156,67 @@ class _UrbanServicesScreenState extends State<UrbanServicesScreen> {
                 physics: const BouncingScrollPhysics(),
                 padding: EdgeInsets.only(bottom: r.rh(12)),
                 children: [
-                  ServiceProviderCard(
-                    provider: ServicesMockData.providerFor(_selectedCategoryId),
-                    onCall: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Calling coming soon')),
+                  vendorsAsync.when(
+                    loading: () => const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: CircularProgressIndicator(),
+                      ),
+                    ),
+                    error: (_, __) => const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text('Unable to load service providers'),
+                    ),
+                    data: (vendors) {
+                      if (vendors.isEmpty) {
+                        return Padding(
+                          padding: EdgeInsets.all(r.rw(24)),
+                          child: Text(
+                            'No verified providers in this category nearby yet.',
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(13),
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        );
+                      }
+                      return ServiceProviderCard(
+                        provider: ServicesUiMapper.toServiceProvider(
+                          vendors.first,
+                        ),
+                        onCall: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Calling coming soon'),
+                            ),
+                          );
+                        },
                       );
                     },
                   ),
                   VGapPx(20),
-                  ServicePricingList(
-                    items: pricing,
-                    selectedIndex: _selectedPricingIndex,
-                    onSelected: (index) {
-                      setState(() => _selectedPricingIndex = index);
-                    },
-                  ),
+                  if (pricing.isEmpty)
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: r.rw(24)),
+                      child: Text(
+                        'Services will appear here when providers are available.',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(13),
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    )
+                  else
+                    ServicePricingList(
+                      items: pricing,
+                      selectedIndex: _selectedPricingIndex.clamp(
+                        0,
+                        pricing.length - 1,
+                      ),
+                      onSelected: (index) {
+                        setState(() => _selectedPricingIndex = index);
+                      },
+                    ),
                   VGapPx(22),
                   ServiceDatePicker(
                     dates: dates,
@@ -157,6 +240,14 @@ class _UrbanServicesScreenState extends State<UrbanServicesScreen> {
               serviceLabel: selectedItem.label,
               price: selectedItem.price,
               onBook: () {
+                if (pricing.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('No services available to book yet'),
+                    ),
+                  );
+                  return;
+                }
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(

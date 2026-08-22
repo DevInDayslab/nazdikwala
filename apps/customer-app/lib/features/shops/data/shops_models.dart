@@ -4,6 +4,8 @@ enum ShopsFilterType { nearby, topRated, favorites, deals }
 
 enum ShopsQuickFilterType { quickFilters, openNow, underOneKm }
 
+enum ShopFulfillmentMode { visit, delivery }
+
 enum ShopReportReason { fraud, fakeListing }
 
 class ShopItem {
@@ -53,7 +55,9 @@ class ShopItem {
   final bool supportsBooking;
   final int? completedOrdersCount;
 
-  bool get isRestaurant => category == 'Restaurant';
+  bool get isRestaurant =>
+      (category ?? '').toLowerCase().contains('restaurant') ||
+      (category ?? '').toLowerCase().contains('food');
 
   String get hoursRange {
     final start = opensAt ?? '10:00 AM';

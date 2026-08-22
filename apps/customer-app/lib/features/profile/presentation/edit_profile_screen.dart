@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../onboarding/application/onboarding_provider.dart';
@@ -26,6 +27,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   DateTime? _dateOfBirth;
   String _gender = '';
   var _initialized = false;
+  var _hydratedFromApi = false;
+  var _isSaving = false;
 
   @override
   void initState() {
@@ -33,6 +36,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _nameController = TextEditingController();
     _emailController = TextEditingController();
     _cityController = TextEditingController();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(profileProvider.notifier).loadProfile(force: true);
+    });
   }
 
   @override
@@ -48,13 +54,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   void _hydrateFromState() {
     final onboarding = ref.read(onboardingProvider);
     final profile = ref.read(profileProvider);
-    _nameController.text = onboarding.fullName.isNotEmpty
-        ? onboarding.fullName
-        : 'Rahul Sharma';
+    _nameController.text = profile.name.isNotEmpty
+        ? profile.name
+        : onboarding.fullName;
     _emailController.text = profile.email;
-    _cityController.text = onboarding.city.isNotEmpty
-        ? onboarding.city
-        : (profile.addresses.isNotEmpty ? profile.addresses.first.city : '');
+    _cityController.text = profile.addresses.isNotEmpty
+        ? profile.addresses.firstWhere(
+            (address) => address.isDefault,
+            orElse: () => profile.addresses.first,
+          ).city
+        : onboarding.city;
     _dateOfBirth = profile.dateOfBirth;
     _gender = profile.gender;
   }
@@ -169,31 +178,63 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     setState(() => _gender = selected);
   }
 
-  void _save() {
+  bool _isValidEmail(String email) {
+    return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email);
+  }
+
+  Future<void> _save() async {
     final name = _nameController.text.trim();
     final email = _emailController.text.trim();
-    if (name.isEmpty || email.isEmpty) {
+    if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Name and email are required')),
+        const SnackBar(content: Text('Name is required')),
+      );
+      return;
+    }
+    if (email.isNotEmpty && !_isValidEmail(email)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a valid email address')),
       );
       return;
     }
 
-    ref.read(onboardingProvider.notifier).setFullName(name);
-    ref
-        .read(onboardingProvider.notifier)
-        .setAddress(city: _cityController.text.trim());
-    ref
-        .read(profileProvider.notifier)
-        .updateProfileDetails(
-          email: email,
-          gender: _gender,
-          dateOfBirth: _dateOfBirth,
-        );
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Profile updated')));
-    context.pop();
+    setState(() => _isSaving = true);
+    try {
+      ref.read(onboardingProvider.notifier).setFullName(name);
+      ref
+          .read(onboardingProvider.notifier)
+          .setAddress(city: _cityController.text.trim());
+      await ref.read(profileProvider.notifier).saveProfileDetails(
+            name: name,
+            email: email.isEmpty ? null : email,
+            gender: _gender.isEmpty ? null : _gender,
+            dateOfBirth: _dateOfBirth,
+            city: _cityController.text.trim(),
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile updated')),
+      );
+      context.pop();
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.toString().replaceFirst('Exception: ', ''),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
   }
 
   void _discard() {
@@ -209,9 +250,41 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final profile = ref.watch(profileProvider);
+    final onboarding = ref.watch(onboardingProvider);
+
+    if (profile.isLoaded && !_hydratedFromApi) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _hydrateFromState();
+        setState(() => _hydratedFromApi = true);
+      });
+    }
+
     final phone = ProfileScreen.formatPhone(
-      ref.watch(onboardingProvider).phoneNumber,
+      profile.phone.isNotEmpty ? profile.phone : onboarding.phoneNumber,
     );
+    final avatarUrl = profile.profileImageUrl;
+
+    if (profile.isLoading && !profile.isLoaded) {
+      return Scaffold(
+        backgroundColor: AppColors.homeBg,
+        body: SafeArea(
+          child: Center(
+            child: profile.errorMessage == null
+                ? const CircularProgressIndicator()
+                : Padding(
+                    padding: r.screenPadding,
+                    child: Text(
+                      profile.errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: r.bodyMedium.copyWith(color: AppColors.error),
+                    ),
+                  ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -232,7 +305,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   const EditProfileTitle(),
                   VGapPx(24),
                   EditProfileAvatar(
-                    avatarUrl: ProfileConstants.defaultAvatarUrl,
+                    avatarUrl: avatarUrl,
                     onChangeAvatar: _changeAvatar,
                   ),
                   VGapPx(28),
@@ -284,7 +357,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     textCapitalization: TextCapitalization.words,
                   ),
                   VGapPx(28),
-                  EditProfileActions(onSave: _save, onDiscard: _discard),
+                  EditProfileActions(
+                    onSave: _save,
+                    onDiscard: _discard,
+                    isSaving: _isSaving,
+                  ),
                 ],
               ),
             ),

@@ -1,11 +1,14 @@
 import 'package:customer_app/core/storage/local_preferences.dart';
 import 'package:customer_app/core/theme/app_theme.dart';
+import 'package:customer_app/features/profile/application/profile_provider.dart';
 import 'package:customer_app/features/profile/presentation/edit_profile_screen.dart';
 import 'package:customer_app/features/profile/presentation/widgets/edit_profile_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fake_profile_repository.dart';
 
 void main() {
   Future<void> setPhoneSize(WidgetTester tester) async {
@@ -25,10 +28,14 @@ void main() {
     await setPhoneSize(tester);
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
+    final fakeRepository = FakeProfileRepository();
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          profileRepositoryProvider.overrideWithValue(fakeRepository),
+        ],
         child: MaterialApp(
           theme: AppTheme.light,
           home: const EditProfileScreen(),
@@ -36,6 +43,7 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text('Edit Profile'), findsOneWidget);
     expect(find.text('Full Name'), findsOneWidget);

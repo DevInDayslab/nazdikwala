@@ -33,11 +33,18 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   @override
   Widget build(BuildContext context) {
     final ordersState = ref.watch(ordersProvider);
+    final pastOrdersAsync = ref.watch(pastOrdersProvider);
     final activeOrders = OrdersFilters.active(
       ordersState.activeOrders,
       _filter,
     );
-    final pastOrders = OrdersFilters.past(OrdersMockData.pastOrders, _filter);
+    final pastOrders = OrdersFilters.past(
+      pastOrdersAsync.maybeWhen(
+        data: (orders) => orders,
+        orElse: () => OrdersMockData.pastOrders,
+      ),
+      _filter,
+    );
     final isEmpty = activeOrders.isEmpty && pastOrders.isEmpty;
     final hasLiveDelivery = ordersState.activeOrders.any(
       (order) => order.currentStage == OrderStage.outForDelivery,

@@ -23,6 +23,11 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
     _persist();
   }
 
+  void setOtpRequestId(String otpRequestId) {
+    state = state.copyWith(otpRequestId: otpRequestId);
+    _persist();
+  }
+
   void setAddress({
     String? houseNumber,
     String? street,
@@ -47,6 +52,16 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
 
   Future<void> completeOnboarding() {
     state = state.copyWith(isOnboardingComplete: true);
+    return _persist();
+  }
+
+  /// Clears local auth/onboarding completion when there is no usable session.
+  Future<void> clearStaleSessionFlags() {
+    state = state.copyWith(
+      isAuthenticated: false,
+      isOnboardingComplete: false,
+      otpRequestId: '',
+    );
     return _persist();
   }
 

@@ -39,6 +39,9 @@ coverage/
 *~
 .DS_Store
 
+# Local media uploads (dev)
+backend/.media-uploads/
+
 # TypeScript
 *.tsbuildinfo
 

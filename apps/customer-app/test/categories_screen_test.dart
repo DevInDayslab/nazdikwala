@@ -6,7 +6,8 @@ import 'package:customer_app/features/categories/presentation/categories_screen.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/session_prefs.dart';
 
 void main() {
   Future<void> setPhoneSize(WidgetTester tester) async {
@@ -44,9 +45,8 @@ void main() {
 
   testWidgets('categories tab via shell does not throw', (tester) async {
     await setPhoneSize(tester);
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final router = createAppRouter();
+    final prefs = await prefsWithCompletedSession();
+    final router = createAppRouter(prefs: prefs);
 
     await tester.pumpWidget(
       ProviderScope(

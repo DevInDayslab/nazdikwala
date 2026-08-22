@@ -51,21 +51,26 @@ class JobListingCard extends StatelessWidget {
                 child: Icon(job.icon, size: r.sp(20), color: job.iconColor),
               ),
               const Spacer(),
-              Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: r.rw(10),
-                  vertical: r.rh(4),
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.successBg,
-                  borderRadius: BorderRadius.circular(r.rw(999)),
-                ),
-                child: Text(
-                  job.distance,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(11),
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.success,
+              Flexible(
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: r.rw(10),
+                    vertical: r.rh(4),
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.successBg,
+                    borderRadius: BorderRadius.circular(r.rw(999)),
+                  ),
+                  child: Text(
+                    job.distance,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(11),
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.success,
+                    ),
                   ),
                 ),
               ),
@@ -74,6 +79,8 @@ class JobListingCard extends StatelessWidget {
           VGapPx(12),
           Text(
             job.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: GoogleFonts.inter(
               fontSize: r.sp(15),
               fontWeight: FontWeight.w800,
@@ -84,6 +91,8 @@ class JobListingCard extends StatelessWidget {
           VGapPx(4),
           Text(
             job.subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: GoogleFonts.inter(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
@@ -92,16 +101,21 @@ class JobListingCard extends StatelessWidget {
           ),
           VGapPx(14),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Text(
-                job.salaryLabel,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(16),
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.promoGreen,
+              Expanded(
+                child: Text(
+                  job.salaryLabel,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(16),
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.promoGreen,
+                  ),
                 ),
               ),
-              const Spacer(),
+              HGapPx(10),
               if (job.applyAction == JobApplyAction.applyNow)
                 FilledButton(
                   onPressed: onApply,
@@ -109,9 +123,11 @@ class JobListingCard extends StatelessWidget {
                     backgroundColor: AppColors.homeNavActive,
                     foregroundColor: Colors.white,
                     padding: EdgeInsets.symmetric(
-                      horizontal: r.rw(18),
+                      horizontal: r.rw(14),
                       vertical: r.rh(10),
                     ),
+                    visualDensity: VisualDensity.compact,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(r.radiusLg),
                     ),
@@ -132,9 +148,11 @@ class JobListingCard extends StatelessWidget {
                     backgroundColor: AppColors.homeBg,
                     side: BorderSide(color: AppColors.border),
                     padding: EdgeInsets.symmetric(
-                      horizontal: r.rw(14),
+                      horizontal: r.rw(12),
                       vertical: r.rh(10),
                     ),
+                    visualDensity: VisualDensity.compact,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(r.radiusLg),
                     ),

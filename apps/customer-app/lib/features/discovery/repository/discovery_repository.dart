@@ -1,0 +1,29 @@
+import '../data/discovery_models.dart';
+
+abstract class DiscoveryRepository {
+  Future<List<DiscoveryCategory>> listCategories({String? vendorKind});
+
+  Future<DiscoveryResult> discover(DiscoveryQuery query);
+
+  Future<DiscoveryVendor> getVendor(
+    String vendorId, {
+    double? lat,
+    double? lng,
+  });
+
+  Future<DiscoveryVendor> getVendorByCode(
+    String nazdikwalaId, {
+    double? lat,
+    double? lng,
+  });
+
+  Future<List<DiscoveryProduct>> getVendorProducts(String vendorId);
+
+  Future<SearchResult> search(
+    String query, {
+    int limit = 20,
+    double? lat,
+    double? lng,
+    int radiusMeters = 5000,
+  });
+}
