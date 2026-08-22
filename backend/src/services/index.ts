@@ -4,6 +4,7 @@ import { AuthService } from "./auth.service.js";
 import { CouponService, NotificationService, OrderService, PaymentService } from "./order.service.js";
 import { CatalogService } from "./catalog.service.js";
 import { DiscoveryService } from "./discovery.service.js";
+import { MediaService } from "./media.service.js";
 import {
   CartService,
   ProductService,
@@ -21,6 +22,7 @@ export function createServices(repos: Repositories, config: Env) {
   const coupon = new CouponService(repos);
   const payment = new PaymentService(repos, config);
   const notification = new NotificationService(repos);
+  const media = new MediaService(repos, config);
 
   return {
     auth,
@@ -33,6 +35,7 @@ export function createServices(repos: Repositories, config: Env) {
     coupon,
     payment,
     notification,
+    media,
   };
 }
 

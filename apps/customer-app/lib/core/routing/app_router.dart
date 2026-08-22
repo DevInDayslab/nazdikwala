@@ -242,7 +242,11 @@ GoRouter createAppRouter({required SharedPreferences prefs}) {
                         path: 'confirmed',
                         builder: (context, state) {
                           final sellerId = state.pathParameters['sellerId']!;
-                          return CheckoutConfirmationScreen(sellerId: sellerId);
+                          final orderId = state.uri.queryParameters['orderId'];
+                          return CheckoutConfirmationScreen(
+                            sellerId: sellerId,
+                            orderId: orderId,
+                          );
                         },
                       ),
                     ],

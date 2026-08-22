@@ -20,9 +20,28 @@ export function buildApp() {
         : {
             level: config.logLevel,
           },
+    bodyLimit: 10 * 1024 * 1024,
   });
 
   app.decorate("config", config);
+
+  const binaryTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/heic",
+    "image/heif",
+    "application/octet-stream",
+  ];
+  for (const type of binaryTypes) {
+    app.addContentTypeParser(
+      type,
+      { parseAs: "buffer" },
+      (_request, body, done) => {
+        done(null, body);
+      },
+    );
+  }
 
   app.setErrorHandler((error: FastifyError | AppError, request, reply) => {
     const statusCode =

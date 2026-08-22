@@ -76,7 +76,7 @@ export const cartPutBodySchema = z.object({
         quantity: z.number().int().min(1).max(99),
       }),
     )
-    .min(1),
+    .default([]),
 });
 
 export const addressBodySchema = z.object({
@@ -147,4 +147,46 @@ export const searchQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().min(1),
   lat: z.coerce.number().optional(),
   lng: z.coerce.number().optional(),
+});
+
+export const orderRejectBodySchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+});
+
+export const orderStatusBodySchema = z.object({
+  toStatus: z.enum([
+    "PACKING",
+    "OUT_FOR_DELIVERY",
+    "DELIVERED",
+    "COMPLETED",
+  ]),
+});
+
+export const orderCancelBodySchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+});
+
+export const paymentConfirmationBodySchema = z.object({
+  role: z.enum(["customer", "vendor"]),
+  vendorId: z.string().uuid().optional(),
+  screenshotAssetId: z.string().uuid().optional(),
+  outcome: z.enum(["received", "denied"]).optional(),
+  reason: z.string().trim().max(500).optional(),
+});
+
+export const mediaUploadIntentBodySchema = z.object({
+  purpose: z
+    .enum(["payment_screenshot", "product_image", "profile_image", "generic"])
+    .default("generic"),
+  contentType: z.string().trim().min(3).max(128),
+  byteSize: z.number().int().positive().max(8 * 1024 * 1024).optional(),
+});
+
+export const mediaAssetParamsSchema = z.object({
+  assetId: z.string().uuid(),
+});
+
+export const vendorOrderParamsSchema = z.object({
+  vendorId: z.string().uuid(),
+  orderId: z.string().uuid(),
 });

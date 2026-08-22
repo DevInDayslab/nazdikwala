@@ -20,10 +20,18 @@ abstract final class DeviceConfig {
   static String _apiBaseUrl = AppConfig.apiBaseUrl;
   static String _msg91WidgetId = AppConfig.msg91WidgetId;
   static String _msg91WidgetAuthToken = AppConfig.msg91WidgetAuthToken;
+  static bool _syncSeedLocation = false;
+  static double? _devFixedLat;
+  static double? _devFixedLng;
 
   static String get apiBaseUrl => _apiBaseUrl;
   static String get msg91WidgetId => _msg91WidgetId;
   static String get msg91WidgetAuthToken => _msg91WidgetAuthToken;
+  static bool get syncSeedLocation => _syncSeedLocation;
+  static double? get devFixedLat => _devFixedLat;
+  static double? get devFixedLng => _devFixedLng;
+  static bool get hasDevFixedLocation =>
+      _devFixedLat != null && _devFixedLng != null;
 
   static bool get isMsg91Configured =>
       _msg91WidgetId.isNotEmpty && _msg91WidgetAuthToken.isNotEmpty;
@@ -67,6 +75,16 @@ abstract final class DeviceConfig {
     }
 
     _applyMsg91Config(deviceConfig);
+
+    if (deviceConfig != null) {
+      _syncSeedLocation = deviceConfig['SYNC_SEED_LOCATION'] == true;
+      final fixedLat = deviceConfig['DEV_FIXED_LAT'];
+      final fixedLng = deviceConfig['DEV_FIXED_LNG'];
+      if (fixedLat is num && fixedLng is num) {
+        _devFixedLat = fixedLat.toDouble();
+        _devFixedLng = fixedLng.toDouble();
+      }
+    }
   }
 
   static void _applyMsg91Config(Map<String, dynamic>? config) {
@@ -114,12 +132,12 @@ abstract final class DeviceConfig {
     }
 
     final host = uri.host.toLowerCase();
-    final isLoopback =
-        host == 'localhost' || host == '127.0.0.1' || host == '::1';
-    if (!isLoopback) {
-      return url;
+    // Keep 127.0.0.1 for physical devices using `adb reverse`.
+    // Only rewrite hostname "localhost" for the Android emulator.
+    if (host == 'localhost') {
+      return uri.replace(host: _androidEmulatorHost).toString();
     }
 
-    return uri.replace(host: _androidEmulatorHost).toString();
+    return url;
   }
 }

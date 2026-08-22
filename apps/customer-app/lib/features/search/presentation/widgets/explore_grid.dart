@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
@@ -13,12 +14,18 @@ class ExploreGrid extends StatelessWidget {
     required this.tiles,
     required this.selectedChip,
     required this.onChipSelected,
+    this.isLoading = false,
+    this.errorMessage,
+    this.onRetry,
     this.onTileTap,
   });
 
   final List<ExploreTile> tiles;
   final ExploreChipId selectedChip;
   final ValueChanged<ExploreChipId> onChipSelected;
+  final bool isLoading;
+  final String? errorMessage;
+  final VoidCallback? onRetry;
   final ValueChanged<ExploreTile>? onTileTap;
 
   @override
@@ -32,7 +39,11 @@ class ExploreGrid extends StatelessWidget {
           onChipSelected: onChipSelected,
         ),
         Expanded(
-          child: tiles.isEmpty
+          child: isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : errorMessage != null
+              ? _ExploreError(message: errorMessage!, onRetry: onRetry)
+              : tiles.isEmpty
               ? const _ExploreEmpty()
               : ListView.builder(
                   key: const Key('explore-grid'),
@@ -119,14 +130,87 @@ class _ExploreEmpty extends StatelessWidget {
     return Center(
       child: Padding(
         padding: r.screenPadding,
-        child: Text(
-          'Nothing nearby in this category.',
-          textAlign: TextAlign.center,
-          style: GoogleFonts.inter(
-            fontSize: r.sp(14),
-            fontWeight: FontWeight.w500,
-            color: AppColors.textMuted,
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              LucideIcons.mapPinOff,
+              size: r.sp(32),
+              color: AppColors.textMuted,
+            ),
+            VGapPx(12),
+            Text(
+              'Nothing nearby in this category.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(14),
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            VGapPx(6),
+            Text(
+              'Try another filter or search for a shop or product.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                fontWeight: FontWeight.w400,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ExploreError extends StatelessWidget {
+  const _ExploreError({required this.message, this.onRetry});
+
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Center(
+      child: Padding(
+        padding: r.screenPadding,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              LucideIcons.wifiOff,
+              size: r.sp(32),
+              color: AppColors.error,
+            ),
+            VGapPx(12),
+            Text(
+              'Couldn’t load nearby places',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(14),
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            VGapPx(6),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                fontWeight: FontWeight.w400,
+                color: AppColors.textMuted,
+              ),
+            ),
+            if (onRetry != null) ...[
+              VGapPx(16),
+              TextButton(onPressed: onRetry, child: const Text('Try again')),
+            ],
+          ],
         ),
       ),
     );

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/location/location_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../catalog/data/catalog_models.dart';
@@ -31,6 +32,7 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
     super.initState();
     final dates = ServicesMockData.dateOptions();
     _selectedDate = dates.length > 1 ? dates[1].date : dates.first.date;
+    Future.microtask(() => ref.read(geoLocationProvider.future));
   }
 
   String _timeSubtitle() {

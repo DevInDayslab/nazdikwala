@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -91,6 +91,144 @@ export class OrderRepository {
       .limit(limit);
   }
 
+  async findByIdForVendor(orderId: string, vendorId: string) {
+    const order = await this.findById(orderId);
+    if (!order || order.vendorId !== vendorId) return null;
+    return order;
+  }
+
+  async expirePendingOrders(now = new Date()) {
+    const rows = await this.db
+      .update(orders)
+      .set({
+        orderStatus: "EXPIRED",
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(orders.orderStatus, "PENDING_VENDOR_ACCEPTANCE"),
+          lt(orders.expiresAt, now),
+        ),
+      )
+      .returning();
+    return rows;
+  }
+
+  async updateOrderStatus(input: {
+    orderId: string;
+    fromStatus: string | null;
+    toStatus: (typeof orders.$inferSelect)["orderStatus"];
+    changedByUserId?: string;
+    reason?: string;
+    timestamps?: Partial<{
+      acceptedAt: Date;
+      rejectedAt: Date;
+      cancelledAt: Date;
+      deliveredAt: Date;
+      completedAt: Date;
+      customerMarkedPaidAt: Date;
+      disputeDeadlineAt: Date | null;
+    }>;
+    paymentStatus?: (typeof orders.$inferSelect)["paymentStatus"];
+  }) {
+    const rows = await this.db
+      .update(orders)
+      .set({
+        orderStatus: input.toStatus,
+        paymentStatus: input.paymentStatus,
+        acceptedAt: input.timestamps?.acceptedAt,
+        rejectedAt: input.timestamps?.rejectedAt,
+        cancelledAt: input.timestamps?.cancelledAt,
+        deliveredAt: input.timestamps?.deliveredAt,
+        completedAt: input.timestamps?.completedAt,
+        customerMarkedPaidAt: input.timestamps?.customerMarkedPaidAt,
+        disputeDeadlineAt: input.timestamps?.disputeDeadlineAt,
+        updatedAt: new Date(),
+      })
+      .where(eq(orders.id, input.orderId))
+      .returning();
+
+    const order = rows[0];
+    if (!order) return null;
+
+    await this.db.insert(orderStatusHistory).values({
+      orderId: input.orderId,
+      fromStatus: input.fromStatus as (typeof orders.$inferSelect)["orderStatus"],
+      toStatus: input.toStatus,
+      changedByUserId: input.changedByUserId,
+      reason: input.reason,
+    });
+
+    return order;
+  }
+
+  async listPayments(orderId: string) {
+    return this.db
+      .select()
+      .from(payments)
+      .where(eq(payments.orderId, orderId))
+      .orderBy(desc(payments.createdAt));
+  }
+
+  async listPaymentsByScreenshot(screenshotAssetId: string) {
+    return this.db
+      .select()
+      .from(payments)
+      .where(eq(payments.screenshotAssetId, screenshotAssetId));
+  }
+
+  async findLatestDirectUpiPayment(orderId: string) {
+    const rows = await this.db
+      .select()
+      .from(payments)
+      .where(
+        and(eq(payments.orderId, orderId), eq(payments.paymentMode, "DIRECT_UPI")),
+      )
+      .orderBy(desc(payments.createdAt))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async updatePaymentStatus(
+    paymentId: string,
+    status: string,
+    metadata?: string,
+    screenshotAssetId?: string | null,
+  ) {
+    const rows = await this.db
+      .update(payments)
+      .set({
+        status,
+        metadata,
+        screenshotAssetId:
+          screenshotAssetId === undefined ? undefined : screenshotAssetId,
+        updatedAt: new Date(),
+        capturedAt:
+          status === "VENDOR_PAYMENT_CONFIRMED" || status === "VENDOR_CONFIRMED"
+            ? new Date()
+            : undefined,
+      })
+      .where(eq(payments.id, paymentId))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async listOrdersNeedingDirectUpiEscalation(now = new Date()) {
+    return this.db
+      .select()
+      .from(orders)
+      .where(
+        and(
+          eq(orders.paymentMode, "DIRECT_UPI"),
+          inArray(orders.paymentStatus, [
+            "CUSTOMER_MARKED_PAID",
+            "DISPUTED",
+          ]),
+          lt(orders.disputeDeadlineAt, now),
+        ),
+      );
+  }
+
   async createOrder(input: {
     orderNumber: string;
     userId: string;
@@ -110,7 +248,7 @@ export class OrderRepository {
     customerNotes?: string;
     expiresAt?: Date;
     fastDelivery?: number;
-    orderStatus: "INITIATED" | "PENDING_VENDOR_ACCEPTANCE";
+    orderStatus: "INITIATED" | "PENDING_VENDOR_ACCEPTANCE" | "CONFIRMED";
     paymentStatus: "PENDING" | "CAPTURED";
     items: Array<{
       productId: string;
@@ -178,6 +316,7 @@ export class OrderRepository {
     providerOrderId?: string;
     status?: string;
     metadata?: string;
+    screenshotAssetId?: string;
   }) {
     const rows = await this.db
       .insert(payments)
@@ -189,6 +328,7 @@ export class OrderRepository {
         providerOrderId: input.providerOrderId,
         status: input.status ?? "PENDING",
         metadata: input.metadata,
+        screenshotAssetId: input.screenshotAssetId,
       })
       .returning();
     return rows[0];

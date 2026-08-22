@@ -44,7 +44,9 @@ export const orderPaymentStatusEnum = pgEnum("order_payment_status", [
   "PENDING",
   "CAPTURED",
   "FAILED",
+  "CUSTOMER_MARKED_PAID",
   "VENDOR_CONFIRMED",
+  "VENDOR_PAYMENT_CONFIRMED",
   "REFUNDED",
   "DISPUTED",
 ]);

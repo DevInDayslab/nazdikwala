@@ -59,9 +59,15 @@ class DiscoveryVendor {
     this.address,
     this.city,
     this.description,
+    this.matchLabel,
+    this.matchedProduct,
   });
 
   factory DiscoveryVendor.fromJson(Map<String, dynamic> json) {
+    final matchedProductJson =
+        json['matchedProduct'] as Map<String, dynamic>? ??
+        json['product'] as Map<String, dynamic>?;
+
     return DiscoveryVendor(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -71,7 +77,7 @@ class DiscoveryVendor {
       rating: (json['rating'] as num?)?.toDouble() ?? 0,
       reviewCount: json['reviewCount'] as int? ?? 0,
       distance: json['distance'] as String?,
-      distanceMeters: json['distanceMeters'] as int?,
+      distanceMeters: (json['distanceMeters'] as num?)?.round(),
       isOpen: json['isOpen'] as bool? ?? false,
       openTill: json['openTill'] as String?,
       opensAt: json['opensAt'] as String?,
@@ -90,6 +96,15 @@ class DiscoveryVendor {
       address: json['address'] as String?,
       city: json['city'] as String?,
       description: json['description'] as String?,
+      matchLabel: json['matchLabel'] as String?,
+      matchedProduct: matchedProductJson == null
+          ? null
+          : DiscoveryProduct.fromJson({
+              ...matchedProductJson,
+              'vendorId':
+                  matchedProductJson['vendorId'] as String? ??
+                  json['id'] as String,
+            }),
     );
   }
 
@@ -120,6 +135,8 @@ class DiscoveryVendor {
   final String? address;
   final String? city;
   final String? description;
+  final String? matchLabel;
+  final DiscoveryProduct? matchedProduct;
 }
 
 class DiscoveryProduct {
@@ -170,6 +187,7 @@ class DiscoveryResult {
   const DiscoveryResult({
     this.sponsored = const [],
     this.vendors = const [],
+    this.products = const [],
     this.nextCursor,
     this.total = 0,
   });
@@ -182,6 +200,7 @@ class DiscoveryResult {
       vendors: (json['vendors'] as List<dynamic>? ?? [])
           .map((item) => DiscoveryVendor.fromJson(item as Map<String, dynamic>))
           .toList(),
+      products: _parseProductHits(json['products']),
       nextCursor: json['nextCursor'] as String?,
       total: json['total'] as int? ?? 0,
     );
@@ -189,6 +208,7 @@ class DiscoveryResult {
 
   final List<DiscoveryVendor> sponsored;
   final List<DiscoveryVendor> vendors;
+  final List<SearchProductHit> products;
   final String? nextCursor;
   final int total;
 }
@@ -200,20 +220,7 @@ class SearchResult {
   });
 
   factory SearchResult.fromJson(Map<String, dynamic> json) {
-    final products = (json['products'] as List<dynamic>? ?? [])
-        .map((item) {
-          final map = item as Map<String, dynamic>;
-          return SearchProductHit(
-            product: DiscoveryProduct.fromJson(
-              map['product'] as Map<String, dynamic>,
-            ),
-            vendor: DiscoveryVendor.fromJson(
-              map['vendor'] as Map<String, dynamic>,
-            ),
-          );
-        })
-        .toList();
-
+    final products = _parseProductHits(json['products']);
     final vendors = (json['vendors'] as List<dynamic>? ?? [])
         .map((item) => DiscoveryVendor.fromJson(item as Map<String, dynamic>))
         .toList();
@@ -221,8 +228,39 @@ class SearchResult {
     return SearchResult(products: products, vendors: vendors);
   }
 
+  factory SearchResult.fromDiscovery(DiscoveryResult result) {
+    return SearchResult(
+      products: result.products,
+      // Preserve backend order; labels come from isSponsored/matchLabel.
+      vendors: result.vendors,
+    );
+  }
+
   final List<SearchProductHit> products;
   final List<DiscoveryVendor> vendors;
+}
+
+List<SearchProductHit> _parseProductHits(dynamic raw) {
+  return (raw as List<dynamic>? ?? [])
+      .whereType<Map>()
+      .map((item) {
+        final map = Map<String, dynamic>.from(item);
+        final productJson = map['product'];
+        final vendorJson = map['vendor'];
+        if (productJson is! Map || vendorJson is! Map) {
+          return null;
+        }
+        return SearchProductHit(
+          product: DiscoveryProduct.fromJson(
+            Map<String, dynamic>.from(productJson),
+          ),
+          vendor: DiscoveryVendor.fromJson(
+            Map<String, dynamic>.from(vendorJson),
+          ),
+        );
+      })
+      .whereType<SearchProductHit>()
+      .toList();
 }
 
 class SearchProductHit {

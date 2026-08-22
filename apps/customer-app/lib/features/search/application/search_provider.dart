@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/search_local_store.dart';
 import '../data/search_mock_data.dart';
 
 const searchRecentLimit = 8;
+const searchDebounceDuration = Duration(milliseconds: 400);
 
 class SearchState {
   const SearchState({this.activeQuery = '', this.recentSearches = const []});
@@ -80,6 +83,52 @@ class SearchNotifier extends Notifier<SearchState> {
   }
 }
 
+/// Debounces live search text so discovery API calls are not fired per keystroke.
+class DebouncedSearchQueryNotifier extends Notifier<String> {
+  Timer? _timer;
+
+  @override
+  String build() {
+    ref.onDispose(() => _timer?.cancel());
+    return '';
+  }
+
+  void setQuery(
+    String query, {
+    Duration delay = searchDebounceDuration,
+  }) {
+    final trimmed = query.trim();
+    _timer?.cancel();
+    if (trimmed.isEmpty) {
+      state = '';
+      return;
+    }
+    _timer = Timer(delay, () {
+      state = trimmed;
+    });
+  }
+
+  void setQueryImmediate(String query) {
+    _timer?.cancel();
+    state = query.trim();
+  }
+
+  void clear() {
+    _timer?.cancel();
+    state = '';
+  }
+}
+
 final searchProvider = NotifierProvider<SearchNotifier, SearchState>(
   SearchNotifier.new,
 );
+
+final homeDebouncedSearchQueryProvider =
+    NotifierProvider<DebouncedSearchQueryNotifier, String>(
+      DebouncedSearchQueryNotifier.new,
+    );
+
+final exploreDebouncedSearchQueryProvider =
+    NotifierProvider<DebouncedSearchQueryNotifier, String>(
+      DebouncedSearchQueryNotifier.new,
+    );

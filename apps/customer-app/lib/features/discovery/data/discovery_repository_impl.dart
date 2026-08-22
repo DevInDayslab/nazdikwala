@@ -36,8 +36,32 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
     double? lat,
     double? lng,
   }) async {
+    final isUuid = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(vendorId);
+
+    if (!isUuid) {
+      return getVendorByCode(vendorId, lat: lat, lng: lng);
+    }
+
     final body = await _apiClient.getJson(
       '/v1/vendors/$vendorId',
+      queryParameters: {
+        if (lat != null) 'lat': lat,
+        if (lng != null) 'lng': lng,
+      },
+    );
+    return DiscoveryVendor.fromJson(body);
+  }
+
+  @override
+  Future<DiscoveryVendor> getVendorByCode(
+    String nazdikwalaId, {
+    double? lat,
+    double? lng,
+  }) async {
+    final body = await _apiClient.getJson(
+      '/v1/vendors/by-code/$nazdikwalaId',
       queryParameters: {
         if (lat != null) 'lat': lat,
         if (lng != null) 'lng': lng,
@@ -60,17 +84,23 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
     int limit = 20,
     double? lat,
     double? lng,
+    int radiusMeters = 5000,
   }) async {
-    final body = await _apiClient.getJson(
-      '/v1/search',
-      queryParameters: {
-        'q': query,
-        'limit': limit,
-        if (lat != null) 'lat': lat,
-        if (lng != null) 'lng': lng,
-      },
-    );
+    if (lat == null || lng == null) {
+      throw ArgumentError(
+        'lat and lng are required for discovery search',
+      );
+    }
 
-    return SearchResult.fromJson(body['data'] as Map<String, dynamic>? ?? {});
+    final discovery = await discover(
+      DiscoveryQuery(
+        lat: lat,
+        lng: lng,
+        radiusMeters: radiusMeters,
+        query: query,
+        limit: limit,
+      ),
+    );
+    return SearchResult.fromDiscovery(discovery);
   }
 }

@@ -61,7 +61,11 @@ class HomeSearchResultsWindow extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      results.isEmpty
+                      isLoading
+                          ? 'Searching…'
+                          : errorMessage != null
+                          ? 'Something went wrong'
+                          : results.isEmpty
                           ? 'No matches'
                           : '${results.length} result${results.length == 1 ? '' : 's'}',
                       style: GoogleFonts.inter(
@@ -97,14 +101,24 @@ class HomeSearchResultsWindow extends StatelessWidget {
                   r.rw(16),
                   r.rh(22),
                 ),
-                child: Text(
-                  errorMessage!,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(13),
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.error,
-                  ),
+                child: Column(
+                  children: [
+                    Icon(
+                      LucideIcons.wifiOff,
+                      size: r.sp(28),
+                      color: AppColors.error,
+                    ),
+                    VGapPx(10),
+                    Text(
+                      errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(13),
+                        fontWeight: FontWeight.w400,
+                        color: AppColors.error,
+                      ),
+                    ),
+                  ],
                 ),
               )
             else if (results.isEmpty)
@@ -115,14 +129,34 @@ class HomeSearchResultsWindow extends StatelessWidget {
                   r.rw(16),
                   r.rh(22),
                 ),
-                child: Text(
-                  'No matches for "$query"',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(13),
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.textMuted,
-                  ),
+                child: Column(
+                  children: [
+                    Icon(
+                      LucideIcons.searchX,
+                      size: r.sp(28),
+                      color: AppColors.textMuted,
+                    ),
+                    VGapPx(10),
+                    Text(
+                      'No matches for "$query"',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(13),
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    VGapPx(4),
+                    Text(
+                      'Try a nearby shop, product, or service.',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(12),
+                        fontWeight: FontWeight.w400,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
                 ),
               )
             else
@@ -162,6 +196,10 @@ class _ResultRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
     final imageSize = r.rw(44);
+    final meta = [
+      if (item.sellerRating > 0) '${item.sellerRating.toStringAsFixed(1)}★',
+      item.distance,
+    ].join(' · ');
 
     return InkWell(
       onTap: onTap,
@@ -182,6 +220,17 @@ class _ResultRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (item.isSponsored || item.badge != null) ...[
+                    Wrap(
+                      spacing: r.rw(6),
+                      runSpacing: r.rh(4),
+                      children: [
+                        if (item.isSponsored) const _SponsoredChip(),
+                        if (item.badge != null) _MatchLabelChip(type: item.badge!),
+                      ],
+                    ),
+                    VGapPx(4),
+                  ],
                   Text(
                     item.name,
                     maxLines: 1,
@@ -194,7 +243,7 @@ class _ResultRow extends StatelessWidget {
                   ),
                   VGapPx(2),
                   Text(
-                    '${item.sellerName} · ${item.distance}',
+                    '${item.sellerName} · $meta',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
@@ -203,6 +252,19 @@ class _ResultRow extends StatelessWidget {
                       color: AppColors.textMuted,
                     ),
                   ),
+                  if (item.specification.isNotEmpty) ...[
+                    VGapPx(2),
+                    Text(
+                      item.specification,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(11),
+                        fontWeight: FontWeight.w400,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -216,6 +278,75 @@ class _ResultRow extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SponsoredChip extends StatelessWidget {
+  const _SponsoredChip();
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: r.rw(6), vertical: r.rh(2)),
+      decoration: BoxDecoration(
+        color: AppColors.searchChipBg,
+        borderRadius: BorderRadius.circular(r.radiusSm),
+      ),
+      child: Text(
+        'Sponsored',
+        style: GoogleFonts.inter(
+          fontSize: r.sp(9),
+          fontWeight: FontWeight.w700,
+          color: AppColors.searchChipText,
+        ),
+      ),
+    );
+  }
+}
+
+class _MatchLabelChip extends StatelessWidget {
+  const _MatchLabelChip({required this.type});
+
+  final SearchResultBadgeType type;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final (bg, fg) = switch (type) {
+      SearchResultBadgeType.exactMatch => (
+        AppColors.searchBadgeGreenBg,
+        AppColors.searchBadgeGreen,
+      ),
+      SearchResultBadgeType.topRatedSeller => (
+        AppColors.searchBadgeOrangeBg,
+        AppColors.searchBadgeOrange,
+      ),
+      SearchResultBadgeType.nearby => (
+        AppColors.searchChipBg,
+        AppColors.searchChipText,
+      ),
+      SearchResultBadgeType.bestseller => (
+        AppColors.searchBadgeOrangeBg,
+        AppColors.searchBadgeOrange,
+      ),
+    };
+
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: r.rw(6), vertical: r.rh(2)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(r.radiusSm),
+      ),
+      child: Text(
+        searchBadgeLabel(type),
+        style: GoogleFonts.inter(
+          fontSize: r.sp(9),
+          fontWeight: FontWeight.w700,
+          color: fg,
         ),
       ),
     );

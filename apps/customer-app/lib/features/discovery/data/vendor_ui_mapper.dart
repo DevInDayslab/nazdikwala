@@ -143,10 +143,33 @@ abstract final class VendorUiMapper {
       imageUrl: hit.product.imageUrl,
       productId: hit.product.id,
       shopId: hit.vendor.id,
+      isSponsored: hit.vendor.isSponsored,
+      matchLabel: hit.vendor.matchLabel,
+      badge: searchBadgeFromMatchLabel(hit.vendor.matchLabel),
     );
   }
 
   static SearchResultItem toSearchResultFromVendor(DiscoveryVendor vendor) {
+    final product = vendor.matchedProduct;
+    if (product != null) {
+      return SearchResultItem(
+        name: product.name,
+        specification: product.subtitle ?? vendor.category ?? vendor.name,
+        price: '₹${(product.priceMinor / 100).round()}',
+        sellerName: vendor.name,
+        sellerRating: vendor.rating,
+        distance: vendor.distance ?? 'Nearby',
+        imageColor: _colorFor(product.id),
+        placeholderIcon: LucideIcons.package,
+        imageUrl: product.imageUrl ?? vendor.imageUrl,
+        productId: product.id,
+        shopId: vendor.id,
+        isSponsored: vendor.isSponsored,
+        matchLabel: vendor.matchLabel,
+        badge: searchBadgeFromMatchLabel(vendor.matchLabel),
+      );
+    }
+
     return SearchResultItem(
       name: vendor.name,
       specification: vendor.category ?? 'Shop',
@@ -158,9 +181,9 @@ abstract final class VendorUiMapper {
       placeholderIcon: _iconFor(vendor.category, vendorKind: vendor.vendorKind),
       imageUrl: vendor.imageUrl,
       shopId: vendor.id,
-      badge: vendor.rating >= 4.5
-          ? SearchResultBadgeType.topRatedSeller
-          : null,
+      isSponsored: vendor.isSponsored,
+      matchLabel: vendor.matchLabel,
+      badge: searchBadgeFromMatchLabel(vendor.matchLabel),
     );
   }
 
@@ -210,6 +233,17 @@ abstract final class VendorUiMapper {
       route: null,
       comingSoon: null,
       categorySlug: category.slug,
+    );
+  }
+
+  static CategorySpotlightStore toCategorySpotlight(DiscoveryVendor vendor) {
+    return CategorySpotlightStore(
+      id: vendor.id,
+      title: vendor.name,
+      backgroundColor: _colorFor(vendor.id).withValues(alpha: 0.12),
+      placeholderIcon: _iconFor(vendor.category, vendorKind: vendor.vendorKind),
+      imageUrl: vendor.coverImageUrl ?? vendor.imageUrl,
+      shopId: vendor.id,
     );
   }
 }

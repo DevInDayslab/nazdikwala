@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/location/location_provider.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -26,57 +27,35 @@ class ShopsNearYouScreen extends ConsumerStatefulWidget {
 class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
   ShopsFilterType _selectedFilter = ShopsFilterType.nearby;
   ShopsQuickFilterType _selectedQuickFilter = ShopsQuickFilterType.quickFilters;
+  bool _didAutoRetry = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() => ref.read(geoLocationProvider.future));
+  }
 
   DiscoveryQueryParams get _queryParams {
-    var params = const DiscoveryQueryParams(limit: 20);
-
-    if (widget.initialCategorySlug != null) {
-      params = DiscoveryQueryParams(
-        category: widget.initialCategorySlug,
-        limit: 20,
-      );
-    }
+    var params = shopsDiscoveryParams.copyWith(
+      category: widget.initialCategorySlug,
+    );
 
     switch (_selectedFilter) {
-      case ShopsFilterType.nearby:
-        params = DiscoveryQueryParams(
-          category: params.category,
-          limit: 20,
-        );
       case ShopsFilterType.topRated:
-        params = DiscoveryQueryParams(
-          category: params.category,
-          sortBy: 'topRated',
-          limit: 20,
-        );
+        params = params.copyWith(sortBy: 'topRated');
+      case ShopsFilterType.nearby:
       case ShopsFilterType.favorites:
-        params = DiscoveryQueryParams(
-          category: params.category,
-          limit: 20,
-        );
       case ShopsFilterType.deals:
-        params = DiscoveryQueryParams(
-          category: params.category,
-          limit: 20,
-        );
+        break;
     }
 
-    if (_selectedQuickFilter == ShopsQuickFilterType.openNow) {
-      params = DiscoveryQueryParams(
-        category: params.category,
-        sortBy: params.sortBy,
-        openNow: true,
-        radiusMeters: params.radiusMeters,
-        limit: params.limit,
-      );
-    } else if (_selectedQuickFilter == ShopsQuickFilterType.underOneKm) {
-      params = DiscoveryQueryParams(
-        category: params.category,
-        sortBy: params.sortBy,
-        openNow: params.openNow,
-        radiusMeters: 1000,
-        limit: params.limit,
-      );
+    switch (_selectedQuickFilter) {
+      case ShopsQuickFilterType.openNow:
+        params = params.copyWith(openNow: true);
+      case ShopsQuickFilterType.underOneKm:
+        params = params.copyWith(radiusMeters: 1000);
+      case ShopsQuickFilterType.quickFilters:
+        break;
     }
 
     return params;
@@ -97,10 +76,24 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
         bottom: false,
         child: discovery.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => _ErrorState(
-            message: error.toString(),
-            onRetry: () => ref.invalidate(discoveryResultProvider(_queryParams)),
-          ),
+          error: (error, _) {
+            if (!_didAutoRetry) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted || _didAutoRetry) return;
+                setState(() => _didAutoRetry = true);
+                ref.invalidate(discoveryResultProvider(_queryParams));
+              });
+              return const Center(child: CircularProgressIndicator());
+            }
+            return _ErrorState(
+              message: error.toString(),
+              onRetry: () {
+                setState(() => _didAutoRetry = false);
+                ref.invalidate(discoveryResultProvider(_queryParams));
+              },
+              onBack: () => context.pop(),
+            );
+          },
           data: (result) {
             final sponsored = result.sponsored
                 .map(VendorUiMapper.toShopItem)
@@ -307,10 +300,15 @@ class _EmptyState extends StatelessWidget {
 }
 
 class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.message, required this.onRetry});
+  const _ErrorState({
+    required this.message,
+    required this.onRetry,
+    this.onBack,
+  });
 
   final String message;
   final VoidCallback onRetry;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -323,6 +321,10 @@ class _ErrorState extends StatelessWidget {
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 12),
             FilledButton(onPressed: onRetry, child: const Text('Retry')),
+            if (onBack != null) ...[
+              const SizedBox(height: 8),
+              TextButton(onPressed: onBack, child: const Text('Go back')),
+            ],
           ],
         ),
       ),

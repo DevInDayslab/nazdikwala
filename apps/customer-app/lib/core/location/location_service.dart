@@ -1,6 +1,7 @@
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../config/device_config.dart';
 import 'location_models.dart';
 
 class LocationService {
@@ -8,6 +9,18 @@ class LocationService {
     double? savedLatitude,
     double? savedLongitude,
   }) async {
+    if (DeviceConfig.hasDevFixedLocation) {
+      return GeoLocationState(
+        status: GeoLocationStatus.ready,
+        coordinates: GeoCoordinates(
+          latitude: DeviceConfig.devFixedLat!,
+          longitude: DeviceConfig.devFixedLng!,
+          source: GeoLocationSource.savedAddress,
+        ),
+        message: 'Using dev fixed test location',
+      );
+    }
+
     final permission = await Permission.locationWhenInUse.request();
     if (!permission.isGranted) {
       if (savedLatitude != null && savedLongitude != null) {

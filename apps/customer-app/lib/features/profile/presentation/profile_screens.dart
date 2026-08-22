@@ -4,11 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../cart/application/cart_provider.dart';
 import '../../products/presentation/product_navigation.dart';
+import '../../shops/presentation/shop_navigation.dart';
 import '../application/profile_provider.dart';
 import '../data/profile_mock_data.dart';
 import '../data/profile_models.dart';
@@ -167,12 +169,15 @@ class WishlistScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final wishlist = ref.watch(profileProvider).wishlist;
+    final profile = ref.watch(profileProvider);
+    final favorites = profile.favorites;
+    final wishlist = profile.wishlist;
     final cart = ref.watch(cartProvider);
     final r = context.r;
+    final showFavorites = AppConfig.useApi;
 
     return ProfileSubScreenScaffold(
-      title: 'Your wishlist',
+      title: showFavorites ? 'Saved shops' : 'Your wishlist',
       actions: [
         IconButton(
           onPressed: () => context.go(AppRoutes.search),
@@ -189,67 +194,189 @@ class WishlistScreen extends ConsumerWidget {
           ),
         ),
       ],
-      child: wishlist.isEmpty
-          ? const ProfileEmptyState(
-              title: 'Your wishlist is empty',
-              subtitle: 'Save products you like and find them here',
-              icon: LucideIcons.heart,
-            )
-          : GridView.builder(
-              padding: EdgeInsets.fromLTRB(
-                r.rw(16),
-                r.rh(8),
-                r.rw(16),
-                r.rh(24),
+      child: showFavorites
+          ? (favorites.isEmpty
+                ? const ProfileEmptyState(
+                    title: 'No saved shops yet',
+                    subtitle: 'Favorite nearby shops and find them here',
+                    icon: LucideIcons.heart,
+                  )
+                : ListView.separated(
+                    padding: EdgeInsets.fromLTRB(
+                      r.rw(16),
+                      r.rh(8),
+                      r.rw(16),
+                      r.rh(24),
+                    ),
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: favorites.length,
+                    separatorBuilder: (_, _) => VGapPx(10),
+                    itemBuilder: (context, index) {
+                      final shop = favorites[index];
+                      return _FavoriteShopCard(
+                        shop: shop,
+                        onOpen: () => openShopDetail(context, shop.vendorId),
+                        onRemove: () {
+                          ref
+                              .read(profileProvider.notifier)
+                              .removeFavorite(shop.vendorId);
+                        },
+                      );
+                    },
+                  ))
+          : (wishlist.isEmpty
+                ? const ProfileEmptyState(
+                    title: 'Your wishlist is empty',
+                    subtitle: 'Save products you like and find them here',
+                    icon: LucideIcons.heart,
+                  )
+                : GridView.builder(
+                    padding: EdgeInsets.fromLTRB(
+                      r.rw(16),
+                      r.rh(8),
+                      r.rw(16),
+                      r.rh(24),
+                    ),
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: wishlist.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: r.rh(16),
+                      crossAxisSpacing: r.rw(14),
+                      mainAxisExtent: r.rh(318),
+                    ),
+                    itemBuilder: (context, index) {
+                      final item = wishlist[index];
+                      final product = resolveWishlistProduct(item);
+                      final quantity = cart.quantityFor(
+                        sellerId: product.seller.shopId,
+                        productId: item.productId,
+                      );
+                      return WishlistProductCard(
+                        item: item,
+                        quantity: quantity,
+                        onOpen: () => openProductDetail(
+                          context,
+                          item.productId,
+                          product: product,
+                        ),
+                        onRemove: () {
+                          ref
+                              .read(profileProvider.notifier)
+                              .removeWishlistItem(item.id);
+                        },
+                        onAdd: () {
+                          ref.read(cartProvider.notifier).addProduct(product);
+                        },
+                        onIncrement: () {
+                          ref
+                              .read(cartProvider.notifier)
+                              .incrementQuantity(
+                                '${product.seller.shopId}::${item.productId}',
+                              );
+                        },
+                        onDecrement: () {
+                          ref
+                              .read(cartProvider.notifier)
+                              .decrementQuantity(
+                                '${product.seller.shopId}::${item.productId}',
+                              );
+                        },
+                      );
+                    },
+                  )),
+    );
+  }
+}
+
+class _FavoriteShopCard extends StatelessWidget {
+  const _FavoriteShopCard({
+    required this.shop,
+    required this.onOpen,
+    required this.onRemove,
+  });
+
+  final FavoriteShop shop;
+  final VoidCallback onOpen;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        child: Ink(
+          padding: EdgeInsets.all(r.rw(12)),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(r.radiusLg),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(r.radiusMd),
+                child: SizedBox(
+                  width: r.rw(56),
+                  height: r.rw(56),
+                  child: shop.imageUrl != null && shop.imageUrl!.isNotEmpty
+                      ? Image.network(shop.imageUrl!, fit: BoxFit.cover)
+                      : ColoredBox(
+                          color: AppColors.homeNavActive.withValues(alpha: 0.12),
+                          child: Icon(
+                            LucideIcons.store,
+                            color: AppColors.homeNavActive,
+                            size: r.iconMd,
+                          ),
+                        ),
+                ),
               ),
-              physics: const BouncingScrollPhysics(),
-              itemCount: wishlist.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: r.rh(16),
-                crossAxisSpacing: r.rw(14),
-                mainAxisExtent: r.rh(318),
+              HGapPx(12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      shop.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(15),
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    VGapPx(2),
+                    Text(
+                      shop.locality?.isNotEmpty == true
+                          ? shop.locality!
+                          : (shop.nazdikwalaId ?? 'Saved shop'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(12),
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              itemBuilder: (context, index) {
-                final item = wishlist[index];
-                final product = resolveWishlistProduct(item);
-                final quantity = cart.quantityFor(
-                  sellerId: product.seller.shopId,
-                  productId: item.productId,
-                );
-                return WishlistProductCard(
-                  item: item,
-                  quantity: quantity,
-                  onOpen: () => openProductDetail(
-                    context,
-                    item.productId,
-                    product: product,
-                  ),
-                  onRemove: () {
-                    ref
-                        .read(profileProvider.notifier)
-                        .removeWishlistItem(item.id);
-                  },
-                  onAdd: () {
-                    ref.read(cartProvider.notifier).addProduct(product);
-                  },
-                  onIncrement: () {
-                    ref
-                        .read(cartProvider.notifier)
-                        .incrementQuantity(
-                          '${product.seller.shopId}::${item.productId}',
-                        );
-                  },
-                  onDecrement: () {
-                    ref
-                        .read(cartProvider.notifier)
-                        .decrementQuantity(
-                          '${product.seller.shopId}::${item.productId}',
-                        );
-                  },
-                );
-              },
-            ),
+              IconButton(
+                onPressed: onRemove,
+                icon: Icon(
+                  LucideIcons.heart,
+                  color: AppColors.brandOrange,
+                  size: r.iconSm,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

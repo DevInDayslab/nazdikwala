@@ -67,4 +67,11 @@ export class CartRepository {
 
     return cart!;
   }
+
+  async markCartConverted(cartId: string) {
+    await this.db
+      .update(carts)
+      .set({ status: "CONVERTED", updatedAt: new Date() })
+      .where(eq(carts.id, cartId));
+  }
 }

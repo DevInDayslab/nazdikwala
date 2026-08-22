@@ -74,4 +74,23 @@ class ProfileRepositoryImpl implements ProfileRepository {
   Future<void> deleteAddress(String addressId) async {
     await _apiClient.deleteJson('/v1/me/addresses/$addressId');
   }
+
+  @override
+  Future<List<FavoriteShop>> listFavorites() async {
+    final body = await _apiClient.getJson('/v1/me/favorites');
+    final data = body['data'] as List<dynamic>? ?? [];
+    return data
+        .map((item) => FavoriteShop.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  @override
+  Future<void> addFavorite(String vendorId) async {
+    await _apiClient.postJson('/v1/me/favorites/$vendorId');
+  }
+
+  @override
+  Future<void> removeFavorite(String vendorId) async {
+    await _apiClient.deleteJson('/v1/me/favorites/$vendorId');
+  }
 }

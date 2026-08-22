@@ -98,6 +98,10 @@ export const orders = pgTable("orders", {
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   deliveredAt: timestamp("delivered_at", { withTimezone: true }),
   completedAt: timestamp("completed_at", { withTimezone: true }),
+  customerMarkedPaidAt: timestamp("customer_marked_paid_at", {
+    withTimezone: true,
+  }),
+  disputeDeadlineAt: timestamp("dispute_deadline_at", { withTimezone: true }),
   fastDelivery: integer("fast_delivery").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
@@ -158,6 +162,7 @@ export const payments = pgTable("payments", {
   amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
   currency: varchar("currency", { length: 8 }).notNull().default("INR"),
   status: varchar("status", { length: 32 }).notNull().default("PENDING"),
+  screenshotAssetId: uuid("screenshot_asset_id"),
   capturedAt: timestamp("captured_at", { withTimezone: true }),
   metadata: text("metadata"),
   createdAt: timestamp("created_at", { withTimezone: true })

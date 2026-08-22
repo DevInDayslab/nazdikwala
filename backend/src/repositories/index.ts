@@ -4,6 +4,7 @@ import type * as schema from "../db/schema/index.js";
 import { AuthRepository } from "../repositories/auth.repository.js";
 import { CartRepository } from "../repositories/cart.repository.js";
 import { CouponRepository } from "../repositories/coupon.repository.js";
+import { MediaRepository } from "../repositories/media.repository.js";
 import { NotificationRepository } from "../repositories/notification.repository.js";
 import { OrderRepository } from "../repositories/order.repository.js";
 import { ProductRepository } from "../repositories/product.repository.js";
@@ -26,6 +27,7 @@ export function createRepositories(db: PostgresJsDatabase<typeof schema>) {
     coupon: new CouponRepository(db),
     notification: new NotificationRepository(db),
     catalog: new CatalogRepository(db),
+    media: new MediaRepository(db),
     jobs: new JobsRepository(db),
     services: new ServicesRepository(db),
   };

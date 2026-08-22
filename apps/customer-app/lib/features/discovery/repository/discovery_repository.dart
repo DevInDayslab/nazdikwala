@@ -11,6 +11,12 @@ abstract class DiscoveryRepository {
     double? lng,
   });
 
+  Future<DiscoveryVendor> getVendorByCode(
+    String nazdikwalaId, {
+    double? lat,
+    double? lng,
+  });
+
   Future<List<DiscoveryProduct>> getVendorProducts(String vendorId);
 
   Future<SearchResult> search(
@@ -18,5 +24,6 @@ abstract class DiscoveryRepository {
     int limit = 20,
     double? lat,
     double? lng,
+    int radiusMeters = 5000,
   });
 }

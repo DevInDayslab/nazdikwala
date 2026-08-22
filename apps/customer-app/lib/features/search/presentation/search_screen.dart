@@ -2,13 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/app_config.dart';
+import '../../../core/location/location_provider.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../discovery/application/discovery_provider.dart';
+import '../../discovery/data/discovery_models.dart';
+import '../../discovery/data/vendor_ui_mapper.dart';
+import '../../home/data/home_feed_models.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../../visual_search/presentation/visual_search_camera_modal.dart';
-import '../../discovery/application/discovery_provider.dart';
-import '../../discovery/data/vendor_ui_mapper.dart';
 import '../application/search_provider.dart';
 import '../data/search_mock_data.dart';
 import '../data/search_models.dart';
@@ -34,13 +38,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     super.initState();
     _controller = TextEditingController();
     _focusNode = FocusNode();
-    _controller.addListener(_onQueryChanged);
     _focusNode.addListener(_onFocusChanged);
+    Future.microtask(() => ref.read(geoLocationProvider.future));
   }
 
   @override
   void dispose() {
-    _controller.removeListener(_onQueryChanged);
     _focusNode.removeListener(_onFocusChanged);
     _controller.dispose();
     _focusNode.dispose();
@@ -49,15 +52,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   SearchNotifier get _search => ref.read(searchProvider.notifier);
 
+  String get _liveQuery => _controller.text.trim();
+
+  bool get _hasLiveQuery => _liveQuery.isNotEmpty;
+
   void _onFocusChanged() {
     if (mounted) {
       setState(() {});
     }
   }
 
-  void _onQueryChanged() {
-    if (_controller.text.trim().isEmpty &&
-        ref.read(searchProvider).hasActiveQuery) {
+  void _onQueryChanged(String value) {
+    setState(() {});
+    ref.read(exploreDebouncedSearchQueryProvider.notifier).setQuery(value);
+    if (value.trim().isEmpty) {
       _search.clearQuery();
     }
   }
@@ -72,16 +80,30 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Future<void> _submit(String query) {
+    final trimmed = query.trim();
     _controller
-      ..text = query
-      ..selection = TextSelection.collapsed(offset: query.length);
-    return _search.submit(query);
+      ..text = trimmed
+      ..selection = TextSelection.collapsed(offset: trimmed.length);
+    setState(() {});
+    ref
+        .read(exploreDebouncedSearchQueryProvider.notifier)
+        .setQueryImmediate(trimmed);
+    if (trimmed.isEmpty) {
+      return _search.clearQuery();
+    }
+    _focusNode.unfocus();
+    return _search.submit(trimmed);
   }
 
   void _onPopularSelected(SearchPopularCategory category) {
     final route = category.route;
     if (route != null) {
       context.go(route);
+      return;
+    }
+    final query = category.query;
+    if (query != null && query.isNotEmpty) {
+      _submit(query);
       return;
     }
     _showComingSoon(category.label);
@@ -99,21 +121,95 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
   }
 
+  void _onResultTap(SearchResultItem item) {
+    _focusNode.unfocus();
+    final productId = item.productId;
+    if (productId != null && productId.isNotEmpty) {
+      openProductDetail(context, productId);
+      return;
+    }
+    final shopId = item.shopId;
+    if (shopId != null && shopId.isNotEmpty) {
+      openShopDetail(context, shopId);
+    }
+  }
+
+  DiscoveryQueryParams _exploreParamsFor(ExploreChipId chip) {
+    return DiscoveryQueryParams(
+      vendorKind: _chipVendorKind(chip),
+      category: chip == ExploreChipId.food ? 'restaurant-food' : null,
+      limit: 20,
+      radiusMeters: 50000,
+    );
+  }
+
+  List<ExploreTile> _tilesFromDiscovery(
+    DiscoveryResult result,
+    ExploreChipId chip,
+  ) {
+    final productTiles = result.products
+        .map(VendorUiMapper.toExploreTileFromProduct)
+        .toList();
+    final vendorTiles = result.vendors
+        .map(VendorUiMapper.toExploreTileFromVendor)
+        .toList();
+
+    switch (chip) {
+      case ExploreChipId.products:
+        if (productTiles.isNotEmpty) {
+          return productTiles;
+        }
+        return [
+          for (final tile in vendorTiles)
+            if (tile.kind == ExploreTileKind.shop)
+              ExploreTile(
+                id: tile.id,
+                kind: ExploreTileKind.shop,
+                title: tile.title,
+                chipId: ExploreChipId.products,
+                imageColor: tile.imageColor,
+                placeholderIcon: tile.placeholderIcon,
+                subtitle: tile.subtitle,
+                imageUrl: tile.imageUrl,
+                isSponsored: tile.isSponsored,
+                shopId: tile.shopId,
+                sellerName: tile.sellerName,
+                distance: tile.distance,
+                offer: tile.offer,
+                ctaLabel: 'Browse products',
+                rating: tile.rating,
+              ),
+        ];
+      case ExploreChipId.food:
+      case ExploreChipId.shops:
+      case ExploreChipId.services:
+      case ExploreChipId.all:
+        if (chip == ExploreChipId.all && productTiles.isNotEmpty) {
+          return [...productTiles, ...vendorTiles];
+        }
+        return vendorTiles;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final search = ref.watch(searchProvider);
-    final apiResults = search.hasActiveQuery
-        ? ref.watch(searchResultsProvider(search.activeQuery))
-        : null;
-    final discovery = ref.watch(
-      discoveryResultProvider(
-        DiscoveryQueryParams(
-          vendorKind: _chipVendorKind(_selectedChip),
-          limit: 20,
-        ),
-      ),
+    final debouncedQuery = ref.watch(exploreDebouncedSearchQueryProvider);
+    final awaitingDebounce = _hasLiveQuery && debouncedQuery != _liveQuery;
+    final apiResults = (!_hasLiveQuery || debouncedQuery.isEmpty)
+        ? null
+        : ref.watch(searchResultsProvider(debouncedQuery));
+    final exploreParams = _exploreParamsFor(_selectedChip);
+    final discovery = ref.watch(discoveryResultProvider(exploreParams));
+    final exploring = !_hasLiveQuery && !_focusNode.hasFocus;
+
+    final suggestedSellers = discovery.maybeWhen(
+      data: (result) => result.vendors
+          .take(6)
+          .map(VendorUiMapper.toHomeSeller)
+          .toList(),
+      orElse: () => const <HomeSellerItem>[],
     );
-    final exploring = !search.hasActiveQuery && !_focusNode.hasFocus;
 
     return SafeArea(
       bottom: false,
@@ -124,34 +220,22 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             controller: _controller,
             focusNode: _focusNode,
             onSubmitted: _submit,
+            onChanged: _onQueryChanged,
             onCameraTap: () => VisualSearchCameraModal.show(context),
             onQrTap: () => ShopQrScannerModal.show(context),
           ),
           VGapPx(exploring ? 4 : 18),
           Expanded(
-            child: search.hasActiveQuery
-                ? apiResults == null
-                ? const SizedBox.shrink()
-                : apiResults.when(
-                    loading: () =>
-                        const Center(child: CircularProgressIndicator()),
-                    error: (error, _) => Center(child: Text(error.toString())),
-                    data: (result) => SearchResultsBody(
-                      query: search.activeQuery,
-                      results: [
-                        ...result.products.map(
-                          VendorUiMapper.toSearchResultFromProduct,
-                        ),
-                        ...result.vendors.map(
-                          VendorUiMapper.toSearchResultFromVendor,
-                        ),
-                      ],
-                      lockedRegion: null,
-                    ),
+            child: _hasLiveQuery
+                ? _buildSearchResults(
+                    awaitingDebounce: awaitingDebounce,
+                    apiResults: apiResults,
+                    query: _liveQuery,
                   )
                 : _focusNode.hasFocus
                 ? SearchDiscoveryBody(
                     recentSearches: search.recentSearches,
+                    suggestedSellers: suggestedSellers,
                     onRecentSelect: _submit,
                     onRecentRemove: _search.removeRecent,
                     onClearRecents: _search.clearRecents,
@@ -163,18 +247,26 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 : ExploreGrid(
                     tiles: discovery.maybeWhen(
                       data: (result) {
-                        final vendorTiles = result.vendors
-                            .map(VendorUiMapper.toExploreTileFromVendor)
-                            .toList();
-                        if (vendorTiles.isNotEmpty) {
-                          return vendorTiles;
+                        final tiles = _tilesFromDiscovery(
+                          result,
+                          _selectedChip,
+                        );
+                        if (tiles.isNotEmpty || AppConfig.useApi) {
+                          return tiles;
                         }
                         return SearchMockData.exploreTilesFor(_selectedChip);
                       },
-                      orElse: () =>
-                          SearchMockData.exploreTilesFor(_selectedChip),
+                      orElse: () => AppConfig.useApi
+                          ? const <ExploreTile>[]
+                          : SearchMockData.exploreTilesFor(_selectedChip),
                     ),
                     selectedChip: _selectedChip,
+                    isLoading: discovery.isLoading,
+                    errorMessage: discovery.hasError
+                        ? discovery.error.toString()
+                        : null,
+                    onRetry: () =>
+                        ref.invalidate(discoveryResultProvider(exploreParams)),
                     onChipSelected: (chip) {
                       setState(() => _selectedChip = chip);
                     },
@@ -186,14 +278,41 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
+  Widget _buildSearchResults({
+    required bool awaitingDebounce,
+    required AsyncValue<SearchResult>? apiResults,
+    required String query,
+  }) {
+    if (awaitingDebounce || apiResults == null || apiResults.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    return apiResults.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => SearchErrorBody(
+        message: error.toString(),
+        onRetry: () => ref.invalidate(searchResultsProvider(query)),
+      ),
+      data: (result) => SearchResultsBody(
+        query: query,
+        results: [
+          ...result.products.map(VendorUiMapper.toSearchResultFromProduct),
+          ...result.vendors.map(VendorUiMapper.toSearchResultFromVendor),
+        ],
+        lockedRegion: null,
+        onResultTap: _onResultTap,
+      ),
+    );
+  }
+
   String? _chipVendorKind(ExploreChipId chip) {
     switch (chip) {
       case ExploreChipId.shops:
       case ExploreChipId.food:
+      case ExploreChipId.products:
         return 'SHOP';
       case ExploreChipId.services:
         return 'SERVICE_PROVIDER';
-      case ExploreChipId.products:
       case ExploreChipId.all:
         return null;
     }

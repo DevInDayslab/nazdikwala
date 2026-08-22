@@ -52,9 +52,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.dispose();
   }
 
-  String get _query => _searchController.text.trim();
+  String get _liveQuery => _searchController.text.trim();
 
-  bool get _showResults => _query.isNotEmpty;
+  bool get _showResults => _liveQuery.isNotEmpty;
 
   void _showComingSoon(String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -69,12 +69,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     context.go(AppRoutes.search);
   }
 
+  void _onSearchChanged(String value) {
+    setState(() {});
+    ref.read(homeDebouncedSearchQueryProvider.notifier).setQuery(value);
+  }
+
   Future<void> _submit(String query) {
     final trimmed = query.trim();
     _searchController
       ..text = trimmed
       ..selection = TextSelection.collapsed(offset: trimmed.length);
     setState(() {});
+    ref
+        .read(homeDebouncedSearchQueryProvider.notifier)
+        .setQueryImmediate(trimmed);
     if (trimmed.isEmpty) {
       return Future.value();
     }
@@ -85,6 +93,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void _clearQuery() {
     _searchController.clear();
     _searchFocus.unfocus();
+    ref.read(homeDebouncedSearchQueryProvider.notifier).clear();
     setState(() {});
   }
 
@@ -106,9 +115,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final onboarding = ref.watch(onboardingProvider);
     final city = onboarding.city.isNotEmpty ? onboarding.city : 'Bhopal';
     final discovery = ref.watch(discoveryResultProvider(homeDiscoveryParams));
-    final searchResults = _query.isEmpty
+    final debouncedQuery = ref.watch(homeDebouncedSearchQueryProvider);
+    final awaitingDebounce =
+        _showResults && debouncedQuery != _liveQuery && _liveQuery.isNotEmpty;
+    final searchResults = (!_showResults || debouncedQuery.isEmpty)
         ? null
-        : ref.watch(searchResultsProvider(_query));
+        : ref.watch(searchResultsProvider(debouncedQuery));
     final categories = [
       HomeCategoryItem(
         icon: LucideIcons.store,
@@ -140,7 +152,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         iconColor: AppColors.categoryFood,
         iconBgColor: AppColors.categoryFoodBg,
         imageAsset: HomeCategoryAssets.food,
-        onTap: () => context.push(AppRoutes.punjabiDhaba),
+        onTap: () => context.push(
+          '${AppRoutes.shopsNearYou}?category=restaurant-food',
+        ),
       ),
       HomeCategoryItem(
         icon: LucideIcons.ticket,
@@ -170,9 +184,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     final r = context.r;
     final sellers = discovery.maybeWhen(
-      data: (result) =>
-          result.vendors.take(6).map(VendorUiMapper.toHomeSeller).toList(),
-      orElse: () => const <HomeSellerItem>[],
+      data: (result) {
+        if (result.vendors.isEmpty) {
+          return HomeMockData.topSellers;
+        }
+        return result.vendors
+            .take(6)
+            .map(VendorUiMapper.toHomeSeller)
+            .toList();
+      },
+      orElse: () => HomeMockData.topSellers,
     );
     final sponsoredBanners = discovery.maybeWhen(
       data: (result) {
@@ -226,7 +247,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             controller: _searchController,
                             focusNode: _searchFocus,
                             onSubmitted: _submit,
-                            onChanged: (_) => setState(() {}),
+                            onChanged: _onSearchChanged,
                             onCameraTap: () =>
                                 VisualSearchCameraModal.show(context),
                           ),
@@ -267,10 +288,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               return ref
                                   .watch(vendorProductsProvider(vendor.id))
                                   .maybeWhen(
-                                    data: (products) => products
-                                        .take(4)
-                                        .map(VendorUiMapper.toHomeProduct)
-                                        .toList(),
+                                    data: (products) {
+                                      if (products.isEmpty) {
+                                        return HomeMockData.topProducts;
+                                      }
+                                      return products
+                                          .take(4)
+                                          .map(VendorUiMapper.toHomeProduct)
+                                          .toList();
+                                    },
                                     orElse: () => HomeMockData.topProducts,
                                   );
                             },
@@ -299,7 +325,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         horizontal: r.homePadding.left,
                       ),
                       child: HomeSearchResultsWindow(
-                        query: _query,
+                        query: _liveQuery,
                         results: searchResults?.maybeWhen(
                               data: (result) => [
                                 ...result.products.map(
@@ -312,7 +338,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               orElse: () => const <SearchResultItem>[],
                             ) ??
                             const <SearchResultItem>[],
-                        isLoading: searchResults?.isLoading ?? false,
+                        isLoading: awaitingDebounce ||
+                            (searchResults?.isLoading ?? false),
                         errorMessage: searchResults?.hasError == true
                             ? searchResults!.error.toString()
                             : null,
