@@ -1,0 +1,130 @@
+import '../../../core/constants/customer_preview_photos.dart';
+
+enum VendorListOrderStatus { pending, preparing, outForDelivery, delivered }
+
+enum VendorOrderDeliveryType { pickup, delivery }
+
+class VendorOrder {
+  const VendorOrder({
+    required this.orderNumber,
+    required this.customerName,
+    required this.itemCount,
+    required this.totalLabel,
+    required this.status,
+    required this.deliveryType,
+    this.customerPhotoUrl,
+    this.distanceLabel,
+    this.itemSummaries = const [],
+    this.acceptWindow,
+  });
+
+  final String orderNumber;
+  final String customerName;
+  final String? customerPhotoUrl;
+  final int itemCount;
+  final String totalLabel;
+  final VendorListOrderStatus status;
+  final VendorOrderDeliveryType deliveryType;
+
+  /// Distance to customer when delivery; null for pickup or unknown.
+  final String? distanceLabel;
+
+  /// Short line-item labels for list cards, e.g. `2x Paneer Butter Masala`.
+  final List<String> itemSummaries;
+
+  /// Remaining accept window for pending orders; null when not applicable.
+  final Duration? acceptWindow;
+
+  bool get isPending => status == VendorListOrderStatus.pending;
+
+  bool get isActive =>
+      status == VendorListOrderStatus.preparing ||
+      status == VendorListOrderStatus.outForDelivery;
+
+  bool get isCompleted => status == VendorListOrderStatus.delivered;
+
+  bool get hasItemSummaries => itemSummaries.isNotEmpty;
+
+  String get itemCountLabel => itemCount == 1 ? '1 item' : '$itemCount items';
+
+  String get titleLabel => '$orderNumber · $customerName';
+
+  String get deliveryTypeLabel => switch (deliveryType) {
+    VendorOrderDeliveryType.pickup => 'Pickup',
+    VendorOrderDeliveryType.delivery => 'Delivery',
+  };
+
+  /// Type plus distance when available, e.g. `Delivery · 1.2 km`.
+  String get fulfillmentMetaLabel {
+    final distance = distanceLabel?.trim();
+    if (distance == null || distance.isEmpty) return deliveryTypeLabel;
+    return '$deliveryTypeLabel · $distance';
+  }
+}
+
+/// Preview list data until order APIs are wired.
+abstract final class VendorOrderPreviewData {
+  static const pending = <VendorOrder>[
+    VendorOrder(
+      orderNumber: '#1032',
+      customerName: 'Rahul Sharma',
+      customerPhotoUrl: CustomerPreviewPhotos.rahul,
+      itemCount: 2,
+      totalLabel: '₹450',
+      status: VendorListOrderStatus.pending,
+      deliveryType: VendorOrderDeliveryType.delivery,
+      distanceLabel: '1.2 km',
+      itemSummaries: ['2x Paneer Butter Masala', '4x Tandoori Roti'],
+      acceptWindow: Duration(minutes: 3, seconds: 45),
+    ),
+  ];
+
+  static const active = <VendorOrder>[
+    VendorOrder(
+      orderNumber: '#1031',
+      customerName: 'Priya Nair',
+      customerPhotoUrl: CustomerPreviewPhotos.priya,
+      itemCount: 4,
+      totalLabel: '₹680',
+      status: VendorListOrderStatus.preparing,
+      deliveryType: VendorOrderDeliveryType.delivery,
+      distanceLabel: '0.8 km',
+      itemSummaries: ['2x Paneer Butter Masala', '4x Tandoori Roti'],
+    ),
+    VendorOrder(
+      orderNumber: '#1029',
+      customerName: 'Aman Verma',
+      customerPhotoUrl: CustomerPreviewPhotos.aman,
+      itemCount: 1,
+      totalLabel: '₹220',
+      status: VendorListOrderStatus.outForDelivery,
+      deliveryType: VendorOrderDeliveryType.delivery,
+      distanceLabel: '1.5 km',
+      itemSummaries: ['1x Cold Coffee'],
+    ),
+  ];
+
+  static const completed = <VendorOrder>[
+    VendorOrder(
+      orderNumber: '#1028',
+      customerName: 'Neha Gupta',
+      customerPhotoUrl: CustomerPreviewPhotos.neha,
+      itemCount: 3,
+      totalLabel: '₹510',
+      status: VendorListOrderStatus.delivered,
+      deliveryType: VendorOrderDeliveryType.delivery,
+      distanceLabel: '0.6 km',
+      itemSummaries: ['1x Veg Thali', '2x Masala Chaas'],
+    ),
+    VendorOrder(
+      orderNumber: '#1025',
+      customerName: 'Vikram Singh',
+      customerPhotoUrl: CustomerPreviewPhotos.vikram,
+      itemCount: 2,
+      totalLabel: '₹340',
+      status: VendorListOrderStatus.delivered,
+      deliveryType: VendorOrderDeliveryType.pickup,
+      itemSummaries: ['1x Chicken Biryani', '1x Raita'],
+    ),
+  ];
+}

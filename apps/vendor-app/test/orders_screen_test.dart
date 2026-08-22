@@ -1,0 +1,198 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vendor_app/features/home/presentation/vendor_dashboard_screen.dart';
+import 'package:vendor_app/features/home/presentation/vendor_shell_screen.dart';
+import 'package:vendor_app/features/home/presentation/widgets/vendor_bottom_nav.dart';
+import 'package:vendor_app/features/orders/presentation/new_order_request_screen.dart';
+import 'package:vendor_app/features/orders/presentation/order_details_screen.dart';
+import 'package:vendor_app/features/orders/presentation/orders_screen.dart';
+import 'package:vendor_app/features/orders/presentation/payment_claimed_screen.dart';
+
+import 'support/vendor_test_harness.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  void setPhoneSize(WidgetTester tester) {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
+  testWidgets('renders pending orders list content', (tester) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: OrdersScreen()),
+    );
+
+    expect(find.text('Orders'), findsOneWidget);
+    expect(find.text('Pending'), findsOneWidget);
+    expect(find.text('Active'), findsOneWidget);
+    expect(find.text('Completed'), findsOneWidget);
+    expect(find.text('#1032 · Rahul Sharma'), findsOneWidget);
+    expect(find.text('Delivery · 1.2 km'), findsOneWidget);
+    expect(find.text('PENDING'), findsOneWidget);
+    expect(find.text('2x Paneer Butter Masala'), findsOneWidget);
+    expect(find.text('4x Tandoori Roti'), findsOneWidget);
+    expect(find.text('2 items'), findsOneWidget);
+    expect(find.text('₹450'), findsOneWidget);
+    expect(find.text('Accept Order'), findsOneWidget);
+    expect(find.textContaining('Expires in'), findsOneWidget);
+    expect(find.byKey(const Key('pending_order_accept_button')), findsOneWidget);
+    expect(find.byKey(const Key('pending_order_timer')), findsOneWidget);
+    expect(find.text('PREPARING'), findsNothing);
+    expect(find.text('OUT FOR DELIVERY'), findsNothing);
+  });
+
+  testWidgets('switches to active orders tab', (tester) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: OrdersScreen()),
+    );
+
+    await tester.tap(find.text('Active'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('#1031 · Priya Nair'), findsOneWidget);
+    expect(find.text('Delivery · 0.8 km'), findsOneWidget);
+    expect(find.text('2x Paneer Butter Masala'), findsOneWidget);
+    expect(find.text('PREPARING'), findsOneWidget);
+    expect(find.text('#1029 · Aman Verma'), findsOneWidget);
+    expect(find.text('Delivery · 1.5 km'), findsOneWidget);
+    expect(find.text('1x Cold Coffee'), findsOneWidget);
+    expect(find.text('OUT FOR DELIVERY'), findsOneWidget);
+    expect(find.text('PENDING'), findsNothing);
+    expect(find.text('Accept Order'), findsNothing);
+    expect(find.byKey(const Key('pending_order_timer')), findsNothing);
+  });
+
+  testWidgets('switches to completed orders tab', (tester) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: OrdersScreen()),
+    );
+
+    await tester.tap(find.text('Completed'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('#1028 · Neha Gupta'), findsOneWidget);
+    expect(find.text('Delivery · 0.6 km'), findsOneWidget);
+    expect(find.text('Pickup'), findsOneWidget);
+    expect(find.text('₹510'), findsOneWidget);
+    expect(find.text('1x Veg Thali'), findsNothing);
+    expect(find.text('1x Chicken Biryani'), findsNothing);
+    expect(find.text('3 items'), findsNothing);
+    expect(find.text('2 items'), findsNothing);
+    expect(find.text('DELIVERED'), findsWidgets);
+    expect(find.text('PENDING'), findsNothing);
+  });
+
+  testWidgets('shell orders tab shows orders screen', (tester) async {
+    setPhoneSize(tester);
+
+    await pumpVendorShell(
+      tester,
+      home: VendorShellScreen(
+        shopName: 'Sharma General Store',
+        initialTab: VendorNavItem.orders,
+      ),
+    );
+
+    expect(find.byType(OrdersScreen), findsOneWidget);
+    expect(find.text('#1032 · Rahul Sharma'), findsOneWidget);
+    expect(find.byType(VendorBottomNav), findsOneWidget);
+  });
+
+  testWidgets('pending accept button opens payment claimed', (tester) async {
+    setPhoneSize(tester);
+
+    await pumpVendorShell(
+      tester,
+      home: VendorShellScreen(
+        shopName: 'Sharma General Store',
+        initialTab: VendorNavItem.orders,
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('pending_order_accept_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PaymentClaimedScreen), findsOneWidget);
+    expect(find.text('PAYMENT CLAIMED'), findsOneWidget);
+  });
+
+  testWidgets('pending order opens new order request', (tester) async {
+    setPhoneSize(tester);
+
+    await pumpVendorShell(
+      tester,
+      home: VendorShellScreen(
+        shopName: 'Sharma General Store',
+        initialTab: VendorNavItem.orders,
+      ),
+    );
+
+    await tester.tap(find.text('#1032 · Rahul Sharma'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NewOrderRequestScreen), findsOneWidget);
+    expect(find.text('Accept Order'), findsOneWidget);
+  });
+
+  testWidgets(
+    'accept order opens payment claimed then proceeds to dashboard',
+    (tester) async {
+      setPhoneSize(tester);
+
+      await pumpVendorShell(
+        tester,
+        home: VendorShellScreen(
+          shopName: 'Sharma General Store',
+          initialTab: VendorNavItem.orders,
+        ),
+      );
+
+      await tester.tap(find.text('#1032 · Rahul Sharma'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('accept_order_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PaymentClaimedScreen), findsOneWidget);
+      expect(find.text('PAYMENT CLAIMED'), findsOneWidget);
+      expect(find.text('Rahul marked as paid'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('payment_received_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(VendorDashboardScreen), findsOneWidget);
+      expect(find.byType(VendorBottomNav), findsOneWidget);
+      expect(find.byType(PaymentClaimedScreen), findsNothing);
+    },
+  );
+
+  testWidgets('preparing order opens order details', (tester) async {
+    setPhoneSize(tester);
+
+    await pumpVendorShell(
+      tester,
+      home: VendorShellScreen(
+        shopName: 'Sharma General Store',
+        initialTab: VendorNavItem.orders,
+      ),
+    );
+
+    await tester.tap(find.text('Active'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('#1031 · Priya Nair'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OrderDetailsScreen), findsOneWidget);
+    expect(find.text('Order #1031'), findsOneWidget);
+  });
+}

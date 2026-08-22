@@ -1,4 +1,4 @@
-package com.nazdikwala.vendor_app
+package com.nazdikwala.vendor
 
 import io.flutter.embedding.android.FlutterActivity
 
