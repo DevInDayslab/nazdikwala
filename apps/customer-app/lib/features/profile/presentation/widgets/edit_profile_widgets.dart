@@ -91,7 +91,7 @@ class EditProfileAvatar extends StatelessWidget {
     required this.onChangeAvatar,
   });
 
-  final String avatarUrl;
+  final String? avatarUrl;
   final VoidCallback onChangeAvatar;
 
   @override
@@ -366,10 +366,12 @@ class EditProfileActions extends StatelessWidget {
     super.key,
     required this.onSave,
     required this.onDiscard,
+    this.isSaving = false,
   });
 
-  final VoidCallback onSave;
+  final VoidCallback? onSave;
   final VoidCallback onDiscard;
+  final bool isSaving;
 
   @override
   Widget build(BuildContext context) {
@@ -383,19 +385,28 @@ class EditProfileActions extends StatelessWidget {
           width: double.infinity,
           height: height,
           child: FilledButton(
-            onPressed: onSave,
+            onPressed: isSaving ? null : onSave,
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.homeNavActive,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: radius),
             ),
-            child: Text(
-              'Save Changes',
-              style: GoogleFonts.inter(
-                fontSize: r.sp(15),
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            child: isSaving
+                ? SizedBox(
+                    width: r.rw(20),
+                    height: r.rw(20),
+                    child: const CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Text(
+                    'Save Changes',
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(15),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
           ),
         ),
         VGapPx(12),

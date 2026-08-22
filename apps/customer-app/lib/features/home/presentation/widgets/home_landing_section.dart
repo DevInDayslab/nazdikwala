@@ -8,7 +8,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_logo.dart';
 import '../../../messages/presentation/messages_navigation.dart';
-import '../../../profile/presentation/profile_screen.dart';
 import '../../../visual_search/presentation/visual_search_camera_modal.dart';
 import 'home_category_row.dart';
 import 'home_promo_cards.dart';
@@ -18,7 +17,7 @@ class HomeLandingSection extends StatelessWidget {
   const HomeLandingSection({
     super.key,
     required this.location,
-    this.avatarUrl = ProfileConstants.defaultAvatarUrl,
+    this.avatarUrl,
     this.onSearchTap,
     this.onLocationTap,
     this.onShopIdTap,
@@ -30,7 +29,7 @@ class HomeLandingSection extends StatelessWidget {
   });
 
   final String location;
-  final String avatarUrl;
+  final String? avatarUrl;
   final VoidCallback? onSearchTap;
   final VoidCallback? onLocationTap;
   final VoidCallback? onShopIdTap;
@@ -86,7 +85,9 @@ class HomeLandingSection extends StatelessWidget {
               iconColor: AppColors.categoryFood,
               iconBgColor: AppColors.categoryFoodBg,
               imageAsset: HomeCategoryAssets.food,
-              onTap: () => context.push(AppRoutes.punjabiDhaba),
+              onTap: () => context.push(
+                '${AppRoutes.shopsNearYou}?category=restaurant-food',
+              ),
             ),
             HomeCategoryItem(
               icon: LucideIcons.ticket,
@@ -134,7 +135,7 @@ class _LandingHeader extends StatelessWidget {
   });
 
   final String location;
-  final String avatarUrl;
+  final String? avatarUrl;
   final VoidCallback? onLocationTap;
 
   @override
@@ -232,11 +233,7 @@ class _LandingHeader extends StatelessWidget {
               HGapPx(8),
               GestureDetector(
                 onTap: () => context.go(AppRoutes.profile),
-                child: CircleAvatar(
-                  radius: r.rw(18),
-                  backgroundColor: AppColors.border,
-                  backgroundImage: NetworkImage(avatarUrl),
-                ),
+                child: _ProfileAvatar(avatarUrl: avatarUrl),
               ),
             ],
           ),
@@ -254,6 +251,37 @@ class _LandingHeader extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ProfileAvatar extends StatelessWidget {
+  const _ProfileAvatar({this.avatarUrl});
+
+  final String? avatarUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final radius = r.rw(18);
+    final url = avatarUrl?.trim();
+
+    if (url != null && url.isNotEmpty) {
+      return CircleAvatar(
+        radius: radius,
+        backgroundColor: AppColors.border,
+        backgroundImage: NetworkImage(url),
+      );
+    }
+
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: AppColors.homeNavActive.withValues(alpha: 0.12),
+      child: Icon(
+        LucideIcons.user,
+        size: r.sp(16),
+        color: AppColors.homeNavActive,
       ),
     );
   }

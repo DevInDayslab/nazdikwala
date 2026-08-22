@@ -10,6 +10,7 @@ class CategoryTileData {
     this.route,
     this.shopId,
     this.comingSoon,
+    this.categorySlug,
   });
 
   final String id;
@@ -20,6 +21,7 @@ class CategoryTileData {
   final String? route;
   final String? shopId;
   final String? comingSoon;
+  final String? categorySlug;
 }
 
 class CategorySectionData {

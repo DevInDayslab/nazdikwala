@@ -1,0 +1,381 @@
+import { and, desc, eq, inArray, lt } from "drizzle-orm";
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+
+import type * as schema from "../db/schema/index.js";
+import {
+  idempotencyKeys,
+  orderItems,
+  orderStatusHistory,
+  orders,
+  payments,
+  reviews,
+} from "../db/schema/index.js";
+
+const ACTIVE_STATUSES = [
+  "INITIATED",
+  "PENDING_VENDOR_ACCEPTANCE",
+  "CONFIRMED",
+  "PACKING",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+  "DISPUTED",
+] as const;
+
+const PAST_STATUSES = [
+  "COMPLETED",
+  "CANCELLED",
+  "REJECTED",
+  "EXPIRED",
+] as const;
+
+export class OrderRepository {
+  constructor(private readonly db: PostgresJsDatabase<typeof schema>) {}
+
+  async findById(orderId: string) {
+    const rows = await this.db
+      .select()
+      .from(orders)
+      .where(eq(orders.id, orderId))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async findByIdForUser(orderId: string, userId: string) {
+    const order = await this.findById(orderId);
+    if (!order || order.userId !== userId) return null;
+    return order;
+  }
+
+  async listItems(orderId: string) {
+    return this.db
+      .select()
+      .from(orderItems)
+      .where(eq(orderItems.orderId, orderId));
+  }
+
+  async listStatusHistory(orderId: string) {
+    return this.db
+      .select()
+      .from(orderStatusHistory)
+      .where(eq(orderStatusHistory.orderId, orderId))
+      .orderBy(desc(orderStatusHistory.createdAt));
+  }
+
+  async listForUser(
+    userId: string,
+    status: "active" | "past" | "all",
+    limit = 20,
+  ) {
+    const conditions = [eq(orders.userId, userId)];
+    if (status === "active") {
+      return this.db
+        .select()
+        .from(orders)
+        .where(and(eq(orders.userId, userId), inArray(orders.orderStatus, [...ACTIVE_STATUSES])))
+        .orderBy(desc(orders.createdAt))
+        .limit(limit);
+    }
+    if (status === "past") {
+      return this.db
+        .select()
+        .from(orders)
+        .where(and(eq(orders.userId, userId), inArray(orders.orderStatus, [...PAST_STATUSES])))
+        .orderBy(desc(orders.createdAt))
+        .limit(limit);
+    }
+    return this.db
+      .select()
+      .from(orders)
+      .where(eq(orders.userId, userId))
+      .orderBy(desc(orders.createdAt))
+      .limit(limit);
+  }
+
+  async findByIdForVendor(orderId: string, vendorId: string) {
+    const order = await this.findById(orderId);
+    if (!order || order.vendorId !== vendorId) return null;
+    return order;
+  }
+
+  async expirePendingOrders(now = new Date()) {
+    const rows = await this.db
+      .update(orders)
+      .set({
+        orderStatus: "EXPIRED",
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(orders.orderStatus, "PENDING_VENDOR_ACCEPTANCE"),
+          lt(orders.expiresAt, now),
+        ),
+      )
+      .returning();
+    return rows;
+  }
+
+  async updateOrderStatus(input: {
+    orderId: string;
+    fromStatus: string | null;
+    toStatus: (typeof orders.$inferSelect)["orderStatus"];
+    changedByUserId?: string;
+    reason?: string;
+    timestamps?: Partial<{
+      acceptedAt: Date;
+      rejectedAt: Date;
+      cancelledAt: Date;
+      deliveredAt: Date;
+      completedAt: Date;
+      customerMarkedPaidAt: Date;
+      disputeDeadlineAt: Date | null;
+    }>;
+    paymentStatus?: (typeof orders.$inferSelect)["paymentStatus"];
+  }) {
+    const rows = await this.db
+      .update(orders)
+      .set({
+        orderStatus: input.toStatus,
+        paymentStatus: input.paymentStatus,
+        acceptedAt: input.timestamps?.acceptedAt,
+        rejectedAt: input.timestamps?.rejectedAt,
+        cancelledAt: input.timestamps?.cancelledAt,
+        deliveredAt: input.timestamps?.deliveredAt,
+        completedAt: input.timestamps?.completedAt,
+        customerMarkedPaidAt: input.timestamps?.customerMarkedPaidAt,
+        disputeDeadlineAt: input.timestamps?.disputeDeadlineAt,
+        updatedAt: new Date(),
+      })
+      .where(eq(orders.id, input.orderId))
+      .returning();
+
+    const order = rows[0];
+    if (!order) return null;
+
+    await this.db.insert(orderStatusHistory).values({
+      orderId: input.orderId,
+      fromStatus: input.fromStatus as (typeof orders.$inferSelect)["orderStatus"],
+      toStatus: input.toStatus,
+      changedByUserId: input.changedByUserId,
+      reason: input.reason,
+    });
+
+    return order;
+  }
+
+  async listPayments(orderId: string) {
+    return this.db
+      .select()
+      .from(payments)
+      .where(eq(payments.orderId, orderId))
+      .orderBy(desc(payments.createdAt));
+  }
+
+  async listPaymentsByScreenshot(screenshotAssetId: string) {
+    return this.db
+      .select()
+      .from(payments)
+      .where(eq(payments.screenshotAssetId, screenshotAssetId));
+  }
+
+  async findLatestDirectUpiPayment(orderId: string) {
+    const rows = await this.db
+      .select()
+      .from(payments)
+      .where(
+        and(eq(payments.orderId, orderId), eq(payments.paymentMode, "DIRECT_UPI")),
+      )
+      .orderBy(desc(payments.createdAt))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async updatePaymentStatus(
+    paymentId: string,
+    status: string,
+    metadata?: string,
+    screenshotAssetId?: string | null,
+  ) {
+    const rows = await this.db
+      .update(payments)
+      .set({
+        status,
+        metadata,
+        screenshotAssetId:
+          screenshotAssetId === undefined ? undefined : screenshotAssetId,
+        updatedAt: new Date(),
+        capturedAt:
+          status === "VENDOR_PAYMENT_CONFIRMED" || status === "VENDOR_CONFIRMED"
+            ? new Date()
+            : undefined,
+      })
+      .where(eq(payments.id, paymentId))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async listOrdersNeedingDirectUpiEscalation(now = new Date()) {
+    return this.db
+      .select()
+      .from(orders)
+      .where(
+        and(
+          eq(orders.paymentMode, "DIRECT_UPI"),
+          inArray(orders.paymentStatus, [
+            "CUSTOMER_MARKED_PAID",
+            "DISPUTED",
+          ]),
+          lt(orders.disputeDeadlineAt, now),
+        ),
+      );
+  }
+
+  async createOrder(input: {
+    orderNumber: string;
+    userId: string;
+    vendorId: string;
+    paymentMode: "RAZORPAY" | "DIRECT_UPI" | "COD";
+    fulfillmentType: "SELF_PICKUP" | "VENDOR_DELIVERY" | "PARTNER_DELIVERY";
+    subtotal: string;
+    taxAmount: string;
+    deliveryFee: string;
+    platformFee: string;
+    discountAmount: string;
+    totalAmount: string;
+    couponId?: string;
+    couponLabel?: string;
+    customerAddressId?: string;
+    deliveryAddressSnapshot?: string;
+    customerNotes?: string;
+    expiresAt?: Date;
+    fastDelivery?: number;
+    orderStatus: "INITIATED" | "PENDING_VENDOR_ACCEPTANCE" | "CONFIRMED";
+    paymentStatus: "PENDING" | "CAPTURED";
+    items: Array<{
+      productId: string;
+      productNameSnapshot: string;
+      quantity: number;
+      unitPrice: string;
+      mrp: string;
+      discountAmount: string;
+      taxAmount: string;
+      lineTotal: string;
+      note?: string;
+      isVeg?: number;
+    }>;
+  }) {
+    const orderRows = await this.db
+      .insert(orders)
+      .values({
+        orderNumber: input.orderNumber,
+        userId: input.userId,
+        vendorId: input.vendorId,
+        paymentMode: input.paymentMode,
+        paymentStatus: input.paymentStatus,
+        orderStatus: input.orderStatus,
+        fulfillmentType: input.fulfillmentType,
+        subtotal: input.subtotal,
+        taxAmount: input.taxAmount,
+        deliveryFee: input.deliveryFee,
+        platformFee: input.platformFee,
+        discountAmount: input.discountAmount,
+        totalAmount: input.totalAmount,
+        couponId: input.couponId,
+        couponLabel: input.couponLabel,
+        customerAddressId: input.customerAddressId,
+        deliveryAddressSnapshot: input.deliveryAddressSnapshot,
+        customerNotes: input.customerNotes,
+        expiresAt: input.expiresAt,
+        fastDelivery: input.fastDelivery ?? 0,
+      })
+      .returning();
+
+    const order = orderRows[0];
+
+    await this.db.insert(orderItems).values(
+      input.items.map((item) => ({
+        orderId: order.id,
+        ...item,
+      })),
+    );
+
+    await this.db.insert(orderStatusHistory).values({
+      orderId: order.id,
+      fromStatus: null,
+      toStatus: input.orderStatus,
+      changedByUserId: input.userId,
+    });
+
+    return order;
+  }
+
+  async createPayment(input: {
+    orderId: string;
+    provider: string;
+    paymentMode: "RAZORPAY" | "DIRECT_UPI" | "COD";
+    amount: string;
+    providerOrderId?: string;
+    status?: string;
+    metadata?: string;
+    screenshotAssetId?: string;
+  }) {
+    const rows = await this.db
+      .insert(payments)
+      .values({
+        orderId: input.orderId,
+        provider: input.provider,
+        paymentMode: input.paymentMode,
+        amount: input.amount,
+        providerOrderId: input.providerOrderId,
+        status: input.status ?? "PENDING",
+        metadata: input.metadata,
+        screenshotAssetId: input.screenshotAssetId,
+      })
+      .returning();
+    return rows[0];
+  }
+
+  async createReview(input: {
+    orderId: string;
+    userId: string;
+    vendorId: string;
+    rating: number;
+    comment?: string;
+  }) {
+    const rows = await this.db.insert(reviews).values(input).returning();
+    return rows[0];
+  }
+
+  async findReviewForOrder(orderId: string) {
+    const rows = await this.db
+      .select()
+      .from(reviews)
+      .where(eq(reviews.orderId, orderId))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async getIdempotency(key: string) {
+    const rows = await this.db
+      .select()
+      .from(idempotencyKeys)
+      .where(eq(idempotencyKeys.key, key))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async saveIdempotency(
+    key: string,
+    userId: string,
+    resourceType: string,
+    resourceId: string,
+    responseBody: string,
+  ) {
+    await this.db.insert(idempotencyKeys).values({
+      key,
+      userId,
+      resourceType,
+      resourceId,
+      responseBody,
+    });
+  }
+}

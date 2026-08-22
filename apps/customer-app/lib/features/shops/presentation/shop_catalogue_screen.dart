@@ -12,7 +12,8 @@ import '../../products/presentation/product_navigation.dart';
 import '../../profile/application/profile_provider.dart';
 import '../../profile/data/profile_models.dart';
 import '../../profile/presentation/widgets/wishlist_widgets.dart';
-import '../data/shop_catalogue_mock_data.dart';
+import '../../cart/data/cart_models.dart';
+import '../../catalog/application/catalog_provider.dart';
 import '../data/shop_catalogue_models.dart';
 import 'widgets/shop_catalogue_widgets.dart';
 
@@ -106,11 +107,50 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final catalogue = ShopCatalogueMockData.forShop(widget.shopId);
-    final shop = catalogue.shop;
+    final catalogueAsync = ref.watch(vendorShopCatalogueProvider(widget.shopId));
     final profile = ref.watch(profileProvider);
     final cart = ref.watch(cartProvider);
     final r = context.r;
+
+    return catalogueAsync.when(
+      loading: () => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      ),
+      error: (error, _) => Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(error.toString(), textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () {
+                  ref.invalidate(vendorShopCatalogueProvider(widget.shopId));
+                },
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      data: (bundle) => _buildCatalogue(
+        context,
+        bundle.catalogue,
+        profile,
+        cart,
+        r,
+      ),
+    );
+  }
+
+  Widget _buildCatalogue(
+    BuildContext context,
+    ShopCatalogue catalogue,
+    ProfileState profile,
+    CartState cart,
+    AppResponsive r,
+  ) {
+    final shop = catalogue.shop;
 
     final defaultAddress = profile.addresses
         .where((address) => address.isDefault)

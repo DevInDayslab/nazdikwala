@@ -3,18 +3,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/onboarding_widgets.dart';
 import '../../../core/widgets/primary_button.dart';
+import '../../profile/application/profile_provider.dart';
 import '../application/onboarding_provider.dart';
 
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
   Future<void> _finishOnboarding(BuildContext context, WidgetRef ref) async {
-    await Permission.notification.request();
+    final status = await Permission.notification.request();
+    final notificationsEnabled = status.isGranted;
+
+    if (AppConfig.useApi) {
+      await ref.read(profileProvider.notifier).updateNotificationPreferences(
+            orderUpdates: true,
+            offersAndDeals: true,
+            smsAlerts: notificationsEnabled,
+          );
+    }
+
     await ref.read(onboardingProvider.notifier).completeOnboarding();
     if (context.mounted) {
       context.go(AppRoutes.home);

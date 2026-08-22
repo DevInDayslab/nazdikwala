@@ -7,9 +7,13 @@ import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../onboarding/application/onboarding_provider.dart';
+import '../../../core/location/location_provider.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../search/application/search_provider.dart';
-import '../../search/data/search_mock_data.dart';
+import '../../discovery/application/discovery_provider.dart';
+import '../../discovery/data/vendor_ui_mapper.dart';
+import '../../home/data/home_feed_models.dart';
+import '../../home/data/home_mock_data.dart';
 import '../../search/data/search_models.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../../visual_search/presentation/visual_search_camera_modal.dart';
@@ -39,6 +43,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.initState();
     _searchController = TextEditingController();
     _searchFocus = FocusNode();
+    Future.microtask(() => ref.read(geoLocationProvider.future));
   }
 
   @override
@@ -48,9 +53,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.dispose();
   }
 
-  String get _query => _searchController.text.trim();
+  String get _liveQuery => _searchController.text.trim();
 
-  bool get _showResults => _query.isNotEmpty;
+  bool get _showResults => _liveQuery.isNotEmpty;
 
   void _showComingSoon(String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -65,12 +70,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     context.go(AppRoutes.search);
   }
 
+  void _onSearchChanged(String value) {
+    setState(() {});
+    ref.read(homeDebouncedSearchQueryProvider.notifier).setQuery(value);
+  }
+
   Future<void> _submit(String query) {
     final trimmed = query.trim();
     _searchController
       ..text = trimmed
       ..selection = TextSelection.collapsed(offset: trimmed.length);
     setState(() {});
+    ref
+        .read(homeDebouncedSearchQueryProvider.notifier)
+        .setQueryImmediate(trimmed);
     if (trimmed.isEmpty) {
       return Future.value();
     }
@@ -81,6 +94,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void _clearQuery() {
     _searchController.clear();
     _searchFocus.unfocus();
+    ref.read(homeDebouncedSearchQueryProvider.notifier).clear();
     setState(() {});
   }
 
@@ -101,6 +115,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final onboarding = ref.watch(onboardingProvider);
     final city = onboarding.city.isNotEmpty ? onboarding.city : 'Bhopal';
+    final discovery = ref.watch(discoveryResultProvider(homeDiscoveryParams));
+    final debouncedQuery = ref.watch(homeDebouncedSearchQueryProvider);
+    final awaitingDebounce =
+        _showResults && debouncedQuery != _liveQuery && _liveQuery.isNotEmpty;
+    final searchResults = (!_showResults || debouncedQuery.isEmpty)
+        ? null
+        : ref.watch(searchResultsProvider(debouncedQuery));
     final categories = [
       HomeCategoryItem(
         icon: LucideIcons.store,
@@ -132,7 +153,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         iconColor: AppColors.categoryFood,
         iconBgColor: AppColors.categoryFoodBg,
         imageAsset: HomeCategoryAssets.food,
-        onTap: () => context.push(AppRoutes.punjabiDhaba),
+        onTap: () => context.push(
+          '${AppRoutes.shopsNearYou}?category=restaurant-food',
+        ),
       ),
       HomeCategoryItem(
         icon: LucideIcons.ticket,
@@ -161,6 +184,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ];
 
     final r = context.r;
+    final sellers = discovery.maybeWhen(
+      data: (result) {
+        if (result.vendors.isEmpty) {
+          return HomeMockData.topSellers;
+        }
+        return result.vendors
+            .take(6)
+            .map(VendorUiMapper.toHomeSeller)
+            .toList();
+      },
+      orElse: () => HomeMockData.topSellers,
+    );
+    final sponsoredBanners = discovery.maybeWhen(
+      data: (result) {
+        if (result.sponsored.isEmpty) {
+          return HomeMockData.sponsoredBanners;
+        }
+        return result.sponsored
+            .take(2)
+            .map(
+              (vendor) => HomeSponsoredBannerData(
+                badgeLabel: 'Sponsored',
+                headline: vendor.name,
+                subtitle: vendor.offer ?? vendor.category,
+                ctaLabel: 'Shop now',
+              ),
+            )
+            .toList();
+      },
+      orElse: () => HomeMockData.sponsoredBanners,
+    );
 
     return Container(
       color: AppColors.homeBg,
@@ -198,7 +252,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             controller: _searchController,
                             focusNode: _searchFocus,
                             onSubmitted: _submit,
-                            onChanged: (_) => setState(() {}),
+                            onChanged: _onSearchChanged,
                             onCameraTap: () =>
                                 VisualSearchCameraModal.show(context),
                           ),
@@ -228,6 +282,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         VGapPx(18),
                         HomeFeedSection(
                           city: city,
+                          sponsoredBanners: sponsoredBanners,
+                          sellers: sellers,
+                          products: discovery.maybeWhen(
+                            data: (result) {
+                              if (result.vendors.isEmpty) {
+                                return HomeMockData.topProducts;
+                              }
+                              final vendor = result.vendors.first;
+                              return ref
+                                  .watch(vendorProductsProvider(vendor.id))
+                                  .maybeWhen(
+                                    data: (products) {
+                                      if (products.isEmpty) {
+                                        return HomeMockData.topProducts;
+                                      }
+                                      return products
+                                          .take(4)
+                                          .map(VendorUiMapper.toHomeProduct)
+                                          .toList();
+                                    },
+                                    orElse: () => HomeMockData.topProducts,
+                                  );
+                            },
+                            orElse: () => HomeMockData.topProducts,
+                          ),
                           onSellersSeeAll: () =>
                               context.push(AppRoutes.shopsNearYou),
                           onProductsSeeAll: () => _searchFocus.requestFocus(),
@@ -251,8 +330,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         horizontal: r.homePadding.left,
                       ),
                       child: HomeSearchResultsWindow(
-                        query: _query,
-                        results: SearchMockData.resultsFor(_query),
+                        query: _liveQuery,
+                        results: searchResults?.maybeWhen(
+                              data: (result) => [
+                                ...result.products.map(
+                                  VendorUiMapper.toSearchResultFromProduct,
+                                ),
+                                ...result.vendors.map(
+                                  VendorUiMapper.toSearchResultFromVendor,
+                                ),
+                              ],
+                              orElse: () => const <SearchResultItem>[],
+                            ) ??
+                            const <SearchResultItem>[],
+                        isLoading: awaitingDebounce ||
+                            (searchResults?.isLoading ?? false),
+                        errorMessage: searchResults?.hasError == true
+                            ? searchResults!.error.toString()
+                            : null,
                         onClose: _clearQuery,
                         onResultTap: _onResultTap,
                       ),

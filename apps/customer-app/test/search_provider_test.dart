@@ -110,4 +110,68 @@ void main() {
 
     expect(container.read(searchProvider).recentSearches, ['Punjabi Dhaba']);
   });
+
+  test('debounced search query waits before updating', () async {
+    final prefs = await prefsWith();
+    final container = containerWith(prefs);
+    final notifier = container.read(homeDebouncedSearchQueryProvider.notifier);
+
+    notifier.setQuery('iphone', delay: const Duration(milliseconds: 50));
+    expect(container.read(homeDebouncedSearchQueryProvider), isEmpty);
+
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(container.read(homeDebouncedSearchQueryProvider), 'iphone');
+  });
+
+  test('debounced search query ignores intermediate keystrokes', () async {
+    final prefs = await prefsWith();
+    final container = containerWith(prefs);
+    final notifier = container.read(homeDebouncedSearchQueryProvider.notifier);
+
+    notifier.setQuery('i', delay: const Duration(milliseconds: 60));
+    notifier.setQuery('ip', delay: const Duration(milliseconds: 60));
+    notifier.setQuery('iphone', delay: const Duration(milliseconds: 60));
+
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(container.read(homeDebouncedSearchQueryProvider), isEmpty);
+
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(container.read(homeDebouncedSearchQueryProvider), 'iphone');
+  });
+
+  test('clearing debounced search cancels pending updates', () async {
+    final prefs = await prefsWith();
+    final container = containerWith(prefs);
+    final notifier = container.read(homeDebouncedSearchQueryProvider.notifier);
+
+    notifier.setQuery('shops', delay: const Duration(milliseconds: 80));
+    notifier.clear();
+
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(container.read(homeDebouncedSearchQueryProvider), isEmpty);
+  });
+
+  test('setQueryImmediate updates without waiting', () async {
+    final prefs = await prefsWith();
+    final container = containerWith(prefs);
+    final notifier = container.read(homeDebouncedSearchQueryProvider.notifier);
+
+    notifier.setQueryImmediate('  fresh mart  ');
+    expect(container.read(homeDebouncedSearchQueryProvider), 'fresh mart');
+  });
+
+  test('explore debounced search is independent from home', () async {
+    final prefs = await prefsWith();
+    final container = containerWith(prefs);
+
+    container
+        .read(homeDebouncedSearchQueryProvider.notifier)
+        .setQueryImmediate('home');
+    container
+        .read(exploreDebouncedSearchQueryProvider.notifier)
+        .setQueryImmediate('explore');
+
+    expect(container.read(homeDebouncedSearchQueryProvider), 'home');
+    expect(container.read(exploreDebouncedSearchQueryProvider), 'explore');
+  });
 }

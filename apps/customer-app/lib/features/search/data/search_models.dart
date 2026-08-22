@@ -1,6 +1,39 @@
 import 'package:flutter/material.dart';
 
-enum SearchResultBadgeType { exactMatch, topRatedSeller }
+enum SearchResultBadgeType {
+  exactMatch,
+  topRatedSeller,
+  nearby,
+  bestseller,
+}
+
+SearchResultBadgeType? searchBadgeFromMatchLabel(String? matchLabel) {
+  if (matchLabel == null || matchLabel.trim().isEmpty) {
+    return null;
+  }
+
+  switch (matchLabel.trim().toLowerCase()) {
+    case 'exact match':
+      return SearchResultBadgeType.exactMatch;
+    case 'top rated seller':
+      return SearchResultBadgeType.topRatedSeller;
+    case 'nearby':
+      return SearchResultBadgeType.nearby;
+    case 'bestseller':
+      return SearchResultBadgeType.bestseller;
+    default:
+      return null;
+  }
+}
+
+String searchBadgeLabel(SearchResultBadgeType type) {
+  return switch (type) {
+    SearchResultBadgeType.exactMatch => 'Exact Match',
+    SearchResultBadgeType.topRatedSeller => 'Top Rated Seller',
+    SearchResultBadgeType.nearby => 'Nearby',
+    SearchResultBadgeType.bestseller => 'Bestseller',
+  };
+}
 
 class SearchFilterChipData {
   const SearchFilterChipData({required this.id, required this.label});
@@ -20,6 +53,8 @@ class SearchResultItem {
     required this.imageColor,
     required this.placeholderIcon,
     this.badge,
+    this.isSponsored = false,
+    this.matchLabel,
     this.imageUrl,
     this.productId,
     this.shopId,
@@ -34,6 +69,8 @@ class SearchResultItem {
   final Color imageColor;
   final IconData placeholderIcon;
   final SearchResultBadgeType? badge;
+  final bool isSponsored;
+  final String? matchLabel;
   final String? imageUrl;
   final String? productId;
   final String? shopId;

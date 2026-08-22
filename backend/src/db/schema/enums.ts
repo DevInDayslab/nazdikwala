@@ -1,0 +1,105 @@
+import { pgEnum } from "drizzle-orm/pg-core";
+
+export const userRoleEnum = pgEnum("user_role", [
+  "CUSTOMER",
+  "VENDOR",
+  "DELIVERY_PARTNER",
+  "ADMIN",
+]);
+
+export const vendorKindEnum = pgEnum("vendor_kind", ["SHOP", "SERVICE_PROVIDER"]);
+
+export const vendorVerificationStatusEnum = pgEnum("vendor_verification_status", [
+  "PENDING",
+  "VERIFIED",
+  "REJECTED",
+  "SUSPENDED",
+]);
+
+export const vendorOperationalStatusEnum = pgEnum("vendor_operational_status", [
+  "OPEN",
+  "CLOSED",
+  "BUSY",
+]);
+
+export const paymentFlowEnum = pgEnum("payment_flow", [
+  "RAZORPAY",
+  "DIRECT_UPI",
+  "COD",
+]);
+
+export const cartStatusEnum = pgEnum("cart_status", [
+  "ACTIVE",
+  "CONVERTED",
+  "ABANDONED",
+]);
+
+export const orderPaymentModeEnum = pgEnum("order_payment_mode", [
+  "RAZORPAY",
+  "DIRECT_UPI",
+  "COD",
+]);
+
+export const orderPaymentStatusEnum = pgEnum("order_payment_status", [
+  "PENDING",
+  "CAPTURED",
+  "FAILED",
+  "CUSTOMER_MARKED_PAID",
+  "VENDOR_CONFIRMED",
+  "VENDOR_PAYMENT_CONFIRMED",
+  "REFUNDED",
+  "DISPUTED",
+]);
+
+export const orderStatusEnum = pgEnum("order_status", [
+  "INITIATED",
+  "PENDING_VENDOR_ACCEPTANCE",
+  "CONFIRMED",
+  "PACKING",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+  "CANCELLED",
+  "REJECTED",
+  "EXPIRED",
+  "DISPUTED",
+  "COMPLETED",
+]);
+
+export const fulfillmentTypeEnum = pgEnum("fulfillment_type", [
+  "SELF_PICKUP",
+  "VENDOR_DELIVERY",
+  "PARTNER_DELIVERY",
+]);
+
+export const notificationTypeEnum = pgEnum("notification_type", [
+  "ORDER_UPDATE",
+  "RESTOCK",
+  "PROMOTION",
+  "JOB",
+  "BOOKING",
+  "SYSTEM",
+]);
+
+export const restockStatusEnum = pgEnum("restock_status", [
+  "REQUESTED",
+  "FULFILLED",
+  "CANCELLED",
+]);
+
+export const couponFundingSourceEnum = pgEnum("coupon_funding_source", [
+  "VENDOR",
+  "PLATFORM",
+]);
+
+export const couponDiscountTypeEnum = pgEnum("coupon_discount_type", [
+  "PERCENTAGE",
+  "FIXED_AMOUNT",
+  "FREE_DELIVERY",
+]);
+
+export const jobStatusEnum = pgEnum("job_status", [
+  "ACTIVE",
+  "PAUSED",
+  "FILLED",
+  "EXPIRED",
+]);

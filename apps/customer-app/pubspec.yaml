@@ -53,9 +53,13 @@ dependencies:
   # Storage & permissions
   shared_preferences: ^2.5.3
   permission_handler: ^12.0.1
+  geolocator: ^14.0.2
   google_fonts: ^6.2.1
   camera: ^0.12.0+2
   mobile_scanner: ^7.4.0
+  sendotp_flutter_sdk: ^0.0.2
+  url_launcher: ^6.3.2
+  image_picker: ^1.2.3
 
 dev_dependencies:
   flutter_test:
@@ -81,6 +85,8 @@ flutter:
 
   assets:
     - assets/images/home/
+    - assets/config/device.json
+    - assets/config/msg91.json
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

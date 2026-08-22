@@ -1,9 +1,14 @@
 import Fastify, { type FastifyError } from "fastify";
-
+import cors from "@fastify/cors";
 import { sql } from "drizzle-orm";
 
 import { getConfig } from "./config/index.js";
 import { getDb } from "./db/index.js";
+import * as schema from "./db/schema/index.js";
+import { createRepositories } from "./repositories/index.js";
+import { createServices } from "./services/index.js";
+import { registerV1Routes } from "./routes/v1.routes.js";
+import { AppError } from "./utils/errors.js";
 
 export function buildApp() {
   const config = getConfig();
@@ -15,14 +20,36 @@ export function buildApp() {
         : {
             level: config.logLevel,
           },
+    bodyLimit: 10 * 1024 * 1024,
   });
 
   app.decorate("config", config);
 
-  app.setErrorHandler((error: FastifyError, request, reply) => {
-    request.log.error({ err: error }, "request failed");
+  const binaryTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/heic",
+    "image/heif",
+    "application/octet-stream",
+  ];
+  for (const type of binaryTypes) {
+    app.addContentTypeParser(
+      type,
+      { parseAs: "buffer" },
+      (_request, body, done) => {
+        done(null, body);
+      },
+    );
+  }
 
-    const statusCode = error.statusCode ?? 500;
+  app.setErrorHandler((error: FastifyError | AppError, request, reply) => {
+    const statusCode =
+      error instanceof AppError ? error.statusCode : (error.statusCode ?? 500);
+
+    if (statusCode >= 500) {
+      request.log.error({ err: error }, "request failed");
+    }
 
     void reply.status(statusCode).send({
       statusCode,
@@ -38,8 +65,17 @@ export function buildApp() {
     const db = getDb(config.databaseUrl);
     if (db) {
       app.decorate("db", db);
+      app.decorate("schema", schema);
+      const repos = createRepositories(db);
+      app.decorate("repos", repos);
+      app.decorate("services", createServices(repos, config));
     }
   }
+
+  void app.register(cors, {
+    origin: config.corsOrigins.length > 0 ? config.corsOrigins : true,
+    credentials: true,
+  });
 
   app.get("/health", async () => {
     const response: {
@@ -63,6 +99,10 @@ export function buildApp() {
     return response;
   });
 
+  if (app.services) {
+    void app.register(registerV1Routes, { prefix: "/v1" });
+  }
+
   return app;
 }
 
@@ -70,5 +110,8 @@ declare module "fastify" {
   interface FastifyInstance {
     config: ReturnType<typeof getConfig>;
     db?: NonNullable<ReturnType<typeof getDb>>;
+    schema?: typeof schema;
+    repos?: ReturnType<typeof createRepositories>;
+    services?: ReturnType<typeof createServices>;
   }
 }

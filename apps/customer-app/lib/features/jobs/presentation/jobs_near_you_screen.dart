@@ -1,20 +1,34 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/location/location_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
-import '../data/jobs_mock_data.dart';
+import '../application/jobs_provider.dart';
 import '../data/jobs_models.dart';
 import 'widgets/job_cards.dart';
 
-class JobsNearYouScreen extends StatelessWidget {
+class JobsNearYouScreen extends ConsumerStatefulWidget {
   const JobsNearYouScreen({super.key});
+
+  @override
+  ConsumerState<JobsNearYouScreen> createState() => _JobsNearYouScreenState();
+}
+
+class _JobsNearYouScreenState extends ConsumerState<JobsNearYouScreen> {
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() => ref.read(geoLocationProvider.future));
+  }
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final jobsAsync = ref.watch(jobsListProvider);
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -45,21 +59,32 @@ class JobsNearYouScreen extends StatelessWidget {
             ),
             VGapPx(16),
             Expanded(
-              child: ListView.separated(
-                physics: const BouncingScrollPhysics(),
-                padding: EdgeInsets.only(bottom: r.rh(24)),
-                itemCount: JobsMockData.listings.length,
-                separatorBuilder: (_, _) => VGapPx(12),
-                itemBuilder: (context, index) {
-                  final job = JobsMockData.listings[index];
-                  return JobListingCard(
-                    job: job,
-                    onApply: () {
-                      final message = job.applyAction == JobApplyAction.applyNow
-                          ? 'Application submitted for ${job.title}'
-                          : 'Opening WhatsApp for ${job.title}';
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(message)),
+              child: jobsAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, _) => Center(child: Text(error.toString())),
+                data: (jobs) {
+                  if (jobs.isEmpty) {
+                    return Center(
+                      child: Text(
+                        'No jobs found nearby yet.',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(14),
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    );
+                  }
+
+                  return ListView.separated(
+                    physics: const BouncingScrollPhysics(),
+                    padding: EdgeInsets.only(bottom: r.rh(24)),
+                    itemCount: jobs.length,
+                    separatorBuilder: (_, _) => VGapPx(12),
+                    itemBuilder: (context, index) {
+                      final job = jobs[index];
+                      return JobListingCard(
+                        job: job,
+                        onApply: () => _onApply(context, job),
                       );
                     },
                   );
@@ -69,6 +94,15 @@ class JobsNearYouScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  void _onApply(BuildContext context, JobListing job) {
+    final message = job.applyAction == JobApplyAction.applyNow
+        ? 'Application submitted for ${job.title}'
+        : 'Opening WhatsApp for ${job.title}';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
     );
   }
 }

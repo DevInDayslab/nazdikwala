@@ -4,11 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../cart/application/cart_provider.dart';
 import '../../products/presentation/product_navigation.dart';
+import '../../shops/presentation/shop_navigation.dart';
 import '../application/profile_provider.dart';
 import '../data/profile_mock_data.dart';
 import '../data/profile_models.dart';
@@ -24,6 +26,14 @@ class SavedAddressesScreen extends ConsumerStatefulWidget {
 }
 
 class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(profileProvider.notifier).loadProfile();
+    });
+  }
+
   void _openAddressSheet({SavedAddress? address}) {
     showModalBottomSheet<void>(
       context: context,
@@ -36,14 +46,26 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
       ),
       builder: (context) => _AddressFormSheet(
         address: address,
-        onSave: (saved) {
+        onSave: (saved) async {
           final notifier = ref.read(profileProvider.notifier);
-          if (address == null) {
-            notifier.addAddress(saved);
-          } else {
-            notifier.updateAddress(saved);
+          try {
+            if (address == null) {
+              await notifier.addAddress(saved);
+            } else {
+              await notifier.updateAddress(saved);
+            }
+            if (!context.mounted) return;
+            Navigator.of(context).pop();
+          } catch (error) {
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  error.toString().replaceFirst('Exception: ', ''),
+                ),
+              ),
+            );
           }
-          Navigator.of(context).pop();
         },
       ),
     );
@@ -61,9 +83,23 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () {
-              ref.read(profileProvider.notifier).deleteAddress(address.id);
-              Navigator.of(context).pop();
+            onPressed: () async {
+              try {
+                await ref
+                    .read(profileProvider.notifier)
+                    .deleteAddress(address.id);
+                if (!context.mounted) return;
+                Navigator.of(context).pop();
+              } catch (error) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      error.toString().replaceFirst('Exception: ', ''),
+                    ),
+                  ),
+                );
+              }
             },
             child: const Text(
               'Delete',
@@ -87,9 +123,9 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
           : ListView(
               physics: const BouncingScrollPhysics(),
               padding: EdgeInsets.fromLTRB(
-                r.screenPadding.left,
+                r.rw(16),
                 r.rh(8),
-                r.screenPadding.right,
+                r.rw(16),
                 r.rh(24),
               ),
               children: [
@@ -100,10 +136,23 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                       address: address,
                       onEdit: () => _openAddressSheet(address: address),
                       onDelete: () => _confirmDelete(address),
-                      onSetDefault: () {
-                        ref
-                            .read(profileProvider.notifier)
-                            .setDefaultAddress(address.id);
+                      onSetDefault: () async {
+                        try {
+                          await ref
+                              .read(profileProvider.notifier)
+                              .setDefaultAddress(address.id);
+                        } catch (error) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                error
+                                    .toString()
+                                    .replaceFirst('Exception: ', ''),
+                              ),
+                            ),
+                          );
+                        }
                       },
                     ),
                   );
@@ -120,12 +169,15 @@ class WishlistScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final wishlist = ref.watch(profileProvider).wishlist;
+    final profile = ref.watch(profileProvider);
+    final favorites = profile.favorites;
+    final wishlist = profile.wishlist;
     final cart = ref.watch(cartProvider);
     final r = context.r;
+    final showFavorites = AppConfig.useApi;
 
     return ProfileSubScreenScaffold(
-      title: 'Your wishlist',
+      title: showFavorites ? 'Saved shops' : 'Your wishlist',
       actions: [
         IconButton(
           onPressed: () => context.go(AppRoutes.search),
@@ -142,67 +194,189 @@ class WishlistScreen extends ConsumerWidget {
           ),
         ),
       ],
-      child: wishlist.isEmpty
-          ? const ProfileEmptyState(
-              title: 'Your wishlist is empty',
-              subtitle: 'Save products you like and find them here',
-              icon: LucideIcons.heart,
-            )
-          : GridView.builder(
-              padding: EdgeInsets.fromLTRB(
-                r.screenPadding.left,
-                r.rh(8),
-                r.screenPadding.right,
-                r.rh(24),
+      child: showFavorites
+          ? (favorites.isEmpty
+                ? const ProfileEmptyState(
+                    title: 'No saved shops yet',
+                    subtitle: 'Favorite nearby shops and find them here',
+                    icon: LucideIcons.heart,
+                  )
+                : ListView.separated(
+                    padding: EdgeInsets.fromLTRB(
+                      r.rw(16),
+                      r.rh(8),
+                      r.rw(16),
+                      r.rh(24),
+                    ),
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: favorites.length,
+                    separatorBuilder: (_, _) => VGapPx(10),
+                    itemBuilder: (context, index) {
+                      final shop = favorites[index];
+                      return _FavoriteShopCard(
+                        shop: shop,
+                        onOpen: () => openShopDetail(context, shop.vendorId),
+                        onRemove: () {
+                          ref
+                              .read(profileProvider.notifier)
+                              .removeFavorite(shop.vendorId);
+                        },
+                      );
+                    },
+                  ))
+          : (wishlist.isEmpty
+                ? const ProfileEmptyState(
+                    title: 'Your wishlist is empty',
+                    subtitle: 'Save products you like and find them here',
+                    icon: LucideIcons.heart,
+                  )
+                : GridView.builder(
+                    padding: EdgeInsets.fromLTRB(
+                      r.rw(16),
+                      r.rh(8),
+                      r.rw(16),
+                      r.rh(24),
+                    ),
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: wishlist.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: r.rh(16),
+                      crossAxisSpacing: r.rw(14),
+                      mainAxisExtent: r.rh(318),
+                    ),
+                    itemBuilder: (context, index) {
+                      final item = wishlist[index];
+                      final product = resolveWishlistProduct(item);
+                      final quantity = cart.quantityFor(
+                        sellerId: product.seller.shopId,
+                        productId: item.productId,
+                      );
+                      return WishlistProductCard(
+                        item: item,
+                        quantity: quantity,
+                        onOpen: () => openProductDetail(
+                          context,
+                          item.productId,
+                          product: product,
+                        ),
+                        onRemove: () {
+                          ref
+                              .read(profileProvider.notifier)
+                              .removeWishlistItem(item.id);
+                        },
+                        onAdd: () {
+                          ref.read(cartProvider.notifier).addProduct(product);
+                        },
+                        onIncrement: () {
+                          ref
+                              .read(cartProvider.notifier)
+                              .incrementQuantity(
+                                '${product.seller.shopId}::${item.productId}',
+                              );
+                        },
+                        onDecrement: () {
+                          ref
+                              .read(cartProvider.notifier)
+                              .decrementQuantity(
+                                '${product.seller.shopId}::${item.productId}',
+                              );
+                        },
+                      );
+                    },
+                  )),
+    );
+  }
+}
+
+class _FavoriteShopCard extends StatelessWidget {
+  const _FavoriteShopCard({
+    required this.shop,
+    required this.onOpen,
+    required this.onRemove,
+  });
+
+  final FavoriteShop shop;
+  final VoidCallback onOpen;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        child: Ink(
+          padding: EdgeInsets.all(r.rw(12)),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(r.radiusLg),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(r.radiusMd),
+                child: SizedBox(
+                  width: r.rw(56),
+                  height: r.rw(56),
+                  child: shop.imageUrl != null && shop.imageUrl!.isNotEmpty
+                      ? Image.network(shop.imageUrl!, fit: BoxFit.cover)
+                      : ColoredBox(
+                          color: AppColors.homeNavActive.withValues(alpha: 0.12),
+                          child: Icon(
+                            LucideIcons.store,
+                            color: AppColors.homeNavActive,
+                            size: r.iconMd,
+                          ),
+                        ),
+                ),
               ),
-              physics: const BouncingScrollPhysics(),
-              itemCount: wishlist.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: r.rh(16),
-                crossAxisSpacing: r.rw(14),
-                mainAxisExtent: r.rh(318),
+              HGapPx(12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      shop.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(15),
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    VGapPx(2),
+                    Text(
+                      shop.locality?.isNotEmpty == true
+                          ? shop.locality!
+                          : (shop.nazdikwalaId ?? 'Saved shop'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(12),
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              itemBuilder: (context, index) {
-                final item = wishlist[index];
-                final product = resolveWishlistProduct(item);
-                final quantity = cart.quantityFor(
-                  sellerId: product.seller.shopId,
-                  productId: item.productId,
-                );
-                return WishlistProductCard(
-                  item: item,
-                  quantity: quantity,
-                  onOpen: () => openProductDetail(
-                    context,
-                    item.productId,
-                    product: product,
-                  ),
-                  onRemove: () {
-                    ref
-                        .read(profileProvider.notifier)
-                        .removeWishlistItem(item.id);
-                  },
-                  onAdd: () {
-                    ref.read(cartProvider.notifier).addProduct(product);
-                  },
-                  onIncrement: () {
-                    ref
-                        .read(cartProvider.notifier)
-                        .incrementQuantity(
-                          '${product.seller.shopId}::${item.productId}',
-                        );
-                  },
-                  onDecrement: () {
-                    ref
-                        .read(cartProvider.notifier)
-                        .decrementQuantity(
-                          '${product.seller.shopId}::${item.productId}',
-                        );
-                  },
-                );
-              },
-            ),
+              IconButton(
+                onPressed: onRemove,
+                icon: Icon(
+                  LucideIcons.heart,
+                  color: AppColors.brandOrange,
+                  size: r.iconSm,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -683,7 +857,7 @@ class _AddressFormSheet extends StatefulWidget {
   const _AddressFormSheet({required this.onSave, this.address});
 
   final SavedAddress? address;
-  final ValueChanged<SavedAddress> onSave;
+  final Future<void> Function(SavedAddress) onSave;
 
   @override
   State<_AddressFormSheet> createState() => _AddressFormSheetState();
@@ -719,12 +893,10 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     super.dispose();
   }
 
-  void _save() {
-    widget.onSave(
+  Future<void> _save() async {
+    await widget.onSave(
       SavedAddress(
-        id:
-            widget.address?.id ??
-            'addr-${DateTime.now().millisecondsSinceEpoch}',
+        id: widget.address?.id ?? '',
         label: _labelController.text.trim(),
         houseNumber: _houseController.text.trim(),
         street: _streetController.text.trim(),
@@ -741,8 +913,8 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
 
     return Padding(
       padding: EdgeInsets.only(
-        left: r.screenPadding.left,
-        right: r.screenPadding.right,
+        left: r.rw(16),
+        right: r.rw(16),
         top: r.rh(10),
         bottom: MediaQuery.viewInsetsOf(context).bottom + r.rh(16),
       ),

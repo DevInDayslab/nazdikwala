@@ -1,0 +1,92 @@
+type OrderStatus =
+  | "INITIATED"
+  | "PENDING_VENDOR_ACCEPTANCE"
+  | "CONFIRMED"
+  | "PACKING"
+  | "OUT_FOR_DELIVERY"
+  | "DELIVERED"
+  | "CANCELLED"
+  | "REJECTED"
+  | "EXPIRED"
+  | "DISPUTED"
+  | "COMPLETED";
+
+const VENDOR_TRANSITIONS: Partial<Record<OrderStatus, OrderStatus[]>> = {
+  PENDING_VENDOR_ACCEPTANCE: ["CONFIRMED", "REJECTED", "EXPIRED", "CANCELLED"],
+  CONFIRMED: ["PACKING", "CANCELLED"],
+  PACKING: ["OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"],
+  OUT_FOR_DELIVERY: ["DELIVERED", "CANCELLED"],
+  DELIVERED: ["COMPLETED"],
+};
+
+const CUSTOMER_CANCEL_FROM: OrderStatus[] = [
+  "PENDING_VENDOR_ACCEPTANCE",
+  "CONFIRMED",
+];
+
+export function canVendorTransition(from: OrderStatus, to: OrderStatus): boolean {
+  return VENDOR_TRANSITIONS[from]?.includes(to) ?? false;
+}
+
+export function canCustomerCancel(from: OrderStatus): boolean {
+  return CUSTOMER_CANCEL_FROM.includes(from);
+}
+
+export function isTerminalStatus(status: OrderStatus): boolean {
+  return ["COMPLETED", "CANCELLED", "REJECTED", "EXPIRED"].includes(status);
+}
+
+export function requiresPaymentBeforeFulfillment(
+  paymentMode: string,
+): boolean {
+  return paymentMode === "DIRECT_UPI" || paymentMode === "RAZORPAY";
+}
+
+export function canStartFulfillment(input: {
+  orderStatus: OrderStatus;
+  paymentMode: string;
+  paymentStatus: string;
+}): boolean {
+  if (input.orderStatus !== "CONFIRMED") {
+    return false;
+  }
+  if (input.paymentMode === "COD") {
+    return true;
+  }
+  if (input.paymentMode === "DIRECT_UPI") {
+    return (
+      input.paymentStatus === "VENDOR_PAYMENT_CONFIRMED" ||
+      input.paymentStatus === "VENDOR_CONFIRMED"
+    );
+  }
+  if (input.paymentMode === "RAZORPAY") {
+    return input.paymentStatus === "CAPTURED";
+  }
+  return false;
+}
+
+export function isVendorPaymentConfirmed(paymentStatus: string): boolean {
+  return (
+    paymentStatus === "VENDOR_PAYMENT_CONFIRMED" ||
+    paymentStatus === "VENDOR_CONFIRMED"
+  );
+}
+
+export function isCustomerMarkedPaid(paymentStatus: string): boolean {
+  return paymentStatus === "CUSTOMER_MARKED_PAID";
+}
+
+/** Minutes the vendor has to confirm after customer marks paid before dispute. */
+export const DIRECT_UPI_VENDOR_CONFIRM_WINDOW_MS = 15 * 60 * 1000;
+
+/** Minutes to resolve a disputed direct-UPI payment before auto-cancel. */
+export const DIRECT_UPI_DISPUTE_RESOLUTION_WINDOW_MS = 15 * 60 * 1000;
+
+export function nextFulfillmentStatuses(
+  fulfillmentType: "SELF_PICKUP" | "VENDOR_DELIVERY" | "PARTNER_DELIVERY",
+): OrderStatus[] {
+  if (fulfillmentType === "SELF_PICKUP") {
+    return ["PACKING", "DELIVERED", "COMPLETED"];
+  }
+  return ["PACKING", "OUT_FOR_DELIVERY", "DELIVERED", "COMPLETED"];
+}

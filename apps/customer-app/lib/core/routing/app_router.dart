@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'routes.dart';
 import '../../features/cart/presentation/cart_screen.dart';
@@ -9,6 +12,9 @@ import '../../features/cart/presentation/checkout_screen.dart';
 import '../../features/food/presentation/punjabi_dhaba_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/jobs/presentation/jobs_near_you_screen.dart';
+import '../../features/onboarding/application/startup_routing.dart';
+import '../../features/onboarding/data/onboarding_local_store.dart';
+import '../../features/onboarding/domain/onboarding_state.dart';
 import '../../features/onboarding/presentation/address_screen.dart';
 import '../../features/onboarding/presentation/location_denied_screen.dart';
 import '../../features/onboarding/presentation/location_screen.dart';
@@ -34,6 +40,7 @@ import '../../features/shops/presentation/shop_catalogue_screen.dart';
 import '../../features/shops/presentation/shop_detail_screen.dart';
 import '../../features/shops/presentation/shops_near_you_screen.dart';
 import '../../features/products/data/product_models.dart';
+import '../storage/token_storage.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -53,11 +60,45 @@ String? redirectLegacyDetailPaths(String path) {
   return null;
 }
 
-GoRouter createAppRouter() {
+OnboardingState loadOnboardingStateForRedirect(SharedPreferences prefs) {
+  final raw = prefs.getString(onboardingStateStorageKey);
+  if (raw == null || raw.isEmpty) {
+    return const OnboardingState();
+  }
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) {
+      return const OnboardingState();
+    }
+    return OnboardingState.fromJson(Map<String, dynamic>.from(decoded));
+  } on FormatException {
+    return const OnboardingState();
+  }
+}
+
+String? redirectAppNavigation({
+  required String path,
+  required SharedPreferences prefs,
+}) {
+  final legacy = redirectLegacyDetailPaths(path);
+  if (legacy != null) return legacy;
+
+  final tokens = TokenStorage(prefs);
+  return redirectForAuthGuard(
+    path: path,
+    onboarding: loadOnboardingStateForRedirect(prefs),
+    accessToken: tokens.accessTokenOrNull,
+  );
+}
+
+GoRouter createAppRouter({required SharedPreferences prefs}) {
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: AppRoutes.splash,
-    redirect: (context, state) => redirectLegacyDetailPaths(state.uri.path),
+    redirect: (context, state) => redirectAppNavigation(
+      path: state.uri.path,
+      prefs: prefs,
+    ),
     routes: [
       GoRoute(
         path: AppRoutes.splash,
@@ -147,7 +188,10 @@ GoRouter createAppRouter() {
                 routes: [
                   GoRoute(
                     path: 'shops',
-                    builder: (context, state) => const ShopsNearYouScreen(),
+                    builder: (context, state) => ShopsNearYouScreen(
+                      initialCategorySlug:
+                          state.uri.queryParameters['category'],
+                    ),
                   ),
                   GoRoute(
                     path: 'jobs',
@@ -198,7 +242,11 @@ GoRouter createAppRouter() {
                         path: 'confirmed',
                         builder: (context, state) {
                           final sellerId = state.pathParameters['sellerId']!;
-                          return CheckoutConfirmationScreen(sellerId: sellerId);
+                          final orderId = state.uri.queryParameters['orderId'];
+                          return CheckoutConfirmationScreen(
+                            sellerId: sellerId,
+                            orderId: orderId,
+                          );
                         },
                       ),
                     ],

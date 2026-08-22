@@ -5,11 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/primary_button.dart';
+import '../../auth/application/auth_provider.dart';
 import '../application/onboarding_provider.dart';
 
 class OtpScreen extends ConsumerStatefulWidget {
@@ -20,17 +22,23 @@ class OtpScreen extends ConsumerStatefulWidget {
 }
 
 class _OtpScreenState extends ConsumerState<OtpScreen> {
-  final _controllers = List.generate(4, (_) => TextEditingController());
-  final _focusNodes = List.generate(4, (_) => FocusNode());
+  static const _otpLength = AppConstants.otpLength;
+
+  late final List<TextEditingController> _controllers =
+      List.generate(_otpLength, (_) => TextEditingController());
+  late final List<FocusNode> _focusNodes =
+      List.generate(_otpLength, (_) => FocusNode());
   int _secondsRemaining = 30;
   Timer? _timer;
   String? _errorMessage;
+  bool _isVerifying = false;
+  bool _isResending = false;
 
   @override
   void initState() {
     super.initState();
     _startTimer();
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < _otpLength; i++) {
       final index = i;
       _focusNodes[index].onKeyEvent = (node, event) {
         if (event is! KeyDownEvent ||
@@ -90,13 +98,13 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   void _onDigitChanged(int index, String value) {
     if (value.length > 1) {
       final digits = value.replaceAll(RegExp(r'\D'), '');
-      for (var i = 0; i < digits.length && index + i < 4; i++) {
+      for (var i = 0; i < digits.length && index + i < _otpLength; i++) {
         _controllers[index + i].text = digits[i];
       }
-      final nextIndex = (index + digits.length).clamp(0, 3);
+      final nextIndex = (index + digits.length).clamp(0, _otpLength - 1);
       _focusNodes[nextIndex].requestFocus();
       setState(() => _errorMessage = null);
-      if (_otp.length == 4) {
+      if (_otp.length == _otpLength) {
         _verifyOtp();
       }
       return;
@@ -107,27 +115,110 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       return;
     }
 
-    if (index < 3) {
+    if (index < _otpLength - 1) {
       _focusNodes[index + 1].requestFocus();
     }
 
     setState(() => _errorMessage = null);
 
-    if (_otp.length == 4) {
+    if (_otp.length == _otpLength) {
       _verifyOtp();
     }
   }
 
-  void _verifyOtp() {
-    if (_otp == AppConstants.defaultOtp) {
-      ref.read(onboardingProvider.notifier).markAuthenticated();
-      context.go(AppRoutes.name);
+  Future<void> _verifyOtp() async {
+    if (_isVerifying) return;
+
+    final phone = ref.read(onboardingProvider).phoneNumber;
+    final reqId = ref.read(onboardingProvider).otpRequestId;
+    if (phone.length != 10) {
+      setState(() {
+        _errorMessage = 'Phone number missing. Please go back and try again.';
+      });
+      return;
+    }
+    if (reqId.isEmpty) {
+      setState(() {
+        _errorMessage = 'OTP session expired. Please go back and try again.';
+      });
+      return;
+    }
+
+    final fullPhone = '${AppConstants.countryCode}$phone';
+
+    setState(() {
+      _isVerifying = true;
+      _errorMessage = null;
+    });
+
+    if (AppConfig.useApi) {
+      try {
+        await verifyLoginOtpAndCreateSession(
+          ref,
+          phone: fullPhone,
+          reqId: reqId,
+          otp: _otp,
+        );
+        ref.read(onboardingProvider.notifier).markAuthenticated();
+        if (!mounted) return;
+        context.go(AppRoutes.name);
+        return;
+      } on Exception catch (error) {
+        if (!mounted) return;
+        setState(() {
+          _errorMessage = error.toString().replaceFirst('Exception: ', '');
+        });
+        return;
+      } finally {
+        if (mounted) {
+          setState(() => _isVerifying = false);
+        }
+      }
+    }
+
+    setState(() {
+      _isVerifying = false;
+      _errorMessage = 'Invalid OTP. Please try again.';
+    });
+  }
+
+  Future<void> _resendOtp() async {
+    if (_isResending || _secondsRemaining > 0) return;
+
+    final reqId = ref.read(onboardingProvider).otpRequestId;
+    final phone = ref.read(onboardingProvider).phoneNumber;
+    if (phone.length != 10) {
+      setState(() {
+        _errorMessage = 'Phone number missing. Please go back and try again.';
+      });
+      return;
+    }
+    if (reqId.isEmpty) {
+      setState(() {
+        _errorMessage = 'OTP session expired. Please go back and try again.';
+      });
       return;
     }
 
     setState(() {
-      _errorMessage = 'Invalid OTP. Use ${AppConstants.defaultOtp} for now.';
+      _isResending = true;
+      _errorMessage = null;
     });
+
+    try {
+      final newReqId = await resendLoginOtp(ref, reqId);
+      ref.read(onboardingProvider.notifier).setOtpRequestId(newReqId);
+      _clearOtp();
+      _startTimer();
+    } on Exception catch (error) {
+      setState(() {
+        _errorMessage = error.toString().replaceFirst('Exception: ', '');
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isResending = false);
+      }
+    }
   }
 
   @override
@@ -136,7 +227,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     final phone = ref.watch(onboardingProvider).phoneNumber;
     final formattedPhone =
         '${AppConstants.countryCode} ${phone.substring(0, 5)} ${phone.substring(5)}';
-    final boxWidth = r.w(0.164);
+    final boxGap = r.w(0.02);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -159,7 +250,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                 TextSpan(
                   style: r.bodyLarge,
                   children: [
-                    const TextSpan(text: "We've sent a 4-digit code to "),
+                    TextSpan(
+                      text: "We've sent a $_otpLength-digit code to ",
+                    ),
                     TextSpan(
                       text: formattedPhone,
                       style: r.bodyLarge.copyWith(
@@ -172,56 +265,59 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
               ),
               VGapPx(32),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: List.generate(4, (index) {
+                children: List.generate(_otpLength, (index) {
                   final hasError = _errorMessage != null;
 
-                  return SizedBox(
-                    width: boxWidth,
-                    child: TextField(
-                      controller: _controllers[index],
-                      focusNode: _focusNodes[index],
-                      textAlign: TextAlign.center,
-                      keyboardType: TextInputType.number,
-                      maxLength: 1,
-                      style: TextStyle(
-                        fontSize: r.sp(24),
-                        fontWeight: FontWeight.w700,
-                        color: hasError
-                            ? AppColors.error
-                            : AppColors.textPrimary,
+                  return Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        right: index < _otpLength - 1 ? boxGap : 0,
                       ),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                      ],
-                      decoration: InputDecoration(
-                        counterText: '',
-                        contentPadding: EdgeInsets.symmetric(
-                          vertical: r.rh(16),
+                      child: TextField(
+                        controller: _controllers[index],
+                        focusNode: _focusNodes[index],
+                        textAlign: TextAlign.center,
+                        keyboardType: TextInputType.number,
+                        maxLength: 1,
+                        style: TextStyle(
+                          fontSize: r.sp(22),
+                          fontWeight: FontWeight.w700,
+                          color: hasError
+                              ? AppColors.error
+                              : AppColors.textPrimary,
                         ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(r.radiusSm),
-                          borderSide: BorderSide(
-                            color: hasError
-                                ? AppColors.error
-                                : AppColors.inputBorder,
-                            width: hasError ? 1.5 : 1,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        decoration: InputDecoration(
+                          counterText: '',
+                          contentPadding: EdgeInsets.symmetric(
+                            vertical: r.rh(16),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(r.radiusSm),
+                            borderSide: BorderSide(
+                              color: hasError
+                                  ? AppColors.error
+                                  : AppColors.inputBorder,
+                              width: hasError ? 1.5 : 1,
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(r.radiusSm),
+                            borderSide: BorderSide(
+                              color: hasError
+                                  ? AppColors.error
+                                  : AppColors.welcomeButton,
+                              width: 2,
+                            ),
                           ),
                         ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(r.radiusSm),
-                          borderSide: BorderSide(
-                            color: hasError
-                                ? AppColors.error
-                                : AppColors.welcomeButton,
-                            width: 2,
-                          ),
+                        onChanged: (value) => _onDigitChanged(index, value),
+                        onTap: () => _controllers[index].selection =
+                            TextSelection.collapsed(
+                          offset: _controllers[index].text.length,
                         ),
-                      ),
-                      onChanged: (value) => _onDigitChanged(index, value),
-                      onTap: () => _controllers[index].selection =
-                          TextSelection.collapsed(
-                        offset: _controllers[index].text.length,
                       ),
                     ),
                   );
@@ -271,14 +367,22 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                         ),
                       )
                     : TextButton(
-                        onPressed: _startTimer,
-                        child: const Text('Resend code'),
+                        onPressed: _isResending ? null : _resendOtp,
+                        child: _isResending
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text('Resend code'),
                       ),
               ),
               const Spacer(),
               PrimaryButton(
                 label: 'Verify & Continue',
-                onPressed: _otp.length == 4 ? _verifyOtp : null,
+                onPressed:
+                    _otp.length == _otpLength && !_isVerifying ? _verifyOtp : null,
+                isLoading: _isVerifying,
               ),
               VGapPx(16),
               Center(

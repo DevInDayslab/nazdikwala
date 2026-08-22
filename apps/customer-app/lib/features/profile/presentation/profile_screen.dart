@@ -4,20 +4,17 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../auth/application/auth_provider.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../orders/data/orders_mock_data.dart';
 import '../application/profile_provider.dart';
 import 'widgets/profile_widgets.dart';
 
-abstract final class ProfileConstants {
-  static const defaultAvatarUrl =
-      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80';
-}
-
-class ProfileScreen extends ConsumerWidget {
+class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
   static String formatPhone(String phone) {
@@ -29,10 +26,23 @@ class ProfileScreen extends ConsumerWidget {
       final local = digits.substring(2);
       return '+91 ${local.substring(0, 5)} ${local.substring(5)}';
     }
-    return phone.isNotEmpty ? phone : '+91 98765 43210';
+    return phone.isNotEmpty ? phone : '';
   }
 
-  void _confirmLogout(BuildContext context, WidgetRef ref) {
+  @override
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(profileProvider.notifier).loadProfile();
+    });
+  }
+
+  void _confirmLogout(BuildContext context) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -46,9 +56,13 @@ class ProfileScreen extends ConsumerWidget {
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
+              await ref.read(authRepositoryProvider).logout();
+              ref.read(profileProvider.notifier).reset();
               ref.read(onboardingProvider.notifier).reset();
+              if (!dialogContext.mounted) return;
               Navigator.of(dialogContext).pop();
+              if (!context.mounted) return;
               context.go(AppRoutes.welcome);
             },
             child: const Text(
@@ -62,15 +76,21 @@ class ProfileScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final onboarding = ref.watch(onboardingProvider);
+  Widget build(BuildContext context) {
     final profile = ref.watch(profileProvider);
-    final name = onboarding.fullName.isNotEmpty
-        ? onboarding.fullName
-        : 'Rahul Sharma';
-    final phone = formatPhone(onboarding.phoneNumber);
-    final ordersCount =
-        OrdersMockData.activeOrders.length + OrdersMockData.pastOrders.length;
+    final onboarding = ref.watch(onboardingProvider);
+    final name = profile.name.isNotEmpty
+        ? profile.name
+        : onboarding.fullName;
+    final phone = ProfileScreen.formatPhone(
+      profile.phone.isNotEmpty ? profile.phone : onboarding.phoneNumber,
+    );
+    final ordersCount = AppConfig.useApi
+        ? profile.ordersCount
+        : (OrdersMockData.activeOrders.length +
+            OrdersMockData.pastOrders.length);
+    final savedCount = profile.savedItemsCount;
+    final avatarUrl = profile.profileImageUrl;
 
     final r = context.r;
 
@@ -101,17 +121,18 @@ class ProfileScreen extends ConsumerWidget {
             ),
             VGapPx(16),
             ProfileHeroCard(
-              name: name,
-              phone: phone,
+              name: name.isNotEmpty ? name : 'Your profile',
+              phone: phone.isNotEmpty ? phone : 'Phone not available',
               email: profile.email,
-              avatarUrl: ProfileConstants.defaultAvatarUrl,
+              avatarUrl: avatarUrl,
               isPremium: profile.isPremium,
               onEdit: () => context.push(AppRoutes.profileEdit),
             ),
             VGapPx(14),
             ProfileQuickStats(
               ordersCount: ordersCount,
-              wishlistCount: profile.wishlist.length,
+              wishlistCount: savedCount,
+              wishlistLabel: AppConfig.useApi ? 'Saved' : 'Wishlist',
               onOrdersTap: () => context.push(AppRoutes.orders),
               onWishlistTap: () => context.push(AppRoutes.profileWishlist),
             ),
@@ -137,8 +158,10 @@ class ProfileScreen extends ConsumerWidget {
                   onTap: () => context.push(AppRoutes.profileAddresses),
                 ),
                 ProfileMenuItem(
-                  label: 'Wishlist',
-                  subtitle: '${profile.wishlist.length} items',
+                  label: AppConfig.useApi ? 'Saved shops' : 'Wishlist',
+                  subtitle: AppConfig.useApi
+                      ? '$savedCount saved'
+                      : '$savedCount items',
                   icon: LucideIcons.heart,
                   onTap: () => context.push(AppRoutes.profileWishlist),
                 ),
@@ -212,7 +235,7 @@ class ProfileScreen extends ConsumerWidget {
                   icon: LucideIcons.logOut,
                   isDestructive: true,
                   showChevron: false,
-                  onTap: () => _confirmLogout(context, ref),
+                  onTap: () => _confirmLogout(context),
                 ),
               ],
             ),

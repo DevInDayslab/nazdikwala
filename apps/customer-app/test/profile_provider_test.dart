@@ -4,6 +4,8 @@ import 'package:customer_app/features/profile/data/profile_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_profile_repository.dart';
+
 void main() {
   test('toggleWishlist adds and removes a product', () {
     final container = ProviderContainer();
@@ -41,20 +43,24 @@ void main() {
     expect(item.hasDiscount, isTrue);
   });
 
-  test('updateProfileDetails saves email, gender, and date of birth', () {
-    final container = ProviderContainer();
+  test('saveProfileDetails saves email, gender, and date of birth', () async {
+    final container = ProviderContainer(
+      overrides: [
+        profileRepositoryProvider.overrideWithValue(FakeProfileRepository()),
+      ],
+    );
     addTearDown(container.dispose);
 
     final bornOn = DateTime(1998, 4, 12);
-    container
-        .read(profileProvider.notifier)
-        .updateProfileDetails(
+    await container.read(profileProvider.notifier).saveProfileDetails(
+          name: 'Rahul Sharma',
           email: 'rahul.sharma@email.com',
           gender: 'Male',
           dateOfBirth: bornOn,
         );
 
     final profile = container.read(profileProvider);
+    expect(profile.name, 'Rahul Sharma');
     expect(profile.email, 'rahul.sharma@email.com');
     expect(profile.gender, 'Male');
     expect(profile.dateOfBirth, bornOn);

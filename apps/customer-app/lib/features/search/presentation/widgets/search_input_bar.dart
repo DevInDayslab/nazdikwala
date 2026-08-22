@@ -14,6 +14,7 @@ class SearchInputBar extends StatefulWidget {
     required this.controller,
     this.focusNode,
     this.onSubmitted,
+    this.onChanged,
     this.onCameraTap,
     this.onQrTap,
   });
@@ -21,6 +22,7 @@ class SearchInputBar extends StatefulWidget {
   final TextEditingController controller;
   final FocusNode? focusNode;
   final ValueChanged<String>? onSubmitted;
+  final ValueChanged<String>? onChanged;
   final VoidCallback? onCameraTap;
   final VoidCallback? onQrTap;
 
@@ -151,6 +153,7 @@ class _SearchInputBarState extends State<SearchInputBar> {
                     focusNode: widget.focusNode,
                     textInputAction: TextInputAction.search,
                     onSubmitted: widget.onSubmitted,
+                    onChanged: widget.onChanged,
                     onTapOutside: (_) =>
                         FocusManager.instance.primaryFocus?.unfocus(),
                     cursorColor: AppColors.homeNavActive,

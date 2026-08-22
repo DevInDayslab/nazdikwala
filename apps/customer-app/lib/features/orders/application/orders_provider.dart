@@ -2,12 +2,22 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_config.dart';
+import '../../onboarding/application/onboarding_provider.dart';
+import '../application/orders_repository_provider.dart';
 import '../data/orders_mock_data.dart';
 import '../data/orders_models.dart';
 
 final ordersProvider = NotifierProvider<OrdersNotifier, OrdersState>(
   OrdersNotifier.new,
 );
+
+final pastOrdersProvider = FutureProvider<List<PastOrder>>((ref) async {
+  if (!AppConfig.useApi || !ref.watch(onboardingProvider).isAuthenticated) {
+    return OrdersMockData.pastOrders;
+  }
+  return ref.watch(ordersRepositoryProvider).listPastOrders();
+});
 
 class OrdersState {
   const OrdersState({
@@ -74,6 +84,11 @@ class OrdersNotifier extends Notifier<OrdersState> {
     ref.onDispose(() => _deliveryTimer?.cancel());
     ref.keepAlive();
 
+    if (AppConfig.useApi && ref.read(onboardingProvider).isAuthenticated) {
+      Future.microtask(_loadFromApi);
+      return const OrdersState();
+    }
+
     final initial = OrdersState(
       activeOrders: List<ActiveOrder>.from(OrdersMockData.activeOrders),
       reviews: {
@@ -85,6 +100,18 @@ class OrdersNotifier extends Notifier<OrdersState> {
     _startDeliverySimulation();
     return initial;
   }
+
+  Future<void> _loadFromApi() async {
+    try {
+      final active =
+          await ref.read(ordersRepositoryProvider).listActiveOrders();
+      state = state.copyWith(activeOrders: active);
+    } on Object {
+      // Keep empty state when orders API is unavailable.
+    }
+  }
+
+  Future<void> refresh() => _loadFromApi();
 
   void _startDeliverySimulation() {
     _deliveryTimer?.cancel();

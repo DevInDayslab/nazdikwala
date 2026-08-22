@@ -1,0 +1,36 @@
+import '../../../core/network/api_client.dart';
+import '../data/orders_api_models.dart';
+import '../data/orders_models.dart';
+import '../repository/orders_repository.dart';
+
+class OrdersRepositoryImpl implements OrdersRepository {
+  OrdersRepositoryImpl(this._apiClient);
+
+  final ApiClient _apiClient;
+
+  @override
+  Future<List<ActiveOrder>> listActiveOrders() async {
+    final body = await _apiClient.getJson(
+      '/v1/orders',
+      queryParameters: {'status': 'active', 'limit': 20},
+    );
+    final data = body['data'] as List<dynamic>? ?? [];
+    return data
+        .map(
+          (item) => OrdersApiMapper.toActiveOrder(item as Map<String, dynamic>),
+        )
+        .toList();
+  }
+
+  @override
+  Future<List<PastOrder>> listPastOrders() async {
+    final body = await _apiClient.getJson(
+      '/v1/orders',
+      queryParameters: {'status': 'past', 'limit': 20},
+    );
+    final data = body['data'] as List<dynamic>? ?? [];
+    return data
+        .map((item) => OrdersApiMapper.toPastOrder(item as Map<String, dynamic>))
+        .toList();
+  }
+}
