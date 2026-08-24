@@ -20,9 +20,12 @@ export function getConfig(): Env {
     jwtSecret: process.env.JWT_SECRET ?? "dev-only-change-in-production",
     jwtRefreshSecret:
       process.env.JWT_REFRESH_SECRET ?? "dev-only-refresh-change-in-production",
-    jwtAccessTtlSeconds: Number(process.env.JWT_ACCESS_TTL_SECONDS) || 900,
+    jwtAccessTtlSeconds:
+      Number(process.env.JWT_ACCESS_TTL_SECONDS) ||
+      ((process.env.API_ENV ?? "local") === "production" ? 900 : 7 * 24 * 60 * 60),
     jwtRefreshTtlDays: Number(process.env.JWT_REFRESH_TTL_DAYS) || 30,
     msg91AuthKey: process.env.MSG91_AUTH_KEY ?? "",
+    devOtpCode: process.env.DEV_OTP_CODE ?? "123456",
     otpTtlSeconds: Number(process.env.OTP_TTL_SECONDS) || 300,
     otpResendCooldownSeconds:
       Number(process.env.OTP_RESEND_COOLDOWN_SECONDS) || 30,

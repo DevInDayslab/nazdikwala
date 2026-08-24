@@ -1,0 +1,84 @@
+abstract class MessagesRepository {
+  Future<List<ApiConversationSummary>> listConversations();
+
+  Future<ApiConversationDetail> getOrCreateConversation({
+    String? vendorId,
+    String? orderId,
+  });
+
+  Future<ApiConversationDetail> getConversation(String conversationId);
+
+  Future<List<ApiChatMessage>> listMessages(String conversationId);
+
+  Future<ApiChatMessage> sendMessage(String conversationId, String body);
+
+  Future<void> markRead(String conversationId);
+}
+
+class ApiConversationSummary {
+  const ApiConversationSummary({
+    required this.id,
+    required this.vendorId,
+    required this.vendorName,
+    this.vendorImageUrl,
+    this.orderId,
+    this.orderNumber,
+    required this.lastMessagePreview,
+    this.lastMessageAt,
+    required this.timeLabel,
+    required this.unreadCount,
+    required this.isRead,
+    required this.kind,
+  });
+
+  final String id;
+  final String vendorId;
+  final String vendorName;
+  final String? vendorImageUrl;
+  final String? orderId;
+  final String? orderNumber;
+  final String lastMessagePreview;
+  final String? lastMessageAt;
+  final String timeLabel;
+  final int unreadCount;
+  final bool isRead;
+  final String kind;
+}
+
+class ApiConversationDetail {
+  const ApiConversationDetail({
+    required this.id,
+    required this.vendorId,
+    required this.vendorName,
+    this.vendorImageUrl,
+    this.orderId,
+    this.orderNumber,
+    required this.kind,
+  });
+
+  final String id;
+  final String vendorId;
+  final String vendorName;
+  final String? vendorImageUrl;
+  final String? orderId;
+  final String? orderNumber;
+  final String kind;
+}
+
+class ApiChatMessage {
+  const ApiChatMessage({
+    required this.id,
+    required this.senderRole,
+    required this.body,
+    required this.createdAt,
+    required this.timeLabel,
+    required this.isRead,
+  });
+
+  final String id;
+  final String senderRole;
+  final String body;
+  final String createdAt;
+  final String timeLabel;
+  final bool isRead;
+}

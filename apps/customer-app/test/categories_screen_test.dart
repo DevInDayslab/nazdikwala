@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/session_prefs.dart';
+import 'support/customer_test_harness.dart';
 
 void main() {
   Future<void> setPhoneSize(WidgetTester tester) async {
@@ -20,13 +21,13 @@ void main() {
   testWidgets('categories screen lists nearby browse sections', (tester) async {
     await setPhoneSize(tester);
 
-    await tester.pumpWidget(const MaterialApp(home: CategoriesScreen()));
+    await pumpCustomerMaterialApp(tester, home: const CategoriesScreen());
     await tester.pump();
 
     expect(find.text('Search shops, food, jobs...'), findsOneWidget);
-    expect(find.text('Shop'), findsOneWidget);
-    expect(find.text('Services'), findsOneWidget);
-    expect(find.text('Food'), findsOneWidget);
+    expect(find.text('Shop'), findsWidgets);
+    expect(find.text('Services'), findsWidgets);
+    expect(find.text('Food'), findsWidgets);
     expect(find.text('Shop nearby'), findsOneWidget);
     expect(find.text('Grocery'), findsOneWidget);
     expect(find.text('Electronics'), findsWidgets);

@@ -24,7 +24,8 @@ void main() {
       ),
     );
 
-    expect(error.message, contains('Unable to connect'));
+    expect(error.message, contains('Unable to reach the local API'));
+    expect(error.message, contains('adb reverse'));
     expect(error.message, isNot(contains('Wi')));
   });
 }

@@ -27,6 +27,7 @@ class FakeProfileRepository implements ProfileRepository {
 
   UserProfile user;
   List<SavedAddress> addresses;
+  List<FavoriteShop> favorites = [];
 
   @override
   Future<UserProfile> getMe() async => user;
@@ -82,5 +83,25 @@ class FakeProfileRepository implements ProfileRepository {
   @override
   Future<void> deleteAddress(String addressId) async {
     addresses = addresses.where((item) => item.id != addressId).toList();
+  }
+
+  @override
+  Future<List<FavoriteShop>> listFavorites() async => favorites;
+
+  @override
+  Future<void> addFavorite(String vendorId) async {
+    if (favorites.any((shop) => shop.vendorId == vendorId)) {
+      return;
+    }
+    favorites = [
+      ...favorites,
+      FavoriteShop(vendorId: vendorId, name: 'Shop $vendorId'),
+    ];
+  }
+
+  @override
+  Future<void> removeFavorite(String vendorId) async {
+    favorites =
+        favorites.where((shop) => shop.vendorId != vendorId).toList();
   }
 }

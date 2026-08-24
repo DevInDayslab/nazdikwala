@@ -1,30 +1,44 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../auth/application/auth_provider.dart';
 import '../../auth/presentation/auth_screen.dart';
+import '../../catalog/application/catalog_provider.dart';
 import '../../catalog/domain/catalog_item.dart';
 import '../../catalog/presentation/add_edit_item_screen.dart';
 import '../../catalog/presentation/catalog_screen.dart';
+import '../../dashboard/application/dashboard_provider.dart';
+import '../../dashboard/domain/vendor_dashboard.dart';
 import '../../growth/presentation/growth_ads_screen.dart';
 import '../../messages/presentation/messages_screen.dart';
 import '../../messages/presentation/conversation_screen.dart';
 import '../../messages/domain/message_thread.dart';
-import '../../orders/domain/new_order_request.dart';
+import '../../messages/domain/vendor_conversation.dart';
+import '../../messages/application/messages_provider.dart';
+import '../../orders/application/orders_provider.dart';
 import '../../orders/domain/order_details.dart';
-import '../../orders/domain/payment_claim.dart';
+import '../../orders/domain/rider_assignment.dart';
 import '../../orders/domain/vendor_order.dart';
 import '../../orders/presentation/new_order_request_screen.dart';
 import '../../orders/presentation/order_details_screen.dart';
 import '../../orders/presentation/orders_screen.dart';
 import '../../orders/presentation/payment_claimed_screen.dart';
+import '../../onboarding/application/vendor_onboarding_submit.dart';
+import '../../onboarding/data/vendor_branding_local_store.dart';
 import '../../store/application/operating_hours_provider.dart';
 import '../../store/presentation/operating_hours_screen.dart';
 import '../../store/presentation/offers_happy_hour_screen.dart';
+import '../../store/presentation/payment_fulfillment_screen.dart';
 import '../../store/domain/shop_qr.dart';
+import '../../store/domain/store_preview_images.dart';
 import '../../store/presentation/shop_qr_screen.dart';
 import '../../store/presentation/store_screen.dart';
+import '../../vendor/application/vendor_profile_provider.dart';
 import 'vendor_dashboard_screen.dart';
 import 'widgets/vendor_bottom_nav.dart';
 
@@ -52,18 +66,58 @@ class VendorShellScreen extends ConsumerStatefulWidget {
 
 class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
   late VendorNavItem _selected;
-  late List<CatalogItem> _catalogItems;
+  Timer? _liveDataTimer;
 
   @override
   void initState() {
     super.initState();
     _selected = widget.initialTab;
-    _catalogItems = List<CatalogItem>.of(CatalogPreviewData.items);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!AppConfig.useApi) return;
+      syncPendingVendorBranding(ref).then((_) {
+        if (mounted) ref.invalidate(myVendorProvider);
+      });
+      _startLiveRefresh();
+    });
+  }
+
+  void _startLiveRefresh() {
+    _liveDataTimer?.cancel();
+    if (!AppConfig.useApi) return;
+    _liveDataTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (!mounted) return;
+      ref.invalidate(ordersProvider);
+      if (_selected == VendorNavItem.dashboard) {
+        ref.invalidate(dashboardProvider);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _liveDataTimer?.cancel();
+    super.dispose();
   }
 
   void _selectTab(VendorNavItem item) {
     if (_selected == item) return;
     setState(() => _selected = item);
+    if (!AppConfig.useApi) return;
+    if (item == VendorNavItem.dashboard) {
+      ref.invalidate(dashboardProvider);
+    }
+    if (item == VendorNavItem.orders) {
+      ref.invalidate(ordersProvider);
+    }
+    if (item == VendorNavItem.messages) {
+      ref.invalidate(vendorMessagesProvider);
+    }
+  }
+
+  void _refreshDashboard() {
+    if (!AppConfig.useApi) return;
+    ref.invalidate(dashboardProvider);
+    ref.invalidate(ordersProvider);
   }
 
   void _showComingSoon(String feature) {
@@ -86,8 +140,33 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
       return;
     }
 
+    VendorConversation? conversation;
+    if (AppConfig.useApi) {
+      try {
+        conversation = await ref
+            .read(vendorMessagesProvider.notifier)
+            .loadConversation(thread.id);
+        await ref.read(vendorMessagesProvider.notifier).markRead(thread.id);
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not open conversation: $error'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+    }
+
+    if (!mounted) return;
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => ConversationScreen(thread: thread)),
+      MaterialPageRoute(
+        builder: (_) => ConversationScreen(
+          thread: thread,
+          initialConversation: conversation,
+        ),
+      ),
     );
   }
 
@@ -103,6 +182,42 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     await ref
         .read(operatingHoursProvider.notifier)
         .setManualAvailability(nextOnline);
+    if (AppConfig.useApi) {
+      try {
+        await ref.read(vendorProfileProvider.notifier).setOnline(nextOnline);
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString())),
+        );
+      }
+    }
+  }
+
+  Future<void> _openDashboardOrder(VendorRecentOrder recentOrder) async {
+    if (recentOrder.orderId.isEmpty) {
+      _selectTab(VendorNavItem.orders);
+      return;
+    }
+
+    final existing =
+        ref.read(ordersProvider.notifier).findOrderByNumber(recentOrder.orderNumber);
+    if (existing != null) {
+      await _openOrder(existing);
+      return;
+    }
+
+    try {
+      final detail = await ref
+          .read(ordersProvider.notifier)
+          .loadOrderDetail(recentOrder.orderId);
+      await _openOrder(detail.summary.toVendorOrder());
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
   }
 
   Future<void> _openGrowthAds() async {
@@ -117,15 +232,50 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     );
   }
 
+  Future<void> _openPaymentFulfillment() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const PaymentFulfillmentScreen()),
+    );
+  }
+
   Future<void> _openStoreProfileQr() async {
+    final profile = ref.read(myVendorProvider).asData?.value;
+    final shopId = profile?.nazdikwalaId ??
+        (AppConfig.useApi ? '' : ShopQrPreviewData.shopId);
+    final shopName = profile?.name ?? widget.shopName;
+    if (shopId.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Shop ID is not available yet. Complete shop setup first.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final qrPayload = ShopQr.payloadForShopId(shopId);
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => ShopQrScreen(
           shopQr: ShopQr(
-            shopName: widget.shopName,
-            shopId: ShopQrPreviewData.shopId,
-            qrPayload: ShopQr.payloadForShopId(ShopQrPreviewData.shopId),
+            shopName: shopName,
+            shopId: shopId,
+            qrPayload: qrPayload,
           ),
+          onShare: () async {
+            await Clipboard.setData(
+              ClipboardData(text: qrPayload),
+            );
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Shop link copied to clipboard'),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          },
         ),
       ),
     );
@@ -145,8 +295,12 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.of(dialogContext).pop();
+              await ref.read(authRepositoryProvider).logout();
+              ref.invalidate(authSessionProvider);
+              ref.invalidate(myVendorProvider);
+              if (!mounted) return;
               Navigator.of(context).pushAndRemoveUntil(
                 MaterialPageRoute<void>(builder: (_) => const AuthScreen()),
                 (_) => false,
@@ -167,7 +321,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
       case StoreMenuItem.operatingHours:
         _openOperatingHours();
       case StoreMenuItem.paymentFulfillment:
-        _showComingSoon('Payment & Fulfillment');
+        _openPaymentFulfillment();
       case StoreMenuItem.growthAds:
         _openGrowthAds();
       case StoreMenuItem.offersHappyHour:
@@ -179,57 +333,210 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     }
   }
 
-  void _upsertCatalogItem(CatalogItem item) {
-    setState(() {
-      final index = _catalogItems.indexWhere((entry) => entry.id == item.id);
-      if (index >= 0) {
-        _catalogItems = [
-          for (var i = 0; i < _catalogItems.length; i++)
-            if (i == index) item else _catalogItems[i],
-        ];
-      } else {
-        _catalogItems = [item, ..._catalogItems];
-      }
-    });
-  }
-
   Future<void> _openAddEditItem({CatalogItem? item}) async {
     final result = await Navigator.of(context).push<CatalogItem>(
       MaterialPageRoute(builder: (_) => AddEditItemScreen(initialItem: item)),
     );
     if (!mounted || result == null) return;
-    _selectTab(VendorNavItem.catalog);
-    _upsertCatalogItem(result);
+    try {
+      await ref.read(catalogProvider.notifier).saveItem(result);
+      _refreshDashboard();
+      _selectTab(VendorNavItem.catalog);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
   }
 
-  void _openOrder(VendorOrder order) {
+  Future<void> _openOrder(VendorOrder order) async {
     if (order.status == VendorListOrderStatus.pending) {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (routeContext) => NewOrderRequestScreen(
-            onReject: () => Navigator.of(routeContext).pop(),
+      try {
+        final orderId =
+            await ref.read(ordersProvider.notifier).resolveOrderId(order);
+        final detail =
+            await ref.read(ordersProvider.notifier).loadOrderDetail(orderId);
+        if (!mounted) return;
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (routeContext) => NewOrderRequestScreen(
+              request: detail.toNewOrderRequest(),
+              onReject: () async {
+                await ref
+                    .read(ordersProvider.notifier)
+                    .rejectOrder(order);
+                if (routeContext.mounted) {
+                  Navigator.of(routeContext).pop();
+                }
+              },
+              onAccept: () async {
+                final accepted =
+                    await ref.read(ordersProvider.notifier).acceptOrder(order);
+                if (!routeContext.mounted) return;
+                await Navigator.of(routeContext).pushReplacement(
+                  MaterialPageRoute<void>(
+                    builder: (_) => PaymentClaimedScreen(
+                      claim: accepted.toPaymentClaim(),
+                      onPaymentReceived: () async {
+                        try {
+                          await ref
+                              .read(ordersProvider.notifier)
+                              .confirmPayment(
+                                accepted.summary.id,
+                                received: true,
+                              );
+                        } catch (error) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(error.toString())),
+                          );
+                          return;
+                        }
+                        if (!context.mounted) return;
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute<void>(
+                            builder: (_) => VendorShellScreen(
+                              shopName: widget.shopName,
+                              initialTab: VendorNavItem.dashboard,
+                            ),
+                          ),
+                          (_) => false,
+                        );
+                      },
+                      onPaymentNotReceived: () async {
+                        try {
+                          await ref
+                              .read(ordersProvider.notifier)
+                              .confirmPayment(
+                                accepted.summary.id,
+                                received: false,
+                              );
+                        } catch (error) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(error.toString())),
+                          );
+                          return;
+                        }
+                        if (routeContext.mounted) {
+                          Navigator.of(routeContext).pop();
+                        }
+                      },
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-      );
+        );
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString())),
+        );
+      }
       return;
     }
 
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            OrderDetailsScreen(details: OrderDetails.forListOrder(order)),
-      ),
-    );
+    try {
+      final details =
+          await ref.read(ordersProvider.notifier).orderDetailsFor(order);
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => OrderDetailsScreen(
+            details: details,
+            onMarkReadyForPickup: () => _advanceOrderStatus(
+              order,
+              toStatus: order.deliveryType == VendorOrderDeliveryType.pickup
+                  ? 'COMPLETED'
+                  : 'OUT_FOR_DELIVERY',
+            ),
+            onMarkOutForDelivery: (rider) => _advanceOrderStatus(
+              order,
+              toStatus: 'DELIVERED',
+              rider: rider,
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
   }
 
-  void _acceptOrder(VendorOrder order) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PaymentClaimedScreen(
-          claim: PaymentClaim.fromOrderRequest(NewOrderRequest.preview),
+  Future<OrderDetails> _advanceOrderStatus(
+    VendorOrder order, {
+    required String toStatus,
+    RiderAssignment? rider,
+  }) async {
+    if (rider != null) {
+      await ref.read(ordersProvider.notifier).updateRider(
+            order,
+            riderName: rider.name,
+            riderPhone: rider.contactNumber,
+          );
+    }
+    final detail = await ref
+        .read(ordersProvider.notifier)
+        .updateOrderStatus(order, toStatus);
+    return detail.toOrderDetails();
+  }
+
+  Future<void> _acceptOrder(VendorOrder order) async {
+    try {
+      final accepted =
+          await ref.read(ordersProvider.notifier).acceptOrder(order);
+      _refreshDashboard();
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PaymentClaimedScreen(
+            claim: accepted.toPaymentClaim(),
+            onPaymentReceived: () async {
+              try {
+                await ref.read(ordersProvider.notifier).confirmPayment(
+                      accepted.summary.id,
+                      received: true,
+                    );
+              } catch (error) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(error.toString())),
+                );
+                return;
+              }
+              if (!mounted) return;
+              Navigator.of(context).pop();
+            },
+            onPaymentNotReceived: () async {
+              try {
+                await ref.read(ordersProvider.notifier).confirmPayment(
+                      accepted.summary.id,
+                      received: false,
+                    );
+              } catch (error) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(error.toString())),
+                );
+                return;
+              }
+              if (mounted) Navigator.of(context).pop();
+            },
+          ),
         ),
-      ),
-    );
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
   }
 
   @override
@@ -251,51 +558,146 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
 
   Widget _buildBody() {
     final hours = ref.watch(operatingHoursProvider);
-    final isOnline = hours.isEffectivelyOnline();
+    final profile = ref.watch(myVendorProvider).asData?.value;
+    final brandingPaths = ref.watch(vendorBrandingPathsProvider).asData?.value;
+    final ownerPhoto = pickBrandingImage(
+      apiUrl: profile?.imageUrl,
+      localPath: brandingPaths?.profileImagePath,
+      fallbackAsset: StorePreviewImages.ownerProfile,
+    )!;
+    final bannerImage = pickBrandingImage(
+      apiUrl: profile?.coverImageUrl,
+      localPath: brandingPaths?.coverImagePath,
+      fallbackAsset: StorePreviewImages.shopBanner,
+    )!;
+    final isOnline = AppConfig.useApi
+        ? (profile?.isOpen ?? hours.isEffectivelyOnline())
+        : hours.isEffectivelyOnline();
+    final shopName = profile?.name ?? widget.shopName;
+    final shopId = profile?.nazdikwalaId ??
+        (AppConfig.useApi ? '' : ShopQrPreviewData.shopId);
+    final catalogAsync = ref.watch(catalogProvider);
+    final ordersAsync = ref.watch(ordersProvider);
+    final dashboardAsync = ref.watch(dashboardProvider);
 
     switch (_selected) {
       case VendorNavItem.dashboard:
-        return VendorDashboardScreen(
-          shopName: widget.shopName,
-          isOnline: isOnline,
-          onOnlineToggle: _toggleOnlineStatus,
-          onReviewOrders: () => _selectTab(VendorNavItem.orders),
-          onSeeAllOrders: () => _selectTab(VendorNavItem.orders),
-          onAddProduct: () => _openAddEditItem(),
-          onBuyAd: _openGrowthAds,
-          onTimings: _openOperatingHours,
-          onOrderTap: (_) => _selectTab(VendorNavItem.orders),
+        return dashboardAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'Could not load dashboard',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(error.toString(), textAlign: TextAlign.center),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: () =>
+                        ref.invalidate(dashboardProvider),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          data: (dashboard) => VendorDashboardScreen(
+            shopName: shopName,
+            ownerPhotoUrl: ownerPhoto,
+            isOnline: isOnline,
+            pendingRequestCount: dashboard.pendingRequestCount,
+            nextExpiryLabel: dashboard.nextExpiryLabel,
+            nextExpiryAt: dashboard.nextExpiryAt,
+            todaysSales: dashboard.todaysSales,
+            ordersToday: dashboard.ordersToday,
+            catalogViews: dashboard.catalogViews,
+            adSpend: dashboard.adSpend,
+            recentOrders: dashboard.recentOrders
+                .map(_mapDashboardOrder)
+                .toList(growable: false),
+            onOnlineToggle: _toggleOnlineStatus,
+            onReviewOrders: () => _selectTab(VendorNavItem.orders),
+            onSeeAllOrders: () => _selectTab(VendorNavItem.orders),
+            onAddProduct: () => _openAddEditItem(),
+            onBuyAd: _openGrowthAds,
+            onTimings: _openOperatingHours,
+            onOrderTap: _openDashboardOrder,
+          ),
         );
       case VendorNavItem.orders:
-        return OrdersScreen(
-          onOrderTap: _openOrder,
-          onAcceptOrder: _acceptOrder,
+        return ordersAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => OrdersScreen(
+            onOrderTap: _openOrder,
+            onAcceptOrder: _acceptOrder,
+          ),
+          data: (orders) => OrdersScreen(
+            pendingOrders: orders.pending,
+            activeOrders: orders.active,
+            completedOrders: orders.completed,
+            onOrderTap: _openOrder,
+            onAcceptOrder: _acceptOrder,
+          ),
         );
       case VendorNavItem.catalog:
-        return CatalogScreen(
-          items: _catalogItems,
-          onAddTap: () => _openAddEditItem(),
-          onItemTap: (item) => _openAddEditItem(item: item),
-          onAvailabilityChanged: (id, isAvailable) {
-            setState(() {
-              _catalogItems = [
-                for (final item in _catalogItems)
-                  if (item.id == id)
-                    item.copyWith(isAvailable: isAvailable)
-                  else
-                    item,
-              ];
-            });
-          },
+        return catalogAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => CatalogScreen(
+            onAddTap: () => _openAddEditItem(),
+            onItemTap: (item) => _openAddEditItem(item: item),
+            onAvailabilityChanged: (id, isAvailable) {
+              ref.read(catalogProvider.notifier).setAvailability(id, isAvailable);
+            },
+          ),
+          data: (items) => CatalogScreen(
+            items: items,
+            onAddTap: () => _openAddEditItem(),
+            onItemTap: (item) => _openAddEditItem(item: item),
+            onAvailabilityChanged: (id, isAvailable) {
+              ref.read(catalogProvider.notifier).setAvailability(id, isAvailable);
+            },
+          ),
         );
       case VendorNavItem.messages:
-        return MessagesScreen(onThreadTap: _openThread);
+        return ref.watch(vendorMessagesProvider).when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) => MessagesScreen(onThreadTap: _openThread),
+          data: (state) => MessagesScreen(
+            threads: state.threads,
+            onThreadTap: _openThread,
+          ),
+        );
       case VendorNavItem.store:
         return StoreScreen(
-          shopName: widget.shopName,
-          shopId: ShopQrPreviewData.shopId,
+          shopName: shopName,
+          shopId: shopId.isEmpty && !AppConfig.useApi
+              ? ShopQrPreviewData.shopId
+              : shopId,
+          isVerified: profile?.isVerified ?? !AppConfig.useApi,
+          bannerImage: bannerImage,
+          ownerPhotoImage: ownerPhoto,
           onMenuItemTap: _onStoreMenuItemTap,
         );
     }
+  }
+
+  VendorRecentOrder _mapDashboardOrder(VendorDashboardRecentOrder order) {
+    return VendorRecentOrder(
+      orderId: order.orderId,
+      customerName: order.customerName,
+      customerPhotoUrl: order.customerPhotoUrl,
+      orderNumber: order.orderNumber,
+      itemCount: order.itemCount,
+      status: switch (order.status) {
+        VendorDashboardOrderStatus.pending => VendorOrderStatus.pending,
+        VendorDashboardOrderStatus.preparing => VendorOrderStatus.preparing,
+        VendorDashboardOrderStatus.delivered => VendorOrderStatus.delivered,
+      },
+    );
   }
 }

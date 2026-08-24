@@ -3,10 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../store/application/operating_hours_provider.dart';
 import '../../store/domain/operating_hours.dart';
+import '../application/vendor_onboarding_provider.dart';
+import '../../vendor/application/vendor_profile_provider.dart';
+import '../application/vendor_onboarding_submit.dart';
 import '../domain/onboarding_steps.dart';
 import 'launch_confirmation_screen.dart';
 
@@ -30,6 +34,7 @@ class _StoreTimingsScreenState extends ConsumerState<StoreTimingsScreen> {
   late int _openMinutes;
   late int _closeMinutes;
   late Set<Weekday> _weeklyOff;
+  bool _launching = false;
 
   @override
   void initState() {
@@ -115,13 +120,38 @@ class _StoreTimingsScreenState extends ConsumerState<StoreTimingsScreen> {
   }
 
   Future<void> _onLaunch() async {
+    if (_launching) return;
+    setState(() => _launching = true);
     await _persist();
-    if (!mounted) return;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => LaunchConfirmationScreen(shopName: widget.shopName),
-      ),
-    );
+    final config = _buildConfig();
+    ref.read(vendorOnboardingDraftProvider.notifier).update(
+          (draft) => draft.copyWith(
+            shopName: widget.shopName,
+            operatingHours: config,
+          ),
+        );
+
+    try {
+      await submitVendorOnboarding(ref);
+      ref.invalidate(myVendorProvider);
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => LaunchConfirmationScreen(shopName: widget.shopName),
+        ),
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is ApiException ? error.message : error.toString(),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _launching = false);
+    }
   }
 
   String get _weeklyOffCaption {
@@ -262,7 +292,7 @@ class _StoreTimingsScreenState extends ConsumerState<StoreTimingsScreen> {
                   height: r.rh(54),
                   child: ElevatedButton(
                     key: const Key('store_timings_launch'),
-                    onPressed: _onLaunch,
+                    onPressed: _launching ? null : _onLaunch,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.brandOrange,
                       foregroundColor: Colors.white,
@@ -276,7 +306,16 @@ class _StoreTimingsScreenState extends ConsumerState<StoreTimingsScreen> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    child: Text(widget.launchCtaLabel),
+                    child: _launching
+                        ? SizedBox(
+                            width: r.sp(22),
+                            height: r.sp(22),
+                            child: const CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(widget.launchCtaLabel),
                   ),
                 ),
               ),

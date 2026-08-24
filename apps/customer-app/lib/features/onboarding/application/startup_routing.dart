@@ -22,7 +22,7 @@ bool isAuthEntryRoute(String path) {
 bool hasUsableAuthSession({
   required OnboardingState onboarding,
   required String? accessToken,
-  bool useApi = AppConfig.useApi,
+  bool useApi = AppConfig.defaultUseApi,
 }) {
   if (useApi) {
     return accessToken != null && accessToken.isNotEmpty;
@@ -44,7 +44,7 @@ String resumeOnboardingRoute(OnboardingState onboarding) {
 String resolvePostSplashLocation({
   required OnboardingState onboarding,
   required String? accessToken,
-  bool useApi = AppConfig.useApi,
+  bool useApi = AppConfig.defaultUseApi,
 }) {
   if (!hasUsableAuthSession(
     onboarding: onboarding,
@@ -66,7 +66,7 @@ String? redirectForAuthGuard({
   required String path,
   required OnboardingState onboarding,
   required String? accessToken,
-  bool useApi = AppConfig.useApi,
+  bool useApi = AppConfig.defaultUseApi,
 }) {
   if (path == AppRoutes.splash) {
     return null;

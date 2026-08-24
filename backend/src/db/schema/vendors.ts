@@ -71,6 +71,11 @@ export const vendors = pgTable("vendors", {
     .default("0"),
   about: text("about"),
   isSponsored: boolean("is_sponsored").notNull().default(false),
+  fssaiLicenseNumber: varchar("fssai_license_number", { length: 14 }),
+  customCategoryLabel: varchar("custom_category_label", { length: 255 }),
+  supportsAdvanceBooking: boolean("supports_advance_booking")
+    .notNull()
+    .default(false),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

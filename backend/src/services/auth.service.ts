@@ -5,7 +5,10 @@ import { badRequest, unauthorized } from "../utils/errors.js";
 import { generateRefreshToken, hashValue } from "../utils/crypto.js";
 import { signAccessToken } from "../utils/jwt.js";
 import { verifyMsg91AccessToken } from "../utils/msg91.js";
+import { toStoredPhone } from "../utils/phone.js";
 import { serializeUser } from "../utils/serializers.js";
+
+type AppRole = "CUSTOMER" | "VENDOR";
 
 export class AuthService {
   constructor(
@@ -25,34 +28,33 @@ export class AuthService {
     );
   }
 
+  async requestVendorOtp(_phone: string) {
+    if (this.config.apiEnv === "production") {
+      throw badRequest(
+        "Phone OTP is handled by the MSG91 widget on the client.",
+      );
+    }
+    return { success: true };
+  }
+
+  async verifyVendorOtp(phone: string, otp: string) {
+    const storedPhone = toStoredPhone(phone);
+    this.assertDevOtp(otp);
+
+    const user = await this.findOrCreateRoleUser(storedPhone, "VENDOR");
+    return this.buildAuthResponse(user);
+  }
+
   async loginWithMsg91(accessToken: string, phoneHint: string) {
-    if (!this.config.msg91AuthKey) {
-      throw unauthorized("MSG91 auth key is not configured");
-    }
+    const phone = await this.verifyMsg91Phone(accessToken, phoneHint);
+    const user = await this.findOrCreateRoleUser(phone, "CUSTOMER");
+    return this.buildAuthResponse(user);
+  }
 
-    const phone = await verifyMsg91AccessToken({
-      accessToken,
-      authKey: this.config.msg91AuthKey,
-      phoneHint,
-    });
-
-    let user = await this.repos.auth.findUserByPhone(phone);
-    if (!user) {
-      user = await this.repos.auth.createUser({ phone, role: "CUSTOMER" });
-    } else if (user.role !== "CUSTOMER") {
-      throw unauthorized("Phone number is not registered as a customer account");
-    }
-
-    const tokens = await this.issueTokens({
-      id: user.id,
-      phone: user.phone,
-      role: "CUSTOMER",
-    });
-
-    return {
-      ...tokens,
-      user: serializeUser(user),
-    };
+  async loginVendorWithMsg91(accessToken: string, phoneHint: string) {
+    const phone = await this.verifyMsg91Phone(accessToken, phoneHint);
+    const user = await this.findOrCreateRoleUser(phone, "VENDOR");
+    return this.buildAuthResponse(user);
   }
 
   async refresh(refreshToken: string) {
@@ -96,6 +98,59 @@ export class AuthService {
       throw unauthorized();
     }
     return serializeUser(user);
+  }
+
+  private assertDevOtp(otp: string) {
+    if (this.config.apiEnv === "production") {
+      throw badRequest(
+        "Phone OTP is handled by the MSG91 widget on the client.",
+      );
+    }
+    if (otp.trim() !== this.config.devOtpCode) {
+      throw unauthorized("Invalid OTP");
+    }
+  }
+
+  private async verifyMsg91Phone(accessToken: string, phoneHint: string) {
+    if (!this.config.msg91AuthKey) {
+      throw unauthorized("MSG91 auth key is not configured");
+    }
+
+    return verifyMsg91AccessToken({
+      accessToken,
+      authKey: this.config.msg91AuthKey,
+      phoneHint,
+    });
+  }
+
+  private async findOrCreateRoleUser(phone: string, role: AppRole) {
+    let user = await this.repos.auth.findUserByPhone(phone);
+    if (!user) {
+      user = await this.repos.auth.createUser({ phone, role });
+    } else if (user.role !== role) {
+      throw unauthorized(
+        `Phone number is not registered as a ${role.toLowerCase()} account`,
+      );
+    }
+    return user;
+  }
+
+  private async buildAuthResponse(user: {
+    id: string;
+    phone: string;
+    role: AuthUser["role"];
+  }) {
+    const tokens = await this.issueTokens({
+      id: user.id,
+      phone: user.phone,
+      role: user.role,
+    });
+
+    const fullUser = await this.repos.auth.findUserById(user.id);
+    return {
+      ...tokens,
+      user: serializeUser(fullUser!),
+    };
   }
 
   private async issueTokens(user: AuthUser) {

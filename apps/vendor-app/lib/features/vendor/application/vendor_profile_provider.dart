@@ -1,0 +1,108 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/config/app_config.dart';
+import '../../../core/network/api_client.dart';
+import '../../store/domain/operating_hours.dart';
+import '../data/vendor_repository_impl.dart';
+import '../domain/vendor_profile.dart';
+
+final vendorRepositoryProvider = Provider<VendorRepositoryImpl>(
+  (ref) => VendorRepositoryImpl(ref.watch(apiClientProvider)),
+);
+
+final myVendorProvider = FutureProvider<VendorProfile?>((ref) async {
+  final token = await ref.watch(tokenStorageProvider).getAccessToken();
+  if (token == null || token.isEmpty) return null;
+  if (!AppConfig.useApi) {
+    return VendorProfile.preview();
+  }
+  return ref.watch(vendorRepositoryProvider).tryGetMyVendor();
+});
+
+final vendorIdProvider = Provider<String?>((ref) {
+  return ref.watch(myVendorProvider).asData?.value?.id;
+});
+
+class VendorProfileNotifier extends AsyncNotifier<VendorProfile?> {
+  @override
+  Future<VendorProfile?> build() async {
+    return ref.watch(myVendorProvider.future);
+  }
+
+  Future<VendorProfile> updateProfile(Map<String, dynamic> body) async {
+    final updated = await ref.read(vendorRepositoryProvider).updateProfile(body);
+    state = AsyncData(updated);
+    ref.invalidate(myVendorProvider);
+    return updated;
+  }
+
+  Future<VendorProfile> setOnline(bool online) async {
+    final updated = await ref.read(vendorRepositoryProvider).updateStatus(
+          operationalStatus: online ? 'OPEN' : 'CLOSED',
+        );
+    state = AsyncData(updated);
+    ref.invalidate(myVendorProvider);
+    return updated;
+  }
+
+  Future<VendorProfile> saveOperatingHours(OperatingHoursConfig config) async {
+    if (!AppConfig.useApi) {
+      return state.asData?.value ?? VendorProfile.preview();
+    }
+    final updated =
+        await ref.read(vendorRepositoryProvider).updateOperatingHours(config);
+    state = AsyncData(updated);
+    ref.invalidate(myVendorProvider);
+    return updated;
+  }
+
+  Future<VendorProfile> updatePaymentProfile(Map<String, dynamic> body) async {
+    final updated =
+        await ref.read(vendorRepositoryProvider).updatePaymentProfile(body);
+    state = AsyncData(updated);
+    ref.invalidate(myVendorProvider);
+    return updated;
+  }
+
+  Future<VendorProfile> savePaymentFulfillment({
+    required bool supportsDelivery,
+    required bool supportsBooking,
+    required int deliveryFeeRupees,
+    required String upiId,
+  }) async {
+    if (!AppConfig.useApi) {
+      return state.asData?.value ?? VendorProfile.preview();
+    }
+    await ref.read(vendorRepositoryProvider).updateProfile({
+      'supportsDelivery': supportsDelivery,
+      'supportsBooking': supportsBooking,
+      'deliveryFee': deliveryFeeRupees,
+    });
+    final updated = await ref.read(vendorRepositoryProvider).updatePaymentProfile({
+      'paymentFlow': 'DIRECT_UPI',
+      'upiId': upiId,
+    });
+    state = AsyncData(updated);
+    ref.invalidate(myVendorProvider);
+    return updated;
+  }
+
+  Future<VendorProfile> setLateNightClearance(bool enabled) async {
+    if (!AppConfig.useApi) {
+      final preview = state.asData?.value ?? VendorProfile.preview();
+      state = AsyncData(preview);
+      return preview;
+    }
+    final updated = await ref.read(vendorRepositoryProvider).updateProfile({
+      'isLateNight': enabled,
+    });
+    state = AsyncData(updated);
+    ref.invalidate(myVendorProvider);
+    return updated;
+  }
+}
+
+final vendorProfileProvider =
+    AsyncNotifierProvider<VendorProfileNotifier, VendorProfile?>(
+  VendorProfileNotifier.new,
+);

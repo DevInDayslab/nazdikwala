@@ -31,11 +31,16 @@ class ProfileNotifier extends Notifier<ProfileState> {
       return const ProfileState();
     }
     return ProfileState(
+      name: 'Rahul Sharma',
+      phone: '+919876543210',
+      email: 'rahul.sharma@email.com',
+      addresses: List<SavedAddress>.from(ProfileMockData.initialAddresses),
       wishlist: List<WishlistItem>.from(ProfileMockData.wishlist),
       walletBalance: 650,
       transactions: List<WalletTransaction>.from(ProfileMockData.transactions),
       ordersCount:
           OrdersMockData.activeOrders.length + OrdersMockData.pastOrders.length,
+      isLoaded: true,
     );
   }
 

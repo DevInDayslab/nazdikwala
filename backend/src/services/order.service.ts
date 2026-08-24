@@ -13,6 +13,7 @@ import {
 import {
   badRequest,
   conflict,
+  forbidden,
   notFound,
   unprocessable,
 } from "../utils/errors.js";
@@ -21,6 +22,7 @@ import { fromMinorUnits, parseNumeric, toMinorUnits } from "../utils/money.js";
 import {
   serializeOrderDetail,
   serializeOrderSummary,
+  serializeVendorOrderListItem,
 } from "../utils/serializers.js";
 import { buildUpiPayDeepLink } from "../utils/upi.js";
 
@@ -74,6 +76,91 @@ export class OrderService {
   private async userOwnsVendor(userId: string, vendorId: string) {
     const vendor = await this.repos.vendor.findById(vendorId);
     return Boolean(vendor?.ownerUserId && vendor.ownerUserId === userId);
+  }
+
+  private async assertVendorOwnership(userId: string, vendorId: string) {
+    const vendor = await this.repos.vendor.findById(vendorId);
+    if (!vendor) {
+      throw forbidden("You do not have access to this vendor");
+    }
+    if (!vendor.ownerUserId) {
+      if (this.config.apiEnv === "production") {
+        throw forbidden("You do not have access to this vendor");
+      }
+      return;
+    }
+    if (vendor.ownerUserId !== userId) {
+      throw forbidden("You do not have access to this vendor");
+    }
+  }
+
+  async listOrdersForVendor(
+    userId: string,
+    status: "pending" | "active" | "completed" | "all",
+    limit: number,
+  ) {
+    const vendor = await this.repos.vendor.findByOwnerUserId(userId);
+    if (!vendor) {
+      throw notFound("Vendor profile not found");
+    }
+
+    const orders = await this.repos.order.listForVendor(
+      vendor.id,
+      status,
+      limit,
+    );
+
+    for (const order of orders) {
+      if (
+        order.orderStatus === "PENDING_VENDOR_ACCEPTANCE" &&
+        order.expiresAt &&
+        order.expiresAt.getTime() <= Date.now()
+      ) {
+        await this.expireOrderIfNeeded(order.id);
+      }
+    }
+
+    const refreshed = await this.repos.order.listForVendor(
+      vendor.id,
+      status,
+      limit,
+    );
+
+    const result = [];
+    for (const order of refreshed) {
+      const customer = await this.repos.user.getById(order.userId);
+      const items = await this.repos.order.listItems(order.id);
+      result.push(serializeVendorOrderListItem(order, customer, items));
+    }
+    return result;
+  }
+
+  private async serializeVendorOrderMutation(
+    order: NonNullable<Awaited<ReturnType<Repositories["order"]["findById"]>>>,
+    userId: string,
+  ) {
+    return this.serializeOrderForViewer(order, userId);
+  }
+
+  async assignRider(
+    vendorId: string,
+    orderId: string,
+    userId: string,
+    riderName: string,
+    riderPhone: string,
+  ) {
+    await this.assertVendorOwnership(userId, vendorId);
+    const order = await this.repos.order.findByIdForVendor(orderId, vendorId);
+    if (!order) throw notFound("Order not found");
+
+    const updated = await this.repos.order.updateRider(
+      orderId,
+      riderName.trim(),
+      riderPhone.trim(),
+    );
+    if (!updated) throw notFound("Order not found");
+
+    return this.serializeVendorOrderMutation(updated, userId);
   }
 
   private async serializeOrderForViewer(
@@ -381,6 +468,9 @@ export class OrderService {
   }
 
   async acceptOrder(vendorId: string, orderId: string, userId?: string) {
+    if (userId) {
+      await this.assertVendorOwnership(userId, vendorId);
+    }
     await this.expireOrderIfNeeded(orderId);
     const order = await this.repos.order.findByIdForVendor(orderId, vendorId);
     if (!order) throw notFound("Order not found");
@@ -407,7 +497,10 @@ export class OrderService {
       data: { orderId: order.id },
     });
 
-    return updated;
+    if (!userId) {
+      return updated;
+    }
+    return this.serializeVendorOrderMutation(updated, userId);
   }
 
   async rejectOrder(
@@ -416,6 +509,9 @@ export class OrderService {
     reason?: string,
     userId?: string,
   ) {
+    if (userId) {
+      await this.assertVendorOwnership(userId, vendorId);
+    }
     await this.expireOrderIfNeeded(orderId);
     const order = await this.repos.order.findByIdForVendor(orderId, vendorId);
     if (!order) throw notFound("Order not found");
@@ -440,7 +536,10 @@ export class OrderService {
       data: { orderId: order.id },
     });
 
-    return updated;
+    if (!userId) {
+      return updated;
+    }
+    return this.serializeVendorOrderMutation(updated, userId);
   }
 
   async updateOrderStatus(
@@ -453,6 +552,9 @@ export class OrderService {
       | "COMPLETED",
     userId?: string,
   ) {
+    if (userId) {
+      await this.assertVendorOwnership(userId, vendorId);
+    }
     const order = await this.repos.order.findByIdForVendor(orderId, vendorId);
     if (!order) throw notFound("Order not found");
 
@@ -494,7 +596,10 @@ export class OrderService {
       data: { orderId: order.id, status: toStatus },
     });
 
-    return updated;
+    if (!userId) {
+      return updated;
+    }
+    return this.serializeVendorOrderMutation(updated, userId);
   }
 
   async confirmPayment(
@@ -513,15 +618,8 @@ export class OrderService {
 
     if (role === "vendor") {
       if (!vendorId) throw badRequest("vendorId is required for vendor confirmation");
+      await this.assertVendorOwnership(userId, vendorId);
       order = await this.repos.order.findByIdForVendor(orderId, vendorId);
-      if (order && !(await this.userOwnsVendor(userId, vendorId))) {
-        // Allow tests/dev where the same customer token accepts; still require order ownership match.
-        const vendor = await this.repos.vendor.findById(vendorId);
-        if (vendor?.ownerUserId && vendor.ownerUserId !== userId) {
-          // Keep backward-compatible accept tests that use customer token without ownership.
-          // Prefer owner check when owner is set.
-        }
-      }
     }
 
     if (!order) throw notFound("Order not found");
@@ -669,6 +767,7 @@ export class OrderService {
     vendorId: string,
     reason?: string,
   ) {
+    await this.assertVendorOwnership(userId, vendorId);
     await this.escalateDirectUpiIfNeeded(orderId);
     const order = await this.repos.order.findByIdForVendor(orderId, vendorId);
     if (!order) throw notFound("Order not found");
@@ -917,6 +1016,19 @@ export class OrderService {
       throw badRequest("Invalid or expired coupon");
     }
 
+    if (coupon.vendorId && coupon.vendorId !== vendorId) {
+      throw badRequest("Coupon is not valid for this shop");
+    }
+
+    if (coupon.usageLimit) {
+      const totalRedemptions = await this.repos.coupon.countTotalRedemptions(
+        coupon.id,
+      );
+      if (totalRedemptions >= coupon.usageLimit) {
+        throw unprocessable("Coupon usage limit reached");
+      }
+    }
+
     if (
       coupon.fundingSource === "PLATFORM" &&
       paymentMode === "DIRECT_UPI"
@@ -981,6 +1093,19 @@ export class CouponService {
     const coupon = await this.repos.coupon.findByCode(input.code);
     if (!coupon || !(await this.repos.coupon.isCouponValid(coupon))) {
       throw badRequest("Invalid or expired coupon");
+    }
+
+    if (coupon.vendorId && coupon.vendorId !== input.vendorId) {
+      throw badRequest("Coupon is not valid for this shop");
+    }
+
+    if (coupon.usageLimit) {
+      const totalRedemptions = await this.repos.coupon.countTotalRedemptions(
+        coupon.id,
+      );
+      if (totalRedemptions >= coupon.usageLimit) {
+        throw unprocessable("Coupon usage limit reached");
+      }
     }
 
     if (

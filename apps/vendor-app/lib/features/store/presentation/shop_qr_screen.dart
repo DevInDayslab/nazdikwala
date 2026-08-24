@@ -48,9 +48,10 @@ class ShopQrScreen extends StatelessWidget {
       onShare!();
       return;
     }
+    Clipboard.setData(ClipboardData(text: shopQr.qrPayload));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Share ${shopQr.shopId} coming soon'),
+        content: Text('Copied ${shopQr.shopId} shop link'),
         behavior: SnackBarBehavior.floating,
       ),
     );

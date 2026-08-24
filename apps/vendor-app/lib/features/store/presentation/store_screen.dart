@@ -1,9 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/network/api_url_resolver.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/resolved_shop_image.dart';
 import '../domain/shop_qr.dart';
 import '../domain/store_preview_images.dart';
 
@@ -22,16 +27,16 @@ class StoreScreen extends StatelessWidget {
     String? shopName,
     this.shopId = ShopQrPreviewData.shopId,
     this.isVerified = true,
-    this.bannerAsset = StorePreviewImages.shopBanner,
-    this.ownerPhotoAsset = StorePreviewImages.ownerProfile,
+    this.bannerImage = StorePreviewImages.shopBanner,
+    this.ownerPhotoImage = StorePreviewImages.ownerProfile,
     this.onMenuItemTap,
   }) : shopName = _normalizeShopName(shopName);
 
   final String shopName;
   final String shopId;
   final bool isVerified;
-  final String bannerAsset;
-  final String ownerPhotoAsset;
+  final String bannerImage;
+  final String ownerPhotoImage;
   final ValueChanged<StoreMenuItem>? onMenuItemTap;
 
   static String _normalizeShopName(String? value) {
@@ -66,8 +71,8 @@ class StoreScreen extends StatelessWidget {
             shopName: shopName,
             shopId: shopId,
             isVerified: isVerified,
-            bannerAsset: bannerAsset,
-            ownerPhotoAsset: ownerPhotoAsset,
+            bannerImage: bannerImage,
+            ownerPhotoImage: ownerPhotoImage,
           ),
           Expanded(
             child: SingleChildScrollView(
@@ -171,16 +176,16 @@ class _StoreHeader extends StatelessWidget {
     required this.shopName,
     required this.shopId,
     required this.isVerified,
-    required this.bannerAsset,
-    required this.ownerPhotoAsset,
+    required this.bannerImage,
+    required this.ownerPhotoImage,
   });
 
   final String initials;
   final String shopName;
   final String shopId;
   final bool isVerified;
-  final String bannerAsset;
-  final String ownerPhotoAsset;
+  final String bannerImage;
+  final String ownerPhotoImage;
 
   @override
   Widget build(BuildContext context) {
@@ -195,12 +200,11 @@ class _StoreHeader extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset(
-              bannerAsset,
+            _StoreImage(
+              imageUrl: bannerImage,
               key: const Key('store_banner_image'),
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) =>
-                  const ColoredBox(color: AppColors.vendorDark),
+              fallback: const ColoredBox(color: AppColors.vendorDark),
             ),
             const DecoratedBox(
               decoration: BoxDecoration(
@@ -238,7 +242,7 @@ class _StoreHeader extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       _OwnerAvatar(
-                        photoAsset: ownerPhotoAsset,
+                        photoUrl: ownerPhotoImage,
                         initials: initials,
                         size: r.rw(64),
                       ),
@@ -289,12 +293,12 @@ class _StoreHeader extends StatelessWidget {
 
 class _OwnerAvatar extends StatelessWidget {
   const _OwnerAvatar({
-    required this.photoAsset,
+    required this.photoUrl,
     required this.initials,
     required this.size,
   });
 
-  final String photoAsset;
+  final String photoUrl;
   final String initials;
   final double size;
 
@@ -317,11 +321,11 @@ class _OwnerAvatar extends StatelessWidget {
         ],
       ),
       child: ClipOval(
-        child: Image.asset(
-          photoAsset,
+        child: _StoreImage(
+          imageUrl: photoUrl,
           key: const Key('store_owner_photo'),
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => ColoredBox(
+          fallback: ColoredBox(
             color: AppColors.brandOrange,
             child: Center(
               child: Text(
@@ -336,6 +340,49 @@ class _OwnerAvatar extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _StoreImage extends ConsumerWidget {
+  const _StoreImage({
+    super.key,
+    required this.imageUrl,
+    required this.fit,
+    required this.fallback,
+  });
+
+  final String imageUrl;
+  final BoxFit fit;
+  final Widget fallback;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (imageUrl.isEmpty) return fallback;
+    if (imageUrl.startsWith('assets/')) {
+      return Image.asset(
+        imageUrl,
+        fit: fit,
+        errorBuilder: (_, _, _) => fallback,
+      );
+    }
+
+    final localFile = File(imageUrl);
+    if (localFile.existsSync()) {
+      return Image.file(
+        localFile,
+        fit: fit,
+        errorBuilder: (_, _, _) => fallback,
+      );
+    }
+
+    final resolved = ApiUrlResolver.resolve(imageUrl);
+    if (resolved == null) return fallback;
+
+    return ResolvedShopImage(
+      source: resolved,
+      fit: fit,
+      fallback: fallback,
     );
   }
 }

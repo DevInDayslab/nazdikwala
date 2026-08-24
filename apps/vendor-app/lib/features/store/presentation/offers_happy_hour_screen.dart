@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../dashboard/application/dashboard_provider.dart';
+import '../../dashboard/domain/vendor_dashboard.dart';
+import '../../vendor/application/vendor_profile_provider.dart';
 
-/// Vendor-funded coupon + late-night clearance controls (local until offer APIs exist).
-class OffersHappyHourScreen extends StatefulWidget {
+/// Vendor-funded coupon + late-night clearance controls.
+class OffersHappyHourScreen extends ConsumerStatefulWidget {
   const OffersHappyHourScreen({
     super.key,
     this.initialDiscountPercent = 15,
@@ -26,13 +31,15 @@ class OffersHappyHourScreen extends StatefulWidget {
   final ValueChanged<bool>? onLateNightClearanceChanged;
 
   @override
-  State<OffersHappyHourScreen> createState() => _OffersHappyHourScreenState();
+  ConsumerState<OffersHappyHourScreen> createState() =>
+      _OffersHappyHourScreenState();
 }
 
-class _OffersHappyHourScreenState extends State<OffersHappyHourScreen> {
+class _OffersHappyHourScreenState extends ConsumerState<OffersHappyHourScreen> {
   late final TextEditingController _discountController;
   late final TextEditingController _minOrderController;
   late bool _lateNightClearanceEnabled;
+  bool _lateNightInitialized = false;
 
   @override
   void initState() {
@@ -93,7 +100,7 @@ class _OffersHappyHourScreenState extends State<OffersHappyHourScreen> {
         minOrder >= 0;
   }
 
-  void _createCoupon() {
+  Future<void> _createCoupon() async {
     if (!_canCreateCoupon) return;
     final discount = _discountPercent!;
     final minOrder = _minOrderRupees!;
@@ -103,22 +110,59 @@ class _OffersHappyHourScreenState extends State<OffersHappyHourScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$discount% off on orders ₹$minOrder+ created'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    try {
+      if (AppConfig.useApi) {
+        await createVendorCoupon(
+          ref,
+          discountPercent: discount,
+          minOrderMinor: minOrder * 100,
+        );
+        ref.invalidate(vendorCouponsProvider);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$discount% off on orders ₹$minOrder+ created'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString()),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
-  void _setLateNightClearance(bool enabled) {
+  Future<void> _setLateNightClearance(bool enabled) async {
     setState(() => _lateNightClearanceEnabled = enabled);
     widget.onLateNightClearanceChanged?.call(enabled);
+    if (!AppConfig.useApi) return;
+    try {
+      await ref
+          .read(vendorProfileProvider.notifier)
+          .setLateNightClearance(enabled);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _lateNightClearanceEnabled = !enabled);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final profile = ref.watch(myVendorProvider).asData?.value;
+    if (profile != null && !_lateNightInitialized) {
+      _lateNightClearanceEnabled = profile.isLateNight;
+      _lateNightInitialized = true;
+    }
+    final couponsAsync = ref.watch(vendorCouponsProvider);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
@@ -224,6 +268,52 @@ class _OffersHappyHourScreenState extends State<OffersHappyHourScreen> {
                         enabled: _lateNightClearanceEnabled,
                         onChanged: _setLateNightClearance,
                       ),
+                      VGapPx(24),
+                      Text(
+                        'YOUR COUPONS',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(11),
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.7,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      VGapPx(12),
+                      couponsAsync.when(
+                        loading: () => const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: CircularProgressIndicator(),
+                          ),
+                        ),
+                        error: (error, _) => Text(
+                          error.toString(),
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(13),
+                            color: AppColors.error,
+                          ),
+                        ),
+                        data: (coupons) {
+                          if (coupons.isEmpty) {
+                            return Text(
+                              'No coupons yet. Create one above.',
+                              style: GoogleFonts.inter(
+                                fontSize: r.sp(13),
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textSecondary,
+                              ),
+                            );
+                          }
+                          return Column(
+                            children: [
+                              for (var i = 0; i < coupons.length; i++) ...[
+                                if (i > 0) VGapPx(10),
+                                _CouponListTile(coupon: coupons[i]),
+                              ],
+                            ],
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -231,6 +321,76 @@ class _OffersHappyHourScreenState extends State<OffersHappyHourScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CouponListTile extends StatelessWidget {
+  const _CouponListTile({required this.coupon});
+
+  final VendorCoupon coupon;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final minOrderRupees = (coupon.minOrderMinor / 100).round();
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(horizontal: r.rw(16), vertical: r.rh(14)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.rw(14)),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  coupon.code,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(15),
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                VGapPx(4),
+                Text(
+                  '${coupon.discountPercent}% off · min order ₹$minOrderRupees',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(12),
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: r.rw(10),
+              vertical: r.rh(4),
+            ),
+            decoration: BoxDecoration(
+              color: coupon.isActive
+                  ? AppColors.success.withValues(alpha: 0.15)
+                  : AppColors.errorBg,
+              borderRadius: BorderRadius.circular(r.rw(999)),
+            ),
+            child: Text(
+              coupon.isActive ? 'Active' : 'Inactive',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(11),
+                fontWeight: FontWeight.w700,
+                color: coupon.isActive ? AppColors.success : AppColors.error,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

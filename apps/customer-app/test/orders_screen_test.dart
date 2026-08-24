@@ -1,8 +1,9 @@
 import 'package:customer_app/features/orders/presentation/orders_screen.dart';
 import 'package:customer_app/features/orders/presentation/widgets/orders_shared_widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/customer_test_harness.dart';
 
 void main() {
   Future<void> setPhoneSize(WidgetTester tester) async {
@@ -17,9 +18,7 @@ void main() {
   ) async {
     await setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: OrdersScreen())),
-    );
+    await pumpCustomerMaterialApp(tester, home: const OrdersScreen());
     await tester.pump();
 
     expect(find.text('My Orders'), findsOneWidget);
@@ -56,9 +55,7 @@ void main() {
   testWidgets('bookings tab shows service shops only', (tester) async {
     await setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: OrdersScreen())),
-    );
+    await pumpCustomerMaterialApp(tester, home: const OrdersScreen());
     await tester.pump();
 
     await tester.drag(

@@ -20,10 +20,9 @@ void main() {
   testWidgets('renders coupon form and late-night clearance', (tester) async {
     setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: OffersHappyHourScreen(),
-      ),
+    await pumpVendorMaterialApp(
+      tester,
+      home: const OffersHappyHourScreen(),
     );
 
     expect(find.text('Offers & Happy Hour'), findsOneWidget);
@@ -33,6 +32,7 @@ void main() {
     expect(find.text('Create Coupon'), findsOneWidget);
     expect(find.text('Late-Night Clearance'), findsOneWidget);
     expect(find.text('Auto 30% off after 10:00 PM'), findsOneWidget);
+    expect(find.text('No coupons yet. Create one above.'), findsOneWidget);
 
     final discountField = tester.widget<TextField>(
       find.byKey(const Key('offers_discount_field')),
@@ -46,7 +46,7 @@ void main() {
     final toggle = tester.widget<Switch>(
       find.byKey(const Key('offers_late_night_toggle')),
     );
-    expect(toggle.value, isTrue);
+    expect(toggle.value, isFalse);
   });
 
   testWidgets('create coupon callback fires with form values', (tester) async {
@@ -55,14 +55,13 @@ void main() {
     int? discount;
     int? minOrder;
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: OffersHappyHourScreen(
-          onCreateCoupon: (d, m) {
-            discount = d;
-            minOrder = m;
-          },
-        ),
+    await pumpVendorMaterialApp(
+      tester,
+      home: OffersHappyHourScreen(
+        onCreateCoupon: (d, m) {
+          discount = d;
+          minOrder = m;
+        },
       ),
     );
 
@@ -87,18 +86,17 @@ void main() {
 
     bool? enabled;
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: OffersHappyHourScreen(
-          onLateNightClearanceChanged: (value) => enabled = value,
-        ),
+    await pumpVendorMaterialApp(
+      tester,
+      home: OffersHappyHourScreen(
+        onLateNightClearanceChanged: (value) => enabled = value,
       ),
     );
 
     await tester.tap(find.byKey(const Key('offers_late_night_toggle')));
     await tester.pumpAndSettle();
 
-    expect(enabled, isFalse);
+    expect(enabled, isTrue);
   });
 
   testWidgets('store menu opens Offers & Happy Hour screen', (tester) async {

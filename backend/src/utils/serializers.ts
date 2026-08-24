@@ -1,4 +1,4 @@
-import type { vendors, products, orders, orderItems, users, userAddresses } from "../db/schema/index.js";
+import type { vendors, products, orders, orderItems, users, userAddresses, coupons } from "../db/schema/index.js";
 import type { catalogSections, inventory, productPriceHistory, services } from "../db/schema/index.js";
 import { formatDistance, haversineDistanceMeters } from "./geo.js";
 import { parseNumeric, toMinorUnits } from "./money.js";
@@ -13,6 +13,7 @@ type OrderRow = typeof orders.$inferSelect;
 type OrderItemRow = typeof orderItems.$inferSelect;
 type UserRow = typeof users.$inferSelect;
 type AddressRow = typeof userAddresses.$inferSelect;
+type CouponRow = typeof coupons.$inferSelect;
 
 export function serializeUser(user: UserRow) {
   return {
@@ -282,6 +283,37 @@ export function serializeOrderSummary(order: OrderRow, vendorName?: string) {
     discountAmountMinor: toMinorUnits(parseNumeric(order.discountAmount)),
     createdAt: order.createdAt.toISOString(),
     expiresAt: order.expiresAt?.toISOString() ?? null,
+    riderName: order.riderName,
+    riderPhone: order.riderPhone,
+  };
+}
+
+export function serializeVendorOrderListItem(
+  order: OrderRow,
+  customer?: {
+    name: string | null;
+    phone: string;
+    profileImageUrl: string | null;
+  } | null,
+  items?: OrderItemRow[],
+) {
+  const itemSummaries =
+    items?.map((item) => `${item.quantity}x ${item.productNameSnapshot}`) ?? [];
+
+  return {
+    ...serializeOrderSummary(order),
+    customer: customer
+      ? {
+          name: customer.name,
+          phone: customer.phone,
+          imageUrl: customer.profileImageUrl,
+        }
+      : null,
+    customerName: customer?.name ?? null,
+    customerPhone: customer?.phone ?? null,
+    customerPhotoUrl: customer?.profileImageUrl ?? null,
+    itemCount: items?.length ?? 0,
+    itemSummaries,
   };
 }
 
@@ -350,6 +382,8 @@ export function serializeOrderDetail(
     completedAt: order.completedAt?.toISOString() ?? null,
     customerMarkedPaidAt: order.customerMarkedPaidAt?.toISOString() ?? null,
     disputeDeadlineAt: order.disputeDeadlineAt?.toISOString() ?? null,
+    riderName: order.riderName,
+    riderPhone: order.riderPhone,
     paymentConfirmation: extras?.paymentConfirmation ?? null,
     timeline:
       extras?.timeline?.map((entry) => ({
@@ -359,6 +393,30 @@ export function serializeOrderDetail(
         createdAt: entry.createdAt.toISOString(),
       })) ?? [],
     actions: extras?.actions ?? [],
+  };
+}
+
+export function serializeCoupon(coupon: CouponRow) {
+  return {
+    id: coupon.id,
+    vendorId: coupon.vendorId,
+    code: coupon.code,
+    fundingSource: coupon.fundingSource,
+    discountType: coupon.discountType,
+    discountValue: Number(coupon.discountValue),
+    maximumDiscount: coupon.maximumDiscount
+      ? Number(coupon.maximumDiscount)
+      : null,
+    minimumOrderValue: coupon.minimumOrderValue
+      ? Number(coupon.minimumOrderValue)
+      : null,
+    usageLimit: coupon.usageLimit,
+    perUserLimit: coupon.perUserLimit,
+    startsAt: coupon.startsAt?.toISOString() ?? null,
+    expiresAt: coupon.expiresAt?.toISOString() ?? null,
+    isActive: coupon.isActive,
+    label: coupon.label,
+    createdAt: coupon.createdAt.toISOString(),
   };
 }
 

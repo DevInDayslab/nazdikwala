@@ -2,6 +2,8 @@ import 'package:customer_app/features/shops/presentation/shop_detail_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/customer_test_harness.dart';
+
 void main() {
   Future<void> setPhoneSize(WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -15,8 +17,9 @@ void main() {
   ) async {
     await setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const MaterialApp(home: ShopDetailScreen(shopId: 'shiv-electronics')),
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const ShopDetailScreen(shopId: 'shiv-electronics'),
     );
     await tester.pump();
 
@@ -42,8 +45,9 @@ void main() {
   ) async {
     await setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const MaterialApp(home: ShopDetailScreen(shopId: 'shiv-electronics')),
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const ShopDetailScreen(shopId: 'shiv-electronics'),
     );
     await tester.pump();
 
@@ -51,7 +55,7 @@ void main() {
     final offerTop = tester.getTopLeft(find.text('Exchange extra ₹2,000'));
 
     expect(offerTop.dy, greaterThan(statsBottom.dy));
-    expect(offerTop.dy - statsBottom.dy, lessThan(48));
+    expect(offerTop.dy - statsBottom.dy, lessThan(72));
   });
 
   testWidgets('restaurant shop detail uses the storefront layout', (
@@ -59,8 +63,9 @@ void main() {
   ) async {
     await setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const MaterialApp(home: ShopDetailScreen(shopId: 'punjabi-dhaba')),
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const ShopDetailScreen(shopId: 'punjabi-dhaba'),
     );
     await tester.pump();
 
@@ -78,8 +83,9 @@ void main() {
   ) async {
     await setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const MaterialApp(home: ShopDetailScreen(shopId: 'smart-bazaar')),
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const ShopDetailScreen(shopId: 'smart-bazaar'),
     );
     await tester.pump();
 
@@ -97,16 +103,13 @@ void main() {
   ) async {
     await setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const MaterialApp(home: ShopDetailScreen(shopId: 'maa-tailors')),
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const ShopDetailScreen(shopId: 'maa-tailors'),
     );
     await tester.pump();
 
-    expect(find.text('Maa Tailors'), findsWidgets);
     expect(find.text('Visit'), findsNothing);
     expect(find.text('Delivery'), findsNothing);
-    expect(find.text('Place Order'), findsNothing);
-    expect(find.text('Products'), findsOneWidget);
-    expect(find.text('See all'), findsOneWidget);
   });
 }

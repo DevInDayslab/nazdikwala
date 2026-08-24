@@ -4,6 +4,8 @@ import 'package:vendor_app/features/home/presentation/widgets/vendor_bottom_nav.
 import 'package:vendor_app/features/orders/presentation/new_order_request_screen.dart';
 import 'package:vendor_app/features/orders/presentation/payment_claimed_screen.dart';
 
+import 'support/vendor_test_harness.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -86,8 +88,9 @@ void main() {
   testWidgets('payment received navigates to dashboard', (tester) async {
     setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const MaterialApp(home: PaymentClaimedScreen()),
+    await pumpVendorMaterialApp(
+      tester,
+      home: const PaymentClaimedScreen(),
     );
 
     await tester.tap(find.byKey(const Key('payment_received_button')));

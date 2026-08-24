@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -29,6 +29,14 @@ export class CouponRepository {
     return rows.length;
   }
 
+  async countTotalRedemptions(couponId: string) {
+    const rows = await this.db
+      .select()
+      .from(couponRedemptions)
+      .where(eq(couponRedemptions.couponId, couponId));
+    return rows.length;
+  }
+
   async isCouponValid(coupon: typeof coupons.$inferSelect) {
     if (!coupon.isActive) return false;
     const now = new Date();
@@ -45,5 +53,47 @@ export class CouponRepository {
   }) {
     const rows = await this.db.insert(couponRedemptions).values(input).returning();
     return rows[0];
+  }
+
+  async listByVendor(vendorId: string) {
+    return this.db
+      .select()
+      .from(coupons)
+      .where(eq(coupons.vendorId, vendorId))
+      .orderBy(desc(coupons.createdAt));
+  }
+
+  async createVendorCoupon(input: {
+    vendorId: string;
+    code: string;
+    discountType: "PERCENTAGE" | "FIXED_AMOUNT" | "FREE_DELIVERY";
+    discountValue: string;
+    maximumDiscount?: string | null;
+    minimumOrderValue?: string | null;
+    usageLimit?: number | null;
+    perUserLimit?: number | null;
+    startsAt?: Date | null;
+    expiresAt?: Date | null;
+    label?: string | null;
+  }) {
+    const rows = await this.db
+      .insert(coupons)
+      .values({
+        vendorId: input.vendorId,
+        code: input.code.toUpperCase(),
+        fundingSource: "VENDOR",
+        discountType: input.discountType,
+        discountValue: input.discountValue,
+        maximumDiscount: input.maximumDiscount ?? null,
+        minimumOrderValue: input.minimumOrderValue ?? null,
+        usageLimit: input.usageLimit ?? null,
+        perUserLimit: input.perUserLimit ?? null,
+        startsAt: input.startsAt ?? null,
+        expiresAt: input.expiresAt ?? null,
+        label: input.label ?? null,
+        isActive: true,
+      })
+      .returning();
+    return rows[0]!;
   }
 }

@@ -9,6 +9,7 @@ export interface Env {
   jwtAccessTtlSeconds: number;
   jwtRefreshTtlDays: number;
   msg91AuthKey: string;
+  devOtpCode: string;
   otpTtlSeconds: number;
   otpResendCooldownSeconds: number;
   otpMaxRequestsPerHour: number;

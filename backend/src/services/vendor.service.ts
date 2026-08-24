@@ -1,0 +1,412 @@
+import type { Env } from "../config/env.js";
+import type { Repositories } from "../repositories/index.js";
+import { badRequest, conflict, notFound, unauthorized } from "../utils/errors.js";
+import { parseNumeric, toMinorUnits } from "../utils/money.js";
+import {
+  serializeCoupon,
+  serializeVendorDetail,
+  serializeVendorOrderListItem,
+} from "../utils/serializers.js";
+
+export type CreateVendorInput = {
+  name: string;
+  latitude: number;
+  longitude: number;
+  locality?: string;
+  address?: string;
+  categorySlug?: string;
+  customCategoryLabel?: string;
+  vendorKind?: "SHOP" | "SERVICE_PROVIDER";
+  coverImageUrl?: string;
+  imageUrl?: string;
+  supportsDelivery?: boolean;
+  deliveryFee?: number;
+  supportsBooking?: boolean;
+  upiId?: string;
+  fssaiLicense?: string;
+  openTime?: string;
+  closeTime?: string;
+  operatingHours?: Array<{
+    dayOfWeek: number;
+    opensAt: string;
+    closesAt: string;
+    isClosed: boolean;
+  }>;
+};
+
+export type UpdateVendorInput = {
+  name?: string;
+  description?: string;
+  locality?: string;
+  address?: string;
+  city?: string;
+  latitude?: number;
+  longitude?: number;
+  coverImageUrl?: string;
+  imageUrl?: string;
+  about?: string;
+  categorySlug?: string;
+  customCategoryLabel?: string;
+  fssaiLicense?: string;
+  supportsDelivery?: boolean;
+  deliveryFee?: number;
+  supportsBooking?: boolean;
+  isLateNight?: boolean;
+  openTime?: string;
+  closeTime?: string;
+  whatsappNumber?: string;
+};
+
+function generateNazdikwalaId(): string {
+  const suffix = Math.floor(1000 + Math.random() * 9000);
+  return `NW-VN-${suffix}`;
+}
+
+export class VendorService {
+  constructor(
+    private readonly repos: Repositories,
+    private readonly config: Pick<Env, "apiEnv">,
+  ) {}
+
+  private async requireOwnedVendor(userId: string) {
+    const vendor = await this.repos.vendor.findByOwnerUserId(userId);
+    if (!vendor) {
+      throw notFound("Vendor profile not found");
+    }
+    return vendor;
+  }
+
+  async getMyVendor(userId: string) {
+    let vendor = await this.requireOwnedVendor(userId);
+
+    if (
+      this.config.apiEnv !== "production" &&
+      vendor.verificationStatus === "PENDING"
+    ) {
+      vendor =
+        (await this.repos.vendor.updateVendor(vendor.id, {
+          verificationStatus: "VERIFIED",
+        })) ?? vendor;
+    }
+
+    const [hours, category, paymentProfile] = await Promise.all([
+      this.repos.vendor.getOperatingHours(vendor.id),
+      vendor.categoryId
+        ? this.repos.vendor.findCategoryById(vendor.categoryId)
+        : Promise.resolve(null),
+      this.repos.vendor.getPaymentProfile(vendor.id),
+    ]);
+
+    return {
+      ...serializeVendorDetail(vendor, {
+        categoryName: category?.name,
+        operatingHours: hours.map((row) => ({
+          dayOfWeek: row.dayOfWeek,
+          opensAt: row.opensAt,
+          closesAt: row.closesAt,
+          isClosed: row.isClosed,
+        })),
+      }),
+      fssaiLicenseNumber: vendor.fssaiLicenseNumber,
+      customCategoryLabel: vendor.customCategoryLabel,
+      paymentProfile: paymentProfile
+        ? {
+            paymentFlow: paymentProfile.paymentFlow,
+            upiId: paymentProfile.upiId,
+            upiQrUrl: paymentProfile.upiQrUrl,
+            isVerified: paymentProfile.isVerified,
+          }
+        : null,
+    };
+  }
+
+  async createVendor(userId: string, input: CreateVendorInput) {
+    const user = await this.repos.auth.findUserById(userId);
+    if (!user) {
+      throw unauthorized();
+    }
+    if (user.role !== "VENDOR") {
+      throw unauthorized("Only vendor accounts can create a shop profile");
+    }
+
+    const existing = await this.repos.vendor.findByOwnerUserId(userId);
+    if (existing) {
+      throw conflict("Vendor profile already exists for this account");
+    }
+
+    let categoryId: string | null = null;
+    if (input.categorySlug) {
+      const category = await this.repos.vendor.findCategoryBySlug(
+        input.categorySlug,
+      );
+      categoryId = category?.id ?? null;
+    }
+
+    const firstOpenDay = input.operatingHours?.find((day) => !day.isClosed);
+    const openTime = input.openTime ?? firstOpenDay?.opensAt ?? "09:00";
+    const closeTime = input.closeTime ?? firstOpenDay?.closesAt ?? "22:30";
+
+    const vendor = await this.repos.vendor.createVendor({
+      ownerUserId: userId,
+      name: input.name.trim(),
+      phone: user.phone,
+      whatsappNumber: user.phone,
+      uniqueNazdikwalaId: generateNazdikwalaId(),
+      categoryId,
+      vendorKind: input.vendorKind ?? "SHOP",
+      latitude: String(input.latitude),
+      longitude: String(input.longitude),
+      locality: input.locality ?? null,
+      address: input.address ?? input.locality ?? null,
+      coverImageUrl: input.coverImageUrl ?? null,
+      imageUrl: input.imageUrl ?? null,
+      supportsDelivery: input.supportsDelivery ?? true,
+      supportsBooking: input.supportsBooking ?? false,
+      deliveryFee: String(input.deliveryFee ?? 0),
+      openTime,
+      closeTime,
+      description: null,
+      fssaiLicenseNumber: input.fssaiLicense?.trim() || null,
+      customCategoryLabel: input.customCategoryLabel?.trim() || null,
+      verificationStatus:
+        this.config.apiEnv === "production" ? "PENDING" : "VERIFIED",
+    });
+
+    if (input.operatingHours?.length) {
+      await this.repos.vendor.insertOperatingHours(
+        vendor.id,
+        input.operatingHours,
+      );
+    }
+
+    if (input.upiId?.trim()) {
+      await this.repos.vendor.createPaymentProfile({
+        vendorId: vendor.id,
+        paymentFlow: "DIRECT_UPI",
+        upiId: input.upiId.trim(),
+      });
+    }
+
+    return this.getMyVendor(userId);
+  }
+
+  async updateMyVendor(userId: string, input: UpdateVendorInput) {
+    const vendor = await this.requireOwnedVendor(userId);
+
+    let categoryId: string | null | undefined;
+    if (input.categorySlug !== undefined) {
+      if (input.categorySlug) {
+        const category = await this.repos.vendor.findCategoryBySlug(
+          input.categorySlug,
+        );
+        categoryId = category?.id ?? null;
+      } else {
+        categoryId = null;
+      }
+    }
+
+    const updated = await this.repos.vendor.updateVendor(vendor.id, {
+      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(input.description !== undefined
+        ? { description: input.description }
+        : {}),
+      ...(input.locality !== undefined ? { locality: input.locality } : {}),
+      ...(input.address !== undefined ? { address: input.address } : {}),
+      ...(input.city !== undefined ? { city: input.city } : {}),
+      ...(input.latitude !== undefined
+        ? { latitude: String(input.latitude) }
+        : {}),
+      ...(input.longitude !== undefined
+        ? { longitude: String(input.longitude) }
+        : {}),
+      ...(input.coverImageUrl !== undefined
+        ? { coverImageUrl: input.coverImageUrl }
+        : {}),
+      ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
+      ...(input.about !== undefined ? { about: input.about } : {}),
+      ...(categoryId !== undefined ? { categoryId } : {}),
+      ...(input.customCategoryLabel !== undefined
+        ? { customCategoryLabel: input.customCategoryLabel }
+        : {}),
+      ...(input.fssaiLicense !== undefined
+        ? { fssaiLicenseNumber: input.fssaiLicense }
+        : {}),
+      ...(input.supportsDelivery !== undefined
+        ? { supportsDelivery: input.supportsDelivery }
+        : {}),
+      ...(input.deliveryFee !== undefined
+        ? { deliveryFee: String(input.deliveryFee) }
+        : {}),
+      ...(input.supportsBooking !== undefined
+        ? { supportsBooking: input.supportsBooking }
+        : {}),
+      ...(input.isLateNight !== undefined
+        ? { isLateNight: input.isLateNight }
+        : {}),
+      ...(input.openTime !== undefined ? { openTime: input.openTime } : {}),
+      ...(input.closeTime !== undefined ? { closeTime: input.closeTime } : {}),
+      ...(input.whatsappNumber !== undefined
+        ? { whatsappNumber: input.whatsappNumber }
+        : {}),
+    });
+
+    if (!updated) {
+      throw notFound("Vendor profile not found");
+    }
+
+    return this.getMyVendor(userId);
+  }
+
+  async updateMyStatus(
+    userId: string,
+    operationalStatus: "OPEN" | "CLOSED" | "BUSY",
+  ) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const updated = await this.repos.vendor.updateVendor(vendor.id, {
+      operationalStatus,
+    });
+    if (!updated) {
+      throw notFound("Vendor profile not found");
+    }
+    return this.getMyVendor(userId);
+  }
+
+  async replaceMyOperatingHours(
+    userId: string,
+    hours: Array<{
+      dayOfWeek: number;
+      opensAt: string;
+      closesAt: string;
+      isClosed: boolean;
+    }>,
+  ) {
+    const vendor = await this.requireOwnedVendor(userId);
+    await this.repos.vendor.replaceOperatingHours(vendor.id, hours);
+
+    const firstOpenDay = hours.find((day) => !day.isClosed);
+    if (firstOpenDay) {
+      await this.repos.vendor.updateVendor(vendor.id, {
+        openTime: firstOpenDay.opensAt,
+        closeTime: firstOpenDay.closesAt,
+      });
+    }
+
+    return this.getMyVendor(userId);
+  }
+
+  async updateMyPaymentProfile(
+    userId: string,
+    input: {
+      paymentFlow: "RAZORPAY" | "DIRECT_UPI" | "COD";
+      upiId?: string;
+      upiQrUrl?: string;
+    },
+  ) {
+    const vendor = await this.requireOwnedVendor(userId);
+
+    if (input.paymentFlow === "DIRECT_UPI" && !input.upiId?.trim()) {
+      throw badRequest("upiId is required for DIRECT_UPI payment flow");
+    }
+
+    const profile = await this.repos.vendor.upsertPaymentProfile({
+      vendorId: vendor.id,
+      paymentFlow: input.paymentFlow,
+      upiId: input.upiId?.trim() ?? null,
+      upiQrUrl: input.upiQrUrl ?? null,
+    });
+
+    void profile;
+    return this.getMyVendor(userId);
+  }
+
+  async getDashboard(userId: string) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const stats = await this.repos.vendor.getDashboardStats(vendor.id);
+    const recentOrderRows = await this.repos.order.listForVendor(
+      vendor.id,
+      "all",
+      5,
+    );
+    const recentOrders = [];
+    for (const order of recentOrderRows) {
+      const customer = await this.repos.user.getById(order.userId);
+      const items = await this.repos.order.listItems(order.id);
+      recentOrders.push(
+        serializeVendorOrderListItem(order, customer, items),
+      );
+    }
+
+    const nextExpiryAt =
+      await this.repos.order.findEarliestPendingExpiry(vendor.id);
+    const catalogProductCount =
+      await this.repos.catalog.countActiveProductsByVendor(vendor.id);
+    const todaySalesMinor = toMinorUnits(parseNumeric(stats.todaySales));
+
+    return {
+      todaySalesMinor,
+      todaysSalesMinor: todaySalesMinor,
+      ordersCount: stats.ordersCount,
+      ordersToday: stats.ordersCount,
+      pendingCount: stats.pendingCount,
+      pendingRequestCount: stats.pendingCount,
+      catalogProductCount,
+      catalogViews: catalogProductCount,
+      adSpendMinor: 0,
+      adSpend: "₹0",
+      isOnline: vendor.operationalStatus === "OPEN",
+      nextExpiryAt: nextExpiryAt?.toISOString() ?? null,
+      recentOrders,
+    };
+  }
+
+  async listMyCoupons(userId: string) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const coupons = await this.repos.coupon.listByVendor(vendor.id);
+    return { data: coupons.map(serializeCoupon) };
+  }
+
+  async createMyCoupon(
+    userId: string,
+    input: {
+      code: string;
+      discountType: "PERCENTAGE" | "FIXED_AMOUNT" | "FREE_DELIVERY";
+      discountValue: number;
+      maximumDiscount?: number;
+      minimumOrderValue?: number;
+      usageLimit?: number;
+      perUserLimit?: number;
+      startsAt?: Date;
+      expiresAt?: Date;
+      label?: string;
+    },
+  ) {
+    const vendor = await this.requireOwnedVendor(userId);
+
+    const existing = await this.repos.coupon.findByCode(input.code);
+    if (existing) {
+      throw conflict("Coupon code already exists");
+    }
+
+    const coupon = await this.repos.coupon.createVendorCoupon({
+      vendorId: vendor.id,
+      code: input.code,
+      discountType: input.discountType,
+      discountValue: String(input.discountValue),
+      maximumDiscount:
+        input.maximumDiscount != null
+          ? String(input.maximumDiscount)
+          : null,
+      minimumOrderValue:
+        input.minimumOrderValue != null
+          ? String(input.minimumOrderValue)
+          : null,
+      usageLimit: input.usageLimit ?? null,
+      perUserLimit: input.perUserLimit ?? null,
+      startsAt: input.startsAt ?? null,
+      expiresAt: input.expiresAt ?? null,
+      label: input.label ?? null,
+    });
+
+    return serializeCoupon(coupon);
+  }
+}

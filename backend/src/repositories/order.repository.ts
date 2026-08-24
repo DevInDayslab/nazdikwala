@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, lt } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -22,6 +22,23 @@ const ACTIVE_STATUSES = [
 ] as const;
 
 const PAST_STATUSES = [
+  "COMPLETED",
+  "CANCELLED",
+  "REJECTED",
+  "EXPIRED",
+] as const;
+
+const VENDOR_PENDING_STATUSES = ["PENDING_VENDOR_ACCEPTANCE"] as const;
+
+const VENDOR_ACTIVE_STATUSES = [
+  "CONFIRMED",
+  "PACKING",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+  "DISPUTED",
+] as const;
+
+const VENDOR_COMPLETED_STATUSES = [
   "COMPLETED",
   "CANCELLED",
   "REJECTED",
@@ -95,6 +112,96 @@ export class OrderRepository {
     const order = await this.findById(orderId);
     if (!order || order.vendorId !== vendorId) return null;
     return order;
+  }
+
+  async listForVendor(
+    vendorId: string,
+    status: "pending" | "active" | "completed" | "all",
+    limit = 20,
+  ) {
+    const baseConditions = [eq(orders.vendorId, vendorId)];
+
+    if (status === "pending") {
+      return this.db
+        .select()
+        .from(orders)
+        .where(
+          and(
+            ...baseConditions,
+            inArray(orders.orderStatus, [...VENDOR_PENDING_STATUSES]),
+          ),
+        )
+        .orderBy(desc(orders.createdAt))
+        .limit(limit);
+    }
+
+    if (status === "active") {
+      return this.db
+        .select()
+        .from(orders)
+        .where(
+          and(
+            ...baseConditions,
+            inArray(orders.orderStatus, [...VENDOR_ACTIVE_STATUSES]),
+          ),
+        )
+        .orderBy(desc(orders.createdAt))
+        .limit(limit);
+    }
+
+    if (status === "completed") {
+      return this.db
+        .select()
+        .from(orders)
+        .where(
+          and(
+            ...baseConditions,
+            inArray(orders.orderStatus, [...VENDOR_COMPLETED_STATUSES]),
+          ),
+        )
+        .orderBy(desc(orders.createdAt))
+        .limit(limit);
+    }
+
+    return this.db
+      .select()
+      .from(orders)
+      .where(and(...baseConditions))
+      .orderBy(desc(orders.createdAt))
+      .limit(limit);
+  }
+
+  async findEarliestPendingExpiry(vendorId: string) {
+    const rows = await this.db
+      .select({ expiresAt: orders.expiresAt })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.vendorId, vendorId),
+          eq(orders.orderStatus, "PENDING_VENDOR_ACCEPTANCE"),
+        ),
+      )
+      .orderBy(asc(orders.expiresAt))
+      .limit(1);
+
+    return rows[0]?.expiresAt ?? null;
+  }
+
+  async updateRider(
+    orderId: string,
+    riderName: string,
+    riderPhone: string,
+  ) {
+    const rows = await this.db
+      .update(orders)
+      .set({
+        riderName,
+        riderPhone,
+        updatedAt: new Date(),
+      })
+      .where(eq(orders.id, orderId))
+      .returning();
+    return rows[0] ?? null;
   }
 
   async expirePendingOrders(now = new Date()) {

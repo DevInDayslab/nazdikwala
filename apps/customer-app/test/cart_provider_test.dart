@@ -6,17 +6,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'support/customer_test_harness.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  CartNotifier cartOf(ProviderContainer container) {
+  Future<CartNotifier> cartOf(ProviderContainer container) async {
     final notifier = container.read(cartProvider.notifier);
     notifier.clearCart();
     return notifier;
   }
 
-  test('cart starts with dummy items for the loaded preview', () {
-    final container = ProviderContainer();
+  test('cart starts with dummy items for the loaded preview', () async {
+    final container = await createCustomerTestContainer();
     addTearDown(container.dispose);
 
     final cart = container.read(cartProvider);
@@ -25,11 +27,11 @@ void main() {
     expect(cart.sellerGroups.length, greaterThan(1));
   });
 
-  test('addProduct accumulates multiple distinct products', () {
-    final container = ProviderContainer();
+  test('addProduct accumulates multiple distinct products', () async {
+    final container = await createCustomerTestContainer();
     addTearDown(container.dispose);
 
-    final notifier = cartOf(container);
+    final notifier = await cartOf(container);
     expect(container.read(cartProvider).items, isEmpty);
 
     notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
@@ -43,11 +45,11 @@ void main() {
     );
   });
 
-  test('addProduct increments quantity for the same product', () {
-    final container = ProviderContainer();
+  test('addProduct increments quantity for the same product', () async {
+    final container = await createCustomerTestContainer();
     addTearDown(container.dispose);
 
-    final notifier = cartOf(container);
+    final notifier = await cartOf(container);
     final product = ProductsMockData.detailFor('iphone-15');
 
     notifier.addProduct(product);
@@ -58,11 +60,11 @@ void main() {
     expect(items.first.quantity, 2);
   });
 
-  test('sellerGroups groups items by seller', () {
-    final container = ProviderContainer();
+  test('sellerGroups groups items by seller', () async {
+    final container = await createCustomerTestContainer();
     addTearDown(container.dispose);
 
-    final notifier = cartOf(container);
+    final notifier = await cartOf(container);
     notifier.addProduct(ProductsMockData.detailFor('o-general-ac'));
     notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
 
@@ -110,11 +112,11 @@ void main() {
     expect(cart.totalSavings, greaterThan(0));
   });
 
-  test('decrementQuantity removes item when quantity reaches zero', () {
-    final container = ProviderContainer();
+  test('decrementQuantity removes item when quantity reaches zero', () async {
+    final container = await createCustomerTestContainer();
     addTearDown(container.dispose);
 
-    final notifier = cartOf(container);
+    final notifier = await cartOf(container);
     notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
 
     final lineKey = container.read(cartProvider).items.first.lineKey;
@@ -123,11 +125,11 @@ void main() {
     expect(container.read(cartProvider).isEmpty, isTrue);
   });
 
-  test('removeItem updates totals and seller groups', () {
-    final container = ProviderContainer();
+  test('removeItem updates totals and seller groups', () async {
+    final container = await createCustomerTestContainer();
     addTearDown(container.dispose);
 
-    final notifier = cartOf(container);
+    final notifier = await cartOf(container);
     notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
     notifier.addProduct(ProductsMockData.detailFor('running-shoes'));
 
@@ -140,11 +142,11 @@ void main() {
     expect(cart.sellerGroups.length, 1);
   });
 
-  test('incrementQuantity updates line total and cart subtotal', () {
-    final container = ProviderContainer();
+  test('incrementQuantity updates line total and cart subtotal', () async {
+    final container = await createCustomerTestContainer();
     addTearDown(container.dispose);
 
-    final notifier = cartOf(container);
+    final notifier = await cartOf(container);
     notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
 
     final before = container.read(cartProvider).subtotal;
@@ -156,11 +158,11 @@ void main() {
     expect(after.items.first.quantity, 2);
   });
 
-  test('quantityFor and subtotalForSeller read seller lines', () {
-    final container = ProviderContainer();
+  test('quantityFor and subtotalForSeller read seller lines', () async {
+    final container = await createCustomerTestContainer();
     addTearDown(container.dispose);
 
-    final notifier = cartOf(container);
+    final notifier = await cartOf(container);
     notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
     notifier.addProduct(ProductsMockData.detailFor('running-shoes'));
 

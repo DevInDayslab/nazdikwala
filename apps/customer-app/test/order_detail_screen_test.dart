@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/customer_test_harness.dart';
+
 void main() {
   Future<void> setPhoneSize(WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -15,10 +17,9 @@ void main() {
   testWidgets('order details show shop ID, bill and items', (tester) async {
     await setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(home: OrderDetailScreen(orderId: 'past-dhaba')),
-      ),
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const OrderDetailScreen(orderId: 'past-dhaba'),
     );
     await tester.pump();
 
@@ -39,10 +40,9 @@ void main() {
   ) async {
     await setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(home: OrderDetailScreen(orderId: 'past-pharmacy')),
-      ),
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const OrderDetailScreen(orderId: 'past-pharmacy'),
     );
     await tester.pump();
 
@@ -55,10 +55,9 @@ void main() {
   testWidgets('unknown order shows empty state', (tester) async {
     await setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(home: OrderDetailScreen(orderId: 'missing')),
-      ),
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const OrderDetailScreen(orderId: 'missing'),
     );
     await tester.pump();
 
@@ -67,17 +66,14 @@ void main() {
 
   testWidgets('order rating stays on the detail page', (tester) async {
     await setPhoneSize(tester);
-    late ProviderContainer container;
+    final container = await createCustomerTestContainer();
+    addTearDown(container.dispose);
 
     await tester.pumpWidget(
-      ProviderScope(
-        child: Builder(
-          builder: (context) {
-            container = ProviderScope.containerOf(context);
-            return const MaterialApp(
-              home: OrderDetailScreen(orderId: 'past-dhaba'),
-            );
-          },
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: OrderDetailScreen(orderId: 'past-dhaba'),
         ),
       ),
     );
@@ -107,5 +103,7 @@ void main() {
     final review = container.read(ordersProvider).reviewFor('past-dhaba');
     expect(review?.rating, 5);
     expect(review?.comment, 'Great food');
+
+    container.dispose();
   });
 }

@@ -102,6 +102,8 @@ export const orders = pgTable("orders", {
     withTimezone: true,
   }),
   disputeDeadlineAt: timestamp("dispute_deadline_at", { withTimezone: true }),
+  riderName: varchar("rider_name", { length: 100 }),
+  riderPhone: varchar("rider_phone", { length: 20 }),
   fastDelivery: integer("fast_delivery").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()

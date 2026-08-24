@@ -1,0 +1,63 @@
+import '../../../core/network/api_client.dart';
+import '../domain/vendor_product.dart';
+
+class CatalogRepositoryImpl {
+  CatalogRepositoryImpl(this._apiClient);
+
+  final ApiClient _apiClient;
+
+  Future<List<VendorProduct>> listProducts() async {
+    final body = await _apiClient.getJson('/v1/vendors/me/products');
+    final data = body['data'] as List<dynamic>? ?? [];
+    return data
+        .map(
+          (item) => VendorProduct.fromJson(item as Map<String, dynamic>),
+        )
+        .toList();
+  }
+
+  Future<VendorProduct> createProduct(Map<String, dynamic> body) async {
+    final response = await _apiClient.postJson(
+      '/v1/vendors/me/products',
+      body: body,
+    );
+    return VendorProduct.fromJson(response);
+  }
+
+  Future<VendorProduct> updateProduct(
+    String productId,
+    Map<String, dynamic> body,
+  ) async {
+    final response = await _apiClient.patchJson(
+      '/v1/vendors/me/products/$productId',
+      body: body,
+    );
+    return VendorProduct.fromJson(response);
+  }
+
+  Future<VendorProduct> updateAvailability(
+    String productId,
+    bool available,
+  ) async {
+    final response = await _apiClient.patchJson(
+      '/v1/vendors/me/products/$productId/availability',
+      body: {'isAvailable': available},
+    );
+    return VendorProduct.fromJson(response);
+  }
+
+  Future<VendorProduct> updateInventory(
+    String productId,
+    Map<String, dynamic> body,
+  ) async {
+    final response = await _apiClient.patchJson(
+      '/v1/vendors/me/products/$productId/inventory',
+      body: body,
+    );
+    return VendorProduct.fromJson(response);
+  }
+
+  Future<void> deleteProduct(String productId) async {
+    await _apiClient.deleteJson('/v1/vendors/me/products/$productId');
+  }
+}

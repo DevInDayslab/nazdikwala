@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../application/shop_location_provider.dart';
+import '../application/vendor_onboarding_provider.dart';
 import '../domain/onboarding_steps.dart';
 import '../domain/shop_location.dart';
 import 'manual_shop_location_screen.dart';
@@ -104,6 +105,12 @@ class _ShopSetupScreenState extends ConsumerState<ShopSetupScreen> {
                     enabled: locationState.status == ShopLocationStatus.ready,
                     onPressed: () {
                       final shopName = _storeNameController.text.trim();
+                      ref.read(vendorOnboardingDraftProvider.notifier).update(
+                            (draft) => draft.copyWith(
+                              shopName:
+                                  shopName.isEmpty ? 'Your shop' : shopName,
+                            ),
+                          );
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => StoreBannerScreen(

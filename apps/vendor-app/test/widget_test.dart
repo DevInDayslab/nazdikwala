@@ -2,8 +2,32 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vendor_app/features/catalog/application/catalog_provider.dart';
+import 'package:vendor_app/features/catalog/domain/catalog_item.dart';
+import 'package:vendor_app/features/dashboard/application/dashboard_provider.dart';
+import 'package:vendor_app/features/dashboard/domain/vendor_dashboard.dart';
 import 'package:vendor_app/features/onboarding/data/shop_location_local_store.dart';
+import 'package:vendor_app/features/orders/application/orders_provider.dart';
+import 'package:vendor_app/features/orders/domain/vendor_order.dart';
+import 'package:vendor_app/features/vendor/application/vendor_profile_provider.dart';
+import 'package:vendor_app/features/vendor/domain/vendor_profile.dart';
 import 'package:vendor_app/main.dart';
+
+class _PreviewCatalogNotifier extends CatalogNotifier {
+  @override
+  Future<List<CatalogItem>> build() async => CatalogPreviewData.items;
+}
+
+class _PreviewOrdersNotifier extends OrdersNotifier {
+  @override
+  Future<VendorOrdersState> build() async {
+    return const VendorOrdersState(
+      pending: VendorOrderPreviewData.pending,
+      active: VendorOrderPreviewData.active,
+      completed: VendorOrderPreviewData.completed,
+    );
+  }
+}
 
 void main() {
   testWidgets('renders store tab on launch', (WidgetTester tester) async {
@@ -12,6 +36,36 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
+    SharedPreferences.setMockInitialValues({
+      'auth_access_token': 'test-access-token',
+      'auth_refresh_token': 'test-refresh-token',
+    });
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          myVendorProvider.overrideWith(
+            (ref) async => VendorProfile.preview(name: 'Sharma General Store'),
+          ),
+          catalogProvider.overrideWith(_PreviewCatalogNotifier.new),
+          ordersProvider.overrideWith(_PreviewOrdersNotifier.new),
+          dashboardProvider.overrideWith(
+            (ref) async => VendorDashboard.preview,
+          ),
+        ],
+        child: const VendorApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Store'), findsWidgets);
+    expect(find.text('Operating Hours & Timings'), findsOneWidget);
+    expect(find.text('Sharma General Store'), findsOneWidget);
+  });
+
+  testWidgets('shows auth screen when logged out', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
 
@@ -23,9 +77,8 @@ void main() {
         child: const VendorApp(),
       ),
     );
+    await tester.pumpAndSettle();
 
-    expect(find.text('Store'), findsWidgets);
-    expect(find.text('Operating Hours & Timings'), findsOneWidget);
-    expect(find.text('Sharma General Store'), findsOneWidget);
+    expect(find.text('Send OTP'), findsOneWidget);
   });
 }

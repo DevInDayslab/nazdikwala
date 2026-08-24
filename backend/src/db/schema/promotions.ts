@@ -10,6 +10,7 @@ import {
 
 import { users } from "./identity.js";
 import { orders } from "./orders.js";
+import { vendors } from "./vendors.js";
 import {
   couponDiscountTypeEnum,
   couponFundingSourceEnum,
@@ -17,6 +18,9 @@ import {
 
 export const coupons = pgTable("coupons", {
   id: uuid("id").primaryKey().defaultRandom(),
+  vendorId: uuid("vendor_id").references(() => vendors.id, {
+    onDelete: "cascade",
+  }),
   code: varchar("code", { length: 64 }).notNull().unique(),
   fundingSource: couponFundingSourceEnum("funding_source").notNull(),
   discountType: couponDiscountTypeEnum("discount_type").notNull(),

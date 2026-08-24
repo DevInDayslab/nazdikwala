@@ -161,6 +161,14 @@ class CartNotifier extends Notifier<CartState> {
     state = state.copyWith(couponApplied: !state.couponApplied);
   }
 
+  void clearCart() {
+    if (state.items.isNotEmpty) {
+      _lastVendorId = state.items.first.sellerId;
+    }
+    state = const CartState();
+    Future.microtask(_syncToApi);
+  }
+
   void removeSellerItems(String sellerId) {
     if (state.items.any((item) => item.sellerId == sellerId)) {
       _lastVendorId = sellerId;

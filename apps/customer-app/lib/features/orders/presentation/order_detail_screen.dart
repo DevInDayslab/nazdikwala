@@ -90,7 +90,11 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                   OrderDetailHeader(
                     order: order,
                     onBack: () => context.pop(),
-                    onChat: () => openOrderChat(context, order.id),
+                    onChat: () => openOrderChat(
+                      context,
+                      order.id,
+                      vendorId: order.shopId,
+                    ),
                   ),
                   Expanded(
                     child: ListView(
