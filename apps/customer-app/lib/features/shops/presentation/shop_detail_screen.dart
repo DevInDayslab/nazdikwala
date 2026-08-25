@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../food/data/food_mock_data.dart';
@@ -16,6 +17,7 @@ import '../../catalog/data/catalog_ui_mapper.dart';
 import '../../discovery/application/discovery_provider.dart';
 import '../../discovery/data/discovery_models.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
+import '../data/shops_mock_data.dart';
 import '../data/shops_models.dart';
 import 'shop_catalogue_navigation.dart';
 import 'widgets/shop_detail_content.dart';
@@ -263,6 +265,28 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!AppConfig.useApi) {
+      final shop = ShopsMockData.shopById(widget.shopId);
+      if (shop == null) {
+        return Scaffold(
+          backgroundColor: AppColors.homeBg,
+          body: Center(
+            child: Text(
+              'Shop not found',
+              style: GoogleFonts.inter(color: AppColors.textSecondary),
+            ),
+          ),
+        );
+      }
+      final detail = ShopsMockData.detailFor(widget.shopId);
+      return _buildDetailView(
+        detail: detail,
+        cataloguePreviews: detail.products,
+        isServiceProvider: false,
+        similar: ShopsMockData.similarTo(widget.shopId),
+      );
+    }
+
     final vendorAsync = ref.watch(vendorDetailProvider(widget.shopId));
     final isServiceProvider = vendorAsync.maybeWhen(
       data: (vendor) => vendor.vendorKind == 'SERVICE_PROVIDER',
@@ -274,7 +298,6 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
     final servicesAsync = isServiceProvider
         ? ref.watch(vendorServicesCatalogueProvider(widget.shopId))
         : const AsyncValue.data(VendorServiceCatalogue());
-    final r = context.r;
 
     return vendorAsync.when(
       loading: () => const Scaffold(
@@ -310,7 +333,6 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
           orElse: () => const <CatalogServiceItem>[],
         );
         final detail = VendorUiMapper.toShopDetail(vendor, products);
-        final shop = detail.shop;
         final cataloguePreviews = isServiceProvider
             ? serviceItems
                 .map(CatalogUiMapper.toShopServicePreview)
@@ -318,7 +340,26 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
             : detail.products;
         final similar = <ShopItem>[];
 
-        return Scaffold(
+        return _buildDetailView(
+          detail: detail,
+          cataloguePreviews: cataloguePreviews,
+          isServiceProvider: isServiceProvider,
+          similar: similar,
+        );
+      },
+    );
+  }
+
+  Widget _buildDetailView({
+    required ShopDetail detail,
+    required List<ShopProductPreview> cataloguePreviews,
+    required bool isServiceProvider,
+    required List<ShopItem> similar,
+  }) {
+    final shop = detail.shop;
+    final r = context.r;
+
+    return Scaffold(
       backgroundColor: AppColors.homeBg,
       body: Stack(
         children: [
@@ -450,8 +491,6 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
           ),
         ],
       ),
-    );
-      },
     );
   }
 }

@@ -1,4 +1,4 @@
-import { and, eq, gte, ilike, inArray, lte, or } from "drizzle-orm";
+import { and, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -6,6 +6,7 @@ import {
   categories,
   favorites,
   products,
+  orders,
   vendorOperatingHours,
   vendorPaymentProfiles,
   vendors,
@@ -33,6 +34,239 @@ export class VendorRepository {
       .where(eq(vendors.id, vendorId))
       .limit(1);
     return rows[0] ?? null;
+  }
+
+  async findByOwnerUserId(ownerUserId: string) {
+    const rows = await this.db
+      .select()
+      .from(vendors)
+      .where(eq(vendors.ownerUserId, ownerUserId))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async createVendor(input: {
+    ownerUserId: string;
+    name: string;
+    phone: string;
+    whatsappNumber: string;
+    uniqueNazdikwalaId: string;
+    categoryId: string | null;
+    vendorKind: "SHOP" | "SERVICE_PROVIDER";
+    latitude: string;
+    longitude: string;
+    locality: string | null;
+    address: string | null;
+    coverImageUrl: string | null;
+    imageUrl?: string | null;
+    supportsDelivery: boolean;
+    supportsBooking: boolean;
+    deliveryFee: string;
+    openTime: string;
+    closeTime: string;
+    description: string | null;
+    fssaiLicenseNumber?: string | null;
+    customCategoryLabel?: string | null;
+    verificationStatus?: "PENDING" | "VERIFIED" | "REJECTED" | "SUSPENDED";
+  }) {
+    const rows = await this.db
+      .insert(vendors)
+      .values({
+        ownerUserId: input.ownerUserId,
+        name: input.name,
+        phone: input.phone,
+        whatsappNumber: input.whatsappNumber,
+        uniqueNazdikwalaId: input.uniqueNazdikwalaId,
+        categoryId: input.categoryId,
+        vendorKind: input.vendorKind,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        locality: input.locality,
+        address: input.address,
+        coverImageUrl: input.coverImageUrl,
+        imageUrl: input.imageUrl ?? null,
+        supportsDelivery: input.supportsDelivery,
+        supportsBooking: input.supportsBooking,
+        deliveryFee: input.deliveryFee,
+        openTime: input.openTime,
+        closeTime: input.closeTime,
+        description: input.description,
+        fssaiLicenseNumber: input.fssaiLicenseNumber ?? null,
+        customCategoryLabel: input.customCategoryLabel ?? null,
+        verificationStatus: input.verificationStatus ?? "PENDING",
+        operationalStatus: "OPEN",
+      })
+      .returning();
+    return rows[0]!;
+  }
+
+  async updateVendor(
+    vendorId: string,
+    input: Partial<{
+      name: string;
+      description: string | null;
+      locality: string | null;
+      address: string | null;
+      city: string | null;
+      latitude: string;
+      longitude: string;
+      coverImageUrl: string | null;
+      imageUrl: string | null;
+      about: string | null;
+      categoryId: string | null;
+      customCategoryLabel: string | null;
+      fssaiLicenseNumber: string | null;
+      supportsDelivery: boolean;
+      supportsBooking: boolean;
+      deliveryFee: string;
+      openTime: string;
+      closeTime: string;
+      whatsappNumber: string;
+      operationalStatus: "OPEN" | "CLOSED" | "BUSY";
+      isLateNight: boolean;
+      verificationStatus: "PENDING" | "VERIFIED" | "REJECTED" | "SUSPENDED";
+    }>,
+  ) {
+    const rows = await this.db
+      .update(vendors)
+      .set({
+        ...input,
+        updatedAt: new Date(),
+      })
+      .where(eq(vendors.id, vendorId))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async replaceOperatingHours(
+    vendorId: string,
+    hours: Array<{
+      dayOfWeek: number;
+      opensAt: string;
+      closesAt: string;
+      isClosed: boolean;
+    }>,
+  ) {
+    await this.db
+      .delete(vendorOperatingHours)
+      .where(eq(vendorOperatingHours.vendorId, vendorId));
+    await this.insertOperatingHours(vendorId, hours);
+  }
+
+  async updatePaymentProfile(
+    vendorId: string,
+    input: Partial<{
+      paymentFlow: "RAZORPAY" | "DIRECT_UPI" | "COD";
+      upiId: string | null;
+      upiQrUrl: string | null;
+    }>,
+  ) {
+    const rows = await this.db
+      .update(vendorPaymentProfiles)
+      .set({
+        ...input,
+        updatedAt: new Date(),
+      })
+      .where(eq(vendorPaymentProfiles.vendorId, vendorId))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async upsertPaymentProfile(input: {
+    vendorId: string;
+    paymentFlow: "RAZORPAY" | "DIRECT_UPI" | "COD";
+    upiId?: string | null;
+    upiQrUrl?: string | null;
+  }) {
+    const rows = await this.db
+      .insert(vendorPaymentProfiles)
+      .values({
+        vendorId: input.vendorId,
+        paymentFlow: input.paymentFlow,
+        upiId: input.upiId ?? null,
+        upiQrUrl: input.upiQrUrl ?? null,
+      })
+      .onConflictDoUpdate({
+        target: vendorPaymentProfiles.vendorId,
+        set: {
+          paymentFlow: input.paymentFlow,
+          upiId: input.upiId ?? null,
+          upiQrUrl: input.upiQrUrl ?? null,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return rows[0];
+  }
+
+  async getDashboardStats(vendorId: string) {
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+
+    const [todayRow] = await this.db
+      .select({
+        ordersCount: sql<number>`count(*)::int`,
+        todaySales: sql<string>`coalesce(sum(${orders.totalAmount}), 0)`,
+      })
+      .from(orders)
+      .where(
+        and(eq(orders.vendorId, vendorId), gte(orders.createdAt, startOfDay)),
+      );
+
+    const [pendingRow] = await this.db
+      .select({
+        pendingCount: sql<number>`count(*)::int`,
+      })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.vendorId, vendorId),
+          eq(orders.orderStatus, "PENDING_VENDOR_ACCEPTANCE"),
+        ),
+      );
+
+    return {
+      todaySales: todayRow?.todaySales ?? "0",
+      ordersCount: todayRow?.ordersCount ?? 0,
+      pendingCount: pendingRow?.pendingCount ?? 0,
+    };
+  }
+
+  async insertOperatingHours(
+    vendorId: string,
+    hours: Array<{
+      dayOfWeek: number;
+      opensAt: string;
+      closesAt: string;
+      isClosed: boolean;
+    }>,
+  ) {
+    if (hours.length === 0) return;
+    await this.db.insert(vendorOperatingHours).values(
+      hours.map((hour) => ({
+        vendorId,
+        dayOfWeek: hour.dayOfWeek,
+        opensAt: hour.opensAt,
+        closesAt: hour.closesAt,
+        isClosed: hour.isClosed,
+      })),
+    );
+  }
+
+  async createPaymentProfile(input: {
+    vendorId: string;
+    paymentFlow: "RAZORPAY" | "DIRECT_UPI" | "COD";
+    upiId: string;
+  }) {
+    const rows = await this.db
+      .insert(vendorPaymentProfiles)
+      .values({
+        vendorId: input.vendorId,
+        paymentFlow: input.paymentFlow,
+        upiId: input.upiId,
+      })
+      .returning();
+    return rows[0];
   }
 
   async findVerifiedById(vendorId: string) {

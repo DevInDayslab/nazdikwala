@@ -24,6 +24,44 @@ export const authLoginBodySchema = z.object({
     .regex(/^\d{10}$/, "Phone must be a 10-digit mobile number"),
 });
 
+export const vendorOtpVerifyBodySchema = z.object({
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\d{10}$/, "Phone must be a 10-digit mobile number"),
+  otp: z.string().trim().min(4).max(6),
+});
+
+export const createVendorBodySchema = z.object({
+  name: z.string().trim().min(1).max(255),
+  latitude: z.coerce.number().min(-90).max(90),
+  longitude: z.coerce.number().min(-180).max(180),
+  locality: z.string().trim().max(255).optional(),
+  address: z.string().trim().max(500).optional(),
+  categorySlug: z.string().trim().max(128).optional(),
+  customCategoryLabel: z.string().trim().max(255).optional(),
+  vendorKind: z.enum(["SHOP", "SERVICE_PROVIDER"]).optional(),
+  coverImageUrl: z.string().url().optional(),
+  imageUrl: z.string().url().optional(),
+  supportsDelivery: z.boolean().optional(),
+  deliveryFee: z.coerce.number().min(0).optional(),
+  supportsBooking: z.boolean().optional(),
+  upiId: z.string().trim().max(128).optional(),
+  fssaiLicense: z.string().trim().max(32).optional(),
+  openTime: z.string().trim().max(20).optional(),
+  closeTime: z.string().trim().max(20).optional(),
+  operatingHours: z
+    .array(
+      z.object({
+        dayOfWeek: z.number().int().min(0).max(6),
+        opensAt: z.string().trim().max(5),
+        closesAt: z.string().trim().max(5),
+        isClosed: z.boolean(),
+      }),
+    )
+    .optional(),
+});
+
 export const refreshBodySchema = z.object({
   refreshToken: z.string().min(10),
 });
@@ -176,7 +214,13 @@ export const paymentConfirmationBodySchema = z.object({
 
 export const mediaUploadIntentBodySchema = z.object({
   purpose: z
-    .enum(["payment_screenshot", "product_image", "profile_image", "generic"])
+    .enum([
+      "payment_screenshot",
+      "product_image",
+      "profile_image",
+      "vendor_banner",
+      "generic",
+    ])
     .default("generic"),
   contentType: z.string().trim().min(3).max(128),
   byteSize: z.number().int().positive().max(8 * 1024 * 1024).optional(),
@@ -189,4 +233,127 @@ export const mediaAssetParamsSchema = z.object({
 export const vendorOrderParamsSchema = z.object({
   vendorId: z.string().uuid(),
   orderId: z.string().uuid(),
+});
+
+export const vendorProductParamsSchema = z.object({
+  productId: z.string().uuid(),
+});
+
+export const updateVendorBodySchema = z.object({
+  name: z.string().trim().min(1).max(255).optional(),
+  description: z.string().trim().max(2000).optional(),
+  locality: z.string().trim().max(255).optional(),
+  address: z.string().trim().max(500).optional(),
+  city: z.string().trim().max(100).optional(),
+  latitude: z.coerce.number().min(-90).max(90).optional(),
+  longitude: z.coerce.number().min(-180).max(180).optional(),
+  coverImageUrl: z.string().url().optional(),
+  imageUrl: z.string().url().optional(),
+  about: z.string().trim().max(2000).optional(),
+  categorySlug: z.string().trim().max(128).optional(),
+  customCategoryLabel: z.string().trim().max(255).optional(),
+  fssaiLicense: z.string().trim().max(32).optional(),
+  supportsDelivery: z.boolean().optional(),
+  deliveryFee: z.coerce.number().min(0).optional(),
+  supportsBooking: z.boolean().optional(),
+  isLateNight: z.boolean().optional(),
+  openTime: z.string().trim().max(20).optional(),
+  closeTime: z.string().trim().max(20).optional(),
+  whatsappNumber: z.string().trim().max(20).optional(),
+});
+
+export const vendorStatusBodySchema = z.object({
+  operationalStatus: z.enum(["OPEN", "CLOSED", "BUSY"]),
+});
+
+export const vendorOperatingHoursBodySchema = z.object({
+  operatingHours: z
+    .array(
+      z.object({
+        dayOfWeek: z.number().int().min(0).max(6),
+        opensAt: z.string().trim().max(5),
+        closesAt: z.string().trim().max(5),
+        isClosed: z.boolean(),
+      }),
+    )
+    .min(1),
+});
+
+export const vendorPaymentProfileBodySchema = z.object({
+  paymentFlow: z.enum(["RAZORPAY", "DIRECT_UPI", "COD"]),
+  upiId: z.string().trim().max(128).optional(),
+  upiQrUrl: z.string().url().optional(),
+});
+
+export const vendorProductCreateBodySchema = z.object({
+  name: z.string().trim().min(1).max(255),
+  priceMinor: z.number().int().min(0),
+  mrpMinor: z.number().int().min(0),
+  description: z.string().trim().max(2000).optional(),
+  subtitle: z.string().trim().max(255).optional(),
+  imageUrl: z.string().url().optional(),
+  quantityLabel: z.string().trim().max(64).optional(),
+  catalogSectionId: z.string().uuid().optional(),
+  sectionName: z.string().trim().max(255).optional(),
+  isVeg: z.boolean().optional(),
+  supportsPickup: z.boolean().optional(),
+  supportsDelivery: z.boolean().optional(),
+  deliveryFeeMinor: z.number().int().min(0).optional(),
+  isAvailable: z.boolean().optional(),
+  quantity: z.number().int().min(0).optional(),
+});
+
+export const vendorProductUpdateBodySchema = vendorProductCreateBodySchema
+  .omit({ quantity: true })
+  .partial()
+  .extend({
+    catalogSectionId: z.string().uuid().nullable().optional(),
+  });
+
+export const vendorProductAvailabilityBodySchema = z.object({
+  isAvailable: z.boolean(),
+});
+
+export const vendorProductInventoryBodySchema = z.object({
+  quantity: z.number().int().min(0).optional(),
+  isAvailable: z.boolean().optional(),
+});
+
+export const vendorOrdersListQuerySchema = paginationQuerySchema.extend({
+  status: z.enum(["pending", "active", "completed", "all"]).default("all"),
+});
+
+export const vendorRiderBodySchema = z.object({
+  riderName: z.string().trim().min(1).max(100),
+  riderPhone: z.string().trim().min(10).max(20),
+});
+
+export const vendorCouponCreateBodySchema = z.object({
+  code: z.string().trim().min(3).max(64),
+  discountType: z.enum(["PERCENTAGE", "FIXED_AMOUNT", "FREE_DELIVERY"]),
+  discountValue: z.coerce.number().min(0),
+  maximumDiscount: z.coerce.number().min(0).optional(),
+  minimumOrderValue: z.coerce.number().min(0).optional(),
+  usageLimit: z.number().int().min(1).optional(),
+  perUserLimit: z.number().int().min(1).optional(),
+  startsAt: z.coerce.date().optional(),
+  expiresAt: z.coerce.date().optional(),
+  label: z.string().trim().max(128).optional(),
+});
+
+export const conversationIdParamsSchema = z.object({
+  conversationId: z.string().uuid(),
+});
+
+export const createConversationBodySchema = z
+  .object({
+    vendorId: z.string().uuid().optional(),
+    orderId: z.string().uuid().optional(),
+  })
+  .refine((value) => Boolean(value.vendorId || value.orderId), {
+    message: "vendorId or orderId is required",
+  });
+
+export const sendMessageBodySchema = z.object({
+  body: z.string().trim().min(1).max(4000),
 });

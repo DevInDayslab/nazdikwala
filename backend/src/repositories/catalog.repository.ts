@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -41,6 +41,14 @@ export class CatalogRepository {
   async listAvailableProductsByVendor(vendorId: string) {
     const rows = await this.listProductsByVendor(vendorId);
     return rows.filter((row) => this.isProductAvailable(row.product, row.inventory));
+  }
+
+  async countActiveProductsByVendor(vendorId: string) {
+    const [row] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(products)
+      .where(and(eq(products.vendorId, vendorId), eq(products.isActive, true)));
+    return row?.count ?? 0;
   }
 
   async listServicesByVendor(vendorId: string) {
@@ -112,7 +120,7 @@ export class CatalogRepository {
       .orderBy(asc(services.sortOrder), asc(services.name));
   }
 
-  isProductAvailable(
+  async isProductAvailable(
     product: typeof products.$inferSelect,
     stock: typeof inventory.$inferSelect | null,
   ) {
@@ -129,5 +137,191 @@ export class CatalogRepository {
       return false;
     }
     return true;
+  }
+
+  async findProductForVendor(productId: string, vendorId: string) {
+    const rows = await this.db
+      .select({
+        product: products,
+        inventory: inventory,
+      })
+      .from(products)
+      .leftJoin(inventory, eq(inventory.productId, products.id))
+      .where(
+        and(eq(products.id, productId), eq(products.vendorId, vendorId)),
+      )
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async createSection(input: {
+    vendorId: string;
+    name: string;
+    slug: string;
+    description?: string | null;
+    imageUrl?: string | null;
+    sortOrder?: number;
+  }) {
+    const rows = await this.db
+      .insert(catalogSections)
+      .values({
+        vendorId: input.vendorId,
+        name: input.name,
+        slug: input.slug,
+        description: input.description ?? null,
+        imageUrl: input.imageUrl ?? null,
+        sortOrder: input.sortOrder ?? 0,
+      })
+      .returning();
+    return rows[0]!;
+  }
+
+  async createProduct(input: {
+    vendorId: string;
+    name: string;
+    price: string;
+    mrp: string;
+    description?: string | null;
+    subtitle?: string | null;
+    imageUrl?: string | null;
+    quantityLabel?: string | null;
+    catalogSectionId?: string | null;
+    isVeg?: boolean | null;
+    supportsPickup?: boolean;
+    supportsDelivery?: boolean;
+    deliveryFee?: string;
+    isAvailable?: boolean;
+    quantity?: number | null;
+  }) {
+    const rows = await this.db
+      .insert(products)
+      .values({
+        vendorId: input.vendorId,
+        name: input.name,
+        price: input.price,
+        mrp: input.mrp,
+        description: input.description ?? null,
+        subtitle: input.subtitle ?? null,
+        imageUrl: input.imageUrl ?? null,
+        quantityLabel: input.quantityLabel ?? null,
+        catalogSectionId: input.catalogSectionId ?? null,
+        isVeg: input.isVeg ?? null,
+        supportsPickup: input.supportsPickup ?? true,
+        supportsDelivery: input.supportsDelivery ?? true,
+        deliveryFee: input.deliveryFee ?? "0",
+        isAvailable: input.isAvailable ?? true,
+      })
+      .returning();
+    const product = rows[0]!;
+
+    await this.db.insert(productPriceHistory).values({
+      productId: product.id,
+      price: product.price,
+      mrp: product.mrp,
+    });
+
+    if (input.quantity != null) {
+      await this.db.insert(inventory).values({
+        productId: product.id,
+        quantity: input.quantity,
+        isAvailable: input.quantity > 0,
+      });
+    }
+
+    return product;
+  }
+
+  async updateProduct(
+    productId: string,
+    input: Partial<{
+      name: string;
+      price: string;
+      mrp: string;
+      description: string | null;
+      subtitle: string | null;
+      imageUrl: string | null;
+      quantityLabel: string | null;
+      catalogSectionId: string | null;
+      isVeg: boolean | null;
+      supportsPickup: boolean;
+      supportsDelivery: boolean;
+      deliveryFee: string;
+      isAvailable: boolean;
+    }>,
+  ) {
+    const rows = await this.db
+      .update(products)
+      .set({
+        ...input,
+        updatedAt: new Date(),
+      })
+      .where(eq(products.id, productId))
+      .returning();
+    const product = rows[0];
+    if (!product) return null;
+
+    if (input.price != null || input.mrp != null) {
+      await this.db.insert(productPriceHistory).values({
+        productId: product.id,
+        price: product.price,
+        mrp: product.mrp,
+      });
+    }
+
+    return product;
+  }
+
+  async softDeleteProduct(productId: string) {
+    const rows = await this.db
+      .update(products)
+      .set({
+        isActive: false,
+        isAvailable: false,
+        updatedAt: new Date(),
+      })
+      .where(eq(products.id, productId))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async updateInventory(
+    productId: string,
+    input: {
+      quantity?: number | null;
+      isAvailable?: boolean;
+    },
+  ) {
+    const existing = await this.db
+      .select()
+      .from(inventory)
+      .where(eq(inventory.productId, productId))
+      .limit(1);
+
+    if (existing[0]) {
+      const rows = await this.db
+        .update(inventory)
+        .set({
+          quantity:
+            input.quantity === undefined ? existing[0].quantity : input.quantity,
+          isAvailable:
+            input.isAvailable === undefined
+              ? existing[0].isAvailable
+              : input.isAvailable,
+          updatedAt: new Date(),
+        })
+        .where(eq(inventory.productId, productId))
+        .returning();
+      return rows[0] ?? null;
+    }
+
+    const rows = await this.db
+      .insert(inventory)
+      .values({
+        productId,
+        quantity: input.quantity ?? null,
+        isAvailable: input.isAvailable ?? true,
+      })
+      .returning();
+    return rows[0] ?? null;
   }
 }

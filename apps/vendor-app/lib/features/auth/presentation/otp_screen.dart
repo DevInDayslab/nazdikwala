@@ -2,34 +2,47 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
-import '../../onboarding/presentation/shop_setup_screen.dart';
+import '../application/auth_provider.dart';
+import '../../vendor/application/vendor_profile_provider.dart';
 
-class OtpScreen extends StatefulWidget {
-  const OtpScreen({super.key, required this.phone});
+class OtpScreen extends ConsumerStatefulWidget {
+  const OtpScreen({
+    super.key,
+    required this.phone,
+    required this.reqId,
+  });
 
   final String phone;
+  final String reqId;
 
   @override
-  State<OtpScreen> createState() => _OtpScreenState();
+  ConsumerState<OtpScreen> createState() => _OtpScreenState();
 }
 
-class _OtpScreenState extends State<OtpScreen> {
-  final _controllers = List.generate(4, (_) => TextEditingController());
-  final _focusNodes = List.generate(4, (_) => FocusNode());
+class _OtpScreenState extends ConsumerState<OtpScreen> {
+  final _controllers =
+      List.generate(AppConstants.otpLength, (_) => TextEditingController());
+  final _focusNodes =
+      List.generate(AppConstants.otpLength, (_) => FocusNode());
   int _secondsRemaining = 30;
   Timer? _timer;
   String? _errorMessage;
+  bool _verifying = false;
+  late String _reqId;
 
   @override
   void initState() {
     super.initState();
+    _reqId = widget.reqId;
     _startTimer();
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < AppConstants.otpLength; i++) {
       final index = i;
       _focusNodes[index].onKeyEvent = (node, event) {
         if (event is! KeyDownEvent ||
@@ -85,16 +98,16 @@ class _OtpScreenState extends State<OtpScreen> {
   }
 
   void _onDigitChanged(int index, String value) {
-    // Handle paste: multi-char input
     if (value.length > 1) {
       final digits = value.replaceAll(RegExp(r'\D'), '');
-      for (var i = 0; i < digits.length && index + i < 4; i++) {
+      for (var i = 0; i < digits.length && index + i < AppConstants.otpLength; i++) {
         _controllers[index + i].text = digits[i];
       }
-      final nextIndex = (index + digits.length).clamp(0, 3);
+      final nextIndex =
+          (index + digits.length).clamp(0, AppConstants.otpLength - 1);
       _focusNodes[nextIndex].requestFocus();
       setState(() => _errorMessage = null);
-      if (_otp.length == 4) _verifyOtp();
+      if (_otp.length == AppConstants.otpLength) _verifyOtp();
       return;
     }
 
@@ -103,28 +116,71 @@ class _OtpScreenState extends State<OtpScreen> {
       return;
     }
 
-    if (index < 3) {
+    if (index < AppConstants.otpLength - 1) {
       _focusNodes[index + 1].requestFocus();
     }
 
     setState(() => _errorMessage = null);
 
-    if (_otp.length == 4) _verifyOtp();
+    if (_otp.length == AppConstants.otpLength) _verifyOtp();
   }
 
-  void _verifyOtp() {
-    if (_otp == AppConstants.defaultOtp) {
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute<void>(
-          builder: (_) => const ShopSetupScreen(),
-        ),
-        (route) => false,
-      );
-      return;
-    }
+  Future<void> _verifyOtp() async {
+    if (_verifying) return;
     setState(() {
-      _errorMessage = 'Invalid OTP. Use ${AppConstants.defaultOtp} for now.';
+      _verifying = true;
+      _errorMessage = null;
     });
+
+    try {
+      final session = await verifyVendorLoginOtpAndCreateSession(
+        ref,
+        phone: widget.phone,
+        reqId: _reqId,
+        otp: _otp,
+      );
+      if (!mounted) return;
+      if (session == null) {
+        setState(() {
+          _errorMessage =
+              'Invalid OTP. Use ${AppConstants.defaultOtp} for development.';
+        });
+        return;
+      }
+
+      ref.invalidate(authSessionProvider);
+      ref.invalidate(myVendorProvider);
+      if (!mounted) return;
+      while (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = error is ApiException
+            ? error.message
+            : 'Invalid OTP. Please try again.';
+      });
+    } finally {
+      if (mounted) setState(() => _verifying = false);
+    }
+  }
+
+  Future<void> _resendOtp() async {
+    try {
+      final reqId = await resendVendorLoginOtp(ref, _reqId);
+      _reqId = reqId;
+      _startTimer();
+    } on Object catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is ApiException ? error.message : error.toString(),
+          ),
+        ),
+      );
+    }
   }
 
   String get _formattedPhone {
@@ -172,7 +228,10 @@ class _OtpScreenState extends State<OtpScreen> {
                       height: 1.5,
                     ),
                     children: [
-                      const TextSpan(text: "We've sent a 4-digit code to "),
+                      TextSpan(
+                        text:
+                            "We've sent a ${AppConstants.otpLength}-digit code to ",
+                      ),
                       TextSpan(
                         text: _formattedPhone,
                         style: GoogleFonts.inter(
@@ -218,11 +277,16 @@ class _OtpScreenState extends State<OtpScreen> {
                   ),
                 ],
                 VGapPx(20),
-                _TimerHint(r: r, seconds: _secondsRemaining, onResend: _startTimer),
+                _TimerHint(
+                  r: r,
+                  seconds: _secondsRemaining,
+                  onResend: _resendOtp,
+                ),
                 const Spacer(),
                 _VerifyButton(
                   r: r,
-                  enabled: _otp.length == 4,
+                  enabled: _otp.length == AppConstants.otpLength && !_verifying,
+                  loading: _verifying,
                   onPressed: _verifyOtp,
                 ),
                 VGapPx(24),
@@ -279,11 +343,11 @@ class _OtpBoxRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final boxSize = r.w(0.178);
+    final boxSize = r.w(0.118);
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: List.generate(4, (index) {
+      children: List.generate(AppConstants.otpLength, (index) {
         return _OtpBox(
           r: r,
           size: boxSize,
@@ -363,13 +427,12 @@ class _OtpBoxState extends State<_OtpBox> {
       bgColor = AppColors.surface;
       borderWidth = 1.5;
     } else {
-      // empty + unfocused
       borderColor = Colors.transparent;
       bgColor = AppColors.background;
       borderWidth = 0;
     }
 
-    final digitSize = r.sp(26);
+    final digitSize = r.sp(22);
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 150),
@@ -437,7 +500,10 @@ class _TimerHint extends StatelessWidget {
             height: 1.5,
           ),
           children: [
-            const TextSpan(text: 'Auto-verifies on the 4th digit · Resend in '),
+            TextSpan(
+              text:
+                  'Auto-verifies on the ${AppConstants.otpLength}th digit · Resend in ',
+            ),
             TextSpan(
               text: timerStr,
               style: GoogleFonts.inter(
@@ -481,10 +547,12 @@ class _VerifyButton extends StatelessWidget {
     required this.r,
     required this.enabled,
     required this.onPressed,
+    this.loading = false,
   });
 
   final AppResponsive r;
   final bool enabled;
+  final bool loading;
   final VoidCallback onPressed;
 
   @override
@@ -509,7 +577,16 @@ class _VerifyButton extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-        child: const Text('Verify & Continue'),
+        child: loading
+            ? SizedBox(
+                width: r.sp(22),
+                height: r.sp(22),
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : const Text('Verify & Continue'),
       ),
     );
   }

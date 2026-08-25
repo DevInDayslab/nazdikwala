@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/customer_test_harness.dart';
+
 void main() {
   test('electronics catalogue groups existing shop products by category', () {
     final catalogue = ShopCatalogueMockData.forShop('shiv-electronics');
@@ -69,12 +71,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(
-          home: ShopCatalogueScreen(shopId: 'shiv-electronics'),
-        ),
-      ),
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const ShopCatalogueScreen(shopId: 'shiv-electronics'),
     );
     await tester.pump();
 
@@ -96,7 +95,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final container = ProviderContainer();
+    final container = await createCustomerTestContainer();
     addTearDown(container.dispose);
     container.read(cartProvider.notifier).clearCart();
 

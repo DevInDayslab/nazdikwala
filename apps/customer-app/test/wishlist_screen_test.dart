@@ -1,8 +1,9 @@
 import 'package:customer_app/features/products/presentation/product_detail_screen.dart';
 import 'package:customer_app/features/profile/presentation/profile_screens.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/customer_test_harness.dart';
 
 void main() {
   Future<void> setPhoneSize(WidgetTester tester) async {
@@ -17,9 +18,7 @@ void main() {
   ) async {
     await setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: WishlistScreen())),
-    );
+    await pumpCustomerMaterialApp(tester, home: const WishlistScreen());
     await tester.pump();
 
     expect(find.text('Your wishlist'), findsOneWidget);
@@ -41,12 +40,9 @@ void main() {
   ) async {
     await setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(
-          home: ProductDetailScreen(productId: 'wireless-earbuds'),
-        ),
-      ),
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const ProductDetailScreen(productId: 'wireless-earbuds'),
     );
     await tester.pump();
 

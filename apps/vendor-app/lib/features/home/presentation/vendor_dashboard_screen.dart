@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -5,12 +7,14 @@ import '../../../core/constants/customer_preview_photos.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/customer_avatar.dart';
+import '../../dashboard/domain/vendor_dashboard.dart';
 import '../../store/domain/store_preview_images.dart';
 
 enum VendorOrderStatus { pending, preparing, delivered }
 
 class VendorRecentOrder {
   const VendorRecentOrder({
+    this.orderId = '',
     required this.customerName,
     required this.orderNumber,
     required this.itemCount,
@@ -18,6 +22,7 @@ class VendorRecentOrder {
     this.customerPhotoUrl,
   });
 
+  final String orderId;
   final String customerName;
   final String? customerPhotoUrl;
   final String orderNumber;
@@ -47,12 +52,14 @@ class VendorDashboardScreen extends StatelessWidget {
     this.isOnline = true,
     this.pendingRequestCount = 2,
     this.nextExpiryLabel = '03:45 mins',
+    this.nextExpiryAt,
     this.todaysSales = '₹12,450',
     this.ordersToday = '18',
     this.catalogViews = '342',
     this.adSpend = '₹150',
     this.recentOrders = const [
       VendorRecentOrder(
+        orderId: 'preview-1032',
         customerName: 'Rahul Sharma',
         customerPhotoUrl: CustomerPreviewPhotos.rahul,
         orderNumber: '#1032',
@@ -60,6 +67,7 @@ class VendorDashboardScreen extends StatelessWidget {
         status: VendorOrderStatus.pending,
       ),
       VendorRecentOrder(
+        orderId: 'preview-1031',
         customerName: 'Priya Nair',
         customerPhotoUrl: CustomerPreviewPhotos.priya,
         orderNumber: '#1031',
@@ -67,6 +75,7 @@ class VendorDashboardScreen extends StatelessWidget {
         status: VendorOrderStatus.preparing,
       ),
       VendorRecentOrder(
+        orderId: 'preview-1029',
         customerName: 'Aman Verma',
         customerPhotoUrl: CustomerPreviewPhotos.aman,
         orderNumber: '#1029',
@@ -88,6 +97,7 @@ class VendorDashboardScreen extends StatelessWidget {
   final bool isOnline;
   final int pendingRequestCount;
   final String nextExpiryLabel;
+  final DateTime? nextExpiryAt;
   final String todaysSales;
   final String ordersToday;
   final String catalogViews;
@@ -142,12 +152,14 @@ class VendorDashboardScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _PendingRequestsBanner(
-                    count: pendingRequestCount,
-                    nextExpiryLabel: nextExpiryLabel,
-                    onReviewOrders: onReviewOrders,
-                  ),
-                  VGapPx(16),
+                  if (pendingRequestCount > 0)
+                    _PendingRequestsBanner(
+                      count: pendingRequestCount,
+                      nextExpiryLabel: nextExpiryLabel,
+                      nextExpiryAt: nextExpiryAt,
+                      onReviewOrders: onReviewOrders,
+                    ),
+                  if (pendingRequestCount > 0) VGapPx(16),
                   _MetricsGrid(
                     todaysSales: todaysSales,
                     ordersToday: ordersToday,
@@ -299,23 +311,63 @@ class _OnlineStatusButton extends StatelessWidget {
   }
 }
 
-class _PendingRequestsBanner extends StatelessWidget {
+class _PendingRequestsBanner extends StatefulWidget {
   const _PendingRequestsBanner({
     required this.count,
     required this.nextExpiryLabel,
+    this.nextExpiryAt,
     this.onReviewOrders,
   });
 
   final int count;
   final String nextExpiryLabel;
+  final DateTime? nextExpiryAt;
   final VoidCallback? onReviewOrders;
+
+  @override
+  State<_PendingRequestsBanner> createState() => _PendingRequestsBannerState();
+}
+
+class _PendingRequestsBannerState extends State<_PendingRequestsBanner> {
+  Timer? _timer;
+  String _expiryLabel = '--';
+
+  @override
+  void initState() {
+    super.initState();
+    _syncExpiryLabel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _syncExpiryLabel());
+  }
+
+  @override
+  void didUpdateWidget(covariant _PendingRequestsBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.nextExpiryAt != widget.nextExpiryAt ||
+        oldWidget.nextExpiryLabel != widget.nextExpiryLabel) {
+      _syncExpiryLabel();
+    }
+  }
+
+  void _syncExpiryLabel() {
+    final label = widget.nextExpiryAt != null
+        ? VendorDashboard.formatExpiryLabel(widget.nextExpiryAt)
+        : widget.nextExpiryLabel;
+    if (!mounted || label == _expiryLabel) return;
+    setState(() => _expiryLabel = label);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final requestLabel = count == 1
+    final requestLabel = widget.count == 1
         ? '1 Pending Request'
-        : '$count Pending Requests';
+        : '${widget.count} Pending Requests';
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: r.rw(16), vertical: r.rh(16)),
@@ -339,7 +391,7 @@ class _PendingRequestsBanner extends StatelessWidget {
                 ),
                 VGapPx(4),
                 Text(
-                  'Next expiry in $nextExpiryLabel',
+                  'Next expiry in $_expiryLabel',
                   style: GoogleFonts.inter(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
@@ -355,7 +407,7 @@ class _PendingRequestsBanner extends StatelessWidget {
             borderRadius: BorderRadius.circular(r.rw(999)),
             child: InkWell(
               key: const Key('review_orders_button'),
-              onTap: onReviewOrders,
+              onTap: widget.onReviewOrders,
               borderRadius: BorderRadius.circular(r.rw(999)),
               child: Padding(
                 padding: EdgeInsets.symmetric(
@@ -413,7 +465,7 @@ class _MetricsGrid extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: _MetricCard(label: 'CATALOG VIEWS', value: catalogViews),
+              child: _MetricCard(label: 'PRODUCTS', value: catalogViews),
             ),
             SizedBox(width: r.rw(12)),
             Expanded(
@@ -614,24 +666,40 @@ class _RecentOrdersSection extends StatelessWidget {
             borderRadius: BorderRadius.circular(r.rw(14)),
             border: Border.all(color: AppColors.border.withValues(alpha: 0.9)),
           ),
-          child: Column(
-            children: [
-              for (var i = 0; i < orders.length; i++) ...[
-                if (i > 0)
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: AppColors.border.withValues(alpha: 0.8),
+          child: orders.isEmpty
+              ? Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: r.rw(16),
+                    vertical: r.rh(20),
                   ),
-                _RecentOrderTile(
-                  order: orders[i],
-                  onTap: onOrderTap == null
-                      ? null
-                      : () => onOrderTap!(orders[i]),
+                  child: Text(
+                    'No orders yet. New orders will appear here.',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(13),
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                )
+              : Column(
+                  children: [
+                    for (var i = 0; i < orders.length; i++) ...[
+                      if (i > 0)
+                        Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: AppColors.border.withValues(alpha: 0.8),
+                        ),
+                      _RecentOrderTile(
+                        order: orders[i],
+                        onTap: onOrderTap == null
+                            ? null
+                            : () => onOrderTap!(orders[i]),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
-            ],
-          ),
         ),
       ],
     );

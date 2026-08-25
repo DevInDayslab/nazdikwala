@@ -1,4 +1,4 @@
-import { PaymentClaimedPanel } from '../components/PaymentClaimedPanel';
+import { PaymentClaimedPanel } from '../../components/PaymentClaimedPanel';
 
 /**
  * Demo / integration surface for Direct UPI payment-claimed review.

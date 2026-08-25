@@ -8,10 +8,13 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../application/shop_location_provider.dart';
+import '../application/vendor_onboarding_submit.dart';
+import '../application/vendor_onboarding_provider.dart';
 import '../data/shop_photo_picker_service.dart';
 import '../domain/onboarding_steps.dart';
 import '../domain/store_banner_image.dart';
 import 'business_category_screen.dart';
+import 'shop_photo_crop_screen.dart';
 
 class StoreBannerScreen extends ConsumerStatefulWidget {
   const StoreBannerScreen({
@@ -27,7 +30,9 @@ class StoreBannerScreen extends ConsumerStatefulWidget {
 
 class _StoreBannerScreenState extends ConsumerState<StoreBannerScreen> {
   String? _bannerPath;
+  String? _profileImagePath;
   bool _picking = false;
+  bool _pickingProfile = false;
 
   String get _displayName {
     final trimmed = widget.shopName.trim();
@@ -80,6 +85,140 @@ class _StoreBannerScreenState extends ConsumerState<StoreBannerScreen> {
       setState(() => _bannerPath = picked);
     } finally {
       if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  Future<void> _pickProfilePhoto(ShopPhotoPickSource source) async {
+    if (_pickingProfile) return;
+    setState(() => _pickingProfile = true);
+    try {
+      final picked = await ref
+          .read(shopPhotoPickerServiceProvider)
+          .pickImage(source);
+      if (!mounted || picked == null) return;
+
+      final cropped = await Navigator.of(context).push<String>(
+        MaterialPageRoute(
+          builder: (_) => ShopPhotoCropScreen(sourcePath: picked),
+        ),
+      );
+      if (!mounted || cropped == null) return;
+      setState(() => _profileImagePath = cropped);
+    } finally {
+      if (mounted) setState(() => _pickingProfile = false);
+    }
+  }
+
+  Future<void> _openProfilePhotoActions() async {
+    final action = await showModalBottomSheet<_BannerSheetAction>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(context.r.radiusXl),
+        ),
+      ),
+      builder: (context) {
+        final r = context.r;
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(r.rw(8), r.rh(8), r.rw(8), r.rh(12)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: r.rw(36),
+                    height: r.rh(4),
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(r.rw(999)),
+                    ),
+                  ),
+                ),
+                VGapPx(16),
+                Padding(
+                  padding: r.screenPadding,
+                  child: Text(
+                    _profileImagePath == null
+                        ? 'Shop profile photo'
+                        : 'Update profile photo',
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(16),
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.vendorDark,
+                    ),
+                  ),
+                ),
+                VGapPx(8),
+                ListTile(
+                  key: const Key('shop_photo_gallery'),
+                  leading: const Icon(
+                    Icons.photo_library_outlined,
+                    color: AppColors.vendorDark,
+                  ),
+                  title: Text(
+                    'Choose from gallery',
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(14),
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.vendorDark,
+                    ),
+                  ),
+                  onTap: () =>
+                      Navigator.pop(context, _BannerSheetAction.gallery),
+                ),
+                ListTile(
+                  key: const Key('shop_photo_camera'),
+                  leading: const Icon(
+                    Icons.photo_camera_outlined,
+                    color: AppColors.vendorDark,
+                  ),
+                  title: Text(
+                    'Take a photo',
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(14),
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.vendorDark,
+                    ),
+                  ),
+                  onTap: () =>
+                      Navigator.pop(context, _BannerSheetAction.camera),
+                ),
+                if (_profileImagePath != null)
+                  ListTile(
+                    key: const Key('shop_photo_remove'),
+                    leading: const Icon(
+                      Icons.delete_outline_rounded,
+                      color: AppColors.error,
+                    ),
+                    title: Text(
+                      'Remove photo',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(14),
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.error,
+                      ),
+                    ),
+                    onTap: () =>
+                        Navigator.pop(context, _BannerSheetAction.remove),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (!mounted || action == null) return;
+    switch (action) {
+      case _BannerSheetAction.gallery:
+        await _pickProfilePhoto(ShopPhotoPickSource.gallery);
+      case _BannerSheetAction.camera:
+        await _pickProfilePhoto(ShopPhotoPickSource.camera);
+      case _BannerSheetAction.remove:
+        setState(() => _profileImagePath = null);
     }
   }
 
@@ -195,7 +334,15 @@ class _StoreBannerScreenState extends ConsumerState<StoreBannerScreen> {
     }
   }
 
-  void _goNext() {
+  Future<void> _goNext() async {
+    final updated = ref.read(vendorOnboardingDraftProvider).copyWith(
+          shopName: _displayName,
+          coverImagePath: _bannerPath,
+          profileImagePath: _profileImagePath,
+        );
+    ref.read(vendorOnboardingDraftProvider.notifier).update((_) => updated);
+    await persistOnboardingBrandingPaths(ref, updated);
+    if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => BusinessCategoryScreen(shopName: _displayName),
@@ -265,6 +412,24 @@ class _StoreBannerScreenState extends ConsumerState<StoreBannerScreen> {
                         picking: _picking,
                         onTap: _openUploadActions,
                       ),
+                      VGapPx(24),
+                      Text(
+                        'SHOP PROFILE PHOTO',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(11),
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textMuted,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                      VGapPx(12),
+                      _ProfilePhotoPicker(
+                        key: const Key('shop_photo_picker'),
+                        photoPath: _profileImagePath,
+                        initials: _initials,
+                        picking: _pickingProfile,
+                        onTap: _openProfilePhotoActions,
+                      ),
                       VGapPx(28),
                       Text(
                         'HOW CUSTOMERS WILL SEE IT',
@@ -278,6 +443,7 @@ class _StoreBannerScreenState extends ConsumerState<StoreBannerScreen> {
                       VGapPx(12),
                       _CustomerPreviewCard(
                         bannerPath: _bannerPath,
+                        profileImagePath: _profileImagePath,
                         shopName: _displayName,
                         initials: _initials,
                         locationLine: _locationLine,
@@ -480,15 +646,117 @@ class _BannerUploadSlot extends StatelessWidget {
   }
 }
 
+class _ProfilePhotoPicker extends StatelessWidget {
+  const _ProfilePhotoPicker({
+    super.key,
+    required this.photoPath,
+    required this.initials,
+    required this.picking,
+    required this.onTap,
+  });
+
+  final String? photoPath;
+  final String initials;
+  final bool picking;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final hasPhoto = photoPath != null;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: picking ? null : onTap,
+        borderRadius: BorderRadius.circular(r.rw(16)),
+        child: Container(
+          padding: EdgeInsets.all(r.rw(14)),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(r.rw(16)),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: r.rw(64),
+                height: r.rw(64),
+                decoration: BoxDecoration(
+                  color: AppColors.vendorDark,
+                  borderRadius: BorderRadius.circular(r.rw(14)),
+                  border: Border.all(color: AppColors.border),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: hasPhoto
+                    ? Image.file(File(photoPath!), fit: BoxFit.cover)
+                    : Center(
+                        child: Text(
+                          initials,
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(18),
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+              ),
+              HGapPx(14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      hasPhoto ? 'Profile photo added' : 'Add profile photo',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(15),
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.vendorDark,
+                      ),
+                    ),
+                    VGapPx(4),
+                    Text(
+                      'Shown on your shop card and Store tab',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(12.5),
+                        fontWeight: FontWeight.w400,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (picking)
+                SizedBox(
+                  width: r.rw(22),
+                  height: r.rw(22),
+                  child: const CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                Icon(
+                  Icons.add_a_photo_outlined,
+                  size: r.sp(22),
+                  color: AppColors.brandOrange,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _CustomerPreviewCard extends StatelessWidget {
   const _CustomerPreviewCard({
     required this.bannerPath,
+    required this.profileImagePath,
     required this.shopName,
     required this.initials,
     required this.locationLine,
   });
 
   final String? bannerPath;
+  final String? profileImagePath;
   final String shopName;
   final String initials;
   final String locationLine;
@@ -550,14 +818,17 @@ class _CustomerPreviewCard extends StatelessWidget {
                     color: AppColors.vendorDark,
                     borderRadius: BorderRadius.circular(r.rw(10)),
                   ),
-                  child: Text(
-                    initials,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(14),
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: profileImagePath != null
+                      ? Image.file(File(profileImagePath!), fit: BoxFit.cover)
+                      : Text(
+                          initials,
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(14),
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
                 ),
                 HGapPx(12),
                 Expanded(

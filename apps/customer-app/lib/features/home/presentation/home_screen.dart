@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -187,19 +188,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final sellers = discovery.maybeWhen(
       data: (result) {
         if (result.vendors.isEmpty) {
-          return HomeMockData.topSellers;
+          return AppConfig.useApi ? const <HomeSellerItem>[] : HomeMockData.topSellers;
         }
         return result.vendors
             .take(6)
             .map(VendorUiMapper.toHomeSeller)
             .toList();
       },
-      orElse: () => HomeMockData.topSellers,
+      orElse: () =>
+          AppConfig.useApi ? const <HomeSellerItem>[] : HomeMockData.topSellers,
     );
     final sponsoredBanners = discovery.maybeWhen(
       data: (result) {
         if (result.sponsored.isEmpty) {
-          return HomeMockData.sponsoredBanners;
+          return AppConfig.useApi
+              ? const <HomeSponsoredBannerData>[]
+              : HomeMockData.sponsoredBanners;
         }
         return result.sponsored
             .take(2)
@@ -213,7 +217,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             )
             .toList();
       },
-      orElse: () => HomeMockData.sponsoredBanners,
+      orElse: () => AppConfig.useApi
+          ? const <HomeSponsoredBannerData>[]
+          : HomeMockData.sponsoredBanners,
     );
 
     return Container(

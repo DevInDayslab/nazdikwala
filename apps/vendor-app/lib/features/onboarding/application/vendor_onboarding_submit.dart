@@ -1,0 +1,211 @@
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/config/app_config.dart';
+import '../../../core/network/media_upload_service.dart';
+import '../../catalog/application/catalog_provider.dart';
+import '../../store/domain/operating_hours.dart';
+import '../../vendor/application/vendor_profile_provider.dart';
+import '../application/shop_location_provider.dart';
+import '../data/vendor_branding_local_store.dart';
+import '../domain/shop_location.dart';
+import '../domain/vendor_business_category.dart';
+import 'vendor_onboarding_provider.dart';
+
+int _weekdayToBackendDay(Weekday day) {
+  final index = Weekday.values.indexOf(day);
+  return (index + 1) % 7;
+}
+
+String _minutesTo24Hour(int minutes) {
+  final hours = (minutes ~/ 60) % 24;
+  final mins = minutes % 60;
+  return '${hours.toString().padLeft(2, '0')}:${mins.toString().padLeft(2, '0')}';
+}
+
+Map<String, dynamic> buildVendorCreatePayload({
+  required VendorOnboardingDraft draft,
+  required ShopLocation? location,
+  String? coverImageUrl,
+  String? imageUrl,
+}) {
+  final hours = draft.operatingHours;
+  final openDay = hours?.days.firstWhere(
+    (day) => !day.isClosed,
+    orElse: () => hours.days.first,
+  );
+
+  return {
+    'name': draft.shopName?.trim().isNotEmpty == true
+        ? draft.shopName!.trim()
+        : 'My Shop',
+    if (location != null) ...{
+      'latitude': location.latitude,
+      'longitude': location.longitude,
+      'locality': location.areaLabel,
+      'address': location.areaLabel,
+    },
+    if (draft.categoryId != null) 'categorySlug': draft.categoryId,
+    if (draft.customCategoryLabel != null)
+      'customCategoryLabel': draft.customCategoryLabel,
+    if (draft.vertical != null)
+      'vendorKind': draft.vertical == BusinessCategory.services
+          ? 'SERVICE_PROVIDER'
+          : 'SHOP',
+    'supportsDelivery': draft.supportsDelivery,
+    'deliveryFee': draft.deliveryFee,
+    'supportsBooking': draft.supportsBooking,
+    if (draft.upiId != null) 'upiId': draft.upiId,
+    if (draft.fssaiLicense != null) 'fssaiLicense': draft.fssaiLicense,
+    if (coverImageUrl != null) 'coverImageUrl': coverImageUrl,
+    if (imageUrl != null) 'imageUrl': imageUrl,
+    if (openDay != null) ...{
+      'openTime': _minutesTo24Hour(openDay.openMinutes),
+      'closeTime': _minutesTo24Hour(openDay.closeMinutes),
+    },
+    if (hours != null)
+      'operatingHours': [
+        for (final day in hours.days)
+          {
+            'dayOfWeek': _weekdayToBackendDay(day.day),
+            'opensAt': _minutesTo24Hour(day.openMinutes),
+            'closesAt': _minutesTo24Hour(day.closeMinutes),
+            'isClosed': day.isClosed,
+          },
+      ],
+  };
+}
+
+Future<void> persistOnboardingBrandingPaths(
+  WidgetRef ref,
+  VendorOnboardingDraft draft,
+) async {
+  await ref.read(vendorBrandingLocalStoreProvider).save(
+        VendorBrandingPaths(
+          coverImagePath: draft.coverImagePath,
+          profileImagePath: draft.profileImagePath,
+        ),
+      );
+}
+
+Future<({String? coverImageUrl, String? imageUrl})> uploadOnboardingBranding(
+  WidgetRef ref,
+  VendorOnboardingDraft draft,
+) async {
+  if (!AppConfig.useApi) {
+    return (coverImageUrl: null, imageUrl: null);
+  }
+
+  final uploader = ref.read(mediaUploadServiceProvider);
+  String? coverImageUrl;
+  String? imageUrl;
+
+  final coverPath = draft.coverImagePath;
+  if (coverPath != null && await File(coverPath).exists()) {
+    coverImageUrl = await uploader.uploadImageFile(
+      filePath: coverPath,
+      purpose: 'vendor_banner',
+    );
+  }
+
+  final profilePath = draft.profileImagePath;
+  if (profilePath != null && await File(profilePath).exists()) {
+    imageUrl = await uploader.uploadImageFile(
+      filePath: profilePath,
+      purpose: 'profile_image',
+    );
+  }
+
+  return (coverImageUrl: coverImageUrl, imageUrl: imageUrl);
+}
+
+/// Uploads any locally saved branding files and patches the vendor profile.
+Future<void> syncPendingVendorBranding(WidgetRef ref) async {
+  if (!AppConfig.useApi) return;
+
+  final localStore = ref.read(vendorBrandingLocalStoreProvider);
+  final paths = await localStore.read();
+  if (paths.isEmpty) return;
+
+  final profile = ref.read(myVendorProvider).asData?.value;
+  if (profile == null) return;
+
+  final uploader = ref.read(mediaUploadServiceProvider);
+  final body = <String, dynamic>{};
+
+  if ((profile.coverImageUrl == null || profile.coverImageUrl!.isEmpty) &&
+      paths.coverImagePath != null &&
+      await File(paths.coverImagePath!).exists()) {
+    body['coverImageUrl'] = await uploader.uploadImageFile(
+      filePath: paths.coverImagePath!,
+      purpose: 'vendor_banner',
+    );
+  }
+
+  if ((profile.imageUrl == null || profile.imageUrl!.isEmpty) &&
+      paths.profileImagePath != null &&
+      await File(paths.profileImagePath!).exists()) {
+    body['imageUrl'] = await uploader.uploadImageFile(
+      filePath: paths.profileImagePath!,
+      purpose: 'profile_image',
+    );
+  }
+
+  if (body.isEmpty) return;
+
+  await ref.read(vendorProfileProvider.notifier).updateProfile(body);
+  await localStore.clear();
+  ref.invalidate(myVendorProvider);
+}
+
+Future<void> createOnboardingCatalogProducts(
+  WidgetRef ref,
+  VendorOnboardingDraft draft,
+) async {
+  if (!AppConfig.useApi || draft.selectedCatalogItems.isEmpty) return;
+  if (draft.vertical == BusinessCategory.services) return;
+
+  final repository = ref.read(catalogRepositoryProvider);
+  for (final item in draft.selectedCatalogItems) {
+    await repository.createProduct(item.toProductCreateBody());
+  }
+  ref.invalidate(catalogProvider);
+}
+
+Future<Map<String, dynamic>> submitVendorOnboarding(WidgetRef ref) async {
+  final draft = ref.read(vendorOnboardingDraftProvider);
+  final location = ref.read(shopLocationProvider).location;
+  if (location == null) {
+    throw StateError('Shop location is required before launch.');
+  }
+
+  await persistOnboardingBrandingPaths(ref, draft);
+  final branding = await uploadOnboardingBranding(ref, draft);
+  final payload = buildVendorCreatePayload(
+    draft: draft,
+    location: location,
+    coverImageUrl: branding.coverImageUrl,
+    imageUrl: branding.imageUrl,
+  );
+
+  if (!AppConfig.useApi) {
+    return {'id': 'preview-vendor', 'name': payload['name']};
+  }
+
+  try {
+    final created =
+        await ref.read(vendorOnboardingRepositoryProvider).createVendor(payload);
+    await createOnboardingCatalogProducts(ref, draft);
+    await ref.read(vendorBrandingLocalStoreProvider).clear();
+    return created;
+  } on Object catch (error) {
+    final message = error.toString();
+    if (message.contains('already exists') ||
+        message.contains('Vendor profile already exists')) {
+      await syncPendingVendorBranding(ref);
+      rethrow;
+    }
+    rethrow;
+  }
+}

@@ -71,6 +71,7 @@ abstract final class ShopsMockData {
           'https://images.unsplash.com/photo-1601529350150-fdfaa3d46974?w=400&q=80',
       coverImageUrl:
           'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=800&q=80',
+      supportsDelivery: false,
     ),
     ShopItem(
       id: 'maa-tailors',

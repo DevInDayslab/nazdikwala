@@ -27,15 +27,28 @@ class ChatScreen extends ConsumerStatefulWidget {
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   int _scrollToken = 0;
+  var _isLoadingThread = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
+    WidgetsBinding.instance.addPostFrameCallback((_) => _initializeThread());
+  }
+
+  Future<void> _initializeThread() async {
+    setState(() => _isLoadingThread = true);
+    try {
+      await ref
+          .read(messagesProvider.notifier)
+          .ensureConversationLoaded(widget.conversationId);
+      await ref
           .read(messagesProvider.notifier)
           .markConversationRead(widget.conversationId);
-    });
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingThread = false);
+      }
+    }
   }
 
   void _sendMessage(String text) {
@@ -47,9 +60,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(messagesProvider);
-    final conversation = state.conversationById(widget.conversationId);
-    final messages = state.messagesFor(widget.conversationId);
+    final asyncState = ref.watch(messagesProvider);
+    final state = asyncState.value;
+    final conversation = state?.conversationById(widget.conversationId);
+    final messages = state?.messagesFor(widget.conversationId) ?? const [];
 
     if (conversation == null) {
       return Scaffold(
@@ -65,12 +79,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   ],
                 ),
               ),
-              const Expanded(
+              Expanded(
                 child: Center(
-                  child: Text(
-                    'Conversation not found',
-                    style: TextStyle(color: AppColors.textMuted),
-                  ),
+                  child: _isLoadingThread || asyncState.isLoading
+                      ? const CircularProgressIndicator()
+                      : const Text(
+                          'Conversation not found',
+                          style: TextStyle(color: AppColors.textMuted),
+                        ),
                 ),
               ),
             ],

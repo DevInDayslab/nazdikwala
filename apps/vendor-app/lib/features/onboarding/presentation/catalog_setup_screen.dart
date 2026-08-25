@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../application/vendor_onboarding_provider.dart';
 import '../domain/catalog_product.dart';
 import '../domain/onboarding_steps.dart';
 import '../domain/vendor_business_category.dart';
 import 'fulfillment_payment_screen.dart';
 
-class CatalogSetupScreen extends StatefulWidget {
+class CatalogSetupScreen extends ConsumerStatefulWidget {
   const CatalogSetupScreen({
     super.key,
     required this.vertical,
@@ -24,10 +26,10 @@ class CatalogSetupScreen extends StatefulWidget {
   final String? customTypeLabel;
 
   @override
-  State<CatalogSetupScreen> createState() => _CatalogSetupScreenState();
+  ConsumerState<CatalogSetupScreen> createState() => _CatalogSetupScreenState();
 }
 
-class _CatalogSetupScreenState extends State<CatalogSetupScreen> {
+class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
   late final CategoryCatalog _catalog;
 
   // Retail
@@ -111,6 +113,71 @@ class _CatalogSetupScreenState extends State<CatalogSetupScreen> {
     });
   }
 
+  List<OnboardingCatalogItem> _collectSelectedCatalogItems() {
+    switch (widget.vertical) {
+      case BusinessCategory.retail:
+        return [
+          for (final product in _catalog.products)
+            if (_addedProductIds.contains(product.id))
+              OnboardingCatalogItem(
+                name: product.name,
+                priceRupees: product.mrpRupees,
+              ),
+        ];
+      case BusinessCategory.services:
+        return [
+          for (final product in _catalog.products)
+            OnboardingCatalogItem(
+              name: product.name,
+              priceRupees: product.mrpRupees,
+              isService: true,
+            ),
+          for (final custom in _customServices)
+            OnboardingCatalogItem(
+              name: custom.name,
+              priceRupees: custom.priceRupees,
+              isService: true,
+            ),
+        ];
+      case BusinessCategory.food:
+        return [
+          for (final product in _catalog.products)
+            OnboardingCatalogItem(
+              name: product.name,
+              priceRupees: product.mrpRupees,
+            ),
+          for (final item in _customMenuItems)
+            if (item.priceRupees > 0)
+              OnboardingCatalogItem(
+                name: item.name,
+                priceRupees: item.priceRupees,
+              ),
+        ];
+    }
+  }
+
+  void _onNext() {
+    final items = _collectSelectedCatalogItems();
+    ref.read(vendorOnboardingDraftProvider.notifier).update(
+          (draft) => draft.copyWith(
+            selectedCatalogItems: items,
+            supportsBooking: widget.vertical == BusinessCategory.food
+                ? _advanceTableBooking
+                : draft.supportsBooking,
+          ),
+        );
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FulfillmentPaymentScreen(
+          vertical: widget.vertical,
+          categoryId: widget.categoryId,
+          shopName: widget.shopName,
+          customTypeLabel: widget.customTypeLabel,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
@@ -179,20 +246,7 @@ class _CatalogSetupScreenState extends State<CatalogSetupScreen> {
               ),
               Padding(
                 padding: r.screenPadding,
-                child: _NextButton(
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => FulfillmentPaymentScreen(
-                          vertical: widget.vertical,
-                          categoryId: widget.categoryId,
-                          shopName: widget.shopName,
-                          customTypeLabel: widget.customTypeLabel,
-                        ),
-                      ),
-                    );
-                  },
-                ),
+                child: _NextButton(onPressed: _onNext),
               ),
               VGapPx(24),
             ],

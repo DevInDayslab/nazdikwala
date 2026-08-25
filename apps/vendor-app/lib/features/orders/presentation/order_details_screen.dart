@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/customer_avatar.dart';
 import '../domain/order_details.dart';
+import '../domain/rider_assignment.dart';
 import 'rider_assignment_sheet.dart';
 
 class OrderDetailsScreen extends StatefulWidget {
@@ -17,12 +18,17 @@ class OrderDetailsScreen extends StatefulWidget {
     this.onCall,
     this.onWhatsApp,
     this.onBack,
+    this.onMarkReadyForPickup,
+    this.onMarkOutForDelivery,
   });
 
   final OrderDetails details;
   final Future<void> Function(String phoneE164)? onCall;
   final Future<void> Function(String phoneE164)? onWhatsApp;
   final VoidCallback? onBack;
+  final Future<OrderDetails> Function()? onMarkReadyForPickup;
+  final Future<OrderDetails> Function(RiderAssignment? rider)?
+      onMarkOutForDelivery;
 
   @override
   State<OrderDetailsScreen> createState() => _OrderDetailsScreenState();
@@ -67,22 +73,34 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
-  void _markReadyForPickup() {
+  Future<void> _markReadyForPickup() async {
     if (!_details.canMarkReadyForPickup) return;
+    if (widget.onMarkReadyForPickup != null) {
+      final next = await widget.onMarkReadyForPickup!();
+      if (!mounted) return;
+      setState(() => _details = next);
+      return;
+    }
     setState(() => _details = _details.advanceStep());
   }
 
   Future<void> _markOutForDelivery() async {
     if (!_details.canMarkOutForDelivery) return;
 
+    RiderAssignment? rider;
     if (_details.requiresRiderAssignment) {
-      final rider = await showRiderAssignmentSheet(context);
+      rider = await showRiderAssignmentSheet(context);
       if (!mounted || rider == null) return;
-      setState(() => _details = _details.advanceStep(rider: rider));
+    }
+
+    if (widget.onMarkOutForDelivery != null) {
+      final next = await widget.onMarkOutForDelivery!(rider);
+      if (!mounted) return;
+      setState(() => _details = next);
       return;
     }
 
-    setState(() => _details = _details.advanceStep());
+    setState(() => _details = _details.advanceStep(rider: rider));
   }
 
   @override

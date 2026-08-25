@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/session_prefs.dart';
+import 'support/customer_test_harness.dart';
 
 void main() {
   test('similarTo returns other products from the same shop', () {
@@ -61,7 +62,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final container = ProviderContainer();
+    final container = await createCustomerTestContainer();
     addTearDown(container.dispose);
     container.read(cartProvider.notifier).clearCart();
 
@@ -141,12 +142,9 @@ void main() {
   });
 
   testWidgets('unknown product shows not-found state', (tester) async {
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(
-          home: ProductDetailScreen(productId: 'does-not-exist'),
-        ),
-      ),
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const ProductDetailScreen(productId: 'does-not-exist'),
     );
     await tester.pump();
 

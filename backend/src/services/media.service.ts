@@ -25,7 +25,12 @@ export class MediaService {
   async createUploadIntent(
     userId: string,
     input: {
-      purpose: "payment_screenshot" | "product_image" | "profile_image" | "generic";
+      purpose:
+        | "payment_screenshot"
+        | "product_image"
+        | "profile_image"
+        | "vendor_banner"
+        | "generic";
       contentType: string;
       byteSize?: number;
     },

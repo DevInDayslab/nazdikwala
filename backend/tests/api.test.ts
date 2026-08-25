@@ -7,6 +7,8 @@ describe("v1 API", () => {
   let app: FastifyInstance;
   const hasDatabase = Boolean(process.env.DATABASE_URL);
   const originalFetch = globalThis.fetch;
+  let discoveryLat = Number.parseFloat(process.env.SEED_LAT ?? "23.2599");
+  let discoveryLng = Number.parseFloat(process.env.SEED_LNG ?? "77.4126");
 
   beforeAll(async () => {
     process.env.NODE_ENV = "test";
@@ -17,6 +19,21 @@ describe("v1 API", () => {
 
     app = buildApp();
     await app.ready();
+
+    if (hasDatabase && app.repos) {
+      const vendors = await app.repos.vendor.discoverCandidates({
+        minLat: -90,
+        maxLat: 90,
+        minLng: -180,
+        maxLng: 180,
+      });
+      const anchor =
+        vendors.find((vendor) => vendor.name === "Smart Bazaar") ?? vendors[0];
+      if (anchor?.latitude && anchor?.longitude) {
+        discoveryLat = Number(anchor.latitude);
+        discoveryLng = Number(anchor.longitude);
+      }
+    }
   });
 
   afterAll(async () => {
@@ -45,7 +62,7 @@ describe("v1 API", () => {
 
     const response = await app.inject({
       method: "GET",
-      url: "/v1/discovery?lat=23.2599&lng=77.4126&radiusMeters=5000",
+      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000`,
     });
 
     expect(response.statusCode).toBe(200);
@@ -105,6 +122,26 @@ describe("v1 API", () => {
     });
 
     expect(meResponse.statusCode).toBe(200);
+  });
+
+  it("authenticates vendor with dev OTP", async () => {
+    if (!hasDatabase) return;
+
+    const phone = "9876543299";
+    const verifyResponse = await app.inject({
+      method: "POST",
+      url: "/v1/auth/vendor/otp/verify",
+      payload: { phone, otp: "123456" },
+    });
+
+    expect(verifyResponse.statusCode).toBe(200);
+    const body = verifyResponse.json() as {
+      accessToken: string;
+      user: { phone: string; role: string };
+    };
+    expect(body.accessToken).toBeTruthy();
+    expect(body.user.phone).toBe(`+91${phone}`);
+    expect(body.user.role).toBe("VENDOR");
   });
 
   it("rejects login with invalid MSG91 token", async () => {
@@ -184,7 +221,7 @@ describe("v1 API", () => {
 
     const discoveryResponse = await app.inject({
       method: "GET",
-      url: "/v1/discovery?lat=23.2599&lng=77.4126&radiusMeters=5000",
+      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000`,
     });
     expect(discoveryResponse.statusCode).toBe(200);
     const discovery = discoveryResponse.json() as {
@@ -202,7 +239,7 @@ describe("v1 API", () => {
 
     const storefrontResponse = await app.inject({
       method: "GET",
-      url: `/v1/vendors/${shop!.id}/storefront?lat=23.2599&lng=77.4126`,
+      url: `/v1/vendors/${shop!.id}/storefront?lat=${discoveryLat}&lng=${discoveryLng}`,
     });
     expect(storefrontResponse.statusCode).toBe(200);
     const storefront = storefrontResponse.json() as {

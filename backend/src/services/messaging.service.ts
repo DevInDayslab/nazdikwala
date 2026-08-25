@@ -1,0 +1,312 @@
+import type { Repositories } from "../repositories/index.js";
+import type { MessagingRepository } from "../repositories/messaging.repository.js";
+import { badRequest, forbidden, notFound } from "../utils/errors.js";
+
+function formatRelativeTime(date: Date | null): string {
+  if (!date) return "";
+  const diffMs = Date.now() - date.getTime();
+  const diffMinutes = Math.floor(diffMs / 60_000);
+  if (diffMinutes < 1) return "now";
+  if (diffMinutes < 60) return `${diffMinutes}m`;
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) return `${diffHours}h`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 7) return `${diffDays}d`;
+  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+
+function initialsFromName(name: string | null | undefined): string {
+  const parts = (name ?? "Customer").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "C";
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
+}
+
+export class MessagingService {
+  constructor(private readonly repos: Repositories) {}
+
+  async listForCustomer(userId: string) {
+    const rows = await this.repos.messaging.listForCustomer(userId);
+    return rows.map((row) => ({
+      id: row.id,
+      vendorId: row.vendorId,
+      vendorName: row.vendorName,
+      vendorImageUrl: row.vendorImageUrl,
+      orderId: row.orderId,
+      orderNumber: row.orderNumber,
+      lastMessagePreview: row.lastMessagePreview ?? "",
+      lastMessageAt: row.lastMessageAt?.toISOString() ?? null,
+      timeLabel: formatRelativeTime(row.lastMessageAt),
+      unreadCount: row.unreadCount ?? 0,
+      isRead: (row.unreadCount ?? 0) === 0,
+      kind: row.orderId ? "ORDER" : "SELLER",
+    }));
+  }
+
+  async listForVendor(vendorId: string) {
+    const rows = await this.repos.messaging.listForVendor(vendorId);
+    return rows.map((row) => ({
+      id: row.id,
+      customerUserId: row.customerUserId,
+      customerName: row.customerName ?? "Customer",
+      customerPhone: row.customerPhone,
+      customerImageUrl: row.customerImageUrl,
+      customerInitials: initialsFromName(row.customerName),
+      orderId: row.orderId,
+      orderNumber: row.orderNumber,
+      lastMessagePreview: row.lastMessagePreview ?? "",
+      lastMessageAt: row.lastMessageAt?.toISOString() ?? null,
+      timeLabel: formatRelativeTime(row.lastMessageAt),
+      unreadCount: row.unreadCount ?? 0,
+      isUnread: (row.unreadCount ?? 0) > 0,
+    }));
+  }
+
+  async getOrCreateConversation(
+    userId: string,
+    input: { vendorId?: string; orderId?: string },
+  ) {
+    let vendorId = input.vendorId;
+    let orderId = input.orderId ?? null;
+
+    if (orderId) {
+      const order = await this.repos.order.findById(orderId);
+      if (!order) throw notFound("Order not found");
+      if (order.userId !== userId) {
+        throw forbidden("You do not have access to this order");
+      }
+      vendorId = order.vendorId;
+      orderId = order.id;
+    }
+
+    if (!vendorId) {
+      throw badRequest("vendorId or orderId is required");
+    }
+
+    const vendor = await this.repos.vendor.findById(vendorId);
+    if (!vendor) throw notFound("Vendor not found");
+
+    let conversation =
+      await this.repos.messaging.findConversationByCustomerAndVendor(
+        userId,
+        vendorId,
+      );
+
+    if (!conversation) {
+      conversation = await this.repos.messaging.createConversation({
+        customerUserId: userId,
+        vendorId,
+        orderId,
+      });
+    } else if (orderId && conversation.orderId !== orderId) {
+      conversation =
+        (await this.repos.messaging.updateConversationOrderContext(
+          conversation.id,
+          orderId,
+        )) ?? conversation;
+    }
+
+    return this.mapCustomerConversationDetail(
+      await this.repos.messaging.getConversationDetailForCustomer(
+        conversation.id,
+      ),
+    );
+  }
+
+  async getConversationForCustomer(userId: string, conversationId: string) {
+    const detail =
+      await this.repos.messaging.getConversationDetailForCustomer(
+        conversationId,
+      );
+    if (!detail || detail.customerUserId !== userId) {
+      throw notFound("Conversation not found");
+    }
+    return this.mapCustomerConversationDetail(detail);
+  }
+
+  async getConversationForVendor(vendorId: string, conversationId: string) {
+    const detail =
+      await this.repos.messaging.getConversationDetailForVendor(conversationId);
+    if (!detail || detail.vendorId !== vendorId) {
+      throw notFound("Conversation not found");
+    }
+    return this.mapVendorConversationDetail(detail);
+  }
+
+  async listMessagesAsCustomer(userId: string, conversationId: string) {
+    const conversation = await this.repos.messaging.findConversationById(
+      conversationId,
+    );
+    if (!conversation || conversation.customerUserId !== userId) {
+      throw notFound("Conversation not found");
+    }
+    return this.mapMessages(
+      await this.repos.messaging.listMessages(conversationId),
+      conversation.customerLastReadAt,
+      "CUSTOMER",
+    );
+  }
+
+  async listMessagesAsVendor(vendorId: string, conversationId: string) {
+    const conversation = await this.repos.messaging.findConversationById(
+      conversationId,
+    );
+    if (!conversation || conversation.vendorId !== vendorId) {
+      throw notFound("Conversation not found");
+    }
+    return this.mapMessages(
+      await this.repos.messaging.listMessages(conversationId),
+      conversation.vendorLastReadAt,
+      "VENDOR",
+    );
+  }
+
+  async sendMessageAsCustomer(
+    userId: string,
+    conversationId: string,
+    body: string,
+  ) {
+    const trimmed = body.trim();
+    if (!trimmed) throw badRequest("Message body is required");
+
+    const conversation = await this.repos.messaging.findConversationById(
+      conversationId,
+    );
+    if (!conversation || conversation.customerUserId !== userId) {
+      throw notFound("Conversation not found");
+    }
+
+    const message = await this.repos.messaging.insertMessage({
+      conversationId,
+      senderUserId: userId,
+      senderRole: "CUSTOMER",
+      body: trimmed,
+    });
+
+    return this.mapMessage(message, true);
+  }
+
+  async sendMessageAsVendor(
+    userId: string,
+    vendorId: string,
+    conversationId: string,
+    body: string,
+  ) {
+    const trimmed = body.trim();
+    if (!trimmed) throw badRequest("Message body is required");
+
+    const conversation = await this.repos.messaging.findConversationById(
+      conversationId,
+    );
+    if (!conversation || conversation.vendorId !== vendorId) {
+      throw notFound("Conversation not found");
+    }
+
+    const message = await this.repos.messaging.insertMessage({
+      conversationId,
+      senderUserId: userId,
+      senderRole: "VENDOR",
+      body: trimmed,
+    });
+
+    return this.mapMessage(message, true);
+  }
+
+  async markReadAsCustomer(userId: string, conversationId: string) {
+    const conversation = await this.repos.messaging.findConversationById(
+      conversationId,
+    );
+    if (!conversation || conversation.customerUserId !== userId) {
+      throw notFound("Conversation not found");
+    }
+
+    const readAt = new Date();
+    await this.repos.messaging.markCustomerRead(conversationId, readAt);
+    return { readAt: readAt.toISOString() };
+  }
+
+  async markReadAsVendor(vendorId: string, conversationId: string) {
+    const conversation = await this.repos.messaging.findConversationById(
+      conversationId,
+    );
+    if (!conversation || conversation.vendorId !== vendorId) {
+      throw notFound("Conversation not found");
+    }
+
+    const readAt = new Date();
+    await this.repos.messaging.markVendorRead(conversationId, readAt);
+    return { readAt: readAt.toISOString() };
+  }
+
+  private mapCustomerConversationDetail(
+    detail: Awaited<
+      ReturnType<MessagingRepository["getConversationDetailForCustomer"]>
+    >,
+  ) {
+    if (!detail) throw notFound("Conversation not found");
+    return {
+      id: detail.id,
+      vendorId: detail.vendorId,
+      vendorName: detail.vendorName,
+      vendorImageUrl: detail.vendorImageUrl,
+      orderId: detail.orderId,
+      orderNumber: detail.orderNumber,
+      kind: detail.orderId ? "ORDER" : "SELLER",
+    };
+  }
+
+  private mapVendorConversationDetail(
+    detail: Awaited<
+      ReturnType<MessagingRepository["getConversationDetailForVendor"]>
+    >,
+  ) {
+    if (!detail) throw notFound("Conversation not found");
+    return {
+      id: detail.id,
+      customerUserId: detail.customerUserId,
+      customerName: detail.customerName ?? "Customer",
+      customerPhone: detail.customerPhone,
+      customerImageUrl: detail.customerImageUrl,
+      customerInitials: initialsFromName(detail.customerName),
+      orderId: detail.orderId,
+      orderNumber: detail.orderNumber,
+    };
+  }
+
+  private mapMessages(
+    rows: Awaited<ReturnType<MessagingRepository["listMessages"]>>,
+    lastReadAt: Date | null,
+    viewerRole: "CUSTOMER" | "VENDOR",
+  ) {
+    return rows.map((message) => {
+      const isOwn =
+        viewerRole === "CUSTOMER"
+          ? message.senderRole === "CUSTOMER"
+          : message.senderRole === "VENDOR";
+      const isRead =
+        isOwn ||
+        message.senderRole === "SYSTEM" ||
+        (lastReadAt ? message.createdAt <= lastReadAt : false);
+
+      return this.mapMessage(message, isRead);
+    });
+  }
+
+  private mapMessage(
+    message: Awaited<ReturnType<MessagingRepository["listMessages"]>>[number],
+    isRead: boolean,
+  ) {
+    return {
+      id: message.id,
+      senderRole: message.senderRole,
+      body: message.body,
+      createdAt: message.createdAt.toISOString(),
+      timeLabel: message.createdAt.toLocaleTimeString("en-IN", {
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      }),
+      isRead,
+    };
+  }
+}

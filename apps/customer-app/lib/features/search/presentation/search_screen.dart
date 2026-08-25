@@ -283,6 +283,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     required AsyncValue<SearchResult>? apiResults,
     required String query,
   }) {
+    if (!AppConfig.useApi) {
+      if (awaitingDebounce) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      return SearchResultsBody(
+        query: query,
+        results: SearchMockData.resultsFor(query),
+        lockedRegion: null,
+        onResultTap: _onResultTap,
+      );
+    }
+
     if (awaitingDebounce || apiResults == null || apiResults.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }

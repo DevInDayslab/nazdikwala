@@ -2,6 +2,11 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
 import { authenticate, optionalAuthenticate } from "../middleware/authenticate.js";
+import {
+  requireVendor,
+  requireVendorOwnership,
+} from "../middleware/vendor-auth.js";
+import type { VendorAuthenticatedRequest } from "../middleware/vendor-auth.js";
 import { validateBody, validateParams, validateQuery } from "../middleware/validate.js";
 import type { AuthenticatedRequest } from "../types/auth.js";
 import { badRequest, notFound } from "../utils/errors.js";
@@ -23,6 +28,7 @@ import {
   otpRequestBodySchema,
   otpVerifyBodySchema,
   authLoginBodySchema,
+  createVendorBodySchema,
   paginationQuerySchema,
   paymentConfirmationBodySchema,
   mediaUploadIntentBodySchema,
@@ -33,9 +39,25 @@ import {
   reviewBodySchema,
   searchQuerySchema,
   vendorCatalogueQuerySchema,
+  vendorCouponCreateBodySchema,
   vendorIdParamsSchema,
+  vendorOperatingHoursBodySchema,
+  vendorOrdersListQuerySchema,
+  vendorOtpVerifyBodySchema,
   vendorOrderParamsSchema,
+  vendorPaymentProfileBodySchema,
+  vendorProductAvailabilityBodySchema,
+  vendorProductCreateBodySchema,
+  vendorProductInventoryBodySchema,
+  vendorProductParamsSchema,
+  vendorProductUpdateBodySchema,
+  vendorRiderBodySchema,
   vendorServicesQuerySchema,
+  vendorStatusBodySchema,
+  updateVendorBodySchema,
+  conversationIdParamsSchema,
+  createConversationBodySchema,
+  sendMessageBodySchema,
 } from "../validators/index.js";
 
 const paymentOrderBodySchema = z.object({ orderId: z.string().uuid() });
@@ -53,6 +75,33 @@ export async function registerV1Routes(app: FastifyInstance) {
     async (request) => {
       const body = request.body as { access_token: string; phone: string };
       return services.auth.loginWithMsg91(body.access_token, body.phone);
+    },
+  );
+
+  app.post(
+    "/auth/vendor/login",
+    { preHandler: validateBody(authLoginBodySchema) },
+    async (request) => {
+      const body = request.body as { access_token: string; phone: string };
+      return services.auth.loginVendorWithMsg91(body.access_token, body.phone);
+    },
+  );
+
+  app.post(
+    "/auth/vendor/otp/request",
+    { preHandler: validateBody(otpRequestBodySchema) },
+    async (request) => {
+      const body = request.body as { phone: string };
+      return services.auth.requestVendorOtp(body.phone);
+    },
+  );
+
+  app.post(
+    "/auth/vendor/otp/verify",
+    { preHandler: validateBody(vendorOtpVerifyBodySchema) },
+    async (request) => {
+      const body = request.body as { phone: string; otp: string };
+      return services.auth.verifyVendorOtp(body.phone, body.otp);
     },
   );
 
@@ -100,6 +149,315 @@ export async function registerV1Routes(app: FastifyInstance) {
     const user = (request as AuthenticatedRequest).user;
     return services.auth.getMe(user.id);
   });
+
+  app.get(
+    "/vendors/me",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.vendor.getMyVendor(user.id);
+    },
+  );
+
+  app.patch(
+    "/vendors/me",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(updateVendorBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as Parameters<
+        typeof services.vendor.updateMyVendor
+      >[1];
+      return services.vendor.updateMyVendor(user.id, body);
+    },
+  );
+
+  app.patch(
+    "/vendors/me/status",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(vendorStatusBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as { operationalStatus: "OPEN" | "CLOSED" | "BUSY" };
+      return services.vendor.updateMyStatus(user.id, body.operationalStatus);
+    },
+  );
+
+  app.put(
+    "/vendors/me/operating-hours",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(vendorOperatingHoursBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as {
+        operatingHours: Array<{
+          dayOfWeek: number;
+          opensAt: string;
+          closesAt: string;
+          isClosed: boolean;
+        }>;
+      };
+      return services.vendor.replaceMyOperatingHours(
+        user.id,
+        body.operatingHours,
+      );
+    },
+  );
+
+  app.patch(
+    "/vendors/me/payment-profile",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(vendorPaymentProfileBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as Parameters<
+        typeof services.vendor.updateMyPaymentProfile
+      >[1];
+      return services.vendor.updateMyPaymentProfile(user.id, body);
+    },
+  );
+
+  app.get(
+    "/vendors/me/dashboard",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.vendor.getDashboard(user.id);
+    },
+  );
+
+  app.get(
+    "/vendors/me/coupons",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.vendor.listMyCoupons(user.id);
+    },
+  );
+
+  app.post(
+    "/vendors/me/coupons",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(vendorCouponCreateBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as Parameters<
+        typeof services.vendor.createMyCoupon
+      >[1];
+      return services.vendor.createMyCoupon(user.id, body);
+    },
+  );
+
+  app.get(
+    "/vendors/me/products",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.vendorCatalog.listProducts(user.id);
+    },
+  );
+
+  app.post(
+    "/vendors/me/products",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(vendorProductCreateBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as Parameters<
+        typeof services.vendorCatalog.createProduct
+      >[1];
+      return services.vendorCatalog.createProduct(user.id, body);
+    },
+  );
+
+  app.patch(
+    "/vendors/me/products/:productId",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(vendorProductParamsSchema),
+        validateBody(vendorProductUpdateBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { productId } = request.params as { productId: string };
+      const body = request.body as Parameters<
+        typeof services.vendorCatalog.updateProduct
+      >[2];
+      return services.vendorCatalog.updateProduct(user.id, productId, body);
+    },
+  );
+
+  app.patch(
+    "/vendors/me/products/:productId/availability",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(vendorProductParamsSchema),
+        validateBody(vendorProductAvailabilityBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { productId } = request.params as { productId: string };
+      const body = request.body as { isAvailable: boolean };
+      return services.vendorCatalog.updateAvailability(
+        user.id,
+        productId,
+        body.isAvailable,
+      );
+    },
+  );
+
+  app.patch(
+    "/vendors/me/products/:productId/inventory",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(vendorProductParamsSchema),
+        validateBody(vendorProductInventoryBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { productId } = request.params as { productId: string };
+      const body = request.body as Parameters<
+        typeof services.vendorCatalog.updateInventory
+      >[2];
+      return services.vendorCatalog.updateInventory(user.id, productId, body);
+    },
+  );
+
+  app.delete(
+    "/vendors/me/products/:productId",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(vendorProductParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { productId } = request.params as { productId: string };
+      return services.vendorCatalog.deleteProduct(user.id, productId);
+    },
+  );
+
+  app.get(
+    "/vendors/me/orders",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateQuery(vendorOrdersListQuerySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const query = request.query as {
+        status: "pending" | "active" | "completed" | "all";
+        limit: number;
+      };
+      return {
+        data: await services.order.listOrdersForVendor(
+          user.id,
+          query.status,
+          query.limit,
+        ),
+      };
+    },
+  );
+
+  app.get(
+    "/vendors/me/orders/:orderId",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(orderIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      const { orderId } = request.params as { orderId: string };
+      return services.order.getOrder(user.id, orderId, {
+        vendorId: vendor.id,
+      });
+    },
+  );
+
+  app.patch(
+    "/vendors/me/orders/:orderId/rider",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(orderIdParamsSchema),
+        validateBody(vendorRiderBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      const { orderId } = request.params as { orderId: string };
+      const body = request.body as { riderName: string; riderPhone: string };
+      return services.order.assignRider(
+        vendor.id,
+        orderId,
+        user.id,
+        body.riderName,
+        body.riderPhone,
+      );
+    },
+  );
+
+  app.post(
+    "/vendors",
+    { preHandler: [authenticate, validateBody(createVendorBodySchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as Parameters<
+        typeof services.vendor.createVendor
+      >[1];
+      return services.vendor.createVendor(user.id, body);
+    },
+  );
 
   app.patch(
     "/me",
@@ -490,6 +848,7 @@ export async function registerV1Routes(app: FastifyInstance) {
           | "payment_screenshot"
           | "product_image"
           | "profile_image"
+          | "vendor_banner"
           | "generic";
         contentType: string;
         byteSize?: number;
@@ -579,7 +938,11 @@ export async function registerV1Routes(app: FastifyInstance) {
   app.get(
     "/vendors/:vendorId/orders/:orderId",
     {
-      preHandler: [authenticate, validateParams(vendorOrderParamsSchema)],
+      preHandler: [
+        authenticate,
+        validateParams(vendorOrderParamsSchema),
+        requireVendorOwnership,
+      ],
     },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
@@ -594,7 +957,11 @@ export async function registerV1Routes(app: FastifyInstance) {
   app.post(
     "/vendors/:vendorId/orders/:orderId/accept",
     {
-      preHandler: [authenticate, validateParams(vendorOrderParamsSchema)],
+      preHandler: [
+        authenticate,
+        validateParams(vendorOrderParamsSchema),
+        requireVendorOwnership,
+      ],
     },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
@@ -612,6 +979,7 @@ export async function registerV1Routes(app: FastifyInstance) {
       preHandler: [
         authenticate,
         validateParams(vendorOrderParamsSchema),
+        requireVendorOwnership,
         validateBody(orderRejectBodySchema),
       ],
     },
@@ -637,6 +1005,7 @@ export async function registerV1Routes(app: FastifyInstance) {
       preHandler: [
         authenticate,
         validateParams(vendorOrderParamsSchema),
+        requireVendorOwnership,
         validateBody(orderStatusBodySchema),
       ],
     },
@@ -719,6 +1088,181 @@ export async function registerV1Routes(app: FastifyInstance) {
       const user = (request as AuthenticatedRequest).user;
       const body = request.body as { orderId: string };
       return services.payment.getDirectUpiInstructions(user.id, body.orderId);
+    },
+  );
+
+  app.get(
+    "/conversations",
+    { preHandler: [authenticate] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return { data: await services.messaging.listForCustomer(user.id) };
+    },
+  );
+
+  app.post(
+    "/conversations",
+    {
+      preHandler: [authenticate, validateBody(createConversationBodySchema)],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as { vendorId?: string; orderId?: string };
+      return services.messaging.getOrCreateConversation(user.id, body);
+    },
+  );
+
+  app.get(
+    "/conversations/:conversationId",
+    {
+      preHandler: [authenticate, validateParams(conversationIdParamsSchema)],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { conversationId } = request.params as { conversationId: string };
+      return services.messaging.getConversationForCustomer(
+        user.id,
+        conversationId,
+      );
+    },
+  );
+
+  app.get(
+    "/conversations/:conversationId/messages",
+    {
+      preHandler: [authenticate, validateParams(conversationIdParamsSchema)],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { conversationId } = request.params as { conversationId: string };
+      return {
+        data: await services.messaging.listMessagesAsCustomer(
+          user.id,
+          conversationId,
+        ),
+      };
+    },
+  );
+
+  app.post(
+    "/conversations/:conversationId/messages",
+    {
+      preHandler: [
+        authenticate,
+        validateParams(conversationIdParamsSchema),
+        validateBody(sendMessageBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { conversationId } = request.params as { conversationId: string };
+      const body = request.body as { body: string };
+      return services.messaging.sendMessageAsCustomer(
+        user.id,
+        conversationId,
+        body.body,
+      );
+    },
+  );
+
+  app.post(
+    "/conversations/:conversationId/read",
+    {
+      preHandler: [authenticate, validateParams(conversationIdParamsSchema)],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { conversationId } = request.params as { conversationId: string };
+      return services.messaging.markReadAsCustomer(user.id, conversationId);
+    },
+  );
+
+  app.get(
+    "/vendors/me/conversations",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      return { data: await services.messaging.listForVendor(vendor.id) };
+    },
+  );
+
+  app.get(
+    "/vendors/me/conversations/:conversationId",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(conversationIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      const { conversationId } = request.params as { conversationId: string };
+      return services.messaging.getConversationForVendor(
+        vendor.id,
+        conversationId,
+      );
+    },
+  );
+
+  app.get(
+    "/vendors/me/conversations/:conversationId/messages",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(conversationIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      const { conversationId } = request.params as { conversationId: string };
+      return {
+        data: await services.messaging.listMessagesAsVendor(
+          vendor.id,
+          conversationId,
+        ),
+      };
+    },
+  );
+
+  app.post(
+    "/vendors/me/conversations/:conversationId/messages",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(conversationIdParamsSchema),
+        validateBody(sendMessageBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      const { conversationId } = request.params as { conversationId: string };
+      const body = request.body as { body: string };
+      return services.messaging.sendMessageAsVendor(
+        user.id,
+        vendor.id,
+        conversationId,
+        body.body,
+      );
+    },
+  );
+
+  app.post(
+    "/vendors/me/conversations/:conversationId/read",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(conversationIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      const { conversationId } = request.params as { conversationId: string };
+      return services.messaging.markReadAsVendor(vendor.id, conversationId);
     },
   );
 

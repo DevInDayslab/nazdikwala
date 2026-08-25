@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../application/vendor_onboarding_provider.dart';
 import '../domain/fulfillment_onboarding_config.dart';
 import '../domain/onboarding_steps.dart';
 import '../domain/vendor_business_category.dart';
 import 'store_timings_screen.dart';
 
-class FulfillmentPaymentScreen extends StatefulWidget {
+class FulfillmentPaymentScreen extends ConsumerStatefulWidget {
   const FulfillmentPaymentScreen({
     super.key,
     required this.vertical,
@@ -24,11 +26,12 @@ class FulfillmentPaymentScreen extends StatefulWidget {
   final String? customTypeLabel;
 
   @override
-  State<FulfillmentPaymentScreen> createState() =>
+  ConsumerState<FulfillmentPaymentScreen> createState() =>
       _FulfillmentPaymentScreenState();
 }
 
-class _FulfillmentPaymentScreenState extends State<FulfillmentPaymentScreen> {
+class _FulfillmentPaymentScreenState
+    extends ConsumerState<FulfillmentPaymentScreen> {
   late final FulfillmentOnboardingConfig _config;
   late OperatingModeOption _mode;
   late final TextEditingController _feeController;
@@ -73,6 +76,21 @@ class _FulfillmentPaymentScreenState extends State<FulfillmentPaymentScreen> {
 
   void _onContinue() {
     if (!_canContinue) return;
+    final fee = double.tryParse(_feeController.text.trim()) ??
+        _config.defaultFeeRupees.toDouble();
+    ref.read(vendorOnboardingDraftProvider.notifier).update(
+          (draft) => draft.copyWith(
+            shopName: widget.shopName,
+            vertical: widget.vertical,
+            categoryId: widget.categoryId,
+            customCategoryLabel: widget.customTypeLabel,
+            supportsDelivery:
+                _mode == OperatingModeOption.primary && !_config.isService,
+            supportsBooking: _config.isService,
+            deliveryFee: fee,
+            upiId: _upiController.text.trim(),
+          ),
+        );
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => StoreTimingsScreen(

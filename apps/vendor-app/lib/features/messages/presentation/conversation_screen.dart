@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import '../../../core/config/app_config.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -12,8 +15,9 @@ import '../../orders/domain/vendor_order.dart';
 import '../../orders/presentation/order_details_screen.dart';
 import '../domain/message_thread.dart';
 import '../domain/vendor_conversation.dart';
+import '../application/messages_provider.dart';
 
-class ConversationScreen extends StatefulWidget {
+class ConversationScreen extends ConsumerStatefulWidget {
   const ConversationScreen({
     super.key,
     required this.thread,
@@ -24,10 +28,10 @@ class ConversationScreen extends StatefulWidget {
   final VendorConversation? initialConversation;
 
   @override
-  State<ConversationScreen> createState() => _ConversationScreenState();
+  ConsumerState<ConversationScreen> createState() => _ConversationScreenState();
 }
 
-class _ConversationScreenState extends State<ConversationScreen> {
+class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   late VendorConversation _conversation;
   late final TextEditingController _composer;
   late final ScrollController _scrollController;
@@ -65,6 +69,30 @@ class _ConversationScreenState extends State<ConversationScreen> {
   void _send(String raw) {
     final text = raw.trim();
     if (text.isEmpty) return;
+
+    if (AppConfig.useApi) {
+      ref
+          .read(vendorMessagesProvider.notifier)
+          .sendMessage(widget.thread.id, text)
+          .then((message) {
+        if (!mounted) return;
+        setState(() {
+          _conversation = _conversation.copyWith(
+            messages: [..._conversation.messages, message],
+          );
+          _composer.clear();
+          _canSend = false;
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+        _focusNode.requestFocus();
+      }).catchError((error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not send message: $error')),
+        );
+      });
+      return;
+    }
 
     final now = TimeOfDay.now();
     final hour = now.hourOfPeriod == 0 ? 12 : now.hourOfPeriod;

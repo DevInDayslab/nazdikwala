@@ -5,6 +5,7 @@ import '../../../core/location/location_provider.dart';
 import '../../../core/network/api_client.dart';
 import '../../discovery/application/discovery_provider.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
+import '../../shops/data/shop_catalogue_mock_data.dart';
 import '../../shops/data/shop_catalogue_models.dart';
 import '../../shops/data/shops_models.dart';
 import '../data/catalog_models.dart';
@@ -60,7 +61,8 @@ final productDetailProvider =
 final vendorShopCatalogueProvider =
     FutureProvider.family<ShopCatalogueBundle, String>((ref, vendorId) async {
   if (!AppConfig.useApi) {
-    throw StateError('API catalogue is disabled');
+    final catalogue = ShopCatalogueMockData.forShop(vendorId);
+    return ShopCatalogueBundle(shop: catalogue.shop, catalogue: catalogue);
   }
   final vendor = await ref.watch(vendorDetailProvider(vendorId).future);
   final storefront = await ref.watch(vendorStorefrontProvider(vendorId).future);

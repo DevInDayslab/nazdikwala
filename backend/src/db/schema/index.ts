@@ -7,3 +7,4 @@ export * from "./orders.js";
 export * from "./media.js";
 export * from "./promotions.js";
 export * from "./notifications.js";
+export * from "./messaging.js";

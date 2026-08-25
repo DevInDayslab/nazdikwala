@@ -7,6 +7,8 @@ describe("orders API", () => {
   let app: FastifyInstance;
   const hasDatabase = Boolean(process.env.DATABASE_URL);
   const originalFetch = globalThis.fetch;
+  let discoveryLat = Number.parseFloat(process.env.SEED_LAT ?? "23.2599");
+  let discoveryLng = Number.parseFloat(process.env.SEED_LNG ?? "77.4126");
 
   beforeAll(async () => {
     process.env.NODE_ENV = "test";
@@ -17,6 +19,22 @@ describe("orders API", () => {
 
     app = buildApp();
     await app.ready();
+
+    if (hasDatabase && app.repos) {
+      const vendors = await app.repos.vendor.discoverCandidates({
+        minLat: -90,
+        maxLat: 90,
+        minLng: -180,
+        maxLng: 180,
+      });
+      const anchor =
+        vendors.find((vendor) => vendor.name === "Punjabi Dhaba") ??
+        vendors[0];
+      if (anchor?.latitude && anchor?.longitude) {
+        discoveryLat = Number(anchor.latitude);
+        discoveryLng = Number(anchor.longitude);
+      }
+    }
   });
 
   afterAll(async () => {
@@ -55,7 +73,7 @@ describe("orders API", () => {
       const token = await loginCustomer("43210");
       const discovery = await app.inject({
         method: "GET",
-        url: "/v1/discovery?lat=23.2599&lng=77.4126&radiusMeters=5000",
+        url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000`,
       });
       const shop = (
         discovery.json() as {
@@ -212,7 +230,7 @@ describe("orders API", () => {
     const token = await loginCustomer("43211");
     const discovery = await app.inject({
       method: "GET",
-      url: "/v1/discovery?lat=23.2599&lng=77.4126&radiusMeters=5000&vendorKind=SERVICE_PROVIDER",
+      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000&vendorKind=SERVICE_PROVIDER`,
     });
     const provider = (
       discovery.json() as {

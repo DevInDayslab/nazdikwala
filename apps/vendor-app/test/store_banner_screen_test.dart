@@ -79,9 +79,12 @@ void main() {
     expect(find.byKey(const Key('store_banner_upload')), findsOneWidget);
     expect(find.text('Upload banner'), findsOneWidget);
     expect(find.text('HOW CUSTOMERS WILL SEE IT'), findsOneWidget);
+    expect(find.text('SHOP PROFILE PHOTO'), findsOneWidget);
+    expect(find.byKey(const Key('shop_photo_picker')), findsOneWidget);
+    expect(find.text('Add profile photo'), findsOneWidget);
     expect(find.text('Banner preview'), findsOneWidget);
     expect(find.text('Sharma General Store'), findsOneWidget);
-    expect(find.text('SG'), findsOneWidget);
+    expect(find.text('SG'), findsNWidgets(2));
     expect(find.textContaining('MP Nagar Zone 2'), findsOneWidget);
     expect(find.byKey(const Key('store_banner_skip')), findsOneWidget);
     expect(find.byKey(const Key('store_banner_next')), findsOneWidget);

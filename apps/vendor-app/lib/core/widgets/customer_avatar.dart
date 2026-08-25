@@ -1,10 +1,15 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../network/api_url_resolver.dart';
 import '../theme/app_colors.dart';
+import 'resolved_shop_image.dart';
 
 /// Circular customer profile photo with initials fallback.
-class CustomerAvatar extends StatelessWidget {
+class CustomerAvatar extends ConsumerWidget {
   const CustomerAvatar({
     super.key,
     required this.size,
@@ -23,7 +28,7 @@ class CustomerAvatar extends StatelessWidget {
   final double? fontSize;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final url = photoUrl?.trim();
     final hasUrl = url != null && url.isNotEmpty;
     final fallback = _InitialsFallback(
@@ -76,12 +81,24 @@ class _CustomerPhoto extends StatelessWidget {
       );
     }
 
-    return Image.network(
-      path,
-      width: size,
-      height: size,
+    final file = File(path);
+    if (file.existsSync()) {
+      return Image.file(
+        file,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      );
+    }
+
+    final resolved = ApiUrlResolver.resolve(path);
+    if (resolved == null) return const SizedBox.shrink();
+
+    return ResolvedShopImage(
+      source: resolved,
       fit: BoxFit.cover,
-      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      fallback: const SizedBox.shrink(),
     );
   }
 }

@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../application/vendor_onboarding_provider.dart';
 import '../domain/onboarding_steps.dart';
 import '../domain/vendor_business_category.dart';
 import 'catalog_setup_screen.dart';
 
 export '../domain/vendor_business_category.dart' show BusinessCategory;
 
-class BusinessCategoryScreen extends StatefulWidget {
+class BusinessCategoryScreen extends ConsumerStatefulWidget {
   const BusinessCategoryScreen({
     super.key,
     this.shopName = 'Sharma General Store',
@@ -19,10 +21,11 @@ class BusinessCategoryScreen extends StatefulWidget {
   final String shopName;
 
   @override
-  State<BusinessCategoryScreen> createState() => _BusinessCategoryScreenState();
+  ConsumerState<BusinessCategoryScreen> createState() =>
+      _BusinessCategoryScreenState();
 }
 
-class _BusinessCategoryScreenState extends State<BusinessCategoryScreen> {
+class _BusinessCategoryScreenState extends ConsumerState<BusinessCategoryScreen> {
   BusinessCategory? _selected;
   String? _selectedSubcategoryId;
   late final TextEditingController _fssaiController;
@@ -210,6 +213,19 @@ class _BusinessCategoryScreenState extends State<BusinessCategoryScreen> {
                     final vertical = _selected;
                     final subcategoryId = _selectedSubcategoryId;
                     if (vertical == null || subcategoryId == null) return;
+                    ref.read(vendorOnboardingDraftProvider.notifier).update(
+                          (draft) => draft.copyWith(
+                            shopName: widget.shopName,
+                            vertical: vertical,
+                            categoryId: subcategoryId,
+                            customCategoryLabel: _isOtherSelected
+                                ? _customTypeController.text.trim()
+                                : null,
+                            fssaiLicense: vertical == BusinessCategory.food
+                                ? _fssaiController.text.trim()
+                                : null,
+                          ),
+                        );
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => CatalogSetupScreen(

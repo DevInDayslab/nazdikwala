@@ -95,6 +95,10 @@ void main() {
 
     expect(find.text('Store Profile & QR'), findsOneWidget);
 
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('store_menu_profile_qr')),
+      100,
+    );
     await tester.tap(find.byKey(const Key('store_menu_profile_qr')));
     await tester.pumpAndSettle();
 

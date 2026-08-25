@@ -80,6 +80,12 @@ export const notificationTypeEnum = pgEnum("notification_type", [
   "SYSTEM",
 ]);
 
+export const messageSenderRoleEnum = pgEnum("message_sender_role", [
+  "CUSTOMER",
+  "VENDOR",
+  "SYSTEM",
+]);
+
 export const restockStatusEnum = pgEnum("restock_status", [
   "REQUESTED",
   "FULFILLED",

@@ -7,7 +7,7 @@ void main() {
 
   test('AppConfig defaults to localhost before device asset load', () {
     expect(AppConfig.apiBaseUrl, 'http://localhost:8080');
-    expect(AppConfig.useApi, isTrue);
+    expect(AppConfig.defaultUseApi, isTrue);
   });
 
   test('keeps non-loopback API URLs unchanged on all platforms', () {

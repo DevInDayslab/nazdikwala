@@ -1,0 +1,231 @@
+import '../../../core/network/api_url_resolver.dart';
+import '../../store/domain/operating_hours.dart';
+
+class VendorOperatingHourEntry {
+  const VendorOperatingHourEntry({
+    required this.dayOfWeek,
+    required this.opensAt,
+    required this.closesAt,
+    this.isClosed = false,
+  });
+
+  final int dayOfWeek;
+  final String opensAt;
+  final String closesAt;
+  final bool isClosed;
+
+  factory VendorOperatingHourEntry.fromJson(Map<String, dynamic> json) {
+    return VendorOperatingHourEntry(
+      dayOfWeek: (json['dayOfWeek'] as num?)?.toInt() ?? 0,
+      opensAt: json['opensAt'] as String? ?? '09:00',
+      closesAt: json['closesAt'] as String? ?? '22:30',
+      isClosed: json['isClosed'] as bool? ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'dayOfWeek': dayOfWeek,
+      'opensAt': opensAt,
+      'closesAt': closesAt,
+      'isClosed': isClosed,
+    };
+  }
+}
+
+class VendorPaymentProfile {
+  const VendorPaymentProfile({
+    this.paymentFlow,
+    this.upiId,
+  });
+
+  final String? paymentFlow;
+  final String? upiId;
+
+  factory VendorPaymentProfile.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const VendorPaymentProfile();
+    return VendorPaymentProfile(
+      paymentFlow: json['paymentFlow'] as String?,
+      upiId: json['upiId'] as String?,
+    );
+  }
+}
+
+class VendorProfile {
+  const VendorProfile({
+    required this.id,
+    required this.name,
+    this.nazdikwalaId,
+    this.category,
+    this.description,
+    this.address,
+    this.locality,
+    this.phone,
+    this.coverImageUrl,
+    this.imageUrl,
+    this.isVerified = false,
+    this.operationalStatus,
+    this.isOpen = false,
+    this.isLateNight = false,
+    this.supportsDelivery = true,
+    this.supportsBooking = false,
+    this.deliveryFeeMinor = 0,
+    this.operatingHours = const [],
+    this.paymentProfile,
+  });
+
+  final String id;
+  final String name;
+  final String? nazdikwalaId;
+  final String? category;
+  final String? description;
+  final String? address;
+  final String? locality;
+  final String? phone;
+  final String? coverImageUrl;
+  final String? imageUrl;
+  final bool isVerified;
+  final String? operationalStatus;
+  final bool isOpen;
+  final bool isLateNight;
+  final bool supportsDelivery;
+  final bool supportsBooking;
+  final int deliveryFeeMinor;
+  final List<VendorOperatingHourEntry> operatingHours;
+  final VendorPaymentProfile? paymentProfile;
+
+  factory VendorProfile.fromJson(Map<String, dynamic> json) {
+    final rawHours = json['operatingHours'];
+    final hours = <VendorOperatingHourEntry>[];
+    if (rawHours is List) {
+      for (final entry in rawHours) {
+        if (entry is Map<String, dynamic>) {
+          hours.add(VendorOperatingHourEntry.fromJson(entry));
+        } else if (entry is Map) {
+          hours.add(
+            VendorOperatingHourEntry.fromJson(
+              Map<String, dynamic>.from(entry),
+            ),
+          );
+        }
+      }
+    }
+
+    final payment = json['paymentProfile'];
+    return VendorProfile(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? 'Your shop',
+      nazdikwalaId: json['nazdikwalaId'] as String?,
+      category: json['category'] as String?,
+      description: json['description'] as String?,
+      address: json['address'] as String?,
+      locality: json['locality'] as String?,
+      phone: json['phone'] as String?,
+      coverImageUrl: ApiUrlResolver.resolve(json['coverImageUrl'] as String?),
+      imageUrl: ApiUrlResolver.resolve(json['imageUrl'] as String?),
+      isVerified: json['isVerified'] as bool? ?? false,
+      operationalStatus: json['operationalStatus'] as String?,
+      isOpen: json['isOpen'] as bool? ?? false,
+      isLateNight: json['isLateNight'] as bool? ?? false,
+      supportsDelivery: json['supportsDelivery'] as bool? ?? true,
+      supportsBooking: json['supportsBooking'] as bool? ?? false,
+      deliveryFeeMinor: (json['deliveryFeeMinor'] as num?)?.toInt() ?? 0,
+      operatingHours: hours,
+      paymentProfile: payment is Map<String, dynamic>
+          ? VendorPaymentProfile.fromJson(payment)
+          : payment is Map
+              ? VendorPaymentProfile.fromJson(
+                  Map<String, dynamic>.from(payment),
+                )
+              : null,
+    );
+  }
+
+  static VendorProfile preview({
+    String id = 'preview-vendor',
+    String name = 'Sharma General Store',
+    String nazdikwalaId = 'NZK-48213',
+  }) {
+    return VendorProfile(
+      id: id,
+      name: name,
+      nazdikwalaId: nazdikwalaId,
+      isVerified: true,
+      isOpen: true,
+      operationalStatus: 'OPEN',
+    );
+  }
+
+  OperatingHoursConfig toOperatingHoursConfig() {
+    if (operatingHours.isEmpty) {
+      return OperatingHoursConfig.defaults();
+    }
+
+    final byDay = <Weekday, DaySchedule>{};
+    for (final entry in operatingHours) {
+      final weekday = _weekdayFromApiDay(entry.dayOfWeek);
+      byDay[weekday] = DaySchedule(
+        day: weekday,
+        isClosed: entry.isClosed,
+        openMinutes: _parseApiTime(entry.opensAt),
+        closeMinutes: _parseApiTime(entry.closesAt),
+      );
+    }
+
+    final defaults = OperatingHoursConfig.defaults();
+    return OperatingHoursConfig(
+      autoAvailabilityEnabled: true,
+      manualOnline: isOpen,
+      days: [
+        for (final day in Weekday.values)
+          byDay[day] ?? defaults.scheduleFor(day),
+      ],
+    );
+  }
+
+  static List<VendorOperatingHourEntry> fromOperatingHoursConfig(
+    OperatingHoursConfig config,
+  ) {
+    return [
+      for (final day in config.days)
+        VendorOperatingHourEntry(
+          dayOfWeek: _apiDayFromWeekday(day.day),
+          opensAt: _apiTimeFromMinutes(day.openMinutes),
+          closesAt: _apiTimeFromMinutes(day.closeMinutes),
+          isClosed: day.isClosed,
+        ),
+    ];
+  }
+}
+
+int _parseApiTime(String value) {
+  final trimmed = value.trim();
+  final match24 = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(trimmed);
+  if (match24 != null) {
+    return int.parse(match24.group(1)!) * 60 + int.parse(match24.group(2)!);
+  }
+  final match12 = RegExp(r'^(\d{1,2}):(\d{2})\s*(AM|PM)$', caseSensitive: false)
+      .firstMatch(trimmed);
+  if (match12 != null) {
+    var hours = int.parse(match12.group(1)!) % 12;
+    final minutes = int.parse(match12.group(2)!);
+    if (match12.group(3)!.toUpperCase() == 'PM') {
+      hours += 12;
+    }
+    return hours * 60 + minutes;
+  }
+  return 9 * 60;
+}
+
+String _apiTimeFromMinutes(int minutes) {
+  final clamped = minutes.clamp(0, 24 * 60 - 1);
+  final hours = clamped ~/ 60;
+  final mins = clamped % 60;
+  return '${hours.toString().padLeft(2, '0')}:${mins.toString().padLeft(2, '0')}';
+}
+
+Weekday _weekdayFromApiDay(int dayOfWeek) {
+  return Weekday.values[(dayOfWeek + 6) % 7];
+}
+
+int _apiDayFromWeekday(Weekday day) => (day.index + 1) % 7;

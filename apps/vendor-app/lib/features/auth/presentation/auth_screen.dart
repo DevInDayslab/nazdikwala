@@ -1,23 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_logo.dart';
+import '../application/auth_provider.dart';
 import 'otp_screen.dart';
 
-class AuthScreen extends StatefulWidget {
+class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key});
 
   @override
-  State<AuthScreen> createState() => _AuthScreenState();
+  ConsumerState<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _AuthScreenState extends State<AuthScreen> {
+class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _phoneController = TextEditingController();
   final _phoneFocusNode = FocusNode();
+  bool _sending = false;
 
   @override
   void dispose() {
@@ -26,7 +30,7 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
-  void _sendOtp() {
+  Future<void> _sendOtp() async {
     final phone = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
     if (phone.length != 10) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -34,12 +38,28 @@ class _AuthScreenState extends State<AuthScreen> {
       );
       return;
     }
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => OtpScreen(phone: phone),
-      ),
-    );
+
+    setState(() => _sending = true);
+    try {
+      final reqId = await requestVendorLoginOtp(ref, phone);
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => OtpScreen(phone: phone, reqId: reqId),
+        ),
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      final message = error is ApiException
+          ? error.message
+          : error.toString();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   @override
@@ -136,7 +156,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         focusNode: _phoneFocusNode,
                       ),
                       VGapPx(20),
-                      _SendOtpButton(r: r, onPressed: _sendOtp),
+                      _SendOtpButton(r: r, loading: _sending, onPressed: _sendOtp),
                       VGapPx(18),
                       Center(
                         child: Text.rich(
@@ -253,10 +273,15 @@ class _PhoneInputRow extends StatelessWidget {
 }
 
 class _SendOtpButton extends StatelessWidget {
-  const _SendOtpButton({required this.r, required this.onPressed});
+  const _SendOtpButton({
+    required this.r,
+    required this.onPressed,
+    this.loading = false,
+  });
 
   final AppResponsive r;
   final VoidCallback onPressed;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -264,7 +289,7 @@ class _SendOtpButton extends StatelessWidget {
       width: double.infinity,
       height: r.rh(54),
       child: ElevatedButton(
-        onPressed: onPressed,
+        onPressed: loading ? null : onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.brandOrange,
           foregroundColor: Colors.white,
@@ -278,7 +303,16 @@ class _SendOtpButton extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-        child: const Text('Send OTP'),
+        child: loading
+            ? SizedBox(
+                width: r.sp(22),
+                height: r.sp(22),
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : const Text('Send OTP'),
       ),
     );
   }

@@ -6,6 +6,8 @@ import 'package:vendor_app/features/onboarding/presentation/fulfillment_payment_
 import 'package:vendor_app/features/onboarding/presentation/launch_confirmation_screen.dart';
 import 'package:vendor_app/features/onboarding/domain/vendor_business_category.dart';
 
+import 'support/vendor_test_harness.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -20,11 +22,10 @@ void main() {
       (WidgetTester tester) async {
     setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: LaunchConfirmationScreen(
-          shopName: 'Sharma General Store',
-        ),
+    await pumpVendorMaterialApp(
+      tester,
+      home: const LaunchConfirmationScreen(
+        shopName: 'Sharma General Store',
       ),
     );
 
@@ -42,11 +43,10 @@ void main() {
       (WidgetTester tester) async {
     setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: LaunchConfirmationScreen(
-          shopName: 'Sharma General Store',
-        ),
+    await pumpVendorMaterialApp(
+      tester,
+      home: const LaunchConfirmationScreen(
+        shopName: 'Sharma General Store',
       ),
     );
 
@@ -64,17 +64,19 @@ void main() {
       (WidgetTester tester) async {
     setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: FulfillmentPaymentScreen(
-          vertical: BusinessCategory.retail,
-          categoryId: 'grocery-kirana',
-          shopName: 'Sharma General Store',
-        ),
+    await pumpVendorMaterialApp(
+      tester,
+      home: const FulfillmentPaymentScreen(
+        vertical: BusinessCategory.retail,
+        categoryId: 'grocery-kirana',
+        shopName: 'Sharma General Store',
       ),
     );
 
     await tester.tap(find.byKey(const Key('launch_store_button')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('store_timings_launch')));
     await tester.pumpAndSettle();
 
     expect(find.byType(LaunchConfirmationScreen), findsOneWidget);

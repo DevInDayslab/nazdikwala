@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_config.dart';
+import '../../vendor/application/vendor_profile_provider.dart';
 import '../data/operating_hours_local_store.dart';
 import '../domain/operating_hours.dart';
 
@@ -8,61 +10,79 @@ class OperatingHoursNotifier extends Notifier<OperatingHoursConfig> {
       ref.read(operatingHoursLocalStoreProvider);
 
   @override
-  OperatingHoursConfig build() => _store.load();
+  OperatingHoursConfig build() {
+    final profile = ref.watch(myVendorProvider).asData?.value;
+    if (AppConfig.useApi &&
+        profile != null &&
+        profile.operatingHours.isNotEmpty) {
+      return profile.toOperatingHoursConfig();
+    }
+    return _store.load();
+  }
 
-  Future<void> setAutoAvailabilityEnabled(bool enabled) async {
-    final next = state.copyWith(autoAvailabilityEnabled: enabled);
+  Future<void> _persistLocal(OperatingHoursConfig next) async {
     state = next;
     await _store.save(next);
   }
 
+  Future<void> syncToApi() async {
+    if (!AppConfig.useApi) return;
+    final vendor = ref.read(myVendorProvider).asData?.value;
+    if (vendor == null) return;
+    await ref.read(vendorProfileProvider.notifier).saveOperatingHours(state);
+  }
+
+  Future<void> setAutoAvailabilityEnabled(bool enabled) async {
+    await _persistLocal(state.copyWith(autoAvailabilityEnabled: enabled));
+    await syncToApi();
+  }
+
   Future<void> setManualOnline(bool online) async {
-    final next = state.copyWith(manualOnline: online);
-    state = next;
-    await _store.save(next);
+    await _persistLocal(state.copyWith(manualOnline: online));
   }
 
   /// Takes manual control of storefront availability (disables auto schedule).
   Future<void> setManualAvailability(bool online) async {
-    final next = state.copyWith(
-      autoAvailabilityEnabled: false,
-      manualOnline: online,
+    await _persistLocal(
+      state.copyWith(
+        autoAvailabilityEnabled: false,
+        manualOnline: online,
+      ),
     );
-    state = next;
-    await _store.save(next);
   }
 
   Future<void> updateDay(DaySchedule day) async {
-    final next = state.withDay(day);
-    state = next;
-    await _store.save(next);
+    await _persistLocal(state.withDay(day));
+    await syncToApi();
   }
 
   Future<void> setLunchBreakEnabled(bool enabled) async {
-    final next = state.copyWith(
-      lunchBreak: state.lunchBreak.copyWith(enabled: enabled),
+    await _persistLocal(
+      state.copyWith(
+        lunchBreak: state.lunchBreak.copyWith(enabled: enabled),
+      ),
     );
-    state = next;
-    await _store.save(next);
+    await syncToApi();
   }
 
   Future<void> setLunchBreakTimes({
     required int fromMinutes,
     required int untilMinutes,
   }) async {
-    final next = state.copyWith(
-      lunchBreak: state.lunchBreak.copyWith(
-        fromMinutes: fromMinutes,
-        untilMinutes: untilMinutes,
+    await _persistLocal(
+      state.copyWith(
+        lunchBreak: state.lunchBreak.copyWith(
+          fromMinutes: fromMinutes,
+          untilMinutes: untilMinutes,
+        ),
       ),
     );
-    state = next;
-    await _store.save(next);
+    await syncToApi();
   }
 
   Future<void> replaceAll(OperatingHoursConfig config) async {
-    state = config;
-    await _store.save(config);
+    await _persistLocal(config);
+    await syncToApi();
   }
 }
 

@@ -1,0 +1,357 @@
+import '../../../core/constants/customer_preview_photos.dart';
+import '../domain/new_order_request.dart';
+import '../domain/order_details.dart';
+import '../domain/payment_claim.dart';
+import '../domain/rider_assignment.dart';
+import '../domain/vendor_order.dart';
+import '../../catalog/domain/vendor_product.dart';
+
+class VendorOrderApiSummary {
+  const VendorOrderApiSummary({
+    required this.id,
+    required this.orderNumber,
+    required this.orderStatus,
+    required this.fulfillmentType,
+    required this.totalAmountMinor,
+    this.customerName,
+    this.customerPhone,
+    this.customerPhotoUrl,
+    this.itemCount = 0,
+    this.itemSummaries = const [],
+    this.distanceLabel,
+    this.expiresAt,
+    this.paymentStatus,
+    this.paymentMode,
+    this.createdAt,
+  });
+
+  final String id;
+  final String orderNumber;
+  final String orderStatus;
+  final String fulfillmentType;
+  final int totalAmountMinor;
+  final String? customerName;
+  final String? customerPhone;
+  final String? customerPhotoUrl;
+  final int itemCount;
+  final List<String> itemSummaries;
+  final String? distanceLabel;
+  final DateTime? expiresAt;
+  final String? paymentStatus;
+  final String? paymentMode;
+  final DateTime? createdAt;
+
+  factory VendorOrderApiSummary.fromJson(Map<String, dynamic> json) {
+    final customer = json['customer'];
+    Map<String, dynamic>? customerMap;
+    if (customer is Map<String, dynamic>) {
+      customerMap = customer;
+    } else if (customer is Map) {
+      customerMap = Map<String, dynamic>.from(customer);
+    }
+
+    final rawItems = json['itemSummaries'];
+    final summaries = <String>[];
+    if (rawItems is List) {
+      for (final entry in rawItems) {
+        if (entry is String) summaries.add(entry);
+      }
+    }
+
+    return VendorOrderApiSummary(
+      id: json['id'] as String? ?? '',
+      orderNumber: json['orderNumber'] as String? ?? '',
+      orderStatus: json['orderStatus'] as String? ?? 'INITIATED',
+      fulfillmentType: json['fulfillmentType'] as String? ?? 'VENDOR_DELIVERY',
+      totalAmountMinor: (json['totalAmountMinor'] as num?)?.toInt() ?? 0,
+      customerName: customerMap?['name'] as String? ??
+          json['customerName'] as String?,
+      customerPhone: customerMap?['phone'] as String? ??
+          json['customerPhone'] as String?,
+      customerPhotoUrl: customerMap?['imageUrl'] as String? ??
+          json['customerPhotoUrl'] as String?,
+      itemCount: (json['itemCount'] as num?)?.toInt() ??
+          summaries.length,
+      itemSummaries: summaries,
+      distanceLabel: json['distance'] as String? ?? json['distanceLabel'] as String?,
+      expiresAt: DateTime.tryParse(json['expiresAt'] as String? ?? ''),
+      paymentStatus: json['paymentStatus'] as String?,
+      paymentMode: json['paymentMode'] as String?,
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
+    );
+  }
+
+  VendorOrder toVendorOrder() {
+    final name = customerName?.trim().isNotEmpty == true
+        ? customerName!.trim()
+        : 'Customer';
+    return VendorOrder(
+      orderNumber: orderNumber.startsWith('#')
+          ? orderNumber
+          : '#$orderNumber',
+      customerName: name,
+      customerPhotoUrl:
+          customerPhotoUrl ?? CustomerPreviewPhotos.forName(name),
+      itemCount: itemCount > 0 ? itemCount : itemSummaries.length,
+      totalLabel: VendorProduct.formatRupeeMinor(totalAmountMinor),
+      status: _listStatus(orderStatus),
+      deliveryType: _deliveryType(fulfillmentType),
+      distanceLabel: distanceLabel,
+      itemSummaries: itemSummaries,
+      acceptWindow: _acceptWindow(),
+    );
+  }
+
+  Duration? _acceptWindow() {
+    if (orderStatus != 'PENDING_VENDOR_ACCEPTANCE') return null;
+    if (expiresAt == null) return const Duration(minutes: 4, seconds: 30);
+    final remaining = expiresAt!.difference(DateTime.now());
+    if (remaining.isNegative) return Duration.zero;
+    return remaining;
+  }
+
+  static VendorListOrderStatus _listStatus(String status) {
+    return switch (status) {
+      'PENDING_VENDOR_ACCEPTANCE' => VendorListOrderStatus.pending,
+      'CONFIRMED' || 'PACKING' => VendorListOrderStatus.preparing,
+      'OUT_FOR_DELIVERY' => VendorListOrderStatus.outForDelivery,
+      'DELIVERED' || 'COMPLETED' => VendorListOrderStatus.delivered,
+      _ => VendorListOrderStatus.preparing,
+    };
+  }
+
+  static VendorOrderDeliveryType _deliveryType(String fulfillmentType) {
+    return switch (fulfillmentType) {
+      'SELF_PICKUP' => VendorOrderDeliveryType.pickup,
+      _ => VendorOrderDeliveryType.delivery,
+    };
+  }
+}
+
+class VendorOrderApiDetail {
+  const VendorOrderApiDetail({
+    required this.summary,
+    required this.items,
+    this.taxesMinor = 0,
+    this.deliveryAddress,
+    this.customerNotes,
+    this.riderName,
+    this.riderPhone,
+    this.paymentMethodLabel,
+  });
+
+  final VendorOrderApiSummary summary;
+  final List<VendorOrderApiLineItem> items;
+  final int taxesMinor;
+  final String? deliveryAddress;
+  final String? customerNotes;
+  final String? riderName;
+  final String? riderPhone;
+  final String? paymentMethodLabel;
+
+  factory VendorOrderApiDetail.fromJson(Map<String, dynamic> json) {
+    final bill = json['bill'];
+    Map<String, dynamic>? billMap;
+    if (bill is Map<String, dynamic>) {
+      billMap = bill;
+    } else if (bill is Map) {
+      billMap = Map<String, dynamic>.from(bill);
+    }
+
+    final rawItems = json['items'];
+    final items = <VendorOrderApiLineItem>[];
+    if (rawItems is List) {
+      for (final entry in rawItems) {
+        if (entry is Map<String, dynamic>) {
+          items.add(VendorOrderApiLineItem.fromJson(entry));
+        } else if (entry is Map) {
+          items.add(
+            VendorOrderApiLineItem.fromJson(Map<String, dynamic>.from(entry)),
+          );
+        }
+      }
+    }
+
+    final deliveryAddress = json['deliveryAddress'];
+    String? addressLabel;
+    if (deliveryAddress is String) {
+      addressLabel = deliveryAddress;
+    } else if (deliveryAddress is Map<String, dynamic>) {
+      addressLabel = deliveryAddress['addressLine'] as String? ??
+          deliveryAddress['label'] as String?;
+    } else if (deliveryAddress is Map) {
+      final map = Map<String, dynamic>.from(deliveryAddress);
+      addressLabel =
+          map['addressLine'] as String? ?? map['label'] as String?;
+    }
+
+    return VendorOrderApiDetail(
+      summary: VendorOrderApiSummary.fromJson(json),
+      items: items,
+      taxesMinor: (billMap?['taxAmountMinor'] as num?)?.toInt() ?? 0,
+      deliveryAddress: addressLabel,
+      customerNotes: json['customerNotes'] as String?,
+      riderName: json['riderName'] as String?,
+      riderPhone: json['riderPhone'] as String?,
+      paymentMethodLabel: summaryPaymentLabel(json['paymentMode'] as String?),
+    );
+  }
+
+  static String? summaryPaymentLabel(String? paymentMode) {
+    return switch (paymentMode) {
+      'DIRECT_UPI' => 'UPI',
+      'RAZORPAY' => 'Razorpay',
+      'COD' => 'Cash on delivery',
+      _ => paymentMode,
+    };
+  }
+
+  NewOrderRequest toNewOrderRequest() {
+    final name = summary.customerName?.trim().isNotEmpty == true
+        ? summary.customerName!.trim()
+        : 'Customer';
+    final phone = summary.customerPhone ?? '';
+    return NewOrderRequest(
+      customerName: name,
+      customerInitials: _initialsFor(name),
+      customerPhotoUrl:
+          summary.customerPhotoUrl ?? CustomerPreviewPhotos.forName(name),
+      distanceLabel: summary.distanceLabel == null
+          ? 'Nearby'
+          : '${summary.distanceLabel} away',
+      phoneLabel: _formatPhoneLabel(phone),
+      phoneE164: _normalizePhoneE164(phone),
+      totalLabel: VendorProduct.formatRupeeMinor(summary.totalAmountMinor),
+      items: [
+        for (final item in items)
+          NewOrderLineItem(
+            quantity: item.quantity,
+            name: item.name,
+            priceLabel: VendorProduct.formatRupeeMinor(item.lineTotalMinor),
+          ),
+      ],
+      taxesLabel: VendorProduct.formatRupeeMinor(taxesMinor),
+      deliveryAddress: deliveryAddress ?? 'Address not available',
+      acceptWindow: summary._acceptWindow() ??
+          const Duration(minutes: 4, seconds: 30),
+    );
+  }
+
+  OrderDetails toOrderDetails() {
+    final name = summary.customerName?.trim().isNotEmpty == true
+        ? summary.customerName!.trim()
+        : 'Customer';
+    final phone = summary.customerPhone ?? '';
+    final rider = riderName != null && riderName!.trim().isNotEmpty
+        ? RiderAssignment(
+            name: riderName!,
+            contactNumber: riderPhone?.replaceAll(RegExp(r'\D'), '') ?? '',
+          )
+        : null;
+
+    return OrderDetails(
+      orderNumber: summary.orderNumber.startsWith('#')
+          ? summary.orderNumber
+          : '#${summary.orderNumber}',
+      customerName: name,
+      customerInitials: _initialsFor(name),
+      customerPhotoUrl:
+          summary.customerPhotoUrl ?? CustomerPreviewPhotos.forName(name),
+      distanceLabel: summary.distanceLabel ?? 'Nearby',
+      phoneLabel: _formatPhoneLabel(phone),
+      phoneE164: _normalizePhoneE164(phone),
+      items: [
+        for (final item in items)
+          OrderDetailsLineItem(
+            quantity: item.quantity,
+            name: item.name,
+            priceLabel: VendorProduct.formatRupeeMinor(item.lineTotalMinor),
+          ),
+      ],
+      taxesLabel: VendorProduct.formatRupeeMinor(taxesMinor),
+      totalLabel: VendorProduct.formatRupeeMinor(summary.totalAmountMinor),
+      currentStep: _stepForStatus(summary.orderStatus),
+      deliveryType: VendorOrderApiSummary._deliveryType(summary.fulfillmentType),
+      rider: rider,
+    );
+  }
+
+  PaymentClaim toPaymentClaim() {
+    final request = toNewOrderRequest();
+    return PaymentClaim.fromOrderRequest(
+      request,
+      orderNumber: summary.orderNumber.startsWith('#')
+          ? summary.orderNumber
+          : '#${summary.orderNumber}',
+      paymentMethodLabel: paymentMethodLabel ?? 'UPI',
+    );
+  }
+
+  static OrderFulfillmentStep _stepForStatus(String status) {
+    return switch (status) {
+      'PENDING_VENDOR_ACCEPTANCE' => OrderFulfillmentStep.accepted,
+      'CONFIRMED' => OrderFulfillmentStep.accepted,
+      'PACKING' => OrderFulfillmentStep.preparing,
+      'OUT_FOR_DELIVERY' => OrderFulfillmentStep.outForDelivery,
+      'DELIVERED' || 'COMPLETED' => OrderFulfillmentStep.delivered,
+      _ => OrderFulfillmentStep.preparing,
+    };
+  }
+}
+
+class VendorOrderApiLineItem {
+  const VendorOrderApiLineItem({
+    required this.name,
+    required this.quantity,
+    required this.lineTotalMinor,
+  });
+
+  final String name;
+  final int quantity;
+  final int lineTotalMinor;
+
+  factory VendorOrderApiLineItem.fromJson(Map<String, dynamic> json) {
+    final unitPrice = (json['unitPriceMinor'] as num?)?.toInt() ?? 0;
+    final quantity = (json['quantity'] as num?)?.toInt() ?? 1;
+    return VendorOrderApiLineItem(
+      name: json['name'] as String? ?? 'Item',
+      quantity: quantity,
+      lineTotalMinor: (json['lineTotalMinor'] as num?)?.toInt() ??
+          unitPrice * quantity,
+    );
+  }
+}
+
+String _initialsFor(String name) {
+  final parts = name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((part) => part.isNotEmpty)
+      .toList();
+  if (parts.isEmpty) return 'NA';
+  if (parts.length == 1) {
+    final word = parts.first;
+    return word.substring(0, word.length >= 2 ? 2 : 1).toUpperCase();
+  }
+  return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+}
+
+String _formatPhoneLabel(String phone) {
+  final digits = phone.replaceAll(RegExp(r'\D'), '');
+  if (digits.length == 10) {
+    return '+91 ${digits.substring(0, 5)} ${digits.substring(5)}';
+  }
+  if (digits.length == 12 && digits.startsWith('91')) {
+    final local = digits.substring(2);
+    return '+91 ${local.substring(0, 5)} ${local.substring(5)}';
+  }
+  return phone.isEmpty ? '+91' : phone;
+}
+
+String _normalizePhoneE164(String phone) {
+  final digits = phone.replaceAll(RegExp(r'\D'), '');
+  if (digits.length == 10) return '+91$digits';
+  if (digits.startsWith('91') && digits.length == 12) return '+$digits';
+  if (phone.startsWith('+')) return phone;
+  return '+$digits';
+}
