@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import { jobs, vendors } from "./schema/index.js";
+import { verifyPendingOwnerVendors } from "./verify-pending-vendors.js";
 
 export const DEFAULT_SEED_LAT = 23.2599;
 export const DEFAULT_SEED_LNG = 77.4126;
@@ -100,6 +101,7 @@ export async function relocateSeedData(
     baseLat,
     baseLng,
   );
+  await verifyPendingOwnerVendors(db);
 
   return { vendorsUpdated, jobsUpdated };
 }

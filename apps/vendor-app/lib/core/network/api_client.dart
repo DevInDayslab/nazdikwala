@@ -112,6 +112,8 @@ class ApiClient {
     });
   }
 
+  Future<bool> refreshSession() => _refreshAccessToken();
+
   Future<bool> _performRefresh() async {
     final refreshToken = await _tokenStorage.getRefreshToken();
     if (refreshToken == null || refreshToken.isEmpty) {
@@ -159,7 +161,7 @@ class ApiClient {
     return runApiRequest(() async {
       final response = await _dio.post<Map<String, dynamic>>(
         path,
-        data: body,
+        data: body ?? const <String, dynamic>{},
       );
       return response.data ?? {};
     });

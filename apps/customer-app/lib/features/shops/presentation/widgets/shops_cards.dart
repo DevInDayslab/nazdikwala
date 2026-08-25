@@ -245,78 +245,81 @@ class ShopListCard extends StatelessWidget {
               ),
             ],
           ),
-          child: ClipRRect(
-            borderRadius: radius,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      return HomeCardImage(
-                        width: constraints.maxWidth,
-                        height: constraints.maxHeight,
-                        imageColor: shop.imageColor,
-                        placeholderIcon: shop.placeholderIcon,
-                        imageUrl: shop.imageUrl,
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(r.radiusLg),
-                        ),
-                      );
-                    },
+          child: SizedBox(
+            height: cardHeight(r),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        return HomeCardImage(
+                          width: constraints.maxWidth,
+                          height: constraints.maxHeight,
+                          imageColor: shop.imageColor,
+                          placeholderIcon: shop.placeholderIcon,
+                          imageUrl: shop.imageUrl,
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(r.radiusLg),
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    r.rw(10),
-                    r.rh(8),
-                    r.rw(10),
-                    r.rh(10),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        shop.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(13),
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                          height: 1.2,
-                        ),
-                      ),
-                      VGapPx(4),
-                      Text(
-                        '${shop.category} · ${shop.rating}★ (${shop.reviewCount}) · ${shop.distance}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(11),
-                          fontWeight: FontWeight.w400,
-                          color: AppColors.textMuted,
-                          height: 1.35,
-                        ),
-                      ),
-                      if (shop.offer != null) ...[
-                        VGapPx(6),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      r.rw(10),
+                      r.rh(8),
+                      r.rw(10),
+                      r.rh(10),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          shop.offer!,
+                          shop.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
-                            fontSize: r.sp(12),
+                            fontSize: r.sp(13),
                             fontWeight: FontWeight.w700,
-                            color: AppColors.promoGreen,
+                            color: AppColors.textPrimary,
                             height: 1.2,
                           ),
                         ),
+                        VGapPx(4),
+                        Text(
+                          '${shop.category} · ${shop.rating}★ (${shop.reviewCount}) · ${shop.distance}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(11),
+                            fontWeight: FontWeight.w400,
+                            color: AppColors.textMuted,
+                            height: 1.35,
+                          ),
+                        ),
+                        if (shop.offer != null) ...[
+                          VGapPx(6),
+                          Text(
+                            shop.offer!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(12),
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.promoGreen,
+                              height: 1.2,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

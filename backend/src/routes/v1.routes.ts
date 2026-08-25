@@ -11,6 +11,9 @@ import { validateBody, validateParams, validateQuery } from "../middleware/valid
 import type { AuthenticatedRequest } from "../types/auth.js";
 import { badRequest, notFound } from "../utils/errors.js";
 import { relocateSeedData } from "../db/relocate-vendors.js";
+import { messagingHub } from "../realtime/messaging-hub.js";
+import { presenceHub } from "../realtime/presence-hub.js";
+import { openSseStream } from "../realtime/sse.js";
 import {
   addressBodySchema,
   addressIdParamsSchema,
@@ -58,6 +61,11 @@ import {
   conversationIdParamsSchema,
   createConversationBodySchema,
   sendMessageBodySchema,
+  jobsListQuerySchema,
+  createJobBodySchema,
+  jobIdParamsSchema,
+  jobApplicationBodySchema,
+  createTableBookingBodySchema,
 } from "../validators/index.js";
 
 const paymentOrderBodySchema = z.object({ orderId: z.string().uuid() });
@@ -809,7 +817,7 @@ export async function registerV1Routes(app: FastifyInstance) {
       const body = request.body as {
         role: "customer" | "vendor";
         vendorId?: string;
-        screenshotAssetId?: string;
+        screenshotAssetId?: string | null;
         outcome?: "received" | "denied";
         reason?: string;
       };
@@ -1100,6 +1108,19 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
   );
 
+  app.get(
+    "/conversations/events",
+    { preHandler: [authenticate] },
+    async (request, reply) => {
+      const user = (request as AuthenticatedRequest).user;
+      openSseStream(request, reply, {
+        onSubscribe: (send) =>
+          messagingHub.subscribeCustomer(user.id, send),
+        onConnect: () => presenceHub.connectCustomer(user.id),
+      });
+    },
+  );
+
   app.post(
     "/conversations",
     {
@@ -1178,11 +1199,43 @@ export async function registerV1Routes(app: FastifyInstance) {
   );
 
   app.get(
+    "/conversations/:conversationId/events",
+    {
+      preHandler: [authenticate, validateParams(conversationIdParamsSchema)],
+    },
+    async (request, reply) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { conversationId } = request.params as { conversationId: string };
+      await services.messaging.getConversationForCustomer(
+        user.id,
+        conversationId,
+      );
+      openSseStream(request, reply, {
+        onSubscribe: (send) =>
+          messagingHub.subscribeConversation(conversationId, send),
+        onConnect: () => presenceHub.connectCustomer(user.id),
+      });
+    },
+  );
+
+  app.get(
     "/vendors/me/conversations",
     { preHandler: [authenticate, requireVendor] },
     async (request) => {
       const vendor = (request as VendorAuthenticatedRequest).vendor;
       return { data: await services.messaging.listForVendor(vendor.id) };
+    },
+  );
+
+  app.get(
+    "/vendors/me/conversations/events",
+    { preHandler: [authenticate, requireVendor] },
+    async (request, reply) => {
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      openSseStream(request, reply, {
+        onSubscribe: (send) => messagingHub.subscribeVendor(vendor.id, send),
+        onConnect: () => presenceHub.connectVendor(vendor.id),
+      });
     },
   );
 
@@ -1267,6 +1320,30 @@ export async function registerV1Routes(app: FastifyInstance) {
   );
 
   app.get(
+    "/vendors/me/conversations/:conversationId/events",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(conversationIdParamsSchema),
+      ],
+    },
+    async (request, reply) => {
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      const { conversationId } = request.params as { conversationId: string };
+      await services.messaging.getConversationForVendor(
+        vendor.id,
+        conversationId,
+      );
+      openSseStream(request, reply, {
+        onSubscribe: (send) =>
+          messagingHub.subscribeConversation(conversationId, send),
+        onConnect: () => presenceHub.connectVendor(vendor.id),
+      });
+    },
+  );
+
+  app.get(
     "/notifications",
     { preHandler: [authenticate, validateQuery(paginationQuerySchema)] },
     async (request) => {
@@ -1290,27 +1367,99 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
   );
 
-  app.get("/jobs", async () => {
-    const jobs = await repos.jobs.listActive();
-    return {
-      data: jobs.map((job) => ({
-        id: job.id,
-        vendorId: job.vendorId,
-        title: job.title,
-        description: job.description,
-        employmentType: job.employmentType,
-        salaryMinMinor: job.salaryMin
-          ? Math.round(Number(job.salaryMin) * 100)
-          : null,
-        salaryMaxMinor: job.salaryMax
-          ? Math.round(Number(job.salaryMax) * 100)
-          : null,
-        location: job.location,
-        isBoosted: job.isBoosted,
-        status: job.status,
-      })),
-    };
+  app.get("/jobs", async (request) => {
+    const query = jobsListQuerySchema.parse(request.query ?? {});
+    const data = await services.verticals.listJobs({
+      lat: query.lat,
+      lng: query.lng,
+      radiusMeters: query.radiusMeters,
+      limit: query.limit,
+    });
+    return { data };
   });
+
+  app.post(
+    "/jobs/:jobId/applications",
+    {
+      preHandler: [
+        authenticate,
+        validateParams(jobIdParamsSchema),
+        validateBody(jobApplicationBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { jobId } = request.params as { jobId: string };
+      const body = request.body as { message?: string };
+      return services.verticals.applyToJob(user.id, jobId, body);
+    },
+  );
+
+  app.post(
+    "/table-bookings",
+    {
+      preHandler: [
+        authenticate,
+        validateBody(createTableBookingBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as Parameters<
+        typeof services.verticals.createTableBooking
+      >[1];
+      return services.verticals.createTableBooking(user.id, body);
+    },
+  );
+
+  app.get(
+    "/table-bookings",
+    { preHandler: authenticate },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return {
+        data: await services.verticals.listCustomerTableBookings(user.id),
+      };
+    },
+  );
+
+  app.get(
+    "/vendors/me/jobs",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return { data: await services.verticals.listVendorJobs(user.id) };
+    },
+  );
+
+  app.post(
+    "/vendors/me/jobs",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(createJobBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as Parameters<
+        typeof services.verticals.createJob
+      >[1];
+      return services.verticals.createJob(user.id, body);
+    },
+  );
+
+  app.get(
+    "/vendors/me/table-bookings",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return {
+        data: await services.verticals.listVendorTableBookings(user.id),
+      };
+    },
+  );
 
   app.get("/services", async () => {
     const servicesList = await repos.services.listAvailable();

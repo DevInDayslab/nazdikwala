@@ -35,6 +35,12 @@ type VendorWithDistance = {
   isOpenNow: boolean;
 };
 
+const integrationTestVendorNamePattern = /^Integration Shop \d+$/;
+
+function isIntegrationTestVendor(name: string) {
+  return integrationTestVendorNamePattern.test(name.trim());
+}
+
 export class DiscoveryService {
   constructor(private readonly repos: Repositories) {}
 
@@ -174,6 +180,12 @@ export class DiscoveryService {
       filtered = filtered.filter((entry) => entry.isOpenNow);
     }
 
+    if (process.env.API_ENV !== "production") {
+      filtered = filtered.filter(
+        (entry) => !isIntegrationTestVendor(entry.vendor.name),
+      );
+    }
+
     const sortBy = input.sortBy ?? "nearby";
     filtered = this.rankVendors(filtered, sortBy);
 
@@ -289,15 +301,21 @@ export class DiscoveryService {
       }),
     }));
 
-    const vendors = vendorRows.map((vendor) =>
-      serializeVendorSummary(vendor, {
-        lat,
-        lng,
-        categoryName: vendor.categoryId
-          ? categoryById.get(vendor.categoryId)
-          : undefined,
-      }),
-    );
+    const vendors = vendorRows
+      .filter(
+        (vendor) =>
+          process.env.API_ENV === "production" ||
+          !isIntegrationTestVendor(vendor.name),
+      )
+      .map((vendor) =>
+        serializeVendorSummary(vendor, {
+          lat,
+          lng,
+          categoryName: vendor.categoryId
+            ? categoryById.get(vendor.categoryId)
+            : undefined,
+        }),
+      );
 
     return { products, vendors };
   }

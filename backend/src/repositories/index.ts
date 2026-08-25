@@ -13,8 +13,10 @@ import { UserRepository } from "../repositories/user.repository.js";
 import { VendorRepository } from "../repositories/vendor.repository.js";
 import { CatalogRepository } from "../repositories/catalog.repository.js";
 import {
+  JobApplicationsRepository,
   JobsRepository,
   ServicesRepository,
+  TableBookingsRepository,
 } from "../repositories/verticals.repository.js";
 
 export function createRepositories(db: PostgresJsDatabase<typeof schema>) {
@@ -31,6 +33,8 @@ export function createRepositories(db: PostgresJsDatabase<typeof schema>) {
     catalog: new CatalogRepository(db),
     media: new MediaRepository(db),
     jobs: new JobsRepository(db),
+    jobApplications: new JobApplicationsRepository(db),
+    tableBookings: new TableBookingsRepository(db),
     services: new ServicesRepository(db),
   };
 }

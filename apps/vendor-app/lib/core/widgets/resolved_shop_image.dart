@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../cache/shop_image_memory_cache.dart';
 import '../network/api_client.dart';
 import '../network/api_url_resolver.dart';
 
@@ -27,10 +27,16 @@ class ResolvedShopImage extends ConsumerStatefulWidget {
 class _ResolvedShopImageState extends ConsumerState<ResolvedShopImage> {
   Uint8List? _bytes;
   Object? _error;
+  bool _loading = false;
 
   @override
   void initState() {
     super.initState();
+    final cached = ShopImageMemoryCache.peek(widget.source);
+    if (cached != null) {
+      _bytes = cached;
+      return;
+    }
     _load();
   }
 
@@ -38,9 +44,13 @@ class _ResolvedShopImageState extends ConsumerState<ResolvedShopImage> {
   void didUpdateWidget(covariant ResolvedShopImage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.source != widget.source) {
-      _bytes = null;
+      final cached = ShopImageMemoryCache.peek(widget.source);
+      _bytes = cached;
       _error = null;
-      _load();
+      _loading = cached == null;
+      if (cached == null) {
+        _load();
+      }
     }
   }
 
@@ -51,17 +61,39 @@ class _ResolvedShopImageState extends ConsumerState<ResolvedShopImage> {
       return;
     }
 
+    final cached = ShopImageMemoryCache.peek(widget.source);
+    if (cached != null) {
+      if (!mounted) return;
+      setState(() {
+        _bytes = cached;
+        _error = null;
+        _loading = false;
+      });
+      return;
+    }
+
+    if (!_loading) {
+      setState(() => _loading = true);
+    }
+
     try {
       final client = ref.read(apiClientProvider);
-      final bytes = await client.getBytes(resolved);
+      final bytes = await ShopImageMemoryCache.fetch(
+        widget.source,
+        () => client.getBytes(resolved),
+      );
       if (!mounted) return;
       setState(() {
         _bytes = bytes;
         _error = null;
+        _loading = false;
       });
     } on Object catch (error) {
       if (!mounted) return;
-      setState(() => _error = error);
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
     }
   }
 
@@ -69,7 +101,11 @@ class _ResolvedShopImageState extends ConsumerState<ResolvedShopImage> {
   Widget build(BuildContext context) {
     final bytes = _bytes;
     if (bytes != null) {
-      return Image.memory(bytes, fit: widget.fit);
+      return Image.memory(
+        bytes,
+        fit: widget.fit,
+        gaplessPlayback: true,
+      );
     }
     if (_error != null) {
       return widget.fallback;

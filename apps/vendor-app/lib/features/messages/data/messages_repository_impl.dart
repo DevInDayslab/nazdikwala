@@ -68,6 +68,7 @@ class VendorMessagesRepositoryImpl {
     final orderNumber = json['orderNumber'] as String?;
     return MessageThread(
       id: json['id'] as String,
+      customerUserId: json['customerUserId'] as String?,
       title: json['customerName'] as String? ?? 'Customer',
       preview: json['lastMessagePreview'] as String? ?? '',
       timeLabel: json['timeLabel'] as String? ?? '',
@@ -76,6 +77,7 @@ class VendorMessagesRepositoryImpl {
       photoUrl: json['customerImageUrl'] as String?,
       isUnread: json['isUnread'] as bool? ?? false,
       unreadCount: json['unreadCount'] as int? ?? 0,
+      isOnline: json['peerIsOnline'] as bool? ?? false,
       tag: orderNumber != null
           ? MessageThreadTag(
               label: 'Order $orderNumber',

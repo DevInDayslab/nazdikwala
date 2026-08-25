@@ -19,6 +19,18 @@ final pastOrdersProvider = FutureProvider<List<PastOrder>>((ref) async {
   return ref.watch(ordersRepositoryProvider).listPastOrders();
 });
 
+final orderDetailProvider = FutureProvider.family<OrderDetail?, String>(
+  (ref, orderId) async {
+    if (!AppConfig.useApi) {
+      return OrdersMockData.detailFor(orderId);
+    }
+    if (!ref.watch(onboardingProvider).isAuthenticated) {
+      throw Exception('Please sign in to view this order');
+    }
+    return ref.read(ordersRepositoryProvider).getOrderDetail(orderId);
+  },
+);
+
 class OrdersState {
   const OrdersState({
     this.activeOrders = const [],

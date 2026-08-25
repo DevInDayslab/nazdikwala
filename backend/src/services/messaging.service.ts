@@ -1,3 +1,5 @@
+import { messagingHub } from "../realtime/messaging-hub.js";
+import { presenceHub } from "../realtime/presence-hub.js";
 import type { Repositories } from "../repositories/index.js";
 import type { MessagingRepository } from "../repositories/messaging.repository.js";
 import { badRequest, forbidden, notFound } from "../utils/errors.js";
@@ -40,6 +42,8 @@ export class MessagingService {
       unreadCount: row.unreadCount ?? 0,
       isRead: (row.unreadCount ?? 0) === 0,
       kind: row.orderId ? "ORDER" : "SELLER",
+      peerIsOnline: presenceHub.isVendorOnline(row.vendorId),
+      shopIsOpen: row.vendorOperationalStatus === "OPEN",
     }));
   }
 
@@ -59,6 +63,7 @@ export class MessagingService {
       timeLabel: formatRelativeTime(row.lastMessageAt),
       unreadCount: row.unreadCount ?? 0,
       isUnread: (row.unreadCount ?? 0) > 0,
+      peerIsOnline: presenceHub.isCustomerOnline(row.customerUserId),
     }));
   }
 
@@ -183,7 +188,9 @@ export class MessagingService {
       body: trimmed,
     });
 
-    return this.mapMessage(message, true);
+    const mapped = this.mapMessage(message, true);
+    this.publishMessageCreated(conversation, mapped);
+    return mapped;
   }
 
   async sendMessageAsVendor(
@@ -209,7 +216,43 @@ export class MessagingService {
       body: trimmed,
     });
 
-    return this.mapMessage(message, true);
+    const mapped = this.mapMessage(message, true);
+    this.publishMessageCreated(conversation, mapped);
+    return mapped;
+  }
+
+  private publishMessageCreated(
+    conversation: NonNullable<
+      Awaited<ReturnType<MessagingRepository["findConversationById"]>>
+    >,
+    message: ReturnType<MessagingService["mapMessage"]>,
+  ) {
+    messagingHub.publishMessage({
+      type: "message.created",
+      conversationId: conversation.id,
+      customerUserId: conversation.customerUserId,
+      vendorId: conversation.vendorId,
+      message,
+      preview: message.body,
+      lastMessageAt: message.createdAt,
+    });
+  }
+
+  private publishConversationRead(
+    conversation: NonNullable<
+      Awaited<ReturnType<MessagingRepository["findConversationById"]>>
+    >,
+    readerRole: "CUSTOMER" | "VENDOR",
+    readAt: Date,
+  ) {
+    messagingHub.publishRead({
+      type: "conversation.read",
+      conversationId: conversation.id,
+      customerUserId: conversation.customerUserId,
+      vendorId: conversation.vendorId,
+      readerRole,
+      readAt: readAt.toISOString(),
+    });
   }
 
   async markReadAsCustomer(userId: string, conversationId: string) {
@@ -222,6 +265,7 @@ export class MessagingService {
 
     const readAt = new Date();
     await this.repos.messaging.markCustomerRead(conversationId, readAt);
+    this.publishConversationRead(conversation, "CUSTOMER", readAt);
     return { readAt: readAt.toISOString() };
   }
 
@@ -235,6 +279,7 @@ export class MessagingService {
 
     const readAt = new Date();
     await this.repos.messaging.markVendorRead(conversationId, readAt);
+    this.publishConversationRead(conversation, "VENDOR", readAt);
     return { readAt: readAt.toISOString() };
   }
 
@@ -252,6 +297,8 @@ export class MessagingService {
       orderId: detail.orderId,
       orderNumber: detail.orderNumber,
       kind: detail.orderId ? "ORDER" : "SELLER",
+      peerIsOnline: presenceHub.isVendorOnline(detail.vendorId),
+      shopIsOpen: detail.vendorOperationalStatus === "OPEN",
     };
   }
 
@@ -270,6 +317,7 @@ export class MessagingService {
       customerInitials: initialsFromName(detail.customerName),
       orderId: detail.orderId,
       orderNumber: detail.orderNumber,
+      peerIsOnline: presenceHub.isCustomerOnline(detail.customerUserId),
     };
   }
 

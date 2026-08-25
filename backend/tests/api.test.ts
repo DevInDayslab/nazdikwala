@@ -78,6 +78,33 @@ describe("v1 API", () => {
     ).toBe(false);
   });
 
+  it("defaults missing discovery lng instead of rejecting NaN", async () => {
+    if (!hasDatabase) return;
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/discovery?lat=${discoveryLat}`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = response.json() as { vendors: unknown[] };
+    expect(Array.isArray(body.vendors)).toBe(true);
+  });
+
+  it("rejects discovery when lng is not a finite number", async () => {
+    if (!hasDatabase) return;
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/discovery?lat=${discoveryLat}&lng=not-a-number`,
+    });
+
+    expect(response.statusCode).toBe(400);
+    const body = response.json() as { message: string };
+    expect(body.message).not.toContain("NaN");
+    expect(body.message.toLowerCase()).toContain("lng");
+  });
+
   it("rejects legacy backend OTP request endpoint", async () => {
     if (!hasDatabase) return;
 

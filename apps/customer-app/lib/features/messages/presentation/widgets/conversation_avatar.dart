@@ -13,12 +13,16 @@ class ConversationAvatar extends StatelessWidget {
     required this.size,
     this.onDarkHeader = false,
     this.showOnlineIndicator = false,
+    this.isOnline,
   });
 
   final Conversation conversation;
   final double size;
   final bool onDarkHeader;
   final bool showOnlineIndicator;
+  final bool? isOnline;
+
+  bool get _isOnline => isOnline ?? conversation.isOnline;
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +78,7 @@ class ConversationAvatar extends StatelessWidget {
             width: r.rw(12),
             height: r.rw(12),
             decoration: BoxDecoration(
-              color: AppColors.success,
+              color: _isOnline ? AppColors.success : const Color(0xFF9CA3AF),
               shape: BoxShape.circle,
               border: Border.all(
                 color: onDarkHeader ? AppColors.homeNavActive : AppColors.surface,

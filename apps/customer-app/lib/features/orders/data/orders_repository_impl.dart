@@ -33,4 +33,10 @@ class OrdersRepositoryImpl implements OrdersRepository {
         .map((item) => OrdersApiMapper.toPastOrder(item as Map<String, dynamic>))
         .toList();
   }
+
+  @override
+  Future<OrderDetail> getOrderDetail(String orderId) async {
+    final body = await _apiClient.getJson('/v1/orders/$orderId');
+    return OrdersApiMapper.toOrderDetail(body);
+  }
 }

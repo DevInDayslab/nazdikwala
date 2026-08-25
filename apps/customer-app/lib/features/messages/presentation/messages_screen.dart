@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -11,11 +13,37 @@ import 'messages_navigation.dart';
 import 'widgets/messages_list_tile.dart';
 import 'widgets/messages_search_bar.dart';
 
-class MessagesScreen extends ConsumerWidget {
+class MessagesScreen extends ConsumerStatefulWidget {
   const MessagesScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MessagesScreen> createState() => _MessagesScreenState();
+}
+
+class _MessagesScreenState extends ConsumerState<MessagesScreen> {
+  MessagesNotifier? _notifier;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final notifier = ref.read(messagesProvider.notifier);
+      _notifier = notifier;
+      await notifier.startInboxWatch();
+    });
+  }
+
+  @override
+  void dispose() {
+    final notifier = _notifier;
+    if (notifier != null) {
+      unawaited(notifier.stopInboxWatch());
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final r = context.r;
     final asyncState = ref.watch(messagesProvider);
     final notifier = ref.read(messagesProvider.notifier);
@@ -50,7 +78,7 @@ class MessagesScreen extends ConsumerWidget {
       ),
       data: (state) {
         final conversations = state.displayConversations;
-        final unreadCount = state.unreadCount;
+        final unreadCount = state.unreadConversationCount;
         final hasSearch = state.searchQuery.trim().isNotEmpty;
 
         return Scaffold(

@@ -607,7 +607,7 @@ export class OrderService {
     orderId: string,
     role: "customer" | "vendor",
     vendorId?: string,
-    screenshotAssetId?: string,
+    screenshotAssetId?: string | null,
   ) {
     await this.escalateDirectUpiIfNeeded(orderId);
 
@@ -617,9 +617,16 @@ export class OrderService {
         : null;
 
     if (role === "vendor") {
-      if (!vendorId) throw badRequest("vendorId is required for vendor confirmation");
-      await this.assertVendorOwnership(userId, vendorId);
-      order = await this.repos.order.findByIdForVendor(orderId, vendorId);
+      let resolvedVendorId = vendorId;
+      if (!resolvedVendorId) {
+        const owned = await this.repos.vendor.findByOwnerUserId(userId);
+        resolvedVendorId = owned?.id;
+      }
+      if (!resolvedVendorId) {
+        throw badRequest("vendorId is required for vendor confirmation");
+      }
+      await this.assertVendorOwnership(userId, resolvedVendorId);
+      order = await this.repos.order.findByIdForVendor(orderId, resolvedVendorId);
     }
 
     if (!order) throw notFound("Order not found");
@@ -676,7 +683,7 @@ export class OrderService {
         paymentMode: "DIRECT_UPI",
         amount: order.totalAmount,
         status: "CUSTOMER_MARKED_PAID",
-        screenshotAssetId,
+        screenshotAssetId: screenshotAssetId ?? undefined,
         metadata: JSON.stringify({
           claimedByUserId: userId,
           screenshotAssetId: screenshotAssetId ?? null,

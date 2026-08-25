@@ -5,6 +5,7 @@ import {
   isCustomerMarkedPaid,
   isVendorPaymentConfirmed,
 } from "../src/domain/order-state-machine.js";
+import { paymentConfirmationBodySchema } from "../src/validators/index.js";
 import { buildUpiPayDeepLink } from "../src/utils/upi.js";
 
 describe("direct UPI helpers", () => {
@@ -43,5 +44,17 @@ describe("direct UPI helpers", () => {
 
     expect(isCustomerMarkedPaid("CUSTOMER_MARKED_PAID")).toBe(true);
     expect(isVendorPaymentConfirmed("VENDOR_CONFIRMED")).toBe(true);
+  });
+
+  it("accepts optional/null screenshotAssetId on customer confirmation", () => {
+    expect(
+      paymentConfirmationBodySchema.parse({ role: "customer" }).screenshotAssetId,
+    ).toBeUndefined();
+    expect(
+      paymentConfirmationBodySchema.parse({
+        role: "customer",
+        screenshotAssetId: null,
+      }).screenshotAssetId,
+    ).toBeNull();
   });
 });

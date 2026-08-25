@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/cache/shop_image_memory_cache.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../auth/application/auth_provider.dart';
 import '../../auth/presentation/auth_screen.dart';
@@ -15,6 +16,7 @@ import '../../catalog/presentation/catalog_screen.dart';
 import '../../dashboard/application/dashboard_provider.dart';
 import '../../dashboard/domain/vendor_dashboard.dart';
 import '../../growth/presentation/growth_ads_screen.dart';
+import '../../jobs/presentation/post_job_screen.dart';
 import '../../messages/presentation/messages_screen.dart';
 import '../../messages/presentation/conversation_screen.dart';
 import '../../messages/domain/message_thread.dart';
@@ -38,6 +40,7 @@ import '../../store/domain/shop_qr.dart';
 import '../../store/domain/store_preview_images.dart';
 import '../../store/presentation/shop_qr_screen.dart';
 import '../../store/presentation/store_screen.dart';
+import '../../vendor/data/vendor_profile_local_store.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
 import 'vendor_dashboard_screen.dart';
 import 'widgets/vendor_bottom_nav.dart';
@@ -55,7 +58,7 @@ class VendorShellScreen extends ConsumerStatefulWidget {
   final VendorNavItem initialTab;
 
   static String _normalizeShopName(String? value) {
-    if (value == null) return 'Sharma General Store';
+    if (value == null) return 'Your shop';
     final trimmed = value.trim();
     return trimmed.isEmpty ? 'Your shop' : trimmed;
   }
@@ -68,6 +71,18 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
   late VendorNavItem _selected;
   Timer? _liveDataTimer;
 
+  String _resolvedShopName() {
+    final profile = ref.read(myVendorProvider).asData?.value;
+    if (profile != null && profile.name.trim().isNotEmpty) {
+      return profile.name.trim();
+    }
+    final cached = ref.read(vendorProfileLocalStoreProvider).loadShopName();
+    if (cached != null && cached.isNotEmpty) {
+      return cached;
+    }
+    return widget.shopName;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -78,6 +93,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
         if (mounted) ref.invalidate(myVendorProvider);
       });
       _startLiveRefresh();
+      unawaited(ref.read(vendorMessagesProvider.notifier).startInboxWatch());
     });
   }
 
@@ -110,7 +126,10 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
       ref.invalidate(ordersProvider);
     }
     if (item == VendorNavItem.messages) {
-      ref.invalidate(vendorMessagesProvider);
+      unawaited(ref.read(vendorMessagesProvider.notifier).refresh());
+      unawaited(ref.read(vendorMessagesProvider.notifier).startInboxWatch());
+    } else {
+      unawaited(ref.read(vendorMessagesProvider.notifier).stopInboxWatch());
     }
   }
 
@@ -118,15 +137,6 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     if (!AppConfig.useApi) return;
     ref.invalidate(dashboardProvider);
     ref.invalidate(ordersProvider);
-  }
-
-  void _showComingSoon(String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature coming soon'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
   }
 
   Future<void> _openThread(MessageThread thread) async {
@@ -220,6 +230,16 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     }
   }
 
+  Future<void> _openPostJob() async {
+    final posted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const PostJobScreen()),
+    );
+    if (!mounted || posted != true) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Job published for nearby customers')),
+    );
+  }
+
   Future<void> _openGrowthAds() async {
     await Navigator.of(
       context,
@@ -242,7 +262,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     final profile = ref.read(myVendorProvider).asData?.value;
     final shopId = profile?.nazdikwalaId ??
         (AppConfig.useApi ? '' : ShopQrPreviewData.shopId);
-    final shopName = profile?.name ?? widget.shopName;
+    final shopName = profile != null && profile.name.trim().isNotEmpty
+        ? profile.name.trim()
+        : _resolvedShopName();
     if (shopId.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -298,6 +320,8 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
             onPressed: () async {
               Navigator.of(dialogContext).pop();
               await ref.read(authRepositoryProvider).logout();
+              await ref.read(vendorProfileLocalStoreProvider).clear();
+              ShopImageMemoryCache.clear();
               ref.invalidate(authSessionProvider);
               ref.invalidate(myVendorProvider);
               if (!mounted) return;
@@ -322,6 +346,8 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
         _openOperatingHours();
       case StoreMenuItem.paymentFulfillment:
         _openPaymentFulfillment();
+      case StoreMenuItem.postJob:
+        _openPostJob();
       case StoreMenuItem.growthAds:
         _openGrowthAds();
       case StoreMenuItem.offersHappyHour:
@@ -397,7 +423,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
                         Navigator.of(context).pushAndRemoveUntil(
                           MaterialPageRoute<void>(
                             builder: (_) => VendorShellScreen(
-                              shopName: widget.shopName,
+                              shopName: _resolvedShopName(),
                               initialTab: VendorNavItem.dashboard,
                             ),
                           ),
@@ -541,6 +567,8 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final messagesBadgeCount = ref.watch(vendorMessagesUnreadBadgeProvider);
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
         statusBarColor: Colors.transparent,
@@ -550,6 +578,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
         body: _buildBody(),
         bottomNavigationBar: VendorBottomNav(
           selected: _selected,
+          messagesBadgeCount: messagesBadgeCount,
           onItemSelected: _selectTab,
         ),
       ),
@@ -573,7 +602,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     final isOnline = AppConfig.useApi
         ? (profile?.isOpen ?? hours.isEffectivelyOnline())
         : hours.isEffectivelyOnline();
-    final shopName = profile?.name ?? widget.shopName;
+    final shopName = profile != null && profile.name.trim().isNotEmpty
+        ? profile.name.trim()
+        : _resolvedShopName();
     final shopId = profile?.nazdikwalaId ??
         (AppConfig.useApi ? '' : ShopQrPreviewData.shopId);
     final catalogAsync = ref.watch(catalogProvider);

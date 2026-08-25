@@ -12,6 +12,8 @@ import 'features/home/presentation/widgets/vendor_bottom_nav.dart';
 import 'features/onboarding/data/shop_location_local_store.dart';
 import 'features/onboarding/presentation/shop_setup_screen.dart';
 import 'features/vendor/application/vendor_profile_provider.dart';
+import 'features/vendor/domain/vendor_profile.dart';
+import 'features/vendor/data/vendor_profile_local_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,6 +36,36 @@ Future<void> main() async {
 class VendorApp extends ConsumerWidget {
   const VendorApp({super.key});
 
+  Widget _vendorHome(WidgetRef ref, VendorProfile vendor) {
+    return VendorShellScreen(
+      shopName: vendor.name,
+      initialTab: VendorNavItem.dashboard,
+    );
+  }
+
+  Widget _resolveVendorHome(WidgetRef ref, AsyncValue<VendorProfile?> vendorAsync) {
+  return vendorAsync.when(
+    loading: () => const _SplashGate(),
+    error: (_, _) {
+      final cached = ref.read(vendorProfileLocalStoreProvider).loadProfile();
+      if (cached != null) {
+        return _vendorHome(ref, cached);
+      }
+      return const ShopSetupScreen();
+    },
+    data: (vendor) {
+      if (vendor != null) {
+        return _vendorHome(ref, vendor);
+      }
+      final cached = ref.read(vendorProfileLocalStoreProvider).loadProfile();
+      if (cached != null) {
+        return _vendorHome(ref, cached);
+      }
+      return const ShopSetupScreen();
+    },
+  );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sessionAsync = ref.watch(authSessionProvider);
@@ -50,20 +82,7 @@ class VendorApp extends ConsumerWidget {
           if (session == null) {
             return const AuthScreen();
           }
-          return vendorAsync.when(
-            loading: () => const _SplashGate(),
-            error: (_, _) => const ShopSetupScreen(),
-            data: (vendor) {
-              if (vendor == null) {
-                return const ShopSetupScreen();
-              }
-              final shopName = vendor.name;
-              return VendorShellScreen(
-                shopName: shopName,
-                initialTab: VendorNavItem.store,
-              );
-            },
-          );
+          return _resolveVendorHome(ref, vendorAsync);
         },
       ),
     );

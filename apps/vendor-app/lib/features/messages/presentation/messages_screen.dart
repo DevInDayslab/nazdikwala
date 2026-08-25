@@ -609,8 +609,11 @@ class _CustomerChatRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
                         fontSize: r.sp(13),
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
+                        fontWeight:
+                            showBadge ? FontWeight.w700 : FontWeight.w500,
+                        color: showBadge
+                            ? AppColors.vendorDark
+                            : AppColors.textSecondary,
                         height: 1.3,
                       ),
                     ),

@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun run --watch src/server.ts",
+    "dev": "bun run scripts/start-dev.ts",
+    "dev:restart": "bun run scripts/start-dev.ts --force",
     "build": "bun build src/server.ts --outdir dist --target bun",
     "start": "bun run src/server.ts",
     "lint": "tsc --noEmit",
@@ -12,7 +13,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun run src/db/migrate.ts",
     "db:seed": "bun run src/db/seed.ts",
-    "db:relocate-vendors": "bun run src/scripts/relocate-vendors.ts"
+    "db:relocate-vendors": "bun run src/scripts/relocate-vendors.ts",
+    "db:check-vendor-visibility": "bun run src/scripts/check-vendor-visibility.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.3.0",

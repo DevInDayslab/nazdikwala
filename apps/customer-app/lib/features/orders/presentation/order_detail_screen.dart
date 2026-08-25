@@ -3,12 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../cart/presentation/widgets/direct_upi_payment_section.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../messages/presentation/messages_navigation.dart';
 import '../application/orders_provider.dart';
-import '../data/orders_mock_data.dart';
 import '../data/orders_models.dart';
 import 'widgets/order_detail_widgets.dart';
 import 'widgets/orders_shared_widgets.dart';
@@ -25,6 +26,7 @@ class OrderDetailScreen extends ConsumerStatefulWidget {
 class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   bool _rateExpanded = true;
   bool _detailsExpanded = true;
+  String? _paymentFingerprint;
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
@@ -34,19 +36,14 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
       );
   }
 
-  OrderDetail? _resolvedDetail() {
-    final base = OrdersMockData.detailFor(widget.orderId);
-    if (base == null) {
-      return null;
-    }
-
+  OrderDetail? _mergeLiveState(OrderDetail detail) {
     final ordersState = ref.watch(ordersProvider);
     final live = ordersState.activeOrderById(widget.orderId);
     final review = ordersState.reviewFor(widget.orderId);
-    var detail = base;
+    var merged = detail;
 
     if (live != null) {
-      detail = detail.copyWith(
+      merged = merged.copyWith(
         currentStage: live.currentStage,
         driver: live.driver,
         clearDriver: live.driver == null,
@@ -56,22 +53,37 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     }
 
     if (review != null) {
-      detail = detail.copyWith(rating: review.rating);
+      merged = merged.copyWith(rating: review.rating);
     }
 
-    return detail;
+    return merged;
   }
 
   @override
   Widget build(BuildContext context) {
-    final order = _resolvedDetail();
+    final detailAsync = ref.watch(orderDetailProvider(widget.orderId));
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
       body: SafeArea(
         bottom: false,
-        child: order == null
-            ? Column(
+        child: detailAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => Column(
+            children: [
+              Padding(
+                padding: context.r.headerPadding(),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppBackButton(onPressed: () => context.pop()),
+                ),
+              ),
+              Expanded(child: Center(child: Text(error.toString()))),
+            ],
+          ),
+          data: (base) {
+            if (base == null) {
+              return Column(
                 children: [
                   Padding(
                     padding: context.r.headerPadding(),
@@ -84,67 +96,90 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                     child: OrdersEmptyState(message: 'Order not found'),
                   ),
                 ],
-              )
-            : Column(
-                children: [
-                  OrderDetailHeader(
-                    order: order,
-                    onBack: () => context.pop(),
-                    onChat: () => openOrderChat(
-                      context,
-                      order.id,
-                      vendorId: order.shopId,
-                    ),
+              );
+            }
+
+            final order = _mergeLiveState(base)!;
+
+            return Column(
+              children: [
+                OrderDetailHeader(
+                  order: order,
+                  onBack: () => context.pop(),
+                  onChat: () => openOrderChat(
+                    context,
+                    order.id,
+                    vendorId: order.shopId,
                   ),
-                  Expanded(
-                    child: ListView(
-                      physics: const BouncingScrollPhysics(),
-                      padding: EdgeInsets.only(bottom: context.r.rh(28)),
-                      children: [
-                        VGapPx(8),
-                        OrderStatusCard(order: order),
-                        if (order.canRate) ...[
-                          VGapPx(12),
-                          OrderRateCard(
-                            order: order,
-                            expanded: _rateExpanded,
-                            onToggle: () {
-                              setState(() => _rateExpanded = !_rateExpanded);
-                            },
-                          ),
-                        ],
-                        if (order.driver != null &&
-                            order.fulfillmentType ==
-                                OrderFulfillmentType.partnerDelivery) ...[
-                          VGapPx(12),
-                          OrderDriverCard(driver: order.driver!),
-                        ],
+                ),
+                Expanded(
+                  child: ListView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: EdgeInsets.only(bottom: context.r.rh(28)),
+                    children: [
+                      VGapPx(8),
+                      OrderStatusCard(order: order),
+                      if (order.canRate) ...[
                         VGapPx(12),
-                        OrderDetailsSection(
+                        OrderRateCard(
                           order: order,
-                          expanded: _detailsExpanded,
+                          expanded: _rateExpanded,
                           onToggle: () {
-                            setState(
-                              () => _detailsExpanded = !_detailsExpanded,
-                            );
+                            setState(() => _rateExpanded = !_rateExpanded);
                           },
-                          onCallShop: () =>
-                              _showMessage('Calling shop coming soon'),
-                          onCopyShopId: () async {
-                            await Clipboard.setData(
-                              ClipboardData(text: order.nazdikwalaId),
-                            );
-                            if (!mounted) return;
-                            _showMessage('Nazdikwala ID copied');
-                          },
-                          onReorder: () =>
-                              _showMessage('${order.againLabel} coming soon'),
                         ),
                       ],
-                    ),
+                      if (order.driver != null &&
+                          order.fulfillmentType ==
+                              OrderFulfillmentType.partnerDelivery) ...[
+                        VGapPx(12),
+                        OrderDriverCard(driver: order.driver!),
+                      ],
+                      VGapPx(12),
+                      if (AppConfig.useApi &&
+                          (order.canPayDirectUpi ||
+                              order.isPaymentVerificationPending ||
+                              order.rawOrderStatus ==
+                                  'PENDING_VENDOR_ACCEPTANCE')) ...[
+                        DirectUpiPaymentSection(
+                          orderId: order.id,
+                          sellerId: order.shopId,
+                          onOrderUpdated: (updated) {
+                            final fingerprint =
+                                '${updated.orderStatus}|${updated.paymentStatus}';
+                            if (_paymentFingerprint == fingerprint) return;
+                            _paymentFingerprint = fingerprint;
+                            ref.invalidate(orderDetailProvider(widget.orderId));
+                            ref.read(ordersProvider.notifier).refresh();
+                          },
+                        ),
+                        VGapPx(12),
+                      ],
+                      OrderDetailsSection(
+                        order: order,
+                        expanded: _detailsExpanded,
+                        onToggle: () {
+                          setState(() => _detailsExpanded = !_detailsExpanded);
+                        },
+                        onCallShop: () =>
+                            _showMessage('Calling shop coming soon'),
+                        onCopyShopId: () async {
+                          await Clipboard.setData(
+                            ClipboardData(text: order.nazdikwalaId),
+                          );
+                          if (!mounted) return;
+                          _showMessage('Nazdikwala ID copied');
+                        },
+                        onReorder: () =>
+                            _showMessage('${order.againLabel} coming soon'),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'dart:async';
 
 import '../../../core/theme/app_colors.dart';
 import '../../cart/application/cart_provider.dart';
 import '../../home/presentation/widgets/home_bottom_nav.dart';
+import '../../messages/application/messages_provider.dart';
+import '../../onboarding/application/onboarding_provider.dart';
 import '../../orders/application/orders_provider.dart';
 import '../../orders/presentation/order_detail_navigation.dart';
 
@@ -19,6 +22,17 @@ class CustomerShell extends ConsumerStatefulWidget {
 
 class _CustomerShellState extends ConsumerState<CustomerShell> {
   String? _shownReviewOrderId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final profile = ref.read(onboardingProvider);
+      if (profile.isAuthenticated) {
+        unawaited(ref.read(messagesProvider.notifier).startInboxWatch());
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

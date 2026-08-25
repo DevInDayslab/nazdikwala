@@ -11,10 +11,12 @@ class VendorBottomNav extends StatelessWidget {
   const VendorBottomNav({
     super.key,
     this.selected = VendorNavItem.dashboard,
+    this.messagesBadgeCount = 0,
     this.onItemSelected,
   });
 
   final VendorNavItem selected;
+  final int messagesBadgeCount;
   final ValueChanged<VendorNavItem>? onItemSelected;
 
   @override
@@ -70,6 +72,7 @@ class VendorBottomNav extends StatelessWidget {
                   icon: LucideIcons.messageCircle,
                   label: 'Messages',
                   isSelected: selected == VendorNavItem.messages,
+                  badgeCount: messagesBadgeCount,
                   onTap: () => onItemSelected?.call(VendorNavItem.messages),
                 ),
               ),
@@ -94,12 +97,14 @@ class _NavItem extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.isSelected,
+    this.badgeCount = 0,
     this.onTap,
   });
 
   final IconData icon;
   final String label;
   final bool isSelected;
+  final int badgeCount;
   final VoidCallback? onTap;
 
   @override
@@ -113,7 +118,37 @@ class _NavItem extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: r.sp(22), color: color),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Icon(icon, size: r.sp(22), color: color),
+              if (badgeCount > 0)
+                Positioned(
+                  right: -r.rw(6),
+                  top: -r.rh(4),
+                  child: Container(
+                    constraints: BoxConstraints(minWidth: r.rw(16)),
+                    height: r.rw(16),
+                    padding: EdgeInsets.symmetric(horizontal: r.rw(4)),
+                    decoration: BoxDecoration(
+                      color: AppColors.error,
+                      borderRadius: BorderRadius.circular(r.rw(999)),
+                      border: Border.all(color: AppColors.surface, width: 1.5),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      badgeCount > 9 ? '9+' : '$badgeCount',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(9),
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        height: 1,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
           VGapPx(4),
           FittedBox(
             fit: BoxFit.scaleDown,

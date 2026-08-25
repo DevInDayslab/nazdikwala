@@ -11,25 +11,23 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
-  test('payment method labels stay on Nazdikwala Razorpay options', () {
+  test('checkout is direct UPI only', () {
+    expect(CheckoutPaymentMethod.values, [CheckoutPaymentMethod.upi]);
     expect(CheckoutPaymentMethod.upi.label, 'UPI');
-    expect(CheckoutPaymentMethod.cards.label, 'Credit / Debit Card');
-    expect(CheckoutPaymentMethod.netbanking.label, 'Netbanking');
-    expect(CheckoutPaymentMethod.upi.subtitle, 'Pay by any UPI app');
+    expect(CheckoutPaymentMethod.upi.apiValue, 'DIRECT_UPI');
+    expect(CheckoutPaymentMethod.upi.optionTitle, 'Direct UPI');
   });
 
-  testWidgets('payment accordion shows methods and expands a selected option', (
+  testWidgets('payment card shows direct UPI and no Razorpay methods', (
     tester,
   ) async {
     await setPhoneSize(tester);
-    var selected = CheckoutPaymentMethod.upi;
 
     await tester.pumpWidget(
-      MaterialApp(
+      const MaterialApp(
         home: Scaffold(
           body: CheckoutPaymentCard(
-            selectedMethod: selected,
-            onMethodSelected: (method) => selected = method,
+            selectedMethod: CheckoutPaymentMethod.upi,
           ),
         ),
       ),
@@ -37,17 +35,14 @@ void main() {
     await tester.pump();
 
     expect(find.text('UPI'), findsWidgets);
-    expect(find.text('Credit / Debit Card'), findsOneWidget);
-    expect(find.text('Netbanking'), findsOneWidget);
-    expect(find.text('Pay with UPI apps'), findsOneWidget);
+    expect(find.text('Direct UPI'), findsOneWidget);
+    expect(find.text('Credit / Debit Card'), findsNothing);
+    expect(find.text('Netbanking'), findsNothing);
     expect(find.text('Pay with Razorpay'), findsNothing);
-
-    await tester.tap(find.text('Credit / Debit Card'));
-    await tester.pumpAndSettle();
-
-    expect(selected, CheckoutPaymentMethod.cards);
-    expect(find.text('Add a new card'), findsOneWidget);
-    expect(find.text('Pay with UPI apps'), findsNothing);
+    expect(
+      find.textContaining('Nazdikwala does not hold this money'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('total amount card expands to show the payable breakdown', (
@@ -80,5 +75,27 @@ void main() {
     expect(find.text('Delivery fee'), findsOneWidget);
     expect(find.text('You save'), findsOneWidget);
     expect(find.text('To pay'), findsOneWidget);
+  });
+
+  testWidgets('checkout bottom bar places the order instead of paying now', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CheckoutBottomBar(
+            totalPayable: 249,
+            selectedMethod: CheckoutPaymentMethod.upi,
+            onProceed: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.textContaining('Place order'), findsOneWidget);
+    expect(find.text('Pay ₹249'), findsNothing);
   });
 }

@@ -8,6 +8,7 @@ import { MediaService } from "./media.service.js";
 import { VendorCatalogService } from "./vendor-catalog.service.js";
 import { VendorService } from "./vendor.service.js";
 import { MessagingService } from "./messaging.service.js";
+import { VerticalsService } from "./verticals.service.js";
 import {
   CartService,
   ProductService,
@@ -29,6 +30,7 @@ export function createServices(repos: Repositories, config: Env) {
   const vendor = new VendorService(repos, config);
   const vendorCatalog = new VendorCatalogService(repos);
   const messaging = new MessagingService(repos);
+  const verticals = new VerticalsService(repos);
 
   return {
     auth,
@@ -45,6 +47,7 @@ export function createServices(repos: Repositories, config: Env) {
     vendor,
     vendorCatalog,
     messaging,
+    verticals,
   };
 }
 

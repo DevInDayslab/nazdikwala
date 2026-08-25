@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../data/checkout_order_models.dart';
+import '../data/direct_upi.dart';
 
 class CheckoutOrderRepository {
   CheckoutOrderRepository(this._apiClient);
@@ -18,7 +19,7 @@ class CheckoutOrderRepository {
       '/v1/orders',
       headers: {
         'Idempotency-Key':
-            'order-${vendorId}-${DateTime.now().millisecondsSinceEpoch}',
+            'order-$vendorId-${DateTime.now().millisecondsSinceEpoch}',
       },
       body: {
         'vendorId': vendorId,
@@ -30,22 +31,12 @@ class CheckoutOrderRepository {
       },
     );
 
-    final orderJson = body['order'] as Map<String, dynamic>? ?? body;
-    final actions = (body['actions'] as List<dynamic>?)
-            ?.map((e) => e.toString())
-            .toList() ??
-        (orderJson['actions'] as List<dynamic>?)
-            ?.map((e) => e.toString())
-            .toList() ??
-        const <String>[];
-
-    final detail = CheckoutOrderDetail.fromJson(orderJson);
-    return detail.copyWith(actions: actions);
+    return CheckoutOrderDetail.fromApi(body);
   }
 
   Future<CheckoutOrderDetail> getOrder(String orderId) async {
     final body = await _apiClient.getJson('/v1/orders/$orderId');
-    return CheckoutOrderDetail.fromJson(body);
+    return CheckoutOrderDetail.fromApi(body);
   }
 
   Future<DirectUpiInstructions> getDirectUpiInstructions(String orderId) async {
@@ -53,7 +44,29 @@ class CheckoutOrderRepository {
       '/v1/payments/direct-upi/instructions',
       body: {'orderId': orderId},
     );
-    return DirectUpiInstructions.fromJson(body);
+    final instructions = DirectUpiInstructions.fromJson(body);
+    if (instructions.deepLink.isNotEmpty) {
+      return instructions;
+    }
+
+    final amount = instructions.amount ??
+        amountMajorFromMinor(instructions.amountMinor);
+    final uri = buildUpiPayUri(
+      vendorUpiId: instructions.upiId,
+      vendorName: instructions.vendorName ?? 'Vendor',
+      amountMajor: amount,
+      orderNumber: instructions.orderNumber ?? orderId,
+    );
+    return DirectUpiInstructions(
+      orderId: instructions.orderId,
+      upiId: instructions.upiId,
+      deepLink: uri.toString(),
+      amountMinor: instructions.amountMinor,
+      orderNumber: instructions.orderNumber,
+      vendorName: instructions.vendorName,
+      upiQrUrl: instructions.upiQrUrl,
+      amount: amount,
+    );
   }
 
   Future<Map<String, dynamic>> confirmCustomerPayment({
@@ -64,7 +77,7 @@ class CheckoutOrderRepository {
       '/v1/orders/$orderId/payment-confirmations',
       body: {
         'role': 'customer',
-        if (screenshotAssetId != null) 'screenshotAssetId': screenshotAssetId,
+        'screenshotAssetId': screenshotAssetId,
       },
     );
   }

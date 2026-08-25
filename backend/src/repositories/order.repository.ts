@@ -423,7 +423,7 @@ export class OrderRepository {
     providerOrderId?: string;
     status?: string;
     metadata?: string;
-    screenshotAssetId?: string;
+    screenshotAssetId?: string | null;
   }) {
     const rows = await this.db
       .insert(payments)

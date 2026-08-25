@@ -1,5 +1,19 @@
 import { z } from "zod";
 
+const DEFAULT_DISCOVERY_LAT = Number.parseFloat(process.env.SEED_LAT ?? "23.2599");
+const DEFAULT_DISCOVERY_LNG = Number.parseFloat(process.env.SEED_LNG ?? "77.4126");
+
+/** Parse query-string numbers without turning missing values into NaN. */
+function queryNumber(schema: z.ZodNumber = z.number()) {
+  return z.preprocess((value) => {
+    if (value === undefined || value === null || value === "") {
+      return undefined;
+    }
+    const numeric = typeof value === "number" ? value : Number(String(value).trim());
+    return Number.isFinite(numeric) ? numeric : value;
+  }, schema);
+}
+
 export const phoneSchema = z
   .string()
   .trim()
@@ -72,15 +86,15 @@ export const paginationQuerySchema = z.object({
 });
 
 export const discoveryQuerySchema = paginationQuerySchema.extend({
-  lat: z.coerce.number().min(-90).max(90),
-  lng: z.coerce.number().min(-180).max(180),
+  lat: queryNumber(z.number().min(-90).max(90)).default(DEFAULT_DISCOVERY_LAT),
+  lng: queryNumber(z.number().min(-180).max(180)).default(DEFAULT_DISCOVERY_LNG),
   radiusMeters: z.coerce.number().int().min(50).max(50000).default(5000),
   query: z.string().trim().optional(),
   category: z.string().trim().optional(),
   vendorKind: z.enum(["SHOP", "SERVICE_PROVIDER"]).optional(),
   openNow: z.coerce.boolean().optional(),
   lateNight: z.coerce.boolean().optional(),
-  minRating: z.coerce.number().min(0).max(5).optional(),
+  minRating: queryNumber(z.number().min(0).max(5)).optional(),
   sortBy: z.enum(["nearby", "topRated"]).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(10),
 });
@@ -207,7 +221,7 @@ export const orderCancelBodySchema = z.object({
 export const paymentConfirmationBodySchema = z.object({
   role: z.enum(["customer", "vendor"]),
   vendorId: z.string().uuid().optional(),
-  screenshotAssetId: z.string().uuid().optional(),
+  screenshotAssetId: z.string().uuid().optional().nullable(),
   outcome: z.enum(["received", "denied"]).optional(),
   reason: z.string().trim().max(500).optional(),
 });
@@ -356,4 +370,41 @@ export const createConversationBodySchema = z
 
 export const sendMessageBodySchema = z.object({
   body: z.string().trim().min(1).max(4000),
+});
+
+export const jobsListQuerySchema = z.object({
+  lat: z.coerce.number().min(-90).max(90).optional(),
+  lng: z.coerce.number().min(-180).max(180).optional(),
+  radiusMeters: z.coerce.number().int().min(50).max(50000).default(50000),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+export const createJobBodySchema = z.object({
+  title: z.string().trim().min(3).max(255),
+  description: z.string().trim().max(2000).optional(),
+  employmentType: z.string().trim().max(64).optional(),
+  salaryMinMinor: z.number().int().min(0).optional(),
+  salaryMaxMinor: z.number().int().min(0).max(2_000_000).optional(),
+  location: z.string().trim().max(255).optional(),
+  expiresAt: z.string().datetime().optional(),
+});
+
+export const jobIdParamsSchema = z.object({
+  jobId: z.string().uuid(),
+});
+
+export const jobApplicationBodySchema = z.object({
+  message: z.string().trim().max(1000).optional(),
+});
+
+export const createTableBookingBodySchema = z.object({
+  vendorId: z.string().uuid(),
+  bookingDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "bookingDate must be YYYY-MM-DD"),
+  bookingTime: z.string().trim().min(1).max(32),
+  guestCount: z.number().int().min(1).max(20),
+  estimatedAmountMinor: z.number().int().min(0).optional(),
+  notes: z.string().trim().max(500).optional(),
 });

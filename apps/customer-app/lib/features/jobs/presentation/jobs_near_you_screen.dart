@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/location/location_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../application/jobs_provider.dart';
 import '../data/jobs_models.dart';
+import '../data/jobs_repository.dart';
 import 'widgets/job_cards.dart';
 
 class JobsNearYouScreen extends ConsumerStatefulWidget {
@@ -98,11 +100,28 @@ class _JobsNearYouScreenState extends ConsumerState<JobsNearYouScreen> {
   }
 
   void _onApply(BuildContext context, JobListing job) {
-    final message = job.applyAction == JobApplyAction.applyNow
-        ? 'Application submitted for ${job.title}'
-        : 'Opening WhatsApp for ${job.title}';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    if (!AppConfig.useApi) {
+      final message = job.applyAction == JobApplyAction.applyNow
+          ? 'Application submitted for ${job.title}'
+          : 'Opening WhatsApp for ${job.title}';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+      return;
+    }
+
+    ref.read(jobsRepositoryProvider).applyToJob(job.id).then((_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Application submitted for ${job.title}')),
+      );
+    }).catchError((_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not apply. Sign in and try again.'),
+        ),
+      );
+    });
   }
 }

@@ -13,13 +13,14 @@ class MessageThread {
     required this.preview,
     required this.timeLabel,
     required this.kind,
+    this.customerUserId,
     this.initials,
     this.photoUrl,
     this.isUnread = false,
     this.unreadCount = 0,
     this.isOnline = false,
-    this.tag,
     this.isArchived = false,
+    this.tag,
   });
 
   final String id;
@@ -27,13 +28,14 @@ class MessageThread {
   final String preview;
   final String timeLabel;
   final MessageThreadKind kind;
+  final String? customerUserId;
   final String? initials;
   final String? photoUrl;
   final bool isUnread;
   final int unreadCount;
   final bool isOnline;
-  final MessageThreadTag? tag;
   final bool isArchived;
+  final MessageThreadTag? tag;
 
   bool get isOrderRelated =>
       tag?.kind == MessageThreadTagKind.order ||

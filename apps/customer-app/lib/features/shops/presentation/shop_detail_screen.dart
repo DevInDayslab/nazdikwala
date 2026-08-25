@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/app_back_button.dart';
 import '../../food/data/food_mock_data.dart';
 import '../../food/presentation/widgets/food_widgets.dart';
 import '../../messages/presentation/messages_navigation.dart';
@@ -64,6 +65,15 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
   }
 
   void _openBooking(ShopItem shop) {
+    if (AppConfig.useApi) {
+      showShopTableBookingSheet(
+        context: context,
+        vendorId: shop.id,
+        shopName: shop.name,
+      );
+      return;
+    }
+
     final restaurant = FoodMockData.tryRestaurantFor(shop.id);
     if (shop.isRestaurant && restaurant != null) {
       showRestaurantBookingSheet(context: context, restaurant: restaurant);
@@ -263,90 +273,57 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
     );
   }
 
+  Widget _buildMockDetailView() {
+    final shop = ShopsMockData.shopById(widget.shopId);
+    if (shop == null) {
+      return Scaffold(
+        backgroundColor: AppColors.homeBg,
+        body: Center(
+          child: Text(
+            'Shop not found',
+            style: GoogleFonts.inter(color: AppColors.textSecondary),
+          ),
+        ),
+      );
+    }
+    final detail = ShopsMockData.detailFor(widget.shopId);
+    return _buildDetailView(
+      detail: detail,
+      cataloguePreviews: detail.products,
+      isServiceProvider: false,
+      similar: ShopsMockData.similarTo(widget.shopId),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!AppConfig.useApi) {
-      final shop = ShopsMockData.shopById(widget.shopId);
-      if (shop == null) {
-        return Scaffold(
-          backgroundColor: AppColors.homeBg,
-          body: Center(
-            child: Text(
-              'Shop not found',
-              style: GoogleFonts.inter(color: AppColors.textSecondary),
-            ),
-          ),
-        );
-      }
-      final detail = ShopsMockData.detailFor(widget.shopId);
-      return _buildDetailView(
-        detail: detail,
-        cataloguePreviews: detail.products,
-        isServiceProvider: false,
-        similar: ShopsMockData.similarTo(widget.shopId),
-      );
+      return _buildMockDetailView();
     }
 
     final vendorAsync = ref.watch(vendorDetailProvider(widget.shopId));
-    final isServiceProvider = vendorAsync.maybeWhen(
-      data: (vendor) => vendor.vendorKind == 'SERVICE_PROVIDER',
-      orElse: () => false,
-    );
-    final productsAsync = isServiceProvider
-        ? const AsyncValue<List<DiscoveryProduct>>.data([])
-        : ref.watch(vendorProductsProvider(widget.shopId));
-    final servicesAsync = isServiceProvider
-        ? ref.watch(vendorServicesCatalogueProvider(widget.shopId))
-        : const AsyncValue.data(VendorServiceCatalogue());
 
     return vendorAsync.when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
-      error: (error, _) => Scaffold(
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(error.toString(), textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () {
-                  ref.invalidate(vendorDetailProvider(widget.shopId));
-                  ref.invalidate(vendorProductsProvider(widget.shopId));
-                  ref.invalidate(vendorServicesCatalogueProvider(widget.shopId));
-                },
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
-      ),
-      data: (vendor) {
-        final isServiceProvider = vendor.vendorKind == 'SERVICE_PROVIDER';
-        final products = productsAsync.maybeWhen(
-          data: (value) => value,
-          orElse: () => <DiscoveryProduct>[],
-        );
-        final serviceItems = servicesAsync.maybeWhen(
-          data: (catalogue) => catalogue.allServices,
-          orElse: () => const <CatalogServiceItem>[],
-        );
-        final detail = VendorUiMapper.toShopDetail(vendor, products);
-        final cataloguePreviews = isServiceProvider
-            ? serviceItems
-                .map(CatalogUiMapper.toShopServicePreview)
-                .toList()
-            : detail.products;
-        final similar = <ShopItem>[];
-
-        return _buildDetailView(
-          detail: detail,
-          cataloguePreviews: cataloguePreviews,
-          isServiceProvider: isServiceProvider,
-          similar: similar,
+      loading: () => _ShopDetailLoadingScaffold(onBack: () => context.pop()),
+      error: (error, _) {
+        if (ShopsMockData.shopById(widget.shopId) != null) {
+          return _buildMockDetailView();
+        }
+        return _ShopDetailErrorScaffold(
+          message: error.toString(),
+          onBack: () => context.pop(),
+          onRetry: () {
+            ref.invalidate(vendorDetailProvider(widget.shopId));
+            ref.invalidate(vendorProductsProvider(widget.shopId));
+            ref.invalidate(vendorServicesCatalogueProvider(widget.shopId));
+          },
         );
       },
+      data: (vendor) => _ShopDetailLoadedView(
+        shopId: widget.shopId,
+        vendor: vendor,
+        buildDetailView: _buildDetailView,
+      ),
     );
   }
 
@@ -362,134 +339,277 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
     return Scaffold(
       backgroundColor: AppColors.homeBg,
       body: Stack(
+        fit: StackFit.expand,
         children: [
-          SingleChildScrollView(
-            controller: _scrollController,
-            physics: const BouncingScrollPhysics(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ShopDetailHero(
-                  shop: shop,
-                  isFavorite: _isFavorite,
-                  onBack: () => context.pop(),
-                  onFavoriteToggle: () {
-                    setState(() => _isFavorite = !_isFavorite);
-                  },
-                  onShare: () => _shareShop(shop),
-                  onMore: () => _showMoreSheet(detail),
-                ),
-                Transform.translate(
-                  offset: Offset(0, -r.rh(28)),
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(r.rw(16), 0, r.rw(16), 0),
-                    child: ShopDetailInfoCard(
-                      shop: shop,
-                      onInfo: () => _showShopInfo(detail),
-                      onCall: () => _showMessage('Calling coming soon'),
-                      onChat: () => openShopChat(context, shop.id),
-                      onDirections: () => _openDirections(shop),
-                      onBook: shop.supportsBooking
-                          ? () => _openBooking(shop)
-                          : null,
+          Positioned.fill(
+            child: SingleChildScrollView(
+              controller: _scrollController,
+              physics: const BouncingScrollPhysics(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ShopDetailHero(
+                    shop: shop,
+                    isFavorite: _isFavorite,
+                    onBack: () => context.pop(),
+                    onFavoriteToggle: () {
+                      setState(() => _isFavorite = !_isFavorite);
+                    },
+                    onShare: () => _shareShop(shop),
+                    onMore: () => _showMoreSheet(detail),
+                  ),
+                  Transform.translate(
+                    offset: Offset(0, -r.rh(28)),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(r.rw(16), 0, r.rw(16), 0),
+                      child: ShopDetailInfoCard(
+                        shop: shop,
+                        onInfo: () => _showShopInfo(detail),
+                        onCall: () => _showMessage('Calling coming soon'),
+                        onChat: () => openShopChat(context, shop.id),
+                        onDirections: () => _openDirections(shop),
+                        onBook: shop.supportsBooking
+                            ? () => _openBooking(shop)
+                            : null,
+                      ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (shop.supportsDelivery) ...[
-                        ShopDetailFulfillmentToggle(
-                          shop: shop,
-                          selected: _fulfillment,
-                          onSelected: (mode) {
-                            setState(() => _fulfillment = mode);
-                          },
-                        ),
+                  Padding(
+                    padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (shop.supportsDelivery) ...[
+                          ShopDetailFulfillmentToggle(
+                            shop: shop,
+                            selected: _fulfillment,
+                            onSelected: (mode) {
+                              setState(() => _fulfillment = mode);
+                            },
+                          ),
+                          VGapPx(16),
+                        ],
+                        ShopDetailOffersSection(offers: detail.offers),
                         VGapPx(16),
                       ],
-                      ShopDetailOffersSection(offers: detail.offers),
-                      VGapPx(16),
-                    ],
+                    ),
                   ),
-                ),
-                ShopDetailProductsSection(
-                  products: cataloguePreviews,
-                  title: isServiceProvider
-                      ? 'Services'
-                      : shop.isRestaurant
-                          ? 'Menu'
-                          : 'Products',
-                  subtitle: isServiceProvider
-                      ? 'Available services'
-                      : shop.isRestaurant
-                          ? 'Popular dishes'
-                          : 'From this shop',
-                  icon: isServiceProvider
-                      ? LucideIcons.sparkles
-                      : shop.isRestaurant
-                          ? LucideIcons.utensils
-                          : LucideIcons.tag,
-                  carousel: shop.isRestaurant && !isServiceProvider,
-                  onViewAll: !isServiceProvider && cataloguePreviews.isNotEmpty
-                      ? () => openShopCatalogue(context, shop.id)
-                      : null,
-                ),
-                Padding(
-                  padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      VGapPx(8),
-                      ShopDetailLinkRow(
-                        title: 'Hours & shop ID',
-                        subtitle: shop.nazdikwalaId,
-                        onTap: () => _showShopInfo(detail),
-                      ),
-                      ShopDetailLinkRow(
-                        title: 'Report issue',
-                        subtitle:
-                            'If you notice fraud or a fake listing, please tell us.',
-                        onTap: () => _showReportSheet(shop),
-                      ),
-                      VGapPx(8),
-                      if (detail.about != null) ...[
-                        ShopDetailAboutSection(
-                          shopName: shop.name,
-                          about: detail.about!,
+                  ShopDetailProductsSection(
+                    products: cataloguePreviews,
+                    title: isServiceProvider
+                        ? 'Services'
+                        : shop.isRestaurant
+                        ? 'Menu'
+                        : 'Products',
+                    subtitle: isServiceProvider
+                        ? 'Available services'
+                        : shop.isRestaurant
+                        ? 'Popular dishes'
+                        : 'From this shop',
+                    icon: isServiceProvider
+                        ? LucideIcons.sparkles
+                        : shop.isRestaurant
+                        ? LucideIcons.utensils
+                        : LucideIcons.tag,
+                    carousel: shop.isRestaurant && !isServiceProvider,
+                    onViewAll:
+                        !isServiceProvider && cataloguePreviews.isNotEmpty
+                        ? () => openShopCatalogue(context, shop.id)
+                        : null,
+                  ),
+                  Padding(
+                    padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        VGapPx(8),
+                        ShopDetailLinkRow(
+                          title: 'Hours & shop ID',
+                          subtitle: shop.nazdikwalaId,
+                          onTap: () => _showShopInfo(detail),
+                        ),
+                        ShopDetailLinkRow(
+                          title: 'Report issue',
+                          subtitle:
+                              'If you notice fraud or a fake listing, please tell us.',
+                          onTap: () => _showReportSheet(shop),
+                        ),
+                        VGapPx(8),
+                        if (detail.about != null) ...[
+                          ShopDetailAboutSection(
+                            shopName: shop.name,
+                            about: detail.about!,
+                          ),
+                          VGapPx(22),
+                        ],
+                        ShopDetailGallerySection(highlights: detail.highlights),
+                        VGapPx(22),
+                        ShopDetailRatingsSection(
+                          shop: shop,
+                          reviews: detail.reviews,
+                          reviewHighlight: detail.reviewHighlight,
                         ),
                         VGapPx(22),
+                        ShopDetailSimilarSection(shops: similar),
+                        VGapPx(32),
                       ],
-                      ShopDetailGallerySection(highlights: detail.highlights),
-                      VGapPx(22),
-                      ShopDetailRatingsSection(
-                        shop: shop,
-                        reviews: detail.reviews,
-                        reviewHighlight: detail.reviewHighlight,
-                      ),
-                      VGapPx(22),
-                      ShopDetailSimilarSection(shops: similar),
-                      VGapPx(32),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-          ShopDetailCompactBar(
-            shop: shop,
-            isFavorite: _isFavorite,
-            visible: _showCompactBar,
-            onBack: () => context.pop(),
-            onFavoriteToggle: () {
-              setState(() => _isFavorite = !_isFavorite);
-            },
-            onShare: () => _shareShop(shop),
-            onMore: () => _showMoreSheet(detail),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: ShopDetailCompactBar(
+              shop: shop,
+              isFavorite: _isFavorite,
+              visible: _showCompactBar,
+              onBack: () => context.pop(),
+              onFavoriteToggle: () {
+                setState(() => _isFavorite = !_isFavorite);
+              },
+              onShare: () => _shareShop(shop),
+              onMore: () => _showMoreSheet(detail),
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ShopDetailLoadedView extends ConsumerWidget {
+  const _ShopDetailLoadedView({
+    required this.shopId,
+    required this.vendor,
+    required this.buildDetailView,
+  });
+
+  final String shopId;
+  final DiscoveryVendor vendor;
+  final Widget Function({
+    required ShopDetail detail,
+    required List<ShopProductPreview> cataloguePreviews,
+    required bool isServiceProvider,
+    required List<ShopItem> similar,
+  })
+  buildDetailView;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isServiceProvider = vendor.vendorKind == 'SERVICE_PROVIDER';
+    final productsAsync = isServiceProvider
+        ? const AsyncValue<List<DiscoveryProduct>>.data([])
+        : ref.watch(vendorProductsProvider(shopId));
+    final servicesAsync = isServiceProvider
+        ? ref.watch(vendorServicesCatalogueProvider(shopId))
+        : const AsyncValue.data(VendorServiceCatalogue());
+
+    final products = productsAsync.maybeWhen(
+      data: (value) => value,
+      orElse: () => <DiscoveryProduct>[],
+    );
+    final serviceItems = servicesAsync.maybeWhen(
+      data: (catalogue) => catalogue.allServices,
+      orElse: () => const <CatalogServiceItem>[],
+    );
+    final detail = VendorUiMapper.toShopDetail(vendor, products);
+    final cataloguePreviews = isServiceProvider
+        ? serviceItems.map(CatalogUiMapper.toShopServicePreview).toList()
+        : detail.products;
+
+    return buildDetailView(
+      detail: detail,
+      cataloguePreviews: cataloguePreviews,
+      isServiceProvider: isServiceProvider,
+      similar: const <ShopItem>[],
+    );
+  }
+}
+
+class _ShopDetailLoadingScaffold extends StatelessWidget {
+  const _ShopDetailLoadingScaffold({required this.onBack});
+
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Scaffold(
+      backgroundColor: AppColors.homeBg,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: r.headerPadding(),
+              child: Row(
+                children: [
+                  AppBackButton(onPressed: onBack),
+                  SizedBox(width: r.headerBackGap),
+                  Text(
+                    'Loading shop...',
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(16),
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Expanded(child: Center(child: CircularProgressIndicator())),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ShopDetailErrorScaffold extends StatelessWidget {
+  const _ShopDetailErrorScaffold({
+    required this.message,
+    required this.onBack,
+    required this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onBack;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Scaffold(
+      backgroundColor: AppColors.homeBg,
+      body: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.all(r.rw(24)),
+          child: Column(
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AppBackButton(onPressed: onBack),
+              ),
+              const Spacer(),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(14),
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              VGapPx(16),
+              FilledButton(onPressed: onRetry, child: const Text('Retry')),
+              const Spacer(),
+            ],
+          ),
+        ),
       ),
     );
   }

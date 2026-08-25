@@ -1,16 +1,9 @@
-import 'dart:async';
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/config/app_config.dart';
-import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
@@ -19,12 +12,13 @@ import '../../onboarding/application/onboarding_provider.dart';
 import '../../shops/data/shops_mock_data.dart';
 import '../application/cart_provider.dart';
 import '../application/checkout_delivery_provider.dart';
-import '../application/checkout_order_repository_provider.dart';
+import '../data/cart_formatters.dart';
 import '../data/cart_models.dart';
 import '../data/checkout_delivery_models.dart';
 import '../data/checkout_mock_data.dart';
 import '../data/checkout_order_models.dart';
 import 'widgets/checkout_confirmation_widgets.dart';
+import 'widgets/direct_upi_payment_section.dart';
 
 class CheckoutConfirmationScreen extends ConsumerStatefulWidget {
   const CheckoutConfirmationScreen({
@@ -42,51 +36,18 @@ class CheckoutConfirmationScreen extends ConsumerStatefulWidget {
 }
 
 class _CheckoutConfirmationScreenState
-    extends ConsumerState<CheckoutConfirmationScreen>
-    with WidgetsBindingObserver {
+    extends ConsumerState<CheckoutConfirmationScreen> {
   SellerTokenPaymentTab _paymentTab = SellerTokenPaymentTab.upi;
   bool _hasMarkedPaid = false;
-  bool _isMarkingPaid = false;
-  bool _returnedFromUpi = false;
-  String? _screenshotPath;
-  String? _screenshotAssetId;
   CheckoutOrderDetail? _order;
-  DirectUpiInstructions? _upi;
-  String? _error;
   late final String _lockedAt;
-  late final String _notifiedAt;
-  Timer? _pollTimer;
+
+  bool get _useApiOrder => AppConfig.useApi && widget.orderId != null;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    final now = DateTime.now();
-    _lockedAt = formatClockTime(now);
-    _notifiedAt = _lockedAt;
-    if (AppConfig.useApi && widget.orderId != null) {
-      Future.microtask(_loadOrder);
-      _pollTimer = Timer.periodic(
-        const Duration(seconds: 5),
-        (_) => _refreshOrder(silent: true),
-      );
-    }
-  }
-
-  @override
-  void dispose() {
-    _pollTimer?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed &&
-        _order?.isPaymentUnlocked == true &&
-        !_hasMarkedPaid) {
-      setState(() => _returnedFromUpi = true);
-    }
+    _lockedAt = formatClockTime(DateTime.now());
   }
 
   CartSellerGroup? _sellerGroup(CartState cart) {
@@ -98,167 +59,23 @@ class _CheckoutConfirmationScreenState
     return null;
   }
 
-  Future<void> _loadOrder() async {
-    final orderId = widget.orderId;
-    if (orderId == null) return;
-    try {
-      final order =
-          await ref.read(checkoutOrderRepositoryProvider).getOrder(orderId);
-      if (!mounted) return;
-      setState(() {
-        _order = order;
-        _hasMarkedPaid = order.hasMarkedPaid;
-        _error = null;
-      });
-      if (order.isPaymentUnlocked) {
-        await _loadUpi(order.id);
-      }
-    } on Object catch (error) {
-      if (!mounted) return;
-      setState(() => _error = _message(error));
-    }
-  }
-
-  Future<void> _refreshOrder({bool silent = false}) async {
-    final orderId = widget.orderId;
-    if (orderId == null || !AppConfig.useApi) return;
-    try {
-      final order =
-          await ref.read(checkoutOrderRepositoryProvider).getOrder(orderId);
-      if (!mounted) return;
-      final wasLocked = _order?.isPaymentUnlocked ?? false;
-      setState(() {
-        _order = order;
-        _hasMarkedPaid = order.hasMarkedPaid;
-      });
-      if (order.isPaymentUnlocked && (!wasLocked || _upi == null)) {
-        await _loadUpi(order.id);
-      }
-    } on Object catch (error) {
-      if (!silent && mounted) {
-        setState(() => _error = _message(error));
-      }
-    }
-  }
-
-  Future<void> _loadUpi(String orderId) async {
-    try {
-      final upi = await ref
-          .read(checkoutOrderRepositoryProvider)
-          .getDirectUpiInstructions(orderId);
-      if (!mounted) return;
-      setState(() => _upi = upi);
-    } on Object catch (error) {
-      if (!mounted) return;
-      setState(() => _error = _message(error));
-    }
-  }
-
-  String _message(Object error) {
-    if (error is ApiException) return error.message;
-    return error.toString().replaceFirst('Exception: ', '');
-  }
-
-  void _copyUpi(String upiId) {
-    Clipboard.setData(ClipboardData(text: upiId));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('UPI ID copied')),
-    );
-  }
-
-  Future<void> _openUpiApp() async {
-    final link = _upi?.deepLink;
-    if (link == null || link.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('UPI link is not available yet')),
-      );
-      return;
-    }
-    final uri = Uri.parse(link);
-    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!launched && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open UPI app')),
-      );
-    }
-  }
-
-  Future<void> _pickScreenshot() async {
-    final picker = ImagePicker();
-    final file = await picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 85,
-    );
-    if (file == null) return;
-    setState(() {
-      _screenshotPath = file.path;
-      _screenshotAssetId = null;
-      _returnedFromUpi = true;
-    });
-  }
-
-  Future<void> _markPaid() async {
-    if (_isMarkingPaid || _hasMarkedPaid) return;
-
-    if (!AppConfig.useApi || widget.orderId == null) {
-      setState(() => _hasMarkedPaid = true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Seller will confirm your payment shortly')),
-      );
-      return;
-    }
-
-    setState(() => _isMarkingPaid = true);
-    try {
-      String? assetId = _screenshotAssetId;
-      if (_screenshotPath != null && assetId == null) {
-        final bytes = await File(_screenshotPath!).readAsBytes();
-        final lower = _screenshotPath!.toLowerCase();
-        final contentType = lower.endsWith('.png')
-            ? 'image/png'
-            : lower.endsWith('.webp')
-                ? 'image/webp'
-                : 'image/jpeg';
-        assetId = await ref
-            .read(checkoutOrderRepositoryProvider)
-            .uploadPaymentScreenshot(
-              bytes: bytes,
-              contentType: contentType,
-            );
-        _screenshotAssetId = assetId;
-      }
-
-      await ref.read(checkoutOrderRepositoryProvider).confirmCustomerPayment(
-            orderId: widget.orderId!,
-            screenshotAssetId: assetId,
-          );
-      await _refreshOrder();
-      if (!mounted) return;
-      setState(() => _hasMarkedPaid = true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Seller will confirm your payment shortly')),
-      );
-    } on Object catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_message(error))),
-      );
-    } finally {
-      if (mounted) setState(() => _isMarkingPaid = false);
-    }
-  }
-
   String _formatAddress(OnboardingState profile) {
-    final name = profile.fullName.isNotEmpty
-        ? profile.fullName
-        : 'Rahul Sharma';
+    final name = profile.fullName.isNotEmpty ? profile.fullName : 'Rahul Sharma';
     final street = profile.street.isNotEmpty
         ? profile.street.replaceAll(' Zone 2', '')
         : 'MP Nagar';
     final city = profile.city.isNotEmpty ? profile.city : 'Bhopal';
     final pincode = profile.pincode.isNotEmpty ? profile.pincode : '462011';
-
     return '$name, $street, $city, $pincode';
+  }
+
+  String? _closedMessage(CheckoutOrderDetail? order) {
+    if (order == null) return null;
+    if (order.isRejected) return 'Shop declined this order';
+    if (order.isExpired) return 'Shop did not accept in time';
+    if (order.isCancelled) return 'This order was cancelled';
+    if (order.isDisputed) return 'Payment is disputed';
+    return null;
   }
 
   @override
@@ -268,9 +85,8 @@ class _CheckoutConfirmationScreenState
     final deliverySelection =
         watchCheckoutDeliverySelection(ref, widget.sellerId);
     final group = _sellerGroup(cart);
-    final useApiOrder = AppConfig.useApi && widget.orderId != null;
 
-    if (!useApiOrder && (group == null || group.items.isEmpty)) {
+    if (!_useApiOrder && (group == null || group.items.isEmpty)) {
       return Scaffold(
         backgroundColor: AppColors.homeBg,
         body: SafeArea(
@@ -286,48 +102,11 @@ class _CheckoutConfirmationScreenState
       );
     }
 
-    if (useApiOrder && _order == null && _error == null) {
-      return Scaffold(
-        backgroundColor: AppColors.homeBg,
-        body: SafeArea(
-          child: Column(
-            children: [
-              _ConfirmationHeader(onBack: () => context.pop()),
-              const Expanded(
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (useApiOrder && _error != null && _order == null) {
-      return Scaffold(
-        backgroundColor: AppColors.homeBg,
-        body: SafeArea(
-          child: Column(
-            children: [
-              _ConfirmationHeader(onBack: () => context.pop()),
-              Expanded(
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(_error!, textAlign: TextAlign.center),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
     final primaryItem = group?.items.first;
     final shop = ShopsMockData.shopById(widget.sellerId);
     final sellerName =
         _order?.vendorName ?? group?.sellerName ?? shop?.name ?? 'Shop';
-    final upiId = _upi?.upiId ?? CheckoutMockData.sellerUpiId(widget.sellerId);
+    final upiId = CheckoutMockData.sellerUpiId(widget.sellerId);
     final bankDetails = CheckoutMockData.sellerBankAccount(widget.sellerId);
     final deliveryConfig = group != null
         ? checkoutDeliveryConfigFor(group)
@@ -353,10 +132,10 @@ class _CheckoutConfirmationScreenState
       selection: resolvedSelection,
       config: deliveryConfig,
     );
-    final awaitingAcceptance = _order?.isAwaitingAcceptance ?? false;
-    final paymentUnlocked = !useApiOrder || (_order?.isPaymentUnlocked ?? false);
-    final showScreenshotPrompt =
-        paymentUnlocked && !_hasMarkedPaid && _returnedFromUpi;
+    final awaitingAcceptance = _order?.isAwaitingAcceptance ?? _useApiOrder;
+    final verificationPending =
+        _order?.isPaymentVerificationPending ?? _hasMarkedPaid;
+    final paymentConfirmed = _order?.isVendorPaymentConfirmed ?? false;
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -373,6 +152,9 @@ class _CheckoutConfirmationScreenState
                     timestamp: _lockedAt,
                     paymentMarked: _hasMarkedPaid,
                     awaitingAcceptance: awaitingAcceptance,
+                    verificationPending: verificationPending,
+                    paymentConfirmed: paymentConfirmed,
+                    closedMessage: _closedMessage(_order),
                     orderNumber: _order?.orderNumber,
                   ),
                   VGapPx(12),
@@ -382,16 +164,8 @@ class _CheckoutConfirmationScreenState
                       deliveryFee: deliveryFee,
                       totalPayable: payableAmount,
                     )
-                  else
-                    Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: context.r.rw(16),
-                      ),
-                      child: Text(
-                        'Order ${_order?.orderNumber ?? ''} • ₹$payableAmount',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
+                  else if (_order != null)
+                    _OrderSummaryFallback(order: _order!),
                   VGapPx(16),
                   const ConfirmationSectionTitle(title: '1. Delivery option'),
                   VGapPx(8),
@@ -417,20 +191,21 @@ class _CheckoutConfirmationScreenState
                     onChat: () => openShopChat(context, widget.sellerId),
                   ),
                   VGapPx(16),
-                  ConfirmationSectionTitle(
-                    title: awaitingAcceptance
-                        ? '3. Waiting for shop acceptance'
-                        : '3. Pay seller via UPI',
-                  ),
-                  VGapPx(8),
-                  if (awaitingAcceptance)
-                    ConfirmationWaitingCard(
-                      timestamp: _notifiedAt,
-                      sellerNotified: true,
-                      message:
-                          'Shop has 5 minutes to accept. Payment unlocks only after acceptance.',
+                  if (_useApiOrder)
+                    DirectUpiPaymentSection(
+                      orderId: widget.orderId!,
+                      sellerId: widget.sellerId,
+                      onOrderUpdated: (order) {
+                        if (!mounted) return;
+                        setState(() {
+                          _order = order;
+                          _hasMarkedPaid = order.hasMarkedPaid;
+                        });
+                      },
                     )
                   else ...[
+                    const ConfirmationSectionTitle(title: '3. Pay seller via UPI'),
+                    VGapPx(8),
                     ConfirmationTokenPaymentCard(
                       selectedTab: _paymentTab,
                       onTabSelected: (tab) =>
@@ -438,32 +213,23 @@ class _CheckoutConfirmationScreenState
                       upiId: upiId,
                       bankDetails: bankDetails,
                       tokenAmount: payableAmount,
-                      onCopyUpi: () => _copyUpi(upiId),
-                      onOpenUpi: paymentUnlocked ? _openUpiApp : null,
-                      onMarkPaid: paymentUnlocked && !_isMarkingPaid
-                          ? _markPaid
-                          : null,
+                      onCopyUpi: () {},
+                      onOpenUpi: null,
+                      onMarkPaid: _hasMarkedPaid
+                          ? null
+                          : () => setState(() => _hasMarkedPaid = true),
                       hasMarkedPaid: _hasMarkedPaid,
-                      isMarkingPaid: _isMarkingPaid,
                     ),
-                    if (showScreenshotPrompt) ...[
-                      VGapPx(12),
-                      _ScreenshotPromptCard(
-                        screenshotPath: _screenshotPath,
-                        onAttach: _pickScreenshot,
-                        onSkip: () => setState(() => _returnedFromUpi = false),
-                      ),
-                    ],
+                    VGapPx(16),
+                    const ConfirmationSectionTitle(
+                      title: '4. Waiting for confirmation',
+                    ),
+                    VGapPx(8),
+                    ConfirmationWaitingCard(
+                      timestamp: _lockedAt,
+                      sellerNotified: _hasMarkedPaid,
+                    ),
                   ],
-                  VGapPx(16),
-                  const ConfirmationSectionTitle(
-                    title: '4. Waiting for confirmation',
-                  ),
-                  VGapPx(8),
-                  ConfirmationWaitingCard(
-                    timestamp: _notifiedAt,
-                    sellerNotified: _hasMarkedPaid,
-                  ),
                   VGapPx(24),
                 ],
               ),
@@ -475,20 +241,19 @@ class _CheckoutConfirmationScreenState
   }
 }
 
-class _ScreenshotPromptCard extends StatelessWidget {
-  const _ScreenshotPromptCard({
-    required this.screenshotPath,
-    required this.onAttach,
-    required this.onSkip,
-  });
+class _OrderSummaryFallback extends StatelessWidget {
+  const _OrderSummaryFallback({required this.order});
 
-  final String? screenshotPath;
-  final VoidCallback onAttach;
-  final VoidCallback onSkip;
+  final CheckoutOrderDetail order;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final itemLine = order.items.isEmpty
+        ? 'Order ${order.orderNumber}'
+        : order.items
+            .map((item) => '${item.quantity}x ${item.name}')
+            .join(', ');
     return Container(
       margin: r.screenPadding.copyWith(top: 0, bottom: 0),
       padding: EdgeInsets.all(r.rw(14)),
@@ -497,41 +262,17 @@ class _ScreenshotPromptCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(r.radiusLg),
         border: Border.all(color: AppColors.border),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Text(
-            'Optional: attach UPI payment screenshot',
-            style: TextStyle(
-              fontSize: r.sp(14),
-              fontWeight: FontWeight.w700,
+          Expanded(
+            child: Text(
+              itemLine,
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
-          VGapPx(8),
           Text(
-            screenshotPath == null
-                ? 'Returned from UPI? Attach a screenshot so the shop can verify faster.'
-                : 'Screenshot attached',
-            style: TextStyle(
-              fontSize: r.sp(12),
-              color: AppColors.textSecondary,
-            ),
-          ),
-          VGapPx(12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onAttach,
-                  icon: Icon(LucideIcons.image, size: r.sp(16)),
-                  label: Text(
-                    screenshotPath == null ? 'Attach screenshot' : 'Change',
-                  ),
-                ),
-              ),
-              HGapPx(8),
-              TextButton(onPressed: onSkip, child: const Text('Later')),
-            ],
+            CartFormatters.inr(order.totalRupees),
+            style: const TextStyle(fontWeight: FontWeight.w800),
           ),
         ],
       ),

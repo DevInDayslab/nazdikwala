@@ -77,6 +77,8 @@ class MessagesRepositoryImpl implements MessagesRepository {
       unreadCount: json['unreadCount'] as int? ?? 0,
       isRead: json['isRead'] as bool? ?? true,
       kind: json['kind'] as String? ?? 'SELLER',
+      peerIsOnline: json['peerIsOnline'] as bool? ?? false,
+      shopIsOpen: json['shopIsOpen'] as bool? ?? true,
     );
   }
 
@@ -89,6 +91,8 @@ class MessagesRepositoryImpl implements MessagesRepository {
       orderId: json['orderId'] as String?,
       orderNumber: json['orderNumber'] as String?,
       kind: json['kind'] as String? ?? 'SELLER',
+      peerIsOnline: json['peerIsOnline'] as bool? ?? false,
+      shopIsOpen: json['shopIsOpen'] as bool? ?? true,
     );
   }
 
