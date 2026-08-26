@@ -293,7 +293,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           products: discovery.maybeWhen(
                             data: (result) {
                               if (result.vendors.isEmpty) {
-                                return HomeMockData.topProducts;
+                                return AppConfig.useApi
+                                    ? const <HomeProductItem>[]
+                                    : HomeMockData.topProducts;
                               }
                               final vendor = result.vendors.first;
                               return ref
@@ -301,17 +303,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   .maybeWhen(
                                     data: (products) {
                                       if (products.isEmpty) {
-                                        return HomeMockData.topProducts;
+                                        return AppConfig.useApi
+                                            ? const <HomeProductItem>[]
+                                            : HomeMockData.topProducts;
                                       }
                                       return products
                                           .take(4)
                                           .map(VendorUiMapper.toHomeProduct)
                                           .toList();
                                     },
-                                    orElse: () => HomeMockData.topProducts,
+                                    orElse: () => AppConfig.useApi
+                                        ? const <HomeProductItem>[]
+                                        : HomeMockData.topProducts,
                                   );
                             },
-                            orElse: () => HomeMockData.topProducts,
+                            orElse: () => AppConfig.useApi
+                                ? const <HomeProductItem>[]
+                                : HomeMockData.topProducts,
                           ),
                           onSellersSeeAll: () =>
                               context.push(AppRoutes.shopsNearYou),

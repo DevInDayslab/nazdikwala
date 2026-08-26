@@ -17,15 +17,33 @@ export class AuthService {
   ) {}
 
   async requestOtp(_phone: string) {
-    throw badRequest(
-      "Phone OTP is handled by the MSG91 widget on the client.",
-    );
+    if (this.config.apiEnv === "production") {
+      throw badRequest(
+        "Phone OTP is handled by the MSG91 widget on the client.",
+      );
+    }
+    return { success: true };
   }
 
-  async verifyOtp(_phone: string, _otp: string, _name?: string) {
-    throw badRequest(
-      "Phone OTP is handled by the MSG91 widget on the client.",
-    );
+  async verifyOtp(phone: string, otp: string, name?: string) {
+    const storedPhone = toStoredPhone(phone);
+    this.assertDevOtp(otp);
+
+    let user = await this.repos.auth.findUserByPhone(storedPhone);
+    if (!user) {
+      user = await this.repos.auth.createUser({
+        phone: storedPhone,
+        role: "CUSTOMER",
+        name,
+      });
+    } else if (user.role !== "CUSTOMER") {
+      throw unauthorized("Phone number is not registered as a customer account");
+    } else if (name && name.trim()) {
+      await this.repos.auth.updateUserName(user.id, name.trim());
+      user = (await this.repos.auth.findUserById(user.id))!;
+    }
+
+    return this.buildAuthResponse(user);
   }
 
   async requestVendorOtp(_phone: string) {

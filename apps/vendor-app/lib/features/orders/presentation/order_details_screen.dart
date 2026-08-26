@@ -4,6 +4,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/utils/phone_launcher.dart';
+
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/customer_avatar.dart';
@@ -20,15 +22,20 @@ class OrderDetailsScreen extends StatefulWidget {
     this.onBack,
     this.onMarkReadyForPickup,
     this.onMarkOutForDelivery,
+    this.onConfirmPaymentReceived,
+    this.onDenyPayment,
   });
 
   final OrderDetails details;
   final Future<void> Function(String phoneE164)? onCall;
   final Future<void> Function(String phoneE164)? onWhatsApp;
   final VoidCallback? onBack;
-  final Future<OrderDetails> Function()? onMarkReadyForPickup;
-  final Future<OrderDetails> Function(RiderAssignment? rider)?
+  final Future<OrderDetails> Function(OrderDetails current)? onMarkReadyForPickup;
+  final Future<OrderDetails> Function(OrderDetails current, RiderAssignment? rider)?
       onMarkOutForDelivery;
+  final Future<OrderDetails> Function(OrderDetails current)?
+      onConfirmPaymentReceived;
+  final Future<OrderDetails> Function(OrderDetails current)? onDenyPayment;
 
   @override
   State<OrderDetailsScreen> createState() => _OrderDetailsScreenState();
@@ -59,8 +66,14 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       await widget.onCall!(_details.phoneE164);
       return;
     }
-    final uri = Uri(scheme: 'tel', path: _details.phoneE164);
-    await launchUrl(uri);
+    await launchPhoneCall(
+      _details.phoneE164,
+      onError: (message) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message)),
+        );
+      },
+    );
   }
 
   Future<void> _launchWhatsApp() async {
@@ -76,9 +89,16 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   Future<void> _markReadyForPickup() async {
     if (!_details.canMarkReadyForPickup) return;
     if (widget.onMarkReadyForPickup != null) {
-      final next = await widget.onMarkReadyForPickup!();
-      if (!mounted) return;
-      setState(() => _details = next);
+      try {
+        final next = await widget.onMarkReadyForPickup!(_details);
+        if (!mounted) return;
+        setState(() => _details = next);
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString())),
+        );
+      }
       return;
     }
     setState(() => _details = _details.advanceStep());
@@ -94,13 +114,56 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     }
 
     if (widget.onMarkOutForDelivery != null) {
-      final next = await widget.onMarkOutForDelivery!(rider);
-      if (!mounted) return;
-      setState(() => _details = next);
+      try {
+        final next = await widget.onMarkOutForDelivery!(_details, rider);
+        if (!mounted) return;
+        setState(() => _details = next);
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString())),
+        );
+      }
       return;
     }
 
     setState(() => _details = _details.advanceStep(rider: rider));
+  }
+
+  Future<void> _confirmPaymentReceived() async {
+    if (!_details.needsVendorPaymentConfirmation) return;
+    if (widget.onConfirmPaymentReceived == null) return;
+    try {
+      final next = await widget.onConfirmPaymentReceived!(_details);
+      if (!mounted) return;
+      setState(() => _details = next);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Payment confirmed. You can start preparing.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
+  }
+
+  Future<void> _denyPayment() async {
+    if (!_details.needsVendorPaymentConfirmation) return;
+    if (widget.onDenyPayment == null) return;
+    try {
+      final next = await widget.onDenyPayment!(_details);
+      if (!mounted) return;
+      setState(() => _details = next);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Payment marked as not received.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
   }
 
   @override
@@ -155,6 +218,17 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (_details.needsVendorPaymentConfirmation) ...[
+                        _PaymentConfirmationCard(
+                          details: _details,
+                          onConfirmReceived: _confirmPaymentReceived,
+                          onDenyPayment: _denyPayment,
+                        ),
+                        VGapPx(14),
+                      ] else if (_details.isAwaitingCustomerPayment) ...[
+                        const _AwaitingCustomerPaymentCard(),
+                        VGapPx(14),
+                      ],
                       _CustomerCard(
                         details: _details,
                         whatsAppGreen: _whatsAppGreen,
@@ -457,7 +531,7 @@ class _StatusTimelineCard extends StatelessWidget {
             showConnector: true,
             action: _TimelineActionButton(
               key: const Key('mark_ready_for_pickup'),
-              label: 'Mark Ready for Pickup',
+              label: details.markReadyActionLabel,
               enabled: details.canMarkReadyForPickup,
               primary: true,
               onPressed: onMarkReady,
@@ -679,6 +753,148 @@ class _SurfaceCard extends StatelessWidget {
         ],
       ),
       child: child,
+    );
+  }
+}
+
+class _PaymentConfirmationCard extends StatelessWidget {
+  const _PaymentConfirmationCard({
+    required this.details,
+    required this.onConfirmReceived,
+    required this.onDenyPayment,
+  });
+
+  final OrderDetails details;
+  final VoidCallback onConfirmReceived;
+  final VoidCallback onDenyPayment;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return _SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'PAYMENT CONFIRMATION REQUIRED',
+            style: GoogleFonts.inter(
+              fontSize: r.sp(11),
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.6,
+              color: AppColors.brandOrange,
+            ),
+          ),
+          VGapPx(10),
+          Text(
+            '${details.customerName} marked this order as paid via UPI.',
+            style: GoogleFonts.inter(
+              fontSize: r.sp(14),
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+              height: 1.35,
+            ),
+          ),
+          VGapPx(8),
+          Text(
+            'Check your UPI app for ${details.totalLabel} before confirming.',
+            style: GoogleFonts.inter(
+              fontSize: r.sp(13),
+              fontWeight: FontWeight.w500,
+              color: AppColors.textSecondary,
+              height: 1.4,
+            ),
+          ),
+          VGapPx(16),
+          SizedBox(
+            height: r.rh(48),
+            child: ElevatedButton(
+              key: const Key('order_details_payment_received'),
+              onPressed: onConfirmReceived,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.vendorDark,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(r.rw(12)),
+                ),
+              ),
+              child: Text(
+                'Payment Received – Proceed',
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(14),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          VGapPx(8),
+          SizedBox(
+            height: r.rh(44),
+            child: TextButton(
+              key: const Key('order_details_payment_not_received'),
+              onPressed: onDenyPayment,
+              child: Text(
+                'Payment Not Received',
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(14),
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AwaitingCustomerPaymentCard extends StatelessWidget {
+  const _AwaitingCustomerPaymentCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return _SurfaceCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            LucideIcons.clock3,
+            size: r.sp(20),
+            color: AppColors.brandOrange,
+          ),
+          HGapPx(12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Waiting for customer payment',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(14),
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                VGapPx(4),
+                Text(
+                  'The customer will pay via UPI and mark payment as sent. '
+                  'You can confirm once they do.',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(13),
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

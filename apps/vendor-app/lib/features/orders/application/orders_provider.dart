@@ -144,7 +144,20 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
     final orderId = await _resolveOrderId(order);
     final vendorId = ref.read(vendorIdProvider);
     if (vendorId == null || !AppConfig.useApi || orderId.startsWith('preview-')) {
-      return loadOrderDetail(orderId);
+      final detail = _previewDetailFor(
+        orderId,
+        afterAccept: true,
+      );
+      final current = state.asData?.value ?? const VendorOrdersState();
+      state = AsyncData(
+        current.copyWith(
+          orderDetailsById: {
+            ...current.orderDetailsById,
+            orderId: detail,
+          },
+        ),
+      );
+      return detail;
     }
 
     final detail =
@@ -163,19 +176,39 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
     await refresh();
   }
 
-  Future<void> confirmPayment(
+  Future<OrderDetails> confirmPaymentForOrder(
     String orderId, {
     required bool received,
   }) async {
-    if (!AppConfig.useApi) return;
+    if (!AppConfig.useApi) {
+      final detail = _previewDetailFor(
+        orderId,
+        afterAccept: true,
+        paymentStatus: received ? 'VENDOR_PAYMENT_CONFIRMED' : 'DISPUTED',
+      );
+      final current = state.asData?.value ?? const VendorOrdersState();
+      state = AsyncData(
+        current.copyWith(
+          orderDetailsById: {
+            ...current.orderDetailsById,
+            orderId: detail,
+          },
+        ),
+      );
+      return detail.toOrderDetails();
+    }
     final vendorId = ref.read(vendorIdProvider);
-    if (vendorId == null) return;
+    if (vendorId == null) {
+      throw StateError('Vendor profile is required to confirm payment');
+    }
     await ref.read(ordersRepositoryProvider).confirmPayment(
           orderId,
           received: received,
           vendorId: vendorId,
         );
+    final detail = await loadOrderDetail(orderId);
     await refresh();
+    return detail.toOrderDetails();
   }
 
   Future<VendorOrderApiDetail> updateOrderStatus(
@@ -213,28 +246,60 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
   }
 
   Future<String> _resolveOrderId(VendorOrder order) async {
-    final previewId = 'preview-${order.orderNumber.replaceAll('#', '')}';
-    final cached = _orderIdForNumber(order.orderNumber);
-    if (cached != null) return cached;
+    final orderId = order.id?.trim();
+    if (orderId != null && orderId.isNotEmpty) {
+      return orderId;
+    }
 
+    final previewId = 'preview-${order.orderNumber.replaceAll('#', '')}';
     if (!AppConfig.useApi) {
       return previewId;
     }
 
-    try {
-      final pending = await ref.read(ordersRepositoryProvider).listOrders(
-            status: 'pending',
-          );
-      if (pending.isEmpty) return previewId;
-      final match = pending.where(
-        (entry) =>
-            entry.orderNumber == order.orderNumber ||
-            '#${entry.orderNumber}' == order.orderNumber,
-      );
-      return match.isNotEmpty ? match.first.id : pending.first.id;
-    } catch (_) {
-      return previewId;
+    final cached = _orderIdForNumber(order.orderNumber);
+    if (cached != null) return cached;
+
+    final ordersState = state.asData?.value;
+    if (ordersState != null) {
+      for (final listOrder in [
+        ...ordersState.pending,
+        ...ordersState.active,
+        ...ordersState.completed,
+      ]) {
+        if (_orderNumbersMatch(listOrder.orderNumber, order.orderNumber)) {
+          final listOrderId = listOrder.id?.trim();
+          if (listOrderId != null && listOrderId.isNotEmpty) {
+            return listOrderId;
+          }
+        }
+      }
     }
+
+    final repository = ref.read(ordersRepositoryProvider);
+    for (final status in ['pending', 'active', 'completed']) {
+      try {
+        final orders = await repository.listOrders(status: status);
+        final match = orders.where(
+          (entry) => _orderNumbersMatch(entry.orderNumber, order.orderNumber),
+        );
+        if (match.isNotEmpty) {
+          return match.first.id;
+        }
+      } catch (_) {
+        continue;
+      }
+    }
+
+    throw StateError('Could not resolve order id for ${order.orderNumber}');
+  }
+
+  bool _orderNumbersMatch(String left, String right) {
+    final normalize = (String value) {
+      final trimmed = value.trim();
+      return trimmed.startsWith('#') ? trimmed : '#$trimmed';
+    };
+
+    return normalize(left) == normalize(right);
   }
 
   Future<String> resolveOrderId(VendorOrder order) => _resolveOrderId(order);
@@ -257,7 +322,11 @@ final ordersProvider =
   OrdersNotifier.new,
 );
 
-VendorOrderApiDetail _previewDetailFor(String orderId) {
+VendorOrderApiDetail _previewDetailFor(
+  String orderId, {
+  bool afterAccept = false,
+  String? paymentStatus,
+}) {
   final orderNumber = orderId.replaceFirst('preview-', '#');
   final normalized = orderNumber.startsWith('#') ? orderNumber : '#$orderNumber';
 
@@ -276,12 +345,20 @@ VendorOrderApiDetail _previewDetailFor(String orderId) {
   final customerName = listOrder?.customerName ?? 'Customer';
   final totalMinor = _minorFromLabel(listOrder?.totalLabel ?? '₹450');
   final status = switch (listOrder?.status) {
-    VendorListOrderStatus.pending => 'PENDING_VENDOR_ACCEPTANCE',
+    VendorListOrderStatus.pending =>
+      afterAccept ? 'CONFIRMED' : 'PENDING_VENDOR_ACCEPTANCE',
     VendorListOrderStatus.preparing => 'PACKING',
     VendorListOrderStatus.outForDelivery => 'OUT_FOR_DELIVERY',
     VendorListOrderStatus.delivered => 'DELIVERED',
-    null => 'PENDING_VENDOR_ACCEPTANCE',
+    null => afterAccept ? 'CONFIRMED' : 'PENDING_VENDOR_ACCEPTANCE',
   };
+  final resolvedPaymentStatus = paymentStatus ??
+      (afterAccept ? 'PENDING' : 'PENDING');
+  final actions = resolvedPaymentStatus == 'CUSTOMER_MARKED_PAID'
+      ? const ['vendor_confirm_payment', 'view_order']
+      : afterAccept
+          ? const ['view_upi_instructions', 'view_order']
+          : const ['view_order'];
 
   return VendorOrderApiDetail(
     summary: VendorOrderApiSummary(
@@ -297,6 +374,8 @@ VendorOrderApiDetail _previewDetailFor(String orderId) {
       itemCount: listOrder?.itemCount ?? 2,
       itemSummaries: listOrder?.itemSummaries ?? const [],
       distanceLabel: listOrder?.distanceLabel ?? '1.0 km',
+      paymentMode: 'DIRECT_UPI',
+      paymentStatus: resolvedPaymentStatus,
     ),
     items: const [
       VendorOrderApiLineItem(
@@ -313,6 +392,7 @@ VendorOrderApiDetail _previewDetailFor(String orderId) {
     taxesMinor: 5000,
     deliveryAddress: 'Shop No. 12, MP Nagar Zone 2, near Bus Stand, Bhopal',
     paymentMethodLabel: 'GPay',
+    actions: actions,
   );
 }
 

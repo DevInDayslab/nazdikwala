@@ -1,11 +1,17 @@
 import { buildApp } from "./app.js";
 import { closeDb } from "./db/index.js";
-import { getConfig } from "./config/index.js";
+import { getConfig, validateProductionConfig } from "./config/index.js";
 
 const config = getConfig();
 
 async function start() {
+  const config = getConfig();
+  validateProductionConfig(config);
   const app = buildApp();
+
+  if (app.services) {
+    app.services.orderScheduler.start();
+  }
 
   try {
     await app.listen({
@@ -19,6 +25,7 @@ async function start() {
   }
 
   const shutdown = async () => {
+    app.services?.orderScheduler.stop();
     await app.close();
     await closeDb();
     process.exit(0);

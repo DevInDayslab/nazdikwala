@@ -30,10 +30,14 @@ export interface Env {
     phoneNumberId: string;
     accessToken: string;
     businessAccountId: string;
+    apiUrl: string;
+    webhookSecret: string;
   };
   fcm: {
     projectId: string;
     clientEmail: string;
     privateKey: string;
   };
+  adminPhones: string[];
+  devRelocateSecret: string;
 }

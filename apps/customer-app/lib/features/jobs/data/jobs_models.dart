@@ -13,6 +13,7 @@ class JobListing {
     required this.iconColor,
     required this.iconBgColor,
     required this.applyAction,
+    this.whatsappNumber,
   });
 
   final String id;
@@ -24,4 +25,5 @@ class JobListing {
   final Color iconColor;
   final Color iconBgColor;
   final JobApplyAction applyAction;
+  final String? whatsappNumber;
 }

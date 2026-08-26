@@ -10,16 +10,52 @@ function resolveLogLevel(value: string | undefined): string {
   return "info";
 }
 
+const DEFAULT_JWT_SECRET = "dev-only-change-in-production";
+const DEFAULT_JWT_REFRESH_SECRET = "dev-only-refresh-change-in-production";
+
+export function validateProductionConfig(config: Env) {
+  if (config.apiEnv !== "production") {
+    return;
+  }
+
+  const errors: string[] = [];
+  if (!config.databaseUrl) {
+    errors.push("DATABASE_URL is required in production");
+  }
+  if (
+    !config.jwtSecret ||
+    config.jwtSecret === DEFAULT_JWT_SECRET
+  ) {
+    errors.push("JWT_SECRET must be set to a secure value in production");
+  }
+  if (
+    !config.jwtRefreshSecret ||
+    config.jwtRefreshSecret === DEFAULT_JWT_REFRESH_SECRET
+  ) {
+    errors.push(
+      "JWT_REFRESH_SECRET must be set to a secure value in production",
+    );
+  }
+  if (config.corsOrigins.length === 0) {
+    errors.push("CORS_ORIGINS must be configured in production");
+  }
+
+  if (errors.length > 0) {
+    throw new Error(`Invalid production configuration:\n- ${errors.join("\n- ")}`);
+  }
+}
+
 export function getConfig(): Env {
+  const apiEnv = process.env.API_ENV ?? "local";
   return {
     port: Number(process.env.PORT) || 8080,
     logLevel: resolveLogLevel(process.env.LOG_LEVEL),
     nodeEnv: process.env.NODE_ENV ?? "development",
-    apiEnv: process.env.API_ENV ?? "local",
+    apiEnv,
     databaseUrl: process.env.DATABASE_URL ?? "",
-    jwtSecret: process.env.JWT_SECRET ?? "dev-only-change-in-production",
+    jwtSecret: process.env.JWT_SECRET ?? DEFAULT_JWT_SECRET,
     jwtRefreshSecret:
-      process.env.JWT_REFRESH_SECRET ?? "dev-only-refresh-change-in-production",
+      process.env.JWT_REFRESH_SECRET ?? DEFAULT_JWT_REFRESH_SECRET,
     jwtAccessTtlSeconds:
       Number(process.env.JWT_ACCESS_TTL_SECONDS) ||
       ((process.env.API_ENV ?? "local") === "production" ? 900 : 7 * 24 * 60 * 60),
@@ -47,11 +83,18 @@ export function getConfig(): Env {
       phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID ?? "",
       accessToken: process.env.WHATSAPP_ACCESS_TOKEN ?? "",
       businessAccountId: process.env.WHATSAPP_BUSINESS_ACCOUNT_ID ?? "",
+      apiUrl: process.env.WHATSAPP_API_URL ?? "",
+      webhookSecret: process.env.WHATSAPP_WEBHOOK_SECRET ?? "",
     },
     fcm: {
       projectId: process.env.FCM_PROJECT_ID ?? "",
       clientEmail: process.env.FCM_CLIENT_EMAIL ?? "",
       privateKey: process.env.FCM_PRIVATE_KEY ?? "",
     },
+    adminPhones: (process.env.ADMIN_PHONES ?? "")
+      .split(",")
+      .map((phone) => phone.trim())
+      .filter(Boolean),
+    devRelocateSecret: process.env.DEV_RELOCATE_SECRET ?? "",
   };
 }

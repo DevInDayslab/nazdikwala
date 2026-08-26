@@ -38,6 +38,7 @@ abstract final class AppRoutes {
   static const profileHelp = '/profile/help';
   static const profileTerms = '/profile/terms';
   static const profilePremium = '/profile/premium';
+  static const profileBookings = '/profile/bookings';
   static const messages = '/messages';
   static String chatPath(String conversationId) => '/messages/$conversationId';
 }

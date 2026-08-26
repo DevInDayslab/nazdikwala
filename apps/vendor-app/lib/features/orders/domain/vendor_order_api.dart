@@ -86,6 +86,7 @@ class VendorOrderApiSummary {
         ? customerName!.trim()
         : 'Customer';
     return VendorOrder(
+      id: id,
       orderNumber: orderNumber.startsWith('#')
           ? orderNumber
           : '#$orderNumber',
@@ -99,6 +100,8 @@ class VendorOrderApiSummary {
       distanceLabel: distanceLabel,
       itemSummaries: itemSummaries,
       acceptWindow: _acceptWindow(),
+      paymentStatus: paymentStatus,
+      paymentMode: paymentMode,
     );
   }
 
@@ -138,6 +141,7 @@ class VendorOrderApiDetail {
     this.riderName,
     this.riderPhone,
     this.paymentMethodLabel,
+    this.actions = const [],
   });
 
   final VendorOrderApiSummary summary;
@@ -148,6 +152,20 @@ class VendorOrderApiDetail {
   final String? riderName;
   final String? riderPhone;
   final String? paymentMethodLabel;
+  final List<String> actions;
+
+  bool get needsVendorPaymentConfirmation {
+    if (actions.contains('vendor_confirm_payment')) return true;
+    return summary.paymentMode == 'DIRECT_UPI' &&
+        (summary.paymentStatus == 'CUSTOMER_MARKED_PAID' ||
+            summary.paymentStatus == 'DISPUTED');
+  }
+
+  bool get isAwaitingCustomerPayment {
+    return summary.paymentMode == 'DIRECT_UPI' &&
+        summary.paymentStatus == 'PENDING' &&
+        summary.orderStatus == 'CONFIRMED';
+  }
 
   factory VendorOrderApiDetail.fromJson(Map<String, dynamic> json) {
     final bill = json['bill'];
@@ -185,6 +203,14 @@ class VendorOrderApiDetail {
           map['addressLine'] as String? ?? map['label'] as String?;
     }
 
+    final rawActions = json['actions'];
+    final actions = <String>[];
+    if (rawActions is List) {
+      for (final entry in rawActions) {
+        if (entry is String) actions.add(entry);
+      }
+    }
+
     return VendorOrderApiDetail(
       summary: VendorOrderApiSummary.fromJson(json),
       items: items,
@@ -194,6 +220,7 @@ class VendorOrderApiDetail {
       riderName: json['riderName'] as String?,
       riderPhone: json['riderPhone'] as String?,
       paymentMethodLabel: summaryPaymentLabel(json['paymentMode'] as String?),
+      actions: actions,
     );
   }
 
@@ -250,9 +277,13 @@ class VendorOrderApiDetail {
         : null;
 
     return OrderDetails(
+      orderId: summary.id,
       orderNumber: summary.orderNumber.startsWith('#')
           ? summary.orderNumber
           : '#${summary.orderNumber}',
+      orderStatus: summary.orderStatus,
+      paymentMode: summary.paymentMode,
+      paymentStatus: summary.paymentStatus,
       customerName: name,
       customerInitials: _initialsFor(name),
       customerPhotoUrl:

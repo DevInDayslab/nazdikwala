@@ -27,6 +27,7 @@ abstract final class MessagesMockData {
       shopId: 'shiv-electronics',
       imageUrl:
           'https://images.unsplash.com/photo-1601529350150-fdfaa3d46974?w=200&q=80',
+      peerPhone: '+919876543210',
     ),
     Conversation(
       id: 'support',

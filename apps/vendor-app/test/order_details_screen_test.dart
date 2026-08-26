@@ -43,7 +43,7 @@ void main() {
     expect(find.text('₹420'), findsOneWidget);
     expect(find.text('Accepted'), findsOneWidget);
     expect(find.text('Preparing order'), findsOneWidget);
-    expect(find.text('Mark Ready for Pickup'), findsOneWidget);
+    expect(find.text('Ready for Dispatch'), findsOneWidget);
     expect(find.text('Out for Delivery'), findsOneWidget);
     expect(find.text('Mark Out for Delivery'), findsOneWidget);
     expect(find.text('Delivered'), findsOneWidget);
@@ -164,6 +164,27 @@ void main() {
     expect(messaged, OrderDetails.preview.phoneE164);
   });
 
+  testWidgets('shows payment confirmation actions when required', (tester) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OrderDetailsScreen(
+          details: OrderDetails.preview.copyWith(
+            orderId: 'preview-1031',
+            orderStatus: 'CONFIRMED',
+            paymentMode: 'DIRECT_UPI',
+            paymentStatus: 'CUSTOMER_MARKED_PAID',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('PAYMENT CONFIRMATION REQUIRED'), findsOneWidget);
+    expect(find.byKey(const Key('order_details_payment_received')), findsOneWidget);
+    expect(find.byKey(const Key('order_details_payment_not_received')), findsOneWidget);
+  });
+
   testWidgets('preparing order opens details from shell', (tester) async {
     setPhoneSize(tester);
 
@@ -183,6 +204,6 @@ void main() {
 
     expect(find.byType(OrderDetailsScreen), findsOneWidget);
     expect(find.text('Order #1031'), findsOneWidget);
-    expect(find.text('Mark Ready for Pickup'), findsOneWidget);
+    expect(find.text('Ready for Dispatch'), findsOneWidget);
   });
 }

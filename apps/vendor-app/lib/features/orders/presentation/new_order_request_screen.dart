@@ -7,6 +7,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/utils/phone_launcher.dart';
+
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/customer_avatar.dart';
@@ -97,8 +99,14 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
       await widget.onCall!(phone);
       return;
     }
-    final uri = Uri(scheme: 'tel', path: phone);
-    await launchUrl(uri);
+    await launchPhoneCall(
+      phone,
+      onError: (message) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message)),
+        );
+      },
+    );
   }
 
   Future<void> _launchWhatsApp() async {

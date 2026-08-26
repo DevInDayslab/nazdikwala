@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/utils/phone_launcher.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../messages/presentation/messages_navigation.dart';
@@ -388,7 +389,14 @@ class _DriverRow extends StatelessWidget {
         _CircleActionButton(
           icon: LucideIcons.phone,
           color: AppColors.success,
-          onTap: () {},
+          onTap: () => launchPhoneCall(
+            driver.phone,
+            onError: (message) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(message)),
+              );
+            },
+          ),
         ),
         HGapPx(8),
         _CircleActionButton(

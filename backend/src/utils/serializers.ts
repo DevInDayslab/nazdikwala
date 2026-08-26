@@ -349,6 +349,7 @@ export function serializeOrderDetail(
     shopId: vendor.id,
     shopName: vendor.name,
     nazdikwalaId: vendor.uniqueNazdikwalaId,
+    shopPhone: vendor.phone,
     locality: vendor.locality,
     imageUrl: vendor.imageUrl,
     bill: {

@@ -89,6 +89,7 @@ export class MessagingRepository {
         customerLastReadAt: conversations.customerLastReadAt,
         vendorName: vendors.name,
         vendorImageUrl: vendors.imageUrl,
+        vendorPhone: vendors.phone,
         vendorOperationalStatus: vendors.operationalStatus,
         orderNumber: orders.orderNumber,
         unreadCount: unreadCountSql,
@@ -237,6 +238,7 @@ export class MessagingRepository {
         vendorLastReadAt: conversations.vendorLastReadAt,
         vendorName: vendors.name,
         vendorImageUrl: vendors.imageUrl,
+        vendorPhone: vendors.phone,
         vendorOperationalStatus: vendors.operationalStatus,
         orderNumber: orders.orderNumber,
       })

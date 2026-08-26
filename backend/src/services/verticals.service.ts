@@ -1,4 +1,5 @@
 import type { Repositories } from "../repositories/index.js";
+import type { NotificationDispatchService } from "./notification-dispatch.service.js";
 import { haversineDistanceMeters } from "../utils/geo.js";
 import {
   badRequest,
@@ -8,22 +9,25 @@ import {
 } from "../utils/errors.js";
 import { fromMinorUnits } from "../utils/money.js";
 
-function serializeJob(job: {
-  id: string;
-  vendorId: string;
-  title: string;
-  description: string | null;
-  employmentType: string | null;
-  salaryMin: string | null;
-  salaryMax: string | null;
-  location: string | null;
-  latitude: string | null;
-  longitude: string | null;
-  isBoosted: boolean;
-  status: string;
-  expiresAt: Date | null;
-  createdAt: Date;
-}) {
+function serializeJob(
+  job: {
+    id: string;
+    vendorId: string;
+    title: string;
+    description: string | null;
+    employmentType: string | null;
+    salaryMin: string | null;
+    salaryMax: string | null;
+    location: string | null;
+    latitude: string | null;
+    longitude: string | null;
+    isBoosted: boolean;
+    status: string;
+    expiresAt: Date | null;
+    createdAt: Date;
+  },
+  extras?: { vendorWhatsapp?: string | null },
+) {
   return {
     id: job.id,
     vendorId: job.vendorId,
@@ -43,6 +47,7 @@ function serializeJob(job: {
     status: job.status,
     expiresAt: job.expiresAt?.toISOString() ?? null,
     createdAt: job.createdAt.toISOString(),
+    vendorWhatsapp: extras?.vendorWhatsapp ?? null,
   };
 }
 
@@ -80,7 +85,10 @@ function serializeTableBooking(
 }
 
 export class VerticalsService {
-  constructor(private readonly repos: Repositories) {}
+  constructor(
+    private readonly repos: Repositories,
+    private readonly notify?: NotificationDispatchService,
+  ) {}
 
   private async assertVendorOwner(userId: string) {
     const vendor = await this.repos.vendor.findByOwnerUserId(userId);
@@ -119,7 +127,18 @@ export class VerticalsService {
         })
       : jobs;
 
-    return filtered.map((job) => serializeJob(job));
+    const vendorCache = new Map<string, string | null>();
+    const result = [];
+    for (const job of filtered) {
+      let vendorWhatsapp = vendorCache.get(job.vendorId);
+      if (vendorWhatsapp === undefined) {
+        const vendor = await this.repos.vendor.findById(job.vendorId);
+        vendorWhatsapp = vendor?.whatsappNumber ?? null;
+        vendorCache.set(job.vendorId, vendorWhatsapp);
+      }
+      result.push(serializeJob(job, { vendorWhatsapp }));
+    }
+    return result;
   }
 
   async listVendorJobs(userId: string) {
@@ -205,6 +224,64 @@ export class VerticalsService {
     };
   }
 
+  async updateJobApplicationStatus(
+    userId: string,
+    jobId: string,
+    applicationId: string,
+    status: "VIEWED" | "REJECTED" | "ACCEPTED",
+  ) {
+    const vendor = await this.assertVendorOwner(userId);
+    const job = await this.repos.jobs.findById(jobId);
+    if (!job || job.vendorId !== vendor.id) {
+      throw notFound("Job not found");
+    }
+
+    const application = await this.repos.jobApplications.findById(applicationId);
+    if (!application || application.jobId !== jobId) {
+      throw notFound("Application not found");
+    }
+
+    const updated = await this.repos.jobApplications.updateStatus(
+      applicationId,
+      status,
+    );
+    if (!updated) {
+      throw notFound("Application not found");
+    }
+
+    return {
+      id: updated.id,
+      jobId: updated.jobId,
+      status: updated.status,
+      updatedAt: updated.updatedAt.toISOString(),
+    };
+  }
+
+  async listJobApplications(userId: string, jobId: string) {
+    const vendor = await this.assertVendorOwner(userId);
+    const job = await this.repos.jobs.findById(jobId);
+    if (!job || job.vendorId !== vendor.id) {
+      throw notFound("Job not found");
+    }
+
+    const applications = await this.repos.jobApplications.listForJob(jobId);
+    const result = [];
+    for (const application of applications) {
+      const applicant = await this.repos.user.getById(application.userId);
+      result.push({
+        id: application.id,
+        jobId: application.jobId,
+        userId: application.userId,
+        applicantName: applicant?.name ?? null,
+        applicantPhone: applicant?.phone ?? null,
+        message: application.message,
+        status: application.status,
+        createdAt: application.createdAt.toISOString(),
+      });
+    }
+    return result;
+  }
+
   async createTableBooking(
     userId: string,
     body: {
@@ -261,5 +338,251 @@ export class VerticalsService {
       );
     }
     return result;
+  }
+
+  async updateTableBookingStatus(
+    userId: string,
+    bookingId: string,
+    status: "CONFIRMED" | "CANCELLED" | "COMPLETED" | "NO_SHOW",
+    asVendor = false,
+  ) {
+    const booking = asVendor
+      ? await this.repos.tableBookings.findById(bookingId)
+      : await this.repos.tableBookings.findById(bookingId);
+
+    if (!booking) {
+      throw notFound("Booking not found");
+    }
+
+    if (asVendor) {
+      const vendor = await this.assertVendorOwner(userId);
+      if (booking.vendorId !== vendor.id) {
+        throw notFound("Booking not found");
+      }
+    } else if (booking.userId !== userId) {
+      throw notFound("Booking not found");
+    }
+
+    const updated = await this.repos.tableBookings.updateStatus(
+      bookingId,
+      status,
+    );
+    if (!updated) {
+      throw notFound("Booking not found");
+    }
+
+    const targetUserId = asVendor ? booking.userId : booking.userId;
+    await this.notify?.notify({
+      userId: targetUserId,
+      type: "BOOKING",
+      title: "Table booking updated",
+      body: `Your table booking is now ${status.toLowerCase().replace("_", " ")}.`,
+      data: { bookingId, status },
+    });
+
+    const vendor = await this.repos.vendor.findById(booking.vendorId);
+    return serializeTableBooking(updated, {
+      shopName: vendor?.name,
+      vendorName: vendor?.name,
+    });
+  }
+
+  async createServiceBooking(
+    userId: string,
+    body: {
+      serviceId: string;
+      bookingDate: string;
+      bookingTime: string;
+      notes?: string;
+    },
+  ) {
+    const service = await this.repos.services.findById(body.serviceId);
+    if (!service || !service.isActive) {
+      throw notFound("Service not found");
+    }
+
+    const vendor = await this.repos.vendor.findVerifiedById(service.vendorId);
+    if (!vendor) {
+      throw notFound("Service provider not found");
+    }
+
+    const booking = await this.repos.serviceBooking.create({
+      serviceId: service.id,
+      vendorId: vendor.id,
+      userId,
+      bookingDate: body.bookingDate,
+      bookingTime: body.bookingTime,
+      notes: body.notes?.trim(),
+    });
+
+    await this.notify?.notify({
+      userId,
+      type: "BOOKING",
+      title: "Service booking requested",
+      body: `Your booking for ${service.name} on ${body.bookingDate} was submitted.`,
+      data: { bookingId: booking.id, serviceId: service.id },
+    });
+
+    return {
+      id: booking.id,
+      serviceId: booking.serviceId,
+      vendorId: booking.vendorId,
+      bookingDate: booking.bookingDate,
+      bookingTime: booking.bookingTime,
+      status: booking.status,
+      createdAt: booking.createdAt.toISOString(),
+    };
+  }
+
+  async listCustomerServiceBookings(userId: string) {
+    const bookings = await this.repos.serviceBooking.listForUser(userId);
+    const result = [];
+    for (const booking of bookings) {
+      const service = await this.repos.services.findById(booking.serviceId);
+      const vendor = await this.repos.vendor.findById(booking.vendorId);
+      result.push({
+        id: booking.id,
+        serviceId: booking.serviceId,
+        serviceName: service?.name,
+        vendorId: booking.vendorId,
+        vendorName: vendor?.name,
+        bookingDate: booking.bookingDate,
+        bookingTime: booking.bookingTime,
+        status: booking.status,
+        createdAt: booking.createdAt.toISOString(),
+      });
+    }
+    return result;
+  }
+
+  async listVendorServiceBookings(userId: string) {
+    const vendor = await this.assertVendorOwner(userId);
+    const bookings = await this.repos.serviceBooking.listForVendor(vendor.id);
+    const result = [];
+    for (const booking of bookings) {
+      const service = await this.repos.services.findById(booking.serviceId);
+      result.push({
+        id: booking.id,
+        serviceId: booking.serviceId,
+        serviceName: service?.name,
+        userId: booking.userId,
+        bookingDate: booking.bookingDate,
+        bookingTime: booking.bookingTime,
+        status: booking.status,
+        createdAt: booking.createdAt.toISOString(),
+      });
+    }
+    return result;
+  }
+
+  async updateServiceBookingStatus(
+    userId: string,
+    bookingId: string,
+    status: "CONFIRMED" | "CANCELLED" | "COMPLETED" | "NO_SHOW",
+  ) {
+    const booking = await this.repos.serviceBooking.findById(bookingId);
+    if (!booking) {
+      throw notFound("Booking not found");
+    }
+
+    const vendor = await this.assertVendorOwner(userId);
+    if (booking.vendorId !== vendor.id) {
+      throw notFound("Booking not found");
+    }
+
+    const updated = await this.repos.serviceBooking.updateStatus(
+      bookingId,
+      status,
+    );
+    if (!updated) {
+      throw notFound("Booking not found");
+    }
+
+    await this.notify?.notify({
+      userId: booking.userId,
+      type: "BOOKING",
+      title: "Service booking updated",
+      body: `Your service booking is now ${status.toLowerCase().replace("_", " ")}.`,
+      data: { bookingId, status },
+    });
+
+    return {
+      id: updated.id,
+      status: updated.status,
+      updatedAt: updated.updatedAt.toISOString(),
+    };
+  }
+
+  async cancelCustomerTableBooking(userId: string, bookingId: string) {
+    const booking = await this.repos.tableBookings.findById(bookingId);
+    if (!booking || booking.userId !== userId) {
+      throw notFound("Booking not found");
+    }
+    if (booking.status !== "REQUESTED" && booking.status !== "CONFIRMED") {
+      throw badRequest("This booking cannot be cancelled");
+    }
+
+    const updated = await this.repos.tableBookings.updateStatus(
+      bookingId,
+      "CANCELLED",
+    );
+    if (!updated) {
+      throw notFound("Booking not found");
+    }
+
+    const vendor = await this.repos.vendor.findById(booking.vendorId);
+    return serializeTableBooking(updated, {
+      shopName: vendor?.name,
+      vendorName: vendor?.name,
+    });
+  }
+
+  async cancelCustomerServiceBooking(userId: string, bookingId: string) {
+    const booking = await this.repos.serviceBooking.findById(bookingId);
+    if (!booking || booking.userId !== userId) {
+      throw notFound("Booking not found");
+    }
+    if (booking.status !== "REQUESTED" && booking.status !== "CONFIRMED") {
+      throw badRequest("This booking cannot be cancelled");
+    }
+
+    const updated = await this.repos.serviceBooking.updateStatus(
+      bookingId,
+      "CANCELLED",
+    );
+    if (!updated) {
+      throw notFound("Booking not found");
+    }
+
+    const service = await this.repos.services.findById(booking.serviceId);
+    const vendor = await this.repos.vendor.findById(booking.vendorId);
+    return {
+      id: updated.id,
+      serviceId: updated.serviceId,
+      serviceName: service?.name,
+      vendorId: updated.vendorId,
+      vendorName: vendor?.name,
+      bookingDate: updated.bookingDate,
+      bookingTime: updated.bookingTime,
+      status: updated.status,
+      updatedAt: updated.updatedAt.toISOString(),
+    };
+  }
+
+  async listLocalEvents(input?: { limit?: number }) {
+    const events = await this.repos.localEvent.listPublished(input);
+    return events.map((event) => ({
+      id: event.id,
+      title: event.title,
+      description: event.description,
+      venueName: event.venueName,
+      address: event.address,
+      latitude: event.latitude ? Number(event.latitude) : null,
+      longitude: event.longitude ? Number(event.longitude) : null,
+      startsAt: event.startsAt.toISOString(),
+      endsAt: event.endsAt?.toISOString() ?? null,
+      imageUrl: event.imageUrl,
+      status: event.status,
+    }));
   }
 }

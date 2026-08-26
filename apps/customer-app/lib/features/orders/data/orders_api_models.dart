@@ -175,7 +175,8 @@ class OrdersApiMapper {
     if (riderName != null && riderName.isNotEmpty) {
       driver = OrderDriver(
         name: riderName,
-        vehicleInfo: riderPhone ?? 'Delivery partner',
+        vehicleInfo: 'Delivery partner',
+        phone: riderPhone,
       );
     }
 
@@ -187,6 +188,7 @@ class OrdersApiMapper {
           json['vendorName'] as String? ??
           'Shop',
       nazdikwalaId: json['nazdikwalaId'] as String? ?? '',
+      shopPhone: json['shopPhone'] as String?,
       locality: json['locality'] as String? ?? 'Near you',
       imageColor: _colorFor(vendorId),
       placeholderIcon: LucideIcons.package,

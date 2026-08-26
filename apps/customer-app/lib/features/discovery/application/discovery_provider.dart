@@ -170,7 +170,7 @@ class DiscoveryQueryParams {
   );
 }
 
-const homeDiscoveryParams = DiscoveryQueryParams(limit: 10);
+const homeDiscoveryParams = DiscoveryQueryParams(limit: 10, radiusMeters: 50);
 const shopsDiscoveryParams = DiscoveryQueryParams(
   vendorKind: 'SHOP',
   radiusMeters: 50000,

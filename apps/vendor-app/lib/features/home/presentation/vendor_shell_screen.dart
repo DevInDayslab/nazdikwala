@@ -16,7 +16,9 @@ import '../../catalog/presentation/catalog_screen.dart';
 import '../../dashboard/application/dashboard_provider.dart';
 import '../../dashboard/domain/vendor_dashboard.dart';
 import '../../growth/presentation/growth_ads_screen.dart';
+import '../../bookings/presentation/vendor_bookings_screen.dart';
 import '../../jobs/presentation/post_job_screen.dart';
+import '../../jobs/presentation/vendor_posted_jobs_screen.dart';
 import '../../messages/presentation/messages_screen.dart';
 import '../../messages/presentation/conversation_screen.dart';
 import '../../messages/domain/message_thread.dart';
@@ -26,6 +28,7 @@ import '../../orders/application/orders_provider.dart';
 import '../../orders/domain/order_details.dart';
 import '../../orders/domain/rider_assignment.dart';
 import '../../orders/domain/vendor_order.dart';
+import '../../orders/domain/vendor_order_api.dart';
 import '../../orders/presentation/new_order_request_screen.dart';
 import '../../orders/presentation/order_details_screen.dart';
 import '../../orders/presentation/orders_screen.dart';
@@ -240,6 +243,18 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     );
   }
 
+  Future<void> _openPostedJobs() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const VendorPostedJobsScreen()),
+    );
+  }
+
+  Future<void> _openBookings() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const VendorBookingsScreen()),
+    );
+  }
+
   Future<void> _openGrowthAds() async {
     await Navigator.of(
       context,
@@ -346,8 +361,12 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
         _openOperatingHours();
       case StoreMenuItem.paymentFulfillment:
         _openPaymentFulfillment();
+      case StoreMenuItem.bookings:
+        _openBookings();
       case StoreMenuItem.postJob:
         _openPostJob();
+      case StoreMenuItem.postedJobs:
+        _openPostedJobs();
       case StoreMenuItem.growthAds:
         _openGrowthAds();
       case StoreMenuItem.offersHappyHour:
@@ -376,6 +395,115 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     }
   }
 
+  Future<OrderDetails> _confirmPaymentForDetails(OrderDetails details) async {
+    final orderId = details.orderId;
+    if (orderId == null || orderId.isEmpty) {
+      throw StateError('Order id is required to confirm payment');
+    }
+    return ref.read(ordersProvider.notifier).confirmPaymentForOrder(
+          orderId,
+          received: true,
+        );
+  }
+
+  Future<OrderDetails> _denyPaymentForDetails(OrderDetails details) async {
+    final orderId = details.orderId;
+    if (orderId == null || orderId.isEmpty) {
+      throw StateError('Order id is required to deny payment');
+    }
+    return ref.read(ordersProvider.notifier).confirmPaymentForOrder(
+          orderId,
+          received: false,
+        );
+  }
+
+  Widget _buildOrderDetailsScreen({
+    required VendorOrder order,
+    required OrderDetails details,
+  }) {
+    return OrderDetailsScreen(
+      details: details,
+      onMarkReadyForPickup: (current) => _advanceOrderStatus(
+        order,
+        toStatus: current.markReadyApiStatus!,
+      ),
+      onMarkOutForDelivery: (current, rider) => _advanceOrderStatus(
+        order,
+        toStatus: 'DELIVERED',
+        rider: rider,
+      ),
+      onConfirmPaymentReceived: _confirmPaymentForDetails,
+      onDenyPayment: _denyPaymentForDetails,
+    );
+  }
+
+  Future<void> _pushPaymentClaimedScreen(VendorOrderApiDetail accepted) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PaymentClaimedScreen(
+          claim: accepted.toPaymentClaim(),
+          onPaymentReceived: () async {
+            try {
+              await ref.read(ordersProvider.notifier).confirmPaymentForOrder(
+                    accepted.summary.id,
+                    received: true,
+                  );
+            } catch (error) {
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(error.toString())),
+              );
+              return;
+            }
+            if (!mounted) return;
+            Navigator.of(context).pop();
+            _refreshDashboard();
+          },
+          onPaymentNotReceived: () async {
+            try {
+              await ref.read(ordersProvider.notifier).confirmPaymentForOrder(
+                    accepted.summary.id,
+                    received: false,
+                  );
+            } catch (error) {
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(error.toString())),
+              );
+              return;
+            }
+            if (mounted) {
+              Navigator.of(context).pop();
+              _refreshDashboard();
+            }
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _navigateAfterAccept(
+    VendorOrder order,
+    VendorOrderApiDetail accepted,
+  ) async {
+    _refreshDashboard();
+    if (!mounted) return;
+
+    if (accepted.needsVendorPaymentConfirmation) {
+      await _pushPaymentClaimedScreen(accepted);
+      return;
+    }
+
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _buildOrderDetailsScreen(
+          order: accepted.summary.toVendorOrder(),
+          details: accepted.toOrderDetails(),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openOrder(VendorOrder order) async {
     if (order.status == VendorListOrderStatus.pending) {
       try {
@@ -400,55 +528,67 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
                 final accepted =
                     await ref.read(ordersProvider.notifier).acceptOrder(order);
                 if (!routeContext.mounted) return;
+                if (accepted.needsVendorPaymentConfirmation) {
+                  await Navigator.of(routeContext).pushReplacement(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PaymentClaimedScreen(
+                        claim: accepted.toPaymentClaim(),
+                        onPaymentReceived: () async {
+                          try {
+                            await ref
+                                .read(ordersProvider.notifier)
+                                .confirmPaymentForOrder(
+                                  accepted.summary.id,
+                                  received: true,
+                                );
+                          } catch (error) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(error.toString())),
+                            );
+                            return;
+                          }
+                          if (!context.mounted) return;
+                          Navigator.of(context).pushAndRemoveUntil(
+                            MaterialPageRoute<void>(
+                              builder: (_) => VendorShellScreen(
+                                shopName: _resolvedShopName(),
+                                initialTab: VendorNavItem.dashboard,
+                              ),
+                            ),
+                            (_) => false,
+                          );
+                        },
+                        onPaymentNotReceived: () async {
+                          try {
+                            await ref
+                                .read(ordersProvider.notifier)
+                                .confirmPaymentForOrder(
+                                  accepted.summary.id,
+                                  received: false,
+                                );
+                          } catch (error) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(error.toString())),
+                            );
+                            return;
+                          }
+                          if (routeContext.mounted) {
+                            Navigator.of(routeContext).pop();
+                          }
+                        },
+                      ),
+                    ),
+                  );
+                  return;
+                }
+
                 await Navigator.of(routeContext).pushReplacement(
                   MaterialPageRoute<void>(
-                    builder: (_) => PaymentClaimedScreen(
-                      claim: accepted.toPaymentClaim(),
-                      onPaymentReceived: () async {
-                        try {
-                          await ref
-                              .read(ordersProvider.notifier)
-                              .confirmPayment(
-                                accepted.summary.id,
-                                received: true,
-                              );
-                        } catch (error) {
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(error.toString())),
-                          );
-                          return;
-                        }
-                        if (!context.mounted) return;
-                        Navigator.of(context).pushAndRemoveUntil(
-                          MaterialPageRoute<void>(
-                            builder: (_) => VendorShellScreen(
-                              shopName: _resolvedShopName(),
-                              initialTab: VendorNavItem.dashboard,
-                            ),
-                          ),
-                          (_) => false,
-                        );
-                      },
-                      onPaymentNotReceived: () async {
-                        try {
-                          await ref
-                              .read(ordersProvider.notifier)
-                              .confirmPayment(
-                                accepted.summary.id,
-                                received: false,
-                              );
-                        } catch (error) {
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(error.toString())),
-                          );
-                          return;
-                        }
-                        if (routeContext.mounted) {
-                          Navigator.of(routeContext).pop();
-                        }
-                      },
+                    builder: (_) => _buildOrderDetailsScreen(
+                      order: accepted.summary.toVendorOrder(),
+                      details: accepted.toOrderDetails(),
                     ),
                   ),
                 );
@@ -471,19 +611,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
       if (!mounted) return;
       Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => OrderDetailsScreen(
+          builder: (_) => _buildOrderDetailsScreen(
+            order: order,
             details: details,
-            onMarkReadyForPickup: () => _advanceOrderStatus(
-              order,
-              toStatus: order.deliveryType == VendorOrderDeliveryType.pickup
-                  ? 'COMPLETED'
-                  : 'OUT_FOR_DELIVERY',
-            ),
-            onMarkOutForDelivery: (rider) => _advanceOrderStatus(
-              order,
-              toStatus: 'DELIVERED',
-              rider: rider,
-            ),
           ),
         ),
       );
@@ -517,46 +647,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     try {
       final accepted =
           await ref.read(ordersProvider.notifier).acceptOrder(order);
-      _refreshDashboard();
-      if (!mounted) return;
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => PaymentClaimedScreen(
-            claim: accepted.toPaymentClaim(),
-            onPaymentReceived: () async {
-              try {
-                await ref.read(ordersProvider.notifier).confirmPayment(
-                      accepted.summary.id,
-                      received: true,
-                    );
-              } catch (error) {
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(error.toString())),
-                );
-                return;
-              }
-              if (!mounted) return;
-              Navigator.of(context).pop();
-            },
-            onPaymentNotReceived: () async {
-              try {
-                await ref.read(ordersProvider.notifier).confirmPayment(
-                      accepted.summary.id,
-                      received: false,
-                    );
-              } catch (error) {
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(error.toString())),
-                );
-                return;
-              }
-              if (mounted) Navigator.of(context).pop();
-            },
-          ),
-        ),
-      );
+      await _navigateAfterAccept(order, accepted);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -663,9 +754,26 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
       case VendorNavItem.orders:
         return ordersAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => OrdersScreen(
-            onOrderTap: _openOrder,
-            onAcceptOrder: _acceptOrder,
+          error: (error, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'Could not load orders',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(error.toString(), textAlign: TextAlign.center),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: () => ref.invalidate(ordersProvider),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
           ),
           data: (orders) => OrdersScreen(
             pendingOrders: orders.pending,

@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/location/location_provider.dart';
+import '../../../core/utils/phone_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../bookings/data/service_booking_repository.dart';
 import '../../catalog/data/catalog_models.dart';
 import '../application/urban_services_provider.dart';
 import '../data/services_mock_data.dart';
@@ -26,6 +29,7 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
   int _selectedPricingIndex = 0;
   late DateTime _selectedDate;
   String? _selectedTimeSlot = '4:00 PM';
+  bool _booking = false;
 
   @override
   void initState() {
@@ -35,7 +39,7 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
     Future.microtask(() => ref.read(geoLocationProvider.future));
   }
 
-  String _timeSubtitle() {
+  String _dateLabel() {
     const months = [
       'Jan',
       'Feb',
@@ -56,11 +60,74 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
     return '$weekday, ${_selectedDate.day} $month';
   }
 
+  String _bookingDateIso() {
+    final year = _selectedDate.year;
+    final month = _selectedDate.month.toString().padLeft(2, '0');
+    final day = _selectedDate.day.toString().padLeft(2, '0');
+    return '$year-$month-$day';
+  }
+
   void _selectCategory(String id) {
     setState(() {
       _selectedCategoryId = id;
       _selectedPricingIndex = 0;
     });
+  }
+
+  Future<void> _bookService(ServicePricingItem selectedItem) async {
+    if (selectedItem.serviceId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No services available to book yet')),
+      );
+      return;
+    }
+    if (_selectedTimeSlot == null || _selectedTimeSlot!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Select a time slot')),
+      );
+      return;
+    }
+
+    if (!AppConfig.useApi) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${selectedItem.label} booked for ${_dateLabel()}'
+            ' · $_selectedTimeSlot',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _booking = true);
+    try {
+      await ref.read(serviceBookingRepositoryProvider).createBooking(
+            serviceId: selectedItem.serviceId,
+            bookingDate: _bookingDateIso(),
+            bookingTime: _selectedTimeSlot!,
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Booking requested for ${selectedItem.label} on ${_dateLabel()}'
+            ' · $_selectedTimeSlot',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not book service. Sign in and try again.'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _booking = false);
+    }
   }
 
   @override
@@ -75,7 +142,8 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
           orElse: () => 'salons-grooming',
         ) ??
         'salons-grooming';
-    final vendorsAsync = ref.watch(urbanServiceVendorsProvider(resolvedCategoryId));
+    final vendorsAsync =
+        ref.watch(urbanServiceVendorsProvider(resolvedCategoryId));
     final vendorId = vendorsAsync.maybeWhen(
       data: (vendors) => vendors.isNotEmpty ? vendors.first.id : null,
       orElse: () => null,
@@ -89,7 +157,7 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
     );
     final selectedItem = pricing.isNotEmpty
         ? pricing[_selectedPricingIndex.clamp(0, pricing.length - 1)]
-        : const ServicePricingItem(label: 'Service', price: 0);
+        : const ServicePricingItem(serviceId: '', label: 'Service', price: 0);
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -180,17 +248,19 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
                           ),
                         );
                       }
+                      final provider = ServicesUiMapper.toServiceProvider(
+                        vendors.first,
+                      );
                       return ServiceProviderCard(
-                        provider: ServicesUiMapper.toServiceProvider(
-                          vendors.first,
+                        provider: provider,
+                        onCall: () => launchPhoneCall(
+                          provider.phone,
+                          onError: (message) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(message)),
+                            );
+                          },
                         ),
-                        onCall: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Calling coming soon'),
-                            ),
-                          );
-                        },
                       );
                     },
                   ),
@@ -225,7 +295,7 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
                   ),
                   VGapPx(22),
                   ServiceTimeSlotGrid(
-                    subtitle: _timeSubtitle(),
+                    subtitle: _dateLabel(),
                     slots: ServicesMockData.timeSlots,
                     selectedSlot: _selectedTimeSlot,
                     onSelected: (slot) {
@@ -240,23 +310,8 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
               serviceLabel: selectedItem.label,
               price: selectedItem.price,
               onBook: () {
-                if (pricing.isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('No services available to book yet'),
-                    ),
-                  );
-                  return;
-                }
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      '${selectedItem.label} booked for ${_timeSubtitle()}'
-                      '${_selectedTimeSlot != null ? ' · $_selectedTimeSlot' : ''}',
-                    ),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                if (_booking) return;
+                _bookService(selectedItem);
               },
             ),
           ],

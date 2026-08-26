@@ -33,13 +33,14 @@ Future<String> requestLoginOtp(WidgetRef ref, String phone) async {
     return phone;
   }
 
-  if (!DeviceConfig.isMsg91Configured) {
-    throw const OtpException(
-      'MSG91 widget is not configured. Add MSG91_WIDGET_ID and MSG91_WIDGET_AUTH_TOKEN to apps/customer-app/.env, then rerun .\\scripts\\run_device.ps1',
-    );
+  final normalizedPhone = _tenDigitPhone(phone);
+
+  if (DeviceConfig.isMsg91Configured) {
+    return ref.read(otpServiceProvider).sendOtp(normalizedPhone);
   }
 
-  return ref.read(otpServiceProvider).sendOtp(phone);
+  await ref.read(authRepositoryProvider).requestOtp(normalizedPhone);
+  return normalizedPhone;
 }
 
 Future<String> resendLoginOtp(WidgetRef ref, String reqId) async {
@@ -47,7 +48,11 @@ Future<String> resendLoginOtp(WidgetRef ref, String reqId) async {
     return reqId;
   }
 
-  return ref.read(otpServiceProvider).resendOtp(reqId);
+  if (DeviceConfig.isMsg91Configured) {
+    return ref.read(otpServiceProvider).resendOtp(reqId);
+  }
+
+  return reqId;
 }
 
 Future<AuthSession?> verifyLoginOtpAndCreateSession(
@@ -58,13 +63,23 @@ Future<AuthSession?> verifyLoginOtpAndCreateSession(
 }) async {
   if (!AppConfig.useApi) return null;
 
+  final normalizedPhone = _tenDigitPhone(phone);
+  final normalizedOtp = otp.replaceAll(RegExp(r'\D'), '');
+
+  if (!DeviceConfig.isMsg91Configured) {
+    return ref.read(authRepositoryProvider).verifyOtp(
+          phone: normalizedPhone,
+          otp: normalizedOtp,
+        );
+  }
+
   final accessToken = await ref.read(otpServiceProvider).verifyOtp(
         reqId: reqId,
         otp: otp,
       );
 
   return ref.read(authRepositoryProvider).loginWithMsg91Token(
-        phone: _tenDigitPhone(phone),
+        phone: normalizedPhone,
         accessToken: accessToken,
       );
 }

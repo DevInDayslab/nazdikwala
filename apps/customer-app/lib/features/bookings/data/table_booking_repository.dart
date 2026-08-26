@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
+import 'booking_models.dart';
 
 class TableBookingRepository {
   TableBookingRepository(this._apiClient);
@@ -26,6 +27,21 @@ class TableBookingRepository {
           'estimatedAmountMinor': estimatedAmountMinor,
         if (notes != null) 'notes': notes,
       },
+    );
+  }
+
+  Future<List<TableBooking>> listBookings() async {
+    final body = await _apiClient.getJson('/v1/table-bookings');
+    final data = body['data'] as List<dynamic>? ?? [];
+    return data
+        .map((item) => TableBooking.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> cancelBooking(String bookingId) async {
+    await _apiClient.patchJson(
+      '/v1/table-bookings/$bookingId/status',
+      body: {'status': 'CANCELLED'},
     );
   }
 }

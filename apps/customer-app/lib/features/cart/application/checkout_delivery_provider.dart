@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_config.dart';
+import '../../discovery/application/discovery_provider.dart';
 import '../../shops/data/shops_mock_data.dart';
 import '../data/cart_models.dart';
 import '../data/checkout_delivery_models.dart';
@@ -8,6 +10,30 @@ final checkoutDeliveryProvider =
     NotifierProvider<CheckoutDeliverySessionsNotifier,
         Map<String, CheckoutDeliverySelection>>(
   CheckoutDeliverySessionsNotifier.new,
+);
+
+final checkoutVendorFulfillmentProvider =
+    FutureProvider.family<VendorCheckoutFulfillment, String>(
+  (ref, vendorId) async {
+    if (!AppConfig.useApi) {
+      final shop = ShopsMockData.shopById(vendorId);
+      if (shop == null) {
+        return const VendorCheckoutFulfillment(supportsDelivery: false);
+      }
+      return VendorCheckoutFulfillment(
+        supportsDelivery: shop.supportsDelivery,
+        deliveryFeeMinor: ShopsMockData.deliveryFeeMinorFor(vendorId),
+      );
+    }
+
+    final vendor = await ref.watch(vendorDetailProvider(vendorId).future);
+    return VendorCheckoutFulfillment(
+      supportsDelivery: vendor.supportsDelivery,
+      deliveryFeeMinor: vendor.deliveryFeeMinor,
+      supportsFastDelivery: vendor.supportsFastDelivery,
+      fastDeliverySurchargeMinor: vendor.fastDeliverySurchargeMinor,
+    );
+  },
 );
 
 class CheckoutDeliverySessionsNotifier
@@ -80,49 +106,55 @@ class CheckoutDeliveryNotifier {
       _notifier.setFastDelivery(_sellerId, enabled);
 }
 
-CheckoutDeliveryConfig checkoutDeliveryConfigFor(CartSellerGroup group) {
-  final shop = ShopsMockData.shopById(group.sellerId);
-  final offer = shop?.offer?.toLowerCase() ?? '';
-  final shopFastDelivery = offer.contains('same day') ||
-      offer.contains('fast delivery') ||
-      offer.contains('express');
+CheckoutDeliveryConfig checkoutDeliveryConfigFor(
+  CartSellerGroup group, {
+  VendorCheckoutFulfillment? vendorFulfillment,
+}) {
+  if (vendorFulfillment != null) {
+    return CheckoutDeliveryResolver.resolve(
+      group,
+      vendorFulfillment: vendorFulfillment,
+      shopSupportsFastDelivery: false,
+    );
+  }
 
-  final config = CheckoutDeliveryResolver.resolve(
+  if (AppConfig.useApi) {
+    return CheckoutDeliveryResolver.resolve(
+      group,
+      vendorFulfillment: const VendorCheckoutFulfillment(
+        supportsDelivery: false,
+      ),
+      shopSupportsFastDelivery: false,
+    );
+  }
+
+  final shop = ShopsMockData.shopById(group.sellerId);
+  if (shop != null) {
+    return CheckoutDeliveryResolver.resolve(
+      group,
+      vendorFulfillment: VendorCheckoutFulfillment(
+        supportsDelivery: shop.supportsDelivery,
+        deliveryFeeMinor: ShopsMockData.deliveryFeeMinorFor(group.sellerId),
+      ),
+      shopSupportsFastDelivery: false,
+    );
+  }
+
+  return CheckoutDeliveryResolver.resolve(
     group,
     shopSupportsFastDelivery: false,
-    shopFastDeliverySurcharge: _fastDeliverySurchargeFromOffer(offer),
   );
-
-  if (!config.supportsDelivery) {
-    return config;
-  }
-
-  return CheckoutDeliveryConfig(
-    supportsPickup: config.supportsPickup,
-    supportsDelivery: config.supportsDelivery,
-    supportsFastDelivery: true,
-    pickupOption: config.pickupOption,
-    deliveryOption: config.deliveryOption,
-    deliveryFee: config.deliveryFee,
-    fastDeliverySurcharge: shopFastDelivery
-        ? config.fastDeliverySurcharge
-        : 0,
-  );
-}
-
-int _fastDeliverySurchargeFromOffer(String offer) {
-  final match = RegExp(r'₹\s*([\d,]+)').firstMatch(offer);
-  if (match != null) {
-    return int.parse(match.group(1)!.replaceAll(',', ''));
-  }
-  return 0;
 }
 
 int checkoutDeliveryFee({
   required CartSellerGroup group,
   required CheckoutDeliverySelection selection,
+  VendorCheckoutFulfillment? vendorFulfillment,
 }) {
-  final config = checkoutDeliveryConfigFor(group);
+  final config = checkoutDeliveryConfigFor(
+    group,
+    vendorFulfillment: vendorFulfillment,
+  );
   return config.deliveryFeeFor(
     mode: selection.mode,
     fastDeliveryEnabled: selection.fastDeliveryEnabled,
@@ -132,8 +164,14 @@ int checkoutDeliveryFee({
 int checkoutTotalPayable({
   required CartSellerGroup group,
   required CheckoutDeliverySelection selection,
+  VendorCheckoutFulfillment? vendorFulfillment,
 }) {
-  return group.itemTotal + checkoutDeliveryFee(group: group, selection: selection);
+  return group.itemTotal +
+      checkoutDeliveryFee(
+        group: group,
+        selection: selection,
+        vendorFulfillment: vendorFulfillment,
+      );
 }
 
 CheckoutDeliverySelection resolveCheckoutDeliverySelection({
@@ -174,37 +212,54 @@ String checkoutDeliverySummaryLabel({
 
 CheckoutDeliverySelection resolvedDeliverySelectionFor(
   CartSellerGroup group,
-  CheckoutDeliverySelection selection,
-) {
+  CheckoutDeliverySelection selection, {
+  VendorCheckoutFulfillment? vendorFulfillment,
+}) {
   return resolveCheckoutDeliverySelection(
     selection: selection,
-    config: checkoutDeliveryConfigFor(group),
+    config: checkoutDeliveryConfigFor(
+      group,
+      vendorFulfillment: vendorFulfillment,
+    ),
   );
 }
 
 int cartTotalDeliveryFees(
   CartState cart,
-  Map<String, CheckoutDeliverySelection> sessions,
-) {
+  Map<String, CheckoutDeliverySelection> sessions, {
+  Map<String, VendorCheckoutFulfillment>? vendorFulfillmentBySeller,
+}) {
   return cart.sellerGroups.fold(0, (sum, group) {
     final selection = resolvedDeliverySelectionFor(
       group,
       sessions[group.sellerId] ?? const CheckoutDeliverySelection(),
+      vendorFulfillment: vendorFulfillmentBySeller?[group.sellerId],
     );
     return sum +
-        checkoutDeliveryFee(group: group, selection: selection);
+        checkoutDeliveryFee(
+          group: group,
+          selection: selection,
+          vendorFulfillment: vendorFulfillmentBySeller?[group.sellerId],
+        );
   });
 }
 
 int cartPayableGrandTotal(
   CartState cart,
-  Map<String, CheckoutDeliverySelection> sessions,
-) {
+  Map<String, CheckoutDeliverySelection> sessions, {
+  Map<String, VendorCheckoutFulfillment>? vendorFulfillmentBySeller,
+}) {
   return cart.sellerGroups.fold(0, (sum, group) {
     final selection = resolvedDeliverySelectionFor(
       group,
       sessions[group.sellerId] ?? const CheckoutDeliverySelection(),
+      vendorFulfillment: vendorFulfillmentBySeller?[group.sellerId],
     );
-    return sum + checkoutTotalPayable(group: group, selection: selection);
+    return sum +
+        checkoutTotalPayable(
+          group: group,
+          selection: selection,
+          vendorFulfillment: vendorFulfillmentBySeller?[group.sellerId],
+        );
   });
 }

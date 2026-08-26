@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../cart/presentation/widgets/direct_upi_payment_section.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/utils/phone_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
@@ -161,8 +162,10 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                         onToggle: () {
                           setState(() => _detailsExpanded = !_detailsExpanded);
                         },
-                        onCallShop: () =>
-                            _showMessage('Calling shop coming soon'),
+                        onCallShop: () => launchPhoneCall(
+                          order.shopPhone,
+                          onError: _showMessage,
+                        ),
                         onCopyShopId: () async {
                           await Clipboard.setData(
                             ClipboardData(text: order.nazdikwalaId),

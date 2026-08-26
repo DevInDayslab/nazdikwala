@@ -84,6 +84,7 @@ abstract final class ServicesUiMapper {
       isAvailableToday: vendor.isOpen,
       imageColor: shop.imageColor,
       imageUrl: vendor.imageUrl,
+      phone: vendor.phone,
     );
   }
 
@@ -93,6 +94,7 @@ abstract final class ServicesUiMapper {
     return services
         .map(
           (service) => ServicePricingItem(
+            serviceId: service.id,
             label: service.name,
             price: (service.priceMinor / 100).round(),
           ),

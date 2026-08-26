@@ -79,6 +79,7 @@ class MessagesRepositoryImpl implements MessagesRepository {
       kind: json['kind'] as String? ?? 'SELLER',
       peerIsOnline: json['peerIsOnline'] as bool? ?? false,
       shopIsOpen: json['shopIsOpen'] as bool? ?? true,
+      vendorPhone: json['vendorPhone'] as String?,
     );
   }
 
@@ -93,6 +94,7 @@ class MessagesRepositoryImpl implements MessagesRepository {
       kind: json['kind'] as String? ?? 'SELLER',
       peerIsOnline: json['peerIsOnline'] as bool? ?? false,
       shopIsOpen: json['shopIsOpen'] as bool? ?? true,
+      vendorPhone: json['vendorPhone'] as String?,
     );
   }
 

@@ -6,6 +6,7 @@ enum VendorOrderDeliveryType { pickup, delivery }
 
 class VendorOrder {
   const VendorOrder({
+    this.id,
     required this.orderNumber,
     required this.customerName,
     required this.itemCount,
@@ -16,7 +17,12 @@ class VendorOrder {
     this.distanceLabel,
     this.itemSummaries = const [],
     this.acceptWindow,
+    this.paymentStatus,
+    this.paymentMode,
   });
+
+  /// Backend order UUID; preview orders use ids like `preview-1032`.
+  final String? id;
 
   final String orderNumber;
   final String customerName;
@@ -34,6 +40,14 @@ class VendorOrder {
 
   /// Remaining accept window for pending orders; null when not applicable.
   final Duration? acceptWindow;
+
+  final String? paymentStatus;
+  final String? paymentMode;
+
+  bool get needsPaymentConfirmation =>
+      paymentMode == 'DIRECT_UPI' &&
+      (paymentStatus == 'CUSTOMER_MARKED_PAID' ||
+          paymentStatus == 'DISPUTED');
 
   bool get isPending => status == VendorListOrderStatus.pending;
 
@@ -66,6 +80,7 @@ class VendorOrder {
 abstract final class VendorOrderPreviewData {
   static const pending = <VendorOrder>[
     VendorOrder(
+      id: 'preview-1032',
       orderNumber: '#1032',
       customerName: 'Rahul Sharma',
       customerPhotoUrl: CustomerPreviewPhotos.rahul,
@@ -81,6 +96,7 @@ abstract final class VendorOrderPreviewData {
 
   static const active = <VendorOrder>[
     VendorOrder(
+      id: 'preview-1031',
       orderNumber: '#1031',
       customerName: 'Priya Nair',
       customerPhotoUrl: CustomerPreviewPhotos.priya,
@@ -92,6 +108,7 @@ abstract final class VendorOrderPreviewData {
       itemSummaries: ['2x Paneer Butter Masala', '4x Tandoori Roti'],
     ),
     VendorOrder(
+      id: 'preview-1029',
       orderNumber: '#1029',
       customerName: 'Aman Verma',
       customerPhotoUrl: CustomerPreviewPhotos.aman,
@@ -106,6 +123,7 @@ abstract final class VendorOrderPreviewData {
 
   static const completed = <VendorOrder>[
     VendorOrder(
+      id: 'preview-1028',
       orderNumber: '#1028',
       customerName: 'Neha Gupta',
       customerPhotoUrl: CustomerPreviewPhotos.neha,
@@ -117,6 +135,7 @@ abstract final class VendorOrderPreviewData {
       itemSummaries: ['1x Veg Thali', '2x Masala Chaas'],
     ),
     VendorOrder(
+      id: 'preview-1025',
       orderNumber: '#1025',
       customerName: 'Vikram Singh',
       customerPhotoUrl: CustomerPreviewPhotos.vikram,

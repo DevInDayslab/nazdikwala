@@ -298,6 +298,27 @@ class _OrderCard extends StatelessWidget {
                               _StatusBadge(style: style),
                             ],
                           ),
+                          if (order.needsPaymentConfirmation) ...[
+                            VGapPx(12),
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: r.rw(10),
+                                vertical: r.rh(6),
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.warningBg,
+                                borderRadius: BorderRadius.circular(r.rw(8)),
+                              ),
+                              child: Text(
+                                'Confirm UPI payment',
+                                style: GoogleFonts.inter(
+                                  fontSize: r.sp(12),
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFFB45309),
+                                ),
+                              ),
+                            ),
+                          ],
                           if (!order.isCompleted && order.hasItemSummaries) ...[
                             VGapPx(12),
                             for (

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/location/location_provider.dart';
@@ -110,6 +111,11 @@ class _JobsNearYouScreenState extends ConsumerState<JobsNearYouScreen> {
       return;
     }
 
+    if (job.applyAction == JobApplyAction.whatsApp) {
+      _openWhatsApp(context, job);
+      return;
+    }
+
     ref.read(jobsRepositoryProvider).applyToJob(job.id).then((_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -123,5 +129,29 @@ class _JobsNearYouScreenState extends ConsumerState<JobsNearYouScreen> {
         ),
       );
     });
+  }
+
+  Future<void> _openWhatsApp(BuildContext context, JobListing job) async {
+    final raw = job.whatsappNumber;
+    if (raw == null || raw.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('WhatsApp contact not available')),
+      );
+      return;
+    }
+
+    final digits = raw.replaceAll(RegExp(r'\D'), '');
+    final phone = digits.startsWith('91') ? digits : '91$digits';
+    final message = Uri.encodeComponent(
+      'Hi, I am interested in the job: ${job.title}',
+    );
+    final uri = Uri.parse('https://wa.me/$phone?text=$message');
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!context.mounted) return;
+    if (!launched) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open WhatsApp')),
+      );
+    }
   }
 }

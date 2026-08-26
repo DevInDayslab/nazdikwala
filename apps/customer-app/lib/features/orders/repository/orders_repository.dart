@@ -6,4 +6,10 @@ abstract class OrdersRepository {
   Future<List<PastOrder>> listPastOrders();
 
   Future<OrderDetail> getOrderDetail(String orderId);
+
+  Future<void> submitReview({
+    required String orderId,
+    required int rating,
+    String? comment,
+  });
 }

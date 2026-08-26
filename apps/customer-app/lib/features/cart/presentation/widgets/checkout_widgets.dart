@@ -655,7 +655,7 @@ class CheckoutDeliveryFeeCard extends StatelessWidget {
               ),
               HGapPx(8),
               Text(
-                'Delivery Partner Fee',
+                'Delivery Fee',
                 style: GoogleFonts.inter(
                   fontSize: r.sp(15),
                   fontWeight: FontWeight.w800,

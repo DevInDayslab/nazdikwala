@@ -72,6 +72,7 @@ abstract final class ShopsMockData {
       coverImageUrl:
           'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=800&q=80',
       supportsDelivery: false,
+      phone: '+919876543210',
     ),
     ShopItem(
       id: 'maa-tailors',
@@ -389,6 +390,16 @@ abstract final class ShopsMockData {
       if (shop.id == id) return shop;
     }
     return null;
+  }
+
+  static int deliveryFeeMinorFor(String shopId) {
+    return switch (shopId) {
+      'punjabi-dhaba' => 2900,
+      'city-pharmacy' => 1900,
+      'smart-bazaar' => 2900,
+      'fresh-mart' => 2900,
+      _ => 2900,
+    };
   }
 
   static List<ShopItem> similarTo(String id, {int limit = 4}) {

@@ -14,6 +14,19 @@ import {
   ProductService,
   ProfileService,
 } from "./profile.service.js";
+import { FcmService } from "./fcm.service.js";
+import { WhatsAppService } from "./whatsapp.service.js";
+import { NotificationDispatchService } from "./notification-dispatch.service.js";
+import { AdminService } from "./admin.service.js";
+import { OrderSchedulerService } from "./order-scheduler.service.js";
+import {
+  AdsService,
+  BillingBabaService,
+  DeviceService,
+  MasterCatalogService,
+  ReportService,
+  VisualSearchService,
+} from "./platform.service.js";
 
 export function createServices(repos: Repositories, config: Env) {
   const auth = new AuthService(repos, config);
@@ -22,15 +35,33 @@ export function createServices(repos: Repositories, config: Env) {
   const profile = new ProfileService(repos);
   const product = new ProductService(repos);
   const cart = new CartService(repos);
-  const order = new OrderService(repos, config);
+  const fcm = new FcmService(config);
+  const whatsapp = new WhatsAppService(repos, config);
+  const notificationDispatch = new NotificationDispatchService(
+    repos,
+    fcm,
+    whatsapp,
+  );
+  const order = new OrderService(repos, config, {
+    notify: notificationDispatch,
+    whatsapp,
+  });
   const coupon = new CouponService(repos);
   const payment = new PaymentService(repos, config);
   const notification = new NotificationService(repos);
   const media = new MediaService(repos, config);
   const vendor = new VendorService(repos, config);
-  const vendorCatalog = new VendorCatalogService(repos);
+  const vendorCatalog = new VendorCatalogService(repos, notificationDispatch);
   const messaging = new MessagingService(repos);
-  const verticals = new VerticalsService(repos);
+  const verticals = new VerticalsService(repos, notificationDispatch);
+  const admin = new AdminService(repos, config);
+  const orderScheduler = new OrderSchedulerService(repos, notificationDispatch);
+  const device = new DeviceService(repos);
+  const report = new ReportService(repos);
+  const ads = new AdsService(repos);
+  const masterCatalog = new MasterCatalogService(repos);
+  const billingBaba = new BillingBabaService(repos);
+  const visualSearch = new VisualSearchService();
 
   return {
     auth,
@@ -48,6 +79,17 @@ export function createServices(repos: Repositories, config: Env) {
     vendorCatalog,
     messaging,
     verticals,
+    fcm,
+    whatsapp,
+    notificationDispatch,
+    admin,
+    orderScheduler,
+    device,
+    report,
+    ads,
+    masterCatalog,
+    billingBaba,
+    visualSearch,
   };
 }
 

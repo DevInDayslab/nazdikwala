@@ -52,6 +52,9 @@ class DiscoveryVendor {
     this.nazdikwalaId,
     this.supportsDelivery = true,
     this.supportsBooking = false,
+    this.deliveryFeeMinor = 0,
+    this.supportsFastDelivery = false,
+    this.fastDeliverySurchargeMinor = 0,
     this.completedOrdersCount = 0,
     this.imageUrl,
     this.coverImageUrl,
@@ -61,6 +64,7 @@ class DiscoveryVendor {
     this.description,
     this.matchLabel,
     this.matchedProduct,
+    this.phone,
   });
 
   factory DiscoveryVendor.fromJson(Map<String, dynamic> json) {
@@ -87,8 +91,12 @@ class DiscoveryVendor {
       isFavorite: json['isFavorite'] as bool? ?? false,
       locality: json['locality'] as String?,
       nazdikwalaId: json['nazdikwalaId'] as String?,
-      supportsDelivery: json['supportsDelivery'] as bool? ?? true,
+      supportsDelivery: json['supportsDelivery'] as bool? ?? false,
       supportsBooking: json['supportsBooking'] as bool? ?? false,
+      deliveryFeeMinor: json['deliveryFeeMinor'] as int? ?? 0,
+      supportsFastDelivery: json['supportsFastDelivery'] as bool? ?? false,
+      fastDeliverySurchargeMinor:
+          json['fastDeliverySurchargeMinor'] as int? ?? 0,
       completedOrdersCount: json['completedOrdersCount'] as int? ?? 0,
       imageUrl: json['imageUrl'] as String?,
       coverImageUrl: json['coverImageUrl'] as String?,
@@ -105,6 +113,7 @@ class DiscoveryVendor {
                   matchedProductJson['vendorId'] as String? ??
                   json['id'] as String,
             }),
+      phone: json['phone'] as String?,
     );
   }
 
@@ -128,6 +137,9 @@ class DiscoveryVendor {
   final String? nazdikwalaId;
   final bool supportsDelivery;
   final bool supportsBooking;
+  final int deliveryFeeMinor;
+  final bool supportsFastDelivery;
+  final int fastDeliverySurchargeMinor;
   final int completedOrdersCount;
   final String? imageUrl;
   final String? coverImageUrl;
@@ -137,6 +149,7 @@ class DiscoveryVendor {
   final String? description;
   final String? matchLabel;
   final DiscoveryProduct? matchedProduct;
+  final String? phone;
 }
 
 class DiscoveryProduct {

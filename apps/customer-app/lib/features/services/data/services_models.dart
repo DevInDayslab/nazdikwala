@@ -19,8 +19,9 @@ class ServiceProvider {
     required this.reviewCount,
     required this.experienceYears,
     required this.isAvailableToday,
-    required this.imageColor,
+    required     this.imageColor,
     this.imageUrl,
+    this.phone,
   });
 
   final String name;
@@ -30,14 +31,17 @@ class ServiceProvider {
   final bool isAvailableToday;
   final Color imageColor;
   final String? imageUrl;
+  final String? phone;
 }
 
 class ServicePricingItem {
   const ServicePricingItem({
+    required this.serviceId,
     required this.label,
     required this.price,
   });
 
+  final String serviceId;
   final String label;
   final int price;
 }

@@ -1,5 +1,7 @@
 import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
+import type { NotificationDispatchService } from "./notification-dispatch.service.js";
+import type { WhatsAppService } from "./whatsapp.service.js";
 import {
   canCustomerCancel,
   canStartFulfillment,
@@ -26,14 +28,37 @@ import {
 } from "../utils/serializers.js";
 import { buildUpiPayDeepLink } from "../utils/upi.js";
 
-const PARTNER_DELIVERY_FEE_MINOR = 4900;
 const ACCEPTANCE_WINDOW_MS = 5 * 60 * 1000;
 
 export class OrderService {
   constructor(
     private readonly repos: Repositories,
     private readonly config: Env,
+    private readonly deps?: {
+      notify?: NotificationDispatchService;
+      whatsapp?: WhatsAppService;
+    },
   ) {}
+
+  private async notifyUser(input: {
+    userId: string;
+    type: "ORDER_UPDATE" | "RESTOCK" | "PROMOTION" | "JOB" | "BOOKING" | "SYSTEM";
+    title: string;
+    body: string;
+    data?: Record<string, unknown>;
+    whatsapp?: {
+      phone: string;
+      text: string;
+      orderId?: string;
+      vendorId?: string;
+    };
+  }) {
+    if (this.deps?.notify) {
+      await this.deps.notify.notify(input);
+      return;
+    }
+    await this.repos.notification.create(input);
+  }
 
   async listOrders(
     userId: string,
@@ -338,7 +363,12 @@ export class OrderService {
         );
       }
     } else if (input.fulfillmentType === "PARTNER_DELIVERY") {
-      deliveryFeeMinor = PARTNER_DELIVERY_FEE_MINOR;
+      deliveryFeeMinor = toMinorUnits(parseNumeric(vendor.deliveryFee));
+      if (input.fastDelivery && vendor.supportsFastDelivery) {
+        deliveryFeeMinor += toMinorUnits(
+          parseNumeric(vendor.fastDeliverySurcharge),
+        );
+      }
     }
 
     let discountMinor = 0;
@@ -413,13 +443,27 @@ export class OrderService {
       });
     }
 
-    await this.repos.notification.create({
+    await this.notifyUser({
       userId,
       type: "ORDER_UPDATE",
       title: "Order request sent",
       body: `Your order ${order.orderNumber} is awaiting shop confirmation.`,
       data: { orderId: order.id },
     });
+
+    if (this.deps?.whatsapp && vendor.whatsappNumber) {
+      const itemSummary = orderLineItems
+        .map((item) => `${item.quantity}x ${item.productNameSnapshot}`)
+        .join(", ");
+      await this.deps.whatsapp.sendOrderRequestToVendor({
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        vendorId: vendor.id,
+        vendorWhatsapp: vendor.whatsappNumber,
+        totalMinor,
+        itemSummary,
+      });
+    }
 
     const response = {
       order: await this.getOrder(userId, order.id),
@@ -456,7 +500,7 @@ export class OrderService {
       timestamps: { cancelledAt: new Date() },
     });
 
-    await this.repos.notification.create({
+    await this.notifyUser({
       userId,
       type: "ORDER_UPDATE",
       title: "Order cancelled",
@@ -489,7 +533,7 @@ export class OrderService {
       timestamps: { acceptedAt: new Date() },
     });
 
-    await this.repos.notification.create({
+    await this.notifyUser({
       userId: order.userId,
       type: "ORDER_UPDATE",
       title: "Order accepted",
@@ -499,6 +543,9 @@ export class OrderService {
 
     if (!userId) {
       return updated;
+    }
+    if (!updated) {
+      throw notFound("Order not found");
     }
     return this.serializeVendorOrderMutation(updated, userId);
   }
@@ -528,7 +575,7 @@ export class OrderService {
       timestamps: { rejectedAt: new Date() },
     });
 
-    await this.repos.notification.create({
+    await this.notifyUser({
       userId: order.userId,
       type: "ORDER_UPDATE",
       title: "Order rejected",
@@ -538,6 +585,9 @@ export class OrderService {
 
     if (!userId) {
       return updated;
+    }
+    if (!updated) {
+      throw notFound("Order not found");
     }
     return this.serializeVendorOrderMutation(updated, userId);
   }
@@ -588,7 +638,7 @@ export class OrderService {
       timestamps,
     });
 
-    await this.repos.notification.create({
+    await this.notifyUser({
       userId: order.userId,
       type: "ORDER_UPDATE",
       title: "Order update",
@@ -598,6 +648,9 @@ export class OrderService {
 
     if (!userId) {
       return updated;
+    }
+    if (!updated) {
+      throw notFound("Order not found");
     }
     return this.serializeVendorOrderMutation(updated, userId);
   }
@@ -692,7 +745,7 @@ export class OrderService {
 
       const vendor = await this.repos.vendor.findById(order.vendorId);
       if (vendor?.ownerUserId) {
-        await this.repos.notification.create({
+        await this.notifyUser({
           userId: vendor.ownerUserId,
           type: "ORDER_UPDATE",
           title: "Customer marked payment",
@@ -753,7 +806,7 @@ export class OrderService {
       });
     }
 
-    await this.repos.notification.create({
+    await this.notifyUser({
       userId: order.userId,
       type: "ORDER_UPDATE",
       title: "Payment confirmed",
@@ -800,7 +853,7 @@ export class OrderService {
       timestamps: { disputeDeadlineAt: disputeDeadline },
     });
 
-    await this.repos.notification.create({
+    await this.notifyUser({
       userId: order.userId,
       type: "ORDER_UPDATE",
       title: "Payment disputed",
@@ -827,7 +880,7 @@ export class OrderService {
       reason: "Vendor did not respond within 5 minutes",
     });
 
-    await this.repos.notification.create({
+    await this.notifyUser({
       userId: order.userId,
       type: "ORDER_UPDATE",
       title: "Order expired",
@@ -858,7 +911,7 @@ export class OrderService {
         timestamps: { disputeDeadlineAt: disputeDeadline },
       });
 
-      await this.repos.notification.create({
+      await this.notifyUser({
         userId: order.userId,
         type: "ORDER_UPDATE",
         title: "Payment disputed",
@@ -881,7 +934,7 @@ export class OrderService {
         },
       });
 
-      await this.repos.notification.create({
+      await this.notifyUser({
         userId: order.userId,
         type: "ORDER_UPDATE",
         title: "Order cancelled",
@@ -936,6 +989,8 @@ export class OrderService {
       rating,
       comment,
     });
+
+    await this.repos.order.recomputeVendorRating(order.vendorId);
 
     return {
       id: review.id,
