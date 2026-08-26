@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,6 +39,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   late final ScrollController _scrollController;
   final _focusNode = FocusNode();
   var _canSend = false;
+  VendorMessagesNotifier? _notifier;
 
   @override
   void initState() {
@@ -46,11 +49,30 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         VendorConversationPreviewData.fromThread(widget.thread);
     _composer = TextEditingController();
     _scrollController = ScrollController();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _scrollToBottom();
+      if (!AppConfig.useApi) return;
+      final notifier = ref.read(vendorMessagesProvider.notifier);
+      _notifier = notifier;
+      await notifier.startLiveChat(widget.thread.id);
+      await notifier.markRead(widget.thread.id);
+      final live = ref
+          .read(vendorMessagesProvider)
+          .value
+          ?.conversationsById[widget.thread.id];
+      if (live != null && mounted) {
+        setState(() => _conversation = live);
+        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+      }
+    });
   }
 
   @override
   void dispose() {
+    final notifier = _notifier;
+    if (notifier != null) {
+      unawaited(notifier.stopLiveChat());
+    }
     _composer.dispose();
     _scrollController.dispose();
     _focusNode.dispose();
@@ -71,18 +93,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     if (text.isEmpty) return;
 
     if (AppConfig.useApi) {
+      _composer.clear();
+      setState(() => _canSend = false);
       ref
           .read(vendorMessagesProvider.notifier)
           .sendMessage(widget.thread.id, text)
-          .then((message) {
+          .then((_) {
         if (!mounted) return;
-        setState(() {
-          _conversation = _conversation.copyWith(
-            messages: [..._conversation.messages, message],
-          );
-          _composer.clear();
-          _canSend = false;
-        });
         WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
         _focusNode.requestFocus();
       }).catchError((error) {
@@ -165,8 +182,33 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(vendorMessagesProvider, (previous, next) {
+      final live =
+          next.value?.conversationsById[widget.thread.id];
+      if (live == null || !mounted) return;
+      final prevCount = previous
+              ?.value
+              ?.conversationsById[widget.thread.id]
+              ?.messages
+              .length ??
+          _conversation.messages.length;
+      if (live.messages.length != _conversation.messages.length ||
+          live.messages.length != prevCount) {
+        setState(() => _conversation = live);
+        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+      }
+    });
+
     final r = context.r;
     final firstName = _conversation.firstName;
+
+    final liveThread = ref.watch(vendorMessagesProvider).value?.threads
+            .where((thread) => thread.id == widget.thread.id)
+            .firstOrNull ??
+        widget.thread;
+    final headerSubtitle = _conversation.order != null
+        ? _conversation.headerSubtitle
+        : (liveThread.isOnline ? 'Online' : 'Offline');
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
@@ -177,6 +219,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             children: [
               _ConversationHeader(
                 conversation: _conversation,
+                subtitle: headerSubtitle,
+                isOnline: liveThread.isOnline,
                 onBack: () => Navigator.of(context).maybePop(),
                 onCall: _callCustomer,
               ),
@@ -238,11 +282,15 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
 class _ConversationHeader extends StatelessWidget {
   const _ConversationHeader({
     required this.conversation,
+    required this.subtitle,
+    required this.isOnline,
     required this.onBack,
     required this.onCall,
   });
 
   final VendorConversation conversation;
+  final String subtitle;
+  final bool isOnline;
   final VoidCallback onBack;
   final VoidCallback onCall;
 
@@ -264,13 +312,38 @@ class _ConversationHeader extends StatelessWidget {
               color: AppColors.textPrimary,
             ),
           ),
-          CustomerAvatar(
-            size: r.rw(40),
-            initials: conversation.initials,
-            photoUrl: conversation.photoUrl,
-            backgroundColor: AppColors.vendorDark,
-            initialsColor: Colors.white,
-            fontSize: r.sp(13),
+          SizedBox(
+            width: r.rw(40),
+            height: r.rw(40),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                CustomerAvatar(
+                  size: r.rw(40),
+                  initials: conversation.initials,
+                  photoUrl: conversation.photoUrl,
+                  backgroundColor: AppColors.vendorDark,
+                  initialsColor: Colors.white,
+                  fontSize: r.sp(13),
+                ),
+                if (conversation.order == null)
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      width: r.rw(10),
+                      height: r.rw(10),
+                      decoration: BoxDecoration(
+                        color: isOnline
+                            ? AppColors.success
+                            : const Color(0xFF9CA3AF),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.surface, width: 2),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           HGapPx(10),
           Expanded(
@@ -290,13 +363,15 @@ class _ConversationHeader extends StatelessWidget {
                 ),
                 VGapPx(2),
                 Text(
-                  conversation.headerSubtitle,
+                  subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
+                    color: isOnline && conversation.order == null
+                        ? AppColors.success
+                        : AppColors.textSecondary,
                     height: 1.2,
                   ),
                 ),

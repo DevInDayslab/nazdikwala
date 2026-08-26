@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,6 +13,8 @@ class ApiException implements Exception {
 
   final String message;
   final int? statusCode;
+
+  bool get isUnauthorized => statusCode == 401;
 
   @override
   String toString() => message;
@@ -27,8 +31,17 @@ class ApiClient {
       ),
     );
 
+    _refreshDio = Dio(
+      BaseOptions(
+        baseUrl: DeviceConfig.apiBaseUrl,
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 30),
+        headers: {'Content-Type': 'application/json'},
+      ),
+    );
+
     _dio.interceptors.add(
-      InterceptorsWrapper(
+      QueuedInterceptorsWrapper(
         onRequest: (options, handler) async {
           final token = await _tokenStorage.getAccessToken();
           if (token != null && token.isNotEmpty) {
@@ -36,7 +49,31 @@ class ApiClient {
           }
           handler.next(options);
         },
-        onError: (error, handler) {
+        onError: (error, handler) async {
+          final statusCode = error.response?.statusCode;
+          final alreadyRetried = error.requestOptions.extra['retried'] == true;
+          final isRefreshRequest =
+              error.requestOptions.path.contains('/auth/refresh');
+
+          if (statusCode == 401 && !alreadyRetried && !isRefreshRequest) {
+            final refreshed = await _refreshAccessToken();
+            if (refreshed) {
+              try {
+                final requestOptions = error.requestOptions;
+                requestOptions.extra['retried'] = true;
+                final token = await _tokenStorage.getAccessToken();
+                if (token != null && token.isNotEmpty) {
+                  requestOptions.headers['Authorization'] = 'Bearer $token';
+                }
+                final response = await _dio.fetch(requestOptions);
+                handler.resolve(response);
+                return;
+              } on DioException catch (retryError) {
+                error = retryError;
+              }
+            }
+          }
+
           final data = error.response?.data;
           if (data is Map && data['message'] is String) {
             handler.next(
@@ -60,8 +97,52 @@ class ApiClient {
 
   final TokenStorage _tokenStorage;
   late final Dio _dio;
+  late final Dio _refreshDio;
+  Future<bool>? _refreshFuture;
 
   Dio get dio => _dio;
+
+  Future<bool> _refreshAccessToken() {
+    final inFlight = _refreshFuture;
+    if (inFlight != null) {
+      return inFlight;
+    }
+
+    final future = _performRefresh();
+    _refreshFuture = future;
+    return future.whenComplete(() {
+      _refreshFuture = null;
+    });
+  }
+
+  Future<bool> refreshSession() => _refreshAccessToken();
+
+  Future<bool> _performRefresh() async {
+    final refreshToken = await _tokenStorage.getRefreshToken();
+    if (refreshToken == null || refreshToken.isEmpty) {
+      return false;
+    }
+
+    try {
+      final response = await _refreshDio.post<Map<String, dynamic>>(
+        '/v1/auth/refresh',
+        data: {'refreshToken': refreshToken},
+      );
+      final data = response.data ?? {};
+      final accessToken = data['accessToken'] as String? ?? '';
+      final nextRefreshToken = data['refreshToken'] as String? ?? refreshToken;
+      if (accessToken.isEmpty) {
+        return false;
+      }
+      await _tokenStorage.saveTokens(
+        accessToken: accessToken,
+        refreshToken: nextRefreshToken,
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<Map<String, dynamic>> getJson(
     String path, {
@@ -85,7 +166,7 @@ class ApiClient {
     return runApiRequest(() async {
       final response = await _dio.post<Map<String, dynamic>>(
         path,
-        data: body,
+        data: body ?? const <String, dynamic>{},
         queryParameters: queryParameters,
         options: headers == null ? null : Options(headers: headers),
       );
@@ -132,13 +213,15 @@ class ApiClient {
     required String contentType,
   }) {
     return runApiRequest(() async {
+      final payload =
+          bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
       final response = await _dio.put<Map<String, dynamic>>(
         path,
-        data: bytes,
+        data: payload,
         options: Options(
+          contentType: contentType,
           headers: {
-            Headers.contentTypeHeader: contentType,
-            Headers.contentLengthHeader: bytes.length,
+            Headers.contentLengthHeader: payload.length,
           },
         ),
       );

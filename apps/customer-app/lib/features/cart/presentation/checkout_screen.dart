@@ -6,6 +6,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../auth/application/session_guard.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../profile/application/profile_provider.dart';
 import '../application/cart_provider.dart';
@@ -80,13 +81,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     return selection.isDelivery ? 'VENDOR_DELIVERY' : 'SELF_PICKUP';
   }
 
-  String _paymentMode() {
-    return switch (_paymentMethod) {
-      CheckoutPaymentMethod.upi => 'DIRECT_UPI',
-      CheckoutPaymentMethod.cards || CheckoutPaymentMethod.netbanking =>
-        'RAZORPAY',
-    };
-  }
+  String _paymentMode() => _paymentMethod.apiValue;
 
   Future<void> proceedToConfirmation() async {
     if (_isProceeding) return;
@@ -99,8 +94,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
       final onboarding = ref.read(onboardingProvider);
       if (!onboarding.isAuthenticated) {
-        throw Exception('Please sign in to place an order');
+        throw const SessionExpiredException();
       }
+      await ensureApiSession(ref);
 
       final cartNotifier = ref.read(cartProvider.notifier);
       await cartNotifier.syncSellerCart(widget.sellerId);
@@ -146,6 +142,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         context,
         widget.sellerId,
         orderId: order.id,
+      );
+    } on SessionExpiredException catch (_) {
+      if (!mounted) return;
+      await handleSessionExpired(ref, context);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      if (error.isUnauthorized) {
+        await handleSessionExpired(ref, context);
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
       );
     } on Object catch (error) {
       if (!mounted) return;

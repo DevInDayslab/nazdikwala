@@ -19,11 +19,25 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 final otpServiceProvider = Provider<OtpService>((ref) => OtpService());
 
 final authSessionProvider = FutureProvider<AuthSession?>((ref) async {
-  final token = await ref.watch(tokenStorageProvider).getAccessToken();
-  if (token == null || token.isEmpty) return null;
+  final storage = ref.watch(tokenStorageProvider);
+  final api = ref.watch(apiClientProvider);
+
+  var accessToken = await storage.getAccessToken();
+  if (accessToken == null || accessToken.isEmpty) {
+    final refreshed = await api.refreshSession();
+    if (!refreshed) {
+      return null;
+    }
+    accessToken = await storage.getAccessToken();
+    if (accessToken == null || accessToken.isEmpty) {
+      return null;
+    }
+  }
+
+  final refreshToken = await storage.getRefreshToken() ?? '';
   return AuthSession(
-    accessToken: token,
-    refreshToken: '',
+    accessToken: accessToken,
+    refreshToken: refreshToken,
     userId: '',
     phone: '',
   );

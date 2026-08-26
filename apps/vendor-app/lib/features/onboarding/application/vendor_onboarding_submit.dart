@@ -7,6 +7,7 @@ import '../../../core/network/media_upload_service.dart';
 import '../../catalog/application/catalog_provider.dart';
 import '../../store/domain/operating_hours.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
+import '../../vendor/data/vendor_profile_local_store.dart';
 import '../application/shop_location_provider.dart';
 import '../data/vendor_branding_local_store.dart';
 import '../domain/shop_location.dart';
@@ -193,9 +194,10 @@ Future<Map<String, dynamic>> submitVendorOnboarding(WidgetRef ref) async {
     return {'id': 'preview-vendor', 'name': payload['name']};
   }
 
-  try {
+    try {
     final created =
         await ref.read(vendorOnboardingRepositoryProvider).createVendor(payload);
+    await ref.read(vendorProfileLocalStoreProvider).saveProfileFromApi(created);
     await createOnboardingCatalogProducts(ref, draft);
     await ref.read(vendorBrandingLocalStoreProvider).clear();
     return created;

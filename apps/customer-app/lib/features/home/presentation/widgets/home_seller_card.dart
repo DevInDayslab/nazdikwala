@@ -62,7 +62,7 @@ class HomeSellerCard extends StatelessWidget {
                     children: [
                       Text(
                         item.name,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           fontSize: r.sp(13),

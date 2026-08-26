@@ -15,6 +15,7 @@ import '../domain/store_preview_images.dart';
 enum StoreMenuItem {
   operatingHours,
   paymentFulfillment,
+  postJob,
   growthAds,
   offersHappyHour,
   storeProfileQr,
@@ -40,7 +41,7 @@ class StoreScreen extends StatelessWidget {
   final ValueChanged<StoreMenuItem>? onMenuItemTap;
 
   static String _normalizeShopName(String? value) {
-    if (value == null) return 'Sharma General Store';
+    if (value == null) return 'Your shop';
     final trimmed = value.trim();
     return trimmed.isEmpty ? 'Your shop' : trimmed;
   }
@@ -111,6 +112,16 @@ class StoreScreen extends StatelessWidget {
                   _MenuSection(
                     title: 'MARKETING',
                     children: [
+                      _StoreMenuTile(
+                        key: const Key('store_menu_post_job'),
+                        title: 'Post a Job',
+                        subtitle: 'Hire local staff under ₹20k/month',
+                        icon: LucideIcons.briefcase,
+                        iconColor: const Color(0xFF0F766E),
+                        iconBackground: const Color(0xFFCCFBF1),
+                        onTap: () => onMenuItemTap?.call(StoreMenuItem.postJob),
+                      ),
+                      VGapPx(10),
                       _StoreMenuTile(
                         key: const Key('store_menu_growth_ads'),
                         title: 'Growth & Ads',

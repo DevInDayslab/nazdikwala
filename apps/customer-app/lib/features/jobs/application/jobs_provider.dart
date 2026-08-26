@@ -1,10 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/location/location_provider.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
 import '../data/jobs_mock_data.dart';
+import '../data/jobs_models.dart';
 import '../data/jobs_models.dart';
 
 final jobsListProvider = FutureProvider<List<JobListing>>((ref) async {
@@ -12,11 +15,20 @@ final jobsListProvider = FutureProvider<List<JobListing>>((ref) async {
     return JobsMockData.listings;
   }
 
+  final coords = ref.watch(currentCoordinatesProvider);
+
   try {
-    final body = await ref.watch(apiClientProvider).getJson('/v1/jobs');
+    final body = await ref.watch(apiClientProvider).getJson(
+      '/v1/jobs',
+      queryParameters: {
+        'lat': coords.latitude,
+        'lng': coords.longitude,
+        'radiusMeters': 50000,
+      },
+    );
     final data = body['data'] as List<dynamic>? ?? [];
     if (data.isEmpty) {
-      return JobsMockData.listings;
+      return const <JobListing>[];
     }
 
     return data

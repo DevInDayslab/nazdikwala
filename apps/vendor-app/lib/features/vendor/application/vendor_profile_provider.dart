@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../store/domain/operating_hours.dart';
+import '../data/vendor_profile_local_store.dart';
 import '../data/vendor_repository_impl.dart';
 import '../domain/vendor_profile.dart';
 
@@ -16,7 +17,15 @@ final myVendorProvider = FutureProvider<VendorProfile?>((ref) async {
   if (!AppConfig.useApi) {
     return VendorProfile.preview();
   }
-  return ref.watch(vendorRepositoryProvider).tryGetMyVendor();
+
+  final localStore = ref.watch(vendorProfileLocalStoreProvider);
+  try {
+    final profile = await ref.watch(vendorRepositoryProvider).getMyVendor();
+    await localStore.saveProfile(profile);
+    return profile;
+  } on Object {
+    return localStore.loadProfile();
+  }
 });
 
 final vendorIdProvider = Provider<String?>((ref) {

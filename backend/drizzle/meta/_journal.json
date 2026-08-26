@@ -43,6 +43,13 @@
       "when": 1787558900000,
       "tag": "0005_messaging",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1787559000000,
+      "tag": "0006_bookings_and_job_applications",
+      "breakpoints": true
     }
   ]
 }

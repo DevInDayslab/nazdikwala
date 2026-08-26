@@ -192,67 +192,138 @@ class _AmountRow extends StatelessWidget {
   }
 }
 
-class CheckoutPaymentCard extends StatefulWidget {
+class CheckoutPaymentCard extends StatelessWidget {
   const CheckoutPaymentCard({
     super.key,
     required this.selectedMethod,
-    required this.onMethodSelected,
+    this.onMethodSelected,
   });
 
   final CheckoutPaymentMethod selectedMethod;
-  final ValueChanged<CheckoutPaymentMethod> onMethodSelected;
-
-  @override
-  State<CheckoutPaymentCard> createState() => _CheckoutPaymentCardState();
-}
-
-class _CheckoutPaymentCardState extends State<CheckoutPaymentCard> {
-  late CheckoutPaymentMethod? _expandedMethod;
-
-  @override
-  void initState() {
-    super.initState();
-    _expandedMethod = widget.selectedMethod;
-  }
-
-  void _toggle(CheckoutPaymentMethod method) {
-    setState(() {
-      if (_expandedMethod == method) {
-        _expandedMethod = null;
-      } else {
-        _expandedMethod = method;
-        widget.onMethodSelected(method);
-      }
-    });
-  }
+  final ValueChanged<CheckoutPaymentMethod>? onMethodSelected;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    const methods = CheckoutPaymentMethod.values;
+    const method = CheckoutPaymentMethod.upi;
 
     return CheckoutCard(
       padding: EdgeInsets.zero,
       child: Column(
         children: [
-          for (var i = 0; i < methods.length; i++) ...[
-            if (i > 0)
-              Divider(
-                height: 1,
-                color: AppColors.border.withValues(alpha: 0.8),
-              ),
-            _PaymentAccordionTile(
-              method: methods[i],
-              selected: widget.selectedMethod == methods[i],
-              expanded: _expandedMethod == methods[i],
-              onHeaderTap: () => _toggle(methods[i]),
-              onSelect: () => widget.onMethodSelected(methods[i]),
-            ),
-          ],
           Padding(
             padding: EdgeInsets.fromLTRB(
               r.rw(16),
-              r.rh(12),
+              r.rh(14),
+              r.rw(16),
+              r.rh(8),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: r.rw(36),
+                  height: r.rw(36),
+                  decoration: BoxDecoration(
+                    color: AppColors.homeNavActive.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(r.radiusSm),
+                  ),
+                  child: Icon(
+                    LucideIcons.smartphone,
+                    size: r.sp(16),
+                    color: AppColors.homeNavActive,
+                  ),
+                ),
+                HGapPx(12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        method.label,
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(14),
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      VGapPx(3),
+                      Text(
+                        method.subtitle,
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(12),
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textMuted,
+                          height: 1.3,
+                        ),
+                      ),
+                      VGapPx(4),
+                      Text(
+                        'Direct to shop',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(12),
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.promoGreen,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              r.rw(16),
+              0,
+              r.rw(16),
+              r.rh(14),
+            ),
+            child: Ink(
+              padding: EdgeInsets.all(r.rw(12)),
+              decoration: BoxDecoration(
+                color: AppColors.homeBg,
+                borderRadius: BorderRadius.circular(r.radiusMd),
+                border: Border.all(color: AppColors.homeNavActive),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _PaymentRadio(selected: true),
+                  HGapPx(10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          method.optionTitle,
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(13),
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        VGapPx(4),
+                        Text(
+                          method.optionHint,
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(11),
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textMuted,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              r.rw(16),
+              0,
               r.rw(16),
               r.rh(14),
             ),
@@ -266,7 +337,7 @@ class _CheckoutPaymentCardState extends State<CheckoutPaymentCard> {
                 HGapPx(6),
                 Expanded(
                   child: Text(
-                    'Payments are processed securely by Razorpay',
+                    'UPI opens only after the shop accepts. Nazdikwala does not hold this payment.',
                     style: GoogleFonts.inter(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w500,
@@ -278,200 +349,6 @@ class _CheckoutPaymentCardState extends State<CheckoutPaymentCard> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PaymentAccordionTile extends StatelessWidget {
-  const _PaymentAccordionTile({
-    required this.method,
-    required this.selected,
-    required this.expanded,
-    required this.onHeaderTap,
-    required this.onSelect,
-  });
-
-  final CheckoutPaymentMethod method;
-  final bool selected;
-  final bool expanded;
-  final VoidCallback onHeaderTap;
-  final VoidCallback onSelect;
-
-  IconData get _icon => switch (method) {
-        CheckoutPaymentMethod.upi => LucideIcons.smartphone,
-        CheckoutPaymentMethod.cards => LucideIcons.creditCard,
-        CheckoutPaymentMethod.netbanking => LucideIcons.landmark,
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Column(
-      children: [
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onHeaderTap,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                r.rw(16),
-                r.rh(14),
-                r.rw(16),
-                expanded ? r.rh(8) : r.rh(14),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: r.rw(36),
-                    height: r.rw(36),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? AppColors.homeNavActive.withValues(alpha: 0.1)
-                          : AppColors.homeBg,
-                      borderRadius: BorderRadius.circular(r.radiusSm),
-                    ),
-                    child: Icon(
-                      _icon,
-                      size: r.sp(16),
-                      color: selected
-                          ? AppColors.homeNavActive
-                          : AppColors.textSecondary,
-                    ),
-                  ),
-                  HGapPx(12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          method.label,
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(14),
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        VGapPx(3),
-                        Text(
-                          method.subtitle,
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(12),
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.textMuted,
-                            height: 1.3,
-                          ),
-                        ),
-                        if (method == CheckoutPaymentMethod.upi) ...[
-                          VGapPx(4),
-                          Text(
-                            'Recommended',
-                            style: GoogleFonts.inter(
-                              fontSize: r.sp(12),
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.promoGreen,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  HGapPx(8),
-                  Icon(
-                    expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-                    size: r.sp(18),
-                    color: AppColors.textMuted,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (expanded)
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              r.rw(16),
-              0,
-              r.rw(16),
-              r.rh(14),
-            ),
-            child: _PaymentExpandedBody(
-              method: method,
-              selected: selected,
-              onSelect: onSelect,
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _PaymentExpandedBody extends StatelessWidget {
-  const _PaymentExpandedBody({
-    required this.method,
-    required this.selected,
-    required this.onSelect,
-  });
-
-  final CheckoutPaymentMethod method;
-  final bool selected;
-  final VoidCallback onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onSelect,
-        borderRadius: BorderRadius.circular(r.radiusMd),
-        child: Ink(
-          padding: EdgeInsets.all(r.rw(12)),
-          decoration: BoxDecoration(
-            color: AppColors.homeBg,
-            borderRadius: BorderRadius.circular(r.radiusMd),
-            border: Border.all(
-              color: selected
-                  ? AppColors.homeNavActive
-                  : AppColors.border.withValues(alpha: 0.9),
-            ),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _PaymentRadio(selected: selected),
-              HGapPx(10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      method.optionTitle,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(13),
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    VGapPx(4),
-                    Text(
-                      method.optionHint,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(11),
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textMuted,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -618,7 +495,7 @@ class CheckoutBottomBar extends StatelessWidget {
                       ),
                     )
                   : Text(
-                      'Pay ${CartFormatters.inr(totalPayable)}',
+                      'Place order ${CartFormatters.inr(totalPayable)}',
                       style: GoogleFonts.inter(
                         fontSize: r.sp(15),
                         fontWeight: FontWeight.w700,

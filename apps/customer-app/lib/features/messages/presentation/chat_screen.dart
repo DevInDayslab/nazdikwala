@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -28,6 +30,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   int _scrollToken = 0;
   var _isLoadingThread = false;
+  MessagesNotifier? _notifier;
 
   @override
   void initState() {
@@ -35,15 +38,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _initializeThread());
   }
 
+  @override
+  void dispose() {
+    final notifier = _notifier;
+    if (notifier != null) {
+      unawaited(notifier.stopLiveChat());
+    }
+    super.dispose();
+  }
+
   Future<void> _initializeThread() async {
+    final notifier = ref.read(messagesProvider.notifier);
+    _notifier = notifier;
     setState(() => _isLoadingThread = true);
     try {
-      await ref
-          .read(messagesProvider.notifier)
-          .ensureConversationLoaded(widget.conversationId);
-      await ref
-          .read(messagesProvider.notifier)
-          .markConversationRead(widget.conversationId);
+      await notifier.startLiveChat(widget.conversationId);
+      await notifier.markConversationRead(widget.conversationId);
     } finally {
       if (mounted) {
         setState(() => _isLoadingThread = false);
@@ -60,6 +70,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(messagesProvider, (previous, next) {
+      final prevCount =
+          previous?.value?.messagesFor(widget.conversationId).length ?? 0;
+      final nextCount =
+          next.value?.messagesFor(widget.conversationId).length ?? 0;
+      if (nextCount > prevCount && mounted) {
+        setState(() => _scrollToken++);
+      }
+    });
     final asyncState = ref.watch(messagesProvider);
     final state = asyncState.value;
     final conversation = state?.conversationById(widget.conversationId);

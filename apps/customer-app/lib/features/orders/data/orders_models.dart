@@ -250,6 +250,7 @@ enum OrderPaymentMode { razorpay, directUpi, cod }
 
 enum OrderPaymentStatus {
   pending,
+  customerMarkedPaid,
   captured,
   vendorConfirmed,
   refunded,
@@ -312,6 +313,8 @@ class OrderDetail {
     this.isVerified = false,
     this.isFood = false,
     this.etaMinutes,
+    this.rawOrderStatus,
+    this.actions = const [],
   });
 
   final String id;
@@ -341,8 +344,14 @@ class OrderDetail {
   final bool isVerified;
   final bool isFood;
   final int? etaMinutes;
+  final String? rawOrderStatus;
+  final List<String> actions;
 
-  bool get isCancelled => pastStatus == PastOrderStatus.cancelled;
+  bool get isCancelled =>
+      pastStatus == PastOrderStatus.cancelled ||
+      rawOrderStatus == 'CANCELLED' ||
+      rawOrderStatus == 'REJECTED' ||
+      rawOrderStatus == 'EXPIRED';
 
   bool get isComplete =>
       currentStage == OrderStage.delivered ||
@@ -360,14 +369,35 @@ class OrderDetail {
     OrderFulfillmentType.serviceBooking => 'Service booking',
   };
 
+  bool get canPayDirectUpi =>
+      paymentMode == OrderPaymentMode.directUpi &&
+      (actions.contains('open_upi_app') ||
+          actions.contains('mark_payment_sent') ||
+          (rawOrderStatus == 'CONFIRMED' &&
+              paymentStatus == OrderPaymentStatus.pending));
+
+  bool get isPaymentVerificationPending =>
+      paymentStatus == OrderPaymentStatus.customerMarkedPaid;
+
   String get paymentLabel => switch (paymentMode) {
-    OrderPaymentMode.razorpay => 'Paid via Razorpay',
-    OrderPaymentMode.directUpi => 'Paid via UPI to shop',
+    OrderPaymentMode.razorpay => paymentStatus == OrderPaymentStatus.captured
+        ? 'Paid via Razorpay'
+        : 'Pay via Razorpay',
+    OrderPaymentMode.directUpi => switch (paymentStatus) {
+      OrderPaymentStatus.vendorConfirmed => 'Paid via UPI to shop',
+      OrderPaymentStatus.customerMarkedPaid =>
+        'UPI sent · waiting for shop confirmation',
+      OrderPaymentStatus.disputed => 'UPI payment disputed',
+      _ => 'Direct UPI to shop',
+    },
     OrderPaymentMode.cod => 'Cash on delivery',
   };
 
   String get paymentStatusLabel => switch (paymentStatus) {
-    OrderPaymentStatus.pending => 'Payment pending',
+    OrderPaymentStatus.pending => canPayDirectUpi
+        ? 'Pay via UPI'
+        : 'Payment pending',
+    OrderPaymentStatus.customerMarkedPaid => 'Waiting for shop confirmation',
     OrderPaymentStatus.captured => 'Payment captured',
     OrderPaymentStatus.vendorConfirmed => 'Shop confirmed payment',
     OrderPaymentStatus.refunded => 'Refunded',
@@ -376,7 +406,20 @@ class OrderDetail {
 
   String get statusTitle {
     if (isCancelled) {
-      return 'Order Cancelled';
+      return switch (rawOrderStatus) {
+        'REJECTED' => 'Order Declined',
+        'EXPIRED' => 'Request Expired',
+        _ => 'Order Cancelled',
+      };
+    }
+    if (rawOrderStatus == 'DISPUTED') {
+      return 'Payment Disputed';
+    }
+    if (rawOrderStatus == 'READY_FOR_PICKUP') {
+      return 'Ready for Pickup';
+    }
+    if (rawOrderStatus == 'COMPLETED') {
+      return 'Order Completed';
     }
     if (activityType == OrderActivityType.booking && isComplete) {
       return 'Booking Completed';
@@ -385,8 +428,12 @@ class OrderDetail {
       return 'Order Picked Up';
     }
     return switch (currentStage) {
-      OrderStage.initiated => 'Order Requested',
-      OrderStage.confirmed => 'Order Confirmed',
+      OrderStage.initiated => rawOrderStatus == 'PENDING_VENDOR_ACCEPTANCE'
+          ? 'Waiting for Shop'
+          : 'Order Requested',
+      OrderStage.confirmed => isPaymentVerificationPending
+          ? 'Payment Verification Pending'
+          : 'Order Confirmed',
       OrderStage.packing => 'Packing',
       OrderStage.outForDelivery => 'Out for Delivery',
       OrderStage.delivered => 'Order Delivered',
@@ -446,6 +493,8 @@ class OrderDetail {
       isVerified: isVerified,
       isFood: isFood,
       etaMinutes: clearEta ? null : etaMinutes ?? this.etaMinutes,
+      rawOrderStatus: rawOrderStatus,
+      actions: actions,
     );
   }
 }

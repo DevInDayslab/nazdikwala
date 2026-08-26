@@ -26,6 +26,10 @@ class Conversation {
     this.shopId,
     this.replyTimeLabel,
     this.isRead = true,
+    this.unreadCount = 0,
+    this.isOnline = false,
+    this.shopIsOpen = true,
+    this.lastMessageAt,
   });
 
   final String id;
@@ -40,14 +44,31 @@ class Conversation {
   final String? shopId;
   final String? replyTimeLabel;
   final bool isRead;
+  final int unreadCount;
+  final bool isOnline;
+  final bool shopIsOpen;
+  final DateTime? lastMessageAt;
 
   bool get allowsReply =>
       kind == ConversationKind.seller || kind == ConversationKind.support;
+
+  bool get hasUnread => unreadCount > 0 || !isRead;
+
+  String get presenceLabel {
+    if (kind != ConversationKind.seller) return '';
+    if (isOnline) return 'Online';
+    if (shopIsOpen) return 'Shop open';
+    return 'Offline';
+  }
 
   Conversation copyWith({
     String? lastMessagePreview,
     String? timeLabel,
     bool? isRead,
+    int? unreadCount,
+    bool? isOnline,
+    bool? shopIsOpen,
+    DateTime? lastMessageAt,
   }) {
     return Conversation(
       id: id,
@@ -62,6 +83,10 @@ class Conversation {
       shopId: shopId,
       replyTimeLabel: replyTimeLabel,
       isRead: isRead ?? this.isRead,
+      unreadCount: unreadCount ?? this.unreadCount,
+      isOnline: isOnline ?? this.isOnline,
+      shopIsOpen: shopIsOpen ?? this.shopIsOpen,
+      lastMessageAt: lastMessageAt ?? this.lastMessageAt,
     );
   }
 }
@@ -81,12 +106,18 @@ class ChatMessage {
   final DateTime timestamp;
   final bool isRead;
 
-  ChatMessage copyWith({bool? isRead}) {
+  ChatMessage copyWith({
+    String? id,
+    MessageSender? sender,
+    String? text,
+    DateTime? timestamp,
+    bool? isRead,
+  }) {
     return ChatMessage(
-      id: id,
-      sender: sender,
-      text: text,
-      timestamp: timestamp,
+      id: id ?? this.id,
+      sender: sender ?? this.sender,
+      text: text ?? this.text,
+      timestamp: timestamp ?? this.timestamp,
       isRead: isRead ?? this.isRead,
     );
   }
@@ -139,8 +170,17 @@ class MessagesState {
     );
   }
 
-  int get unreadCount =>
-      conversations.where((conversation) => !conversation.isRead).length;
+  int get unreadCount => conversations.fold(
+        0,
+        (sum, conversation) =>
+            sum +
+            (conversation.unreadCount > 0
+                ? conversation.unreadCount
+                : (conversation.hasUnread ? 1 : 0)),
+      );
+
+  int get unreadConversationCount =>
+      conversations.where((conversation) => conversation.hasUnread).length;
 
   List<Conversation> get displayConversations {
     final filtered = conversations.where((conversation) {
@@ -156,9 +196,16 @@ class MessagesState {
     }).toList();
 
     filtered.sort((a, b) {
-      if (a.isRead != b.isRead) {
-        return a.isRead ? 1 : -1;
+      if (a.hasUnread != b.hasUnread) {
+        return a.hasUnread ? -1 : 1;
       }
+      final aTime = a.lastMessageAt;
+      final bTime = b.lastMessageAt;
+      if (aTime != null && bTime != null) {
+        return bTime.compareTo(aTime);
+      }
+      if (aTime != null) return -1;
+      if (bTime != null) return 1;
       return 0;
     });
 

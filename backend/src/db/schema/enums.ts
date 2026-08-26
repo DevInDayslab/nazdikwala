@@ -109,3 +109,18 @@ export const jobStatusEnum = pgEnum("job_status", [
   "FILLED",
   "EXPIRED",
 ]);
+
+export const tableBookingStatusEnum = pgEnum("table_booking_status", [
+  "REQUESTED",
+  "CONFIRMED",
+  "CANCELLED",
+  "COMPLETED",
+  "NO_SHOW",
+]);
+
+export const jobApplicationStatusEnum = pgEnum("job_application_status", [
+  "SUBMITTED",
+  "VIEWED",
+  "REJECTED",
+  "ACCEPTED",
+]);

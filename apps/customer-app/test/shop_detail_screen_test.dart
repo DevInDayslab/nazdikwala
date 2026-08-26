@@ -1,4 +1,5 @@
 import 'package:customer_app/features/shops/presentation/shop_detail_screen.dart';
+import 'package:customer_app/features/shops/presentation/widgets/shop_detail_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -96,6 +97,24 @@ void main() {
     final second = tester.getTopLeft(find.text('Daily Essentials'));
     expect(first.dy, closeTo(second.dy, 2));
     expect(second.dx, greaterThan(first.dx));
+  });
+
+  testWidgets('shop detail lays out storefront content across the screen', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const ShopDetailScreen(shopId: 'shiv-electronics'),
+    );
+    await tester.pump();
+
+    final heroBottom = tester.getBottomLeft(find.byType(ShopDetailHero));
+    final infoTop = tester.getTopLeft(find.text('350 m  •  MP Nagar'));
+
+    expect(infoTop.dy, greaterThan(heroBottom.dy - 40));
+    expect(infoTop.dy, lessThan(tester.view.physicalSize.height * 0.55));
   });
 
   testWidgets('shop detail does not show visit or delivery toggles', (

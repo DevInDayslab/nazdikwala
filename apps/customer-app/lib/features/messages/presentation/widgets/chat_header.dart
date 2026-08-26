@@ -102,6 +102,19 @@ class ChatHeader extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (conversation.presenceLabel.isNotEmpty) ...[
+                      HGapPx(8),
+                      Text(
+                        conversation.presenceLabel,
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(11),
+                          fontWeight: FontWeight.w500,
+                          color: conversation.isOnline
+                              ? const Color(0xFF86EFAC)
+                              : Colors.white.withValues(alpha: 0.75),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ],

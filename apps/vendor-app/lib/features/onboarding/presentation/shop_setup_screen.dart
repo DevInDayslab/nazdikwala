@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../vendor/data/vendor_profile_local_store.dart';
 import '../application/shop_location_provider.dart';
 import '../application/vendor_onboarding_provider.dart';
 import '../domain/onboarding_steps.dart';
@@ -28,8 +29,16 @@ class _ShopSetupScreenState extends ConsumerState<ShopSetupScreen> {
   @override
   void initState() {
     super.initState();
-    _storeNameController = TextEditingController(text: 'Sharma General Store');
+    _storeNameController = TextEditingController();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      final draftName = ref.read(vendorOnboardingDraftProvider).shopName;
+      final savedName = ref.read(vendorProfileLocalStoreProvider).loadShopName();
+      final initialName = draftName?.trim().isNotEmpty == true
+          ? draftName!.trim()
+          : (savedName ?? '');
+      if (initialName.isNotEmpty) {
+        _storeNameController.text = initialName;
+      }
       ref.read(shopLocationProvider.notifier).ensureDetected();
     });
   }
@@ -105,17 +114,18 @@ class _ShopSetupScreenState extends ConsumerState<ShopSetupScreen> {
                     enabled: locationState.status == ShopLocationStatus.ready,
                     onPressed: () {
                       final shopName = _storeNameController.text.trim();
+                      final resolvedName =
+                          shopName.isEmpty ? 'Your shop' : shopName;
+                      ref.read(vendorProfileLocalStoreProvider).saveShopName(
+                            resolvedName,
+                          );
                       ref.read(vendorOnboardingDraftProvider.notifier).update(
-                            (draft) => draft.copyWith(
-                              shopName:
-                                  shopName.isEmpty ? 'Your shop' : shopName,
-                            ),
+                            (draft) => draft.copyWith(shopName: resolvedName),
                           );
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => StoreBannerScreen(
-                            shopName:
-                                shopName.isEmpty ? 'Your shop' : shopName,
+                            shopName: resolvedName,
                           ),
                         ),
                       );

@@ -21,7 +21,8 @@ class MessagesListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
     final avatarSize = r.rw(52);
-    final isUnread = !conversation.isRead;
+    final isUnread = conversation.hasUnread;
+    final unreadCount = conversation.unreadCount;
     final kindColor = conversationKindColor(conversation.kind);
     final kindBg = conversationKindBgColor(conversation.kind);
 
@@ -122,11 +123,23 @@ class MessagesListTile extends StatelessWidget {
                         if (isUnread) ...[
                           HGapPx(8),
                           Container(
-                            width: r.rw(10),
-                            height: r.rw(10),
-                            decoration: const BoxDecoration(
+                            constraints: BoxConstraints(minWidth: r.rw(20)),
+                            height: r.rw(20),
+                            padding: EdgeInsets.symmetric(horizontal: r.rw(6)),
+                            decoration: BoxDecoration(
                               color: AppColors.homeNavActive,
-                              shape: BoxShape.circle,
+                              borderRadius: BorderRadius.circular(r.rw(999)),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              unreadCount > 99
+                                  ? '99+'
+                                  : '${unreadCount > 0 ? unreadCount : 1}',
+                              style: GoogleFonts.inter(
+                                fontSize: r.sp(10),
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ],

@@ -8,11 +8,7 @@ class OrdersApiMapper {
     final vendorId = json['vendorId'] as String? ?? '';
     final status = json['orderStatus'] as String? ?? 'INITIATED';
     final paymentStatus = json['paymentStatus'] as String?;
-    final statusLabel = status == 'CONFIRMED' &&
-            (paymentStatus == 'CUSTOMER_MARKED_PAID' ||
-                paymentStatus == 'PENDING')
-        ? paymentStatusLabel(paymentStatus)
-        : _statusLabel(status);
+    final statusLabel = _statusLabel(status, paymentStatus);
     return ActiveOrder(
       id: json['id'] as String,
       orderNumber: json['orderNumber'] as String? ?? '',
@@ -51,8 +47,8 @@ class OrdersApiMapper {
   static OrderStage _stageFor(String status) {
     return switch (status) {
       'INITIATED' || 'PENDING_VENDOR_ACCEPTANCE' => OrderStage.initiated,
-      'CONFIRMED' => OrderStage.confirmed,
-      'PACKING' => OrderStage.packing,
+      'CONFIRMED' || 'DISPUTED' => OrderStage.confirmed,
+      'PACKING' || 'READY_FOR_PICKUP' => OrderStage.packing,
       'OUT_FOR_DELIVERY' => OrderStage.outForDelivery,
       'DELIVERED' || 'COMPLETED' => OrderStage.delivered,
       _ => OrderStage.confirmed,
@@ -69,14 +65,21 @@ class OrdersApiMapper {
     }.contains(status);
   }
 
-  static String _statusLabel(String status) {
+  static String _statusLabel(String status, [String? paymentStatus]) {
+    if (status == 'CONFIRMED') {
+      return paymentStatusLabel(paymentStatus);
+    }
     return switch (status) {
       'PENDING_VENDOR_ACCEPTANCE' => 'Waiting for shop',
-      'CONFIRMED' => 'Confirmed',
       'PACKING' => 'Packing your order',
+      'READY_FOR_PICKUP' => 'Ready for pickup',
       'OUT_FOR_DELIVERY' => 'Out for delivery',
       'DELIVERED' => 'Delivered',
+      'COMPLETED' => 'Completed',
       'DISPUTED' => 'Payment disputed',
+      'CANCELLED' => 'Cancelled',
+      'REJECTED' => 'Shop declined',
+      'EXPIRED' => 'Request expired',
       _ => 'Order update',
     };
   }
@@ -87,6 +90,7 @@ class OrdersApiMapper {
       'VENDOR_PAYMENT_CONFIRMED' || 'VENDOR_CONFIRMED' => 'Payment confirmed',
       'DISPUTED' => 'Payment disputed',
       'PENDING' => 'Pay via UPI',
+      'CAPTURED' => 'Payment captured',
       _ => 'Payment update',
     };
   }
@@ -125,5 +129,136 @@ class OrdersApiMapper {
       Color(0xFFBE123C),
     ];
     return palette[hash % palette.length];
+  }
+
+  static OrderDetail toOrderDetail(Map<String, dynamic> json) {
+    final vendorId = json['vendorId'] as String? ?? json['shopId'] as String? ?? '';
+    final orderStatus = json['orderStatus'] as String? ?? 'INITIATED';
+    final paymentStatus = json['paymentStatus'] as String? ?? 'PENDING';
+    final fulfillmentType = json['fulfillmentType'] as String?;
+    final bill = json['bill'] as Map<String, dynamic>? ?? {};
+    final itemsJson = json['items'] as List<dynamic>? ?? [];
+    final placedAt = DateTime.tryParse(
+      json['placedAt'] as String? ?? json['createdAt'] as String? ?? '',
+    ) ?? DateTime.now();
+
+    final isTerminal = {
+      'CANCELLED',
+      'REJECTED',
+      'EXPIRED',
+      'DELIVERED',
+      'COMPLETED',
+    }.contains(orderStatus);
+
+    final isCancelled = {
+      'CANCELLED',
+      'REJECTED',
+      'EXPIRED',
+    }.contains(orderStatus);
+
+    OrderStage? currentStage;
+    PastOrderStatus? pastStatus;
+    if (isTerminal) {
+      pastStatus = isCancelled
+          ? PastOrderStatus.cancelled
+          : PastOrderStatus.delivered;
+      if (orderStatus == 'COMPLETED') {
+        pastStatus = PastOrderStatus.completed;
+      }
+    } else {
+      currentStage = _stageFor(orderStatus);
+    }
+
+    final riderName = json['riderName'] as String?;
+    final riderPhone = json['riderPhone'] as String?;
+    OrderDriver? driver;
+    if (riderName != null && riderName.isNotEmpty) {
+      driver = OrderDriver(
+        name: riderName,
+        vehicleInfo: riderPhone ?? 'Delivery partner',
+      );
+    }
+
+    return OrderDetail(
+      id: json['id'] as String,
+      orderNumber: json['orderNumber'] as String? ?? '',
+      shopId: vendorId,
+      shopName: json['shopName'] as String? ??
+          json['vendorName'] as String? ??
+          'Shop',
+      nazdikwalaId: json['nazdikwalaId'] as String? ?? '',
+      locality: json['locality'] as String? ?? 'Near you',
+      imageColor: _colorFor(vendorId),
+      placeholderIcon: LucideIcons.package,
+      imageUrl: json['imageUrl'] as String?,
+      activityType: _activityType(fulfillmentType),
+      fulfillmentType: _fulfillmentType(fulfillmentType),
+      paymentMode: _paymentMode(json['paymentMode'] as String?),
+      paymentStatus: _paymentStatus(paymentStatus),
+      bill: OrderBillBreakdown(
+        subtotal: _minorToRupee(bill['subtotalMinor']),
+        taxAmount: _minorToRupee(bill['taxAmountMinor']),
+        deliveryFee: _minorToRupee(bill['deliveryFeeMinor']),
+        platformFee: _minorToRupee(bill['platformFeeMinor']),
+        discountAmount: _minorToRupee(bill['discountAmountMinor']),
+        totalAmount: _minorToRupee(bill['totalAmountMinor'] ?? json['totalAmountMinor']),
+      ),
+      items: itemsJson.map((item) {
+        final map = item as Map<String, dynamic>;
+        return OrderLineItem(
+          quantity: (map['quantity'] as num?)?.toInt() ?? 1,
+          name: map['name'] as String? ?? 'Item',
+          note: map['note'] as String?,
+          isVeg: map['isVeg'] as bool?,
+          unitPrice: _minorToRupee(map['unitPriceMinor']),
+          mrp: _minorToRupee(map['mrpMinor']),
+          lineTotal: _minorToRupee(map['lineTotalMinor']),
+        );
+      }).toList(),
+      placedAt: placedAt,
+      savedAmount: _minorToRupee(json['discountAmountMinor']),
+      deliveryAddress: json['deliveryAddress'] as String?,
+      customerNotes: json['customerNotes'] as String?,
+      couponLabel: json['couponLabel'] as String?,
+      driver: driver,
+      currentStage: currentStage,
+      pastStatus: pastStatus,
+      isVerified: true,
+      rawOrderStatus: orderStatus,
+      actions: (json['actions'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .toList(),
+    );
+  }
+
+  static OrderFulfillmentType _fulfillmentType(String? value) {
+    return switch (value) {
+      'SELF_PICKUP' => OrderFulfillmentType.selfPickup,
+      'VENDOR_DELIVERY' => OrderFulfillmentType.vendorDelivery,
+      'PARTNER_DELIVERY' => OrderFulfillmentType.partnerDelivery,
+      _ => OrderFulfillmentType.vendorDelivery,
+    };
+  }
+
+  static OrderPaymentMode _paymentMode(String? value) {
+    return switch (value) {
+      'RAZORPAY' => OrderPaymentMode.razorpay,
+      'DIRECT_UPI' => OrderPaymentMode.directUpi,
+      'COD' => OrderPaymentMode.cod,
+      _ => OrderPaymentMode.directUpi,
+    };
+  }
+
+  static OrderPaymentStatus _paymentStatus(String? value) {
+    return switch (value) {
+      'CAPTURED' => OrderPaymentStatus.captured,
+      'CUSTOMER_MARKED_PAID' => OrderPaymentStatus.customerMarkedPaid,
+      'VENDOR_CONFIRMED' ||
+      'VENDOR_PAYMENT_CONFIRMED' =>
+        OrderPaymentStatus.vendorConfirmed,
+      'REFUNDED' => OrderPaymentStatus.refunded,
+      'DISPUTED' => OrderPaymentStatus.disputed,
+      _ => OrderPaymentStatus.pending,
+    };
   }
 }
