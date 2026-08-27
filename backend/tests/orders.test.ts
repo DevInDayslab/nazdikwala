@@ -50,7 +50,7 @@ describe("orders API", () => {
           type: "success",
         }),
         { status: 200 },
-      )) as typeof fetch;
+      )) as unknown as typeof fetch;
 
     const loginResponse = await app.inject({
       method: "POST",
@@ -135,6 +135,7 @@ describe("orders API", () => {
       expect(createResponse.statusCode).toBe(200);
       const created = createResponse.json() as {
         order: {
+          id: string;
           orderStatus: string;
           paymentMode: string;
           expiresAt: string | null;
@@ -148,7 +149,7 @@ describe("orders API", () => {
       expect(created.order.bill.deliveryFeeMinor).toBeGreaterThan(0);
       expect(created.actions).toContain("await_vendor_acceptance");
 
-      const orderId = (created.order as { id: string }).id;
+      const orderId = created.order.id;
 
       const upiBeforeAccept = await app.inject({
         method: "POST",

@@ -19,8 +19,9 @@ import { WhatsAppService } from "./whatsapp.service.js";
 import { NotificationDispatchService } from "./notification-dispatch.service.js";
 import { AdminService } from "./admin.service.js";
 import { OrderSchedulerService } from "./order-scheduler.service.js";
+import { AdsService } from "./ads.service.js";
+import { DeliveryService } from "./delivery.service.js";
 import {
-  AdsService,
   BillingBabaService,
   DeviceService,
   MasterCatalogService,
@@ -42,12 +43,13 @@ export function createServices(repos: Repositories, config: Env) {
     fcm,
     whatsapp,
   );
+  const payment = new PaymentService(repos, config);
   const order = new OrderService(repos, config, {
     notify: notificationDispatch,
     whatsapp,
+    payment,
   });
   const coupon = new CouponService(repos);
-  const payment = new PaymentService(repos, config);
   const notification = new NotificationService(repos);
   const media = new MediaService(repos, config);
   const vendor = new VendorService(repos, config);
@@ -61,7 +63,8 @@ export function createServices(repos: Repositories, config: Env) {
   const ads = new AdsService(repos);
   const masterCatalog = new MasterCatalogService(repos);
   const billingBaba = new BillingBabaService(repos);
-  const visualSearch = new VisualSearchService();
+  const visualSearch = new VisualSearchService(repos, config);
+  const delivery = new DeliveryService(repos, config, notificationDispatch);
 
   return {
     auth,
@@ -90,6 +93,7 @@ export function createServices(repos: Repositories, config: Env) {
     masterCatalog,
     billingBaba,
     visualSearch,
+    delivery,
   };
 }
 

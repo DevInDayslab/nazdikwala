@@ -142,6 +142,9 @@ class VendorOrderApiDetail {
     this.riderPhone,
     this.paymentMethodLabel,
     this.actions = const [],
+    this.platformDeliveryStatus,
+    this.platformPartnerName,
+    this.pendingRefundId,
   });
 
   final VendorOrderApiSummary summary;
@@ -153,6 +156,9 @@ class VendorOrderApiDetail {
   final String? riderPhone;
   final String? paymentMethodLabel;
   final List<String> actions;
+  final String? platformDeliveryStatus;
+  final String? platformPartnerName;
+  final String? pendingRefundId;
 
   bool get needsVendorPaymentConfirmation {
     if (actions.contains('vendor_confirm_payment')) return true;
@@ -211,16 +217,43 @@ class VendorOrderApiDetail {
       }
     }
 
+    Map<String, dynamic>? deliveryMap;
+    final delivery = json['delivery'];
+    if (delivery is Map<String, dynamic>) {
+      deliveryMap = delivery;
+    } else if (delivery is Map) {
+      deliveryMap = Map<String, dynamic>.from(delivery);
+    }
+
+    String? pendingRefundId;
+    final refunds = json['refunds'];
+    if (refunds is List) {
+      for (final entry in refunds) {
+        if (entry is Map) {
+          final map = Map<String, dynamic>.from(entry);
+          if (map['status'] == 'PENDING') {
+            pendingRefundId = map['id'] as String?;
+            break;
+          }
+        }
+      }
+    }
+
     return VendorOrderApiDetail(
       summary: VendorOrderApiSummary.fromJson(json),
       items: items,
       taxesMinor: (billMap?['taxAmountMinor'] as num?)?.toInt() ?? 0,
       deliveryAddress: addressLabel,
       customerNotes: json['customerNotes'] as String?,
-      riderName: json['riderName'] as String?,
-      riderPhone: json['riderPhone'] as String?,
+      riderName: json['riderName'] as String? ??
+          deliveryMap?['partnerName'] as String?,
+      riderPhone: json['riderPhone'] as String? ??
+          deliveryMap?['partnerPhone'] as String?,
       paymentMethodLabel: summaryPaymentLabel(json['paymentMode'] as String?),
       actions: actions,
+      platformDeliveryStatus: deliveryMap?['status'] as String?,
+      platformPartnerName: deliveryMap?['partnerName'] as String?,
+      pendingRefundId: pendingRefundId,
     );
   }
 
@@ -304,6 +337,10 @@ class VendorOrderApiDetail {
       currentStep: _stepForStatus(summary.orderStatus),
       deliveryType: VendorOrderApiSummary._deliveryType(summary.fulfillmentType),
       rider: rider,
+      fulfillmentTypeCode: summary.fulfillmentType,
+      platformDeliveryStatus: platformDeliveryStatus,
+      platformPartnerName: platformPartnerName ?? riderName,
+      pendingRefundId: pendingRefundId,
     );
   }
 

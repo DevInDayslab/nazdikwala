@@ -11,6 +11,8 @@ class CatalogItem {
     required this.isAvailable,
     this.description = '',
     this.imageUrl,
+    this.masterProductId,
+    this.masterProductName,
   });
 
   final String id;
@@ -22,6 +24,8 @@ class CatalogItem {
 
   /// Optional local asset path or remote URL for the list thumbnail.
   final String? imageUrl;
+  final String? masterProductId;
+  final String? masterProductName;
 
   /// Numeric rupees parsed from [priceLabel] for edit forms (display helper).
   int get priceRupees {
@@ -37,6 +41,9 @@ class CatalogItem {
     CatalogItemCategory? category,
     bool? isAvailable,
     String? imageUrl,
+    String? masterProductId,
+    String? masterProductName,
+    bool clearMasterProduct = false,
   }) {
     return CatalogItem(
       id: id ?? this.id,
@@ -46,6 +53,11 @@ class CatalogItem {
       category: category ?? this.category,
       isAvailable: isAvailable ?? this.isAvailable,
       imageUrl: imageUrl ?? this.imageUrl,
+      masterProductId:
+          clearMasterProduct ? null : masterProductId ?? this.masterProductId,
+      masterProductName: clearMasterProduct
+          ? null
+          : masterProductName ?? this.masterProductName,
     );
   }
 }

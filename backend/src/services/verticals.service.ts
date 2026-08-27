@@ -478,7 +478,7 @@ export class VerticalsService {
   async updateServiceBookingStatus(
     userId: string,
     bookingId: string,
-    status: "CONFIRMED" | "CANCELLED" | "COMPLETED" | "NO_SHOW",
+    status: "CONFIRMED" | "SCHEDULED" | "CANCELLED" | "COMPLETED" | "NO_SHOW",
   ) {
     const booking = await this.repos.serviceBooking.findById(bookingId);
     if (!booking) {
@@ -488,6 +488,23 @@ export class VerticalsService {
     const vendor = await this.assertVendorOwner(userId);
     if (booking.vendorId !== vendor.id) {
       throw notFound("Booking not found");
+    }
+
+    if (booking.status === status) {
+      return {
+        id: booking.id,
+        status: booking.status,
+        updatedAt: booking.updatedAt.toISOString(),
+      };
+    }
+
+    const allowed: Record<string, string[]> = {
+      REQUESTED: ["CONFIRMED", "CANCELLED"],
+      CONFIRMED: ["SCHEDULED", "CANCELLED", "COMPLETED"],
+      SCHEDULED: ["COMPLETED", "CANCELLED", "NO_SHOW"],
+    };
+    if (!allowed[booking.status]?.includes(status)) {
+      throw conflict("Invalid service booking status transition");
     }
 
     const updated = await this.repos.serviceBooking.updateStatus(
@@ -542,7 +559,11 @@ export class VerticalsService {
     if (!booking || booking.userId !== userId) {
       throw notFound("Booking not found");
     }
-    if (booking.status !== "REQUESTED" && booking.status !== "CONFIRMED") {
+    if (
+      booking.status !== "REQUESTED" &&
+      booking.status !== "CONFIRMED" &&
+      booking.status !== "SCHEDULED"
+    ) {
       throw badRequest("This booking cannot be cancelled");
     }
 
@@ -571,7 +592,31 @@ export class VerticalsService {
 
   async listLocalEvents(input?: { limit?: number }) {
     const events = await this.repos.localEvent.listPublished(input);
-    return events.map((event) => ({
+    return events.map((event) => this.serializeLocalEvent(event));
+  }
+
+  async getLocalEvent(eventId: string) {
+    const event = await this.repos.localEvent.findById(eventId);
+    if (!event || event.status === "DRAFT") {
+      throw notFound("Event not found");
+    }
+    return this.serializeLocalEvent(event);
+  }
+
+  private serializeLocalEvent(event: {
+    id: string;
+    title: string;
+    description: string | null;
+    venueName: string | null;
+    address: string | null;
+    latitude: string | null;
+    longitude: string | null;
+    startsAt: Date;
+    endsAt: Date | null;
+    imageUrl: string | null;
+    status: string;
+  }) {
+    return {
       id: event.id,
       title: event.title,
       description: event.description,
@@ -583,6 +628,6 @@ export class VerticalsService {
       endsAt: event.endsAt?.toISOString() ?? null,
       imageUrl: event.imageUrl,
       status: event.status,
-    }));
+    };
   }
 }

@@ -3,8 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/config/app_config.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../catalog/data/vendor_integrations_repository.dart';
 import '../application/vendor_onboarding_provider.dart';
 import '../domain/catalog_product.dart';
 import '../domain/onboarding_steps.dart';
@@ -65,6 +68,46 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
     _serviceNameController.dispose();
     _servicePriceController.dispose();
     super.dispose();
+  }
+
+  Future<void> _toggleBillingBaba() async {
+    if (!AppConfig.useApi) {
+      setState(() => _billingBabaConnected = !_billingBabaConnected);
+      return;
+    }
+
+    try {
+      final repo = ref.read(vendorIntegrationsRepositoryProvider);
+      if (_billingBabaConnected) {
+        final status = await repo.getBillingBabaStatus();
+        setState(() => _billingBabaConnected = status.connected);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              status.connected
+                  ? 'Billing Baba integration is active'
+                  : 'Billing Baba is disconnected',
+            ),
+          ),
+        );
+        return;
+      }
+
+      final result = await repo.connectBillingBaba();
+      setState(() => _billingBabaConnected = result.connected);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.message ?? 'Billing Baba connection queued'),
+        ),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    }
   }
 
   String get _categoryEyebrow =>
@@ -263,9 +306,7 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
       children: [
         _BillingBabaCard(
           connected: _billingBabaConnected,
-          onConnect: () {
-            setState(() => _billingBabaConnected = !_billingBabaConnected);
-          },
+          onConnect: _toggleBillingBaba,
         ),
         VGapPx(16),
         _SearchField(

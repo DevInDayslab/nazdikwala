@@ -24,6 +24,8 @@ class OrderDetailsScreen extends StatefulWidget {
     this.onMarkOutForDelivery,
     this.onConfirmPaymentReceived,
     this.onDenyPayment,
+    this.onAssignPlatformDelivery,
+    this.onConfirmDirectUpiRefund,
   });
 
   final OrderDetails details;
@@ -36,6 +38,10 @@ class OrderDetailsScreen extends StatefulWidget {
   final Future<OrderDetails> Function(OrderDetails current)?
       onConfirmPaymentReceived;
   final Future<OrderDetails> Function(OrderDetails current)? onDenyPayment;
+  final Future<OrderDetails> Function(OrderDetails current)?
+      onAssignPlatformDelivery;
+  final Future<OrderDetails> Function(OrderDetails current)?
+      onConfirmDirectUpiRefund;
 
   @override
   State<OrderDetailsScreen> createState() => _OrderDetailsScreenState();
@@ -166,6 +172,36 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     }
   }
 
+  Future<void> _assignPlatformDelivery() async {
+    if (!_details.canAssignPlatformDelivery) return;
+    if (widget.onAssignPlatformDelivery == null) return;
+    try {
+      final next = await widget.onAssignPlatformDelivery!(_details);
+      if (!mounted) return;
+      setState(() => _details = next);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
+  }
+
+  Future<void> _confirmDirectUpiRefund() async {
+    if (!_details.canConfirmDirectUpiRefund) return;
+    if (widget.onConfirmDirectUpiRefund == null) return;
+    try {
+      final next = await widget.onConfirmDirectUpiRefund!(_details);
+      if (!mounted) return;
+      setState(() => _details = next);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
@@ -218,6 +254,35 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (_details.isPartnerFulfillment) ...[
+                        Text(
+                          'Platform delivery: ${_details.platformDeliveryStatus ?? 'unassigned'}'
+                          '${_details.platformPartnerName == null ? '' : ' · ${_details.platformPartnerName}'}',
+                          style: GoogleFonts.inter(
+                            fontSize: context.r.sp(13),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (_details.canAssignPlatformDelivery)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
+                              onPressed: _assignPlatformDelivery,
+                              child: const Text('Assign delivery partner'),
+                            ),
+                          ),
+                        VGapPx(14),
+                      ],
+                      if (_details.canConfirmDirectUpiRefund) ...[
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: FilledButton(
+                            onPressed: _confirmDirectUpiRefund,
+                            child: const Text('Mark UPI refund completed'),
+                          ),
+                        ),
+                        VGapPx(14),
+                      ],
                       if (_details.needsVendorPaymentConfirmation) ...[
                         _PaymentConfirmationCard(
                           details: _details,

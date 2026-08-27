@@ -14,6 +14,8 @@ abstract final class AppRoutes {
   static String productDetailPath(String productId) => '/products/$productId';
   static const jobsNearYou = '/home/jobs';
   static const urbanServices = '/home/services';
+  static const localEvents = '/home/events';
+  static String eventDetailPath(String eventId) => '/home/events/$eventId';
   static const punjabiDhaba = '/home/food/punjabi-dhaba';
   static const search = '/search';
   static const categories = '/categories';

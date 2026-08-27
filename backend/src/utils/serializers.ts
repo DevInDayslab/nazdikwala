@@ -178,6 +178,7 @@ export function serializeProductSummary(
     deliveryFeeMinor: toMinorUnits(parseNumeric(product.deliveryFee)),
     stockQuantity,
     stockLeft: stockQuantity,
+    masterProductId: product.masterProductId,
   };
 }
 
@@ -342,6 +343,30 @@ export function serializeOrderDetail(
       capturedAt: string | null;
     } | null;
     viewerUserId?: string;
+    delivery?: {
+      id: string;
+      status: string;
+      deliveryPartnerId: string | null;
+      partnerName: string | null;
+      partnerPhone: string | null;
+      assignedAt: string | null;
+      pickedUpAt: string | null;
+      deliveredAt: string | null;
+    } | null;
+    refunds?: Array<{
+      id: string;
+      amount: string;
+      status: string;
+      provider: string;
+      reason: string | null;
+      createdAt: string;
+    }>;
+    disputes?: Array<{
+      id: string;
+      status: string;
+      reason: string;
+      createdAt: string;
+    }>;
   },
 ) {
   return {
@@ -385,6 +410,9 @@ export function serializeOrderDetail(
     disputeDeadlineAt: order.disputeDeadlineAt?.toISOString() ?? null,
     riderName: order.riderName,
     riderPhone: order.riderPhone,
+    delivery: extras?.delivery ?? null,
+    refunds: extras?.refunds ?? [],
+    disputes: extras?.disputes ?? [],
     paymentConfirmation: extras?.paymentConfirmation ?? null,
     timeline:
       extras?.timeline?.map((entry) => ({

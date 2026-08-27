@@ -90,14 +90,19 @@ class OrdersState {
 
 class OrdersNotifier extends Notifier<OrdersState> {
   Timer? _deliveryTimer;
+  Timer? _apiPollTimer;
 
   @override
   OrdersState build() {
-    ref.onDispose(() => _deliveryTimer?.cancel());
+    ref.onDispose(() {
+      _deliveryTimer?.cancel();
+      _apiPollTimer?.cancel();
+    });
     ref.keepAlive();
 
     if (AppConfig.useApi && ref.read(onboardingProvider).isAuthenticated) {
       Future.microtask(_loadFromApi);
+      _startApiPolling();
       return const OrdersState();
     }
 
@@ -124,6 +129,13 @@ class OrdersNotifier extends Notifier<OrdersState> {
   }
 
   Future<void> refresh() => _loadFromApi();
+
+  void _startApiPolling() {
+    _apiPollTimer?.cancel();
+    _apiPollTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      _loadFromApi();
+    });
+  }
 
   void _startDeliverySimulation() {
     _deliveryTimer?.cancel();

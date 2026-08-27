@@ -54,4 +54,15 @@ class OrdersRepositoryImpl implements OrdersRepository {
       },
     );
   }
+
+  @override
+  Future<void> createDispute({
+    required String orderId,
+    required String reason,
+  }) async {
+    await _apiClient.postJson(
+      '/v1/orders/$orderId/disputes',
+      body: {'reason': reason},
+    );
+  }
 }

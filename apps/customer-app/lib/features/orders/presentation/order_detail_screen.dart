@@ -11,6 +11,7 @@ import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../messages/presentation/messages_navigation.dart';
 import '../application/orders_provider.dart';
+import '../application/orders_repository_provider.dart';
 import '../data/orders_models.dart';
 import 'widgets/order_detail_widgets.dart';
 import 'widgets/orders_shared_widgets.dart';
@@ -156,6 +157,54 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                         ),
                         VGapPx(12),
                       ],
+                      if (order.refunds.isNotEmpty) ...[
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: context.r.rw(16),
+                          ),
+                          child: Text(
+                            'Refund: ${order.refunds.first.status}',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        VGapPx(12),
+                      ],
+                      if (order.disputes.isNotEmpty)
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: context.r.rw(16),
+                          ),
+                          child: Text(
+                            'Dispute: ${order.disputes.first.status}',
+                          ),
+                        )
+                      else if (order.paymentStatus ==
+                              OrderPaymentStatus.disputed ||
+                          order.paymentMode == OrderPaymentMode.directUpi)
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: context.r.rw(16),
+                          ),
+                          child: OutlinedButton(
+                            onPressed: () async {
+                              try {
+                                await ref
+                                    .read(ordersRepositoryProvider)
+                                    .createDispute(
+                                      orderId: order.id,
+                                      reason: 'Payment or order issue',
+                                    );
+                                ref.invalidate(
+                                  orderDetailProvider(widget.orderId),
+                                );
+                              } on Object catch (error) {
+                                _showMessage(error.toString());
+                              }
+                            },
+                            child: const Text('Open dispute'),
+                          ),
+                        ),
+                      VGapPx(12),
                       OrderDetailsSection(
                         order: order,
                         expanded: _detailsExpanded,

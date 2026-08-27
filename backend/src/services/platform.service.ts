@@ -1,5 +1,7 @@
+import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
-import { conflict, notFound } from "../utils/errors.js";
+import { boundingBox } from "../repositories/vendor.repository.js";
+import { conflict, notFound, unprocessable } from "../utils/errors.js";
 
 export class ReportService {
   constructor(private readonly repos: Repositories) {}
@@ -64,76 +66,6 @@ export class DeviceService {
   async unregisterDevice(userId: string, fcmToken: string) {
     await this.repos.device.deactivateToken(userId, fcmToken);
     return { success: true };
-  }
-}
-
-export class AdsService {
-  constructor(private readonly repos: Repositories) {}
-
-  async listActiveCampaigns(vendorId?: string) {
-    const campaigns = await this.repos.ad.listActiveCampaigns(vendorId);
-    const result = [];
-    for (const campaign of campaigns) {
-      const impressions = await this.repos.ad.countEvents(
-        campaign.id,
-        "IMPRESSION",
-      );
-      const clicks = await this.repos.ad.countEvents(campaign.id, "CLICK");
-      result.push({
-        id: campaign.id,
-        vendorId: campaign.vendorId,
-        name: campaign.name,
-        campaignType: campaign.campaignType,
-        status: campaign.status,
-        startsAt: campaign.startsAt.toISOString(),
-        endsAt: campaign.endsAt?.toISOString() ?? null,
-        impressions,
-        clicks,
-      });
-    }
-    return result;
-  }
-
-  async createCampaign(
-    userId: string,
-    input: {
-      name: string;
-      campaignType: string;
-      dailyBudgetMinor?: number;
-      startsAt: string;
-      endsAt?: string;
-    },
-  ) {
-    const vendor = await this.repos.vendor.findByOwnerUserId(userId);
-    if (!vendor) {
-      throw notFound("Vendor profile not found");
-    }
-
-    const campaign = await this.repos.ad.createCampaign({
-      vendorId: vendor.id,
-      name: input.name.trim(),
-      campaignType: input.campaignType,
-      status: "ACTIVE",
-      dailyBudgetMinor: input.dailyBudgetMinor,
-      startsAt: new Date(input.startsAt),
-      endsAt: input.endsAt ? new Date(input.endsAt) : null,
-    });
-
-    return {
-      id: campaign.id,
-      status: campaign.status,
-    };
-  }
-
-  async recordEvent(input: {
-    campaignId: string;
-    vendorId: string;
-    eventType: "IMPRESSION" | "CLICK" | "WHATSAPP_LEAD";
-    userId?: string;
-    metadata?: Record<string, unknown>;
-  }) {
-    const event = await this.repos.ad.recordEvent(input);
-    return { id: event.id };
   }
 }
 
@@ -212,25 +144,116 @@ export class BillingBabaService {
 }
 
 export class VisualSearchService {
-  /**
-   * Visual search requires an external AI/vision provider.
-   * Returns an empty result set until credentials are configured.
-   */
-  async identify(_input: {
+  constructor(
+    private readonly repos: Repositories,
+    private readonly config: Env,
+  ) {}
+
+  async identify(input: {
     imageAssetId: string;
     lat: number;
     lng: number;
     radiusMeters: number;
   }) {
+    const asset = await this.repos.media.findById(input.imageAssetId);
+    if (!asset) {
+      throw notFound("Image asset not found");
+    }
+
+    const labels = await this.identifyLabels(asset.url);
+    if (labels === null) {
+      return {
+        matches: [],
+        providerAvailable: false,
+        message:
+          "Visual identification is not configured. Set VISUAL_SEARCH_API_URL and VISUAL_SEARCH_API_KEY to enable nearby in-stock matches.",
+      };
+    }
+
+    if (labels.length === 0) {
+      return {
+        matches: [],
+        providerAvailable: true,
+        message: "No products could be identified in this photo.",
+      };
+    }
+
+    const box = boundingBox(input.lat, input.lng, input.radiusMeters);
+    const vendors = await this.repos.vendor.discoverCandidates({
+      minLat: box.minLat,
+      maxLat: box.maxLat,
+      minLng: box.minLng,
+      maxLng: box.maxLng,
+    });
+
+    const matches: Array<{
+      productId: string;
+      vendorId: string;
+      name: string;
+      confidence: number;
+      imageUrl?: string | null;
+    }> = [];
+    const needles = labels.map((label) => label.toLowerCase());
+
+    for (const vendor of vendors) {
+      const products = await this.repos.catalog.listAvailableProductsByVendor(
+        vendor.id,
+      );
+      for (const row of products) {
+        const haystack = `${row.product.name} ${row.product.subtitle ?? ""}`.toLowerCase();
+        const hit = needles.find((needle) => haystack.includes(needle));
+        if (!hit) continue;
+        matches.push({
+          productId: row.product.id,
+          vendorId: vendor.id,
+          name: row.product.name,
+          confidence: 0.8,
+          imageUrl: row.product.imageUrl,
+        });
+        if (matches.length >= 12) break;
+      }
+      if (matches.length >= 12) break;
+    }
+
     return {
-      matches: [] as Array<{
-        productId: string;
-        vendorId: string;
-        name: string;
-        confidence: number;
-      }>,
+      matches,
+      providerAvailable: true,
       message:
-        "Visual search provider is not configured. Upload succeeded; identification is unavailable.",
+        matches.length > 0
+          ? "Nearby in-stock products matching this photo."
+          : "No nearby in-stock products matched the identified item.",
     };
+  }
+
+  private async identifyLabels(imageUrl: string | null): Promise<string[] | null> {
+    if (!this.config.visualSearch.apiUrl || !this.config.visualSearch.apiKey) {
+      return null;
+    }
+    if (!imageUrl) {
+      throw unprocessable("Uploaded image is not available for identification");
+    }
+
+    const response = await fetch(this.config.visualSearch.apiUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${this.config.visualSearch.apiKey}`,
+      },
+      body: JSON.stringify({ imageUrl }),
+    });
+    if (!response.ok) {
+      throw unprocessable("Visual identification provider failed");
+    }
+    const payload = (await response.json()) as {
+      labels?: string[];
+      name?: string;
+    };
+    const labels = [
+      ...(payload.labels ?? []),
+      ...(payload.name ? [payload.name] : []),
+    ]
+      .map((label) => label.trim())
+      .filter(Boolean);
+    return labels;
   }
 }

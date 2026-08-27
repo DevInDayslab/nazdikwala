@@ -996,11 +996,15 @@ class CartCouponCard extends StatelessWidget {
   const CartCouponCard({
     super.key,
     required this.applied,
+    this.couponLabel,
     required this.onApply,
+    this.onRemove,
   });
 
   final bool applied;
+  final String? couponLabel;
   final VoidCallback onApply;
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -1031,7 +1035,9 @@ class CartCouponCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    applied ? 'Coupon applied' : 'Apply coupon',
+                    applied
+                        ? (couponLabel ?? 'Coupon applied')
+                        : 'Apply coupon',
                     style: GoogleFonts.inter(
                       fontSize: r.sp(14),
                       fontWeight: FontWeight.w800,
@@ -1041,7 +1047,7 @@ class CartCouponCard extends StatelessWidget {
                   VGapPx(2),
                   Text(
                     applied
-                        ? 'NAZDIK10 discount active'
+                        ? 'Tap to remove coupon'
                         : 'Save more with available offers',
                     style: GoogleFonts.inter(
                       fontSize: r.sp(12),

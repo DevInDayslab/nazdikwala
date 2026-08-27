@@ -37,7 +37,7 @@ describe("customer ↔ vendor integration", () => {
           type: "success",
         }),
         { status: 200 },
-      )) as typeof fetch;
+      )) as unknown as typeof fetch;
 
     const loginResponse = await app.inject({
       method: "POST",

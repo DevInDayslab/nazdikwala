@@ -8,7 +8,9 @@ import type { AuthenticatedRequest } from "../types/auth.js";
 import { badRequest } from "../utils/errors.js";
 import {
   adminVendorVerificationBodySchema,
+  adminDisputeResolveBodySchema,
   authLoginBodySchema,
+  orderIdParamsSchema,
   reportCreateBodySchema,
   reportIdParamsSchema,
   reportResolveBodySchema,
@@ -106,6 +108,26 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     { preHandler: [authenticate, requireRoles("ADMIN")] },
     async () => ({ data: await services.admin.listDisputedOrders() }),
   );
+
+  app.post(
+    "/admin/orders/:orderId/dispute/resolve",
+    {
+      preHandler: [
+        authenticate,
+        requireRoles("ADMIN"),
+        validateParams(orderIdParamsSchema),
+        validateBody(adminDisputeResolveBodySchema),
+      ],
+    },
+    async (request) => {
+      const { orderId } = request.params as { orderId: string };
+      const body = request.body as {
+        resolution: "confirm_payment" | "cancel_order";
+        notes?: string;
+      };
+      return services.admin.resolveDisputedOrder(orderId, body.resolution, body.notes);
+    },
+  );
 }
 
 export async function registerWebhookRoutes(app: FastifyInstance) {
@@ -169,6 +191,27 @@ export async function registerWebhookRoutes(app: FastifyInstance) {
     }
 
     return { received: true, processed: true };
+  });
+
+  app.post("/webhooks/razorpay", async (request, reply) => {
+    const rawBody =
+      typeof request.body === "string"
+        ? request.body
+        : JSON.stringify(request.body ?? {});
+    const signature = request.headers["x-razorpay-signature"] as
+      | string
+      | undefined;
+
+    try {
+      const result = await services.payment.processRazorpayWebhook(
+        rawBody,
+        signature,
+      );
+      return result;
+    } catch (error) {
+      request.log.error({ err: error }, "razorpay webhook failed");
+      return reply.status(400).send({ error: "Webhook processing failed" });
+    }
   });
 }
 

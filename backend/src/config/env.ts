@@ -38,6 +38,14 @@ export interface Env {
     clientEmail: string;
     privateKey: string;
   };
+  visualSearch: {
+    apiUrl: string;
+    apiKey: string;
+  };
+  imageEnhance: {
+    apiUrl: string;
+    apiKey: string;
+  };
   adminPhones: string[];
   devRelocateSecret: string;
 }

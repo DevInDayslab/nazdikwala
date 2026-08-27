@@ -91,6 +91,14 @@ export function getConfig(): Env {
       clientEmail: process.env.FCM_CLIENT_EMAIL ?? "",
       privateKey: process.env.FCM_PRIVATE_KEY ?? "",
     },
+    visualSearch: {
+      apiUrl: process.env.VISUAL_SEARCH_API_URL ?? "",
+      apiKey: process.env.VISUAL_SEARCH_API_KEY ?? "",
+    },
+    imageEnhance: {
+      apiUrl: process.env.IMAGE_ENHANCE_API_URL ?? "",
+      apiKey: process.env.IMAGE_ENHANCE_API_KEY ?? "",
+    },
     adminPhones: (process.env.ADMIN_PHONES ?? "")
       .split(",")
       .map((phone) => phone.trim())

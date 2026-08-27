@@ -1,0 +1,16 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/config/app_config.dart';
+import '../data/events_repository.dart';
+
+final localEventsProvider = FutureProvider<List<LocalEvent>>((ref) async {
+  if (!AppConfig.useApi) {
+    return const [];
+  }
+  return ref.watch(eventsRepositoryProvider).listEvents();
+});
+
+final localEventDetailProvider =
+    FutureProvider.family<LocalEvent, String>((ref, eventId) async {
+  return ref.watch(eventsRepositoryProvider).getEvent(eventId);
+});

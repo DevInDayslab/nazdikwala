@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +11,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../../core/location/location_provider.dart';
+import '../../ads/application/ad_provider.dart';
+import '../../ads/domain/ad_placement.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../search/application/search_provider.dart';
 import '../../discovery/application/discovery_provider.dart';
@@ -99,8 +103,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     setState(() {});
   }
 
+  void _onAdTap(AdPlacement placement) {
+    ref.read(adTrackingProvider).trackClick(placement.id);
+    if (placement.isProduct && placement.productId != null) {
+      openProductDetail(context, placement.productId!);
+      return;
+    }
+    openShopDetail(context, placement.vendorId);
+  }
+
   void _onResultTap(SearchResultItem item) {
     _searchFocus.unfocus();
+    if (item.adId != null) {
+      unawaited(ref.read(adTrackingProvider).trackClick(item.adId!));
+    }
     final productId = item.productId;
     if (productId != null && productId.isNotEmpty) {
       openProductDetail(context, productId);
@@ -164,7 +180,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         iconColor: AppColors.categoryFun,
         iconBgColor: AppColors.categoryFunBg,
         imageAsset: HomeCategoryAssets.fun,
-        onTap: () => _showComingSoon('Fun & events'),
+        onTap: () => context.push(AppRoutes.localEvents),
       ),
       HomeCategoryItem(
         icon: LucideIcons.building2,
@@ -198,21 +214,33 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       orElse: () =>
           AppConfig.useApi ? const <HomeSellerItem>[] : HomeMockData.topSellers,
     );
-    final sponsoredBanners = discovery.maybeWhen(
-      data: (result) {
-        if (result.sponsored.isEmpty) {
+    final coordinates = ref.watch(currentCoordinatesProvider);
+    final homeAds = ref.watch(
+      homeAdPlacementsProvider((
+        lat: coordinates?.latitude,
+        lng: coordinates?.longitude,
+        categoryId: null,
+      )),
+    );
+    final sponsoredBanners = homeAds.maybeWhen(
+      data: (placements) {
+        if (placements.isEmpty) {
           return AppConfig.useApi
               ? const <HomeSponsoredBannerData>[]
               : HomeMockData.sponsoredBanners;
         }
-        return result.sponsored
-            .take(2)
+        return placements
+            .take(3)
             .map(
-              (vendor) => HomeSponsoredBannerData(
-                badgeLabel: 'Sponsored',
-                headline: vendor.name,
-                subtitle: vendor.offer ?? vendor.category,
+              (placement) => HomeSponsoredBannerData(
+                adId: placement.id,
+                vendorId: placement.vendorId,
+                productId: placement.productId,
+                badgeLabel: placement.label,
+                headline: placement.title,
+                subtitle: placement.vendorLocality ?? placement.vendorName,
                 ctaLabel: 'Shop now',
+                onTap: () => _onAdTap(placement),
               ),
             )
             .toList();

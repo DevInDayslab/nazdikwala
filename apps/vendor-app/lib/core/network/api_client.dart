@@ -157,11 +157,13 @@ class ApiClient {
   Future<Map<String, dynamic>> postJson(
     String path, {
     Map<String, dynamic>? body,
+    Map<String, String>? headers,
   }) {
     return runApiRequest(() async {
       final response = await _dio.post<Map<String, dynamic>>(
         path,
         data: body ?? const <String, dynamic>{},
+        options: headers == null ? null : Options(headers: headers),
       );
       return response.data ?? {};
     });

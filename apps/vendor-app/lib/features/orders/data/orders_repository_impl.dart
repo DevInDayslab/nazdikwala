@@ -75,7 +75,19 @@ class OrdersRepositoryImpl {
       '/v1/vendors/$vendorId/orders/$orderId/status',
       body: {'toStatus': toStatus},
     );
+    return VendorOrderApiDetail.fromJson(body    );
+  }
+
+  Future<VendorOrderApiDetail> assignPlatformDelivery(String orderId) async {
+    final body = await _apiClient.postJson(
+      '/v1/vendors/me/orders/$orderId/delivery-assignment',
+      headers: {'Idempotency-Key': 'assign-$orderId'},
+    );
     return VendorOrderApiDetail.fromJson(body);
+  }
+
+  Future<void> confirmDirectUpiRefund(String orderId) async {
+    await _apiClient.postJson('/v1/orders/$orderId/refunds/confirm');
   }
 
   Future<void> confirmPayment(

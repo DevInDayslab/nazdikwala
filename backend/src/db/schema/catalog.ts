@@ -76,6 +76,7 @@ export const products = pgTable("products", {
   reviewCount: integer("review_count").notNull().default(0),
   returnPolicyLabel: varchar("return_policy_label", { length: 128 }),
   information: text("information"),
+  masterProductId: uuid("master_product_id"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

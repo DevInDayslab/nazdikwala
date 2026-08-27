@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/utils/phone_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -13,6 +14,7 @@ import '../../../core/widgets/app_back_button.dart';
 import '../../food/data/food_mock_data.dart';
 import '../../food/presentation/widgets/food_widgets.dart';
 import '../../messages/presentation/messages_navigation.dart';
+import '../../profile/data/report_repository.dart';
 import '../../catalog/application/catalog_provider.dart';
 import '../../catalog/data/catalog_models.dart';
 import '../../catalog/data/catalog_ui_mapper.dart';
@@ -265,13 +267,33 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
     );
   }
 
-  void _submitReport(ShopReportReason reason) {
+  Future<void> _submitReport(ShopReportReason reason) async {
     Navigator.pop(context);
-    _showMessage(
-      reason == ShopReportReason.fraud
-          ? 'Fraud report submitted'
-          : 'Fake listing report submitted',
-    );
+    if (!AppConfig.useApi) {
+      _showMessage(
+        reason == ShopReportReason.fraud
+            ? 'Fraud report submitted'
+            : 'Fake listing report submitted',
+      );
+      return;
+    }
+
+    try {
+      await ref.read(reportRepositoryProvider).createReport(
+            reason: reason == ShopReportReason.fraud
+                ? ShopReportReasonApi.fraud
+                : ShopReportReasonApi.fakeListing,
+            vendorId: widget.shopId,
+          );
+      if (!mounted) return;
+      _showMessage('Report submitted. Our team will review it.');
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      _showMessage(error.message);
+    } on Object catch (error) {
+      if (!mounted) return;
+      _showMessage(error.toString());
+    }
   }
 
   Widget _buildMockDetailView() {

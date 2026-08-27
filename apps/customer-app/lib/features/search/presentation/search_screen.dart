@@ -6,6 +6,8 @@ import '../../../core/config/app_config.dart';
 import '../../../core/location/location_provider.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../ads/application/ad_provider.dart';
+import '../../ads/data/ad_ui_mapper.dart';
 import '../../discovery/application/discovery_provider.dart';
 import '../../discovery/data/discovery_models.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
@@ -123,6 +125,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   void _onResultTap(SearchResultItem item) {
     _focusNode.unfocus();
+    if (item.adId != null) {
+      ref.read(adTrackingProvider).trackClick(item.adId!);
+    }
     final productId = item.productId;
     if (productId != null && productId.isNotEmpty) {
       openProductDetail(context, productId);
@@ -305,15 +310,33 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         message: error.toString(),
         onRetry: () => ref.invalidate(searchResultsProvider(query)),
       ),
-      data: (result) => SearchResultsBody(
-        query: query,
-        results: [
+      data: (result) {
+        final organic = [
           ...result.products.map(VendorUiMapper.toSearchResultFromProduct),
           ...result.vendors.map(VendorUiMapper.toSearchResultFromVendor),
-        ],
-        lockedRegion: null,
-        onResultTap: _onResultTap,
-      ),
+        ];
+        final coordinates = ref.watch(currentCoordinatesProvider);
+        final ads = ref.watch(
+          searchAdPlacementsProvider((
+            lat: coordinates.latitude,
+            lng: coordinates.longitude,
+            query: query,
+            categoryId: null,
+          )),
+        );
+        final sponsored = ads.maybeWhen(
+          data: (placements) =>
+              placements.map(AdUiMapper.toSearchResult).toList(),
+          orElse: () => const <SearchResultItem>[],
+        );
+        final merged = _mergeSponsoredResults(organic, sponsored);
+        return SearchResultsBody(
+          query: query,
+          results: merged,
+          lockedRegion: null,
+          onResultTap: _onResultTap,
+        );
+      },
     );
   }
 
@@ -328,5 +351,32 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       case ExploreChipId.all:
         return null;
     }
+  }
+
+  List<SearchResultItem> _mergeSponsoredResults(
+    List<SearchResultItem> organic,
+    List<SearchResultItem> sponsored,
+  ) {
+    if (sponsored.isEmpty) return organic;
+    final sponsoredIds = sponsored
+        .map((item) => item.productId ?? item.shopId)
+        .whereType<String>()
+        .toSet();
+    final filteredOrganic = organic.where((item) {
+      final id = item.productId ?? item.shopId;
+      return id == null || !sponsoredIds.contains(id);
+    }).toList();
+
+    final merged = <SearchResultItem>[...filteredOrganic];
+    var insertIndex = 1;
+    for (final item in sponsored.take(2)) {
+      if (insertIndex > merged.length) {
+        merged.add(item);
+      } else {
+        merged.insert(insertIndex, item);
+        insertIndex += 4;
+      }
+    }
+    return merged;
   }
 }

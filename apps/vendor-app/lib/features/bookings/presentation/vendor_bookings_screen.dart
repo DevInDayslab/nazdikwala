@@ -152,6 +152,10 @@ class _VendorBookingsScreenState extends ConsumerState<VendorBookingsScreen>
                 booking['id'] as String,
                 'CANCELLED',
               ),
+              onSchedule: () => _updateServiceStatus(
+                booking['id'] as String,
+                'SCHEDULED',
+              ),
               onComplete: () => _updateServiceStatus(
                 booking['id'] as String,
                 'COMPLETED',
@@ -310,6 +314,7 @@ class _ServiceBookingCard extends StatelessWidget {
     required this.onConfirm,
     required this.onCancel,
     required this.onComplete,
+    required this.onSchedule,
   });
 
   final Map<String, dynamic> booking;
@@ -317,12 +322,15 @@ class _ServiceBookingCard extends StatelessWidget {
   final VoidCallback onConfirm;
   final VoidCallback onCancel;
   final VoidCallback onComplete;
+  final VoidCallback onSchedule;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final status = booking['status'] as String? ?? 'REQUESTED';
-    final canAct = status == 'REQUESTED' || status == 'CONFIRMED';
+    final canAct = status == 'REQUESTED' ||
+        status == 'CONFIRMED' ||
+        status == 'SCHEDULED';
 
     return Container(
       margin: r.screenPadding.copyWith(top: 0, bottom: 0),
@@ -379,6 +387,14 @@ class _ServiceBookingCard extends StatelessWidget {
                     ),
                   ),
                 if (status == 'CONFIRMED')
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: busy ? null : onSchedule,
+                      child: const Text('Mark scheduled'),
+                    ),
+                  ),
+                if (status == 'CONFIRMED') HGapPx(8),
+                if (status == 'CONFIRMED' || status == 'SCHEDULED')
                   Expanded(
                     child: FilledButton(
                       onPressed: busy ? null : onComplete,

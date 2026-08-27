@@ -66,6 +66,7 @@ class ProductDetail {
     this.highlights = const [],
     this.information,
     this.returnPolicyLabel = '7-day replacement',
+    this.isAvailable = true,
   });
 
   final String id;
@@ -91,6 +92,7 @@ class ProductDetail {
   final List<ProductSpec> highlights;
   final String? information;
   final String returnPolicyLabel;
+  final bool isAvailable;
 
   List<String> get galleryImages {
     if (galleryImageUrls.isNotEmpty) return galleryImageUrls;

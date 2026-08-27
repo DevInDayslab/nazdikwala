@@ -75,5 +75,6 @@ class ServiceBooking {
   final String? vendorName;
   final String? createdAt;
 
-  bool get canCancel => status == 'REQUESTED' || status == 'CONFIRMED';
+  bool get canCancel =>
+      status == 'REQUESTED' || status == 'CONFIRMED' || status == 'SCHEDULED';
 }

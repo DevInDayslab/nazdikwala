@@ -75,6 +75,7 @@ class CatalogNotifier extends AsyncNotifier<List<CatalogItem>> {
           'mrpMinor': priceMinor,
           'isAvailable': item.isAvailable,
           if (sectionName != null) 'sectionName': sectionName,
+          'masterProductId': item.masterProductId,
         },
       );
     } else {
@@ -91,12 +92,14 @@ class CatalogNotifier extends AsyncNotifier<List<CatalogItem>> {
           priceMinor: priceMinor,
           available: item.isAvailable,
           sectionName: sectionName,
+          masterProductId: item.masterProductId,
         ),
       );
     }
 
     final catalogItem = saved.toCatalogItem().copyWith(
           imageUrl: item.imageUrl ?? saved.imageUrl,
+          masterProductName: item.masterProductName,
         );
     final items = _currentItems;
     final index = items.indexWhere((entry) => entry.id == item.id);

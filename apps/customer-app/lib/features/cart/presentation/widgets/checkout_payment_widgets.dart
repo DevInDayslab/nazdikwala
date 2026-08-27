@@ -15,12 +15,14 @@ class CheckoutTotalCard extends StatefulWidget {
     required this.deliveryFee,
     required this.totalPayable,
     this.savings = 0,
+    this.couponDiscount = 0,
   });
 
   final int itemTotal;
   final int deliveryFee;
   final int totalPayable;
   final int savings;
+  final int couponDiscount;
 
   @override
   State<CheckoutTotalCard> createState() => _CheckoutTotalCardState();
@@ -123,6 +125,14 @@ class _CheckoutTotalCardState extends State<CheckoutTotalCard> {
                       value: CartFormatters.inr(widget.deliveryFee),
                     ),
                   ],
+                  if (widget.couponDiscount > 0) ...[
+                    VGapPx(8),
+                    _AmountRow(
+                      label: 'Coupon',
+                      value: '-${CartFormatters.inr(widget.couponDiscount)}',
+                      valueColor: AppColors.promoGreen,
+                    ),
+                  ],
                   if (widget.savings > 0) ...[
                     VGapPx(8),
                     _AmountRow(
@@ -205,7 +215,7 @@ class CheckoutPaymentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    const method = CheckoutPaymentMethod.upi;
+    final methods = CheckoutPaymentMethod.values;
 
     return CheckoutCard(
       padding: EdgeInsets.zero,
@@ -218,108 +228,76 @@ class CheckoutPaymentCard extends StatelessWidget {
               r.rw(16),
               r.rh(8),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: r.rw(36),
-                  height: r.rw(36),
+            child: Text(
+              'Payment method',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(14),
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          ...methods.map((method) {
+            final selected = selectedMethod == method;
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                r.rw(16),
+                0,
+                r.rw(16),
+                r.rh(10),
+              ),
+              child: InkWell(
+                onTap: onMethodSelected == null
+                    ? null
+                    : () => onMethodSelected!(method),
+                borderRadius: BorderRadius.circular(r.radiusMd),
+                child: Ink(
+                  padding: EdgeInsets.all(r.rw(12)),
                   decoration: BoxDecoration(
-                    color: AppColors.homeNavActive.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(r.radiusSm),
+                    color: AppColors.homeBg,
+                    borderRadius: BorderRadius.circular(r.radiusMd),
+                    border: Border.all(
+                      color: selected
+                          ? AppColors.homeNavActive
+                          : AppColors.border,
+                    ),
                   ),
-                  child: Icon(
-                    LucideIcons.smartphone,
-                    size: r.sp(16),
-                    color: AppColors.homeNavActive,
-                  ),
-                ),
-                HGapPx(12),
-                Expanded(
-                  child: Column(
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        method.label,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(14),
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      VGapPx(3),
-                      Text(
-                        method.subtitle,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(12),
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textMuted,
-                          height: 1.3,
-                        ),
-                      ),
-                      VGapPx(4),
-                      Text(
-                        'Direct to shop',
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(12),
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.promoGreen,
+                      _PaymentRadio(selected: selected),
+                      HGapPx(10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              method.optionTitle,
+                              style: GoogleFonts.inter(
+                                fontSize: r.sp(13),
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            VGapPx(4),
+                            Text(
+                              method.optionHint,
+                              style: GoogleFonts.inter(
+                                fontSize: r.sp(11),
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textMuted,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              r.rw(16),
-              0,
-              r.rw(16),
-              r.rh(14),
-            ),
-            child: Ink(
-              padding: EdgeInsets.all(r.rw(12)),
-              decoration: BoxDecoration(
-                color: AppColors.homeBg,
-                borderRadius: BorderRadius.circular(r.radiusMd),
-                border: Border.all(color: AppColors.homeNavActive),
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const _PaymentRadio(selected: true),
-                  HGapPx(10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          method.optionTitle,
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(13),
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        VGapPx(4),
-                        Text(
-                          method.optionHint,
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(11),
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.textMuted,
-                            height: 1.35,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+            );
+          }),
           Padding(
             padding: EdgeInsets.fromLTRB(
               r.rw(16),
@@ -337,7 +315,9 @@ class CheckoutPaymentCard extends StatelessWidget {
                 HGapPx(6),
                 Expanded(
                   child: Text(
-                    'UPI opens only after the shop accepts. Nazdikwala does not hold this payment.',
+                    selectedMethod == CheckoutPaymentMethod.cod
+                        ? 'Pay the shop in cash when your order arrives.'
+                        : 'UPI opens only after the shop accepts. Nazdikwala does not hold this payment.',
                     style: GoogleFonts.inter(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w500,

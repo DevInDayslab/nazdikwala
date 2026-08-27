@@ -2,6 +2,7 @@ import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
 import type { NotificationDispatchService } from "./notification-dispatch.service.js";
 import type { WhatsAppService } from "./whatsapp.service.js";
+import { DeliveryService } from "./delivery.service.js";
 import {
   canCustomerCancel,
   canStartFulfillment,
@@ -27,8 +28,23 @@ import {
   serializeVendorOrderListItem,
 } from "../utils/serializers.js";
 import { buildUpiPayDeepLink } from "../utils/upi.js";
+import {
+  createRazorpayProviderOrder,
+  createRazorpayRefund,
+  isRazorpayConfigured,
+  verifyRazorpayPaymentSignature,
+  verifyRazorpayWebhookSignature,
+} from "../utils/razorpay.js";
 
 const ACCEPTANCE_WINDOW_MS = 5 * 60 * 1000;
+
+function createEventFingerprint(rawBody: string): string {
+  let hash = 0;
+  for (let i = 0; i < rawBody.length; i += 1) {
+    hash = (hash * 31 + rawBody.charCodeAt(i)) >>> 0;
+  }
+  return hash.toString(16);
+}
 
 export class OrderService {
   constructor(
@@ -37,6 +53,7 @@ export class OrderService {
     private readonly deps?: {
       notify?: NotificationDispatchService;
       whatsapp?: WhatsAppService;
+      payment?: PaymentService;
     },
   ) {}
 
@@ -238,6 +255,29 @@ export class OrderService {
           }
         : null,
       viewerUserId: userId,
+      delivery: await new DeliveryService(
+        this.repos,
+        this.config,
+        this.deps?.notify,
+      ).getOrderDelivery(order.id),
+      refunds: (await this.repos.payment.listRefundsForOrder(order.id)).map(
+        (refund) => ({
+          id: refund.id,
+          amount: refund.amount,
+          status: refund.status,
+          provider: refund.provider,
+          reason: refund.reason,
+          createdAt: refund.createdAt.toISOString(),
+        }),
+      ),
+      disputes: (await this.repos.payment.listDisputesForOrder(order.id)).map(
+        (dispute) => ({
+          id: dispute.id,
+          status: dispute.status,
+          reason: dispute.reason,
+          createdAt: dispute.createdAt.toISOString(),
+        }),
+      ),
     });
   }
 
@@ -382,6 +422,7 @@ export class OrderService {
         input.vendorId,
         subtotalMinor,
         input.paymentMode,
+        deliveryFeeMinor,
       );
       discountMinor = couponResult.discountMinor;
       couponId = couponResult.couponId;
@@ -434,7 +475,7 @@ export class OrderService {
 
     await this.repos.cart.markCartConverted(cart.id);
 
-    if (couponId && discountMinor > 0) {
+    if (couponId) {
       await this.repos.coupon.createRedemption({
         couponId,
         userId,
@@ -521,6 +562,12 @@ export class OrderService {
     if (order.orderStatus === "EXPIRED") {
       throw conflict("Order acceptance window has expired");
     }
+    if (order.orderStatus === "CONFIRMED") {
+      if (!userId) {
+        return order;
+      }
+      return this.serializeVendorOrderMutation(order, userId);
+    }
     if (!canVendorTransition(order.orderStatus, "CONFIRMED")) {
       throw conflict("Order cannot be accepted in its current state");
     }
@@ -562,6 +609,12 @@ export class OrderService {
     await this.expireOrderIfNeeded(orderId);
     const order = await this.repos.order.findByIdForVendor(orderId, vendorId);
     if (!order) throw notFound("Order not found");
+    if (order.orderStatus === "REJECTED") {
+      if (!userId) {
+        return order;
+      }
+      return this.serializeVendorOrderMutation(order, userId);
+    }
     if (!canVendorTransition(order.orderStatus, "REJECTED")) {
       throw conflict("Order cannot be rejected in its current state");
     }
@@ -574,6 +627,15 @@ export class OrderService {
       reason,
       timestamps: { rejectedAt: new Date() },
     });
+
+    if (
+      order.paymentStatus === "CAPTURED" ||
+      order.paymentStatus === "VENDOR_PAYMENT_CONFIRMED" ||
+      order.paymentStatus === "VENDOR_CONFIRMED" ||
+      order.paymentStatus === "CUSTOMER_MARKED_PAID"
+    ) {
+      await this.initiateSupportedRefund(order.id, reason);
+    }
 
     await this.notifyUser({
       userId: order.userId,
@@ -607,6 +669,11 @@ export class OrderService {
     }
     const order = await this.repos.order.findByIdForVendor(orderId, vendorId);
     if (!order) throw notFound("Order not found");
+
+    if (order.orderStatus === toStatus) {
+      if (!userId) return order;
+      return this.serializeVendorOrderMutation(order, userId);
+    }
 
     if (
       toStatus === "PACKING" &&
@@ -645,6 +712,16 @@ export class OrderService {
       body: `Your order ${order.orderNumber} is now ${toStatus.replaceAll("_", " ").toLowerCase()}.`,
       data: { orderId: order.id, status: toStatus },
     });
+
+    if (
+      toStatus === "PACKING" &&
+      order.fulfillmentType === "PARTNER_DELIVERY"
+    ) {
+      await new DeliveryService(this.repos, this.config, this.deps?.notify).tryAutoAssign(
+        orderId,
+        userId,
+      );
+    }
 
     if (!userId) {
       return updated;
@@ -1072,6 +1149,7 @@ export class OrderService {
     vendorId: string,
     subtotalMinor: number,
     paymentMode: string,
+    deliveryFeeMinor = 0,
   ) {
     const coupon = await this.repos.coupon.findByCode(code);
     if (!coupon || !(await this.repos.coupon.isCouponValid(coupon))) {
@@ -1130,15 +1208,183 @@ export class OrderService {
       }
     } else if (coupon.discountType === "FIXED_AMOUNT") {
       discountMinor = toMinorUnits(parseNumeric(coupon.discountValue));
+    } else if (coupon.discountType === "FREE_DELIVERY") {
+      discountMinor = deliveryFeeMinor;
     }
 
-    discountMinor = Math.min(discountMinor, subtotalMinor);
+    if (coupon.discountType !== "FREE_DELIVERY") {
+      discountMinor = Math.min(discountMinor, subtotalMinor);
+    }
 
     return {
       couponId: coupon.id,
       discountMinor,
       label: coupon.label ?? coupon.code,
     };
+  }
+
+  async createDispute(userId: string, orderId: string, reason: string) {
+    const order = await this.findOrderForParticipant(userId, orderId);
+    const existing = await this.repos.payment.findOpenDispute(orderId);
+    if (existing) {
+      return {
+        id: existing.id,
+        status: existing.status,
+        reason: existing.reason,
+        createdAt: existing.createdAt.toISOString(),
+      };
+    }
+
+    const dispute = await this.repos.payment.createDispute({
+      orderId,
+      openedByUserId: userId,
+      reason: reason.trim(),
+    });
+
+    if (
+      order.paymentMode === "DIRECT_UPI" &&
+      (isCustomerMarkedPaid(order.paymentStatus) ||
+        order.paymentStatus === "PENDING")
+    ) {
+      await this.repos.order.updateOrderStatus({
+        orderId,
+        fromStatus: order.orderStatus,
+        toStatus: order.orderStatus === "DISPUTED" ? order.orderStatus : "DISPUTED",
+        paymentStatus: "DISPUTED",
+        timestamps: {
+          disputeDeadlineAt: new Date(
+            Date.now() + DIRECT_UPI_DISPUTE_RESOLUTION_WINDOW_MS,
+          ),
+        },
+      });
+    }
+
+    await this.notifyUser({
+      userId: order.userId,
+      type: "ORDER_UPDATE",
+      title: "Payment dispute opened",
+      body: `A dispute was opened for order ${order.orderNumber}.`,
+      data: { orderId, event: "dispute_opened" },
+    });
+
+    return {
+      id: dispute.id,
+      status: dispute.status,
+      reason: dispute.reason,
+      createdAt: dispute.createdAt.toISOString(),
+    };
+  }
+
+  async listRefunds(userId: string, orderId: string) {
+    await this.findOrderForParticipant(userId, orderId);
+    const refunds = await this.repos.payment.listRefundsForOrder(orderId);
+    return {
+      data: refunds.map((refund) => ({
+        id: refund.id,
+        amount: refund.amount,
+        status: refund.status,
+        provider: refund.provider,
+        reason: refund.reason,
+        createdAt: refund.createdAt.toISOString(),
+        updatedAt: refund.updatedAt.toISOString(),
+      })),
+    };
+  }
+
+  async confirmVendorHandledRefund(
+    userId: string,
+    orderId: string,
+    notes?: string,
+  ) {
+    const order = await this.findOrderForParticipant(userId, orderId);
+    const ownsVendor = await this.userOwnsVendor(userId, order.vendorId);
+    if (!ownsVendor) {
+      throw forbidden("Only the shop can mark a direct refund as processed");
+    }
+
+    const refunds = await this.repos.payment.listRefundsForOrder(orderId);
+    const pending = refunds.find(
+      (refund) =>
+        refund.status === "PENDING" && refund.provider === "DIRECT_UPI",
+    );
+    if (!pending) {
+      const processed = refunds.find((refund) => refund.status === "PROCESSED");
+      if (processed) {
+        return {
+          id: processed.id,
+          status: processed.status,
+        };
+      }
+      throw notFound("No pending vendor refund found");
+    }
+
+    const updated = await this.repos.payment.updateRefundStatus(
+      pending.id,
+      "PROCESSED",
+      pending.providerRefundId ?? undefined,
+      JSON.stringify({ notes: notes ?? null }),
+    );
+    await this.repos.order.updateOrderStatus({
+      orderId,
+      fromStatus: order.orderStatus,
+      toStatus: order.orderStatus,
+      paymentStatus: "REFUNDED",
+    });
+    return { id: updated!.id, status: updated!.status };
+  }
+
+  private async initiateSupportedRefund(orderId: string, reason?: string) {
+    const order = await this.repos.order.findById(orderId);
+    if (!order) return null;
+
+    const existing = await this.repos.payment.listRefundsForOrder(orderId);
+    if (existing.some((refund) => refund.status !== "FAILED")) {
+      return existing[0];
+    }
+
+    if (order.paymentMode === "RAZORPAY" && this.deps?.payment) {
+      return this.deps.payment.refundCapturedOrder(orderId, reason);
+    }
+
+    if (order.paymentMode !== "DIRECT_UPI") {
+      return null;
+    }
+
+    const payments = await this.repos.order.listPayments(orderId);
+    const payment = payments.find((row) => row.paymentMode === "DIRECT_UPI");
+    if (!payment) {
+      return null;
+    }
+
+    const refund = await this.repos.payment.createRefund({
+      orderId,
+      paymentId: payment.id,
+      provider: "DIRECT_UPI",
+      amount: order.totalAmount,
+      status: "PENDING",
+      reason: reason ?? "order_rejected",
+      metadata: JSON.stringify({ handledBy: "vendor" }),
+    });
+
+    await this.notifyUser({
+      userId: order.userId,
+      type: "ORDER_UPDATE",
+      title: "Refund pending",
+      body: `The shop will refund order ${order.orderNumber} directly. Track refund status in the order details.`,
+      data: { orderId, event: "refund_pending" },
+    });
+
+    return refund;
+  }
+
+  private async findOrderForParticipant(userId: string, orderId: string) {
+    const asCustomer = await this.repos.order.findByIdForUser(orderId, userId);
+    if (asCustomer) return asCustomer;
+    const order = await this.repos.order.findById(orderId);
+    if (order && (await this.userOwnsVendor(userId, order.vendorId))) {
+      return order;
+    }
+    throw notFound("Order not found");
   }
 }
 
@@ -1150,6 +1396,7 @@ export class CouponService {
     code: string;
     vendorId: string;
     subtotalMinor: number;
+    deliveryFeeMinor?: number;
     paymentMode: "RAZORPAY" | "DIRECT_UPI" | "COD";
   }) {
     const coupon = await this.repos.coupon.findByCode(input.code);
@@ -1186,6 +1433,16 @@ export class CouponService {
       throw unprocessable("Order value is below coupon minimum");
     }
 
+    if (coupon.perUserLimit) {
+      const count = await this.repos.coupon.countUserRedemptions(
+        coupon.id,
+        input.userId,
+      );
+      if (count >= coupon.perUserLimit) {
+        throw unprocessable("Coupon usage limit reached");
+      }
+    }
+
     let discountMinor = 0;
     if (coupon.discountType === "PERCENTAGE") {
       discountMinor = Math.round(
@@ -1200,13 +1457,16 @@ export class CouponService {
     } else if (coupon.discountType === "FIXED_AMOUNT") {
       discountMinor = toMinorUnits(parseNumeric(coupon.discountValue));
     } else if (coupon.discountType === "FREE_DELIVERY") {
-      discountMinor = 0;
+      discountMinor = input.deliveryFeeMinor ?? 0;
     }
 
-    discountMinor = Math.min(discountMinor, input.subtotalMinor);
+    if (coupon.discountType !== "FREE_DELIVERY") {
+      discountMinor = Math.min(discountMinor, input.subtotalMinor);
+    }
 
     return {
       valid: true,
+      couponId: coupon.id,
       code: coupon.code,
       label: coupon.label ?? coupon.code,
       discountMinor,
@@ -1230,16 +1490,34 @@ export class PaymentService {
     }
 
     const amountMinor = toMinorUnits(parseNumeric(order.totalAmount));
-    const providerOrderId = `rzp_order_${order.id.replace(/-/g, "").slice(0, 20)}`;
+    let providerOrderId: string;
 
-    await this.repos.order.createPayment({
-      orderId: order.id,
-      provider: "RAZORPAY",
-      paymentMode: "RAZORPAY",
-      amount: order.totalAmount,
-      providerOrderId,
-      status: "PENDING",
-    });
+    if (isRazorpayConfigured(this.config.razorpay)) {
+      providerOrderId = await createRazorpayProviderOrder(this.config.razorpay, {
+        amountMinor,
+        receipt: order.orderNumber,
+        notes: {
+          orderId: order.id,
+          userId,
+        },
+      });
+    } else if (this.config.apiEnv !== "production") {
+      providerOrderId = `rzp_order_${order.id.replace(/-/g, "").slice(0, 20)}`;
+    } else {
+      throw unprocessable("Razorpay is not configured");
+    }
+
+    const existing = await this.repos.payment.findLatestRazorpayPayment(order.id);
+    if (!existing) {
+      await this.repos.order.createPayment({
+        orderId: order.id,
+        provider: "RAZORPAY",
+        paymentMode: "RAZORPAY",
+        amount: order.totalAmount,
+        providerOrderId,
+        status: "PENDING",
+      });
+    }
 
     return {
       orderId: order.id,
@@ -1248,6 +1526,193 @@ export class PaymentService {
       currency: "INR",
       keyId: this.config.razorpay.keyId || "rzp_test_placeholder",
     };
+  }
+
+  async verifyRazorpayPayment(
+    userId: string,
+    input: {
+      orderId: string;
+      razorpayOrderId: string;
+      razorpayPaymentId: string;
+      razorpaySignature: string;
+    },
+  ) {
+    const order = await this.repos.order.findByIdForUser(input.orderId, userId);
+    if (!order) throw notFound("Order not found");
+    if (order.paymentMode !== "RAZORPAY") {
+      throw unprocessable("Order does not use Razorpay");
+    }
+
+    if (this.config.apiEnv === "production" || isRazorpayConfigured(this.config.razorpay)) {
+      const valid = verifyRazorpayPaymentSignature(this.config.razorpay, input);
+      if (!valid) {
+        throw badRequest("Invalid Razorpay payment signature");
+      }
+    }
+
+    const payment = await this.repos.payment.findPaymentByProviderOrderId(
+      input.razorpayOrderId,
+    );
+    if (!payment || payment.orderId !== order.id) {
+      throw notFound("Payment record not found");
+    }
+
+    await this.repos.payment.updatePaymentCapture({
+      paymentId: payment.id,
+      providerPaymentId: input.razorpayPaymentId,
+      status: "CAPTURED",
+      metadata: JSON.stringify(input),
+    });
+
+    await this.repos.order.updateOrderStatus({
+      orderId: order.id,
+      fromStatus: order.orderStatus,
+      toStatus: order.orderStatus,
+      paymentStatus: "CAPTURED",
+    });
+
+    return {
+      orderId: order.id,
+      paymentStatus: "CAPTURED",
+      verified: true,
+    };
+  }
+
+  async processRazorpayWebhook(rawBody: string, signature: string | undefined) {
+    if (
+      this.config.apiEnv === "production" &&
+      !verifyRazorpayWebhookSignature(this.config.razorpay, rawBody, signature)
+    ) {
+      throw badRequest("Invalid Razorpay webhook signature");
+    }
+
+    const payload = JSON.parse(rawBody) as {
+      event?: string;
+      payload?: {
+        payment?: {
+          entity?: {
+            id?: string;
+            order_id?: string;
+            status?: string;
+            amount?: number;
+          };
+        };
+        refund?: {
+          entity?: {
+            id?: string;
+            payment_id?: string;
+            status?: string;
+          };
+        };
+      };
+    };
+
+    const eventType = payload.event ?? "unknown";
+    const externalId = `${eventType}:${rawBody.length}:${createEventFingerprint(rawBody)}`;
+
+    const existing = await this.repos.payment.findPaymentEventByExternalId(
+      externalId,
+    );
+    if (existing) {
+      return { received: true, duplicate: true };
+    }
+
+    const paymentEntity = payload.payload?.payment?.entity;
+    let orderId: string | undefined;
+    let paymentId: string | undefined;
+
+    if (paymentEntity?.order_id && eventType === "payment.captured") {
+      const payment = await this.repos.payment.findPaymentByProviderOrderId(
+        paymentEntity.order_id,
+      );
+      if (payment) {
+        paymentId = payment.id;
+        orderId = payment.orderId;
+        await this.repos.payment.updatePaymentCapture({
+          paymentId: payment.id,
+          providerPaymentId: paymentEntity.id ?? payment.providerPaymentId ?? "",
+          status: "CAPTURED",
+          metadata: rawBody,
+        });
+
+        const order = await this.repos.order.findById(payment.orderId);
+        if (order) {
+          await this.repos.order.updateOrderStatus({
+            orderId: order.id,
+            fromStatus: order.orderStatus,
+            toStatus: order.orderStatus,
+            paymentStatus: "CAPTURED",
+          });
+        }
+      }
+    }
+
+    await this.repos.payment.createPaymentEvent({
+      externalId,
+      provider: "RAZORPAY",
+      eventType,
+      orderId,
+      paymentId,
+      payload: rawBody,
+    });
+
+    return { received: true, processed: true };
+  }
+
+  async refundCapturedOrder(orderId: string, reason?: string) {
+    const order = await this.repos.order.findById(orderId);
+    if (!order) throw notFound("Order not found");
+    if (order.paymentStatus !== "CAPTURED" && order.paymentStatus !== "REFUNDED") {
+      return null;
+    }
+
+    const existingRefunds = await this.repos.payment.listRefundsForOrder(orderId);
+    if (existingRefunds.some((refund) => refund.status === "PROCESSED")) {
+      return existingRefunds[0];
+    }
+
+    const payment = await this.repos.payment.findLatestRazorpayPayment(orderId);
+    if (!payment?.providerPaymentId) {
+      throw unprocessable("No captured Razorpay payment found for refund");
+    }
+
+    const amountMinor = toMinorUnits(parseNumeric(order.totalAmount));
+    let providerRefundId: string | undefined;
+    let status = "PROCESSED";
+
+    if (isRazorpayConfigured(this.config.razorpay)) {
+      const refund = await createRazorpayRefund(this.config.razorpay, {
+        paymentId: payment.providerPaymentId,
+        amountMinor,
+        notes: { orderId, reason: reason ?? "order_rejected" },
+      });
+      providerRefundId = refund.id;
+      status = refund.status === "failed" ? "FAILED" : "PROCESSED";
+    } else if (this.config.apiEnv !== "production") {
+      providerRefundId = `rfnd_dev_${orderId.slice(0, 8)}`;
+    } else {
+      throw unprocessable("Razorpay is not configured for refunds");
+    }
+
+    const refundRecord = await this.repos.payment.createRefund({
+      orderId,
+      paymentId: payment.id,
+      provider: "RAZORPAY",
+      providerRefundId,
+      amount: order.totalAmount,
+      status,
+      reason,
+      metadata: JSON.stringify({ providerRefundId }),
+    });
+
+    await this.repos.order.updateOrderStatus({
+      orderId,
+      fromStatus: order.orderStatus,
+      toStatus: order.orderStatus,
+      paymentStatus: "REFUNDED",
+    });
+
+    return refundRecord;
   }
 
   async getDirectUpiInstructions(userId: string, orderId: string) {

@@ -77,6 +77,7 @@ export class VendorCatalogService {
       deliveryFeeMinor?: number;
       isAvailable?: boolean;
       quantity?: number;
+      masterProductId?: string;
     },
   ) {
     const vendor = await this.requireOwnedVendor(userId);
@@ -103,14 +104,16 @@ export class VendorCatalogService {
       throw badRequest("MRP cannot be less than price");
     }
 
+    const master = await this.resolveMasterProduct(input.masterProductId);
+
     const product = await this.repos.catalog.createProduct({
       vendorId: vendor.id,
-      name: input.name.trim(),
+      name: input.name.trim() || master?.name || "Untitled",
       price: fromMinorUnits(input.priceMinor),
       mrp: fromMinorUnits(input.mrpMinor),
-      description: input.description ?? null,
-      subtitle: input.subtitle ?? null,
-      imageUrl: input.imageUrl ?? null,
+      description: input.description ?? master?.description ?? null,
+      subtitle: input.subtitle ?? master?.brand ?? null,
+      imageUrl: input.imageUrl ?? master?.imageUrl ?? null,
       quantityLabel: input.quantityLabel ?? null,
       catalogSectionId,
       isVeg: input.isVeg ?? null,
@@ -122,6 +125,7 @@ export class VendorCatalogService {
           : undefined,
       isAvailable: input.isAvailable,
       quantity: input.quantity,
+      masterProductId: master?.id ?? null,
     });
 
     const row = await this.repos.catalog.findProductForVendor(
@@ -149,6 +153,7 @@ export class VendorCatalogService {
       supportsDelivery?: boolean;
       deliveryFeeMinor?: number;
       isAvailable?: boolean;
+      masterProductId?: string | null;
     },
   ) {
     const { vendor, product } = await this.requireProduct(userId, productId);
@@ -166,6 +171,11 @@ export class VendorCatalogService {
     if (nextMrpMinor < nextPriceMinor) {
       throw badRequest("MRP cannot be less than price");
     }
+
+    const master = await this.resolveMasterProduct(
+      input.masterProductId ?? undefined,
+      input.masterProductId === null,
+    );
 
     const updated = await this.repos.catalog.updateProduct(productId, {
       ...(input.name !== undefined ? { name: input.name.trim() } : {}),
@@ -198,6 +208,9 @@ export class VendorCatalogService {
         : {}),
       ...(input.isAvailable !== undefined
         ? { isAvailable: input.isAvailable }
+        : {}),
+      ...(input.masterProductId !== undefined
+        ? { masterProductId: master?.id ?? null }
         : {}),
     });
 
@@ -294,5 +307,22 @@ export class VendorCatalogService {
       throw conflict("Product could not be deleted");
     }
     return { success: true };
+  }
+
+  private async resolveMasterProduct(
+    masterProductId?: string,
+    clear = false,
+  ) {
+    if (clear) {
+      return null;
+    }
+    if (!masterProductId) {
+      return undefined;
+    }
+    const master = await this.repos.masterCatalog.findById(masterProductId);
+    if (!master || !master.isActive) {
+      throw badRequest("Master product not found");
+    }
+    return master;
   }
 }

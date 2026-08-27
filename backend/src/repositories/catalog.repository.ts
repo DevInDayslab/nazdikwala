@@ -193,6 +193,7 @@ export class CatalogRepository {
     deliveryFee?: string;
     isAvailable?: boolean;
     quantity?: number | null;
+    masterProductId?: string | null;
   }) {
     const rows = await this.db
       .insert(products)
@@ -211,6 +212,7 @@ export class CatalogRepository {
         supportsDelivery: input.supportsDelivery ?? true,
         deliveryFee: input.deliveryFee ?? "0",
         isAvailable: input.isAvailable ?? true,
+        masterProductId: input.masterProductId ?? null,
       })
       .returning();
     const product = rows[0]!;
@@ -248,6 +250,7 @@ export class CatalogRepository {
       supportsDelivery: boolean;
       deliveryFee: string;
       isAvailable: boolean;
+      masterProductId: string | null;
     }>,
   ) {
     const rows = await this.db

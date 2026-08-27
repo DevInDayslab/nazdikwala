@@ -155,4 +155,53 @@ export class AdminService {
       createdAt: order.createdAt.toISOString(),
     }));
   }
+
+  async resolveDisputedOrder(
+    orderId: string,
+    resolution: "confirm_payment" | "cancel_order",
+    notes?: string,
+  ) {
+    const order = await this.repos.order.findById(orderId);
+    if (!order) {
+      throw notFound("Order not found");
+    }
+    if (order.paymentStatus !== "DISPUTED") {
+      throw unprocessable("Order is not in disputed payment state");
+    }
+
+    if (resolution === "confirm_payment") {
+      const updated = await this.repos.order.updateOrderStatus({
+        orderId,
+        fromStatus: order.orderStatus,
+        toStatus: order.orderStatus,
+        paymentStatus: "VENDOR_PAYMENT_CONFIRMED",
+        reason: notes,
+        timestamps: { disputeDeadlineAt: null },
+      });
+      return {
+        id: updated!.id,
+        paymentStatus: updated!.paymentStatus,
+        resolution,
+      };
+    }
+
+    const updated = await this.repos.order.updateOrderStatus({
+      orderId,
+      fromStatus: order.orderStatus,
+      toStatus: "CANCELLED",
+      paymentStatus: "DISPUTED",
+      reason: notes ?? "Cancelled by admin after payment dispute",
+      timestamps: {
+        cancelledAt: new Date(),
+        disputeDeadlineAt: null,
+      },
+    });
+
+    return {
+      id: updated!.id,
+      orderStatus: updated!.orderStatus,
+      paymentStatus: updated!.paymentStatus,
+      resolution,
+    };
+  }
 }
