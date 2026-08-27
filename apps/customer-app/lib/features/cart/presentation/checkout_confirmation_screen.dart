@@ -108,11 +108,17 @@ class _CheckoutConfirmationScreenState
         _order?.vendorName ?? group?.sellerName ?? shop?.name ?? 'Shop';
     final upiId = CheckoutMockData.sellerUpiId(widget.sellerId);
     final bankDetails = CheckoutMockData.sellerBankAccount(widget.sellerId);
+    final fulfillmentAsync =
+        ref.watch(checkoutVendorFulfillmentProvider(widget.sellerId));
+    final vendorFulfillment = fulfillmentAsync.value;
     final deliveryConfig = group != null
-        ? checkoutDeliveryConfigFor(group)
+        ? checkoutDeliveryConfigFor(
+            group,
+            vendorFulfillment: vendorFulfillment,
+          )
         : const CheckoutDeliveryConfig(
             supportsPickup: true,
-            supportsDelivery: true,
+            supportsDelivery: false,
             supportsFastDelivery: false,
             deliveryFee: 0,
             fastDeliverySurcharge: 0,
@@ -122,11 +128,19 @@ class _CheckoutConfirmationScreenState
       config: deliveryConfig,
     );
     final deliveryFee = group != null
-        ? checkoutDeliveryFee(group: group, selection: resolvedSelection)
+        ? checkoutDeliveryFee(
+            group: group,
+            selection: resolvedSelection,
+            vendorFulfillment: vendorFulfillment,
+          )
         : 0;
     final payableAmount = _order?.totalRupees ??
         (group != null
-            ? checkoutTotalPayable(group: group, selection: resolvedSelection)
+            ? checkoutTotalPayable(
+                group: group,
+                selection: resolvedSelection,
+                vendorFulfillment: vendorFulfillment,
+              )
             : 0);
     final deliveryLabel = checkoutDeliverySummaryLabel(
       selection: resolvedSelection,

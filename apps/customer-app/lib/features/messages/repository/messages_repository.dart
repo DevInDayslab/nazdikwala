@@ -31,6 +31,7 @@ class ApiConversationSummary {
     required this.kind,
     this.peerIsOnline = false,
     this.shopIsOpen = true,
+    this.vendorPhone,
   });
 
   final String id;
@@ -47,6 +48,7 @@ class ApiConversationSummary {
   final String kind;
   final bool peerIsOnline;
   final bool shopIsOpen;
+  final String? vendorPhone;
 }
 
 class ApiConversationDetail {
@@ -60,6 +62,7 @@ class ApiConversationDetail {
     required this.kind,
     this.peerIsOnline = false,
     this.shopIsOpen = true,
+    this.vendorPhone,
   });
 
   final String id;
@@ -71,6 +74,7 @@ class ApiConversationDetail {
   final String kind;
   final bool peerIsOnline;
   final bool shopIsOpen;
+  final String? vendorPhone;
 }
 
 class ApiChatMessage {

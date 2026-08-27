@@ -462,6 +462,7 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       isOnline: summary.peerIsOnline,
       shopIsOpen: summary.shopIsOpen,
       lastMessageAt: DateTime.tryParse(summary.lastMessageAt ?? ''),
+      peerPhone: summary.vendorPhone,
     );
   }
 

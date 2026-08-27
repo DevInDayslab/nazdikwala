@@ -397,6 +397,19 @@ export const jobApplicationBodySchema = z.object({
   message: z.string().trim().max(1000).optional(),
 });
 
+export const jobApplicationIdParamsSchema = z.object({
+  jobId: z.string().uuid(),
+  applicationId: z.string().uuid(),
+});
+
+export const jobApplicationStatusBodySchema = z.object({
+  status: z.enum(["VIEWED", "REJECTED", "ACCEPTED"]),
+});
+
+export const bookingIdParamsSchema = z.object({
+  bookingId: z.string().uuid(),
+});
+
 export const createTableBookingBodySchema = z.object({
   vendorId: z.string().uuid(),
   bookingDate: z
@@ -407,4 +420,85 @@ export const createTableBookingBodySchema = z.object({
   guestCount: z.number().int().min(1).max(20),
   estimatedAmountMinor: z.number().int().min(0).optional(),
   notes: z.string().trim().max(500).optional(),
+});
+
+export const reportCreateBodySchema = z.object({
+  vendorId: z.string().uuid().optional(),
+  productId: z.string().uuid().optional(),
+  orderId: z.string().uuid().optional(),
+  reason: z.enum([
+    "fraud",
+    "fake_listing",
+    "poor_service",
+    "wrong_items",
+    "harassment",
+    "other",
+  ]),
+  details: z.string().trim().max(2000).optional(),
+});
+
+export const reportIdParamsSchema = z.object({
+  reportId: z.string().uuid(),
+});
+
+export const reportResolveBodySchema = z.object({
+  status: z.enum(["REVIEWING", "RESOLVED", "DISMISSED"]),
+  adminNotes: z.string().trim().max(2000).optional(),
+});
+
+export const adminVendorVerificationBodySchema = z.object({
+  status: z.enum(["VERIFIED", "REJECTED", "SUSPENDED"]),
+  notes: z.string().trim().max(2000).optional(),
+});
+
+export const deviceRegisterBodySchema = z.object({
+  fcmToken: z.string().trim().min(10),
+  platform: z.enum(["ios", "android", "web"]),
+  appVersion: z.string().trim().max(32).optional(),
+});
+
+export const serviceBookingCreateBodySchema = z.object({
+  serviceId: z.string().uuid(),
+  bookingDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "bookingDate must be YYYY-MM-DD"),
+  bookingTime: z.string().trim().min(1).max(32),
+  notes: z.string().trim().max(500).optional(),
+});
+
+export const serviceBookingStatusBodySchema = z.object({
+  status: z.enum(["CONFIRMED", "CANCELLED", "COMPLETED", "NO_SHOW"]),
+});
+
+export const tableBookingStatusBodySchema = z.object({
+  status: z.enum(["CONFIRMED", "CANCELLED", "COMPLETED", "NO_SHOW"]),
+});
+
+export const adCampaignCreateBodySchema = z.object({
+  name: z.string().trim().min(3).max(255),
+  campaignType: z.string().trim().min(2).max(64),
+  dailyBudgetMinor: z.number().int().min(0).optional(),
+  startsAt: z.string().datetime(),
+  endsAt: z.string().datetime().optional(),
+});
+
+export const adEventBodySchema = z.object({
+  campaignId: z.string().uuid(),
+  vendorId: z.string().uuid(),
+  eventType: z.enum(["IMPRESSION", "CLICK", "WHATSAPP_LEAD"]),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const bulkAvailabilityBodySchema = z.object({
+  catalogSectionId: z.string().uuid().optional(),
+  categoryId: z.string().uuid().optional(),
+  isAvailable: z.boolean(),
+});
+
+export const visualSearchBodySchema = z.object({
+  imageAssetId: z.string().uuid(),
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+  radiusMeters: z.coerce.number().int().min(50).max(50000).default(5000),
 });

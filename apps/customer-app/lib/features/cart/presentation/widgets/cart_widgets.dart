@@ -9,6 +9,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../shops/data/shops_mock_data.dart';
+import '../../../shops/data/shops_models.dart';
 import '../../../shops/presentation/shop_navigation.dart';
 import '../../application/checkout_delivery_provider.dart';
 import '../../data/cart_formatters.dart';
@@ -288,7 +289,37 @@ class CartSellerSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final r = context.r;
     final shop = ShopsMockData.shopById(group.sellerId);
-    final deliveryConfig = checkoutDeliveryConfigFor(group);
+    final fulfillmentAsync =
+        ref.watch(checkoutVendorFulfillmentProvider(group.sellerId));
+    return fulfillmentAsync.when(
+      loading: () => CartCardChrome(
+        child: SizedBox(
+          height: r.rh(120),
+          child: const Center(child: CircularProgressIndicator()),
+        ),
+      ),
+      error: (_, _) => const SizedBox.shrink(),
+      data: (vendorFulfillment) => _buildContent(
+        context,
+        ref,
+        r,
+        shop,
+        vendorFulfillment,
+      ),
+    );
+  }
+
+  Widget _buildContent(
+    BuildContext context,
+    WidgetRef ref,
+    AppResponsive r,
+    ShopItem? shop,
+    VendorCheckoutFulfillment vendorFulfillment,
+  ) {
+    final deliveryConfig = checkoutDeliveryConfigFor(
+      group,
+      vendorFulfillment: vendorFulfillment,
+    );
     final deliverySelection = watchCheckoutDeliverySelection(
       ref,
       group.sellerId,
@@ -297,14 +328,17 @@ class CartSellerSection extends ConsumerWidget {
     final resolvedSelection = resolvedDeliverySelectionFor(
       group,
       deliverySelection,
+      vendorFulfillment: vendorFulfillment,
     );
     final deliveryFee = checkoutDeliveryFee(
       group: group,
       selection: resolvedSelection,
+      vendorFulfillment: vendorFulfillment,
     );
     final sellerTotal = checkoutTotalPayable(
       group: group,
       selection: resolvedSelection,
+      vendorFulfillment: vendorFulfillment,
     );
     final isDelivery = resolvedSelection.isDelivery;
     final locality = shop?.locality ?? shop?.distance ?? group.sellerName;

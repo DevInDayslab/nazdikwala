@@ -1,5 +1,6 @@
 import type { inventory, products } from "../db/schema/index.js";
 import type { Repositories } from "../repositories/index.js";
+import type { NotificationDispatchService } from "./notification-dispatch.service.js";
 import { badRequest, conflict, notFound } from "../utils/errors.js";
 import { fromMinorUnits } from "../utils/money.js";
 import { serializeProductSummary } from "../utils/serializers.js";
@@ -14,7 +15,10 @@ function slugify(value: string) {
 }
 
 export class VendorCatalogService {
-  constructor(private readonly repos: Repositories) {}
+  constructor(
+    private readonly repos: Repositories,
+    private readonly notify?: NotificationDispatchService,
+  ) {}
 
   private async requireOwnedVendor(userId: string) {
     const vendor = await this.repos.vendor.findByOwnerUserId(userId);
@@ -237,13 +241,50 @@ export class VendorCatalogService {
     },
   ) {
     const { vendor } = await this.requireProduct(userId, productId);
+
     await this.repos.catalog.updateInventory(productId, input);
 
     const row = await this.repos.catalog.findProductForVendor(
       productId,
       vendor.id,
     );
+
+    if (input.isAvailable === true || (input.quantity ?? 0) > 0) {
+      const requesters =
+        await this.repos.catalog.listRestockRequesters(productId);
+      for (const requester of requesters) {
+        await this.notify?.notify({
+          userId: requester.userId,
+          type: "RESTOCK",
+          title: "Back in stock",
+          body: `${row?.product.name ?? "An item you requested"} is available again.`,
+          data: { productId, vendorId: vendor.id },
+        });
+      }
+      if (requesters.length > 0) {
+        await this.repos.catalog.fulfillRestockRequests(productId);
+      }
+    }
+
     return this.serializeProductRow(row!);
+  }
+
+  async bulkUpdateAvailability(
+    userId: string,
+    input: {
+      catalogSectionId?: string;
+      categoryId?: string;
+      isAvailable: boolean;
+    },
+  ) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const updatedCount = await this.repos.catalog.bulkUpdateAvailability({
+      vendorId: vendor.id,
+      catalogSectionId: input.catalogSectionId,
+      categoryId: input.categoryId,
+      isAvailable: input.isAvailable,
+    });
+    return { updatedCount };
   }
 
   async deleteProduct(userId: string, productId: string) {

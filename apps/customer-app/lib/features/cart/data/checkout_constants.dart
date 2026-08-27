@@ -1,5 +1,6 @@
 abstract final class CheckoutConstants {
   static const standardDeliveryFee = 49;
+  static const defaultCouponCode = 'NAZDIK10';
 }
 
 enum CheckoutPaymentMethod { upi }

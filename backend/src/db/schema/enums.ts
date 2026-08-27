@@ -124,3 +124,58 @@ export const jobApplicationStatusEnum = pgEnum("job_application_status", [
   "REJECTED",
   "ACCEPTED",
 ]);
+
+export const reportReasonEnum = pgEnum("report_reason", [
+  "fraud",
+  "fake_listing",
+  "poor_service",
+  "wrong_items",
+  "harassment",
+  "other",
+]);
+
+export const reportStatusEnum = pgEnum("report_status", [
+  "PENDING",
+  "REVIEWING",
+  "RESOLVED",
+  "DISMISSED",
+]);
+
+export const serviceBookingStatusEnum = pgEnum("service_booking_status", [
+  "REQUESTED",
+  "CONFIRMED",
+  "CANCELLED",
+  "COMPLETED",
+  "NO_SHOW",
+]);
+
+export const adCampaignStatusEnum = pgEnum("ad_campaign_status", [
+  "DRAFT",
+  "ACTIVE",
+  "PAUSED",
+  "ENDED",
+]);
+
+export const adEventTypeEnum = pgEnum("ad_event_type", [
+  "IMPRESSION",
+  "CLICK",
+  "WHATSAPP_LEAD",
+]);
+
+export const localEventStatusEnum = pgEnum("local_event_status", [
+  "DRAFT",
+  "PUBLISHED",
+  "CANCELLED",
+  "COMPLETED",
+]);
+
+export const integrationProviderEnum = pgEnum("integration_provider", [
+  "BILLING_BABA",
+]);
+
+export const integrationStatusEnum = pgEnum("integration_status", [
+  "PENDING",
+  "CONNECTED",
+  "ERROR",
+  "DISCONNECTED",
+]);

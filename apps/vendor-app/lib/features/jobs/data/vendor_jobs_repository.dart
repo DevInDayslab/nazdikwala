@@ -31,4 +31,21 @@ class VendorJobsRepository {
     final data = body['data'] as List<dynamic>? ?? [];
     return data.cast<Map<String, dynamic>>();
   }
+
+  Future<List<Map<String, dynamic>>> listJobApplications(String jobId) async {
+    final body = await _apiClient.getJson('/v1/vendors/me/jobs/$jobId/applications');
+    final data = body['data'] as List<dynamic>? ?? [];
+    return data.cast<Map<String, dynamic>>();
+  }
+
+  Future<void> updateJobApplicationStatus({
+    required String jobId,
+    required String applicationId,
+    required String status,
+  }) async {
+    await _apiClient.patchJson(
+      '/v1/vendors/me/jobs/$jobId/applications/$applicationId/status',
+      body: {'status': status},
+    );
+  }
 }

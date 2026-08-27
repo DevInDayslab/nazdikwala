@@ -65,8 +65,21 @@ import {
   createJobBodySchema,
   jobIdParamsSchema,
   jobApplicationBodySchema,
+  jobApplicationIdParamsSchema,
+  jobApplicationStatusBodySchema,
+  bookingIdParamsSchema,
   createTableBookingBodySchema,
+  deviceRegisterBodySchema,
+  reportCreateBodySchema,
+  serviceBookingCreateBodySchema,
+  serviceBookingStatusBodySchema,
+  tableBookingStatusBodySchema,
+  adCampaignCreateBodySchema,
+  adEventBodySchema,
+  bulkAvailabilityBodySchema,
+  visualSearchBodySchema,
 } from "../validators/index.js";
+import { verifyDevRelocateSecret } from "./admin.routes.js";
 
 const paymentOrderBodySchema = z.object({ orderId: z.string().uuid() });
 const notificationIdParamsSchema = z.object({
@@ -1423,6 +1436,26 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
   );
 
+  app.patch(
+    "/table-bookings/:bookingId/status",
+    {
+      preHandler: [
+        authenticate,
+        validateParams(bookingIdParamsSchema),
+        validateBody(
+          z.object({
+            status: z.literal("CANCELLED"),
+          }),
+        ),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { bookingId } = request.params as { bookingId: string };
+      return services.verticals.cancelCustomerTableBooking(user.id, bookingId);
+    },
+  );
+
   app.get(
     "/vendors/me/jobs",
     { preHandler: [authenticate, requireVendor] },
@@ -1447,6 +1480,52 @@ export async function registerV1Routes(app: FastifyInstance) {
         typeof services.verticals.createJob
       >[1];
       return services.verticals.createJob(user.id, body);
+    },
+  );
+
+  app.get(
+    "/vendors/me/jobs/:jobId/applications",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(jobIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { jobId } = request.params as { jobId: string };
+      return {
+        data: await services.verticals.listJobApplications(user.id, jobId),
+      };
+    },
+  );
+
+  app.patch(
+    "/vendors/me/jobs/:jobId/applications/:applicationId/status",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(jobApplicationIdParamsSchema),
+        validateBody(jobApplicationStatusBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { jobId, applicationId } = request.params as {
+        jobId: string;
+        applicationId: string;
+      };
+      const body = request.body as {
+        status: "VIEWED" | "REJECTED" | "ACCEPTED";
+      };
+      return services.verticals.updateJobApplicationStatus(
+        user.id,
+        jobId,
+        applicationId,
+        body.status,
+      );
     },
   );
 
@@ -1476,8 +1555,278 @@ export async function registerV1Routes(app: FastifyInstance) {
     };
   });
 
+  app.post(
+    "/reports",
+    { preHandler: [authenticate, validateBody(reportCreateBodySchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as Parameters<
+        typeof services.report.createReport
+      >[1];
+      return services.report.createReport(user.id, body);
+    },
+  );
+
+  app.post(
+    "/me/devices",
+    { preHandler: [authenticate, validateBody(deviceRegisterBodySchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as {
+        fcmToken: string;
+        platform: string;
+        appVersion?: string;
+      };
+      return services.device.registerDevice(user.id, body);
+    },
+  );
+
+  app.delete(
+    "/me/devices",
+    { preHandler: authenticate },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as { fcmToken?: string };
+      if (!body?.fcmToken) {
+        throw badRequest("fcmToken is required");
+      }
+      return services.device.unregisterDevice(user.id, body.fcmToken);
+    },
+  );
+
+  app.post(
+    "/service-bookings",
+    {
+      preHandler: [
+        authenticate,
+        validateBody(serviceBookingCreateBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as Parameters<
+        typeof services.verticals.createServiceBooking
+      >[1];
+      return services.verticals.createServiceBooking(user.id, body);
+    },
+  );
+
+  app.get(
+    "/service-bookings",
+    { preHandler: authenticate },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return {
+        data: await services.verticals.listCustomerServiceBookings(user.id),
+      };
+    },
+  );
+
+  app.patch(
+    "/service-bookings/:bookingId/status",
+    {
+      preHandler: [
+        authenticate,
+        validateParams(bookingIdParamsSchema),
+        validateBody(
+          z.object({
+            status: z.literal("CANCELLED"),
+          }),
+        ),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { bookingId } = request.params as { bookingId: string };
+      return services.verticals.cancelCustomerServiceBooking(
+        user.id,
+        bookingId,
+      );
+    },
+  );
+
+  app.get(
+    "/vendors/me/service-bookings",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return {
+        data: await services.verticals.listVendorServiceBookings(user.id),
+      };
+    },
+  );
+
+  app.patch(
+    "/vendors/me/service-bookings/:bookingId/status",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(serviceBookingStatusBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { bookingId } = request.params as { bookingId: string };
+      const body = request.body as {
+        status: "CONFIRMED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
+      };
+      return services.verticals.updateServiceBookingStatus(
+        user.id,
+        bookingId,
+        body.status,
+      );
+    },
+  );
+
+  app.patch(
+    "/vendors/me/table-bookings/:bookingId/status",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(tableBookingStatusBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { bookingId } = request.params as { bookingId: string };
+      const body = request.body as {
+        status: "CONFIRMED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
+      };
+      return services.verticals.updateTableBookingStatus(
+        user.id,
+        bookingId,
+        body.status,
+        true,
+      );
+    },
+  );
+
+  app.get("/events", async (request) => {
+    const limit = Number((request.query as { limit?: string }).limit ?? 50);
+    return { data: await services.verticals.listLocalEvents({ limit }) };
+  });
+
+  app.get("/master-products/search", async (request) => {
+    const q = String((request.query as { q?: string }).q ?? "").trim();
+    if (!q) {
+      return { data: [] };
+    }
+    return { data: await services.masterCatalog.search(q) };
+  });
+
+  app.post(
+    "/vendors/me/integrations/billing-baba/connect",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = (request.body ?? {}) as { externalStoreId?: string };
+      return services.billingBaba.connect(user.id, body.externalStoreId);
+    },
+  );
+
+  app.get(
+    "/vendors/me/integrations/billing-baba",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.billingBaba.getStatus(user.id);
+    },
+  );
+
+  app.post(
+    "/vendors/me/products/bulk-availability",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(bulkAvailabilityBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as {
+        catalogSectionId?: string;
+        categoryId?: string;
+        isAvailable: boolean;
+      };
+      return services.vendorCatalog.bulkUpdateAvailability(user.id, body);
+    },
+  );
+
+  app.post(
+    "/ads/events",
+    { preHandler: [authenticate, validateBody(adEventBodySchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as {
+        campaignId: string;
+        vendorId: string;
+        eventType: "IMPRESSION" | "CLICK" | "WHATSAPP_LEAD";
+        metadata?: Record<string, unknown>;
+      };
+      return services.ads.recordEvent({ ...body, userId: user.id });
+    },
+  );
+
+  app.post(
+    "/vendors/me/ad-campaigns",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(adCampaignCreateBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as Parameters<
+        typeof services.ads.createCampaign
+      >[1];
+      return services.ads.createCampaign(user.id, body);
+    },
+  );
+
+  app.get(
+    "/vendors/me/ad-campaigns",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const vendor = await repos.vendor.findByOwnerUserId(
+        (request as AuthenticatedRequest).user.id,
+      );
+      return {
+        data: await services.ads.listActiveCampaigns(vendor?.id),
+      };
+    },
+  );
+
+  app.post(
+    "/visual-search/identify",
+    { preHandler: [authenticate, validateBody(visualSearchBodySchema)] },
+    async (request) => {
+      const body = request.body as {
+        imageAssetId: string;
+        lat: number;
+        lng: number;
+        radiusMeters: number;
+      };
+      return services.visualSearch.identify(body);
+    },
+  );
+
   if (app.config.apiEnv !== "production") {
     app.post("/dev/relocate-vendors", async (request) => {
+      const secret = request.headers["x-dev-relocate-secret"];
+      if (
+        !verifyDevRelocateSecret(
+          typeof secret === "string" ? secret : undefined,
+          app.config.devRelocateSecret,
+        )
+      ) {
+        throw badRequest("Invalid dev relocate secret");
+      }
+
       const body = request.body as { lat?: number; lng?: number };
       const lat = Number(body.lat);
       const lng = Number(body.lng);

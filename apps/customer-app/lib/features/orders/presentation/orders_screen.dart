@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../application/orders_provider.dart';
@@ -41,7 +42,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
     final pastOrders = OrdersFilters.past(
       pastOrdersAsync.maybeWhen(
         data: (orders) => orders,
-        orElse: () => OrdersMockData.pastOrders,
+        orElse: () =>
+            AppConfig.useApi ? const <PastOrder>[] : OrdersMockData.pastOrders,
       ),
       _filter,
     );

@@ -151,6 +151,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   icon: LucideIcons.package,
                   onTap: () => context.push(AppRoutes.orders),
                 ),
+                if (AppConfig.useApi)
+                  ProfileMenuItem(
+                    label: 'My Bookings',
+                    subtitle: 'Dining & services',
+                    icon: LucideIcons.calendarCheck,
+                    onTap: () => context.push(AppRoutes.profileBookings),
+                  ),
                 ProfileMenuItem(
                   label: 'Saved Addresses',
                   subtitle: '${profile.addresses.length} saved',

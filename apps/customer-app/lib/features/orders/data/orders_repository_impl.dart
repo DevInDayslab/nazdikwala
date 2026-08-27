@@ -39,4 +39,19 @@ class OrdersRepositoryImpl implements OrdersRepository {
     final body = await _apiClient.getJson('/v1/orders/$orderId');
     return OrdersApiMapper.toOrderDetail(body);
   }
+
+  @override
+  Future<void> submitReview({
+    required String orderId,
+    required int rating,
+    String? comment,
+  }) async {
+    await _apiClient.postJson(
+      '/v1/orders/$orderId/reviews',
+      body: {
+        'rating': rating,
+        if (comment != null && comment.isNotEmpty) 'comment': comment,
+      },
+    );
+  }
 }

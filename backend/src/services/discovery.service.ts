@@ -189,25 +189,24 @@ export class DiscoveryService {
     const sortBy = input.sortBy ?? "nearby";
     filtered = this.rankVendors(filtered, sortBy);
 
+    const assembled = this.assembleTenSellerFeed(filtered, input.limit);
     const offset = input.cursor ? Number.parseInt(input.cursor, 10) || 0 : 0;
-    const page = filtered.slice(offset, offset + input.limit);
+    const page = assembled.vendors.slice(offset, offset + input.limit);
     const nextOffset = offset + page.length;
     const nextCursor =
-      nextOffset < filtered.length ? String(nextOffset) : undefined;
+      nextOffset < assembled.vendors.length ? String(nextOffset) : undefined;
 
-    const sponsored = filtered
-      .filter((entry) => entry.vendor.isSponsored)
-      .slice(0, 3)
-      .map((entry) =>
-        serializeVendorSummary(entry.vendor, {
-          lat: input.lat,
-          lng: input.lng,
-          categoryName: entry.vendor.categoryId
-            ? categoryById.get(entry.vendor.categoryId)
-            : undefined,
-          isOpenNow: entry.isOpenNow,
-        }),
-      );
+    const sponsored = assembled.sponsored.map((entry) =>
+      serializeVendorSummary(entry.vendor, {
+        lat: input.lat,
+        lng: input.lng,
+        categoryName: entry.vendor.categoryId
+          ? categoryById.get(entry.vendor.categoryId)
+          : undefined,
+        isOpenNow: entry.isOpenNow,
+        isFavorite: entry.isFavorite,
+      }),
+    );
 
     const vendors = page.map((entry) =>
       serializeVendorSummary(entry.vendor, {
@@ -225,8 +224,46 @@ export class DiscoveryService {
       sponsored,
       vendors,
       nextCursor,
-      total: filtered.length,
+      total: assembled.vendors.length,
     };
+  }
+
+  private assembleTenSellerFeed(
+    entries: VendorWithDistance[],
+    limit: number,
+  ) {
+    const favorites = entries.filter((entry) => entry.isFavorite).slice(0, 3);
+    const favoriteIds = new Set(favorites.map((entry) => entry.vendor.id));
+
+    const sponsored = entries
+      .filter(
+        (entry) =>
+          entry.vendor.isSponsored && !favoriteIds.has(entry.vendor.id),
+      )
+      .slice(0, 3);
+    const sponsoredIds = new Set(sponsored.map((entry) => entry.vendor.id));
+
+    const organic = entries
+      .filter(
+        (entry) =>
+          !favoriteIds.has(entry.vendor.id) &&
+          !sponsoredIds.has(entry.vendor.id),
+      )
+      .slice(0, 3);
+
+    const usedIds = new Set<string>([
+      ...favoriteIds,
+      ...sponsoredIds,
+      ...organic.map((entry) => entry.vendor.id),
+    ]);
+
+    const remainder = entries.filter((entry) => !usedIds.has(entry.vendor.id));
+    const vendors = [...favorites, ...sponsored, ...organic, ...remainder].slice(
+      0,
+      Math.max(limit, 10),
+    );
+
+    return { vendors, sponsored };
   }
 
   async getVendor(vendorId: string, lat?: number, lng?: number) {

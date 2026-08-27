@@ -9,3 +9,4 @@ export * from "./promotions.js";
 export * from "./notifications.js";
 export * from "./messaging.js";
 export * from "./bookings.js";
+export * from "./platform.js";

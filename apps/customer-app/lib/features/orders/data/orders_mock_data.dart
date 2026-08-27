@@ -21,6 +21,7 @@ abstract final class OrdersMockData {
       driver: OrderDriver(
         name: 'Amit Kumar',
         vehicleInfo: 'Bike · MP04 AB 1234',
+        phone: '+919811122233',
         photoUrl:
             'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
         rating: 4.7,
@@ -232,6 +233,7 @@ abstract final class OrdersMockData {
       shopId: 'shiv-electronics',
       shopName: 'Shiv Electronics',
       nazdikwalaId: 'NW-SE-3310',
+      shopPhone: '+919876543210',
       locality: 'MP Nagar',
       imageColor: Color(0xFFE2E8F0),
       placeholderIcon: LucideIcons.airVent,
@@ -264,6 +266,7 @@ abstract final class OrdersMockData {
       driver: OrderDriver(
         name: 'Amit Kumar',
         vehicleInfo: 'Bike · MP04 AB 1234',
+        phone: '+919811122233',
         photoUrl:
             'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
         rating: 4.7,

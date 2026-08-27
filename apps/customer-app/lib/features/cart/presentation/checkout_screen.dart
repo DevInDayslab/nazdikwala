@@ -107,7 +107,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       if (group == null) {
         throw Exception('No items found for this seller');
       }
-      final deliveryConfig = checkoutDeliveryConfigFor(group);
+      final deliveryConfig = checkoutDeliveryConfigFor(
+        group,
+        vendorFulfillment: ref
+            .read(checkoutVendorFulfillmentProvider(widget.sellerId))
+            .maybeWhen(data: (value) => value, orElse: () => null),
+      );
       final resolvedSelection = resolveCheckoutDeliverySelection(
         selection: deliverySelection,
         config: deliveryConfig,
@@ -126,12 +131,19 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         }
       }
 
+      final cart = ref.read(cartProvider);
+      final couponCode = cart.couponApplied
+          ? CheckoutConstants.defaultCouponCode
+          : null;
+
       final order = await ref.read(checkoutOrderRepositoryProvider).createOrder(
             vendorId: widget.sellerId,
+            cartItems: group.items,
             fulfillmentType: _fulfillmentType(resolvedSelection),
             paymentMode: _paymentMode(),
             customerAddressId: addressId,
             fastDelivery: resolvedSelection.fastDeliveryEnabled,
+            couponCode: couponCode,
           );
 
       // Independent per-vendor order: clear only this seller from the cart.
@@ -175,10 +187,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final cart = ref.watch(cartProvider);
     final profile = ref.watch(onboardingProvider);
     final group = _sellerGroup(cart);
-    final deliverySelection =
-        watchCheckoutDeliverySelection(ref, widget.sellerId);
-    final deliveryNotifier =
-        checkoutDeliveryNotifier(ref, widget.sellerId);
+    final fulfillmentAsync =
+        ref.watch(checkoutVendorFulfillmentProvider(widget.sellerId));
 
     if (group == null) {
       return Scaffold(
@@ -198,7 +208,58 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       );
     }
 
-    final deliveryConfig = checkoutDeliveryConfigFor(group);
+    return fulfillmentAsync.when(
+      loading: () => Scaffold(
+        backgroundColor: AppColors.homeBg,
+        body: SafeArea(
+          child: Column(
+            children: [
+              CheckoutHeader(onBack: () => context.pop()),
+              const Expanded(child: Center(child: CircularProgressIndicator())),
+            ],
+          ),
+        ),
+      ),
+      error: (error, _) => Scaffold(
+        backgroundColor: AppColors.homeBg,
+        body: SafeArea(
+          child: Column(
+            children: [
+              CheckoutHeader(onBack: () => context.pop()),
+              Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(error.toString(), textAlign: TextAlign.center),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      data: (vendorFulfillment) => _buildCheckoutBody(
+        group: group,
+        profile: profile,
+        vendorFulfillment: vendorFulfillment,
+      ),
+    );
+  }
+
+  Widget _buildCheckoutBody({
+    required CartSellerGroup group,
+    required OnboardingState profile,
+    required VendorCheckoutFulfillment vendorFulfillment,
+  }) {
+    final deliverySelection =
+        watchCheckoutDeliverySelection(ref, widget.sellerId);
+    final deliveryNotifier =
+        checkoutDeliveryNotifier(ref, widget.sellerId);
+
+    final deliveryConfig = checkoutDeliveryConfigFor(
+      group,
+      vendorFulfillment: vendorFulfillment,
+    );
     _syncDeliverySelectionIfNeeded(deliveryConfig, deliverySelection);
     final resolvedSelection = resolveCheckoutDeliverySelection(
       selection: deliverySelection,
@@ -209,10 +270,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final deliveryFee = checkoutDeliveryFee(
       group: group,
       selection: resolvedSelection,
+      vendorFulfillment: vendorFulfillment,
     );
     final totalPayable = checkoutTotalPayable(
       group: group,
       selection: resolvedSelection,
+      vendorFulfillment: vendorFulfillment,
     );
 
     return Scaffold(

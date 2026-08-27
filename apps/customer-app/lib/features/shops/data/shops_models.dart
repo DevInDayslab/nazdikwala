@@ -31,6 +31,7 @@ class ShopItem {
     this.supportsDelivery = true,
     this.supportsBooking = false,
     this.completedOrdersCount,
+    this.phone,
   });
 
   final String id;
@@ -54,6 +55,7 @@ class ShopItem {
   final bool supportsDelivery;
   final bool supportsBooking;
   final int? completedOrdersCount;
+  final String? phone;
 
   bool get isRestaurant =>
       (category ?? '').toLowerCase().contains('restaurant') ||

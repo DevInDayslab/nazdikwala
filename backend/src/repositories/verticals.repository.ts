@@ -99,6 +99,36 @@ export class JobApplicationsRepository {
       .returning();
     return rows[0]!;
   }
+
+  async listForJob(jobId: string, limit = 50) {
+    return this.db
+      .select()
+      .from(jobApplications)
+      .where(eq(jobApplications.jobId, jobId))
+      .orderBy(desc(jobApplications.createdAt))
+      .limit(limit);
+  }
+
+  async findById(id: string) {
+    const rows = await this.db
+      .select()
+      .from(jobApplications)
+      .where(eq(jobApplications.id, id))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async updateStatus(
+    id: string,
+    status: (typeof jobApplications.$inferSelect)["status"],
+  ) {
+    const rows = await this.db
+      .update(jobApplications)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(jobApplications.id, id))
+      .returning();
+    return rows[0] ?? null;
+  }
 }
 
 export class TableBookingsRepository {
@@ -146,6 +176,27 @@ export class TableBookingsRepository {
       .orderBy(desc(tableBookings.createdAt))
       .limit(limit);
   }
+
+  async findById(id: string) {
+    const rows = await this.db
+      .select()
+      .from(tableBookings)
+      .where(eq(tableBookings.id, id))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async updateStatus(
+    id: string,
+    status: (typeof tableBookings.$inferSelect)["status"],
+  ) {
+    const rows = await this.db
+      .update(tableBookings)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(tableBookings.id, id))
+      .returning();
+    return rows[0] ?? null;
+  }
 }
 
 export class ServicesRepository {
@@ -157,5 +208,14 @@ export class ServicesRepository {
       .from(services)
       .where(eq(services.isAvailable, true))
       .limit(limit);
+  }
+
+  async findById(id: string) {
+    const rows = await this.db
+      .select()
+      .from(services)
+      .where(eq(services.id, id))
+      .limit(1);
+    return rows[0] ?? null;
   }
 }

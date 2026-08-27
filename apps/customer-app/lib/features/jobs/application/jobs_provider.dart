@@ -8,7 +8,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../data/jobs_mock_data.dart';
 import '../data/jobs_models.dart';
-import '../data/jobs_models.dart';
 
 final jobsListProvider = FutureProvider<List<JobListing>>((ref) async {
   if (!AppConfig.useApi) {
@@ -35,7 +34,7 @@ final jobsListProvider = FutureProvider<List<JobListing>>((ref) async {
         .map((item) => _jobFromJson(item as Map<String, dynamic>))
         .toList();
   } on Object {
-    return JobsMockData.listings;
+    rethrow;
   }
 });
 
@@ -45,6 +44,9 @@ JobListing _jobFromJson(Map<String, dynamic> json) {
   final salaryLabel = _formatSalary(salaryMin, salaryMax);
   final employmentType = json['employmentType'] as String? ?? 'Opening';
   final location = json['location'] as String? ?? 'Near you';
+  final vendorWhatsapp = json['vendorWhatsapp'] as String?;
+  final hasWhatsapp =
+      vendorWhatsapp != null && vendorWhatsapp.trim().isNotEmpty;
 
   return JobListing(
     id: json['id'] as String,
@@ -55,7 +57,9 @@ JobListing _jobFromJson(Map<String, dynamic> json) {
     icon: LucideIcons.briefcase,
     iconColor: AppColors.categoryJobs,
     iconBgColor: AppColors.categoryJobsBg,
-    applyAction: JobApplyAction.applyNow,
+    applyAction:
+        hasWhatsapp ? JobApplyAction.whatsApp : JobApplyAction.applyNow,
+    whatsappNumber: hasWhatsapp ? vendorWhatsapp.trim() : null,
   );
 }
 

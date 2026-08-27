@@ -15,7 +15,9 @@ import '../domain/store_preview_images.dart';
 enum StoreMenuItem {
   operatingHours,
   paymentFulfillment,
+  bookings,
   postJob,
+  postedJobs,
   growthAds,
   offersHappyHour,
   storeProfileQr,
@@ -106,6 +108,17 @@ class StoreScreen extends StatelessWidget {
                           StoreMenuItem.paymentFulfillment,
                         ),
                       ),
+                      VGapPx(10),
+                      _StoreMenuTile(
+                        key: const Key('store_menu_bookings'),
+                        title: 'Bookings',
+                        subtitle: 'Table & service booking requests',
+                        icon: LucideIcons.calendarCheck,
+                        iconColor: const Color(0xFF9333EA),
+                        iconBackground: const Color(0xFFF3E8FF),
+                        onTap: () =>
+                            onMenuItemTap?.call(StoreMenuItem.bookings),
+                      ),
                     ],
                   ),
                   VGapPx(22),
@@ -120,6 +133,17 @@ class StoreScreen extends StatelessWidget {
                         iconColor: const Color(0xFF0F766E),
                         iconBackground: const Color(0xFFCCFBF1),
                         onTap: () => onMenuItemTap?.call(StoreMenuItem.postJob),
+                      ),
+                      VGapPx(10),
+                      _StoreMenuTile(
+                        key: const Key('store_menu_posted_jobs'),
+                        title: 'Posted Jobs',
+                        subtitle: 'View applications from candidates',
+                        icon: LucideIcons.users,
+                        iconColor: const Color(0xFF0369A1),
+                        iconBackground: const Color(0xFFE0F2FE),
+                        onTap: () =>
+                            onMenuItemTap?.call(StoreMenuItem.postedJobs),
                       ),
                       VGapPx(10),
                       _StoreMenuTile(

@@ -21,7 +21,11 @@ class OrderDetailsLineItem {
 
 class OrderDetails {
   const OrderDetails({
+    this.orderId,
     required this.orderNumber,
+    this.orderStatus,
+    this.paymentMode,
+    this.paymentStatus,
     required this.customerName,
     required this.customerInitials,
     required this.distanceLabel,
@@ -36,7 +40,11 @@ class OrderDetails {
     this.rider,
   });
 
+  final String? orderId;
   final String orderNumber;
+  final String? orderStatus;
+  final String? paymentMode;
+  final String? paymentStatus;
   final String customerName;
   final String customerInitials;
   final String? customerPhotoUrl;
@@ -55,23 +63,77 @@ class OrderDetails {
   /// Shop is fulfilling delivery with its own staff (not pickup / platform).
   bool get isShopDelivery => deliveryType == VendorOrderDeliveryType.delivery;
 
+  bool get isDirectUpi => paymentMode == 'DIRECT_UPI';
+
+  bool get isPaymentConfirmed =>
+      paymentStatus == 'VENDOR_PAYMENT_CONFIRMED' ||
+      paymentStatus == 'VENDOR_CONFIRMED';
+
+  bool get needsVendorPaymentConfirmation =>
+      isDirectUpi &&
+      (paymentStatus == 'CUSTOMER_MARKED_PAID' ||
+          paymentStatus == 'DISPUTED');
+
+  bool get isAwaitingCustomerPayment =>
+      isDirectUpi &&
+      paymentStatus == 'PENDING' &&
+      orderStatus == 'CONFIRMED';
+
+  bool get isPaymentBlockingFulfillment {
+    if (!isDirectUpi) return false;
+    return !isPaymentConfirmed;
+  }
+
   bool get canMarkReadyForPickup =>
-      currentStep == OrderFulfillmentStep.preparing;
+      !isPaymentBlockingFulfillment &&
+      (currentStep == OrderFulfillmentStep.accepted ||
+          currentStep == OrderFulfillmentStep.preparing);
 
   bool get canMarkOutForDelivery =>
       currentStep == OrderFulfillmentStep.outForDelivery;
+
+  /// Backend status for the primary fulfillment action on the preparing step.
+  String? get markReadyApiStatus {
+    return switch (currentStep) {
+      OrderFulfillmentStep.accepted => 'PACKING',
+      OrderFulfillmentStep.preparing =>
+        deliveryType == VendorOrderDeliveryType.pickup
+            ? 'DELIVERED'
+            : 'OUT_FOR_DELIVERY',
+      _ => null,
+    };
+  }
+
+  String get markReadyActionLabel {
+    return switch (currentStep) {
+      OrderFulfillmentStep.accepted => 'Start Preparing',
+      OrderFulfillmentStep.preparing =>
+        deliveryType == VendorOrderDeliveryType.pickup
+            ? 'Mark Ready for Pickup'
+            : 'Ready for Dispatch',
+      _ => 'Mark Ready for Pickup',
+    };
+  }
 
   /// Rider details are required before dispatch when the shop delivers.
   bool get requiresRiderAssignment => canMarkOutForDelivery && isShopDelivery;
 
   OrderDetails copyWith({
+    String? orderId,
+    String? orderStatus,
+    String? paymentMode,
+    String? paymentStatus,
     OrderFulfillmentStep? currentStep,
     VendorOrderDeliveryType? deliveryType,
     RiderAssignment? rider,
     bool clearRider = false,
   }) {
     return OrderDetails(
+      orderId: orderId ?? this.orderId,
       orderNumber: orderNumber,
+      orderStatus: orderStatus ?? this.orderStatus,
+      paymentMode: paymentMode ?? this.paymentMode,
+      paymentStatus: paymentStatus ?? this.paymentStatus,
       customerName: customerName,
       customerInitials: customerInitials,
       customerPhotoUrl: customerPhotoUrl,

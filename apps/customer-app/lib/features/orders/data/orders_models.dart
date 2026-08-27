@@ -39,6 +39,7 @@ class OrderDriver {
     this.rating,
     this.completedDeliveries,
     this.serviceName,
+    this.phone,
   });
 
   final String name;
@@ -47,6 +48,7 @@ class OrderDriver {
   final double? rating;
   final int? completedDeliveries;
   final String? serviceName;
+  final String? phone;
 }
 
 class ActiveOrder {
@@ -315,6 +317,7 @@ class OrderDetail {
     this.etaMinutes,
     this.rawOrderStatus,
     this.actions = const [],
+    this.shopPhone,
   });
 
   final String id;
@@ -346,6 +349,7 @@ class OrderDetail {
   final int? etaMinutes;
   final String? rawOrderStatus;
   final List<String> actions;
+  final String? shopPhone;
 
   bool get isCancelled =>
       pastStatus == PastOrderStatus.cancelled ||
@@ -495,6 +499,7 @@ class OrderDetail {
       etaMinutes: clearEta ? null : etaMinutes ?? this.etaMinutes,
       rawOrderStatus: rawOrderStatus,
       actions: actions,
+      shopPhone: shopPhone,
     );
   }
 }

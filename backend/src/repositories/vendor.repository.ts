@@ -491,6 +491,32 @@ export class VendorRepository {
       .limit(1);
     return rows[0] ?? null;
   }
+
+  async listByVerificationStatus(
+    status: "PENDING" | "VERIFIED" | "REJECTED" | "SUSPENDED",
+  ) {
+    return this.db
+      .select()
+      .from(vendors)
+      .where(eq(vendors.verificationStatus, status))
+      .orderBy(vendors.createdAt);
+  }
+
+  async updateVerificationStatus(
+    vendorId: string,
+    status: "VERIFIED" | "REJECTED" | "SUSPENDED",
+    _notes?: string,
+  ) {
+    const rows = await this.db
+      .update(vendors)
+      .set({
+        verificationStatus: status,
+        updatedAt: new Date(),
+      })
+      .where(eq(vendors.id, vendorId))
+      .returning();
+    return rows[0] ?? null;
+  }
 }
 
 export function boundingBox(

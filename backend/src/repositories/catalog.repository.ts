@@ -7,6 +7,7 @@ import {
   inventory,
   productPriceHistory,
   products,
+  restockRequests,
   services,
 } from "../db/schema/index.js";
 
@@ -323,5 +324,49 @@ export class CatalogRepository {
       })
       .returning();
     return rows[0] ?? null;
+  }
+
+  async bulkUpdateAvailability(input: {
+    vendorId: string;
+    catalogSectionId?: string;
+    categoryId?: string;
+    isAvailable: boolean;
+  }) {
+    const conditions = [eq(products.vendorId, input.vendorId)];
+    if (input.catalogSectionId) {
+      conditions.push(eq(products.catalogSectionId, input.catalogSectionId));
+    }
+    if (input.categoryId) {
+      conditions.push(eq(products.categoryId, input.categoryId));
+    }
+
+    const rows = await this.db
+      .update(products)
+      .set({
+        isAvailable: input.isAvailable,
+        updatedAt: new Date(),
+      })
+      .where(and(...conditions))
+      .returning({ id: products.id });
+
+    for (const row of rows) {
+      await this.updateInventory(row.id, { isAvailable: input.isAvailable });
+    }
+
+    return rows.length;
+  }
+
+  async listRestockRequesters(productId: string) {
+    return this.db
+      .select()
+      .from(restockRequests)
+      .where(eq(restockRequests.productId, productId));
+  }
+
+  async fulfillRestockRequests(productId: string) {
+    await this.db
+      .update(restockRequests)
+      .set({ status: "FULFILLED", updatedAt: new Date() })
+      .where(eq(restockRequests.productId, productId));
   }
 }

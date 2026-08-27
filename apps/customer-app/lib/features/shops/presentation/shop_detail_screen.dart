@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/utils/phone_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
@@ -306,9 +307,6 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
     return vendorAsync.when(
       loading: () => _ShopDetailLoadingScaffold(onBack: () => context.pop()),
       error: (error, _) {
-        if (ShopsMockData.shopById(widget.shopId) != null) {
-          return _buildMockDetailView();
-        }
         return _ShopDetailErrorScaffold(
           message: error.toString(),
           onBack: () => context.pop(),
@@ -365,7 +363,10 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                       child: ShopDetailInfoCard(
                         shop: shop,
                         onInfo: () => _showShopInfo(detail),
-                        onCall: () => _showMessage('Calling coming soon'),
+                        onCall: () => launchPhoneCall(
+                          shop.phone,
+                          onError: _showMessage,
+                        ),
                         onChat: () => openShopChat(context, shop.id),
                         onDirections: () => _openDirections(shop),
                         onBook: shop.supportsBooking

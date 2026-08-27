@@ -67,6 +67,7 @@ abstract final class VendorUiMapper {
       supportsDelivery: vendor.supportsDelivery,
       supportsBooking: vendor.supportsBooking,
       completedOrdersCount: vendor.completedOrdersCount,
+      phone: vendor.phone,
     );
   }
 

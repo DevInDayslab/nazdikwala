@@ -2,16 +2,21 @@ import Fastify, { type FastifyError } from "fastify";
 import cors from "@fastify/cors";
 import { sql } from "drizzle-orm";
 
-import { getConfig } from "./config/index.js";
+import { getConfig, validateProductionConfig } from "./config/index.js";
 import { getDb } from "./db/index.js";
 import * as schema from "./db/schema/index.js";
 import { createRepositories } from "./repositories/index.js";
 import { createServices } from "./services/index.js";
 import { registerV1Routes } from "./routes/v1.routes.js";
+import {
+  registerAdminRoutes,
+  registerWebhookRoutes,
+} from "./routes/admin.routes.js";
 import { AppError } from "./utils/errors.js";
 
 export function buildApp() {
   const config = getConfig();
+  validateProductionConfig(config);
 
   const app = Fastify({
     logger:
@@ -101,6 +106,8 @@ export function buildApp() {
 
   if (app.services) {
     void app.register(registerV1Routes, { prefix: "/v1" });
+    void app.register(registerAdminRoutes, { prefix: "/v1" });
+    void app.register(registerWebhookRoutes, { prefix: "/v1" });
   }
 
   return app;

@@ -18,6 +18,17 @@ import {
   ServicesRepository,
   TableBookingsRepository,
 } from "../repositories/verticals.repository.js";
+import {
+  AdRepository,
+  DeviceRepository,
+  IntegrationRepository,
+  LocalEventRepository,
+  MasterCatalogRepository,
+  NotificationDeliveryRepository,
+  ReportRepository,
+  ServiceBookingRepository,
+  WhatsAppEventRepository,
+} from "../repositories/platform.repository.js";
 
 export function createRepositories(db: PostgresJsDatabase<typeof schema>) {
   return {
@@ -36,6 +47,15 @@ export function createRepositories(db: PostgresJsDatabase<typeof schema>) {
     jobApplications: new JobApplicationsRepository(db),
     tableBookings: new TableBookingsRepository(db),
     services: new ServicesRepository(db),
+    device: new DeviceRepository(db),
+    report: new ReportRepository(db),
+    whatsappEvent: new WhatsAppEventRepository(db),
+    serviceBooking: new ServiceBookingRepository(db),
+    localEvent: new LocalEventRepository(db),
+    ad: new AdRepository(db),
+    masterCatalog: new MasterCatalogRepository(db),
+    integration: new IntegrationRepository(db),
+    notificationDelivery: new NotificationDeliveryRepository(db),
   };
 }
 

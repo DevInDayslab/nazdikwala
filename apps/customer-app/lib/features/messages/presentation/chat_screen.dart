@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/utils/phone_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
@@ -124,13 +125,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               conversation: conversation,
               onBack: () => context.pop(),
               onCall: conversation.kind == ConversationKind.seller
-                  ? () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Calling ${conversation.title}...'),
-                        ),
-                      );
-                    }
+                  ? () => launchPhoneCall(
+                        conversation.peerPhone,
+                        onError: (message) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(message)),
+                          );
+                        },
+                      )
                   : null,
               onInfo: conversation.kind != ConversationKind.seller
                   ? () {

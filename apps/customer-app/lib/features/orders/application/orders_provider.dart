@@ -226,16 +226,26 @@ class OrdersNotifier extends Notifier<OrdersState> {
     state = state.copyWith(clearPendingReview: true);
   }
 
-  void submitReview(
+  Future<void> submitReview(
     String orderId, {
     required int rating,
     String comment = '',
-  }) {
+  }) async {
     final trimmed = comment.trim();
+    final ratingValue = rating.clamp(1, 5);
+
+    if (AppConfig.useApi && ref.read(onboardingProvider).isAuthenticated) {
+      await ref.read(ordersRepositoryProvider).submitReview(
+            orderId: orderId,
+            rating: ratingValue,
+            comment: trimmed.isEmpty ? null : trimmed,
+          );
+    }
+
     final next = Map<String, OrderReview>.from(state.reviews);
     next[orderId] = OrderReview(
       orderId: orderId,
-      rating: rating.clamp(1, 5),
+      rating: ratingValue,
       comment: trimmed.isEmpty ? null : trimmed,
     );
     state = state.copyWith(reviews: next, clearPendingReview: true);

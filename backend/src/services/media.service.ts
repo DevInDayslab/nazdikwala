@@ -16,6 +16,56 @@ const ALLOWED_MIME = new Set([
 
 const MAX_BYTES = 8 * 1024 * 1024;
 
+function objectStorageConfigured(config: Env) {
+  return Boolean(
+    config.objectStorage.endpoint &&
+      config.objectStorage.bucket &&
+      config.objectStorage.accessKey &&
+      config.objectStorage.secretKey,
+  );
+}
+
+function objectUrl(config: Env, storageKey: string) {
+  const endpoint = config.objectStorage.endpoint.replace(/\/$/, "");
+  return `${endpoint}/${config.objectStorage.bucket}/${storageKey}`;
+}
+
+async function putObject(
+  config: Env,
+  storageKey: string,
+  body: Buffer,
+  contentType: string,
+) {
+  const endpoint = config.objectStorage.endpoint.replace(/\/$/, "");
+  const url = `${endpoint}/${config.objectStorage.bucket}/${storageKey}`;
+  const response = await fetch(url, {
+    method: "PUT",
+    headers: {
+      "Content-Type": contentType,
+      "Content-Length": String(body.byteLength),
+    },
+    body: new Uint8Array(body),
+  });
+  if (!response.ok) {
+    throw badRequest(`Object storage upload failed (${response.status})`);
+  }
+}
+
+async function getObject(config: Env, storageKey: string) {
+  const endpoint = config.objectStorage.endpoint.replace(/\/$/, "");
+  const url = `${endpoint}/${config.objectStorage.bucket}/${storageKey}`;
+  const response = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${config.objectStorage.accessKey}:${config.objectStorage.secretKey}`,
+    },
+  });
+  if (!response.ok) {
+    throw notFound("Media content not found");
+  }
+  const bytes = Buffer.from(await response.arrayBuffer());
+  return bytes;
+}
+
 export class MediaService {
   constructor(
     private readonly repos: Repositories,
@@ -96,13 +146,24 @@ export class MediaService {
     }
 
     const uploadsRoot = path.join(process.cwd(), ".media-uploads");
-    await mkdir(path.dirname(path.join(uploadsRoot, asset.storageKey)), {
-      recursive: true,
-    });
-    const absolutePath = path.join(uploadsRoot, asset.storageKey);
-    await writeFile(absolutePath, body);
+    if (!objectStorageConfigured(this.config)) {
+      await mkdir(path.dirname(path.join(uploadsRoot, asset.storageKey)), {
+        recursive: true,
+      });
+      const absolutePath = path.join(uploadsRoot, asset.storageKey);
+      await writeFile(absolutePath, body);
+    } else {
+      await putObject(
+        this.config,
+        asset.storageKey,
+        body,
+        contentType ?? asset.mimeType,
+      );
+    }
 
-    const publicUrl = `/v1/media/${asset.id}/content`;
+    const publicUrl = objectStorageConfigured(this.config)
+      ? objectUrl(this.config, asset.storageKey)
+      : `/v1/media/${asset.id}/content`;
     const updated = await this.repos.media.markUploaded({
       assetId: asset.id,
       url: publicUrl,
@@ -139,16 +200,24 @@ export class MediaService {
       throw badRequest("Media has not been uploaded yet");
     }
 
-    const absolutePath = path.join(
-      process.cwd(),
-      ".media-uploads",
-      (
-        await this.repos.media.findById(assetId)
-      )!.storageKey,
-    );
+    const row = await this.repos.media.findById(assetId);
+    if (!row) {
+      throw notFound("Media asset not found");
+    }
 
-    const { readFile } = await import("node:fs/promises");
-    const bytes = await readFile(absolutePath);
+    let bytes: Buffer;
+    if (objectStorageConfigured(this.config)) {
+      bytes = await getObject(this.config, row.storageKey);
+    } else {
+      const absolutePath = path.join(
+        process.cwd(),
+        ".media-uploads",
+        row.storageKey,
+      );
+      const { readFile } = await import("node:fs/promises");
+      bytes = await readFile(absolutePath);
+    }
+
     return {
       bytes,
       mimeType: asset.mimeType,

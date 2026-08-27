@@ -107,7 +107,7 @@ void main() {
     expect(find.byType(VendorBottomNav), findsOneWidget);
   });
 
-  testWidgets('pending accept button opens payment claimed', (tester) async {
+  testWidgets('pending accept button opens order details', (tester) async {
     setPhoneSize(tester);
 
     await pumpVendorShell(
@@ -121,8 +121,8 @@ void main() {
     await tester.tap(find.byKey(const Key('pending_order_accept_button')));
     await tester.pumpAndSettle();
 
-    expect(find.byType(PaymentClaimedScreen), findsOneWidget);
-    expect(find.text('PAYMENT CLAIMED'), findsOneWidget);
+    expect(find.byType(OrderDetailsScreen), findsOneWidget);
+    expect(find.text('Waiting for customer payment'), findsOneWidget);
   });
 
   testWidgets('pending order opens new order request', (tester) async {
@@ -144,7 +144,7 @@ void main() {
   });
 
   testWidgets(
-    'accept order opens payment claimed then proceeds to dashboard',
+    'accept order opens order details after customer payment claim',
     (tester) async {
       setPhoneSize(tester);
 
@@ -156,22 +156,14 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('#1032 · Rahul Sharma'));
+      await tester.tap(find.text('Active'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('accept_order_button')));
+      await tester.tap(find.text('#1031 · Priya Nair'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(PaymentClaimedScreen), findsOneWidget);
-      expect(find.text('PAYMENT CLAIMED'), findsOneWidget);
-      expect(find.text('Rahul marked as paid'), findsOneWidget);
-
-      await tester.tap(find.byKey(const Key('payment_received_button')));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(VendorDashboardScreen), findsOneWidget);
-      expect(find.byType(VendorBottomNav), findsOneWidget);
-      expect(find.byType(PaymentClaimedScreen), findsNothing);
+      expect(find.byType(OrderDetailsScreen), findsOneWidget);
+      expect(find.text('Ready for Dispatch'), findsOneWidget);
     },
   );
 

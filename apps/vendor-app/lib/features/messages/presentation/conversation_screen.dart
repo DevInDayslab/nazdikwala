@@ -5,7 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:url_launcher/url_launcher.dart';
+
+import '../../../core/utils/phone_launcher.dart';
 
 import '../../../core/config/app_config.dart';
 
@@ -138,15 +139,14 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   }
 
   Future<void> _callCustomer() async {
-    final phone = _conversation.phoneE164;
-    if (phone == null || phone.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Phone number not available')),
-      );
-      return;
-    }
-    final uri = Uri(scheme: 'tel', path: phone);
-    await launchUrl(uri);
+    await launchPhoneCall(
+      _conversation.phoneE164,
+      onError: (message) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message)),
+        );
+      },
+    );
   }
 
   void _openOrder() {

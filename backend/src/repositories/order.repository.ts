@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, lte, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -9,6 +9,7 @@ import {
   orders,
   payments,
   reviews,
+  vendors,
 } from "../db/schema/index.js";
 
 const ACTIVE_STATUSES = [
@@ -484,5 +485,50 @@ export class OrderRepository {
       resourceId,
       responseBody,
     });
+  }
+
+  async listDisputedOrders() {
+    return this.db
+      .select()
+      .from(orders)
+      .where(eq(orders.orderStatus, "DISPUTED"))
+      .orderBy(desc(orders.createdAt))
+      .limit(100);
+  }
+
+  async listExpiredDisputes(now = new Date()) {
+    return this.db
+      .select()
+      .from(orders)
+      .where(
+        and(
+          eq(orders.paymentMode, "DIRECT_UPI"),
+          lte(orders.disputeDeadlineAt, now),
+          or(
+            eq(orders.orderStatus, "DISPUTED"),
+            eq(orders.orderStatus, "CONFIRMED"),
+          ),
+        ),
+      )
+      .limit(100);
+  }
+
+  async recomputeVendorRating(vendorId: string) {
+    const rows = await this.db
+      .select({
+        avg: sql<string>`coalesce(avg(${reviews.rating}), 0)`,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(reviews)
+      .where(eq(reviews.vendorId, vendorId));
+
+    const avg = Number(rows[0]?.avg ?? 0);
+    await this.db
+      .update(vendors)
+      .set({
+        ratingAverage: avg.toFixed(2),
+        updatedAt: new Date(),
+      })
+      .where(eq(vendors.id, vendorId));
   }
 }

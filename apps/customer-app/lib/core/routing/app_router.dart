@@ -32,6 +32,7 @@ import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/profile/presentation/profile_screens.dart';
 import '../../features/search/presentation/search_screen.dart';
 import '../../features/services/presentation/urban_services_screen.dart';
+import '../../features/bookings/presentation/my_bookings_screen.dart';
 import '../../features/shell/presentation/customer_shell.dart';
 import '../../features/products/presentation/product_detail_screen.dart';
 import '../../features/messages/presentation/chat_screen.dart';
@@ -291,6 +292,11 @@ GoRouter createAppRouter({required SharedPreferences prefs}) {
                         },
                       ),
                     ],
+                  ),
+                  GoRoute(
+                    path: 'bookings',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const MyBookingsScreen(),
                   ),
                   GoRoute(
                     path: 'edit',

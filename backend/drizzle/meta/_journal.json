@@ -50,6 +50,13 @@
       "when": 1787559000000,
       "tag": "0006_bookings_and_job_applications",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1787559100000,
+      "tag": "0007_platform_features",
+      "breakpoints": true
     }
   ]
 }

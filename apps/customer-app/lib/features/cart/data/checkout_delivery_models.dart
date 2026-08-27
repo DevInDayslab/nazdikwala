@@ -3,6 +3,26 @@ import '../../products/data/products_mock_data.dart';
 import 'cart_formatters.dart';
 import 'cart_models.dart';
 
+/// Vendor-level delivery settings used at checkout.
+class VendorCheckoutFulfillment {
+  const VendorCheckoutFulfillment({
+    required this.supportsDelivery,
+    this.deliveryFeeMinor = 0,
+    this.supportsFastDelivery = false,
+    this.fastDeliverySurchargeMinor = 0,
+  });
+
+  final bool supportsDelivery;
+  final int deliveryFeeMinor;
+  final bool supportsFastDelivery;
+  final int fastDeliverySurchargeMinor;
+
+  int get deliveryFeeRupees => (deliveryFeeMinor / 100).round();
+
+  int get fastDeliverySurchargeRupees =>
+      (fastDeliverySurchargeMinor / 100).round();
+}
+
 enum CheckoutDeliveryMode {
   pickup,
   deliveryToAddress,
@@ -81,9 +101,14 @@ class CheckoutDeliverySelection {
 abstract final class CheckoutDeliveryResolver {
   static CheckoutDeliveryConfig resolve(
     CartSellerGroup group, {
+    VendorCheckoutFulfillment? vendorFulfillment,
     required bool shopSupportsFastDelivery,
     int? shopFastDeliverySurcharge,
   }) {
+    if (vendorFulfillment != null) {
+      return _resolveFromVendor(vendorFulfillment);
+    }
+
     ProductFulfillmentOption? pickupOption;
     ProductFulfillmentOption? deliveryOption;
     var supportsPickup = false;
@@ -138,6 +163,37 @@ abstract final class CheckoutDeliveryResolver {
       deliveryOption: deliveryOption,
       deliveryFee: maxDeliveryFee,
       fastDeliverySurcharge: fastDeliverySurcharge,
+    );
+  }
+
+  static CheckoutDeliveryConfig _resolveFromVendor(
+    VendorCheckoutFulfillment vendorFulfillment,
+  ) {
+    final deliveryFee = vendorFulfillment.deliveryFeeRupees;
+    const pickupOption = ProductFulfillmentOption(
+      type: ProductFulfillmentType.pickup,
+      title: 'Pickup by Self',
+      subtitle: 'No delivery charges',
+    );
+    final deliveryOption = vendorFulfillment.supportsDelivery
+        ? ProductFulfillmentOption(
+            type: ProductFulfillmentType.delivery,
+            title: 'Delivery to Address',
+            subtitle: deliveryFee > 0
+                ? 'Delivery charges ₹$deliveryFee'
+                : 'No delivery charges',
+          )
+        : null;
+
+    return CheckoutDeliveryConfig(
+      supportsPickup: true,
+      supportsDelivery: vendorFulfillment.supportsDelivery,
+      supportsFastDelivery: vendorFulfillment.supportsFastDelivery &&
+          vendorFulfillment.supportsDelivery,
+      pickupOption: pickupOption,
+      deliveryOption: deliveryOption,
+      deliveryFee: deliveryFee,
+      fastDeliverySurcharge: vendorFulfillment.fastDeliverySurchargeRupees,
     );
   }
 
