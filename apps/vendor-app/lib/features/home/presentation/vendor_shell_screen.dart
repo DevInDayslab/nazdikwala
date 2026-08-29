@@ -25,6 +25,7 @@ import '../../messages/presentation/conversation_screen.dart';
 import '../../messages/domain/message_thread.dart';
 import '../../messages/domain/vendor_conversation.dart';
 import '../../messages/application/messages_provider.dart';
+import '../../notifications/application/notifications_provider.dart';
 import '../../orders/application/orders_provider.dart';
 import '../../orders/domain/order_details.dart';
 import '../../orders/domain/rider_assignment.dart';
@@ -98,7 +99,30 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
       });
       _startLiveRefresh();
       unawaited(ref.read(vendorMessagesProvider.notifier).startInboxWatch());
+      unawaited(initializeVendorPushNotifications(ref));
     });
+  }
+
+  Future<void> _openOrderFromNotification(String orderId) async {
+    try {
+      final detail =
+          await ref.read(ordersProvider.notifier).loadOrderDetail(orderId);
+      if (!mounted) return;
+      setState(() => _selected = VendorNavItem.orders);
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => _buildOrderDetailsScreen(
+            order: detail.summary.toVendorOrder(),
+            details: detail.toOrderDetails(),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open order from notification.')),
+      );
+    }
   }
 
   void _startLiveRefresh() {
@@ -335,6 +359,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
           TextButton(
             onPressed: () async {
               Navigator.of(dialogContext).pop();
+              await unregisterVendorPushNotifications(ref);
               await ref.read(authRepositoryProvider).logout();
               await ref.read(vendorProfileLocalStoreProvider).clear();
               ShopImageMemoryCache.clear();
@@ -704,6 +729,12 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<String?>(vendorNotificationOrderIdProvider, (previous, next) {
+      if (next == null || next.isEmpty) return;
+      ref.read(vendorNotificationOrderIdProvider.notifier).setOrderId(null);
+      unawaited(_openOrderFromNotification(next));
+    });
+
     final messagesBadgeCount = ref.watch(vendorMessagesUnreadBadgeProvider);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(

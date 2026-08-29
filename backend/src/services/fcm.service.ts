@@ -2,6 +2,17 @@ import { SignJWT, importPKCS8 } from "jose";
 
 import type { Env } from "../config/env.js";
 
+export type FcmSendResult = {
+  sent: number;
+  failed: number;
+  invalidTokens: string[];
+};
+
+type TokenSendOutcome = {
+  ok: boolean;
+  invalid: boolean;
+};
+
 export class FcmService {
   private accessTokenCache: { token: string; expiresAt: number } | null = null;
 
@@ -66,49 +77,122 @@ export class FcmService {
     return body.access_token;
   }
 
+  private isInvalidTokenError(payload: unknown) {
+    if (!payload || typeof payload !== "object") return false;
+    const error = (payload as { error?: { details?: unknown[]; status?: string } })
+      .error;
+    if (!error) return false;
+
+    if (error.status === "NOT_FOUND") {
+      return true;
+    }
+
+    const details = error.details;
+    if (!Array.isArray(details)) return false;
+
+    return details.some((detail) => {
+      if (!detail || typeof detail !== "object") return false;
+      const errorCode = (detail as { errorCode?: string }).errorCode;
+      return (
+        errorCode === "UNREGISTERED" ||
+        errorCode === "INVALID_ARGUMENT" ||
+        errorCode === "SENDER_ID_MISMATCH"
+      );
+    });
+  }
+
+  private async sendSingleToken(input: {
+    accessToken: string;
+    token: string;
+    title: string;
+    body: string;
+    data?: Record<string, string>;
+  }): Promise<TokenSendOutcome> {
+    const response = await fetch(
+      `https://fcm.googleapis.com/v1/projects/${this.config.fcm.projectId}/messages:send`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${input.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message: {
+            token: input.token,
+            notification: {
+              title: input.title,
+              body: input.body,
+            },
+            data: input.data,
+            android: {
+              priority: "HIGH",
+              notification: {
+                channel_id: "nazdikwala_default",
+              },
+            },
+            apns: {
+              payload: {
+                aps: {
+                  sound: "default",
+                },
+              },
+            },
+          },
+        }),
+      },
+    );
+
+    if (response.ok) {
+      return { ok: true, invalid: false };
+    }
+
+    let payload: unknown = null;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+
+    return {
+      ok: false,
+      invalid: this.isInvalidTokenError(payload),
+    };
+  }
+
   async sendToTokens(input: {
     tokens: string[];
     title: string;
     body: string;
     data?: Record<string, string>;
-  }) {
+  }): Promise<FcmSendResult> {
     if (!this.isConfigured() || input.tokens.length === 0) {
-      return { sent: 0, failed: input.tokens.length };
+      return { sent: 0, failed: input.tokens.length, invalidTokens: [] };
     }
 
     const accessToken = await this.getAccessToken();
     let sent = 0;
     let failed = 0;
+    const invalidTokens: string[] = [];
 
     for (const token of input.tokens) {
-      const response = await fetch(
-        `https://fcm.googleapis.com/v1/projects/${this.config.fcm.projectId}/messages:send`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            message: {
-              token,
-              notification: {
-                title: input.title,
-                body: input.body,
-              },
-              data: input.data,
-            },
-          }),
-        },
-      );
+      const outcome = await this.sendSingleToken({
+        accessToken,
+        token,
+        title: input.title,
+        body: input.body,
+        data: input.data,
+      });
 
-      if (response.ok) {
+      if (outcome.ok) {
         sent += 1;
       } else {
         failed += 1;
+        if (outcome.invalid) {
+          invalidTokens.push(token);
+        }
       }
     }
 
-    return { sent, failed };
+    return { sent, failed, invalidTokens };
   }
 }

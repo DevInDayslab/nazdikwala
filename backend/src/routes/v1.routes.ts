@@ -71,6 +71,7 @@ import {
   bookingIdParamsSchema,
   createTableBookingBodySchema,
   deviceRegisterBodySchema,
+  notificationsListQuerySchema,
   reportCreateBodySchema,
   serviceBookingCreateBodySchema,
   serviceBookingStatusBodySchema,
@@ -1503,10 +1504,34 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   app.get(
     "/notifications",
-    { preHandler: [authenticate, validateQuery(paginationQuerySchema)] },
+    {
+      preHandler: [
+        authenticate,
+        validateQuery(notificationsListQuerySchema),
+      ],
+    },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
-      return { data: await services.notification.list(user.id) };
+      const query = notificationsListQuerySchema.parse(request.query ?? {});
+      return services.notification.list(user.id, query.limit, query.cursor);
+    },
+  );
+
+  app.get(
+    "/notifications/unread-count",
+    { preHandler: [authenticate] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.notification.unreadCount(user.id);
+    },
+  );
+
+  app.post(
+    "/notifications/read-all",
+    { preHandler: [authenticate] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.notification.markAllRead(user.id);
     },
   );
 
@@ -1522,6 +1547,21 @@ export async function registerV1Routes(app: FastifyInstance) {
       const user = (request as AuthenticatedRequest).user;
       const { notificationId } = request.params as { notificationId: string };
       return services.notification.markRead(user.id, notificationId);
+    },
+  );
+
+  app.delete(
+    "/notifications/:notificationId",
+    {
+      preHandler: [
+        authenticate,
+        validateParams(notificationIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { notificationId } = request.params as { notificationId: string };
+      return services.notification.delete(user.id, notificationId);
     },
   );
 

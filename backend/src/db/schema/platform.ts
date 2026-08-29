@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -24,6 +25,7 @@ import {
   reportStatusEnum,
   serviceBookingStatusEnum,
 } from "./enums.js";
+import { notificationTypeEnum } from "./enums.js";
 import { products, services } from "./catalog.js";
 import { users } from "./identity.js";
 import { orders } from "./orders.js";
@@ -258,6 +260,39 @@ export const adEvents = pgTable(
     index("ad_events_vendor_id_idx").on(table.vendorId),
     index("ad_events_user_id_idx").on(table.userId),
     index("ad_events_created_at_idx").on(table.createdAt),
+  ],
+);
+
+export const adminNotificationCampaigns = pgTable(
+  "admin_notification_campaigns",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    createdByUserId: uuid("created_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    title: varchar("title", { length: 255 }).notNull(),
+    body: text("body").notNull(),
+    type: notificationTypeEnum("type").notNull().default("SYSTEM"),
+    targetType: varchar("target_type", { length: 32 }).notNull(),
+    targetUserIds: jsonb("target_user_ids").$type<string[]>(),
+    payload: jsonb("payload").$type<Record<string, unknown>>(),
+    status: varchar("status", { length: 32 }).notNull().default("PENDING"),
+    recipientCount: integer("recipient_count").notNull().default(0),
+    sentCount: integer("sent_count").notNull().default(0),
+    failedCount: integer("failed_count").notNull().default(0),
+    errorMessage: text("error_message"),
+    idempotencyKey: varchar("idempotency_key", { length: 128 }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("admin_notification_campaigns_idempotency_uidx")
+      .on(table.idempotencyKey)
+      .where(sql`${table.idempotencyKey} is not null`),
+    index("admin_notification_campaigns_created_at_idx").on(table.createdAt),
+    index("admin_notification_campaigns_status_idx").on(table.status),
   ],
 );
 

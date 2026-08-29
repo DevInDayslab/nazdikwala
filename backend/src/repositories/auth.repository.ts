@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -143,5 +143,23 @@ export class AuthRepository {
       .where(eq(users.id, userId))
       .limit(1);
     return rows[0] ?? null;
+  }
+
+  async listActiveUserIdsByRole(
+    role: "CUSTOMER" | "VENDOR" | "DELIVERY_PARTNER" | "ADMIN",
+  ) {
+    const rows = await this.db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.role, role), eq(users.isActive, true)));
+    return rows.map((row) => row.id);
+  }
+
+  async findUsersByIds(userIds: string[]) {
+    if (userIds.length === 0) return [];
+    return this.db
+      .select({ id: users.id, role: users.role, isActive: users.isActive })
+      .from(users)
+      .where(inArray(users.id, userIds));
   }
 }

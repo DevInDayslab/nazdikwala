@@ -1,170 +1,124 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 
-type PendingVendor = {
-  id: string;
-  name: string;
-  phone: string | null;
-  locality: string | null;
-  verificationStatus: string;
-  createdAt: string;
-};
+import {
+  ErrorBlock,
+  LoadingBlock,
+  PageHeader,
+  StatCard,
+  StatusBadge,
+} from "@/components/ui";
+import { uiStyles } from "@/components/ui";
+import type { DashboardStats } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { formatCurrency } from "@/lib/hooks";
 
-type Dashboard = {
-  pendingVendorCount: number;
-  pendingReportCount: number;
-};
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/v1";
-
-export default function AdminHomePage() {
-  const [accessToken, setAccessToken] = useState("");
-  const [dashboard, setDashboard] = useState<Dashboard | null>(null);
-  const [pendingVendors, setPendingVendors] = useState<PendingVendor[]>([]);
+export default function DashboardPage() {
+  const { api, token } = useAuth();
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [pendingVendors, setPendingVendors] = useState<
+    Array<{ id: string; name: string; phone: string | null; locality: string | null }>
+  >([]);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  const authHeaders = useCallback(
-    () => ({
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    }),
-    [accessToken],
-  );
-
-  const loadData = useCallback(async () => {
-    if (!accessToken) {
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const [dashboardRes, vendorsRes] = await Promise.all([
-        fetch(`${API_BASE}/admin/dashboard`, { headers: authHeaders() }),
-        fetch(`${API_BASE}/admin/vendors/pending`, { headers: authHeaders() }),
-      ]);
-
-      if (!dashboardRes.ok || !vendorsRes.ok) {
-        throw new Error("Failed to load admin data. Check token and ADMIN role.");
-      }
-
-      setDashboard(await dashboardRes.json());
-      const vendorsBody = await vendorsRes.json();
-      setPendingVendors(vendorsBody.data ?? []);
-    } catch (loadError) {
-      setError(
-        loadError instanceof Error ? loadError.message : "Failed to load data",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [accessToken, authHeaders]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
-
-  async function verifyVendor(
-    vendorId: string,
-    status: "VERIFIED" | "REJECTED" | "SUSPENDED",
-  ) {
-    const response = await fetch(
-      `${API_BASE}/admin/vendors/${vendorId}/verification`,
-      {
-        method: "POST",
-        headers: authHeaders(),
-        body: JSON.stringify({ status }),
-      },
-    );
-    if (!response.ok) {
-      setError("Vendor verification update failed");
+    if (!token) {
       return;
     }
-    await loadData();
-  }
+
+    async function load() {
+      setLoading(true);
+      setError(null);
+      try {
+        const [dashboard, vendors] = await Promise.all([
+          api.getDashboard(),
+          api.listPendingVendors(),
+        ]);
+        setStats(dashboard);
+        setPendingVendors(vendors.data);
+      } catch (loadError) {
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : "Failed to load dashboard",
+        );
+      } finally {
+        setLoading(false);
+      }
+    }
+    void load();
+  }, [api, token]);
+
+  if (loading) return <LoadingBlock />;
+  if (error) return <ErrorBlock message={error} />;
+  if (!stats) return <ErrorBlock message="No dashboard data" />;
 
   return (
-    <main style={{ fontFamily: "system-ui", padding: 24, maxWidth: 960 }}>
-      <h1>Nazdikwala Admin</h1>
-      <p>Operational dashboard for vendor verification and moderation.</p>
-
-      <section style={{ marginTop: 24 }}>
-        <label htmlFor="token">Admin access token</label>
-        <br />
-        <input
-          id="token"
-          type="password"
-          value={accessToken}
-          onChange={(event) => setAccessToken(event.target.value)}
-          placeholder="Paste JWT from /v1/admin/auth/login"
-          style={{ width: "100%", maxWidth: 640, marginTop: 8, padding: 8 }}
+    <div className={uiStyles.page}>
+      <PageHeader
+        title="Dashboard"
+        description="Platform overview and pending operational work."
+      />
+      <div className={uiStyles.statsGrid}>
+        <StatCard label="Users" value={stats.totalUsers} />
+        <StatCard label="Vendors" value={stats.totalVendors} />
+        <StatCard label="Delivery partners" value={stats.totalDeliveryPartners} />
+        <StatCard label="Orders" value={stats.totalOrders} />
+        <StatCard label="Orders (7d)" value={stats.ordersLast7Days} />
+        <StatCard label="GMV" value={formatCurrency(stats.gmvTotal)} />
+        <StatCard label="Pending vendors" value={stats.pendingVendorCount} />
+        <StatCard label="Pending reports" value={stats.pendingReportCount} />
+        <StatCard label="Payment disputes" value={stats.disputedPaymentCount} />
+        <StatCard label="Active ad campaigns" value={stats.activeAdCampaignCount} />
+        <StatCard
+          label="Push notifications sent"
+          value={stats.notificationSentCount ?? 0}
         />
-      </section>
+      </div>
 
-      {error ? (
-        <p style={{ color: "#b00020", marginTop: 16 }}>{error}</p>
-      ) : null}
-
-      {loading ? <p style={{ marginTop: 16 }}>Loading…</p> : null}
-
-      {dashboard ? (
-        <section style={{ marginTop: 24, display: "flex", gap: 16 }}>
-          <StatCard label="Pending vendors" value={dashboard.pendingVendorCount} />
-          <StatCard label="Pending reports" value={dashboard.pendingReportCount} />
-        </section>
-      ) : null}
-
-      <section style={{ marginTop: 32 }}>
-        <h2>Pending vendor verification</h2>
+      <section className={uiStyles.panel}>
+        <div className={uiStyles.panelHeader}>
+          <strong>Pending vendor verification</strong>
+          <Link href="/vendors?status=PENDING" className={uiStyles.linkBtn}>
+            View all
+          </Link>
+        </div>
         {pendingVendors.length === 0 ? (
-          <p>No pending vendors.</p>
+          <div className={uiStyles.empty}>No pending vendors.</div>
         ) : (
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead>
-              <tr>
-                <th align="left">Shop</th>
-                <th align="left">Phone</th>
-                <th align="left">Locality</th>
-                <th align="left">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pendingVendors.map((vendor) => (
-                <tr key={vendor.id}>
-                  <td>{vendor.name}</td>
-                  <td>{vendor.phone ?? "—"}</td>
-                  <td>{vendor.locality ?? "—"}</td>
-                  <td>
-                    <button type="button" onClick={() => verifyVendor(vendor.id, "VERIFIED")}>
-                      Verify
-                    </button>{" "}
-                    <button type="button" onClick={() => verifyVendor(vendor.id, "REJECTED")}>
-                      Reject
-                    </button>
-                  </td>
+          <div className={uiStyles.tableWrap}>
+            <table className={uiStyles.table}>
+              <thead>
+                <tr>
+                  <th>Shop</th>
+                  <th>Phone</th>
+                  <th>Locality</th>
+                  <th>Status</th>
+                  <th />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {pendingVendors.map((vendor) => (
+                  <tr key={vendor.id}>
+                    <td>{vendor.name}</td>
+                    <td>{vendor.phone ?? "—"}</td>
+                    <td>{vendor.locality ?? "—"}</td>
+                    <td>
+                      <StatusBadge status="PENDING" />
+                    </td>
+                    <td>
+                      <Link href={`/vendors/${vendor.id}`}>Review</Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
-    </main>
-  );
-}
-
-function StatCard({ label, value }: { label: string; value: number }) {
-  return (
-    <div
-      style={{
-        border: "1px solid #ddd",
-        borderRadius: 8,
-        padding: 16,
-        minWidth: 160,
-      }}
-    >
-      <div style={{ fontSize: 12, color: "#666" }}>{label}</div>
-      <div style={{ fontSize: 28, fontWeight: 700 }}>{value}</div>
     </div>
   );
 }

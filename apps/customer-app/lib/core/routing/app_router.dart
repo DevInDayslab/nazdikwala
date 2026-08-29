@@ -40,6 +40,7 @@ import '../../features/shell/presentation/customer_shell.dart';
 import '../../features/products/presentation/product_detail_screen.dart';
 import '../../features/messages/presentation/chat_screen.dart';
 import '../../features/messages/presentation/messages_screen.dart';
+import '../../features/notifications/presentation/notifications_inbox_screen.dart';
 import '../../features/shops/presentation/shop_catalogue_screen.dart';
 import '../../features/shops/presentation/shop_detail_screen.dart';
 import '../../features/shops/presentation/shops_near_you_screen.dart';
@@ -317,6 +318,12 @@ GoRouter createAppRouter({required SharedPreferences prefs}) {
                     path: 'bookings',
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) => const MyBookingsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'notifications',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        const NotificationsInboxScreen(),
                   ),
                   GoRoute(
                     path: 'edit',

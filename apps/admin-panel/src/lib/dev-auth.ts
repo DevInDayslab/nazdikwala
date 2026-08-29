@@ -1,0 +1,2 @@
+export const DEFAULT_ADMIN_PHONE = "1111111111";
+export const DEFAULT_ADMIN_PASSWORD = "123456";

@@ -1762,32 +1762,3 @@ export class PaymentService {
     };
   }
 }
-
-export class NotificationService {
-  constructor(private readonly repos: Repositories) {}
-
-  async list(userId: string) {
-    const notifications = await this.repos.notification.listForUser(userId);
-    return notifications.map((n) => ({
-      id: n.id,
-      type: n.type,
-      title: n.title,
-      body: n.body,
-      data: n.data,
-      readAt: n.readAt?.toISOString() ?? null,
-      createdAt: n.createdAt.toISOString(),
-    }));
-  }
-
-  async markRead(userId: string, notificationId: string) {
-    const notification = await this.repos.notification.markRead(
-      notificationId,
-      userId,
-    );
-    if (!notification) throw notFound("Notification not found");
-    return {
-      id: notification.id,
-      readAt: notification.readAt?.toISOString(),
-    };
-  }
-}

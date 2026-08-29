@@ -22,6 +22,7 @@ import {
 } from "../repositories/verticals.repository.js";
 import {
   AdRepository,
+  AdminNotificationCampaignRepository,
   DeviceRepository,
   IntegrationRepository,
   LocalEventRepository,
@@ -31,6 +32,7 @@ import {
   ServiceBookingRepository,
   WhatsAppEventRepository,
 } from "../repositories/platform.repository.js";
+import { AdminRepository } from "../repositories/admin.repository.js";
 
 export function createRepositories(db: PostgresJsDatabase<typeof schema>) {
   return {
@@ -60,6 +62,8 @@ export function createRepositories(db: PostgresJsDatabase<typeof schema>) {
     masterCatalog: new MasterCatalogRepository(db),
     integration: new IntegrationRepository(db),
     notificationDelivery: new NotificationDeliveryRepository(db),
+    adminNotificationCampaign: new AdminNotificationCampaignRepository(db),
+    admin: new AdminRepository(db),
   };
 }
 

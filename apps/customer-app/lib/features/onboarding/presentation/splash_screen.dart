@@ -9,6 +9,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../notifications/application/notifications_provider.dart';
 import '../application/onboarding_provider.dart';
 import '../application/startup_routing.dart';
 
@@ -44,6 +45,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       if (onboarding.isAuthenticated || onboarding.isOnboardingComplete) {
         await ref.read(onboardingProvider.notifier).clearStaleSessionFlags();
       }
+    }
+
+    if (AppConfig.useApi && hasSession) {
+      await initializePushNotifications(ref);
     }
 
     if (!mounted) return;

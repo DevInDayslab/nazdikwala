@@ -12,3 +12,4 @@ export * from "./bookings.js";
 export * from "./platform.js";
 export * from "./payments-ext.js";
 export * from "./delivery.js";
+export * from "./admin-ops.js";

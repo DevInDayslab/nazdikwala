@@ -38,6 +38,14 @@ export const authLoginBodySchema = z.object({
     .regex(/^\d{10}$/, "Phone must be a 10-digit mobile number"),
 });
 
+export const adminPasswordLoginBodySchema = z.object({
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\d{10}$/, "Phone must be a 10-digit mobile number"),
+  password: z.string().trim().min(1).max(128),
+});
+
 export const vendorOtpVerifyBodySchema = z.object({
   phone: z
     .string()
@@ -584,4 +592,125 @@ export const imageEnhanceBodySchema = z.object({
 
 export const eventIdParamsSchema = z.object({
   eventId: z.string().uuid(),
+});
+
+export const notificationsListQuerySchema = paginationQuerySchema.extend({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export const adminNotificationsListQuerySchema = paginationQuerySchema.extend({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  status: z.enum(["PENDING", "COMPLETED", "FAILED"]).optional(),
+  query: z.string().trim().max(200).optional(),
+});
+
+export const adminNotificationSendBodySchema = z.object({
+  title: z.string().trim().min(1).max(255),
+  body: z.string().trim().min(1).max(4000),
+  type: z
+    .enum([
+      "ORDER_UPDATE",
+      "RESTOCK",
+      "PROMOTION",
+      "JOB",
+      "BOOKING",
+      "SYSTEM",
+    ])
+    .default("SYSTEM"),
+  target: z.enum(["ALL_CUSTOMERS", "ALL_VENDORS", "SELECTED_USERS"]),
+  userIds: z.array(z.string().uuid()).max(500).optional(),
+  payload: z.record(z.string(), z.unknown()).optional(),
+  idempotencyKey: z.string().trim().min(8).max(128).optional(),
+});
+
+export const adminListQuerySchema = paginationQuerySchema.extend({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  offset: z.coerce.number().int().min(0).default(0),
+  query: z.string().trim().max(200).optional(),
+  status: z.string().trim().max(64).optional(),
+  role: z.string().trim().max(32).optional(),
+  paymentStatus: z.string().trim().max(64).optional(),
+  paymentMode: z.string().trim().max(32).optional(),
+  vendorId: z.string().uuid().optional(),
+  userId: z.string().uuid().optional(),
+  fundingSource: z.enum(["PLATFORM", "VENDOR"]).optional(),
+});
+
+export const userIdParamsSchema = z.object({
+  userId: z.string().uuid(),
+});
+
+export const deliveryPartnerIdParamsSchema = z.object({
+  partnerId: z.string().uuid(),
+});
+
+export const couponIdParamsSchema = z.object({
+  couponId: z.string().uuid(),
+});
+
+export const adminUserBlockBodySchema = z.object({
+  isActive: z.boolean(),
+});
+
+export const adminRefundBodySchema = z.object({
+  reason: z.string().trim().max(1000).optional(),
+});
+
+export const adminDeliveryPartnerUpdateBodySchema = z.object({
+  verificationStatus: z
+    .enum(["PENDING", "VERIFIED", "REJECTED", "SUSPENDED"])
+    .optional(),
+  availabilityStatus: z.enum(["ONLINE", "OFFLINE", "SUSPENDED"]).optional(),
+  cashLimit: z.string().trim().max(32).optional(),
+  name: z.string().trim().max(255).optional(),
+});
+
+export const adminAdCampaignStatusBodySchema = z.object({
+  status: z.enum(["DRAFT", "PENDING", "ACTIVE", "PAUSED", "COMPLETED"]),
+});
+
+export const adminJobStatusBodySchema = z.object({
+  status: z.enum(["ACTIVE", "PAUSED", "FILLED", "EXPIRED"]),
+});
+
+export const adminCouponCreateBodySchema = z.object({
+  code: z.string().trim().min(3).max(64),
+  discountType: z.enum(["PERCENTAGE", "FIXED_AMOUNT", "FREE_DELIVERY"]),
+  discountValue: z.string().trim().min(1),
+  maximumDiscount: z.string().trim().optional(),
+  minimumOrderValue: z.string().trim().optional(),
+  usageLimit: z.coerce.number().int().min(1).optional(),
+  perUserLimit: z.coerce.number().int().min(1).optional(),
+  startsAt: z.string().datetime().optional(),
+  expiresAt: z.string().datetime().optional(),
+  label: z.string().trim().max(128).optional(),
+});
+
+export const adminMasterProductUpsertBodySchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().trim().min(1).max(255),
+  brand: z.string().trim().max(128).optional(),
+  categorySlug: z.string().trim().max(128).optional(),
+  barcode: z.string().trim().max(64).optional(),
+  imageUrl: z.string().url().optional(),
+  description: z.string().trim().max(2000).optional(),
+  suggestedMrp: z.string().trim().optional(),
+  isActive: z.boolean().optional(),
+});
+
+export const adminCategoryUpsertBodySchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().trim().min(1).max(255),
+  slug: z.string().trim().min(1).max(128),
+  description: z.string().trim().max(2000).optional(),
+  icon: z.string().trim().max(128).optional(),
+  imageUrl: z.string().url().optional(),
+  vendorKind: z.enum(["SHOP", "SERVICE_PROVIDER"]).optional(),
+  parentId: z.string().uuid().optional(),
+  isActive: z.boolean().optional(),
+});
+
+export const adminSettingUpdateBodySchema = z.object({
+  value: z.unknown(),
+  description: z.string().trim().max(500).optional(),
 });

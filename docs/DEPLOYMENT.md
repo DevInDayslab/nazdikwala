@@ -52,7 +52,22 @@ Set secrets in Railway service/environment variables, never in Git, client bundl
 | `OBJECT_STORAGE_ACCESS_KEY`, `OBJECT_STORAGE_SECRET_KEY` | when media enabled | Scoped server-only object storage credentials. |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | when Razorpay enabled | Payment API and webhook verification. |
 | `WHATSAPP_API_URL`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID` | when WhatsApp enabled | WhatsApp Business integration. |
-| `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` | when FCM enabled | Server-side FCM credentials; preserve newline handling for private key. |
+| `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` | when FCM enabled | Server-side FCM credentials from a Firebase service account JSON; preserve newline handling for `FCM_PRIVATE_KEY`. |
+
+### Firebase client apps (Flutter)
+
+Customer (`com.nazdikwala.customer`) and vendor (`com.nazdikwala.vendor`) apps use `firebase_core` + `firebase_messaging`.
+
+1. Create a Firebase project and add Android apps for both package names (and iOS when shipping to App Store).
+2. Download `google-services.json` into each app's `android/app/` directory (see `google-services.json.example` in each app).
+3. Run `flutterfire configure` or pass build-time dart-defines:
+   - `FIREBASE_PROJECT_ID`
+   - `FIREBASE_APP_ID`
+   - `FIREBASE_API_KEY`
+   - `FIREBASE_MESSAGING_SENDER_ID`
+   - `FIREBASE_STORAGE_BUCKET` (optional)
+4. Device tokens are registered with `POST /v1/me/devices` after login; removed on logout via `DELETE /v1/me/devices`.
+5. Admin broadcasts use `POST /v1/admin/notifications/send` (requires `ADMIN` role JWT).
 
 Planned additions must be named and documented before use: token-signing/identity configuration, allowed CORS origins, SMS credentials, Billing Baba credentials, error-monitoring DSN, and explicit webhook verification settings. Use Railway variable references for internal services where available. Rotate keys after suspected exposure and replay/disable affected webhooks as needed.
 

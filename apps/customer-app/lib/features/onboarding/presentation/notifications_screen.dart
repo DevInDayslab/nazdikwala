@@ -10,6 +10,7 @@ import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/onboarding_widgets.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../profile/application/profile_provider.dart';
+import '../../notifications/application/notifications_provider.dart';
 import '../application/onboarding_provider.dart';
 
 class NotificationsScreen extends ConsumerWidget {
@@ -20,6 +21,7 @@ class NotificationsScreen extends ConsumerWidget {
     final notificationsEnabled = status.isGranted;
 
     if (AppConfig.useApi) {
+      await initializePushNotifications(ref);
       await ref.read(profileProvider.notifier).updateNotificationPreferences(
             orderUpdates: true,
             offersAndDeals: true,
