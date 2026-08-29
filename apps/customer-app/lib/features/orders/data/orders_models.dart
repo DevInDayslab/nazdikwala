@@ -286,6 +286,49 @@ class OrderBillBreakdown {
   int get originalTotal => subtotal + taxAmount + deliveryFee + platformFee;
 }
 
+class OrderRefund {
+  const OrderRefund({
+    required this.id,
+    required this.status,
+    this.reason,
+    this.provider,
+  });
+
+  final String id;
+  final String status;
+  final String? reason;
+  final String? provider;
+
+  factory OrderRefund.fromJson(Map<String, dynamic> json) {
+    return OrderRefund(
+      id: json['id'] as String? ?? '',
+      status: json['status'] as String? ?? '',
+      reason: json['reason'] as String?,
+      provider: json['provider'] as String?,
+    );
+  }
+}
+
+class OrderDispute {
+  const OrderDispute({
+    required this.id,
+    required this.status,
+    required this.reason,
+  });
+
+  final String id;
+  final String status;
+  final String reason;
+
+  factory OrderDispute.fromJson(Map<String, dynamic> json) {
+    return OrderDispute(
+      id: json['id'] as String? ?? '',
+      status: json['status'] as String? ?? '',
+      reason: json['reason'] as String? ?? '',
+    );
+  }
+}
+
 class OrderDetail {
   const OrderDetail({
     required this.id,
@@ -318,6 +361,8 @@ class OrderDetail {
     this.rawOrderStatus,
     this.actions = const [],
     this.shopPhone,
+    this.refunds = const [],
+    this.disputes = const [],
   });
 
   final String id;
@@ -350,6 +395,8 @@ class OrderDetail {
   final String? rawOrderStatus;
   final List<String> actions;
   final String? shopPhone;
+  final List<OrderRefund> refunds;
+  final List<OrderDispute> disputes;
 
   bool get isCancelled =>
       pastStatus == PastOrderStatus.cancelled ||
@@ -500,6 +547,8 @@ class OrderDetail {
       rawOrderStatus: rawOrderStatus,
       actions: actions,
       shopPhone: shopPhone,
+      refunds: refunds,
+      disputes: disputes,
     );
   }
 }

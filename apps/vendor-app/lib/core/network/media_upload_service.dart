@@ -5,12 +5,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'api_client.dart';
 import 'api_url_resolver.dart';
 
+class MediaUploadResult {
+  const MediaUploadResult({required this.url, required this.assetId});
+
+  final String url;
+  final String assetId;
+}
+
 class MediaUploadService {
   MediaUploadService(this._apiClient);
 
   final ApiClient _apiClient;
 
   Future<String> uploadImageFile({
+    required String filePath,
+    required String purpose,
+  }) async {
+    final result = await uploadImage(filePath: filePath, purpose: purpose);
+    return result.url;
+  }
+
+  Future<MediaUploadResult> uploadImage({
     required String filePath,
     required String purpose,
   }) async {
@@ -31,6 +46,7 @@ class MediaUploadService {
       },
     );
 
+    final assetId = intent['assetId'] as String? ?? '';
     final uploadPath = intent['uploadUrl'] as String? ?? '';
     if (uploadPath.isEmpty) {
       throw StateError('Upload URL missing from media intent');
@@ -43,7 +59,17 @@ class MediaUploadService {
     );
 
     final rawUrl = uploaded['url'] as String? ?? uploadPath;
-    return ApiUrlResolver.resolve(rawUrl) ?? rawUrl;
+    return MediaUploadResult(
+      url: ApiUrlResolver.resolve(rawUrl) ?? rawUrl,
+      assetId: assetId,
+    );
+  }
+
+  Future<void> enhanceImage(String assetId) async {
+    await _apiClient.postJson(
+      '/v1/vendors/me/media/enhance',
+      body: {'assetId': assetId},
+    );
   }
 }
 

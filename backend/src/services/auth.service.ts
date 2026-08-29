@@ -8,7 +8,7 @@ import { verifyMsg91AccessToken } from "../utils/msg91.js";
 import { toStoredPhone } from "../utils/phone.js";
 import { serializeUser } from "../utils/serializers.js";
 
-type AppRole = "CUSTOMER" | "VENDOR";
+type AppRole = "CUSTOMER" | "VENDOR" | "DELIVERY_PARTNER";
 
 export class AuthService {
   constructor(
@@ -73,6 +73,52 @@ export class AuthService {
     const phone = await this.verifyMsg91Phone(accessToken, phoneHint);
     const user = await this.findOrCreateRoleUser(phone, "VENDOR");
     return this.buildAuthResponse(user);
+  }
+
+  async requestDeliveryOtp(_phone: string) {
+    if (this.config.apiEnv === "production") {
+      throw badRequest(
+        "Phone OTP is handled by the MSG91 widget on the client.",
+      );
+    }
+    return { success: true };
+  }
+
+  async verifyDeliveryOtp(phone: string, otp: string, name?: string) {
+    const storedPhone = toStoredPhone(phone);
+    this.assertDevOtp(otp);
+    const user = await this.findOrCreateRoleUser(
+      storedPhone,
+      "DELIVERY_PARTNER",
+    );
+    if (name?.trim()) {
+      await this.repos.auth.updateUserName(user.id, name.trim());
+    }
+    await this.ensureDeliveryProfile(user.id, storedPhone, name);
+    return this.buildAuthResponse(user);
+  }
+
+  async loginDeliveryWithMsg91(accessToken: string, phoneHint: string) {
+    const phone = await this.verifyMsg91Phone(accessToken, phoneHint);
+    const user = await this.findOrCreateRoleUser(phone, "DELIVERY_PARTNER");
+    await this.ensureDeliveryProfile(user.id, phone, user.name);
+    return this.buildAuthResponse(user);
+  }
+
+  private async ensureDeliveryProfile(
+    userId: string,
+    phone: string,
+    name?: string | null,
+  ) {
+    const existing = await this.repos.delivery.findPartnerByUserId(userId);
+    if (existing) return existing;
+    return this.repos.delivery.createPartner({
+      userId,
+      phone,
+      name,
+      verificationStatus:
+        this.config.apiEnv === "production" ? "PENDING" : "VERIFIED",
+    });
   }
 
   async refresh(refreshToken: string) {

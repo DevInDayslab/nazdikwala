@@ -60,4 +60,15 @@ class CatalogRepositoryImpl {
   Future<void> deleteProduct(String productId) async {
     await _apiClient.deleteJson('/v1/vendors/me/products/$productId');
   }
+
+  Future<List<MasterProductHit>> searchMaster(String query) async {
+    final body = await _apiClient.getJson(
+      '/v1/master-products/search',
+      queryParameters: {'q': query},
+    );
+    final data = body['data'] as List<dynamic>? ?? [];
+    return data
+        .map((item) => MasterProductHit.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
 }

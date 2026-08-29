@@ -8,6 +8,8 @@ import {
   coupons,
   inventory,
   jobs,
+  localEvents,
+  masterProducts,
   productHighlights,
   productPriceHistory,
   products,
@@ -660,6 +662,63 @@ async function seed() {
     midnightKitchenId,
     styleStudioId,
   });
+
+  const existingMaster = await db.select().from(masterProducts).limit(1);
+  if (existingMaster.length === 0) {
+    await db.insert(masterProducts).values([
+      {
+        name: "Amul Taaza Toned Milk 500ml",
+        brand: "Amul",
+        categorySlug: "grocery-kirana",
+        barcode: "8901262100016",
+        suggestedMrp: "28.00",
+        description: "Toned milk pouch",
+      },
+      {
+        name: "Parle-G Glucose Biscuits 70g",
+        brand: "Parle",
+        categorySlug: "grocery-kirana",
+        barcode: "8901030865237",
+        suggestedMrp: "10.00",
+        description: "Glucose biscuits pack",
+      },
+      {
+        name: "Maggi 2-Minute Noodles 70g",
+        brand: "Maggi",
+        categorySlug: "grocery-kirana",
+        barcode: "8901058899100",
+        suggestedMrp: "14.00",
+        description: "Instant noodles",
+      },
+    ]);
+  }
+
+  const existingEvents = await db.select().from(localEvents).limit(1);
+  if (existingEvents.length === 0) {
+    await db.insert(localEvents).values([
+      {
+        title: "MP Nagar Night Market",
+        description: "Food stalls, live music, and local crafts.",
+        venueName: "MP Nagar Zone 2",
+        address: "MP Nagar, Bhopal",
+        latitude: String(BHOPAL_LAT),
+        longitude: String(BHOPAL_LNG),
+        startsAt: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+        endsAt: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000 + 5 * 60 * 60 * 1000),
+        status: "PUBLISHED",
+      },
+      {
+        title: "Lake Drive Open Mic",
+        description: "Local artists at Upper Lake.",
+        venueName: "Boat Club",
+        address: "Upper Lake, Bhopal",
+        latitude: String(BHOPAL_LAT - 0.01),
+        longitude: String(BHOPAL_LNG - 0.01),
+        startsAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+        status: "PUBLISHED",
+      },
+    ]);
+  }
 
   console.info("Seed complete");
   await client.end();

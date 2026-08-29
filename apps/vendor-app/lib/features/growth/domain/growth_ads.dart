@@ -1,29 +1,55 @@
-/// Local preview models for Growth & Ads until wallet / campaign APIs are wired.
+/// Growth & Ads domain models.
 
-enum AdCampaignStatus { active, completed }
+enum AdCampaignStatus {
+  draft,
+  pending,
+  active,
+  paused,
+  completed;
 
-enum AdProductIntent { highIntent, brandAwareness }
+  static AdCampaignStatus fromApi(String value) {
+    switch (value.toUpperCase()) {
+      case 'DRAFT':
+        return AdCampaignStatus.draft;
+      case 'PENDING':
+        return AdCampaignStatus.pending;
+      case 'ACTIVE':
+        return AdCampaignStatus.active;
+      case 'PAUSED':
+        return AdCampaignStatus.paused;
+      case 'COMPLETED':
+      case 'ENDED':
+        return AdCampaignStatus.completed;
+      default:
+        return AdCampaignStatus.draft;
+    }
+  }
 
-class AdWalletSummary {
-  const AdWalletSummary({required this.balanceLabel});
-
-  final String balanceLabel;
+  String get label {
+    switch (this) {
+      case AdCampaignStatus.draft:
+        return 'Draft';
+      case AdCampaignStatus.pending:
+        return 'Pending';
+      case AdCampaignStatus.active:
+        return 'Active';
+      case AdCampaignStatus.paused:
+        return 'Paused';
+      case AdCampaignStatus.completed:
+        return 'Completed';
+    }
+  }
 }
 
-class AdProductOffer {
-  const AdProductOffer({
-    required this.id,
-    required this.title,
-    required this.priceLabel,
-    required this.tagLabel,
-    required this.intent,
-  });
+enum AdPromotionType {
+  vendor,
+  product;
 
-  final String id;
-  final String title;
-  final String priceLabel;
-  final String tagLabel;
-  final AdProductIntent intent;
+  String get apiValue =>
+      this == AdPromotionType.vendor ? 'SPONSORED_VENDOR' : 'SPONSORED_PRODUCT';
+
+  String get title =>
+      this == AdPromotionType.vendor ? 'Promote Shop' : 'Promote Product';
 }
 
 class CampaignPerformanceMetric {
@@ -36,12 +62,48 @@ class CampaignPerformanceMetric {
   final String label;
 }
 
+class CampaignAnalytics {
+  const CampaignAnalytics({
+    required this.impressions,
+    required this.clicks,
+    required this.ctr,
+    required this.spentMinor,
+    required this.remainingBudgetMinor,
+    required this.budgetMinor,
+  });
+
+  final int impressions;
+  final int clicks;
+  final double ctr;
+  final int spentMinor;
+  final int remainingBudgetMinor;
+  final int budgetMinor;
+
+  factory CampaignAnalytics.fromJson(Map<String, dynamic> json) {
+    return CampaignAnalytics(
+      impressions: _asInt(json['impressions']),
+      clicks: _asInt(json['clicks']),
+      ctr: (json['ctr'] as num?)?.toDouble() ?? 0,
+      spentMinor: _asInt(json['spentMinor']),
+      remainingBudgetMinor: _asInt(json['remainingBudgetMinor']),
+      budgetMinor: _asInt(json['budgetMinor']),
+    );
+  }
+}
+
 class AdCampaign {
   const AdCampaign({
     required this.id,
     required this.title,
     required this.status,
     required this.metricsLabel,
+    required this.impressions,
+    required this.clicks,
+    required this.spentMinor,
+    required this.remainingBudgetMinor,
+    required this.budgetMinor,
+    this.adType,
+    this.productId,
     this.dayProgressLabel,
     this.spendLabel,
     this.progress,
@@ -51,59 +113,84 @@ class AdCampaign {
   final String title;
   final AdCampaignStatus status;
   final String metricsLabel;
+  final int impressions;
+  final int clicks;
+  final int spentMinor;
+  final int remainingBudgetMinor;
+  final int budgetMinor;
+  final AdPromotionType? adType;
+  final String? productId;
   final String? dayProgressLabel;
   final String? spendLabel;
-
-  /// 0.0 – 1.0 spend/day progress for active campaigns.
   final double? progress;
+
+  factory AdCampaign.fromJson(Map<String, dynamic> json) {
+    final budgetMinor = _asInt(json['budgetMinor']);
+    final spentMinor = _asInt(json['spentMinor']);
+    final remaining = _asInt(json['remainingBudgetMinor']);
+    final ad = json['ad'] as Map<String, dynamic>?;
+    final adTypeRaw = ad?['adType'] as String?;
+    final adType = adTypeRaw == 'SPONSORED_PRODUCT'
+        ? AdPromotionType.product
+        : adTypeRaw == 'SPONSORED_VENDOR'
+            ? AdPromotionType.vendor
+            : null;
+
+    return AdCampaign(
+      id: json['id'] as String? ?? '',
+      title: json['name'] as String? ?? 'Campaign',
+      status: AdCampaignStatus.fromApi(json['status'] as String? ?? 'DRAFT'),
+      metricsLabel: 'Views and clicks update after impressions',
+      impressions: 0,
+      clicks: 0,
+      spentMinor: spentMinor,
+      remainingBudgetMinor: remaining,
+      budgetMinor: budgetMinor,
+      adType: adType,
+      productId: ad?['productId'] as String?,
+      spendLabel:
+          '₹${(spentMinor / 100).toStringAsFixed(0)} / ₹${(budgetMinor / 100).toStringAsFixed(0)} spent',
+      progress: budgetMinor > 0 ? spentMinor / budgetMinor : null,
+    );
+  }
 }
 
 class GrowthAdsSnapshot {
   const GrowthAdsSnapshot({
-    required this.wallet,
-    required this.products,
     required this.performance,
     required this.campaigns,
   });
 
-  final AdWalletSummary wallet;
-  final List<AdProductOffer> products;
   final List<CampaignPerformanceMetric> performance;
   final List<AdCampaign> campaigns;
 }
 
-/// Preview data matching the Growth & Ads design mock.
+int _asInt(dynamic value) {
+  if (value is int) return value;
+  if (value is num) return value.round();
+  if (value is String) return int.tryParse(value) ?? 0;
+  return 0;
+}
+
+/// Preview data for offline / widget tests.
 abstract final class GrowthAdsPreviewData {
-  static const snapshot = GrowthAdsSnapshot(
-    wallet: AdWalletSummary(balanceLabel: '₹500'),
-    products: [
-      AdProductOffer(
-        id: 'top-search',
-        title: 'Top Search Ad',
-        priceLabel: '₹99/day',
-        tagLabel: 'HIGH INTENT',
-        intent: AdProductIntent.highIntent,
-      ),
-      AdProductOffer(
-        id: 'category-dominator',
-        title: 'Category Dominator',
-        priceLabel: '₹249/3 days',
-        tagLabel: 'BRAND AWARENESS',
-        intent: AdProductIntent.brandAwareness,
-      ),
-    ],
-    performance: [
+  static final snapshot = GrowthAdsSnapshot(
+    performance: const [
       CampaignPerformanceMetric(valueLabel: '2.4K', label: 'Impressions'),
-      CampaignPerformanceMetric(valueLabel: '186', label: 'Menu Opens'),
-      CampaignPerformanceMetric(valueLabel: '24', label: 'WhatsApp Leads'),
+      CampaignPerformanceMetric(valueLabel: '186', label: 'Clicks'),
+      CampaignPerformanceMetric(valueLabel: '₹450', label: 'Amount Spent'),
     ],
-    campaigns: [
+    campaigns: const [
       AdCampaign(
         id: 'search-boost-ac',
         title: 'Search Boost – AC Repair',
         status: AdCampaignStatus.active,
         metricsLabel: '1.2k Views · 14 Clicks',
-        dayProgressLabel: 'Day 4 of 7',
+        impressions: 1200,
+        clicks: 14,
+        spentMinor: 4500,
+        remainingBudgetMinor: 5400,
+        budgetMinor: 9900,
         spendLabel: '₹45 / ₹99 spent',
         progress: 45 / 99,
       ),
@@ -112,6 +199,11 @@ abstract final class GrowthAdsPreviewData {
         title: 'Category Banner - Groceries',
         status: AdCampaignStatus.completed,
         metricsLabel: '3.8k Views · 210 Clicks',
+        impressions: 3800,
+        clicks: 210,
+        spentMinor: 9900,
+        remainingBudgetMinor: 0,
+        budgetMinor: 9900,
       ),
     ],
   );

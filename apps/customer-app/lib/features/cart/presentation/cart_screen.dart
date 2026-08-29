@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_config.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../data/checkout_constants.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../application/cart_provider.dart';
 import '../application/checkout_delivery_provider.dart';
@@ -147,7 +150,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                       }),
                       CartCouponCard(
                         applied: cart.couponApplied,
-                        onApply: notifier.toggleCoupon,
+                        couponLabel: cart.appliedCoupon?.label,
+                        onApply: () => _handleCouponTap(cart, groups),
                       ),
                       VGapPx(14),
                       CartBillDetails(
@@ -164,5 +168,80 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _handleCouponTap(
+    CartState cart,
+    List<CartSellerGroup> groups,
+  ) async {
+    final notifier = ref.read(cartProvider.notifier);
+    if (cart.couponApplied) {
+      notifier.clearCoupon();
+      return;
+    }
+
+    if (!AppConfig.useApi) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Coupons require API mode')),
+      );
+      return;
+    }
+
+    final vendorId = groups.isNotEmpty ? groups.first.sellerId : null;
+    if (vendorId == null) {
+      return;
+    }
+
+    final code = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        final controller = TextEditingController();
+        return AlertDialog(
+          title: const Text('Apply coupon'),
+          content: TextField(
+            controller: controller,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(hintText: 'Enter coupon code'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, controller.text.trim()),
+              child: const Text('Apply'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (code == null || code.isEmpty) return;
+
+    try {
+      final deliverySessions = ref.read(checkoutDeliveryProvider);
+      final deliveryFees = cartTotalDeliveryFees(cart, deliverySessions);
+      await notifier.applyCoupon(
+        code: code,
+        vendorId: vendorId,
+        paymentMode: CheckoutPaymentMethod.upi.apiValue,
+        deliveryFeeMinor: deliveryFees * 100,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Coupon applied')),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
   }
 }

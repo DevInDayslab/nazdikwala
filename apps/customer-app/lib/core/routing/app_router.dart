@@ -31,6 +31,9 @@ import '../../features/profile/presentation/edit_profile_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/profile/presentation/profile_screens.dart';
 import '../../features/search/presentation/search_screen.dart';
+import '../../features/events/presentation/events_screen.dart';
+import '../../features/events/presentation/event_detail_screen.dart';
+import '../../features/events/data/events_repository.dart';
 import '../../features/services/presentation/urban_services_screen.dart';
 import '../../features/bookings/presentation/my_bookings_screen.dart';
 import '../../features/shell/presentation/customer_shell.dart';
@@ -201,6 +204,23 @@ GoRouter createAppRouter({required SharedPreferences prefs}) {
                   GoRoute(
                     path: 'services',
                     builder: (context, state) => const UrbanServicesScreen(),
+                  ),
+                  GoRoute(
+                    path: 'events',
+                    builder: (context, state) => const EventsScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':eventId',
+                        builder: (context, state) {
+                          final eventId = state.pathParameters['eventId']!;
+                          final extra = state.extra;
+                          return EventDetailScreen(
+                            eventId: eventId,
+                            initial: extra is LocalEvent ? extra : null,
+                          );
+                        },
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'food/punjabi-dhaba',

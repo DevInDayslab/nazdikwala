@@ -38,6 +38,10 @@ class OrderDetails {
     required this.deliveryType,
     this.customerPhotoUrl,
     this.rider,
+    this.fulfillmentTypeCode,
+    this.platformDeliveryStatus,
+    this.platformPartnerName,
+    this.pendingRefundId,
   });
 
   final String? orderId;
@@ -57,6 +61,10 @@ class OrderDetails {
   final OrderFulfillmentStep currentStep;
   final VendorOrderDeliveryType deliveryType;
   final RiderAssignment? rider;
+  final String? fulfillmentTypeCode;
+  final String? platformDeliveryStatus;
+  final String? platformPartnerName;
+  final String? pendingRefundId;
 
   String get titleLabel => 'Order $orderNumber';
 
@@ -118,6 +126,24 @@ class OrderDetails {
   /// Rider details are required before dispatch when the shop delivers.
   bool get requiresRiderAssignment => canMarkOutForDelivery && isShopDelivery;
 
+  bool get isPartnerFulfillment => fulfillmentTypeCode == 'PARTNER_DELIVERY';
+
+  bool get canAssignPlatformDelivery {
+    if (!isPartnerFulfillment) return false;
+    const ready = {'CONFIRMED', 'PACKING'};
+    const open = {
+      null,
+      'PENDING_ASSIGNMENT',
+      'FAILED',
+      'REJECTED',
+      'CANCELLED',
+    };
+    return ready.contains(orderStatus) &&
+        open.contains(platformDeliveryStatus);
+  }
+
+  bool get canConfirmDirectUpiRefund => pendingRefundId != null;
+
   OrderDetails copyWith({
     String? orderId,
     String? orderStatus,
@@ -146,6 +172,10 @@ class OrderDetails {
       currentStep: currentStep ?? this.currentStep,
       deliveryType: deliveryType ?? this.deliveryType,
       rider: clearRider ? null : (rider ?? this.rider),
+      fulfillmentTypeCode: fulfillmentTypeCode,
+      platformDeliveryStatus: platformDeliveryStatus,
+      platformPartnerName: platformPartnerName,
+      pendingRefundId: pendingRefundId,
     );
   }
 

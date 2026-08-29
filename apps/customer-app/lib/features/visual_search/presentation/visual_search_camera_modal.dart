@@ -1,16 +1,24 @@
+import 'dart:io';
+
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../../core/location/location_provider.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../home/presentation/widgets/home_card_image.dart';
-import '../data/visual_search_mock_data.dart';
+import '../data/visual_search_repository.dart';
 import 'widgets/camera_scan_chrome.dart';
 
-class VisualSearchCameraModal extends StatefulWidget {
+class VisualSearchCameraModal extends ConsumerStatefulWidget {
   const VisualSearchCameraModal({super.key});
 
   static Future<void> show(BuildContext context) {
@@ -23,16 +31,19 @@ class VisualSearchCameraModal extends StatefulWidget {
   }
 
   @override
-  State<VisualSearchCameraModal> createState() =>
+  ConsumerState<VisualSearchCameraModal> createState() =>
       _VisualSearchCameraModalState();
 }
 
-class _VisualSearchCameraModalState extends State<VisualSearchCameraModal>
+class _VisualSearchCameraModalState
+    extends ConsumerState<VisualSearchCameraModal>
     with WidgetsBindingObserver {
   CameraController? _controller;
-  bool _flashOn = false;
   bool _initializing = true;
+  bool _searching = false;
   String? _errorMessage;
+  VisualSearchResult? _result;
+  bool _flashOn = false;
 
   @override
   void initState() {
@@ -117,9 +128,74 @@ class _VisualSearchCameraModalState extends State<VisualSearchCameraModal>
       if (mounted) {
         setState(() => _flashOn = nextFlashOn);
       }
-    } catch (_) {
-      // Some devices do not support torch on the active camera.
+    } catch (_) {}
+  }
+
+  Future<void> _captureAndIdentify() async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized || _searching) {
+      return;
     }
+    try {
+      final file = await controller.takePicture();
+      final bytes = await File(file.path).readAsBytes();
+      await _identifyBytes(bytes, 'image/jpeg');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = _messageFor(error);
+        _searching = false;
+      });
+    }
+  }
+
+  Future<void> _pickFromGallery() async {
+    if (_searching) return;
+    final picker = ImagePicker();
+    final image = await picker.pickImage(source: ImageSource.gallery);
+    if (image == null) return;
+    final bytes = await image.readAsBytes();
+    final contentType = image.mimeType ??
+        (image.path.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
+    await _identifyBytes(bytes, contentType);
+  }
+
+  Future<void> _identifyBytes(List<int> bytes, String contentType) async {
+    setState(() {
+      _searching = true;
+      _errorMessage = null;
+      _result = null;
+    });
+
+    try {
+      final coords = ref.read(currentCoordinatesProvider);
+      final repository = ref.read(visualSearchRepositoryProvider);
+      final assetId = await repository.uploadImage(
+        bytes: bytes,
+        contentType: contentType,
+      );
+      final result = await repository.identify(
+        imageAssetId: assetId,
+        lat: coords.latitude,
+        lng: coords.longitude,
+      );
+      if (!mounted) return;
+      setState(() {
+        _result = result;
+        _searching = false;
+      });
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _searching = false;
+        _errorMessage = _messageFor(error);
+      });
+    }
+  }
+
+  String _messageFor(Object error) {
+    if (error is ApiException) return error.message;
+    return error.toString().replaceFirst('Exception: ', '');
   }
 
   @override
@@ -154,7 +230,6 @@ class _VisualSearchCameraModalState extends State<VisualSearchCameraModal>
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final shop = VisualSearchMockData.nearestShops.first;
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -164,17 +239,13 @@ class _VisualSearchCameraModalState extends State<VisualSearchCameraModal>
           _CameraBackground(
             controller: _controller,
             initializing: _initializing,
-            errorMessage: _errorMessage,
+            errorMessage: _searching ? null : _errorMessage,
             onRetry: _initCamera,
           ),
           SafeArea(
-            child: Stack(
-              children: [
-                Align(
-                  alignment: Alignment.center,
-                  child: CameraScanFrame(size: r.rw(220)),
-                ),
-              ],
+            child: Align(
+              alignment: Alignment.center,
+              child: CameraScanFrame(size: r.rw(220)),
             ),
           ),
           CameraScanTopControls(
@@ -184,116 +255,180 @@ class _VisualSearchCameraModalState extends State<VisualSearchCameraModal>
           ),
           Align(
             alignment: Alignment.bottomCenter,
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(r.radiusXl),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.12),
-                    blurRadius: r.rw(20),
-                    offset: Offset(0, -r.rh(4)),
-                  ),
-                ],
-              ),
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    r.screenPadding.left,
-                    r.rh(18),
-                    r.screenPadding.right,
-                    r.rh(16),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const CameraScanStatusDot(),
-                          HGapPx(8),
-                          Text(
-                            VisualSearchMockData.statusLabel,
-                            style: GoogleFonts.inter(
-                              fontSize: r.sp(15),
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      VGapPx(14),
-                      Text(
-                        VisualSearchMockData.resultsCaption,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(12),
-                          fontWeight: FontWeight.w400,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                      VGapPx(12),
-                      Container(
-                        padding: EdgeInsets.all(r.rw(10)),
-                        decoration: BoxDecoration(
-                          color: AppColors.homeBg,
-                          borderRadius: BorderRadius.circular(r.radiusLg),
-                          border: Border.all(
-                            color: AppColors.border.withValues(alpha: 0.8),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            HomeCardImage(
-                              width: r.rw(52),
-                              height: r.rw(52),
-                              imageColor: AppColors.homeNavy,
-                              placeholderIcon: LucideIcons.airVent,
-                              imageUrl: shop.imageUrl,
-                              borderRadius: BorderRadius.circular(r.radiusSm),
-                            ),
-                            HGapPx(12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    shop.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.inter(
-                                      fontSize: r.sp(14),
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                  VGapPx(4),
-                                  Text(
-                                    '${shop.rating.toStringAsFixed(1)}★ · ${shop.distance} · ${shop.stockStatus}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.inter(
-                                      fontSize: r.sp(12),
-                                      fontWeight: FontWeight.w400,
-                                      color: AppColors.textMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            child: _ResultsSheet(
+              searching: _searching,
+              errorMessage: _errorMessage,
+              result: _result,
+              onCapture: _captureAndIdentify,
+              onGallery: _pickFromGallery,
+              onOpenProduct: (match) {
+                Navigator.of(context).pop();
+                context.push(AppRoutes.productDetailPath(match.productId));
+              },
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ResultsSheet extends StatelessWidget {
+  const _ResultsSheet({
+    required this.searching,
+    required this.errorMessage,
+    required this.result,
+    required this.onCapture,
+    required this.onGallery,
+    required this.onOpenProduct,
+  });
+
+  final bool searching;
+  final String? errorMessage;
+  final VisualSearchResult? result;
+  final VoidCallback onCapture;
+  final VoidCallback onGallery;
+  final ValueChanged<VisualSearchMatch> onOpenProduct;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final matches = result?.matches ?? const <VisualSearchMatch>[];
+    final empty = result != null && matches.isEmpty && !searching;
+    final caption = searching
+        ? 'Identifying this photo…'
+        : empty
+            ? (result?.message ?? 'No nearby in-stock matches.')
+            : matches.isEmpty
+                ? 'Take a photo or choose one from your gallery.'
+                : 'Nearby in-stock matches';
+
+    return Container(
+      width: double.infinity,
+      constraints: BoxConstraints(maxHeight: r.rh(320)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(r.radiusXl),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            r.screenPadding.left,
+            r.rh(16),
+            r.screenPadding.right,
+            r.rh(12),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const CameraScanStatusDot(),
+                  HGapPx(8),
+                  Expanded(
+                    child: Text(
+                      searching ? 'Identifying product…' : 'Visual search',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(15),
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              VGapPx(8),
+              Text(
+                caption,
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(12),
+                  color: AppColors.textMuted,
+                ),
+              ),
+              if (errorMessage != null && !searching) ...[
+                VGapPx(8),
+                Text(
+                  errorMessage!,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(12),
+                    color: AppColors.error,
+                  ),
+                ),
+              ],
+              if (searching) ...[
+                VGapPx(16),
+                const Center(child: CircularProgressIndicator()),
+              ] else if (matches.isNotEmpty) ...[
+                VGapPx(12),
+                SizedBox(
+                  height: r.rh(88),
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: matches.length,
+                    separatorBuilder: (_, __) => HGapPx(10),
+                    itemBuilder: (context, index) {
+                      final match = matches[index];
+                      return InkWell(
+                        onTap: () => onOpenProduct(match),
+                        child: SizedBox(
+                          width: r.rw(220),
+                          child: Row(
+                            children: [
+                              HomeCardImage(
+                                width: r.rw(52),
+                                height: r.rw(52),
+                                imageColor: AppColors.homeNavy,
+                                placeholderIcon: LucideIcons.package,
+                                imageUrl: match.imageUrl,
+                                borderRadius: BorderRadius.circular(r.radiusSm),
+                              ),
+                              HGapPx(10),
+                              Expanded(
+                                child: Text(
+                                  match.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    fontSize: r.sp(13),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+              VGapPx(14),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: searching ? null : onCapture,
+                      icon: const Icon(LucideIcons.camera),
+                      label: const Text('Capture'),
+                    ),
+                  ),
+                  HGapPx(10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: searching ? null : onGallery,
+                      icon: const Icon(LucideIcons.image),
+                      label: const Text('Gallery'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -325,7 +460,7 @@ class _CameraBackground extends StatelessWidget {
       );
     }
 
-    if (errorMessage != null) {
+    if (errorMessage != null && controller == null) {
       return ColoredBox(
         color: const Color(0xFF1F2937),
         child: Center(

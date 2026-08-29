@@ -8,6 +8,8 @@ import { MediaRepository } from "../repositories/media.repository.js";
 import { NotificationRepository } from "../repositories/notification.repository.js";
 import { MessagingRepository } from "../repositories/messaging.repository.js";
 import { OrderRepository } from "../repositories/order.repository.js";
+import { PaymentRepository } from "../repositories/payment.repository.js";
+import { DeliveryRepository } from "../repositories/delivery.repository.js";
 import { ProductRepository } from "../repositories/product.repository.js";
 import { UserRepository } from "../repositories/user.repository.js";
 import { VendorRepository } from "../repositories/vendor.repository.js";
@@ -38,6 +40,8 @@ export function createRepositories(db: PostgresJsDatabase<typeof schema>) {
     product: new ProductRepository(db),
     cart: new CartRepository(db),
     order: new OrderRepository(db),
+    payment: new PaymentRepository(db),
+    delivery: new DeliveryRepository(db),
     coupon: new CouponRepository(db),
     notification: new NotificationRepository(db),
     messaging: new MessagingRepository(db),

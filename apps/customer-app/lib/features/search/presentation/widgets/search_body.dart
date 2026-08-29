@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../ads/application/ad_provider.dart';
 import '../../../home/data/home_feed_models.dart';
 import '../../../messages/presentation/messages_navigation.dart';
 import '../../data/search_mock_data.dart';
@@ -115,11 +117,22 @@ class SearchResultsBody extends StatelessWidget {
         ...results.map(
           (result) => Padding(
             padding: EdgeInsets.only(bottom: r.rh(12)),
-            child: SearchResultCard(
-              item: result,
-              onTap: () => onResultTap?.call(result),
-              onChatSeller: () => openSellerChat(context, result.sellerName),
-            ),
+            child: result.adId == null
+                ? SearchResultCard(
+                    item: result,
+                    onTap: () => onResultTap?.call(result),
+                    onChatSeller: () =>
+                        openSellerChat(context, result.sellerName),
+                  )
+                : _SponsoredSearchResultTile(
+                    adId: result.adId!,
+                    child: SearchResultCard(
+                      item: result,
+                      onTap: () => onResultTap?.call(result),
+                      onChatSeller: () =>
+                          openSellerChat(context, result.sellerName),
+                    ),
+                  ),
           ),
         ),
         const SearchPremiumCard(),
@@ -232,4 +245,32 @@ class _EmptyResults extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SponsoredSearchResultTile extends ConsumerStatefulWidget {
+  const _SponsoredSearchResultTile({
+    required this.adId,
+    required this.child,
+  });
+
+  final String adId;
+  final Widget child;
+
+  @override
+  ConsumerState<_SponsoredSearchResultTile> createState() =>
+      _SponsoredSearchResultTileState();
+}
+
+class _SponsoredSearchResultTileState
+    extends ConsumerState<_SponsoredSearchResultTile> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(adTrackingProvider).trackImpression(widget.adId);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

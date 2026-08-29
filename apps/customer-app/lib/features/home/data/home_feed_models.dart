@@ -8,6 +8,10 @@ class HomeSponsoredBannerData {
     this.ctaLabel,
     this.promoCode,
     this.etaLabel,
+    this.adId,
+    this.vendorId,
+    this.productId,
+    this.onTap,
     this.backgroundStart = const Color(0xFF1A1F3D),
     this.backgroundEnd = const Color(0xFF171A33),
     this.accentColor = const Color(0xFFF26522),
@@ -19,6 +23,10 @@ class HomeSponsoredBannerData {
   final String? ctaLabel;
   final String? promoCode;
   final String? etaLabel;
+  final String? adId;
+  final String? vendorId;
+  final String? productId;
+  final VoidCallback? onTap;
   final Color backgroundStart;
   final Color backgroundEnd;
   final Color accentColor;

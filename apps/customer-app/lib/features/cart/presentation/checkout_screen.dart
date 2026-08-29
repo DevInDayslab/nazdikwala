@@ -132,9 +132,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       }
 
       final cart = ref.read(cartProvider);
-      final couponCode = cart.couponApplied
-          ? CheckoutConstants.defaultCouponCode
-          : null;
+      final couponCode = cart.appliedCoupon?.code;
 
       final order = await ref.read(checkoutOrderRepositoryProvider).createOrder(
             vendorId: widget.sellerId,
@@ -272,10 +270,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       selection: resolvedSelection,
       vendorFulfillment: vendorFulfillment,
     );
+    final couponDiscount =
+        ((ref.watch(cartProvider).appliedCoupon?.discountMinor ?? 0) / 100)
+            .round();
     final totalPayable = checkoutTotalPayable(
       group: group,
       selection: resolvedSelection,
       vendorFulfillment: vendorFulfillment,
+      couponDiscountRupees: couponDiscount,
     );
 
     return Scaffold(
@@ -338,6 +340,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     deliveryFee: deliveryFee,
                     totalPayable: totalPayable,
                     savings: group.totalSavings,
+                    couponDiscount: couponDiscount,
                   ),
                   VGapPx(12),
                   CheckoutPaymentCard(

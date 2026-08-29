@@ -165,13 +165,16 @@ int checkoutTotalPayable({
   required CartSellerGroup group,
   required CheckoutDeliverySelection selection,
   VendorCheckoutFulfillment? vendorFulfillment,
+  int couponDiscountRupees = 0,
 }) {
-  return group.itemTotal +
+  final raw = group.itemTotal +
       checkoutDeliveryFee(
         group: group,
         selection: selection,
         vendorFulfillment: vendorFulfillment,
-      );
+      ) -
+      couponDiscountRupees;
+  return raw < 0 ? 0 : raw;
 }
 
 CheckoutDeliverySelection resolveCheckoutDeliverySelection({
@@ -249,7 +252,7 @@ int cartPayableGrandTotal(
   Map<String, CheckoutDeliverySelection> sessions, {
   Map<String, VendorCheckoutFulfillment>? vendorFulfillmentBySeller,
 }) {
-  return cart.sellerGroups.fold(0, (sum, group) {
+  final total = cart.sellerGroups.fold(0, (sum, group) {
     final selection = resolvedDeliverySelectionFor(
       group,
       sessions[group.sellerId] ?? const CheckoutDeliverySelection(),
@@ -261,5 +264,6 @@ int cartPayableGrandTotal(
           selection: selection,
           vendorFulfillment: vendorFulfillmentBySeller?[group.sellerId],
         );
-  });
+  }) - ((cart.appliedCoupon?.discountMinor ?? 0) / 100).round();
+  return total < 0 ? 0 : total;
 }

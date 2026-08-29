@@ -15,6 +15,8 @@ import {
 import {
   adCampaignStatusEnum,
   adEventTypeEnum,
+  adStatusEnum,
+  adTypeEnum,
   integrationProviderEnum,
   integrationStatusEnum,
   localEventStatusEnum,
@@ -180,9 +182,11 @@ export const adCampaigns = pgTable(
       .notNull()
       .references(() => vendors.id, { onDelete: "cascade" }),
     name: varchar("name", { length: 255 }).notNull(),
-    campaignType: varchar("campaign_type", { length: 64 }).notNull(),
-    status: adCampaignStatusEnum("status").notNull().default("ACTIVE"),
+    status: adCampaignStatusEnum("status").notNull().default("DRAFT"),
+    budgetMinor: integer("budget_minor").notNull(),
+    spentMinor: integer("spent_minor").notNull().default(0),
     dailyBudgetMinor: integer("daily_budget_minor"),
+    bidAmountMinor: integer("bid_amount_minor").notNull(),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -192,11 +196,15 @@ export const adCampaigns = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("ad_campaigns_vendor_id_idx").on(table.vendorId)],
+  (table) => [
+    index("ad_campaigns_vendor_id_idx").on(table.vendorId),
+    index("ad_campaigns_status_idx").on(table.status),
+    index("ad_campaigns_starts_at_idx").on(table.startsAt),
+  ],
 );
 
-export const adEvents = pgTable(
-  "ad_events",
+export const ads = pgTable(
+  "ads",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     campaignId: uuid("campaign_id")
@@ -205,18 +213,51 @@ export const adEvents = pgTable(
     vendorId: uuid("vendor_id")
       .notNull()
       .references(() => vendors.id, { onDelete: "cascade" }),
-    eventType: adEventTypeEnum("event_type").notNull(),
+    productId: uuid("product_id").references(() => products.id, {
+      onDelete: "set null",
+    }),
+    adType: adTypeEnum("ad_type").notNull(),
+    title: varchar("title", { length: 255 }).notNull(),
+    imageUrl: text("image_url"),
+    status: adStatusEnum("status").notNull().default("ACTIVE"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("ads_campaign_id_idx").on(table.campaignId),
+    index("ads_vendor_id_idx").on(table.vendorId),
+    index("ads_product_id_idx").on(table.productId),
+    index("ads_status_idx").on(table.status),
+  ],
+);
+
+export const adEvents = pgTable(
+  "ad_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    adId: uuid("ad_id")
+      .notNull()
+      .references(() => ads.id, { onDelete: "cascade" }),
+    vendorId: uuid("vendor_id")
+      .notNull()
+      .references(() => vendors.id, { onDelete: "cascade" }),
     userId: uuid("user_id").references(() => users.id, {
       onDelete: "set null",
     }),
-    metadata: jsonb("metadata"),
+    eventType: adEventTypeEnum("event_type").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (table) => [
-    index("ad_events_campaign_id_idx").on(table.campaignId),
+    index("ad_events_ad_id_idx").on(table.adId),
     index("ad_events_vendor_id_idx").on(table.vendorId),
+    index("ad_events_user_id_idx").on(table.userId),
+    index("ad_events_created_at_idx").on(table.createdAt),
   ],
 );
 

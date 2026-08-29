@@ -1,0 +1,134 @@
+import '../../../core/network/api_client.dart';
+import '../domain/growth_ads.dart';
+
+class GrowthAdsRepositoryImpl {
+  GrowthAdsRepositoryImpl(this._apiClient);
+
+  final ApiClient _apiClient;
+
+  Future<GrowthAdsSnapshot> loadSnapshot() async {
+    final campaignsBody = await _apiClient.getJson(
+      '/v1/ads/campaigns',
+    );
+    final rawCampaigns = campaignsBody['data'] as List<dynamic>? ?? [];
+    final campaigns = <AdCampaign>[];
+
+    var totalImpressions = 0;
+    var totalClicks = 0;
+    var totalSpentMinor = 0;
+
+    for (final item in rawCampaigns) {
+      final map = item as Map<String, dynamic>;
+      final campaign = AdCampaign.fromJson(map);
+      try {
+        final analytics = await getAnalytics(campaign.id);
+        campaigns.add(
+          AdCampaign(
+            id: campaign.id,
+            title: campaign.title,
+            status: campaign.status,
+            metricsLabel:
+                '${analytics.impressions} views · ${analytics.clicks} clicks',
+            impressions: analytics.impressions,
+            clicks: analytics.clicks,
+            spentMinor: analytics.spentMinor,
+            remainingBudgetMinor: analytics.remainingBudgetMinor,
+            budgetMinor: analytics.budgetMinor,
+            adType: campaign.adType,
+            productId: campaign.productId,
+            spendLabel:
+                '₹${(analytics.spentMinor / 100).toStringAsFixed(0)} / ₹${(analytics.budgetMinor / 100).toStringAsFixed(0)} spent',
+            progress: analytics.budgetMinor > 0
+                ? analytics.spentMinor / analytics.budgetMinor
+                : null,
+          ),
+        );
+        totalImpressions += analytics.impressions;
+        totalClicks += analytics.clicks;
+        totalSpentMinor += analytics.spentMinor;
+      } catch (_) {
+        campaigns.add(campaign);
+        totalSpentMinor += campaign.spentMinor;
+      }
+    }
+
+    return GrowthAdsSnapshot(
+      campaigns: campaigns,
+      performance: [
+        CampaignPerformanceMetric(
+          valueLabel: _formatCount(totalImpressions),
+          label: 'Impressions',
+        ),
+        CampaignPerformanceMetric(
+          valueLabel: _formatCount(totalClicks),
+          label: 'Clicks',
+        ),
+        CampaignPerformanceMetric(
+          valueLabel: '₹${(totalSpentMinor / 100).toStringAsFixed(0)}',
+          label: 'Amount Spent',
+        ),
+      ],
+    );
+  }
+
+  Future<AdCampaign> getCampaign(String id) async {
+    final body = await _apiClient.getJson('/v1/ads/campaigns/$id');
+    return AdCampaign.fromJson(body as Map<String, dynamic>);
+  }
+
+  Future<CampaignAnalytics> getAnalytics(String campaignId) async {
+    final body = await _apiClient.getJson(
+      '/v1/ads/campaigns/$campaignId/analytics',
+    );
+    return CampaignAnalytics.fromJson(body as Map<String, dynamic>);
+  }
+
+  Future<String> createCampaign({
+    required String name,
+    required AdPromotionType adType,
+    String? productId,
+    required int budgetMinor,
+    int? dailyBudgetMinor,
+    required int bidAmountMinor,
+    required DateTime startsAt,
+    DateTime? endsAt,
+  }) async {
+    final response = await _apiClient.postJson(
+      '/v1/ads/campaigns',
+      body: {
+        'name': name,
+        'adType': adType.apiValue,
+        if (productId != null) 'productId': productId,
+        'budgetMinor': budgetMinor,
+        if (dailyBudgetMinor != null) 'dailyBudgetMinor': dailyBudgetMinor,
+        'bidAmountMinor': bidAmountMinor,
+        'startsAt': _toApiDateTime(startsAt),
+        if (endsAt != null) 'endsAt': _toApiDateTime(endsAt),
+        'submit': true,
+      },
+    );
+    return (response['id'] as String?) ?? '';
+  }
+
+  Future<void> pauseCampaign(String id) async {
+    await _apiClient.postJson('/v1/ads/campaigns/$id/pause');
+  }
+
+  Future<void> resumeCampaign(String id) async {
+    await _apiClient.postJson('/v1/ads/campaigns/$id/resume');
+  }
+
+  String _toApiDateTime(DateTime value) {
+    final utc = value.toUtc();
+    final date = utc.toIso8601String().substring(0, 19);
+    final ms = utc.millisecond.toString().padLeft(3, '0');
+    return '${date}.${ms}Z';
+  }
+
+  String _formatCount(int value) {
+    if (value >= 1000) {
+      return '${(value / 1000).toStringAsFixed(1)}K';
+    }
+    return '$value';
+  }
+}

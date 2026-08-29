@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
-import { badRequest, forbidden, notFound } from "../utils/errors.js";
+import { badRequest, forbidden, notFound, unprocessable } from "../utils/errors.js";
 
 const ALLOWED_MIME = new Set([
   "image/jpeg",
@@ -80,6 +80,7 @@ export class MediaService {
         | "product_image"
         | "profile_image"
         | "vendor_banner"
+        | "visual_search"
         | "generic";
       contentType: string;
       byteSize?: number;
@@ -242,6 +243,21 @@ export class MediaService {
       status: asset.status,
       createdAt: asset.createdAt.toISOString(),
     };
+  }
+
+  async enhanceImage(userId: string, assetId: string) {
+    const asset = await this.repos.media.findOwnedByUser(assetId, userId);
+    if (!asset) {
+      throw notFound("Media asset not found");
+    }
+    if (!this.config.imageEnhance.apiUrl || !this.config.imageEnhance.apiKey) {
+      throw unprocessable(
+        "Image enhancement is not configured. Set IMAGE_ENHANCE_API_URL and IMAGE_ENHANCE_API_KEY.",
+      );
+    }
+    throw unprocessable(
+      "Image enhancement provider is configured but not yet connected.",
+    );
   }
 }
 

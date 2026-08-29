@@ -144,6 +144,7 @@ export const reportStatusEnum = pgEnum("report_status", [
 export const serviceBookingStatusEnum = pgEnum("service_booking_status", [
   "REQUESTED",
   "CONFIRMED",
+  "SCHEDULED",
   "CANCELLED",
   "COMPLETED",
   "NO_SHOW",
@@ -151,15 +152,26 @@ export const serviceBookingStatusEnum = pgEnum("service_booking_status", [
 
 export const adCampaignStatusEnum = pgEnum("ad_campaign_status", [
   "DRAFT",
+  "PENDING",
   "ACTIVE",
   "PAUSED",
-  "ENDED",
+  "COMPLETED",
+]);
+
+export const adTypeEnum = pgEnum("ad_type", [
+  "SPONSORED_VENDOR",
+  "SPONSORED_PRODUCT",
+]);
+
+export const adStatusEnum = pgEnum("ad_status", [
+  "ACTIVE",
+  "PAUSED",
+  "INACTIVE",
 ]);
 
 export const adEventTypeEnum = pgEnum("ad_event_type", [
   "IMPRESSION",
   "CLICK",
-  "WHATSAPP_LEAD",
 ]);
 
 export const localEventStatusEnum = pgEnum("local_event_status", [
@@ -178,4 +190,37 @@ export const integrationStatusEnum = pgEnum("integration_status", [
   "CONNECTED",
   "ERROR",
   "DISCONNECTED",
+]);
+
+export const deliveryPartnerVerificationStatusEnum = pgEnum(
+  "delivery_partner_verification_status",
+  ["PENDING", "VERIFIED", "REJECTED", "SUSPENDED"],
+);
+
+export const deliveryPartnerAvailabilityStatusEnum = pgEnum(
+  "delivery_partner_availability_status",
+  ["ONLINE", "OFFLINE", "SUSPENDED"],
+);
+
+export const deliveryStatusEnum = pgEnum("delivery_status", [
+  "PENDING_ASSIGNMENT",
+  "ASSIGNED",
+  "ACCEPTED",
+  "REJECTED",
+  "PICKED_UP",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+  "FAILED",
+  "CANCELLED",
+]);
+
+export const deliveryTypeEnum = pgEnum("delivery_type", [
+  "PLATFORM",
+  "VENDOR",
+]);
+
+export const orderDisputeStatusEnum = pgEnum("order_dispute_status", [
+  "OPEN",
+  "RESOLVED",
+  "CANCELLED",
 ]);

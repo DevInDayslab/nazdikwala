@@ -171,7 +171,20 @@ export const couponValidateBodySchema = z.object({
   code: z.string().trim().min(1).max(64),
   vendorId: z.string().uuid(),
   subtotalMinor: z.number().int().min(0),
+  deliveryFeeMinor: z.number().int().min(0).optional(),
   paymentMode: z.enum(["RAZORPAY", "DIRECT_UPI", "COD"]),
+});
+
+export const razorpayVerifyBodySchema = z.object({
+  orderId: z.string().uuid(),
+  razorpayOrderId: z.string().trim().min(1),
+  razorpayPaymentId: z.string().trim().min(1),
+  razorpaySignature: z.string().trim().min(1),
+});
+
+export const adminDisputeResolveBodySchema = z.object({
+  resolution: z.enum(["confirm_payment", "cancel_order"]),
+  notes: z.string().trim().max(1000).optional(),
 });
 
 export const reviewBodySchema = z.object({
@@ -233,6 +246,7 @@ export const mediaUploadIntentBodySchema = z.object({
       "product_image",
       "profile_image",
       "vendor_banner",
+      "visual_search",
       "generic",
     ])
     .default("generic"),
@@ -315,6 +329,7 @@ export const vendorProductCreateBodySchema = z.object({
   deliveryFeeMinor: z.number().int().min(0).optional(),
   isAvailable: z.boolean().optional(),
   quantity: z.number().int().min(0).optional(),
+  masterProductId: z.string().uuid().optional(),
 });
 
 export const vendorProductUpdateBodySchema = vendorProductCreateBodySchema
@@ -322,6 +337,7 @@ export const vendorProductUpdateBodySchema = vendorProductCreateBodySchema
   .partial()
   .extend({
     catalogSectionId: z.string().uuid().nullable().optional(),
+    masterProductId: z.string().uuid().nullable().optional(),
   });
 
 export const vendorProductAvailabilityBodySchema = z.object({
@@ -468,7 +484,7 @@ export const serviceBookingCreateBodySchema = z.object({
 });
 
 export const serviceBookingStatusBodySchema = z.object({
-  status: z.enum(["CONFIRMED", "CANCELLED", "COMPLETED", "NO_SHOW"]),
+  status: z.enum(["CONFIRMED", "SCHEDULED", "CANCELLED", "COMPLETED", "NO_SHOW"]),
 });
 
 export const tableBookingStatusBodySchema = z.object({
@@ -477,17 +493,43 @@ export const tableBookingStatusBodySchema = z.object({
 
 export const adCampaignCreateBodySchema = z.object({
   name: z.string().trim().min(3).max(255),
-  campaignType: z.string().trim().min(2).max(64),
-  dailyBudgetMinor: z.number().int().min(0).optional(),
+  adType: z.enum(["SPONSORED_VENDOR", "SPONSORED_PRODUCT"]),
+  productId: z.string().uuid().optional(),
+  title: z.string().trim().min(1).max(255).optional(),
+  imageUrl: z.string().url().optional(),
+  budgetMinor: z.number().int().min(100),
+  dailyBudgetMinor: z.number().int().min(100).optional(),
+  bidAmountMinor: z.number().int().min(100),
   startsAt: z.string().datetime(),
   endsAt: z.string().datetime().optional(),
+  submit: z.boolean().optional(),
 });
 
-export const adEventBodySchema = z.object({
-  campaignId: z.string().uuid(),
-  vendorId: z.string().uuid(),
-  eventType: z.enum(["IMPRESSION", "CLICK", "WHATSAPP_LEAD"]),
-  metadata: z.record(z.string(), z.unknown()).optional(),
+export const adCampaignUpdateBodySchema = z.object({
+  name: z.string().trim().min(3).max(255).optional(),
+  budgetMinor: z.number().int().min(100).optional(),
+  dailyBudgetMinor: z.number().int().min(100).optional(),
+  bidAmountMinor: z.number().int().min(100).optional(),
+  startsAt: z.string().datetime().optional(),
+  endsAt: z.string().datetime().nullable().optional(),
+  title: z.string().trim().min(1).max(255).optional(),
+  imageUrl: z.string().url().nullable().optional(),
+});
+
+export const adCampaignIdParamsSchema = z.object({
+  id: z.string().uuid(),
+});
+
+export const adPlacementQuerySchema = z.object({
+  lat: queryNumber().optional(),
+  lng: queryNumber().optional(),
+  query: z.string().trim().max(120).optional(),
+  categoryId: z.string().uuid().optional(),
+  limit: queryNumber(z.number().int().min(1).max(10)).optional(),
+});
+
+export const adIdParamsSchema = z.object({
+  id: z.string().uuid(),
 });
 
 export const bulkAvailabilityBodySchema = z.object({
@@ -501,4 +543,45 @@ export const visualSearchBodySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
   lng: z.coerce.number().min(-180).max(180),
   radiusMeters: z.coerce.number().int().min(50).max(50000).default(5000),
+});
+
+export const deliveryAssignmentBodySchema = z.object({
+  partnerId: z.string().uuid().optional(),
+});
+
+export const deliveryRejectBodySchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+});
+
+export const deliveryFailBodySchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+});
+
+export const deliveryProfileBodySchema = z.object({
+  name: z.string().trim().min(1).max(255).optional(),
+  vehicleType: z.string().trim().max(64).optional(),
+});
+
+export const deliveryAvailabilityBodySchema = z.object({
+  availabilityStatus: z.enum(["ONLINE", "OFFLINE"]),
+});
+
+export const deliveryIdParamsSchema = z.object({
+  deliveryId: z.string().uuid(),
+});
+
+export const orderDisputeBodySchema = z.object({
+  reason: z.string().trim().min(3).max(1000),
+});
+
+export const orderRefundConfirmBodySchema = z.object({
+  notes: z.string().trim().max(1000).optional(),
+});
+
+export const imageEnhanceBodySchema = z.object({
+  assetId: z.string().uuid(),
+});
+
+export const eventIdParamsSchema = z.object({
+  eventId: z.string().uuid(),
 });

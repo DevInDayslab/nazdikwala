@@ -1,0 +1,79 @@
+import '../../../core/network/api_client.dart';
+import '../domain/ad_placement.dart';
+
+abstract class AdRepository {
+  Future<List<AdPlacement>> getHomePlacements({
+    double? lat,
+    double? lng,
+    String? categoryId,
+  });
+
+  Future<List<AdPlacement>> getSearchPlacements({
+    double? lat,
+    double? lng,
+    String? query,
+    String? categoryId,
+  });
+
+  Future<void> recordImpression(String adId);
+  Future<void> recordClick(String adId);
+}
+
+class AdRepositoryImpl implements AdRepository {
+  AdRepositoryImpl(this._apiClient);
+
+  final ApiClient _apiClient;
+
+  @override
+  Future<List<AdPlacement>> getHomePlacements({
+    double? lat,
+    double? lng,
+    String? categoryId,
+  }) async {
+    final body = await _apiClient.getJson(
+      '/v1/ads/placements/home',
+      queryParameters: {
+        if (lat != null) 'lat': lat,
+        if (lng != null) 'lng': lng,
+        if (categoryId != null) 'categoryId': categoryId,
+      },
+    );
+    return _parsePlacements(body);
+  }
+
+  @override
+  Future<List<AdPlacement>> getSearchPlacements({
+    double? lat,
+    double? lng,
+    String? query,
+    String? categoryId,
+  }) async {
+    final body = await _apiClient.getJson(
+      '/v1/ads/placements/search',
+      queryParameters: {
+        if (lat != null) 'lat': lat,
+        if (lng != null) 'lng': lng,
+        if (query != null && query.isNotEmpty) 'query': query,
+        if (categoryId != null) 'categoryId': categoryId,
+      },
+    );
+    return _parsePlacements(body);
+  }
+
+  @override
+  Future<void> recordImpression(String adId) async {
+    await _apiClient.postJson('/v1/ads/$adId/impression');
+  }
+
+  @override
+  Future<void> recordClick(String adId) async {
+    await _apiClient.postJson('/v1/ads/$adId/click');
+  }
+
+  List<AdPlacement> _parsePlacements(Map<String, dynamic> body) {
+    final data = body['data'] as List<dynamic>? ?? [];
+    return data
+        .map((item) => AdPlacement.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+}

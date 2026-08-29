@@ -1,0 +1,178 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_responsive.dart';
+import '../application/growth_ads_provider.dart';
+
+class AdCampaignDetailScreen extends ConsumerWidget {
+  const AdCampaignDetailScreen({super.key, required this.campaignId});
+
+  final String campaignId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final r = context.r;
+    final analytics = ref.watch(campaignAnalyticsProvider(campaignId));
+
+    return Scaffold(
+      backgroundColor: AppColors.surface,
+      appBar: AppBar(
+        title: Text(
+          'Campaign Analytics',
+          style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+        ),
+      ),
+      body: analytics.when(
+        data: (data) => Padding(
+          padding: r.screenInsets(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _MetricTile(label: 'Impressions', value: '${data.impressions}'),
+              _MetricTile(label: 'Clicks', value: '${data.clicks}'),
+              _MetricTile(
+                label: 'CTR',
+                value: '${(data.ctr * 100).toStringAsFixed(1)}%',
+              ),
+              _MetricTile(
+                label: 'Amount spent',
+                value: '₹${(data.spentMinor / 100).toStringAsFixed(0)}',
+              ),
+              _MetricTile(
+                label: 'Remaining budget',
+                value: '₹${(data.remainingBudgetMinor / 100).toStringAsFixed(0)}',
+              ),
+              VGapPx(24),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _runAction(
+                        context,
+                        ref,
+                        campaignId: campaignId,
+                        success: 'Campaign paused',
+                        action: () => ref
+                            .read(growthAdsRepositoryProvider)
+                            .pauseCampaign(campaignId),
+                      ),
+                      icon: Icon(LucideIcons.pause, size: r.sp(16)),
+                      label: const Text('Pause'),
+                    ),
+                  ),
+                  HGapPx(12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () => _runAction(
+                        context,
+                        ref,
+                        campaignId: campaignId,
+                        success: 'Campaign resumed',
+                        action: () => ref
+                            .read(growthAdsRepositoryProvider)
+                            .resumeCampaign(campaignId),
+                      ),
+                      icon: Icon(LucideIcons.play, size: r.sp(16)),
+                      label: const Text('Resume'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => Center(
+          child: Padding(
+            padding: r.screenInsets(),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'Failed to load analytics',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+                ),
+                VGapPx(8),
+                Text('$error', textAlign: TextAlign.center),
+                VGapPx(16),
+                FilledButton(
+                  onPressed: () =>
+                      ref.invalidate(campaignAnalyticsProvider(campaignId)),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> _runAction(
+  BuildContext context,
+  WidgetRef ref, {
+  required String campaignId,
+  required Future<void> Function() action,
+  required String success,
+}) async {
+  try {
+    await action();
+    ref.invalidate(campaignAnalyticsProvider(campaignId));
+    ref.invalidate(growthAdsProvider);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(success)));
+  } catch (error) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(error.toString())),
+    );
+  }
+}
+
+class _MetricTile extends StatelessWidget {
+  const _MetricTile({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Padding(
+      padding: EdgeInsets.only(bottom: r.rh(12)),
+      child: Container(
+        padding: EdgeInsets.all(r.rw(16)),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(r.rw(16)),
+          border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(14),
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+            Text(
+              value,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(18),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

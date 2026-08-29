@@ -152,6 +152,7 @@ abstract final class CatalogUiMapper {
       ],
       information: '${product.name} from ${shop.name}.',
       returnPolicyLabel: _returnPolicyFor(shop.category),
+      isAvailable: product.isAvailable,
     );
   }
 
@@ -229,6 +230,7 @@ abstract final class CatalogUiMapper {
           '${product.name} from ${shop.name}.',
       returnPolicyLabel:
           product.returnPolicyLabel ?? _returnPolicyFor(shop.category),
+      isAvailable: product.isAvailable,
     );
   }
 

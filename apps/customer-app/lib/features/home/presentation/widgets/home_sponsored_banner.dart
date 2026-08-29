@@ -1,14 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../ads/application/ad_provider.dart';
 import '../../data/home_feed_models.dart';
 
-class HomeSponsoredBanner extends StatefulWidget {
+class HomeSponsoredBanner extends ConsumerStatefulWidget {
   const HomeSponsoredBanner({
     super.key,
     required this.banners,
@@ -17,10 +19,10 @@ class HomeSponsoredBanner extends StatefulWidget {
   final List<HomeSponsoredBannerData> banners;
 
   @override
-  State<HomeSponsoredBanner> createState() => _HomeSponsoredBannerState();
+  ConsumerState<HomeSponsoredBanner> createState() => _HomeSponsoredBannerState();
 }
 
-class _HomeSponsoredBannerState extends State<HomeSponsoredBanner> {
+class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
   static const _autoPlayInterval = Duration(seconds: 4);
   static const _animDuration = Duration(milliseconds: 450);
 
@@ -33,6 +35,9 @@ class _HomeSponsoredBannerState extends State<HomeSponsoredBanner> {
     super.initState();
     _pageController = PageController();
     _startAutoPlay();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _trackVisibleBanner(0);
+    });
   }
 
   @override
@@ -59,7 +64,15 @@ class _HomeSponsoredBannerState extends State<HomeSponsoredBanner> {
 
   void _onPageChanged(int index) {
     setState(() => _index = index);
+    _trackVisibleBanner(index);
     _startAutoPlay();
+  }
+
+  void _trackVisibleBanner(int index) {
+    if (index < 0 || index >= widget.banners.length) return;
+    final adId = widget.banners[index].adId;
+    if (adId == null) return;
+    unawaited(ref.read(adTrackingProvider).trackImpression(adId));
   }
 
   @override
@@ -92,7 +105,11 @@ class _HomeSponsoredBannerState extends State<HomeSponsoredBanner> {
                   itemCount: banners.length,
                   onPageChanged: _onPageChanged,
                   itemBuilder: (context, index) {
-                    return _SponsoredBannerSlide(data: banners[index]);
+                    final banner = banners[index];
+                    return _SponsoredBannerSlide(
+                      data: banner,
+                      onTap: banner.onTap,
+                    );
                   },
                 ),
                 if (banners.length > 1)
@@ -120,15 +137,18 @@ class _HomeSponsoredBannerState extends State<HomeSponsoredBanner> {
 }
 
 class _SponsoredBannerSlide extends StatelessWidget {
-  const _SponsoredBannerSlide({required this.data});
+  const _SponsoredBannerSlide({required this.data, this.onTap});
 
   final HomeSponsoredBannerData data;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return Container(
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
         r.rw(16),
@@ -266,6 +286,7 @@ class _SponsoredBannerSlide extends StatelessWidget {
             ),
           ],
         ],
+      ),
       ),
     );
   }

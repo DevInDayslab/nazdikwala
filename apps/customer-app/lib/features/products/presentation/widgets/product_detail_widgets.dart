@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../cart/application/cart_provider.dart';
@@ -140,6 +141,8 @@ class _ProductDetailBottomBarState
     extends ConsumerState<ProductDetailBottomBar> {
   Timer? _toastTimer;
   bool _showAddedToast = false;
+  bool _notifying = false;
+  bool _notified = false;
 
   String get _lineKey =>
       '${widget.product.seller.shopId}::${widget.product.id}';
@@ -163,6 +166,27 @@ class _ProductDetailBottomBarState
   void _addToCart() {
     ref.read(cartProvider.notifier).addProduct(widget.product);
     _showAddedPopup();
+  }
+
+  Future<void> _notifyRestock() async {
+    if (_notifying || _notified) return;
+    setState(() => _notifying = true);
+    try {
+      await ref.read(apiClientProvider).postJson(
+        '/v1/products/${widget.product.id}/restock-requests',
+      );
+      if (!mounted) return;
+      setState(() {
+        _notified = true;
+        _notifying = false;
+      });
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _notifying = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
   }
 
   @override
@@ -207,9 +231,9 @@ class _ProductDetailBottomBarState
                   child: SizedBox(
                     height: r.rh(50),
                     child: FilledButton(
-                      onPressed: isInCart
-                          ? () => goToCart(context)
-                          : _addToCart,
+                      onPressed: widget.product.isAvailable
+                          ? (isInCart ? () => goToCart(context) : _addToCart)
+                          : (_notifying ? null : _notifyRestock),
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.homeNavActive,
                         foregroundColor: Colors.white,
@@ -218,7 +242,9 @@ class _ProductDetailBottomBarState
                         ),
                       ),
                       child: Text(
-                        isInCart ? 'View Cart' : 'Add to Cart',
+                        widget.product.isAvailable
+                            ? (isInCart ? 'View Cart' : 'Add to Cart')
+                            : (_notified ? 'We will notify you' : 'Notify me'),
                         style: GoogleFonts.inter(
                           fontSize: r.sp(15),
                           fontWeight: FontWeight.w800,

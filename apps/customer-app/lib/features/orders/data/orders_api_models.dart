@@ -169,8 +169,14 @@ class OrdersApiMapper {
       currentStage = _stageFor(orderStatus);
     }
 
-    final riderName = json['riderName'] as String?;
-    final riderPhone = json['riderPhone'] as String?;
+    final riderName = json['riderName'] as String? ??
+        (json['delivery'] is Map
+            ? (json['delivery'] as Map)['partnerName'] as String?
+            : null);
+    final riderPhone = json['riderPhone'] as String? ??
+        (json['delivery'] is Map
+            ? (json['delivery'] as Map)['partnerPhone'] as String?
+            : null);
     OrderDriver? driver;
     if (riderName != null && riderName.isNotEmpty) {
       driver = OrderDriver(
@@ -229,6 +235,14 @@ class OrdersApiMapper {
       rawOrderStatus: orderStatus,
       actions: (json['actions'] as List<dynamic>? ?? [])
           .map((e) => e.toString())
+          .toList(),
+      refunds: (json['refunds'] as List<dynamic>? ?? [])
+          .whereType<Map>()
+          .map((item) => OrderRefund.fromJson(Map<String, dynamic>.from(item)))
+          .toList(),
+      disputes: (json['disputes'] as List<dynamic>? ?? [])
+          .whereType<Map>()
+          .map((item) => OrderDispute.fromJson(Map<String, dynamic>.from(item)))
           .toList(),
     );
   }

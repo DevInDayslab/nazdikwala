@@ -13,6 +13,7 @@ class VendorProduct {
     this.stockQuantity,
     this.categoryName,
     this.catalogSectionId,
+    this.masterProductId,
   });
 
   final String id;
@@ -26,6 +27,7 @@ class VendorProduct {
   final int? stockQuantity;
   final String? categoryName;
   final String? catalogSectionId;
+  final String? masterProductId;
 
   factory VendorProduct.fromJson(Map<String, dynamic> json) {
     return VendorProduct(
@@ -42,6 +44,7 @@ class VendorProduct {
       categoryName: json['catalogSectionName'] as String? ??
           json['categoryName'] as String?,
       catalogSectionId: json['catalogSectionId'] as String?,
+      masterProductId: json['masterProductId'] as String?,
     );
   }
 
@@ -53,6 +56,7 @@ class VendorProduct {
     bool? available,
     String? categoryId,
     String? sectionName,
+    String? masterProductId,
   }) {
     final resolvedMrp = mrpMinor ?? priceMinor;
     return {
@@ -65,6 +69,7 @@ class VendorProduct {
       if (categoryId != null) 'categoryId': categoryId,
       if (sectionName != null && sectionName.isNotEmpty)
         'sectionName': sectionName,
+      if (masterProductId != null) 'masterProductId': masterProductId,
     };
   }
 
@@ -77,6 +82,7 @@ class VendorProduct {
       category: _categoryFromName(categoryName),
       isAvailable: isAvailable,
       imageUrl: imageUrl,
+      masterProductId: masterProductId,
     );
   }
 
@@ -87,6 +93,35 @@ class VendorProduct {
     }
     return '₹${rupees.toStringAsFixed(2)}';
   }
+}
+
+class MasterProductHit {
+  const MasterProductHit({
+    required this.id,
+    required this.name,
+    this.brand,
+    this.imageUrl,
+    this.suggestedMrpMinor,
+  });
+
+  final String id;
+  final String name;
+  final String? brand;
+  final String? imageUrl;
+  final int? suggestedMrpMinor;
+
+  factory MasterProductHit.fromJson(Map<String, dynamic> json) {
+    return MasterProductHit(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      brand: json['brand'] as String?,
+      imageUrl: json['imageUrl'] as String?,
+      suggestedMrpMinor: (json['suggestedMrpMinor'] as num?)?.toInt(),
+    );
+  }
+
+  String get displayName =>
+      brand == null || brand!.isEmpty ? name : '$brand $name';
 }
 
 CatalogItemCategory _categoryFromName(String? name) {

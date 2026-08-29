@@ -64,16 +64,34 @@ class CartSellerGroup {
   int get totalSavings => items.fold(0, (sum, item) => sum + item.lineSavings);
 }
 
+class AppliedCoupon {
+  const AppliedCoupon({
+    required this.code,
+    required this.label,
+    required this.discountMinor,
+    this.discountType,
+  });
+
+  final String code;
+  final String label;
+  final int discountMinor;
+  final String? discountType;
+
+  int get discountRupees => (discountMinor / 100).round();
+}
+
 class CartState {
   const CartState({
     this.items = const [],
-    this.couponApplied = false,
+    this.appliedCoupon,
     this.syncError,
   });
 
   final List<CartLineItem> items;
-  final bool couponApplied;
+  final AppliedCoupon? appliedCoupon;
   final String? syncError;
+
+  bool get couponApplied => appliedCoupon != null;
 
   bool get isEmpty => items.isEmpty;
 
@@ -86,7 +104,8 @@ class CartState {
 
   int get totalSavings => items.fold(0, (sum, item) => sum + item.lineSavings);
 
-  int get grandTotal => subtotal;
+  int get grandTotal =>
+      (subtotal - (appliedCoupon?.discountMinor ?? 0)).clamp(0, 1 << 31);
 
   int quantityFor({required String sellerId, required String productId}) {
     final key = '$sellerId::$productId';
@@ -127,13 +146,14 @@ class CartState {
 
   CartState copyWith({
     List<CartLineItem>? items,
-    bool? couponApplied,
+    AppliedCoupon? appliedCoupon,
+    bool clearCoupon = false,
     String? syncError,
     bool clearSyncError = false,
   }) {
     return CartState(
       items: items ?? this.items,
-      couponApplied: couponApplied ?? this.couponApplied,
+      appliedCoupon: clearCoupon ? null : (appliedCoupon ?? this.appliedCoupon),
       syncError: clearSyncError ? null : (syncError ?? this.syncError),
     );
   }

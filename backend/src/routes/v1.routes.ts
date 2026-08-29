@@ -6,6 +6,7 @@ import {
   requireVendor,
   requireVendorOwnership,
 } from "../middleware/vendor-auth.js";
+import { requireDeliveryPartner } from "../middleware/delivery-auth.js";
 import type { VendorAuthenticatedRequest } from "../middleware/vendor-auth.js";
 import { validateBody, validateParams, validateQuery } from "../middleware/validate.js";
 import type { AuthenticatedRequest } from "../types/auth.js";
@@ -75,9 +76,23 @@ import {
   serviceBookingStatusBodySchema,
   tableBookingStatusBodySchema,
   adCampaignCreateBodySchema,
-  adEventBodySchema,
+  adCampaignUpdateBodySchema,
+  adCampaignIdParamsSchema,
+  adPlacementQuerySchema,
+  razorpayVerifyBodySchema,
+  adIdParamsSchema,
   bulkAvailabilityBodySchema,
   visualSearchBodySchema,
+  deliveryAssignmentBodySchema,
+  deliveryRejectBodySchema,
+  deliveryFailBodySchema,
+  deliveryProfileBodySchema,
+  deliveryAvailabilityBodySchema,
+  deliveryIdParamsSchema,
+  orderDisputeBodySchema,
+  orderRefundConfirmBodySchema,
+  imageEnhanceBodySchema,
+  eventIdParamsSchema,
 } from "../validators/index.js";
 import { verifyDevRelocateSecret } from "./admin.routes.js";
 
@@ -123,6 +138,33 @@ export async function registerV1Routes(app: FastifyInstance) {
     async (request) => {
       const body = request.body as { phone: string; otp: string };
       return services.auth.verifyVendorOtp(body.phone, body.otp);
+    },
+  );
+
+  app.post(
+    "/auth/delivery/login",
+    { preHandler: validateBody(authLoginBodySchema) },
+    async (request) => {
+      const body = request.body as { access_token: string; phone: string };
+      return services.auth.loginDeliveryWithMsg91(body.access_token, body.phone);
+    },
+  );
+
+  app.post(
+    "/auth/delivery/otp/request",
+    { preHandler: validateBody(otpRequestBodySchema) },
+    async (request) => {
+      const body = request.body as { phone: string };
+      return services.auth.requestDeliveryOtp(body.phone);
+    },
+  );
+
+  app.post(
+    "/auth/delivery/otp/verify",
+    { preHandler: validateBody(otpVerifyBodySchema) },
+    async (request) => {
+      const body = request.body as { phone: string; otp: string; name?: string };
+      return services.auth.verifyDeliveryOtp(body.phone, body.otp, body.name);
     },
   );
 
@@ -469,6 +511,32 @@ export async function registerV1Routes(app: FastifyInstance) {
   );
 
   app.post(
+    "/vendors/me/orders/:orderId/delivery-assignment",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(orderIdParamsSchema),
+        validateBody(deliveryAssignmentBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { orderId } = request.params as { orderId: string };
+      const body = request.body as { partnerId?: string };
+      const idempotencyKey = request.headers["idempotency-key"] as
+        | string
+        | undefined;
+      return services.delivery.assignOrder(
+        user.id,
+        orderId,
+        body.partnerId,
+        idempotencyKey,
+      );
+    },
+  );
+
+  app.post(
     "/vendors",
     { preHandler: [authenticate, validateBody(createVendorBodySchema)] },
     async (request) => {
@@ -700,6 +768,15 @@ export async function registerV1Routes(app: FastifyInstance) {
       const product = await repos.product.findById(productId);
       if (!product) throw notFound("Product not found");
 
+      const already = await repos.catalog.listRestockRequesters(productId);
+      if (
+        already.some(
+          (row) => row.userId === user.id && row.status === "REQUESTED",
+        )
+      ) {
+        return { success: true, alreadyRequested: true };
+      }
+
       await app.db!.insert(app.schema!.restockRequests).values({
         userId: user.id,
         vendorId: product.vendorId,
@@ -795,6 +872,56 @@ export async function registerV1Routes(app: FastifyInstance) {
       const user = (request as AuthenticatedRequest).user;
       const { orderId } = request.params as { orderId: string };
       return services.order.getOrder(user.id, orderId);
+    },
+  );
+
+  app.post(
+    "/orders/:orderId/disputes",
+    {
+      preHandler: [
+        authenticate,
+        validateParams(orderIdParamsSchema),
+        validateBody(orderDisputeBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { orderId } = request.params as { orderId: string };
+      const body = request.body as { reason: string };
+      return services.order.createDispute(user.id, orderId, body.reason);
+    },
+  );
+
+  app.get(
+    "/orders/:orderId/refunds",
+    {
+      preHandler: [authenticate, validateParams(orderIdParamsSchema)],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { orderId } = request.params as { orderId: string };
+      return services.order.listRefunds(user.id, orderId);
+    },
+  );
+
+  app.post(
+    "/orders/:orderId/refunds/confirm",
+    {
+      preHandler: [
+        authenticate,
+        validateParams(orderIdParamsSchema),
+        validateBody(orderRefundConfirmBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { orderId } = request.params as { orderId: string };
+      const body = request.body as { notes?: string };
+      return services.order.confirmVendorHandledRefund(
+        user.id,
+        orderId,
+        body.notes,
+      );
     },
   );
 
@@ -1079,6 +1206,7 @@ export async function registerV1Routes(app: FastifyInstance) {
         code: string;
         vendorId: string;
         subtotalMinor: number;
+        deliveryFeeMinor?: number;
         paymentMode: "RAZORPAY" | "DIRECT_UPI" | "COD";
       };
       return services.coupon.validate({
@@ -1097,6 +1225,23 @@ export async function registerV1Routes(app: FastifyInstance) {
       const user = (request as AuthenticatedRequest).user;
       const body = request.body as { orderId: string };
       return services.payment.createRazorpayOrder(user.id, body.orderId);
+    },
+  );
+
+  app.post(
+    "/payments/razorpay/verify",
+    {
+      preHandler: [authenticate, validateBody(razorpayVerifyBodySchema)],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as {
+        orderId: string;
+        razorpayOrderId: string;
+        razorpayPaymentId: string;
+        razorpaySignature: string;
+      };
+      return services.payment.verifyRazorpayPayment(user.id, body);
     },
   );
 
@@ -1669,7 +1814,7 @@ export async function registerV1Routes(app: FastifyInstance) {
       const user = (request as AuthenticatedRequest).user;
       const { bookingId } = request.params as { bookingId: string };
       const body = request.body as {
-        status: "CONFIRMED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
+        status: "CONFIRMED" | "SCHEDULED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
       };
       return services.verticals.updateServiceBookingStatus(
         user.id,
@@ -1707,6 +1852,15 @@ export async function registerV1Routes(app: FastifyInstance) {
     const limit = Number((request.query as { limit?: string }).limit ?? 50);
     return { data: await services.verticals.listLocalEvents({ limit }) };
   });
+
+  app.get(
+    "/events/:eventId",
+    { preHandler: validateParams(eventIdParamsSchema) },
+    async (request) => {
+      const { eventId } = request.params as { eventId: string };
+      return services.verticals.getLocalEvent(eventId);
+    },
+  );
 
   app.get("/master-products/search", async (request) => {
     const q = String((request.query as { q?: string }).q ?? "").trim();
@@ -1756,22 +1910,7 @@ export async function registerV1Routes(app: FastifyInstance) {
   );
 
   app.post(
-    "/ads/events",
-    { preHandler: [authenticate, validateBody(adEventBodySchema)] },
-    async (request) => {
-      const user = (request as AuthenticatedRequest).user;
-      const body = request.body as {
-        campaignId: string;
-        vendorId: string;
-        eventType: "IMPRESSION" | "CLICK" | "WHATSAPP_LEAD";
-        metadata?: Record<string, unknown>;
-      };
-      return services.ads.recordEvent({ ...body, userId: user.id });
-    },
-  );
-
-  app.post(
-    "/vendors/me/ad-campaigns",
+    "/ads/campaigns",
     {
       preHandler: [
         authenticate,
@@ -1789,15 +1928,155 @@ export async function registerV1Routes(app: FastifyInstance) {
   );
 
   app.get(
-    "/vendors/me/ad-campaigns",
-    { preHandler: [authenticate, requireVendor] },
+    "/ads/campaigns",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateQuery(paginationQuerySchema),
+      ],
+    },
     async (request) => {
-      const vendor = await repos.vendor.findByOwnerUserId(
-        (request as AuthenticatedRequest).user.id,
-      );
-      return {
-        data: await services.ads.listActiveCampaigns(vendor?.id),
+      const user = (request as AuthenticatedRequest).user;
+      const query = request.query as { limit?: number; cursor?: string };
+      return services.ads.listCampaigns(user.id, query.limit, query.cursor);
+    },
+  );
+
+  app.get(
+    "/ads/campaigns/:id",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(adCampaignIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { id } = request.params as { id: string };
+      return services.ads.getCampaign(user.id, id);
+    },
+  );
+
+  app.patch(
+    "/ads/campaigns/:id",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(adCampaignIdParamsSchema),
+        validateBody(adCampaignUpdateBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { id } = request.params as { id: string };
+      const body = request.body as Parameters<
+        typeof services.ads.updateCampaign
+      >[2];
+      return services.ads.updateCampaign(user.id, id, body);
+    },
+  );
+
+  app.post(
+    "/ads/campaigns/:id/pause",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(adCampaignIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { id } = request.params as { id: string };
+      return services.ads.pauseCampaign(user.id, id);
+    },
+  );
+
+  app.post(
+    "/ads/campaigns/:id/resume",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(adCampaignIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { id } = request.params as { id: string };
+      return services.ads.resumeCampaign(user.id, id);
+    },
+  );
+
+  app.get(
+    "/ads/campaigns/:id/analytics",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(adCampaignIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { id } = request.params as { id: string };
+      return services.ads.getCampaignAnalytics(user.id, id);
+    },
+  );
+
+  app.get(
+    "/ads/placements/home",
+    {
+      preHandler: [optionalAuthenticate, validateQuery(adPlacementQuerySchema)],
+    },
+    async (request) => {
+      const query = request.query as {
+        lat?: number;
+        lng?: number;
+        categoryId?: string;
+        limit?: number;
       };
+      return services.ads.getHomePlacements(query);
+    },
+  );
+
+  app.get(
+    "/ads/placements/search",
+    {
+      preHandler: [optionalAuthenticate, validateQuery(adPlacementQuerySchema)],
+    },
+    async (request) => {
+      const query = request.query as {
+        lat?: number;
+        lng?: number;
+        query?: string;
+        categoryId?: string;
+        limit?: number;
+      };
+      return services.ads.getSearchPlacements(query);
+    },
+  );
+
+  app.post(
+    "/ads/:id/impression",
+    { preHandler: [optionalAuthenticate, validateParams(adIdParamsSchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { id } = request.params as { id: string };
+      return services.ads.recordImpression(id, user?.id);
+    },
+  );
+
+  app.post(
+    "/ads/:id/click",
+    { preHandler: [optionalAuthenticate, validateParams(adIdParamsSchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { id } = request.params as { id: string };
+      return services.ads.recordClick(id, user?.id);
     },
   );
 
@@ -1812,6 +2091,188 @@ export async function registerV1Routes(app: FastifyInstance) {
         radiusMeters: number;
       };
       return services.visualSearch.identify(body);
+    },
+  );
+
+  app.post(
+    "/vendors/me/media/enhance",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(imageEnhanceBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as { assetId: string };
+      return services.media.enhanceImage(user.id, body.assetId);
+    },
+  );
+
+  app.get(
+    "/delivery/me",
+    { preHandler: [authenticate, requireDeliveryPartner] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.delivery.getMe(user.id);
+    },
+  );
+
+  app.patch(
+    "/delivery/me",
+    {
+      preHandler: [
+        authenticate,
+        requireDeliveryPartner,
+        validateBody(deliveryProfileBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as { name?: string; vehicleType?: string };
+      return services.delivery.updateProfile(user.id, body);
+    },
+  );
+
+  app.patch(
+    "/delivery/me/status",
+    {
+      preHandler: [
+        authenticate,
+        requireDeliveryPartner,
+        validateBody(deliveryAvailabilityBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as { availabilityStatus: "ONLINE" | "OFFLINE" };
+      return services.delivery.setAvailability(user.id, body.availabilityStatus);
+    },
+  );
+
+  app.get(
+    "/delivery/me/assignments",
+    { preHandler: [authenticate, requireDeliveryPartner] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.delivery.listAssignments(user.id);
+    },
+  );
+
+  app.get(
+    "/delivery/me/assignments/:deliveryId",
+    {
+      preHandler: [
+        authenticate,
+        requireDeliveryPartner,
+        validateParams(deliveryIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { deliveryId } = request.params as { deliveryId: string };
+      return services.delivery.getAssignment(user.id, deliveryId);
+    },
+  );
+
+  app.post(
+    "/delivery/me/assignments/:deliveryId/accept",
+    {
+      preHandler: [
+        authenticate,
+        requireDeliveryPartner,
+        validateParams(deliveryIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { deliveryId } = request.params as { deliveryId: string };
+      return services.delivery.acceptAssignment(user.id, deliveryId);
+    },
+  );
+
+  app.post(
+    "/delivery/me/assignments/:deliveryId/reject",
+    {
+      preHandler: [
+        authenticate,
+        requireDeliveryPartner,
+        validateParams(deliveryIdParamsSchema),
+        validateBody(deliveryRejectBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { deliveryId } = request.params as { deliveryId: string };
+      const body = request.body as { reason?: string };
+      return services.delivery.rejectAssignment(user.id, deliveryId, body.reason);
+    },
+  );
+
+  app.post(
+    "/delivery/me/assignments/:deliveryId/pickup",
+    {
+      preHandler: [
+        authenticate,
+        requireDeliveryPartner,
+        validateParams(deliveryIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { deliveryId } = request.params as { deliveryId: string };
+      return services.delivery.markPickedUp(user.id, deliveryId);
+    },
+  );
+
+  app.post(
+    "/delivery/me/assignments/:deliveryId/out-for-delivery",
+    {
+      preHandler: [
+        authenticate,
+        requireDeliveryPartner,
+        validateParams(deliveryIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { deliveryId } = request.params as { deliveryId: string };
+      return services.delivery.markOutForDelivery(user.id, deliveryId);
+    },
+  );
+
+  app.post(
+    "/delivery/me/assignments/:deliveryId/deliver",
+    {
+      preHandler: [
+        authenticate,
+        requireDeliveryPartner,
+        validateParams(deliveryIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { deliveryId } = request.params as { deliveryId: string };
+      return services.delivery.markDelivered(user.id, deliveryId);
+    },
+  );
+
+  app.post(
+    "/delivery/me/assignments/:deliveryId/fail",
+    {
+      preHandler: [
+        authenticate,
+        requireDeliveryPartner,
+        validateParams(deliveryIdParamsSchema),
+        validateBody(deliveryFailBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { deliveryId } = request.params as { deliveryId: string };
+      const body = request.body as { reason?: string };
+      return services.delivery.markFailed(user.id, deliveryId, body.reason);
     },
   );
 

@@ -12,4 +12,9 @@ abstract class OrdersRepository {
     required int rating,
     String? comment,
   });
+
+  Future<void> createDispute({
+    required String orderId,
+    required String reason,
+  });
 }

@@ -1,9 +1,10 @@
-import { and, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
 import {
   adCampaigns,
+  ads,
   adEvents,
   localEvents,
   masterProducts,
@@ -214,7 +215,13 @@ export class LocalEventRepository {
       .where(
         and(
           eq(localEvents.status, "PUBLISHED"),
-          gte(localEvents.startsAt, now),
+          or(
+            gte(localEvents.startsAt, now),
+            and(
+              lte(localEvents.startsAt, now),
+              or(isNull(localEvents.endsAt), gte(localEvents.endsAt, now)),
+            ),
+          ),
         ),
       )
       .orderBy(localEvents.startsAt)
@@ -234,20 +241,23 @@ export class LocalEventRepository {
 export class AdRepository {
   constructor(private readonly db: PostgresJsDatabase<typeof schema>) {}
 
-  async listActiveCampaigns(vendorId?: string) {
-    const now = new Date();
-    const conditions = [
-      eq(adCampaigns.status, "ACTIVE"),
-      lte(adCampaigns.startsAt, now),
-    ];
-    if (vendorId) {
-      conditions.push(eq(adCampaigns.vendorId, vendorId));
-    }
+  async findCampaignById(id: string) {
+    const rows = await this.db
+      .select()
+      .from(adCampaigns)
+      .where(eq(adCampaigns.id, id))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async listCampaignsByVendor(vendorId: string, limit = 50, offset = 0) {
     return this.db
       .select()
       .from(adCampaigns)
-      .where(and(...conditions))
-      .orderBy(desc(adCampaigns.createdAt));
+      .where(eq(adCampaigns.vendorId, vendorId))
+      .orderBy(desc(adCampaigns.createdAt))
+      .limit(limit)
+      .offset(offset);
   }
 
   async createCampaign(input: typeof adCampaigns.$inferInsert) {
@@ -255,25 +265,173 @@ export class AdRepository {
     return rows[0];
   }
 
+  async updateCampaign(
+    id: string,
+    input: Partial<typeof adCampaigns.$inferInsert>,
+  ) {
+    const rows = await this.db
+      .update(adCampaigns)
+      .set({ ...input, updatedAt: new Date() })
+      .where(eq(adCampaigns.id, id))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async createAd(input: typeof ads.$inferInsert) {
+    const rows = await this.db.insert(ads).values(input).returning();
+    return rows[0];
+  }
+
+  async findAdById(id: string) {
+    const rows = await this.db
+      .select()
+      .from(ads)
+      .where(eq(ads.id, id))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async listAdsByCampaign(campaignId: string) {
+    return this.db
+      .select()
+      .from(ads)
+      .where(eq(ads.campaignId, campaignId));
+  }
+
+  async updateAd(id: string, input: Partial<typeof ads.$inferInsert>) {
+    const rows = await this.db
+      .update(ads)
+      .set({ ...input, updatedAt: new Date() })
+      .where(eq(ads.id, id))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async listEligibleAds(input?: {
+    adType?: (typeof ads.$inferSelect)["adType"];
+    vendorIds?: string[];
+    productIds?: string[];
+  }) {
+    const now = new Date();
+    const startOfDay = new Date(now);
+    startOfDay.setHours(0, 0, 0, 0);
+
+    const conditions = [
+      eq(adCampaigns.status, "ACTIVE"),
+      eq(ads.status, "ACTIVE"),
+      lte(adCampaigns.startsAt, now),
+      or(isNull(adCampaigns.endsAt), gte(adCampaigns.endsAt, now)),
+      sql`${adCampaigns.spentMinor} < ${adCampaigns.budgetMinor}`,
+    ];
+
+    if (input?.adType) {
+      conditions.push(eq(ads.adType, input.adType));
+    }
+    if (input?.vendorIds?.length) {
+      conditions.push(inArray(ads.vendorId, input.vendorIds));
+    }
+    if (input?.productIds?.length) {
+      conditions.push(inArray(ads.productId, input.productIds));
+    }
+
+    return this.db
+      .select({
+        ad: ads,
+        campaign: adCampaigns,
+      })
+      .from(ads)
+      .innerJoin(adCampaigns, eq(ads.campaignId, adCampaigns.id))
+      .where(and(...conditions))
+      .orderBy(desc(adCampaigns.bidAmountMinor));
+  }
+
+  async getDailySpendMinor(campaignId: string, since: Date) {
+    const rows = await this.db
+      .select({
+        clicks: sql<number>`count(*)::int`,
+        bid: adCampaigns.bidAmountMinor,
+      })
+      .from(adEvents)
+      .innerJoin(ads, eq(adEvents.adId, ads.id))
+      .innerJoin(adCampaigns, eq(ads.campaignId, adCampaigns.id))
+      .where(
+        and(
+          eq(ads.campaignId, campaignId),
+          eq(adEvents.eventType, "CLICK"),
+          gte(adEvents.createdAt, since),
+        ),
+      )
+      .groupBy(adCampaigns.bidAmountMinor);
+    const row = rows[0];
+    return (row?.clicks ?? 0) * (row?.bid ?? 0);
+  }
+
   async recordEvent(input: typeof adEvents.$inferInsert) {
     const rows = await this.db.insert(adEvents).values(input).returning();
     return rows[0];
   }
 
-  async countEvents(
+  async hasRecentEvent(input: {
+    adId: string;
+    eventType: (typeof adEvents.$inferSelect)["eventType"];
+    userId?: string;
+    since: Date;
+  }) {
+    const conditions = [
+      eq(adEvents.adId, input.adId),
+      eq(adEvents.eventType, input.eventType),
+      gte(adEvents.createdAt, input.since),
+    ];
+    if (input.userId) {
+      conditions.push(eq(adEvents.userId, input.userId));
+    }
+    const rows = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(adEvents)
+      .where(and(...conditions));
+    return (rows[0]?.count ?? 0) > 0;
+  }
+
+  async countEventsByAd(
+    adId: string,
+    eventType: (typeof adEvents.$inferSelect)["eventType"],
+  ) {
+    const rows = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(adEvents)
+      .where(and(eq(adEvents.adId, adId), eq(adEvents.eventType, eventType)));
+    return rows[0]?.count ?? 0;
+  }
+
+  async countEventsByCampaign(
     campaignId: string,
     eventType: (typeof adEvents.$inferSelect)["eventType"],
   ) {
     const rows = await this.db
       .select({ count: sql<number>`count(*)::int` })
       .from(adEvents)
+      .innerJoin(ads, eq(adEvents.adId, ads.id))
       .where(
-        and(
-          eq(adEvents.campaignId, campaignId),
-          eq(adEvents.eventType, eventType),
-        ),
+        and(eq(ads.campaignId, campaignId), eq(adEvents.eventType, eventType)),
       );
     return rows[0]?.count ?? 0;
+  }
+
+  async incrementCampaignSpend(campaignId: string, amountMinor: number) {
+    const rows = await this.db
+      .update(adCampaigns)
+      .set({
+        spentMinor: sql`${adCampaigns.spentMinor} + ${amountMinor}`,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(adCampaigns.id, campaignId),
+          sql`${adCampaigns.spentMinor} + ${amountMinor} <= ${adCampaigns.budgetMinor}`,
+        ),
+      )
+      .returning();
+    return rows[0] ?? null;
   }
 }
 

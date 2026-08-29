@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/cache/shop_image_memory_cache.dart';
+import '../../../core/network/media_upload_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../auth/application/auth_provider.dart';
 import '../../auth/presentation/auth_screen.dart';
@@ -380,7 +381,38 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
 
   Future<void> _openAddEditItem({CatalogItem? item}) async {
     final result = await Navigator.of(context).push<CatalogItem>(
-      MaterialPageRoute(builder: (_) => AddEditItemScreen(initialItem: item)),
+      MaterialPageRoute(
+        builder: (_) => AddEditItemScreen(
+          initialItem: item,
+          onSearchMaster: AppConfig.useApi
+              ? (query) =>
+                    ref.read(catalogRepositoryProvider).searchMaster(query)
+              : null,
+          onEnhancePhoto: AppConfig.useApi
+              ? (path) async {
+                  try {
+                    final uploader = ref.read(mediaUploadServiceProvider);
+                    final uploaded = await uploader.uploadImage(
+                      filePath: path,
+                      purpose: 'product_image',
+                    );
+                    await uploader.enhanceImage(uploaded.assetId);
+                    if (!mounted) return null;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Photo enhanced')),
+                    );
+                    return null;
+                  } on Object catch (error) {
+                    if (!mounted) return null;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(error.toString())),
+                    );
+                    return null;
+                  }
+                }
+              : null,
+        ),
+      ),
     );
     if (!mounted || result == null) return;
     try {
@@ -434,6 +466,20 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
       ),
       onConfirmPaymentReceived: _confirmPaymentForDetails,
       onDenyPayment: _denyPaymentForDetails,
+      onAssignPlatformDelivery: (current) {
+        final orderId = current.orderId;
+        if (orderId == null || orderId.isEmpty) {
+          throw StateError('Order id is required');
+        }
+        return ref.read(ordersProvider.notifier).assignPlatformDelivery(orderId);
+      },
+      onConfirmDirectUpiRefund: (current) {
+        final orderId = current.orderId;
+        if (orderId == null || orderId.isEmpty) {
+          throw StateError('Order id is required');
+        }
+        return ref.read(ordersProvider.notifier).confirmDirectUpiRefund(orderId);
+      },
     );
   }
 

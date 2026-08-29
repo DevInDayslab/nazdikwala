@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../domain/catalog_item.dart';
+import '../domain/vendor_product.dart';
 
 /// Add or edit a catalogue item (local preview until product APIs exist).
 class AddEditItemScreen extends StatefulWidget {
@@ -18,6 +19,8 @@ class AddEditItemScreen extends StatefulWidget {
     this.onSave,
     this.onBack,
     this.onPickPhoto,
+    this.onSearchMaster,
+    this.onEnhancePhoto,
   });
 
   final CatalogItem? initialItem;
@@ -26,6 +29,8 @@ class AddEditItemScreen extends StatefulWidget {
 
   /// Test seam for photo picking. Defaults to [ImagePicker].
   final Future<String?> Function(ImageSource source)? onPickPhoto;
+  final Future<List<MasterProductHit>> Function(String query)? onSearchMaster;
+  final Future<String?> Function(String localPath)? onEnhancePhoto;
 
   bool get isEditing => initialItem != null;
 
@@ -40,6 +45,12 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
   late CatalogItemCategory _category;
   late bool _isActive;
   String? _photoPath;
+  String? _masterProductId;
+  String? _masterProductName;
+  late final TextEditingController _masterSearchController;
+  List<MasterProductHit> _masterResults = const [];
+  bool _searchingMaster = false;
+  bool _enhancing = false;
 
   @override
   void initState() {
@@ -54,6 +65,9 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
     );
     _category = item?.category ?? CatalogItemCategory.dairy;
     _isActive = item?.isAvailable ?? true;
+    _masterProductId = item?.masterProductId;
+    _masterProductName = item?.masterProductName;
+    _masterSearchController = TextEditingController();
     _titleController.addListener(_onFormChanged);
     _priceController.addListener(_onFormChanged);
   }
@@ -71,6 +85,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
     _priceController
       ..removeListener(_onFormChanged)
       ..dispose();
+    _masterSearchController.dispose();
     super.dispose();
   }
 
@@ -100,7 +115,9 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
       priceLabel: '₹$price',
       category: _category,
       isAvailable: _isActive,
-      imageUrl: existing?.imageUrl,
+      imageUrl: _photoPath ?? existing?.imageUrl,
+      masterProductId: _masterProductId,
+      masterProductName: _masterProductName,
     );
 
     if (widget.onSave != null) {
@@ -275,6 +292,63 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
     setState(() => _category = selected);
   }
 
+  Future<void> _searchMaster() async {
+    final query = _masterSearchController.text.trim();
+    final search = widget.onSearchMaster;
+    if (search == null || query.isEmpty) return;
+    setState(() => _searchingMaster = true);
+    try {
+      final results = await search(query);
+      if (!mounted) return;
+      setState(() {
+        _masterResults = results;
+        _searchingMaster = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _searchingMaster = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
+  }
+
+  void _attachMaster(MasterProductHit hit) {
+    setState(() {
+      _masterProductId = hit.id;
+      _masterProductName = hit.displayName;
+      _masterResults = const [];
+      if (_titleController.text.trim().isEmpty) {
+        _titleController.text = hit.name;
+      }
+      if (hit.suggestedMrpMinor != null &&
+          _priceController.text.trim().isEmpty) {
+        _priceController.text = '${(hit.suggestedMrpMinor! / 100).round()}';
+      }
+    });
+  }
+
+  Future<void> _enhancePhoto() async {
+    final path = _photoPath;
+    final enhance = widget.onEnhancePhoto;
+    if (path == null || enhance == null || _enhancing) return;
+    setState(() => _enhancing = true);
+    try {
+      final next = await enhance(path);
+      if (!mounted) return;
+      if (next != null && next.isNotEmpty) {
+        setState(() => _photoPath = next);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    } finally {
+      if (mounted) setState(() => _enhancing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
@@ -323,6 +397,11 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
                       _PhotoUploadCard(
                         photoPath: _photoPath,
                         onTap: _openPhotoPicker,
+                        enhancing: _enhancing,
+                        onEnhance: widget.onEnhancePhoto == null ||
+                                _photoPath == null
+                            ? null
+                            : _enhancePhoto,
                       ),
                       VGapPx(22),
                       Text(
@@ -355,6 +434,77 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
                           ),
                         ],
                       ),
+                      if (widget.onSearchMaster != null) ...[
+                        VGapPx(22),
+                        Text(
+                          'MASTER CATALOGUE',
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(11),
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                        VGapPx(10),
+                        _SectionCard(
+                          children: [
+                            if (_masterProductName != null) ...[
+                              Text(
+                                'Linked: $_masterProductName',
+                                style: GoogleFonts.inter(
+                                  fontSize: r.sp(13),
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.vendorDark,
+                                ),
+                              ),
+                              VGapPx(8),
+                              TextButton(
+                                onPressed: () {
+                                  setState(() {
+                                    _masterProductId = null;
+                                    _masterProductName = null;
+                                  });
+                                },
+                                child: const Text('Unlink'),
+                              ),
+                              VGapPx(8),
+                            ],
+                            TextField(
+                              key: const Key('master_product_search_field'),
+                              controller: _masterSearchController,
+                              textInputAction: TextInputAction.search,
+                              onSubmitted: (_) => _searchMaster(),
+                              decoration: InputDecoration(
+                                hintText: 'Search master products',
+                                suffixIcon: IconButton(
+                                  onPressed: _searchingMaster
+                                      ? null
+                                      : _searchMaster,
+                                  icon: _searchingMaster
+                                      ? const SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(LucideIcons.search),
+                                ),
+                              ),
+                            ),
+                            if (_masterResults.isNotEmpty) ...[
+                              VGapPx(8),
+                              for (final hit in _masterResults.take(8))
+                                ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(hit.displayName),
+                                  onTap: () => _attachMaster(hit),
+                                ),
+                            ],
+                          ],
+                        ),
+                      ],
                       VGapPx(22),
                       Text(
                         'PRICING & INVENTORY',
@@ -458,70 +608,88 @@ class _BackButton extends StatelessWidget {
 }
 
 class _PhotoUploadCard extends StatelessWidget {
-  const _PhotoUploadCard({required this.photoPath, required this.onTap});
+  const _PhotoUploadCard({
+    required this.photoPath,
+    required this.onTap,
+    this.onEnhance,
+    this.enhancing = false,
+  });
 
   final String? photoPath;
   final VoidCallback onTap;
+  final VoidCallback? onEnhance;
+  final bool enhancing;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final hasPhoto = photoPath != null;
 
-    return Material(
-      color: const Color(0xFFF3F4F7),
-      borderRadius: BorderRadius.circular(r.rw(18)),
-      child: InkWell(
-        key: const Key('item_photo_picker'),
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(r.rw(18)),
-        child: Ink(
-          height: r.rh(168),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF3F4F7),
+    return Column(
+      children: [
+        Material(
+          color: const Color(0xFFF3F4F7),
+          borderRadius: BorderRadius.circular(r.rw(18)),
+          child: InkWell(
+            key: const Key('item_photo_picker'),
+            onTap: onTap,
             borderRadius: BorderRadius.circular(r.rw(18)),
-            border: Border.all(color: AppColors.border),
+            child: Ink(
+              height: r.rh(168),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3F4F7),
+                borderRadius: BorderRadius.circular(r.rw(18)),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: hasPhoto
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(r.rw(18)),
+                      child: Image.file(
+                        File(photoPath!),
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: double.infinity,
+                      ),
+                    )
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          LucideIcons.camera,
+                          size: r.sp(28),
+                          color: AppColors.textMuted,
+                        ),
+                        VGapPx(12),
+                        Text(
+                          'Tap to upload product photo',
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(14),
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        VGapPx(4),
+                        Text(
+                          'AI Camera or Gallery',
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(12),
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
           ),
-          child: hasPhoto
-              ? ClipRRect(
-                  borderRadius: BorderRadius.circular(r.rw(18)),
-                  child: Image.file(
-                    File(photoPath!),
-                    fit: BoxFit.cover,
-                    width: double.infinity,
-                    height: double.infinity,
-                  ),
-                )
-              : Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      LucideIcons.camera,
-                      size: r.sp(28),
-                      color: AppColors.textMuted,
-                    ),
-                    VGapPx(12),
-                    Text(
-                      'Tap to upload product photo',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(14),
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    VGapPx(4),
-                    Text(
-                      'AI Camera or Gallery',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(12),
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
         ),
-      ),
+        if (onEnhance != null) ...[
+          VGapPx(8),
+          TextButton(
+            onPressed: enhancing ? null : onEnhance,
+            child: Text(enhancing ? 'Enhancing…' : 'Enhance with AI'),
+          ),
+        ],
+      ],
     );
   }
 }

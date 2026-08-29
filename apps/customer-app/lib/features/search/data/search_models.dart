@@ -58,6 +58,7 @@ class SearchResultItem {
     this.imageUrl,
     this.productId,
     this.shopId,
+    this.adId,
   });
 
   final String name;
@@ -74,6 +75,7 @@ class SearchResultItem {
   final String? imageUrl;
   final String? productId;
   final String? shopId;
+  final String? adId;
 }
 
 class SearchLockedRegionData {

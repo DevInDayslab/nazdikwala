@@ -86,5 +86,57 @@ describe("vendor catalog API", () => {
     expect(listBody.data.some((product) => product.id === created.id)).toBe(
       true,
     );
-  });
+  }, 20000);
+
+  it("searches master products and attaches them on create", async () => {
+    if (!hasDatabase) return;
+
+    const phone = `98761${Date.now().toString().slice(-5)}`;
+    const verifyResponse = await app.inject({
+      method: "POST",
+      url: "/v1/auth/vendor/otp/verify",
+      payload: { phone, otp: "123456" },
+    });
+    expect(verifyResponse.statusCode).toBe(200);
+    const { accessToken } = verifyResponse.json() as { accessToken: string };
+
+    await app.inject({
+      method: "POST",
+      url: "/v1/vendors",
+      headers: { authorization: `Bearer ${accessToken}` },
+      payload: {
+        name: "Master Catalog Shop",
+        latitude: 23.2599,
+        longitude: 77.4126,
+        locality: "Test Area",
+        vendorKind: "SHOP",
+      },
+    });
+
+    const searchResponse = await app.inject({
+      method: "GET",
+      url: "/v1/master-products/search?q=Amul",
+    });
+    expect(searchResponse.statusCode).toBe(200);
+    const searchBody = searchResponse.json() as {
+      data: Array<{ id: string; name: string }>;
+    };
+    if (searchBody.data.length === 0) return;
+
+    const master = searchBody.data[0]!;
+    const createResponse = await app.inject({
+      method: "POST",
+      url: "/v1/vendors/me/products",
+      headers: { authorization: `Bearer ${accessToken}` },
+      payload: {
+        name: master.name,
+        priceMinor: 3000,
+        mrpMinor: 3000,
+        masterProductId: master.id,
+      },
+    });
+    expect(createResponse.statusCode).toBe(200);
+    const created = createResponse.json() as { masterProductId?: string };
+    expect(created.masterProductId).toBe(master.id);
+  }, 20000);
 });

@@ -5,6 +5,8 @@ import '../../../core/network/api_client.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../products/data/product_models.dart';
 import '../application/cart_repository_provider.dart';
+import '../application/coupon_repository_provider.dart';
+import '../data/coupon_repository.dart';
 import '../data/cart_formatters.dart';
 import '../data/cart_mock_data.dart';
 import '../data/cart_models.dart';
@@ -157,8 +159,38 @@ class CartNotifier extends Notifier<CartState> {
     Future.microtask(_syncToApi);
   }
 
-  void toggleCoupon() {
-    state = state.copyWith(couponApplied: !state.couponApplied);
+  void clearCoupon() {
+    state = state.copyWith(clearCoupon: true);
+  }
+
+  Future<ValidatedCoupon> applyCoupon({
+    required String code,
+    required String vendorId,
+    required String paymentMode,
+    int deliveryFeeMinor = 0,
+  }) async {
+    if (!canSyncWithBackend) {
+      throw Exception('Sign in to apply coupons');
+    }
+
+    final subtotalMinor = state.subtotalForSeller(vendorId) * 100;
+    final validated = await ref.read(couponRepositoryProvider).validate(
+          code: code,
+          vendorId: vendorId,
+          subtotalMinor: subtotalMinor,
+          paymentMode: paymentMode,
+          deliveryFeeMinor: deliveryFeeMinor,
+        );
+
+    state = state.copyWith(
+      appliedCoupon: AppliedCoupon(
+        code: validated.code,
+        label: validated.label,
+        discountMinor: validated.discountMinor,
+        discountType: validated.discountType,
+      ),
+    );
+    return validated;
   }
 
   void clearCart() {
@@ -200,7 +232,7 @@ class CartNotifier extends Notifier<CartState> {
           state.items.where((item) => item.sellerId != sellerId).toList();
       state = CartState(
         items: [...otherItems, ...cart.items],
-        couponApplied: state.couponApplied,
+        appliedCoupon: state.appliedCoupon,
       );
     } on Object catch (error) {
       state = state.copyWith(syncError: _errorMessage(error));

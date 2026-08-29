@@ -245,6 +245,21 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
     return detail;
   }
 
+  Future<OrderDetails> assignPlatformDelivery(String orderId) async {
+    final detail = await ref
+        .read(ordersRepositoryProvider)
+        .assignPlatformDelivery(orderId);
+    await refresh();
+    return detail.toOrderDetails();
+  }
+
+  Future<OrderDetails> confirmDirectUpiRefund(String orderId) async {
+    await ref.read(ordersRepositoryProvider).confirmDirectUpiRefund(orderId);
+    final detail = await ref.read(ordersRepositoryProvider).getOrder(orderId);
+    await refresh();
+    return detail.toOrderDetails();
+  }
+
   Future<String> _resolveOrderId(VendorOrder order) async {
     final orderId = order.id?.trim();
     if (orderId != null && orderId.isNotEmpty) {
