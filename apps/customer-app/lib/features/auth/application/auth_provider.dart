@@ -39,8 +39,15 @@ Future<String> requestLoginOtp(WidgetRef ref, String phone) async {
     return ref.read(otpServiceProvider).sendOtp(normalizedPhone);
   }
 
-  await ref.read(authRepositoryProvider).requestOtp(normalizedPhone);
-  return normalizedPhone;
+  if (AppConfig.useDevOtp) {
+    await ref.read(authRepositoryProvider).requestOtp(normalizedPhone);
+    return normalizedPhone;
+  }
+
+  throw StateError(
+    'MSG91 is not configured. Add MSG91_WIDGET_ID and MSG91_WIDGET_AUTH_TOKEN '
+    'to apps/customer-app/.env, then run .\\scripts\\run_device.ps1',
+  );
 }
 
 Future<String> resendLoginOtp(WidgetRef ref, String reqId) async {
@@ -67,6 +74,11 @@ Future<AuthSession?> verifyLoginOtpAndCreateSession(
   final normalizedOtp = otp.replaceAll(RegExp(r'\D'), '');
 
   if (!DeviceConfig.isMsg91Configured) {
+    if (!AppConfig.useDevOtp) {
+      throw StateError(
+        'MSG91 is not configured. Restart the app with .\\scripts\\run_device.ps1',
+      );
+    }
     return ref.read(authRepositoryProvider).verifyOtp(
           phone: normalizedPhone,
           otp: normalizedOtp,

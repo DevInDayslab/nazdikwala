@@ -1,12 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'dart:async';
 
 import '../../../core/theme/app_colors.dart';
 import '../../cart/application/cart_provider.dart';
 import '../../home/presentation/widgets/home_bottom_nav.dart';
 import '../../messages/application/messages_provider.dart';
+import '../../notifications/application/push_notifications_provider.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../orders/application/orders_provider.dart';
 import '../../orders/presentation/order_detail_navigation.dart';
@@ -30,6 +32,9 @@ class _CustomerShellState extends ConsumerState<CustomerShell> {
       final profile = ref.read(onboardingProvider);
       if (profile.isAuthenticated) {
         unawaited(ref.read(messagesProvider.notifier).startInboxWatch());
+        unawaited(
+          initializeCustomerPushNotifications(ref, GoRouter.of(context)),
+        );
       }
     });
   }

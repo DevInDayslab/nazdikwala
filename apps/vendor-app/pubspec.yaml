@@ -65,6 +65,9 @@ dependencies:
   path_provider: ^2.1.6
   qr_flutter: ^4.1.0
   font_awesome_flutter: ^11.0.0
+  firebase_core: ^4.1.0
+  firebase_messaging: ^16.0.1
+  flutter_local_notifications: ^19.4.0
 
 dev_dependencies:
   flutter_test:
@@ -95,6 +98,8 @@ flutter:
     - assets/images/customers/
     - assets/images/store/
     - assets/config/
+    - assets/config/firebase.json
+    - assets/config/msg91.json
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

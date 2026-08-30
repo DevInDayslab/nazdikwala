@@ -25,6 +25,8 @@ import '../../messages/presentation/conversation_screen.dart';
 import '../../messages/domain/message_thread.dart';
 import '../../messages/domain/vendor_conversation.dart';
 import '../../messages/application/messages_provider.dart';
+import '../../notifications/application/push_notifications_provider.dart';
+import '../../../core/notifications/vendor_push_navigation.dart';
 import '../../orders/application/orders_provider.dart';
 import '../../orders/domain/order_details.dart';
 import '../../orders/domain/rider_assignment.dart';
@@ -98,7 +100,37 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
       });
       _startLiveRefresh();
       unawaited(ref.read(vendorMessagesProvider.notifier).startInboxWatch());
+      VendorPushNavigation.onTap = _handlePushPayload;
+      unawaited(initializeVendorPushNotifications(ref));
     });
+  }
+
+  Future<void> _handlePushPayload(Map<String, String> payload) async {
+    final orderId = payload['orderId']?.trim();
+    if (orderId != null && orderId.isNotEmpty) {
+      _selectTab(VendorNavItem.orders);
+      try {
+        final detail =
+            await ref.read(ordersProvider.notifier).loadOrderDetail(orderId);
+        if (!mounted) return;
+        await _openOrder(detail.summary.toVendorOrder());
+      } on Object {
+        if (!mounted) return;
+        _selectTab(VendorNavItem.orders);
+      }
+      return;
+    }
+
+    final screen = payload['screen']?.trim().toLowerCase();
+    switch (screen) {
+      case 'messages':
+        _selectTab(VendorNavItem.messages);
+      case 'dashboard':
+        _selectTab(VendorNavItem.dashboard);
+      case 'orders':
+      default:
+        _selectTab(VendorNavItem.orders);
+    }
   }
 
   void _startLiveRefresh() {
@@ -115,6 +147,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
 
   @override
   void dispose() {
+    VendorPushNavigation.onTap = null;
     _liveDataTimer?.cancel();
     super.dispose();
   }
@@ -335,6 +368,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
           TextButton(
             onPressed: () async {
               Navigator.of(dialogContext).pop();
+              await unregisterVendorPushNotifications(ref);
               await ref.read(authRepositoryProvider).logout();
               await ref.read(vendorProfileLocalStoreProvider).clear();
               ShopImageMemoryCache.clear();

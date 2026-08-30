@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
 import { authenticate, optionalAuthenticate } from "../middleware/authenticate.js";
+import { requireCustomer } from "../middleware/customer-auth.js";
 import {
   requireVendor,
   requireVendorOwnership,
@@ -550,7 +551,7 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   app.patch(
     "/me",
-    { preHandler: [authenticate, validateBody(profileUpdateBodySchema)] },
+    { preHandler: [authenticate, requireCustomer, validateBody(profileUpdateBodySchema)] },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       const body = request.body as Parameters<
@@ -560,14 +561,14 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
   );
 
-  app.get("/me/addresses", { preHandler: authenticate }, async (request) => {
+  app.get("/me/addresses", { preHandler: [authenticate, requireCustomer] }, async (request) => {
     const user = (request as AuthenticatedRequest).user;
     return { data: await services.profile.listAddresses(user.id) };
   });
 
   app.post(
     "/me/addresses",
-    { preHandler: [authenticate, validateBody(addressBodySchema)] },
+    { preHandler: [authenticate, requireCustomer, validateBody(addressBodySchema)] },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       const body = request.body as Parameters<
@@ -582,6 +583,7 @@ export async function registerV1Routes(app: FastifyInstance) {
     {
       preHandler: [
         authenticate,
+        requireCustomer,
         validateParams(addressIdParamsSchema),
         validateBody(addressBodySchema.partial()),
       ],
@@ -599,7 +601,7 @@ export async function registerV1Routes(app: FastifyInstance) {
   app.delete(
     "/me/addresses/:addressId",
     {
-      preHandler: [authenticate, validateParams(addressIdParamsSchema)],
+      preHandler: [authenticate, requireCustomer, validateParams(addressIdParamsSchema)],
     },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
@@ -608,14 +610,14 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
   );
 
-  app.get("/me/favorites", { preHandler: authenticate }, async (request) => {
+  app.get("/me/favorites", { preHandler: [authenticate, requireCustomer] }, async (request) => {
     const user = (request as AuthenticatedRequest).user;
     return { data: await services.profile.listFavorites(user.id) };
   });
 
   app.post(
     "/me/favorites/:vendorId",
-    { preHandler: [authenticate, validateParams(vendorIdParamsSchema)] },
+    { preHandler: [authenticate, requireCustomer, validateParams(vendorIdParamsSchema)] },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       const { vendorId } = request.params as { vendorId: string };
@@ -625,7 +627,7 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   app.delete(
     "/me/favorites/:vendorId",
-    { preHandler: [authenticate, validateParams(vendorIdParamsSchema)] },
+    { preHandler: [authenticate, requireCustomer, validateParams(vendorIdParamsSchema)] },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       const { vendorId } = request.params as { vendorId: string };
@@ -808,7 +810,7 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
   );
 
-  app.get("/cart", { preHandler: authenticate }, async (request) => {
+  app.get("/cart", { preHandler: [authenticate, requireCustomer] }, async (request) => {
     const user = (request as AuthenticatedRequest).user;
     const cart = await services.cart.getCart(user.id);
     return cart ?? { items: [], subtotalMinor: 0, itemCount: 0 };
@@ -816,7 +818,7 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   app.put(
     "/cart",
-    { preHandler: [authenticate, validateBody(cartPutBodySchema)] },
+    { preHandler: [authenticate, requireCustomer, validateBody(cartPutBodySchema)] },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       const body = request.body as {
@@ -830,7 +832,7 @@ export async function registerV1Routes(app: FastifyInstance) {
   app.get(
     "/orders",
     {
-      preHandler: [authenticate, validateQuery(ordersListQuerySchema)],
+      preHandler: [authenticate, requireCustomer, validateQuery(ordersListQuerySchema)],
     },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
@@ -850,7 +852,7 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   app.post(
     "/orders",
-    { preHandler: [authenticate, validateBody(createOrderBodySchema)] },
+    { preHandler: [authenticate, requireCustomer, validateBody(createOrderBodySchema)] },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       const body = request.body as Parameters<
@@ -1558,6 +1560,7 @@ export async function registerV1Routes(app: FastifyInstance) {
     {
       preHandler: [
         authenticate,
+        requireCustomer,
         validateBody(createTableBookingBodySchema),
       ],
     },
@@ -1572,7 +1575,7 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   app.get(
     "/table-bookings",
-    { preHandler: authenticate },
+    { preHandler: [authenticate, requireCustomer] },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       return {
@@ -1586,6 +1589,7 @@ export async function registerV1Routes(app: FastifyInstance) {
     {
       preHandler: [
         authenticate,
+        requireCustomer,
         validateParams(bookingIdParamsSchema),
         validateBody(
           z.object({
@@ -1714,7 +1718,7 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   app.post(
     "/me/devices",
-    { preHandler: [authenticate, validateBody(deviceRegisterBodySchema)] },
+    { preHandler: [authenticate, requireCustomer, validateBody(deviceRegisterBodySchema)] },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       const body = request.body as {
@@ -1728,7 +1732,7 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   app.delete(
     "/me/devices",
-    { preHandler: authenticate },
+    { preHandler: [authenticate, requireCustomer] },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       const body = request.body as { fcmToken?: string };
@@ -1744,6 +1748,7 @@ export async function registerV1Routes(app: FastifyInstance) {
     {
       preHandler: [
         authenticate,
+        requireCustomer,
         validateBody(serviceBookingCreateBodySchema),
       ],
     },
@@ -1758,7 +1763,7 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   app.get(
     "/service-bookings",
-    { preHandler: authenticate },
+    { preHandler: [authenticate, requireCustomer] },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       return {
@@ -1772,6 +1777,7 @@ export async function registerV1Routes(app: FastifyInstance) {
     {
       preHandler: [
         authenticate,
+        requireCustomer,
         validateParams(bookingIdParamsSchema),
         validateBody(
           z.object({

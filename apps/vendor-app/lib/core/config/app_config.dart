@@ -12,6 +12,12 @@ abstract final class AppConfig {
   /// Runtime override for widget tests (`flutter_test_config.dart` sets this false).
   static bool useApi = _useApiFromEnvironment;
 
+  /// Local-only fallback to backend dev OTP (`123456`). Disabled by default.
+  static const bool useDevOtp = bool.fromEnvironment(
+    'USE_DEV_OTP',
+    defaultValue: false,
+  );
+
   static const String msg91WidgetId = String.fromEnvironment(
     'MSG91_WIDGET_ID',
     defaultValue: '',

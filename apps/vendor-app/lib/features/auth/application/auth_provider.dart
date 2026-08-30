@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/config/device_config.dart';
-import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../data/auth_repository_impl.dart';
 import '../domain/auth_session.dart';
@@ -65,8 +64,15 @@ Future<String> requestVendorLoginOtp(WidgetRef ref, String phone) async {
     return ref.read(otpServiceProvider).sendOtp(normalizedPhone);
   }
 
-  await ref.read(authRepositoryProvider).requestVendorOtp(normalizedPhone);
-  return normalizedPhone;
+  if (AppConfig.useDevOtp) {
+    await ref.read(authRepositoryProvider).requestVendorOtp(normalizedPhone);
+    return normalizedPhone;
+  }
+
+  throw StateError(
+    'MSG91 is not configured. Add MSG91_WIDGET_ID and MSG91_WIDGET_AUTH_TOKEN '
+    'to apps/vendor-app/.env, then run .\\scripts\\run_device.ps1',
+  );
 }
 
 Future<String> resendVendorLoginOtp(WidgetRef ref, String reqId) async {
@@ -92,23 +98,25 @@ Future<AuthSession?> verifyVendorLoginOtpAndCreateSession(
   final normalizedPhone = _tenDigitPhone(phone);
   final normalizedOtp = otp.replaceAll(RegExp(r'\D'), '');
 
-  if (normalizedOtp == AppConstants.defaultOtp) {
+  if (!DeviceConfig.isMsg91Configured) {
+    if (!AppConfig.useDevOtp) {
+      throw StateError(
+        'MSG91 is not configured. Restart the app with .\\scripts\\run_device.ps1',
+      );
+    }
     return ref.read(authRepositoryProvider).verifyVendorOtp(
           phone: normalizedPhone,
           otp: normalizedOtp,
         );
   }
 
-  if (DeviceConfig.isMsg91Configured) {
-    final accessToken = await ref.read(otpServiceProvider).verifyOtp(
-          reqId: reqId,
-          otp: normalizedOtp,
-        );
-    return ref.read(authRepositoryProvider).loginWithMsg91Token(
-          phone: normalizedPhone,
-          accessToken: accessToken,
-        );
-  }
+  final accessToken = await ref.read(otpServiceProvider).verifyOtp(
+        reqId: reqId,
+        otp: otp,
+      );
 
-  return null;
+  return ref.read(authRepositoryProvider).loginWithMsg91Token(
+        phone: normalizedPhone,
+        accessToken: accessToken,
+      );
 }

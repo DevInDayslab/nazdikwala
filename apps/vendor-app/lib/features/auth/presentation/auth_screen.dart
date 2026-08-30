@@ -53,7 +53,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       if (!mounted) return;
       final message = error is ApiException
           ? error.message
-          : error.toString();
+          : error.toString().replaceFirst('StateError: ', '').replaceFirst('Exception: ', '');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );

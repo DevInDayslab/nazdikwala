@@ -1,6 +1,7 @@
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
+import { AdminRepository } from "../repositories/admin.repository.js";
 import { AuthRepository } from "../repositories/auth.repository.js";
 import { CartRepository } from "../repositories/cart.repository.js";
 import { CouponRepository } from "../repositories/coupon.repository.js";
@@ -34,6 +35,7 @@ import {
 
 export function createRepositories(db: PostgresJsDatabase<typeof schema>) {
   return {
+    admin: new AdminRepository(db),
     auth: new AuthRepository(db),
     user: new UserRepository(db),
     vendor: new VendorRepository(db),

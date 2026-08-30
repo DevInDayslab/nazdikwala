@@ -6,6 +6,7 @@ import {
   isVendorOpenNow,
   type OperatingHoursEntry,
 } from "../utils/operating-hours.js";
+import { isTestVendorName } from "../utils/test-vendors.js";
 import {
   serializeProductSummary,
   serializeVendorDetail,
@@ -34,12 +35,6 @@ type VendorWithDistance = {
   isFavorite: boolean;
   isOpenNow: boolean;
 };
-
-const integrationTestVendorNamePattern = /^Integration Shop \d+$/;
-
-function isIntegrationTestVendor(name: string) {
-  return integrationTestVendorNamePattern.test(name.trim());
-}
 
 export class DiscoveryService {
   constructor(private readonly repos: Repositories) {}
@@ -182,7 +177,7 @@ export class DiscoveryService {
 
     if (process.env.API_ENV !== "production") {
       filtered = filtered.filter(
-        (entry) => !isIntegrationTestVendor(entry.vendor.name),
+        (entry) => !isTestVendorName(entry.vendor.name),
       );
     }
 
@@ -342,7 +337,7 @@ export class DiscoveryService {
       .filter(
         (vendor) =>
           process.env.API_ENV === "production" ||
-          !isIntegrationTestVendor(vendor.name),
+          !isTestVendorName(vendor.name),
       )
       .map((vendor) =>
         serializeVendorSummary(vendor, {

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/config/device_config.dart';
+import 'core/firebase/firebase_config.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/application/auth_provider.dart';
 import 'features/auth/presentation/auth_screen.dart';
@@ -18,6 +19,7 @@ import 'features/vendor/data/vendor_profile_local_store.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await DeviceConfig.load();
+  await FirebaseConfig.load();
   if (DeviceConfig.isMsg91Configured) {
     OtpService.initializeWidget();
   }

@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, ilike, isNull, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -16,9 +16,31 @@ export class AuthRepository {
     return rows[0] ?? null;
   }
 
+  async findUserByEmail(email: string) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const rows = await this.db
+      .select()
+      .from(users)
+      .where(ilike(users.email, normalizedEmail))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async findUserByIdentifier(identifier: string) {
+    const normalized = identifier.trim();
+    if (normalized.includes("@")) {
+      return this.findUserByEmail(normalized);
+    }
+
+    const phone = normalized.startsWith("+") ? normalized : `+91${normalized}`;
+    return this.findUserByPhone(phone);
+  }
+
   async createUser(input: {
     phone: string;
     name?: string;
+    email?: string;
+    passwordHash?: string;
     role?: "CUSTOMER" | "VENDOR" | "DELIVERY_PARTNER" | "ADMIN";
   }) {
     const rows = await this.db
@@ -26,11 +48,46 @@ export class AuthRepository {
       .values({
         phone: input.phone,
         name: input.name,
+        email: input.email?.trim().toLowerCase(),
+        passwordHash: input.passwordHash,
         role: input.role ?? "CUSTOMER",
         isVerified: true,
       })
       .returning();
     return rows[0];
+  }
+
+  async upsertAdminUser(input: {
+    email: string;
+    passwordHash: string;
+    name?: string;
+    phone: string;
+  }) {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const existing = await this.findUserByEmail(normalizedEmail);
+    if (existing) {
+      if (existing.role !== "ADMIN") {
+        return null;
+      }
+      const rows = await this.db
+        .update(users)
+        .set({
+          passwordHash: input.passwordHash,
+          name: input.name ?? existing.name,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, existing.id))
+        .returning();
+      return rows[0];
+    }
+
+    return this.createUser({
+      phone: input.phone,
+      email: normalizedEmail,
+      passwordHash: input.passwordHash,
+      name: input.name ?? "Admin",
+      role: "ADMIN",
+    });
   }
 
   async updateUserName(userId: string, name: string) {

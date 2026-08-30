@@ -78,6 +78,13 @@
       "when": 1787559400000,
       "tag": "0010_delivery_master_disputes",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1787559500000,
+      "tag": "0011_admin_password_auth",
+      "breakpoints": true
     }
   ]
 }

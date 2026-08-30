@@ -195,9 +195,15 @@ class ApiClient {
     });
   }
 
-  Future<Map<String, dynamic>> deleteJson(String path) {
+  Future<Map<String, dynamic>> deleteJson(
+    String path, {
+    Map<String, dynamic>? body,
+  }) {
     return runApiRequest(() async {
-      final response = await _dio.delete<Map<String, dynamic>>(path);
+      final response = await _dio.delete<Map<String, dynamic>>(
+        path,
+        data: body,
+      );
       return response.data ?? {};
     });
   }

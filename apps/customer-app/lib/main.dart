@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/app_messenger.dart';
 import 'core/config/device_config.dart';
+import 'core/firebase/firebase_config.dart';
 import 'core/routing/app_router.dart';
 import 'core/storage/local_preferences.dart';
 import 'core/theme/app_theme.dart';
@@ -13,6 +14,7 @@ import 'features/auth/services/otp_service.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await DeviceConfig.load();
+  await FirebaseConfig.load();
   if (DeviceConfig.isMsg91Configured) {
     OtpService.initializeWidget();
   }

@@ -13,8 +13,11 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun run src/db/migrate.ts",
     "db:seed": "bun run src/db/seed.ts",
+    "db:bootstrap-admin": "bun run scripts/bootstrap-admin.ts",
     "db:relocate-vendors": "bun run src/scripts/relocate-vendors.ts",
-    "db:check-vendor-visibility": "bun run src/scripts/check-vendor-visibility.ts"
+    "db:check-vendor-visibility": "bun run src/scripts/check-vendor-visibility.ts",
+    "db:cleanup-test-vendors": "bun run scripts/cleanup-test-vendors.ts",
+    "fcm:verify": "bun run scripts/verify-fcm.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.3.0",
