@@ -53,12 +53,23 @@ String _tenDigitPhone(String phone) {
   return digits;
 }
 
+Future<void> checkVendorPhoneAvailability(WidgetRef ref, String phone) async {
+  if (!AppConfig.useApi) return;
+
+  final normalizedPhone = _tenDigitPhone(phone);
+  await ref
+      .read(authRepositoryProvider)
+      .checkVendorPhoneAvailability(normalizedPhone);
+}
+
 Future<String> requestVendorLoginOtp(WidgetRef ref, String phone) async {
   if (!AppConfig.useApi) {
     return phone;
   }
 
   final normalizedPhone = _tenDigitPhone(phone);
+
+  await checkVendorPhoneAvailability(ref, normalizedPhone);
 
   if (DeviceConfig.isMsg91Configured) {
     return ref.read(otpServiceProvider).sendOtp(normalizedPhone);

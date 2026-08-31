@@ -1,5 +1,5 @@
 {
-  "API_BASE_URL": "http://127.0.0.1:8080",
+  "API_BASE_URL": "http://192.168.1.12:8080",
   "SYNC_SEED_LOCATION": true,
   "DEV_FIXED_LAT": 23.2599,
   "DEV_FIXED_LNG": 77.4126

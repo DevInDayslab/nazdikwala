@@ -35,3 +35,12 @@ export function unprocessable(message: string) {
 export function tooManyRequests(message: string) {
   return new AppError(message, 429);
 }
+
+export function isPgUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code: string }).code === "23505"
+  );
+}

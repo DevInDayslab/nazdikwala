@@ -22,6 +22,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _phoneController = TextEditingController();
   final _phoneFocusNode = FocusNode();
   bool _sending = false;
+  String? _phoneError;
 
   @override
   void dispose() {
@@ -33,13 +34,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   Future<void> _sendOtp() async {
     final phone = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
     if (phone.length != 10) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid 10-digit number')),
-      );
+      setState(() {
+        _phoneError = 'Please enter a valid 10-digit number';
+      });
       return;
     }
 
-    setState(() => _sending = true);
+    setState(() {
+      _sending = true;
+      _phoneError = null;
+    });
     try {
       final reqId = await requestVendorLoginOtp(ref, phone);
       if (!mounted) return;
@@ -49,14 +53,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           builder: (_) => OtpScreen(phone: phone, reqId: reqId),
         ),
       );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _phoneError = error.message);
     } on Object catch (error) {
       if (!mounted) return;
       final message = error is ApiException
           ? error.message
           : error.toString().replaceFirst('StateError: ', '').replaceFirst('Exception: ', '');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      setState(() => _phoneError = message);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -154,7 +159,24 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         r: r,
                         controller: _phoneController,
                         focusNode: _phoneFocusNode,
+                        errorText: _phoneError,
+                        onChanged: () {
+                          if (_phoneError != null) {
+                            setState(() => _phoneError = null);
+                          }
+                        },
                       ),
+                      if (_phoneError != null) ...[
+                        VGapPx(8),
+                        Text(
+                          _phoneError!,
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(13),
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.error,
+                          ),
+                        ),
+                      ],
                       VGapPx(20),
                       _SendOtpButton(r: r, loading: _sending, onPressed: _sendOtp),
                       VGapPx(18),
@@ -203,20 +225,27 @@ class _PhoneInputRow extends StatelessWidget {
     required this.r,
     required this.controller,
     required this.focusNode,
+    this.errorText,
+    this.onChanged,
   });
 
   final AppResponsive r;
   final TextEditingController controller;
   final FocusNode focusNode;
+  final String? errorText;
+  final VoidCallback? onChanged;
 
   @override
   Widget build(BuildContext context) {
+    final hasError = errorText != null;
+    final borderColor = hasError ? AppColors.error : const Color(0xFFD1D5DB);
+
     return Container(
       height: r.rh(54),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(r.rw(12)),
-        border: Border.all(color: const Color(0xFFD1D5DB), width: 1.2),
+        border: Border.all(color: borderColor, width: hasError ? 2 : 1.2),
       ),
       child: Row(
         children: [
@@ -241,6 +270,7 @@ class _PhoneInputRow extends StatelessWidget {
               controller: controller,
               focusNode: focusNode,
               keyboardType: TextInputType.phone,
+              onChanged: (_) => onChanged?.call(),
               style: GoogleFonts.inter(
                 fontSize: r.sp(15),
                 fontWeight: FontWeight.w600,

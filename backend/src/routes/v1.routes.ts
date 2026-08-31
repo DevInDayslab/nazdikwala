@@ -32,6 +32,7 @@ import {
   ordersListQuerySchema,
   otpRequestBodySchema,
   otpVerifyBodySchema,
+  phoneCheckBodySchema,
   authLoginBodySchema,
   createVendorBodySchema,
   paginationQuerySchema,
@@ -116,11 +117,29 @@ export async function registerV1Routes(app: FastifyInstance) {
   );
 
   app.post(
+    "/auth/phone/check",
+    { preHandler: validateBody(phoneCheckBodySchema) },
+    async (request) => {
+      const body = request.body as { phone: string };
+      return services.auth.checkPhoneForRole(body.phone, "CUSTOMER");
+    },
+  );
+
+  app.post(
     "/auth/vendor/login",
     { preHandler: validateBody(authLoginBodySchema) },
     async (request) => {
       const body = request.body as { access_token: string; phone: string };
       return services.auth.loginVendorWithMsg91(body.access_token, body.phone);
+    },
+  );
+
+  app.post(
+    "/auth/vendor/phone/check",
+    { preHandler: validateBody(phoneCheckBodySchema) },
+    async (request) => {
+      const body = request.body as { phone: string };
+      return services.auth.checkPhoneForRole(body.phone, "VENDOR");
     },
   );
 

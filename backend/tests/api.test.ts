@@ -62,7 +62,7 @@ describe("v1 API", () => {
 
     const response = await app.inject({
       method: "GET",
-      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000`,
+      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000&limit=100`,
     });
 
     expect(response.statusCode).toBe(200);
@@ -105,7 +105,7 @@ describe("v1 API", () => {
     expect(body.message.toLowerCase()).toContain("lng");
   });
 
-  it("rejects legacy backend OTP request endpoint", async () => {
+  it("allows backend OTP request in local mode for an eligible customer phone", async () => {
     if (!hasDatabase) return;
 
     const response = await app.inject({
@@ -114,9 +114,9 @@ describe("v1 API", () => {
       payload: { phone: "+919876543210" },
     });
 
-    expect(response.statusCode).toBe(400);
-    const body = response.json() as { message: string };
-    expect(body.message).toContain("MSG91 widget");
+    expect(response.statusCode).toBe(200);
+    const body = response.json() as { success: boolean };
+    expect(body.success).toBe(true);
   });
 
   it("authenticates with MSG91 login flow for a new customer", async () => {
@@ -248,7 +248,7 @@ describe("v1 API", () => {
 
     const discoveryResponse = await app.inject({
       method: "GET",
-      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000`,
+      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000&limit=100`,
     });
     expect(discoveryResponse.statusCode).toBe(200);
     const discovery = discoveryResponse.json() as {

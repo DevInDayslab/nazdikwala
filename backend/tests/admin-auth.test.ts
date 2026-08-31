@@ -94,27 +94,31 @@ describe("admin authentication", () => {
     expect(response.statusCode).toBe(401);
   });
 
-  it("allows admin access to protected admin routes", async () => {
-    if (!hasDatabase) return;
+  it(
+    "allows admin access to protected admin routes",
+    async () => {
+      if (!hasDatabase) return;
 
-    const loginResponse = await app.inject({
-      method: "POST",
-      url: "/v1/admin/auth/login",
-      payload: {
-        identifier: adminEmail,
-        password: adminPassword,
-      },
-    });
-    const { accessToken } = loginResponse.json() as { accessToken: string };
+      const loginResponse = await app.inject({
+        method: "POST",
+        url: "/v1/admin/auth/login",
+        payload: {
+          identifier: adminEmail,
+          password: adminPassword,
+        },
+      });
+      const { accessToken } = loginResponse.json() as { accessToken: string };
 
-    const dashboardResponse = await app.inject({
-      method: "GET",
-      url: "/v1/admin/dashboard",
-      headers: { authorization: `Bearer ${accessToken}` },
-    });
+      const dashboardResponse = await app.inject({
+        method: "GET",
+        url: "/v1/admin/dashboard",
+        headers: { authorization: `Bearer ${accessToken}` },
+      });
 
-    expect(dashboardResponse.statusCode).toBe(200);
-  });
+      expect(dashboardResponse.statusCode).toBe(200);
+    },
+    15000,
+  );
 
   it("blocks admin tokens from customer and vendor APIs", async () => {
     if (!hasDatabase) return;

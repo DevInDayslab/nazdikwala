@@ -1,7 +1,7 @@
 import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
 import type { AuthUser } from "../types/auth.js";
-import { badRequest, unauthorized } from "../utils/errors.js";
+import { badRequest, conflict, unauthorized, isPgUniqueViolation } from "../utils/errors.js";
 import { generateRefreshToken, hashValue } from "../utils/crypto.js";
 import { signAccessToken } from "../utils/jwt.js";
 import { verifyMsg91AccessToken } from "../utils/msg91.js";
@@ -10,18 +10,33 @@ import { serializeUser } from "../utils/serializers.js";
 
 type AppRole = "CUSTOMER" | "VENDOR" | "DELIVERY_PARTNER";
 
+const PHONE_ALREADY_REGISTERED = "Mobile number already registered";
+
 export class AuthService {
   constructor(
     private readonly repos: Repositories,
     private readonly config: Env,
   ) {}
 
-  async requestOtp(_phone: string) {
+  async checkPhoneForRole(phone: string, role: AppRole) {
+    const storedPhone = toStoredPhone(phone);
+    const user = await this.repos.auth.findUserByPhone(storedPhone);
+    if (!user || user.role === role) {
+      return { allowed: true };
+    }
+    return {
+      allowed: false,
+      message: PHONE_ALREADY_REGISTERED,
+    };
+  }
+
+  async requestOtp(phone: string) {
     if (this.config.apiEnv === "production") {
       throw badRequest(
         "Phone OTP is handled by the MSG91 widget on the client.",
       );
     }
+    await this.assertPhoneAllowedForRole(phone, "CUSTOMER");
     return { success: true };
   }
 
@@ -29,16 +44,8 @@ export class AuthService {
     const storedPhone = toStoredPhone(phone);
     this.assertDevOtp(otp);
 
-    let user = await this.repos.auth.findUserByPhone(storedPhone);
-    if (!user) {
-      user = await this.repos.auth.createUser({
-        phone: storedPhone,
-        role: "CUSTOMER",
-        name,
-      });
-    } else if (user.role !== "CUSTOMER") {
-      throw unauthorized("Phone number is not registered as a customer account");
-    } else if (name && name.trim()) {
+    let user = await this.findOrCreateRoleUser(storedPhone, "CUSTOMER");
+    if (name?.trim()) {
       await this.repos.auth.updateUserName(user.id, name.trim());
       user = (await this.repos.auth.findUserById(user.id))!;
     }
@@ -46,12 +53,13 @@ export class AuthService {
     return this.buildAuthResponse(user);
   }
 
-  async requestVendorOtp(_phone: string) {
+  async requestVendorOtp(phone: string) {
     if (this.config.apiEnv === "production") {
       throw badRequest(
         "Phone OTP is handled by the MSG91 widget on the client.",
       );
     }
+    await this.assertPhoneAllowedForRole(phone, "VENDOR");
     return { success: true };
   }
 
@@ -164,6 +172,13 @@ export class AuthService {
     return serializeUser(user);
   }
 
+  private async assertPhoneAllowedForRole(phone: string, role: AppRole) {
+    const result = await this.checkPhoneForRole(phone, role);
+    if (!result.allowed) {
+      throw conflict(result.message ?? PHONE_ALREADY_REGISTERED);
+    }
+  }
+
   private assertDevOtp(otp: string) {
     if (this.config.apiEnv === "production") {
       throw badRequest(
@@ -188,15 +203,37 @@ export class AuthService {
   }
 
   private async findOrCreateRoleUser(phone: string, role: AppRole) {
-    let user = await this.repos.auth.findUserByPhone(phone);
+    const user = await this.repos.auth.findUserByPhone(phone);
     if (!user) {
-      user = await this.repos.auth.createUser({ phone, role });
-    } else if (user.role !== role) {
-      throw unauthorized(
-        `Phone number is not registered as a ${role.toLowerCase()} account`,
-      );
+      return this.createUserWithRole(phone, role);
+    }
+    if (user.role !== role) {
+      throw conflict(PHONE_ALREADY_REGISTERED);
     }
     return user;
+  }
+
+  private async createUserWithRole(
+    phone: string,
+    role: AppRole,
+    name?: string,
+  ) {
+    try {
+      return await this.repos.auth.createUser({ phone, role, name });
+    } catch (error) {
+      if (!isPgUniqueViolation(error)) {
+        throw error;
+      }
+
+      const existing = await this.repos.auth.findUserByPhone(phone);
+      if (!existing) {
+        throw error;
+      }
+      if (existing.role !== role) {
+        throw conflict(PHONE_ALREADY_REGISTERED);
+      }
+      return existing;
+    }
   }
 
   private async buildAuthResponse(user: {

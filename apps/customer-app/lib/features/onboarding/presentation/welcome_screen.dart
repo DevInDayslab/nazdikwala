@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -24,6 +25,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   final _phoneController = TextEditingController();
   final _phoneFocusNode = FocusNode();
   bool _isSendingOtp = false;
+  String? _phoneError;
 
   @override
   void dispose() {
@@ -37,14 +39,17 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
 
     final phone = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
     if (phone.length != 10) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid 10-digit number')),
-      );
+      setState(() {
+        _phoneError = 'Please enter a valid 10-digit number';
+      });
       return;
     }
 
     FocusScope.of(context).unfocus();
-    setState(() => _isSendingOtp = true);
+    setState(() {
+      _isSendingOtp = true;
+      _phoneError = null;
+    });
 
     try {
       ref.read(onboardingProvider.notifier).setPhoneNumber(phone);
@@ -59,15 +64,14 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
 
       if (!mounted) return;
       context.push(AppRoutes.otp);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _phoneError = error.message);
     } on Exception catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            error.toString().replaceFirst('Exception: ', ''),
-          ),
-        ),
-      );
+      setState(() {
+        _phoneError = error.toString().replaceFirst('Exception: ', '');
+      });
     } finally {
       if (mounted) {
         setState(() => _isSendingOtp = false);
@@ -150,10 +154,27 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                             child: _PhoneInputField(
                               controller: _phoneController,
                               focusNode: _phoneFocusNode,
+                              errorText: _phoneError,
+                              onChanged: () {
+                                if (_phoneError != null) {
+                                  setState(() => _phoneError = null);
+                                }
+                              },
                             ),
                           ),
                         ],
                       ),
+                      if (_phoneError != null) ...[
+                        VGapPx(8),
+                        Text(
+                          _phoneError!,
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(13),
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.error,
+                          ),
+                        ),
+                      ],
                       VGapPx(24),
                       _SendOtpButton(
                         onPressed: _sendOtp,
@@ -296,15 +317,21 @@ class _PhoneInputField extends StatelessWidget {
   const _PhoneInputField({
     required this.controller,
     required this.focusNode,
+    this.errorText,
+    this.onChanged,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
+  final String? errorText;
+  final VoidCallback? onChanged;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final borderRadius = BorderRadius.circular(r.radiusSm);
+    final hasError = errorText != null;
+    final borderColor = hasError ? AppColors.error : AppColors.welcomeButton;
 
     return SizedBox(
       height: r.rh(54),
@@ -312,6 +339,7 @@ class _PhoneInputField extends StatelessWidget {
         controller: controller,
         focusNode: focusNode,
         keyboardType: TextInputType.phone,
+        onChanged: (_) => onChanged?.call(),
         style: GoogleFonts.inter(
           fontSize: r.sp(15),
           fontWeight: FontWeight.w500,
@@ -337,23 +365,23 @@ class _PhoneInputField extends StatelessWidget {
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: borderRadius,
-            borderSide: const BorderSide(
-              color: AppColors.welcomeButton,
-              width: 1.5,
+            borderSide: BorderSide(
+              color: borderColor,
+              width: hasError ? 2 : 1.5,
             ),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: borderRadius,
-            borderSide: const BorderSide(
-              color: AppColors.welcomeButton,
+            borderSide: BorderSide(
+              color: borderColor,
               width: 2,
             ),
           ),
           border: OutlineInputBorder(
             borderRadius: borderRadius,
-            borderSide: const BorderSide(
-              color: AppColors.welcomeButton,
-              width: 1.5,
+            borderSide: BorderSide(
+              color: borderColor,
+              width: hasError ? 2 : 1.5,
             ),
           ),
         ),

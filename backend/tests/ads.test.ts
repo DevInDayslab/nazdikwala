@@ -169,6 +169,7 @@ describe("ads monetization API", () => {
     expect(analytics.spentMinor).toBe(500);
     expect(analytics.remainingBudgetMinor).toBe(500);
 
+    await Bun.sleep(5100);
     const secondClick = await app.inject({
       method: "POST",
       url: `/v1/ads/${adId}/click`,

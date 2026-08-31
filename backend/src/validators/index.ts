@@ -51,6 +51,13 @@ export const vendorOtpVerifyBodySchema = z.object({
   otp: z.string().trim().min(4).max(6),
 });
 
+export const phoneCheckBodySchema = z.object({
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\d{10}$/, "Phone must be a 10-digit mobile number"),
+});
+
 export const createVendorBodySchema = z.object({
   name: z.string().trim().min(1).max(255),
   latitude: z.coerce.number().min(-90).max(90),
