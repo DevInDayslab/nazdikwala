@@ -43,3 +43,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Local env and generated MSG91 config
+.env
+assets/config/msg91.json
