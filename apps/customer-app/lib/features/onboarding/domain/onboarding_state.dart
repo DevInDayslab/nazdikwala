@@ -3,10 +3,10 @@ class OnboardingState {
     this.phoneNumber = '',
     this.fullName = '',
     this.houseNumber = '',
-    this.street = 'MP Nagar Zone 2',
-    this.city = 'Bhopal',
-    this.pincode = '462011',
-    this.addressLabel = 'Home',
+    this.street = '',
+    this.city = '',
+    this.pincode = '',
+    this.addressLabel = '',
     this.latitude,
     this.longitude,
     this.otpRequestId = '',
@@ -26,6 +26,8 @@ class OnboardingState {
   final String otpRequestId;
   final bool isAuthenticated;
   final bool isOnboardingComplete;
+
+  bool get hasUserChosenLocation => latitude != null && longitude != null;
 
   OnboardingState copyWith({
     String? phoneNumber,
@@ -79,10 +81,10 @@ class OnboardingState {
       phoneNumber: json['phoneNumber'] as String? ?? '',
       fullName: json['fullName'] as String? ?? '',
       houseNumber: json['houseNumber'] as String? ?? '',
-      street: json['street'] as String? ?? 'MP Nagar Zone 2',
-      city: json['city'] as String? ?? 'Bhopal',
-      pincode: json['pincode'] as String? ?? '462011',
-      addressLabel: json['addressLabel'] as String? ?? 'Home',
+      street: json['street'] as String? ?? '',
+      city: json['city'] as String? ?? '',
+      pincode: json['pincode'] as String? ?? '',
+      addressLabel: json['addressLabel'] as String? ?? '',
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
       otpRequestId: json['otpRequestId'] as String? ?? '',

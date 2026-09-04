@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { createHmac } from "node:crypto";
 
 import { buildApp } from "../src/app.js";
 import type { FastifyInstance } from "fastify";
@@ -62,6 +63,7 @@ describe("orders API", () => {
     });
     expect(loginResponse.statusCode).toBe(200);
     const body = loginResponse.json() as { accessToken: string };
+    globalThis.fetch = originalFetch;
     return body.accessToken;
   }
 
@@ -252,4 +254,294 @@ describe("orders API", () => {
     });
     expect(createResponse.statusCode).toBe(403);
   });
+
+  it("cancels a pending order for the customer", async () => {
+    if (!hasDatabase) return;
+
+    const token = await loginCustomer("43212");
+    const discovery = await app.inject({
+      method: "GET",
+      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000`,
+    });
+    const shop = (
+      discovery.json() as {
+        vendors: Array<{ id: string; name: string }>;
+      }
+    ).vendors.find((vendor) => vendor.name === "Punjabi Dhaba");
+    expect(shop).toBeTruthy();
+
+    const catalogue = await app.inject({
+      method: "GET",
+      url: `/v1/vendors/${shop!.id}/catalogue`,
+    });
+    const product = (
+      catalogue.json() as {
+        products: Array<{ id: string }>;
+      }
+    ).products[0];
+    expect(product).toBeTruthy();
+
+    const cartPut = await app.inject({
+      method: "PUT",
+      url: "/v1/cart",
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        vendorId: shop!.id,
+        items: [{ productId: product!.id, quantity: 1 }],
+      },
+    });
+    expect(cartPut.statusCode).toBe(200);
+
+    const addressResponse = await app.inject({
+      method: "POST",
+      url: "/v1/me/addresses",
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        label: "Home",
+        addressLine: "12 MP Nagar",
+        city: "Bhopal",
+        postalCode: "462011",
+      },
+    });
+    expect(addressResponse.statusCode).toBe(200);
+    const addressId = (addressResponse.json() as { id: string }).id;
+
+    const createResponse = await app.inject({
+      method: "POST",
+      url: "/v1/orders",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "idempotency-key": `order-cancel-${Date.now()}`,
+      },
+      payload: {
+        vendorId: shop!.id,
+        fulfillmentType: "VENDOR_DELIVERY",
+        paymentMode: "COD",
+        customerAddressId: addressId,
+      },
+    });
+    expect(createResponse.statusCode).toBe(200);
+    const orderId = (createResponse.json() as { order: { id: string } }).order.id;
+
+    const cancelResponse = await app.inject({
+      method: "POST",
+      url: `/v1/orders/${orderId}/cancel`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { reason: "Changed my mind" },
+    });
+    expect(cancelResponse.statusCode).toBe(200);
+    expect((cancelResponse.json() as { orderStatus: string }).orderStatus).toBe(
+      "CANCELLED",
+    );
+  }, 60000);
+
+  it("creates and verifies a Razorpay store payment without changing order status", async () => {
+    if (!hasDatabase) return;
+
+    const token = await loginCustomer("43213");
+    const discovery = await app.inject({
+      method: "GET",
+      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000`,
+    });
+    const shop = (
+      discovery.json() as {
+        vendors: Array<{ id: string; name: string }>;
+      }
+    ).vendors.find((vendor) => vendor.name === "Smart Bazaar");
+    expect(shop).toBeTruthy();
+
+    const catalogue = await app.inject({
+      method: "GET",
+      url: `/v1/vendors/${shop!.id}/catalogue`,
+    });
+    const product = (
+      catalogue.json() as {
+        products: Array<{ id: string }>;
+      }
+    ).products[0];
+    expect(product).toBeTruthy();
+
+    const cartPut = await app.inject({
+      method: "PUT",
+      url: "/v1/cart",
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        vendorId: shop!.id,
+        items: [{ productId: product!.id, quantity: 1 }],
+      },
+    });
+    expect(cartPut.statusCode).toBe(200);
+
+    const addressResponse = await app.inject({
+      method: "POST",
+      url: "/v1/me/addresses",
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        label: "Home",
+        addressLine: "12 MP Nagar",
+        city: "Bhopal",
+        postalCode: "462011",
+      },
+    });
+    expect(addressResponse.statusCode).toBe(200);
+    const addressId = (addressResponse.json() as { id: string }).id;
+
+    const createResponse = await app.inject({
+      method: "POST",
+      url: "/v1/orders",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "idempotency-key": `order-rzp-${Date.now()}`,
+      },
+      payload: {
+        vendorId: shop!.id,
+        fulfillmentType: "VENDOR_DELIVERY",
+        paymentMode: "RAZORPAY",
+        customerAddressId: addressId,
+      },
+    });
+    expect(createResponse.statusCode).toBe(200);
+    const created = createResponse.json() as {
+      order: {
+        id: string;
+        orderStatus: string;
+        paymentStatus: string;
+        paymentMode: string;
+      };
+    };
+    expect(created.order.orderStatus).toBe("PENDING_VENDOR_ACCEPTANCE");
+    expect(created.order.paymentStatus).toBe("PENDING");
+    expect(created.order.paymentMode).toBe("RAZORPAY");
+
+    const rzpOrder = await app.inject({
+      method: "POST",
+      url: "/v1/payments/razorpay/orders",
+      headers: { authorization: `Bearer ${token}` },
+      payload: { orderId: created.order.id },
+    });
+    if (rzpOrder.statusCode !== 200) {
+      console.error("razorpay order", rzpOrder.statusCode, rzpOrder.json());
+    }
+    expect(rzpOrder.statusCode).toBe(200);
+    const session = rzpOrder.json() as {
+      razorpayOrderId: string;
+      amountMinor: number;
+    };
+    expect(session.razorpayOrderId).toBeTruthy();
+
+    const verify = await app.inject({
+      method: "POST",
+      url: "/v1/payments/razorpay/verify",
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        orderId: created.order.id,
+        razorpayOrderId: session.razorpayOrderId,
+        razorpayPaymentId: "pay_test",
+        razorpaySignature: process.env.RAZORPAY_KEY_SECRET
+          ? createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+              .update(`${session.razorpayOrderId}|pay_test`)
+              .digest("hex")
+          : "sig_test",
+      },
+    });
+    expect(verify.statusCode).toBe(200);
+    const verified = verify.json() as {
+      paymentStatus: string;
+      verified: boolean;
+    };
+    expect(verified.verified).toBe(true);
+    expect(verified.paymentStatus).toBe("CAPTURED");
+
+    const after = await app.inject({
+      method: "GET",
+      url: `/v1/orders/${created.order.id}`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const afterBody = after.json() as {
+      orderStatus: string;
+      paymentStatus: string;
+    };
+    expect(afterBody.orderStatus).toBe("PENDING_VENDOR_ACCEPTANCE");
+    expect(afterBody.paymentStatus).toBe("CAPTURED");
+  }, 60000);
+
+  it("overrides client RAZORPAY when the vendor paymentFlow is DIRECT_UPI", async () => {
+    if (!hasDatabase) return;
+
+    const token = await loginCustomer("43214");
+    const discovery = await app.inject({
+      method: "GET",
+      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000`,
+    });
+    const shop = (
+      discovery.json() as {
+        vendors: Array<{ id: string; name: string }>;
+      }
+    ).vendors.find((vendor) => vendor.name === "Punjabi Dhaba");
+    expect(shop).toBeTruthy();
+
+    const catalogue = await app.inject({
+      method: "GET",
+      url: `/v1/vendors/${shop!.id}/catalogue`,
+    });
+    const product = (
+      catalogue.json() as {
+        products: Array<{ id: string }>;
+      }
+    ).products[0];
+    expect(product).toBeTruthy();
+
+    const cartPut = await app.inject({
+      method: "PUT",
+      url: "/v1/cart",
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        vendorId: shop!.id,
+        items: [{ productId: product!.id, quantity: 1 }],
+      },
+    });
+    expect(cartPut.statusCode).toBe(200);
+
+    const addressResponse = await app.inject({
+      method: "POST",
+      url: "/v1/me/addresses",
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        label: "Home",
+        addressLine: "12 MP Nagar",
+        city: "Bhopal",
+        postalCode: "462011",
+      },
+    });
+    expect(addressResponse.statusCode).toBe(200);
+    const addressId = (addressResponse.json() as { id: string }).id;
+
+    const createResponse = await app.inject({
+      method: "POST",
+      url: "/v1/orders",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "idempotency-key": `order-flow-override-${Date.now()}`,
+      },
+      payload: {
+        vendorId: shop!.id,
+        fulfillmentType: "VENDOR_DELIVERY",
+        paymentMode: "RAZORPAY",
+        customerAddressId: addressId,
+      },
+    });
+    expect(createResponse.statusCode).toBe(200);
+    const created = createResponse.json() as {
+      order: { id: string; paymentMode: string };
+    };
+    expect(created.order.paymentMode).toBe("DIRECT_UPI");
+
+    const rzpOrder = await app.inject({
+      method: "POST",
+      url: "/v1/payments/razorpay/orders",
+      headers: { authorization: `Bearer ${token}` },
+      payload: { orderId: created.order.id },
+    });
+    expect(rzpOrder.statusCode).toBe(422);
+  }, 60000);
 });

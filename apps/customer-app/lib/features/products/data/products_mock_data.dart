@@ -204,6 +204,18 @@ abstract final class ProductsMockData {
           subtitle: '₹99 delivery charge',
         ),
       ],
+      priceHistory: [
+        ProductPriceHistoryPoint(
+          priceMinor: 7499900,
+          mrpMinor: 7990000,
+          effectiveFrom: DateTime(2026, 6, 1),
+        ),
+        ProductPriceHistoryPoint(
+          priceMinor: 6999900,
+          mrpMinor: 7990000,
+          effectiveFrom: DateTime(2026, 8, 1),
+        ),
+      ],
     ),
     'smartphone-128gb': ProductDetail(
       id: 'smartphone-128gb',

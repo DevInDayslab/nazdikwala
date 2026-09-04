@@ -93,6 +93,104 @@ export async function createRazorpayRefund(
   };
 }
 
+export async function createRazorpayPlan(
+  config: RazorpayConfig,
+  input: {
+    name: string;
+    amountMinor: number;
+    period: "monthly" | "yearly";
+    description?: string;
+  },
+) {
+  const response = await fetch("https://api.razorpay.com/v1/plans", {
+    method: "POST",
+    headers: {
+      Authorization: basicAuthHeader(config),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      period: input.period,
+      interval: 1,
+      item: {
+        name: input.name,
+        amount: input.amountMinor,
+        currency: "INR",
+        description: input.description,
+      },
+    }),
+  });
+
+  const body = (await response.json()) as {
+    id?: string;
+    error?: { description?: string };
+  };
+
+  if (!response.ok || !body.id) {
+    throw new Error(body.error?.description ?? "Failed to create Razorpay plan");
+  }
+
+  return body.id;
+}
+
+export async function createRazorpaySubscription(
+  config: RazorpayConfig,
+  input: {
+    planId: string;
+    notes?: Record<string, string>;
+  },
+) {
+  const response = await fetch("https://api.razorpay.com/v1/subscriptions", {
+    method: "POST",
+    headers: {
+      Authorization: basicAuthHeader(config),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      plan_id: input.planId,
+      total_count: 12,
+      customer_notify: 1,
+      notes: input.notes,
+    }),
+  });
+
+  const body = (await response.json()) as {
+    id?: string;
+    error?: { description?: string };
+  };
+
+  if (!response.ok || !body.id) {
+    throw new Error(
+      body.error?.description ?? "Failed to create Razorpay subscription",
+    );
+  }
+
+  return body.id;
+}
+
+export async function cancelRazorpaySubscription(
+  config: RazorpayConfig,
+  subscriptionId: string,
+) {
+  const response = await fetch(
+    `https://api.razorpay.com/v1/subscriptions/${subscriptionId}/cancel`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: basicAuthHeader(config),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ cancel_at_cycle_end: 0 }),
+    },
+  );
+
+  if (!response.ok) {
+    const body = (await response.json()) as { error?: { description?: string } };
+    throw new Error(
+      body.error?.description ?? "Failed to cancel Razorpay subscription",
+    );
+  }
+}
+
 export function verifyRazorpayPaymentSignature(
   config: RazorpayConfig,
   input: {

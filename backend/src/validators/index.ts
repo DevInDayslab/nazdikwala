@@ -182,6 +182,16 @@ export const razorpayVerifyBodySchema = z.object({
   razorpaySignature: z.string().trim().min(1),
 });
 
+export const walletTopUpBodySchema = z.object({
+  amountMinor: z.number().int().min(10000).max(500000),
+});
+
+export const walletTopUpVerifyBodySchema = z.object({
+  razorpayOrderId: z.string().trim().min(1),
+  razorpayPaymentId: z.string().trim().min(1),
+  razorpaySignature: z.string().trim().min(1),
+});
+
 export const adminDisputeResolveBodySchema = z.object({
   resolution: z.enum(["confirm_payment", "cancel_order"]),
   notes: z.string().trim().max(1000).optional(),
@@ -580,6 +590,18 @@ export const orderRefundConfirmBodySchema = z.object({
 
 export const imageEnhanceBodySchema = z.object({
   assetId: z.string().uuid(),
+});
+
+export const eventTicketCreateBodySchema = z.object({
+  quantity: z.number().int().min(1).max(10).optional().default(1),
+});
+
+export const ticketIdParamsSchema = z.object({
+  ticketId: z.string().uuid(),
+});
+
+export const ticketScanBodySchema = z.object({
+  payload: z.string().trim().min(8).max(200),
 });
 
 export const eventIdParamsSchema = z.object({

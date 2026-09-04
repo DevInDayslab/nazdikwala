@@ -11,6 +11,7 @@ import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../bookings/data/service_booking_repository.dart';
 import '../../catalog/data/catalog_models.dart';
+import '../../discovery/data/discovery_models.dart';
 import '../application/urban_services_provider.dart';
 import '../data/services_mock_data.dart';
 import '../data/services_models.dart';
@@ -26,6 +27,7 @@ class UrbanServicesScreen extends ConsumerStatefulWidget {
 
 class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
   String? _selectedCategoryId;
+  String? _selectedVendorId;
   int _selectedPricingIndex = 0;
   late DateTime _selectedDate;
   String? _selectedTimeSlot = '4:00 PM';
@@ -70,6 +72,7 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
   void _selectCategory(String id) {
     setState(() {
       _selectedCategoryId = id;
+      _selectedVendorId = null;
       _selectedPricingIndex = 0;
     });
   }
@@ -144,13 +147,15 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
         'salons-grooming';
     final vendorsAsync =
         ref.watch(urbanServiceVendorsProvider(resolvedCategoryId));
-    final vendorId = vendorsAsync.maybeWhen(
-      data: (vendors) => vendors.isNotEmpty ? vendors.first.id : null,
-      orElse: () => null,
+    final vendors = vendorsAsync.maybeWhen(
+      data: (list) => list,
+      orElse: () => const <DiscoveryVendor>[],
     );
-    final servicesAsync = vendorId == null
+    final selectedVendorId = _selectedVendorId ??
+        (vendors.isNotEmpty ? vendors.first.id : null);
+    final servicesAsync = selectedVendorId == null
         ? const AsyncValue.data(<CatalogServiceItem>[])
-        : ref.watch(urbanVendorServicesProvider(vendorId));
+        : ref.watch(urbanVendorServicesProvider(selectedVendorId));
     final pricing = servicesAsync.maybeWhen(
       data: (services) => ServicesUiMapper.toPricingItems(services),
       orElse: () => const <ServicePricingItem>[],
@@ -248,19 +253,32 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
                           ),
                         );
                       }
-                      final provider = ServicesUiMapper.toServiceProvider(
-                        vendors.first,
-                      );
-                      return ServiceProviderCard(
-                        provider: provider,
-                        onCall: () => launchPhoneCall(
-                          provider.phone,
-                          onError: (message) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(message)),
-                            );
-                          },
-                        ),
+                      return Column(
+                        children: [
+                          for (var i = 0; i < vendors.length; i++) ...[
+                            if (i > 0) VGapPx(10),
+                            ServiceProviderCard(
+                              provider: ServicesUiMapper.toServiceProvider(
+                                vendors[i],
+                              ),
+                              selected: vendors[i].id == selectedVendorId,
+                              onTap: () {
+                                setState(() {
+                                  _selectedVendorId = vendors[i].id;
+                                  _selectedPricingIndex = 0;
+                                });
+                              },
+                              onCall: () => launchPhoneCall(
+                                vendors[i].phone,
+                                onError: (message) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(message)),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ],
                       );
                     },
                   ),

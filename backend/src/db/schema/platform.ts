@@ -20,6 +20,7 @@ import {
   integrationProviderEnum,
   integrationStatusEnum,
   localEventStatusEnum,
+  eventTicketStatusEnum,
   reportReasonEnum,
   reportStatusEnum,
   serviceBookingStatusEnum,
@@ -160,6 +161,7 @@ export const localEvents = pgTable(
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }),
     imageUrl: text("image_url"),
+    ticketPriceMinor: integer("ticket_price_minor").notNull().default(10000),
     status: localEventStatusEnum("status").notNull().default("PUBLISHED"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -171,6 +173,39 @@ export const localEvents = pgTable(
   (table) => [
     index("local_events_starts_at_idx").on(table.startsAt),
     index("local_events_status_idx").on(table.status),
+  ],
+);
+
+export const eventTickets = pgTable(
+  "event_tickets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => localEvents.id, { onDelete: "cascade" }),
+    quantity: integer("quantity").notNull().default(1),
+    purchaseId: uuid("purchase_id").notNull(),
+    ticketCode: varchar("ticket_code", { length: 32 }).notNull(),
+    status: eventTicketStatusEnum("status").notNull().default("PENDING"),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    providerOrderId: varchar("provider_order_id", { length: 128 }),
+    providerPaymentId: varchar("provider_payment_id", { length: 128 }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("event_tickets_code_uidx").on(table.ticketCode),
+    index("event_tickets_user_id_idx").on(table.userId),
+    index("event_tickets_event_id_idx").on(table.eventId),
+    index("event_tickets_provider_order_idx").on(table.providerOrderId),
+    index("event_tickets_purchase_id_idx").on(table.purchaseId),
   ],
 );
 

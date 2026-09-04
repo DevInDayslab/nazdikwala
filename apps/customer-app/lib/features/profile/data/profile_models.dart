@@ -170,6 +170,56 @@ class WishlistItem {
     );
   }
 
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'productId': productId,
+      'name': name,
+      'storeName': storeName,
+      'price': price,
+      'imageColor': imageColor.toARGB32(),
+      'placeholderIconCodePoint': placeholderIcon.codePoint,
+      'placeholderIconFontFamily': placeholderIcon.fontFamily,
+      'placeholderIconFontPackage': placeholderIcon.fontPackage,
+      'imageUrl': imageUrl,
+      'shopId': shopId,
+      'mrp': mrp,
+      'discountPercent': discountPercent,
+      'quantityLabel': quantityLabel,
+      'rating': rating,
+      'reviewCount': reviewCount,
+      'salePriceLabel': salePriceLabel,
+      'mrpLabel': mrpLabel,
+      'savingsLabel': savingsLabel,
+    };
+  }
+
+  factory WishlistItem.fromJson(Map<String, dynamic> json) {
+    return WishlistItem(
+      id: json['id'] as String,
+      productId: json['productId'] as String,
+      name: json['name'] as String,
+      storeName: json['storeName'] as String,
+      price: json['price'] as int,
+      imageColor: Color(json['imageColor'] as int),
+      placeholderIcon: IconData(
+        json['placeholderIconCodePoint'] as int,
+        fontFamily: json['placeholderIconFontFamily'] as String?,
+        fontPackage: json['placeholderIconFontPackage'] as String?,
+      ),
+      imageUrl: json['imageUrl'] as String?,
+      shopId: json['shopId'] as String?,
+      mrp: json['mrp'] as int?,
+      discountPercent: json['discountPercent'] as int? ?? 0,
+      quantityLabel: json['quantityLabel'] as String?,
+      rating: (json['rating'] as num?)?.toDouble(),
+      reviewCount: json['reviewCount'] as int?,
+      salePriceLabel: json['salePriceLabel'] as String?,
+      mrpLabel: json['mrpLabel'] as String?,
+      savingsLabel: json['savingsLabel'] as String?,
+    );
+  }
+
   final String id;
   final String productId;
   final String name;
@@ -243,6 +293,19 @@ class WalletTransaction {
     required this.amount,
   });
 
+  factory WalletTransaction.fromApi(Map<String, dynamic> json) {
+    final type = json['type'] as String? ?? 'CREDIT';
+    final amountMinor = json['amountMinor'] as int? ?? 0;
+    final rupees = (amountMinor / 100).round();
+    return WalletTransaction(
+      id: json['id'] as String? ?? '',
+      title: json['description'] as String? ?? 'Wallet',
+      date: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+          DateTime.now(),
+      amount: type == 'DEBIT' ? -rupees : rupees,
+    );
+  }
+
   final String id;
   final String title;
   final DateTime date;
@@ -294,6 +357,9 @@ class ProfileState {
     this.gender = '',
     this.dateOfBirth,
     this.isPremium = false,
+    this.premiumPlanName,
+    this.premiumStatus,
+    this.premiumExpiresAt,
     this.preferences = const ProfilePreferences(),
     this.addresses = const [],
     this.favorites = const [],
@@ -314,6 +380,9 @@ class ProfileState {
   final String gender;
   final DateTime? dateOfBirth;
   final bool isPremium;
+  final String? premiumPlanName;
+  final String? premiumStatus;
+  final DateTime? premiumExpiresAt;
   final ProfilePreferences preferences;
   final List<SavedAddress> addresses;
   final List<FavoriteShop> favorites;
@@ -337,6 +406,9 @@ class ProfileState {
     String? gender,
     DateTime? dateOfBirth,
     bool? isPremium,
+    String? premiumPlanName,
+    String? premiumStatus,
+    DateTime? premiumExpiresAt,
     ProfilePreferences? preferences,
     List<SavedAddress>? addresses,
     List<FavoriteShop>? favorites,
@@ -357,6 +429,9 @@ class ProfileState {
       gender: gender ?? this.gender,
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
       isPremium: isPremium ?? this.isPremium,
+      premiumPlanName: premiumPlanName ?? this.premiumPlanName,
+      premiumStatus: premiumStatus ?? this.premiumStatus,
+      premiumExpiresAt: premiumExpiresAt ?? this.premiumExpiresAt,
       preferences: preferences ?? this.preferences,
       addresses: addresses ?? this.addresses,
       favorites: favorites ?? this.favorites,

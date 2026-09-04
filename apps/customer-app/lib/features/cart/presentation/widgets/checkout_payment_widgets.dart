@@ -315,9 +315,14 @@ class CheckoutPaymentCard extends StatelessWidget {
                 HGapPx(6),
                 Expanded(
                   child: Text(
-                    selectedMethod == CheckoutPaymentMethod.cod
-                        ? 'Pay the shop in cash when your order arrives.'
-                        : 'UPI opens only after the shop accepts. Nazdikwala does not hold this payment.',
+                    switch (selectedMethod) {
+                      CheckoutPaymentMethod.cod =>
+                        'Pay the shop in cash when your order arrives.',
+                      CheckoutPaymentMethod.razorpay =>
+                        'Pay now with Razorpay. The shop accepts next, then fulfills after capture.',
+                      CheckoutPaymentMethod.upi =>
+                        'UPI opens only after the shop accepts. Nazdikwala does not hold this payment.',
+                    },
                     style: GoogleFonts.inter(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w500,

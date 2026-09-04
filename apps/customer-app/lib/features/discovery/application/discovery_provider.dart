@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/location/location_provider.dart';
 import '../../../core/network/api_client.dart';
+import '../../search/data/search_mock_data.dart';
+import '../../search/data/search_models.dart';
 import '../data/discovery_models.dart';
 import '../data/discovery_repository_impl.dart';
 import '../repository/discovery_repository.dart';
@@ -180,3 +182,18 @@ const topRatedDiscoveryParams = DiscoveryQueryParams(
   sortBy: 'topRated',
   limit: 10,
 );
+
+final searchTrendingProvider = FutureProvider<List<SearchTrendingTag>>((ref) async {
+  if (!AppConfig.useApi) {
+    return SearchMockData.trending;
+  }
+  final coordinates = ref.watch(currentCoordinatesProvider);
+  final tags = await ref.watch(discoveryRepositoryProvider).trending(
+        lat: coordinates.latitude,
+        lng: coordinates.longitude,
+        radiusMeters: shopsDiscoveryParams.radiusMeters,
+      );
+  return tags
+      .map((tag) => SearchTrendingTag(label: tag.label, query: tag.query))
+      .toList();
+});

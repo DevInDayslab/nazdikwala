@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/location/location_provider.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -66,6 +67,10 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   }
 
   void _openTile(CategoryTileData item) {
+    if (item.lateNight) {
+      context.push('${AppRoutes.shopsNearYou}?lateNight=true');
+      return;
+    }
     final slug = item.categorySlug;
     if (slug != null && slug.isNotEmpty) {
       context.push('${AppRoutes.shopsNearYou}?category=$slug');
@@ -182,28 +187,36 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
         .maybeWhen(
           data: (result) {
             if (result.vendors.isEmpty) {
-              return CategoriesMockData.spotlightStores;
+              return AppConfig.useApi
+                  ? const <CategorySpotlightStore>[]
+                  : CategoriesMockData.spotlightStores;
             }
             return result.vendors
                 .take(4)
                 .map(VendorUiMapper.toCategorySpotlight)
                 .toList();
           },
-          orElse: () => CategoriesMockData.spotlightStores,
+          orElse: () => AppConfig.useApi
+              ? const <CategorySpotlightStore>[]
+              : CategoriesMockData.spotlightStores,
         );
     final lifestylePicks = ref
         .watch(discoveryResultProvider(shopsDiscoveryParams))
         .maybeWhen(
           data: (result) {
             if (result.sponsored.isEmpty) {
-              return CategoriesMockData.lifestylePicks;
+              return AppConfig.useApi
+                  ? const <CategorySpotlightStore>[]
+                  : CategoriesMockData.lifestylePicks;
             }
             return result.sponsored
                 .take(4)
                 .map(VendorUiMapper.toCategorySpotlight)
                 .toList();
           },
-          orElse: () => CategoriesMockData.lifestylePicks,
+          orElse: () => AppConfig.useApi
+              ? const <CategorySpotlightStore>[]
+              : CategoriesMockData.lifestylePicks,
         );
     final sections = _sections(shopTiles, serviceTiles, foodTiles);
 

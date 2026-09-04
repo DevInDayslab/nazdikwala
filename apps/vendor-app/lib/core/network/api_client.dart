@@ -5,9 +5,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/device_config.dart';
+import '../storage/local_preferences.dart';
 import '../storage/token_storage.dart';
 import 'api_error_mapper.dart';
-import '../../features/onboarding/data/shop_location_local_store.dart';
 
 class ApiException implements Exception {
   ApiException(this.message, {this.statusCode});

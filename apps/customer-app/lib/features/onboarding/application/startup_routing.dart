@@ -34,7 +34,7 @@ String resumeOnboardingRoute(OnboardingState onboarding) {
   if (onboarding.fullName.trim().isEmpty) {
     return AppRoutes.name;
   }
-  if (onboarding.houseNumber.trim().isEmpty) {
+  if (!onboarding.hasUserChosenLocation) {
     return AppRoutes.location;
   }
   return AppRoutes.notifications;
@@ -52,6 +52,14 @@ String resolvePostSplashLocation({
     useApi: useApi,
   )) {
     return AppRoutes.welcome;
+  }
+
+  if (onboarding.fullName.trim().isEmpty) {
+    return AppRoutes.name;
+  }
+
+  if (!onboarding.hasUserChosenLocation) {
+    return AppRoutes.location;
   }
 
   if (!onboarding.isOnboardingComplete) {
@@ -82,24 +90,37 @@ String? redirectForAuthGuard({
     if (path == AppRoutes.welcome || path == AppRoutes.otp) {
       return null;
     }
-    // Onboarding steps require login first.
     if (isAuthEntryRoute(path)) {
       return AppRoutes.welcome;
     }
     return AppRoutes.welcome;
   }
 
+  if (onboarding.fullName.trim().isEmpty) {
+    if (path == AppRoutes.name) return null;
+    if (path == AppRoutes.welcome || path == AppRoutes.otp) {
+      return AppRoutes.name;
+    }
+    return AppRoutes.name;
+  }
+
+  if (!onboarding.hasUserChosenLocation) {
+    if (path == AppRoutes.location || path == AppRoutes.locationDenied) {
+      return null;
+    }
+    if (path == AppRoutes.welcome || path == AppRoutes.otp) {
+      return AppRoutes.location;
+    }
+    return AppRoutes.location;
+  }
+
   if (!onboarding.isOnboardingComplete) {
     if (isAuthEntryRoute(path) && path != AppRoutes.welcome) {
       return null;
     }
-    if (path == AppRoutes.welcome || path == AppRoutes.otp) {
-      return resumeOnboardingRoute(onboarding);
-    }
     return resumeOnboardingRoute(onboarding);
   }
 
-  // Fully onboarded users should not linger on auth/onboarding screens.
   if (isAuthEntryRoute(path) && path != AppRoutes.splash) {
     return AppRoutes.home;
   }

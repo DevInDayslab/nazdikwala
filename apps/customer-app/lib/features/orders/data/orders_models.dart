@@ -74,6 +74,7 @@ class ActiveOrder {
     this.savedAmount,
     this.isFood = false,
     this.items = const [],
+    this.shopId,
   });
 
   final String id;
@@ -97,6 +98,7 @@ class ActiveOrder {
   final int? savedAmount;
   final bool isFood;
   final List<OrderLineItem> items;
+  final String? shopId;
 
   String get fulfillmentLabel => switch (activityType) {
     OrderActivityType.delivery => 'home delivery',
@@ -135,6 +137,7 @@ class ActiveOrder {
       savedAmount: savedAmount,
       isFood: isFood,
       items: items,
+      shopId: shopId,
     );
   }
 }
@@ -189,6 +192,7 @@ class PastOrder {
     this.isFood = false,
     this.items = const [],
     this.statusMessage,
+    this.shopId,
   });
 
   final String id;
@@ -207,6 +211,7 @@ class PastOrder {
   final bool isFood;
   final List<OrderLineItem> items;
   final String? statusMessage;
+  final String? shopId;
 
   bool get isBooking => activityType == OrderActivityType.booking;
 
@@ -419,6 +424,46 @@ class OrderDetail {
     OrderFulfillmentType.partnerDelivery => 'Nazdikwala delivery',
     OrderFulfillmentType.serviceBooking => 'Service booking',
   };
+
+  bool get canCancelOrder => actions.contains('cancel_order');
+
+  String get cancelBlockedReason {
+    if (canCancelOrder) {
+      return '';
+    }
+    switch (rawOrderStatus) {
+      case 'PACKING':
+        return 'This order is already being packed';
+      case 'OUT_FOR_DELIVERY':
+        return 'This order is already out for delivery';
+      case 'DELIVERED':
+      case 'COMPLETED':
+        return 'This order has already been completed';
+      case 'CANCELLED':
+        return 'This order is already cancelled';
+      case 'REJECTED':
+        return 'This order was declined by the shop';
+      case 'EXPIRED':
+        return 'This request has expired';
+    }
+    if (currentStage == OrderStage.packing) {
+      return 'This order is already being packed';
+    }
+    if (currentStage == OrderStage.outForDelivery) {
+      return 'This order is already out for delivery';
+    }
+    if (isCancelled) {
+      return 'This order is already cancelled';
+    }
+    if (isComplete) {
+      return 'This order has already been completed';
+    }
+    return 'This order can no longer be cancelled';
+  }
+
+  bool get canPayRazorpay =>
+      paymentMode == OrderPaymentMode.razorpay &&
+      actions.contains('pay_now');
 
   bool get canPayDirectUpi =>
       paymentMode == OrderPaymentMode.directUpi &&

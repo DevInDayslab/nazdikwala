@@ -1,0 +1,194 @@
+import type { Env } from "../config/env.js";
+import type { Repositories } from "../repositories/index.js";
+import { conflict, notFound, unprocessable } from "../utils/errors.js";
+import { parseNumeric, toMinorUnits } from "../utils/money.js";
+import {
+  cancelRazorpaySubscription,
+  createRazorpayPlan,
+  createRazorpaySubscription,
+  isRazorpayConfigured,
+} from "../utils/razorpay.js";
+
+function addMonths(from: Date, months: number) {
+  const next = new Date(from);
+  next.setMonth(next.getMonth() + months);
+  return next;
+}
+
+export class SubscriptionService {
+  constructor(
+    private readonly repos: Repositories,
+    private readonly config: Env,
+  ) {}
+
+  async getMine(userId: string) {
+    const current = await this.repos.subscription.findLatestForUser(userId);
+    const plans = await this.repos.subscription.listActivePlans();
+    const plan = current
+      ? await this.repos.subscription.findPlanById(current.planId)
+      : plans[0] ?? null;
+
+    return {
+      isPremium: (await this.repos.user.getById(userId))?.isPremium ?? false,
+      subscription: current
+        ? {
+            id: current.id,
+            status: current.status,
+            startsAt: current.startsAt?.toISOString() ?? null,
+            expiresAt: current.expiresAt?.toISOString() ?? null,
+            plan: plan
+              ? {
+                  id: plan.id,
+                  name: plan.name,
+                  description: plan.description,
+                  priceMinor: toMinorUnits(parseNumeric(plan.price)),
+                  billingPeriod: plan.billingPeriod,
+                }
+              : null,
+          }
+        : null,
+      plans: plans.map((item) => ({
+        id: item.id,
+        name: item.name,
+        description: item.description,
+        priceMinor: toMinorUnits(parseNumeric(item.price)),
+        billingPeriod: item.billingPeriod,
+      })),
+    };
+  }
+
+  async start(userId: string) {
+    const existing = await this.repos.subscription.findLatestForUser(userId);
+    if (existing?.status === "ACTIVE") {
+      throw conflict("Premium is already active");
+    }
+
+    const plans = await this.repos.subscription.listActivePlans();
+    const plan = plans[0] ?? (await this.repos.subscription.ensurePremiumPlan());
+    if (!plan) {
+      throw unprocessable("No premium plan is available");
+    }
+
+    const configured = isRazorpayConfigured(this.config.razorpay);
+    let providerPlanId = plan.providerPlanId;
+    let providerSubscriptionId: string;
+    const activateImmediately = !configured && this.config.apiEnv !== "production";
+
+    if (configured) {
+      if (!providerPlanId) {
+        providerPlanId = await createRazorpayPlan(this.config.razorpay, {
+          name: plan.name,
+          amountMinor: toMinorUnits(parseNumeric(plan.price)),
+          period: plan.billingPeriod === "YEARLY" ? "yearly" : "monthly",
+          description: plan.description ?? undefined,
+        });
+        await this.repos.subscription.setProviderPlanId(plan.id, providerPlanId);
+      }
+      providerSubscriptionId = await createRazorpaySubscription(
+        this.config.razorpay,
+        {
+          planId: providerPlanId,
+          notes: { purpose: "CUSTOMER_PREMIUM", userId, planId: plan.id },
+        },
+      );
+    } else if (this.config.apiEnv !== "production") {
+      providerSubscriptionId = `sub_dev_${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}`;
+    } else {
+      throw unprocessable("Razorpay is not configured");
+    }
+
+    const now = new Date();
+    const subscription = await this.repos.subscription.create({
+      userId,
+      planId: plan.id,
+      status: activateImmediately ? "ACTIVE" : "PENDING",
+      providerSubscriptionId,
+      startsAt: activateImmediately ? now : undefined,
+      expiresAt: activateImmediately ? addMonths(now, 1) : undefined,
+    });
+
+    if (activateImmediately) {
+      await this.repos.user.setPremium(userId, true);
+    }
+
+    return {
+      subscriptionId: subscription.id,
+      razorpaySubscriptionId: providerSubscriptionId,
+      keyId: this.config.razorpay.keyId || "rzp_test_placeholder",
+      amountMinor: toMinorUnits(parseNumeric(plan.price)),
+      currency: "INR",
+      alreadyActive: activateImmediately,
+    };
+  }
+
+  async cancel(userId: string) {
+    const current = await this.repos.subscription.findLatestForUser(userId);
+    if (!current || (current.status !== "ACTIVE" && current.status !== "PENDING")) {
+      throw notFound("No active subscription");
+    }
+
+    if (
+      current.providerSubscriptionId &&
+      isRazorpayConfigured(this.config.razorpay) &&
+      !current.providerSubscriptionId.startsWith("sub_dev_")
+    ) {
+      await cancelRazorpaySubscription(
+        this.config.razorpay,
+        current.providerSubscriptionId,
+      );
+    }
+
+    await this.repos.subscription.update(current.id, {
+      status: "CANCELLED",
+      expiresAt: new Date(),
+    });
+    await this.repos.user.setPremium(userId, false);
+    return { cancelled: true };
+  }
+
+  async applyProviderEvent(input: {
+    providerSubscriptionId?: string;
+    eventType: string;
+    userId?: string;
+  }) {
+    const subscription = input.providerSubscriptionId
+      ? await this.repos.subscription.findByProviderSubscriptionId(
+          input.providerSubscriptionId,
+        )
+      : input.userId
+        ? await this.repos.subscription.findLatestForUser(input.userId)
+        : null;
+    if (!subscription) {
+      return null;
+    }
+
+    const activating =
+      input.eventType === "subscription.activated" ||
+      input.eventType === "subscription.charged" ||
+      input.eventType === "invoice.paid";
+    const ending =
+      input.eventType === "subscription.cancelled" ||
+      input.eventType === "subscription.completed" ||
+      input.eventType === "subscription.halted";
+
+    if (activating) {
+      const now = new Date();
+      await this.repos.subscription.update(subscription.id, {
+        status: "ACTIVE",
+        startsAt: subscription.startsAt ?? now,
+        expiresAt: addMonths(now, 1),
+      });
+      await this.repos.user.setPremium(subscription.userId, true);
+    }
+
+    if (ending) {
+      await this.repos.subscription.update(subscription.id, {
+        status: input.eventType === "subscription.completed" ? "EXPIRED" : "CANCELLED",
+        expiresAt: new Date(),
+      });
+      await this.repos.user.setPremium(subscription.userId, false);
+    }
+
+    return subscription;
+  }
+}

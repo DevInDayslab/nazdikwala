@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/onboarding_widgets.dart';
 import '../../../core/widgets/primary_button.dart';
+import '../../home/presentation/widgets/location_picker_widgets.dart';
 import '../../profile/application/profile_provider.dart';
 import '../application/onboarding_provider.dart';
 
@@ -133,6 +134,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
                     ),
                     VGapPx(20),
                     _LocationDetectedCard(
+                      summary: locationPickerSubtitle(ref.watch(onboardingProvider)),
                       onChange: () => context.push(AppRoutes.location),
                     ),
                     VGapPx(12),
@@ -249,8 +251,12 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
 }
 
 class _LocationDetectedCard extends StatelessWidget {
-  const _LocationDetectedCard({required this.onChange});
+  const _LocationDetectedCard({
+    required this.summary,
+    required this.onChange,
+  });
 
+  final String summary;
   final VoidCallback onChange;
 
   @override
@@ -286,7 +292,7 @@ class _LocationDetectedCard extends StatelessWidget {
                 ),
                 SizedBox(height: r.rh(2)),
                 Text(
-                  'MP Nagar Zone 2, Bhopal · Lat 23.2599, Lon 77.4126',
+                  summary,
                   style: r.labelSmall,
                 ),
               ],

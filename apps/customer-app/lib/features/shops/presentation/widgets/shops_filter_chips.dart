@@ -122,6 +122,7 @@ class ShopsQuickFilterChips extends StatelessWidget {
     (ShopsQuickFilterType.quickFilters, 'Quick Filters'),
     (ShopsQuickFilterType.openNow, 'Open Now'),
     (ShopsQuickFilterType.underOneKm, 'Under 1 km'),
+    (ShopsQuickFilterType.lateNight, 'Late Night'),
   ];
 
   @override

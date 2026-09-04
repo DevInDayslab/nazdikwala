@@ -18,6 +18,16 @@ List<BoxShadow> _softShadow(AppResponsive r) {
   ];
 }
 
+String _providerMeta(ServiceProvider provider) {
+  final parts = <String>['(${provider.reviewCount})'];
+  if (provider.completedOrdersCount > 0) {
+    parts.add('${provider.completedOrdersCount} jobs');
+  } else if (provider.experienceYears != null) {
+    parts.add('${provider.experienceYears} yrs exp');
+  }
+  return parts.join('  ·  ');
+}
+
 class ServiceCategoryChips extends StatelessWidget {
   const ServiceCategoryChips({
     super.key,
@@ -119,23 +129,30 @@ class ServiceProviderCard extends StatelessWidget {
     super.key,
     required this.provider,
     this.onCall,
+    this.onTap,
+    this.selected = false,
   });
 
   final ServiceProvider provider;
   final VoidCallback? onCall;
+  final VoidCallback? onTap;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final avatarSize = r.rw(56);
-
-    return Container(
+    final card = Container(
       margin: r.screenPadding.copyWith(top: 0, bottom: 0),
       padding: EdgeInsets.all(r.rw(14)),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
+        border: Border.all(
+          color: selected
+              ? AppColors.homeNavActive
+              : AppColors.border.withValues(alpha: 0.85),
+        ),
         boxShadow: _softShadow(r),
       ),
       child: Row(
@@ -185,7 +202,7 @@ class ServiceProviderCard extends StatelessWidget {
                     HGapPx(4),
                     Flexible(
                       child: Text(
-                        '(${provider.reviewCount})  ·  ${provider.experienceYears} yrs exp',
+                        _providerMeta(provider),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
@@ -243,6 +260,17 @@ class ServiceProviderCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+    if (onTap == null) {
+      return card;
+    }
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        child: card,
       ),
     );
   }

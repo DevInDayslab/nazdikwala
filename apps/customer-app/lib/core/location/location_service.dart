@@ -9,6 +9,18 @@ class LocationService {
     double? savedLatitude,
     double? savedLongitude,
   }) async {
+    if (savedLatitude != null && savedLongitude != null) {
+      return GeoLocationState(
+        status: GeoLocationStatus.ready,
+        coordinates: GeoCoordinates(
+          latitude: savedLatitude,
+          longitude: savedLongitude,
+          source: GeoLocationSource.savedAddress,
+        ),
+        message: 'Using saved address location',
+      );
+    }
+
     if (DeviceConfig.hasDevFixedLocation) {
       return GeoLocationState(
         status: GeoLocationStatus.ready,
@@ -23,18 +35,6 @@ class LocationService {
 
     final permission = await Permission.locationWhenInUse.request();
     if (!permission.isGranted) {
-      if (savedLatitude != null && savedLongitude != null) {
-        return GeoLocationState(
-          status: GeoLocationStatus.ready,
-          coordinates: GeoCoordinates(
-            latitude: savedLatitude,
-            longitude: savedLongitude,
-            source: GeoLocationSource.savedAddress,
-          ),
-          message: 'Using saved address location',
-        );
-      }
-
       return const GeoLocationState(
         status: GeoLocationStatus.permissionDenied,
         coordinates: GeoCoordinates.bhopal,
@@ -44,17 +44,6 @@ class LocationService {
 
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
-      if (savedLatitude != null && savedLongitude != null) {
-        return GeoLocationState(
-          status: GeoLocationStatus.ready,
-          coordinates: GeoCoordinates(
-            latitude: savedLatitude,
-            longitude: savedLongitude,
-            source: GeoLocationSource.savedAddress,
-          ),
-        );
-      }
-
       return const GeoLocationState(
         status: GeoLocationStatus.serviceDisabled,
         coordinates: GeoCoordinates.bhopal,
@@ -79,18 +68,6 @@ class LocationService {
         ),
       );
     } catch (_) {
-      if (savedLatitude != null && savedLongitude != null) {
-        return GeoLocationState(
-          status: GeoLocationStatus.ready,
-          coordinates: GeoCoordinates(
-            latitude: savedLatitude,
-            longitude: savedLongitude,
-            source: GeoLocationSource.savedAddress,
-          ),
-          message: 'Using saved address location',
-        );
-      }
-
       return const GeoLocationState(
         status: GeoLocationStatus.unavailable,
         coordinates: GeoCoordinates.bhopal,

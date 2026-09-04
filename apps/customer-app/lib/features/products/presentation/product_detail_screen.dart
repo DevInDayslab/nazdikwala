@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/routing/routes.dart';
@@ -20,6 +20,7 @@ import '../../catalog/data/catalog_ui_mapper.dart';
 import '../../discovery/application/discovery_provider.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
 import '../../shops/data/shops_models.dart';
+import '../data/product_detail_resolver.dart';
 import '../data/product_models.dart';
 import '../data/products_mock_data.dart';
 import 'product_navigation.dart';
@@ -27,6 +28,7 @@ import 'widgets/product_detail_accordions.dart';
 import 'widgets/product_detail_chrome.dart';
 import 'widgets/product_detail_gallery.dart';
 import 'widgets/product_detail_info_sheet.dart';
+import 'widgets/product_detail_price_history.dart';
 import 'widgets/product_detail_product_rail.dart';
 import 'widgets/product_detail_service_cards.dart';
 import 'widgets/product_detail_widgets.dart';
@@ -40,7 +42,10 @@ class ProductDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final r = context.r;
-    final resolved = product ?? ProductsMockData.tryDetailFor(productId);
+    final resolved = localProductForRoute(
+      productId: productId,
+      extra: product,
+    );
 
     if (resolved != null) {
       return _ProductDetailBody(product: resolved);
@@ -153,16 +158,7 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
 
   Future<void> _share() async {
     final text = '${product.name} from ${product.seller.name} on Nazdikwala';
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Product details copied'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    await SharePlus.instance.share(ShareParams(text: text));
   }
 
   void _openSearch() {
@@ -415,10 +411,14 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
         <ProductDetail>[];
     final similar = relatedProducts.isNotEmpty
         ? relatedProducts.take(6).toList()
-        : ProductsMockData.similarTo(product.id);
+        : (AppConfig.useApi
+            ? const <ProductDetail>[]
+            : ProductsMockData.similarTo(product.id));
     final alsoLike = relatedProducts.length > 1
         ? relatedProducts.skip(1).take(6).toList()
-        : ProductsMockData.youMightAlsoLike(product.id);
+        : (AppConfig.useApi
+            ? const <ProductDetail>[]
+            : ProductsMockData.youMightAlsoLike(product.id));
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -448,6 +448,13 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
                           ProductDetailInfoSheet(
                             product: product,
                             onOpenShop: _openShop,
+                          ),
+                          VGapPx(12),
+                          ProductDetailPriceHistory(
+                            entries: product.priceHistory,
+                            isPremium: ref.watch(profileProvider).isPremium,
+                            onUpgrade: () =>
+                                context.push(AppRoutes.profilePremium),
                           ),
                           VGapPx(12),
                           ProductDetailServiceCards(

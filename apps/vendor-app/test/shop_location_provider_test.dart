@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vendor_app/core/storage/local_preferences.dart';
 import 'package:vendor_app/features/onboarding/application/shop_location_provider.dart';
 import 'package:vendor_app/features/onboarding/data/device_location_service.dart';
 import 'package:vendor_app/features/onboarding/data/shop_location_local_store.dart';

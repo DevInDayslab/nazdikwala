@@ -68,6 +68,9 @@ abstract final class VendorUiMapper {
       supportsBooking: vendor.supportsBooking,
       completedOrdersCount: vendor.completedOrdersCount,
       phone: vendor.phone,
+      latitude: vendor.latitude,
+      longitude: vendor.longitude,
+      address: vendor.address,
     );
   }
 

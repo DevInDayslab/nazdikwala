@@ -17,17 +17,21 @@ class ServiceProvider {
     required this.name,
     required this.rating,
     required this.reviewCount,
-    required this.experienceYears,
     required this.isAvailableToday,
-    required     this.imageColor,
+    required this.imageColor,
+    this.id = '',
+    this.experienceYears,
+    this.completedOrdersCount = 0,
     this.imageUrl,
     this.phone,
   });
 
+  final String id;
   final String name;
   final double rating;
   final int reviewCount;
-  final int experienceYears;
+  final int? experienceYears;
+  final int completedOrdersCount;
   final bool isAvailableToday;
   final Color imageColor;
   final String? imageUrl;

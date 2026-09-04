@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 enum ShopsFilterType { nearby, topRated, favorites, deals }
 
-enum ShopsQuickFilterType { quickFilters, openNow, underOneKm }
+enum ShopsQuickFilterType { quickFilters, openNow, underOneKm, lateNight }
 
 enum ShopFulfillmentMode { visit, delivery }
 
@@ -32,6 +32,9 @@ class ShopItem {
     this.supportsBooking = false,
     this.completedOrdersCount,
     this.phone,
+    this.latitude,
+    this.longitude,
+    this.address,
   });
 
   final String id;
@@ -56,6 +59,9 @@ class ShopItem {
   final bool supportsBooking;
   final int? completedOrdersCount;
   final String? phone;
+  final double? latitude;
+  final double? longitude;
+  final String? address;
 
   bool get isRestaurant =>
       (category ?? '').toLowerCase().contains('restaurant') ||

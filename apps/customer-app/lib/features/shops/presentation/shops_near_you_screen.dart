@@ -12,6 +12,7 @@ import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../discovery/application/discovery_provider.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
+import '../../profile/application/profile_provider.dart';
 import '../data/shops_mock_data.dart';
 import '../data/shops_models.dart';
 import 'widgets/shops_cards.dart';
@@ -19,9 +20,14 @@ import 'widgets/shops_filter_chips.dart';
 import 'widgets/shops_header_widgets.dart';
 
 class ShopsNearYouScreen extends ConsumerStatefulWidget {
-  const ShopsNearYouScreen({super.key, this.initialCategorySlug});
+  const ShopsNearYouScreen({
+    super.key,
+    this.initialCategorySlug,
+    this.initialLateNight = false,
+  });
 
   final String? initialCategorySlug;
+  final bool initialLateNight;
 
   @override
   ConsumerState<ShopsNearYouScreen> createState() => _ShopsNearYouScreenState();
@@ -35,6 +41,9 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialLateNight) {
+      _selectedQuickFilter = ShopsQuickFilterType.lateNight;
+    }
     Future.microtask(() => ref.read(geoLocationProvider.future));
   }
 
@@ -57,6 +66,8 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
         params = params.copyWith(openNow: true);
       case ShopsQuickFilterType.underOneKm:
         params = params.copyWith(radiusMeters: 1000);
+      case ShopsQuickFilterType.lateNight:
+        params = params.copyWith(lateNight: true);
       case ShopsQuickFilterType.quickFilters:
         break;
     }
@@ -81,7 +92,10 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Shops Near You',
+                  widget.initialCategorySlug == 'hotels-stays' ||
+                          widget.initialCategorySlug == 'pg-rooms'
+                      ? 'Hotels & stays'
+                      : 'Shops Near You',
                   style: GoogleFonts.inter(
                     fontSize: r.sp(22),
                     fontWeight: FontWeight.w800,
@@ -91,7 +105,10 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
                 ),
                 VGapPx(2),
                 Text(
-                  'Find the best shops around you',
+                  widget.initialCategorySlug == 'hotels-stays' ||
+                          widget.initialCategorySlug == 'pg-rooms'
+                      ? 'Find nearby hotels, PGs, and rooms'
+                      : 'Find the best shops around you',
                   style: GoogleFonts.inter(
                     fontSize: r.sp(13),
                     fontWeight: FontWeight.w400,
@@ -252,16 +269,39 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
                     );
                   }
 
+                  final favoriteIds = {
+                    for (final shop in ref.watch(profileProvider).favorites)
+                      shop.vendorId,
+                  };
+                  var vendors = [...result.vendors];
+                  if (_selectedFilter == ShopsFilterType.favorites) {
+                    vendors = vendors
+                        .where(
+                          (vendor) =>
+                              vendor.isFavorite ||
+                              favoriteIds.contains(vendor.id),
+                        )
+                        .toList();
+                  } else if (_selectedFilter == ShopsFilterType.deals) {
+                    vendors = vendors
+                        .where(
+                          (vendor) =>
+                              vendor.offer != null &&
+                              vendor.offer!.trim().isNotEmpty,
+                        )
+                        .toList();
+                  }
+
                   final sponsored = result.sponsored
                       .map(VendorUiMapper.toShopItem)
                       .toList();
-                  final topRated = [...result.vendors]
+                  final topRated = [...vendors]
                     ..sort((a, b) => b.rating.compareTo(a.rating));
                   final topRatedShops = topRated
                       .take(6)
                       .map(VendorUiMapper.toShopItem)
                       .toList();
-                  final allShops = result.vendors
+                  final allShops = vendors
                       .map(VendorUiMapper.toShopItem)
                       .toList();
 

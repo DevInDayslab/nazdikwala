@@ -224,3 +224,51 @@ export const orderDisputeStatusEnum = pgEnum("order_dispute_status", [
   "RESOLVED",
   "CANCELLED",
 ]);
+
+export const walletOwnerTypeEnum = pgEnum("wallet_owner_type", [
+  "USER",
+  "VENDOR",
+  "DELIVERY_PARTNER",
+]);
+
+export const walletTypeEnum = pgEnum("wallet_type", [
+  "CUSTOMER",
+  "VENDOR",
+  "DELIVERY_PARTNER",
+  "AD",
+]);
+
+export const walletTransactionTypeEnum = pgEnum("wallet_transaction_type", [
+  "CREDIT",
+  "DEBIT",
+  "ADJUSTMENT",
+  "REFUND",
+  "SETTLEMENT",
+]);
+
+export const ledgerAccountTypeEnum = pgEnum("ledger_account_type", [
+  "PLATFORM",
+  "VENDOR",
+  "DELIVERY_PARTNER",
+  "CUSTOMER",
+]);
+
+export const subscriptionBillingPeriodEnum = pgEnum(
+  "subscription_billing_period",
+  ["MONTHLY", "YEARLY"],
+);
+
+export const subscriptionStatusEnum = pgEnum("subscription_status", [
+  "ACTIVE",
+  "CANCELLED",
+  "EXPIRED",
+  "PENDING",
+]);
+
+export const eventTicketStatusEnum = pgEnum("event_ticket_status", [
+  "PENDING",
+  "CONFIRMED",
+  "CANCELLED",
+  "USED",
+  "REFUNDED",
+]);

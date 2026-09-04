@@ -34,7 +34,8 @@ abstract final class CategoriesMockData {
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.shoppingBasket,
         imageUrl: 'assets/images/home/seller_grocery.jpg',
-        shopId: 'fresh-mart',
+        shopId: null,
+        categorySlug: 'grocery-kirana',
       ),
       CategoryTileData(
         id: 'electronics',
@@ -42,7 +43,8 @@ abstract final class CategoriesMockData {
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.tv,
         imageUrl: 'assets/images/home/product_iphone.jpg',
-        shopId: 'shiv-electronics',
+        shopId: null,
+        categorySlug: 'electronics-mobiles',
       ),
       CategoryTileData(
         id: 'pharmacy',
@@ -50,7 +52,8 @@ abstract final class CategoriesMockData {
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.pill,
         imageUrl: 'assets/images/home/seller_pharmacy.jpg',
-        shopId: 'city-pharmacy',
+        shopId: null,
+        categorySlug: 'pharmacy-chemist',
       ),
       CategoryTileData(
         id: 'books',
@@ -59,7 +62,8 @@ abstract final class CategoriesMockData {
         placeholderIcon: LucideIcons.bookOpen,
         imageUrl:
             'https://images.unsplash.com/photo-1512820790803-83ca734da794?w=400&q=80',
-        shopId: 'book-world',
+        shopId: null,
+        categorySlug: 'stationery-books',
       ),
       CategoryTileData(
         id: 'tailoring',
@@ -67,7 +71,7 @@ abstract final class CategoriesMockData {
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.scissors,
         imageUrl: 'assets/images/home/seller_tailor.jpg',
-        shopId: 'maa-tailors',
+        categorySlug: 'tailoring-alterations',
       ),
       CategoryTileData(
         id: 'fashion',
@@ -75,7 +79,7 @@ abstract final class CategoriesMockData {
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.shirt,
         imageUrl: 'assets/images/home/product_shoes.jpg',
-        route: AppRoutes.shopsNearYou,
+        categorySlug: 'fashion-clothing',
       ),
       CategoryTileData(
         id: 'daily-needs',
@@ -84,7 +88,7 @@ abstract final class CategoriesMockData {
         placeholderIcon: LucideIcons.leaf,
         imageUrl:
             'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=400&q=80',
-        shopId: 'smart-bazaar',
+        categorySlug: 'fruits-vegetables',
       ),
       CategoryTileData(
         id: 'more-shops',
@@ -134,7 +138,8 @@ abstract final class CategoriesMockData {
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.sparkles,
         imageUrl: 'assets/images/home/seller_salon.jpg',
-        shopId: 'style-studio',
+        categorySlug: 'salons-grooming',
+        route: AppRoutes.urbanServices,
       ),
       CategoryTileData(
         id: 'tailors',
@@ -142,7 +147,8 @@ abstract final class CategoriesMockData {
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.scissors,
         imageUrl: 'assets/images/home/seller_tailor.jpg',
-        shopId: 'maa-tailors',
+        categorySlug: 'tailoring-alterations',
+        route: AppRoutes.urbanServices,
       ),
       CategoryTileData(
         id: 'cooks',
@@ -183,7 +189,7 @@ abstract final class CategoriesMockData {
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.utensils,
         imageUrl: 'assets/images/home/seller_restaurant.jpg',
-        shopId: 'punjabi-dhaba',
+        categorySlug: 'restaurant-food',
       ),
       CategoryTileData(
         id: 'dhabas',
@@ -192,7 +198,7 @@ abstract final class CategoriesMockData {
         placeholderIcon: LucideIcons.cookingPot,
         imageUrl:
             'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=400&q=80',
-        route: AppRoutes.punjabiDhaba,
+        categorySlug: 'restaurant-food',
       ),
       CategoryTileData(
         id: 'sweets',
@@ -201,7 +207,7 @@ abstract final class CategoriesMockData {
         placeholderIcon: LucideIcons.cake,
         imageUrl:
             'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400&q=80',
-        comingSoon: 'Sweets & mithai',
+        categorySlug: 'bakery-sweets',
       ),
       CategoryTileData(
         id: 'late-night',
@@ -209,7 +215,7 @@ abstract final class CategoriesMockData {
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.moon,
         imageUrl: 'assets/images/home/category_food.png',
-        comingSoon: 'Late night food',
+        lateNight: true,
       ),
     ],
   );
@@ -266,7 +272,7 @@ abstract final class CategoriesMockData {
         placeholderIcon: LucideIcons.ticket,
         imageUrl:
             'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=400&q=80',
-        comingSoon: 'Fun & events',
+        route: AppRoutes.localEvents,
       ),
       CategoryTileData(
         id: 'fun',
@@ -274,7 +280,7 @@ abstract final class CategoriesMockData {
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.partyPopper,
         imageUrl: 'assets/images/home/category_fun.png',
-        comingSoon: 'Fun & events',
+        route: AppRoutes.localEvents,
       ),
       CategoryTileData(
         id: 'hotels',
@@ -283,7 +289,7 @@ abstract final class CategoriesMockData {
         placeholderIcon: LucideIcons.building2,
         imageUrl:
             'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=400&q=80',
-        comingSoon: 'Hotels & stays',
+        categorySlug: 'hotels-stays',
       ),
       CategoryTileData(
         id: 'pg',
@@ -291,7 +297,7 @@ abstract final class CategoriesMockData {
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.bed,
         imageUrl: 'assets/images/home/category_stay.png',
-        comingSoon: 'PG & rooms',
+        categorySlug: 'pg-rooms',
       ),
     ],
   );
@@ -395,7 +401,7 @@ abstract final class CategoriesMockData {
       backgroundColor: _pink,
       placeholderIcon: LucideIcons.ticket,
       imageUrl: 'assets/images/home/category_fun.png',
-      comingSoon: 'Fun & events',
+      route: AppRoutes.localEvents,
     ),
     CategorySpotlightStore(
       id: 'stay-pick',
@@ -403,7 +409,7 @@ abstract final class CategoriesMockData {
       backgroundColor: _sky,
       placeholderIcon: LucideIcons.building2,
       imageUrl: 'assets/images/home/category_stay.png',
-      comingSoon: 'Hotels & stays',
+      route: '${AppRoutes.shopsNearYou}?category=hotels-stays',
     ),
   ];
 

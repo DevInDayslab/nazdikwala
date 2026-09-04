@@ -8,7 +8,6 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../ads/application/ad_provider.dart';
 import '../../../home/data/home_feed_models.dart';
 import '../../../messages/presentation/messages_navigation.dart';
-import '../../data/search_mock_data.dart';
 import '../../data/search_models.dart';
 import 'search_locked_section.dart';
 import 'search_popular_section.dart';
@@ -23,6 +22,8 @@ class SearchDiscoveryBody extends StatelessWidget {
     super.key,
     required this.recentSearches,
     this.suggestedSellers = const [],
+    this.trending = const [],
+    this.popularCategories = const [],
     this.onRecentSelect,
     this.onRecentRemove,
     this.onClearRecents,
@@ -33,6 +34,8 @@ class SearchDiscoveryBody extends StatelessWidget {
 
   final List<String> recentSearches;
   final List<HomeSellerItem> suggestedSellers;
+  final List<SearchTrendingTag> trending;
+  final List<SearchPopularCategory> popularCategories;
   final ValueChanged<String>? onRecentSelect;
   final ValueChanged<String>? onRecentRemove;
   final VoidCallback? onClearRecents;
@@ -42,10 +45,6 @@ class SearchDiscoveryBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sellers = suggestedSellers.isNotEmpty
-        ? suggestedSellers
-        : SearchMockData.suggestedSellers;
-
     return ListView(
       physics: const BouncingScrollPhysics(),
       padding: EdgeInsets.only(bottom: context.r.rh(16)),
@@ -58,17 +57,17 @@ class SearchDiscoveryBody extends StatelessWidget {
         ),
         VGapPx(18),
         SearchTrendingSection(
-          tags: SearchMockData.trending,
+          tags: trending,
           onSelect: onTrendingSelect,
         ),
         VGapPx(22),
         SearchPopularSection(
-          categories: SearchMockData.popularCategories,
+          categories: popularCategories,
           onSelect: onPopularSelect,
         ),
         VGapPx(22),
         SearchSuggestedSection(
-          sellers: sellers,
+          sellers: suggestedSellers,
           onSeeAll: onSuggestedSeeAll,
         ),
       ],
@@ -83,12 +82,14 @@ class SearchResultsBody extends StatelessWidget {
     required this.results,
     this.lockedRegion,
     this.onResultTap,
+    this.onUnlockPremium,
   });
 
   final String query;
   final List<SearchResultItem> results;
   final SearchLockedRegionData? lockedRegion;
   final ValueChanged<SearchResultItem>? onResultTap;
+  final VoidCallback? onUnlockPremium;
 
   @override
   Widget build(BuildContext context) {
@@ -135,7 +136,7 @@ class SearchResultsBody extends StatelessWidget {
                   ),
           ),
         ),
-        const SearchPremiumCard(),
+        SearchPremiumCard(onUnlockPremium: onUnlockPremium),
         if (lockedRegion != null) ...[
           VGapPx(16),
           SearchLockedSection(data: lockedRegion!),

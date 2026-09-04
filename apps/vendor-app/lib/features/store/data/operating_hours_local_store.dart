@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../onboarding/data/shop_location_local_store.dart';
+import '../../../core/storage/local_preferences.dart';
 import '../domain/operating_hours.dart';
 
 const operatingHoursStorageKey = 'vendor_operating_hours';

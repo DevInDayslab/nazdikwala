@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/config/app_config.dart';
+import '../../../core/payments/razorpay_checkout.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../application/growth_ads_provider.dart';
@@ -131,6 +133,8 @@ class _GrowthAdsBody extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const _AdWalletCard(),
+          VGapPx(28),
           _SectionLabel('LAUNCH NEW CAMPAIGN'),
           VGapPx(12),
           Row(
@@ -383,6 +387,158 @@ class _CampaignCard extends StatelessWidget {
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AdWalletCard extends ConsumerStatefulWidget {
+  const _AdWalletCard();
+
+  @override
+  ConsumerState<_AdWalletCard> createState() => _AdWalletCardState();
+}
+
+class _AdWalletCardState extends ConsumerState<_AdWalletCard> {
+  var _busy = false;
+
+  Future<void> _topUp(int rupees) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      if (!AppConfig.useApi) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Added ₹$rupees in demo mode')),
+        );
+        return;
+      }
+      final session = await ref
+          .read(growthAdsRepositoryProvider)
+          .createTopUp(rupees * 100);
+      if (session.captured) {
+        ref.invalidate(adWalletProvider);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Added ₹$rupees to your Ad Wallet')),
+        );
+        return;
+      }
+      final result = await RazorpayCheckout().open(
+        keyId: session.keyId,
+        amountMinor: session.amountMinor,
+        orderId: session.razorpayOrderId,
+        name: 'Nazdikwala Ad Wallet',
+      );
+      await ref.read(growthAdsRepositoryProvider).verifyTopUp(
+            razorpayOrderId: result.orderId.isEmpty
+                ? session.razorpayOrderId
+                : result.orderId,
+            razorpayPaymentId: result.paymentId,
+            razorpaySignature: result.signature,
+          );
+      ref.invalidate(adWalletProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Added ₹$rupees to your Ad Wallet')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final wallet = ref.watch(adWalletProvider);
+
+    return Container(
+      key: const Key('ad_wallet_card'),
+      padding: EdgeInsets.all(r.rw(16)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: wallet.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => Text('Could not load Ad Wallet: $error'),
+        data: (data) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'AD WALLET',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(11),
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+                color: AppColors.textMuted,
+              ),
+            ),
+            VGapPx(6),
+            Text(
+              '₹${data.balanceRupees}',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(28),
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            VGapPx(4),
+            Text(
+              'Clicks are charged from this balance. Ads pause when it runs out.',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(12),
+                color: AppColors.textSecondary,
+              ),
+            ),
+            VGapPx(12),
+            Row(
+              children: [
+                for (final amount in [100, 200, 500]) ...[
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _busy ? null : () => _topUp(amount),
+                      child: Text('₹$amount'),
+                    ),
+                  ),
+                  if (amount != 500) HGapPx(8),
+                ],
+              ],
+            ),
+            if (data.transactions.isNotEmpty) ...[
+              VGapPx(12),
+              for (final txn in data.transactions.take(5))
+                Padding(
+                  padding: EdgeInsets.only(bottom: r.rh(6)),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          txn.description,
+                          style: GoogleFonts.inter(fontSize: r.sp(12)),
+                        ),
+                      ),
+                      Text(
+                        '${txn.isCredit ? '+' : '-'}₹${txn.amountRupees}',
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w700,
+                          color: txn.isCredit
+                              ? AppColors.success
+                              : AppColors.error,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ],
         ),
       ),
     );

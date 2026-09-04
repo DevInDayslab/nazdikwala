@@ -65,6 +65,8 @@ class DiscoveryVendor {
     this.matchLabel,
     this.matchedProduct,
     this.phone,
+    this.latitude,
+    this.longitude,
   });
 
   factory DiscoveryVendor.fromJson(Map<String, dynamic> json) {
@@ -114,6 +116,8 @@ class DiscoveryVendor {
                   json['id'] as String,
             }),
       phone: json['phone'] as String?,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
     );
   }
 
@@ -150,6 +154,8 @@ class DiscoveryVendor {
   final String? matchLabel;
   final DiscoveryProduct? matchedProduct;
   final String? phone;
+  final double? latitude;
+  final double? longitude;
 }
 
 class DiscoveryProduct {
@@ -331,4 +337,18 @@ class DiscoveryQuery {
       if (cursor != null) 'cursor': cursor,
     };
   }
+}
+
+class DiscoveryTrendingTag {
+  const DiscoveryTrendingTag({required this.label, required this.query});
+
+  factory DiscoveryTrendingTag.fromJson(Map<String, dynamic> json) {
+    return DiscoveryTrendingTag(
+      label: json['label'] as String? ?? '',
+      query: json['query'] as String? ?? '',
+    );
+  }
+
+  final String label;
+  final String query;
 }

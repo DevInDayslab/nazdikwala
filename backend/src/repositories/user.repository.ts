@@ -36,6 +36,15 @@ export class UserRepository {
     return rows[0];
   }
 
+  async setPremium(userId: string, isPremium: boolean) {
+    const rows = await this.db
+      .update(users)
+      .set({ isPremium, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning();
+    return rows[0] ?? null;
+  }
+
   async listAddresses(userId: string) {
     return this.db
       .select()

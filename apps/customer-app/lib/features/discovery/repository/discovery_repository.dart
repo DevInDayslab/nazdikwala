@@ -26,4 +26,10 @@ abstract class DiscoveryRepository {
     double? lng,
     int radiusMeters = 5000,
   });
+
+  Future<List<DiscoveryTrendingTag>> trending({
+    required double lat,
+    required double lng,
+    int radiusMeters = 5000,
+  });
 }
