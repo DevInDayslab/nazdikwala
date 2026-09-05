@@ -106,4 +106,55 @@ void main() {
 
     container.dispose();
   });
+
+  testWidgets('cancellable order enables Cancel and asks for confirmation', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const OrderDetailScreen(orderId: 'order-groceries'),
+    );
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('order-cancel-button')),
+      200,
+    );
+
+    final button = tester.widget<OutlinedButton>(
+      find.byKey(const Key('order-cancel-button')),
+    );
+    expect(button.onPressed, isNotNull);
+    expect(find.byKey(const Key('order-cancel-blocked-reason')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('order-cancel-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Cancel this order?'), findsOneWidget);
+  });
+
+  testWidgets('non-cancellable order shows disabled Cancel with a reason', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const OrderDetailScreen(orderId: 'order-ac'),
+    );
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('order-cancel-button')),
+      200,
+    );
+
+    final button = tester.widget<OutlinedButton>(
+      find.byKey(const Key('order-cancel-button')),
+    );
+    expect(button.onPressed, isNull);
+    expect(
+      find.text('This order is already out for delivery'),
+      findsOneWidget,
+    );
+  });
 }

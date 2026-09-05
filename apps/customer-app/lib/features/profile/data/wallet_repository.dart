@@ -1,0 +1,51 @@
+import '../../../core/network/api_client.dart';
+import 'wallet_models.dart';
+
+class WalletRepository {
+  WalletRepository(this._apiClient);
+
+  final ApiClient _apiClient;
+
+  Future<CustomerWallet> getWallet() async {
+    final body = await _apiClient.getJson('/v1/me/wallet');
+    return CustomerWallet.fromJson(body);
+  }
+
+  Future<WalletTopUpSession> createTopUp(int amountMinor) async {
+    final body = await _apiClient.postJson(
+      '/v1/me/wallet/top-ups',
+      body: {'amountMinor': amountMinor},
+    );
+    return WalletTopUpSession.fromJson(body);
+  }
+
+  Future<CustomerWallet> verifyTopUp({
+    required String razorpayOrderId,
+    required String razorpayPaymentId,
+    required String razorpaySignature,
+  }) async {
+    final body = await _apiClient.postJson(
+      '/v1/me/wallet/top-ups/verify',
+      body: {
+        'razorpayOrderId': razorpayOrderId,
+        'razorpayPaymentId': razorpayPaymentId,
+        'razorpaySignature': razorpaySignature,
+      },
+    );
+    return CustomerWallet.fromJson(body);
+  }
+
+  Future<PremiumCheckoutSession> startPremium() async {
+    final body = await _apiClient.postJson('/v1/me/subscriptions');
+    return PremiumCheckoutSession.fromJson(body);
+  }
+
+  Future<void> cancelPremium() async {
+    await _apiClient.postJson('/v1/me/subscriptions/cancel');
+  }
+
+  Future<PremiumSubscriptionStatus> getSubscription() async {
+    final body = await _apiClient.getJson('/v1/me/subscription');
+    return PremiumSubscriptionStatus.fromJson(body);
+  }
+}

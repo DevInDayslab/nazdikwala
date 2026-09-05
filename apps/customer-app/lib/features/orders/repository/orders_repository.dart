@@ -17,4 +17,9 @@ abstract class OrdersRepository {
     required String orderId,
     required String reason,
   });
+
+  Future<OrderDetail> cancelOrder({
+    required String orderId,
+    String? reason,
+  });
 }

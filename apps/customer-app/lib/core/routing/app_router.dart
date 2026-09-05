@@ -30,10 +30,14 @@ import '../../features/orders/presentation/rate_order_screen.dart';
 import '../../features/profile/presentation/edit_profile_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/profile/presentation/profile_screens.dart';
+import '../../features/profile/presentation/wallet_screen.dart';
 import '../../features/search/presentation/search_screen.dart';
 import '../../features/events/presentation/events_screen.dart';
 import '../../features/events/presentation/event_detail_screen.dart';
+import '../../features/events/presentation/my_tickets_screen.dart';
+import '../../features/events/presentation/ticket_detail_screen.dart';
 import '../../features/events/data/events_repository.dart';
+import '../../features/notifications/presentation/notification_inbox_screen.dart';
 import '../../features/services/presentation/urban_services_screen.dart';
 import '../../features/bookings/presentation/my_bookings_screen.dart';
 import '../../features/shell/presentation/customer_shell.dart';
@@ -83,25 +87,33 @@ OnboardingState loadOnboardingStateForRedirect(SharedPreferences prefs) {
 String? redirectAppNavigation({
   required String path,
   required SharedPreferences prefs,
+  TokenStorage? tokens,
 }) {
   final legacy = redirectLegacyDetailPaths(path);
   if (legacy != null) return legacy;
 
-  final tokens = TokenStorage(prefs);
+  // Must use the hydrated session store. A fresh TokenStorage only sees
+  // SharedPreferences, which no longer holds tokens after secure-storage save.
+  final storage = tokens ?? TokenStorage(prefs);
   return redirectForAuthGuard(
     path: path,
     onboarding: loadOnboardingStateForRedirect(prefs),
-    accessToken: tokens.accessTokenOrNull,
+    accessToken: storage.accessTokenOrNull,
   );
 }
 
-GoRouter createAppRouter({required SharedPreferences prefs}) {
+GoRouter createAppRouter({
+  required SharedPreferences prefs,
+  TokenStorage? tokens,
+}) {
+  final tokenStorage = tokens ?? TokenStorage(prefs);
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: AppRoutes.splash,
     redirect: (context, state) => redirectAppNavigation(
       path: state.uri.path,
       prefs: prefs,
+      tokens: tokenStorage,
     ),
     routes: [
       GoRoute(
@@ -195,6 +207,8 @@ GoRouter createAppRouter({required SharedPreferences prefs}) {
                     builder: (context, state) => ShopsNearYouScreen(
                       initialCategorySlug:
                           state.uri.queryParameters['category'],
+                      initialLateNight:
+                          state.uri.queryParameters['lateNight'] == 'true',
                     ),
                   ),
                   GoRoute(
@@ -329,9 +343,43 @@ GoRouter createAppRouter({required SharedPreferences prefs}) {
                     builder: (context, state) => const SavedAddressesScreen(),
                   ),
                   GoRoute(
+                    path: 'wallet',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const WalletScreen(),
+                  ),
+                  GoRoute(
                     path: 'wishlist',
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) => const WishlistScreen(),
+                  ),
+                  GoRoute(
+                    path: 'product-wishlist',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const ProductWishlistScreen(),
+                  ),
+                  GoRoute(
+                    path: 'inbox',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const NotificationInboxScreen(),
+                  ),
+                  GoRoute(
+                    path: 'tickets',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const MyTicketsScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':ticketId',
+                        parentNavigatorKey: rootNavigatorKey,
+                        builder: (context, state) {
+                          final ticketId = state.pathParameters['ticketId']!;
+                          final extra = state.extra;
+                          return TicketDetailScreen(
+                            ticketId: ticketId,
+                            initial: extra is EventTicket ? extra : null,
+                          );
+                        },
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'help',

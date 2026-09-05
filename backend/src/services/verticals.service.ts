@@ -615,6 +615,7 @@ export class VerticalsService {
     endsAt: Date | null;
     imageUrl: string | null;
     status: string;
+    ticketPriceMinor?: number | null;
   }) {
     return {
       id: event.id,
@@ -628,6 +629,7 @@ export class VerticalsService {
       endsAt: event.endsAt?.toISOString() ?? null,
       imageUrl: event.imageUrl,
       status: event.status,
+      ticketPriceMinor: event.ticketPriceMinor ?? 10000,
     };
   }
 }

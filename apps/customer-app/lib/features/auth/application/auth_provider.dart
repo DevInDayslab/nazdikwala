@@ -4,6 +4,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/config/device_config.dart';
 import '../../../core/network/api_client.dart';
 import '../data/auth_repository_impl.dart';
+import '../data/device_registration.dart';
 import '../domain/auth_session.dart';
 import '../repository/auth_repository.dart';
 import '../services/otp_service.dart';
@@ -84,25 +85,34 @@ Future<AuthSession?> verifyLoginOtpAndCreateSession(
   final normalizedPhone = _tenDigitPhone(phone);
   final normalizedOtp = otp.replaceAll(RegExp(r'\D'), '');
 
+  final AuthSession session;
   if (!DeviceConfig.isMsg91Configured) {
     if (!AppConfig.useDevOtp) {
       throw StateError(
         'MSG91 is not configured. Restart the app with .\\scripts\\run_device.ps1',
       );
     }
-    return ref.read(authRepositoryProvider).verifyOtp(
+    session = await ref.read(authRepositoryProvider).verifyOtp(
           phone: normalizedPhone,
           otp: normalizedOtp,
         );
+  } else {
+    final accessToken = await ref.read(otpServiceProvider).verifyOtp(
+          reqId: reqId,
+          otp: otp,
+        );
+
+    session = await ref.read(authRepositoryProvider).loginWithMsg91Token(
+          phone: normalizedPhone,
+          accessToken: accessToken,
+        );
   }
 
-  final accessToken = await ref.read(otpServiceProvider).verifyOtp(
-        reqId: reqId,
-        otp: otp,
-      );
+  if (session.accessToken.isEmpty) {
+    throw Exception('Login succeeded but no session token was returned.');
+  }
 
-  return ref.read(authRepositoryProvider).loginWithMsg91Token(
-        phone: normalizedPhone,
-        accessToken: accessToken,
-      );
+  await registerDeviceIfSignedIn(ref);
+
+  return session;
 }

@@ -7,6 +7,7 @@ import {
   ads,
   adEvents,
   localEvents,
+  eventTickets,
   masterProducts,
   notificationDeliveries,
   reports,
@@ -235,6 +236,88 @@ export class LocalEventRepository {
       .where(eq(localEvents.id, id))
       .limit(1);
     return rows[0] ?? null;
+  }
+
+  async createTicket(input: typeof eventTickets.$inferInsert) {
+    const rows = await this.db.insert(eventTickets).values(input).returning();
+    return rows[0];
+  }
+
+  async createTickets(input: Array<typeof eventTickets.$inferInsert>) {
+    return this.db.insert(eventTickets).values(input).returning();
+  }
+
+  async findTicketById(id: string) {
+    const rows = await this.db
+      .select()
+      .from(eventTickets)
+      .where(eq(eventTickets.id, id))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async findTicketsByProviderOrderId(providerOrderId: string) {
+    return this.db
+      .select()
+      .from(eventTickets)
+      .where(eq(eventTickets.providerOrderId, providerOrderId));
+  }
+
+  async findTicketByProviderOrderId(providerOrderId: string) {
+    const rows = await this.findTicketsByProviderOrderId(providerOrderId);
+    return rows[0] ?? null;
+  }
+
+  async confirmTicketsByProviderOrderId(
+    providerOrderId: string,
+    providerPaymentId?: string,
+  ) {
+    return this.db
+      .update(eventTickets)
+      .set({
+        status: "CONFIRMED",
+        providerPaymentId: providerPaymentId ?? null,
+        updatedAt: new Date(),
+      })
+      .where(eq(eventTickets.providerOrderId, providerOrderId))
+      .returning();
+  }
+
+  async setTicketStatus(
+    id: string,
+    status: "PENDING" | "CONFIRMED" | "CANCELLED" | "USED" | "REFUNDED",
+  ) {
+    const rows = await this.db
+      .update(eventTickets)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(eventTickets.id, id))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async confirmTicket(id: string, providerPaymentId?: string) {
+    const rows = await this.db
+      .update(eventTickets)
+      .set({
+        status: "CONFIRMED",
+        providerPaymentId: providerPaymentId ?? null,
+        updatedAt: new Date(),
+      })
+      .where(eq(eventTickets.id, id))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async listTicketsForUser(userId: string) {
+    return this.db
+      .select({
+        ticket: eventTickets,
+        event: localEvents,
+      })
+      .from(eventTickets)
+      .innerJoin(localEvents, eq(eventTickets.eventId, localEvents.id))
+      .where(eq(eventTickets.userId, userId))
+      .orderBy(desc(eventTickets.createdAt));
   }
 }
 

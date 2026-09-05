@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vendor_app/features/onboarding/data/device_location_service.dart';
-import 'package:vendor_app/features/onboarding/data/shop_location_local_store.dart';
+import 'package:vendor_app/core/storage/local_preferences.dart';
 import 'package:vendor_app/features/onboarding/domain/vendor_business_category.dart';
 import 'package:vendor_app/features/onboarding/presentation/business_category_screen.dart';
 import 'package:vendor_app/features/onboarding/presentation/catalog_setup_screen.dart';

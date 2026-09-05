@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/storage/local_preferences.dart';
 import '../domain/shop_location.dart';
 
 const shopLocationStorageKey = 'vendor_shop_location';
@@ -32,12 +33,6 @@ class ShopLocationLocalStore {
 
   Future<void> clear() => _prefs.remove(shopLocationStorageKey);
 }
-
-final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
-  throw UnimplementedError(
-    'sharedPreferencesProvider must be overridden in main()',
-  );
-});
 
 final shopLocationLocalStoreProvider = Provider<ShopLocationLocalStore>((ref) {
   return ShopLocationLocalStore(ref.watch(sharedPreferencesProvider));

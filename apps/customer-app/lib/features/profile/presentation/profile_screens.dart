@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/payments/razorpay_checkout.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -289,6 +290,76 @@ class WishlistScreen extends ConsumerWidget {
   }
 }
 
+class ProductWishlistScreen extends ConsumerWidget {
+  const ProductWishlistScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final wishlist = ref.watch(profileProvider).wishlist;
+    final cart = ref.watch(cartProvider);
+    final r = context.r;
+
+    return ProfileSubScreenScaffold(
+      title: 'Your wishlist',
+      child: wishlist.isEmpty
+          ? const ProfileEmptyState(
+              title: 'Your wishlist is empty',
+              subtitle: 'Save products you like and find them here',
+              icon: LucideIcons.heart,
+            )
+          : GridView.builder(
+              padding: EdgeInsets.fromLTRB(
+                r.rw(16),
+                r.rh(8),
+                r.rw(16),
+                r.rh(24),
+              ),
+              physics: const BouncingScrollPhysics(),
+              itemCount: wishlist.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: r.rh(16),
+                crossAxisSpacing: r.rw(14),
+                mainAxisExtent: r.rh(318),
+              ),
+              itemBuilder: (context, index) {
+                final item = wishlist[index];
+                final product = resolveWishlistProduct(item);
+                final quantity = cart.quantityFor(
+                  sellerId: product.seller.shopId,
+                  productId: item.productId,
+                );
+                return WishlistProductCard(
+                  item: item,
+                  quantity: quantity,
+                  onOpen: () => openProductDetail(
+                    context,
+                    item.productId,
+                    product: product,
+                  ),
+                  onRemove: () {
+                    ref.read(profileProvider.notifier).removeWishlistItem(item.id);
+                  },
+                  onAdd: () {
+                    ref.read(cartProvider.notifier).addProduct(product);
+                  },
+                  onIncrement: () {
+                    ref.read(cartProvider.notifier).incrementQuantity(
+                      '${product.seller.shopId}::${item.productId}',
+                    );
+                  },
+                  onDecrement: () {
+                    ref.read(cartProvider.notifier).decrementQuantity(
+                      '${product.seller.shopId}::${item.productId}',
+                    );
+                  },
+                );
+              },
+            ),
+    );
+  }
+}
+
 class _FavoriteShopCard extends StatelessWidget {
   const _FavoriteShopCard({
     required this.shop,
@@ -425,21 +496,77 @@ class TermsScreen extends StatelessWidget {
   }
 }
 
-class PremiumUpgradeScreen extends ConsumerWidget {
+class PremiumUpgradeScreen extends ConsumerStatefulWidget {
   const PremiumUpgradeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isPremium = ref.watch(profileProvider).isPremium;
+  ConsumerState<PremiumUpgradeScreen> createState() =>
+      _PremiumUpgradeScreenState();
+}
+
+class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
+  var _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(profileProvider.notifier).refreshSubscription();
+    });
+  }
+
+  Future<void> _cancelPremium() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(profileProvider.notifier).cancelPremiumSubscription();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Premium cancelled')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = ref.watch(profileProvider);
+    final isPremium = profile.isPremium;
     final r = context.r;
 
     if (isPremium) {
+      final expiry = profile.premiumExpiresAt;
+      final subtitle = [
+        if (profile.premiumPlanName != null) profile.premiumPlanName!,
+        if (expiry != null)
+          'Expires ${expiry.day}/${expiry.month}/${expiry.year}',
+      ].join(' · ');
       return ProfileSubScreenScaffold(
         title: 'Premium',
-        child: const ProfileEmptyState(
-          title: 'You are already Premium',
-          subtitle: 'Enjoy city-wide search and unlimited results',
-          icon: LucideIcons.crown,
+        child: Padding(
+          padding: r.screenPadding.copyWith(top: r.rh(12)),
+          child: Column(
+            children: [
+              ProfileEmptyState(
+                title: 'You are already Premium',
+                subtitle: subtitle.isEmpty
+                    ? 'Enjoy city-wide search and unlimited results'
+                    : subtitle,
+                icon: LucideIcons.crown,
+              ),
+              VGapPx(16),
+              OutlinedButton(
+                onPressed: _busy ? null : _cancelPremium,
+                child: Text(_busy ? 'Cancelling…' : 'Cancel Premium'),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -468,12 +595,48 @@ class PremiumUpgradeScreen extends ConsumerWidget {
           ),
           VGapPx(20),
           FilledButton(
-            onPressed: () {
-              ref.read(profileProvider.notifier).upgradeToPremium();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Welcome to Premium!')),
-              );
-              context.pop();
+            onPressed: () async {
+              if (!AppConfig.useApi) {
+                ref.read(profileProvider.notifier).upgradeToPremium();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Welcome to Premium!')),
+                );
+                context.pop();
+                return;
+              }
+
+              try {
+                final session = await ref
+                    .read(profileProvider.notifier)
+                    .startPremiumCheckout();
+                if (session.alreadyActive) {
+                  await ref.read(profileProvider.notifier).applyPremiumFromServer();
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Welcome to Premium!')),
+                  );
+                  context.pop();
+                  return;
+                }
+
+                await RazorpayCheckout().open(
+                  keyId: session.keyId,
+                  amountMinor: session.amountMinor,
+                  subscriptionId: session.razorpaySubscriptionId,
+                  name: 'Nazdikwala Premium',
+                );
+                await ref.read(profileProvider.notifier).applyPremiumFromServer();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Welcome to Premium!')),
+                );
+                context.pop();
+              } catch (error) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(error.toString())),
+                );
+              }
             },
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.brandOrange,

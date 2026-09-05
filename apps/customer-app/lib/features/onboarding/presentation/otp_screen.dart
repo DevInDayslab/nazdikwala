@@ -7,12 +7,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_constants.dart';
-import '../../../core/routing/routes.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../auth/application/auth_provider.dart';
 import '../application/onboarding_provider.dart';
+import '../application/startup_routing.dart';
 
 class OtpScreen extends ConsumerStatefulWidget {
   const OtpScreen({super.key});
@@ -151,35 +152,45 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       _errorMessage = null;
     });
 
-    if (AppConfig.useApi) {
-      try {
-        await verifyLoginOtpAndCreateSession(
-          ref,
-          phone: fullPhone,
-          reqId: reqId,
-          otp: _otp,
-        );
-        ref.read(onboardingProvider.notifier).markAuthenticated();
-        if (!mounted) return;
-        context.go(AppRoutes.name);
-        return;
-      } on Exception catch (error) {
+    try {
+      final session = AppConfig.useApi
+          ? await verifyLoginOtpAndCreateSession(
+              ref,
+              phone: fullPhone,
+              reqId: reqId,
+              otp: _otp,
+            )
+          : null;
+
+      if (AppConfig.useApi && session == null) {
         if (!mounted) return;
         setState(() {
-          _errorMessage = error.toString().replaceFirst('Exception: ', '');
+          _errorMessage = 'Invalid OTP. Please try again.';
         });
         return;
-      } finally {
-        if (mounted) {
-          setState(() => _isVerifying = false);
-        }
+      }
+
+      await ref.read(onboardingProvider.notifier).markAuthenticated(
+            fullName: session?.name,
+          );
+      if (!mounted) return;
+      final accessToken = ref.read(tokenStorageProvider).accessTokenOrNull;
+      context.go(
+        resolvePostSplashLocation(
+          onboarding: ref.read(onboardingProvider),
+          accessToken: accessToken,
+        ),
+      );
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = error.toString().replaceFirst('Exception: ', '');
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isVerifying = false);
       }
     }
-
-    setState(() {
-      _isVerifying = false;
-      _errorMessage = 'Invalid OTP. Please try again.';
-    });
   }
 
   Future<void> _resendOtp() async {

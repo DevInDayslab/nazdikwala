@@ -165,6 +165,88 @@ class GrowthAdsSnapshot {
   final List<AdCampaign> campaigns;
 }
 
+class AdWalletTransaction {
+  const AdWalletTransaction({
+    required this.id,
+    required this.type,
+    required this.amountMinor,
+    required this.description,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String type;
+  final int amountMinor;
+  final String description;
+  final DateTime createdAt;
+
+  factory AdWalletTransaction.fromJson(Map<String, dynamic> json) {
+    return AdWalletTransaction(
+      id: json['id'] as String? ?? '',
+      type: json['type'] as String? ?? '',
+      amountMinor: _asInt(json['amountMinor']),
+      description: json['description'] as String? ?? '',
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
+    );
+  }
+
+  bool get isCredit => type == 'CREDIT';
+
+  int get amountRupees => (amountMinor / 100).round();
+}
+
+class AdWallet {
+  const AdWallet({
+    required this.walletId,
+    required this.balanceMinor,
+    this.currency = 'INR',
+    this.transactions = const [],
+  });
+
+  final String walletId;
+  final int balanceMinor;
+  final String currency;
+  final List<AdWalletTransaction> transactions;
+
+  int get balanceRupees => (balanceMinor / 100).round();
+
+  factory AdWallet.fromJson(Map<String, dynamic> json) {
+    final rows = json['transactions'] as List<dynamic>? ?? [];
+    return AdWallet(
+      walletId: json['walletId'] as String? ?? '',
+      balanceMinor: _asInt(json['balanceMinor']),
+      currency: json['currency'] as String? ?? 'INR',
+      transactions: rows
+          .map((item) => AdWalletTransaction.fromJson(item as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
+class AdWalletTopUpSession {
+  const AdWalletTopUpSession({
+    required this.razorpayOrderId,
+    required this.amountMinor,
+    required this.keyId,
+    this.captured = false,
+  });
+
+  final String razorpayOrderId;
+  final int amountMinor;
+  final String keyId;
+  final bool captured;
+
+  factory AdWalletTopUpSession.fromJson(Map<String, dynamic> json) {
+    return AdWalletTopUpSession(
+      razorpayOrderId: json['razorpayOrderId'] as String? ?? '',
+      amountMinor: _asInt(json['amountMinor']),
+      keyId: json['keyId'] as String? ?? '',
+      captured: json['captured'] as bool? ?? false,
+    );
+  }
+}
+
 int _asInt(dynamic value) {
   if (value is int) return value;
   if (value is num) return value.round();
@@ -206,5 +288,11 @@ abstract final class GrowthAdsPreviewData {
         budgetMinor: 9900,
       ),
     ],
+  );
+
+  static const wallet = AdWallet(
+    walletId: 'preview-ad-wallet',
+    balanceMinor: 25000,
+    transactions: [],
   );
 }

@@ -161,6 +161,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     onTap: () => context.push(AppRoutes.profileBookings),
                   ),
                 ProfileMenuItem(
+                  label: 'Wallet',
+                  subtitle: '₹${profile.walletBalance}',
+                  icon: LucideIcons.wallet,
+                  onTap: () => context.push(AppRoutes.profileWallet),
+                ),
+                ProfileMenuItem(
                   label: 'Saved Addresses',
                   subtitle: '${profile.addresses.length} saved',
                   icon: LucideIcons.mapPin,
@@ -174,11 +180,33 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   icon: LucideIcons.heart,
                   onTap: () => context.push(AppRoutes.profileWishlist),
                 ),
+                if (AppConfig.useApi)
+                  ProfileMenuItem(
+                    label: 'Wishlist',
+                    subtitle: '${profile.wishlist.length} items',
+                    icon: LucideIcons.bookmark,
+                    onTap: () =>
+                        context.push(AppRoutes.profileProductWishlist),
+                  ),
+                if (AppConfig.useApi)
+                  ProfileMenuItem(
+                    label: 'Event tickets',
+                    subtitle: 'Purchased tickets',
+                    icon: LucideIcons.ticket,
+                    onTap: () => context.push(AppRoutes.profileTickets),
+                  ),
               ],
             ),
             const ProfileSectionTitle(title: 'Notifications'),
             ProfileMenuGroup(
               items: [
+                if (AppConfig.useApi)
+                  ProfileMenuItem(
+                    label: 'Inbox',
+                    subtitle: 'Order and account alerts',
+                    icon: LucideIcons.inbox,
+                    onTap: () => context.push(AppRoutes.profileInbox),
+                  ),
                 ProfileMenuItem(
                   label: 'Order updates',
                   subtitle: 'Delivery and status alerts',

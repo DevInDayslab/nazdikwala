@@ -12,10 +12,17 @@ import '../../orders/data/orders_mock_data.dart';
 import '../data/profile_mock_data.dart';
 import '../data/profile_models.dart';
 import '../data/profile_repository_impl.dart';
+import '../data/wallet_models.dart';
+import '../data/wallet_repository.dart';
+import '../data/wishlist_local_store.dart';
 import '../repository/profile_repository.dart';
 
 final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
   return ProfileRepositoryImpl(ref.watch(apiClientProvider));
+});
+
+final walletRepositoryProvider = Provider<WalletRepository>((ref) {
+  return WalletRepository(ref.watch(apiClientProvider));
 });
 
 final profileProvider = NotifierProvider<ProfileNotifier, ProfileState>(
@@ -24,18 +31,20 @@ final profileProvider = NotifierProvider<ProfileNotifier, ProfileState>(
 
 class ProfileNotifier extends Notifier<ProfileState> {
   ProfileRepository get _repository => ref.read(profileRepositoryProvider);
+  WalletRepository get _walletRepository => ref.read(walletRepositoryProvider);
 
   @override
   ProfileState build() {
+    final saved = _readSavedWishlist();
     if (AppConfig.useApi) {
-      return const ProfileState();
+      return ProfileState(wishlist: saved ?? const []);
     }
     return ProfileState(
       name: 'Rahul Sharma',
       phone: '+919876543210',
       email: 'rahul.sharma@email.com',
       addresses: List<SavedAddress>.from(ProfileMockData.initialAddresses),
-      wishlist: List<WishlistItem>.from(ProfileMockData.wishlist),
+      wishlist: saved ?? List<WishlistItem>.from(ProfileMockData.wishlist),
       walletBalance: 650,
       transactions: List<WalletTransaction>.from(ProfileMockData.transactions),
       ordersCount:
@@ -77,16 +86,17 @@ class ProfileNotifier extends Notifier<ProfileState> {
       favorites = await _ensureFavorites(favorites);
 
       final ordersCount = await _loadOrdersCount();
+      final wallet = await _loadWallet();
 
       _applyUserProfile(profile);
       state = state.copyWith(
         addresses: addresses,
         favorites: favorites,
-        wishlist: const [],
         ordersCount: ordersCount,
-        walletBalance: 0,
-        transactions: const [],
+        walletBalance: wallet.balanceRupees,
+        transactions: wallet.transactions,
       );
+      await refreshSubscription();
     } catch (error) {
       state = state.copyWith(
         isLoading: false,
@@ -433,7 +443,94 @@ class ProfileNotifier extends Notifier<ProfileState> {
     );
   }
 
+  Future<CustomerWallet> _loadWallet() async {
+    try {
+      return await _walletRepository.getWallet();
+    } catch (_) {
+      return const CustomerWallet(balanceRupees: 0);
+    }
+  }
+
+  Future<void> refreshWallet() async {
+    if (!AppConfig.useApi) {
+      return;
+    }
+    final wallet = await _loadWallet();
+    state = state.copyWith(
+      walletBalance: wallet.balanceRupees,
+      transactions: wallet.transactions,
+    );
+  }
+
+  Future<WalletTopUpSession> createWalletTopUp(int amountRupees) {
+    return _walletRepository.createTopUp(amountRupees * 100);
+  }
+
+  Future<void> confirmWalletTopUp({
+    required String razorpayOrderId,
+    required String razorpayPaymentId,
+    required String razorpaySignature,
+  }) async {
+    final wallet = await _walletRepository.verifyTopUp(
+      razorpayOrderId: razorpayOrderId,
+      razorpayPaymentId: razorpayPaymentId,
+      razorpaySignature: razorpaySignature,
+    );
+    state = state.copyWith(
+      walletBalance: wallet.balanceRupees,
+      transactions: wallet.transactions,
+    );
+  }
+
+  Future<PremiumCheckoutSession> startPremiumCheckout() {
+    return _walletRepository.startPremium();
+  }
+
+  Future<void> applyPremiumFromServer() async {
+    await loadProfile(force: true);
+  }
+
+  Future<void> refreshSubscription() async {
+    if (!AppConfig.useApi) {
+      return;
+    }
+    final status = await _walletRepository.getSubscription();
+    state = state.copyWith(
+      isPremium: status.isPremium,
+      premiumPlanName: status.planName,
+      premiumStatus: status.status,
+      premiumExpiresAt: status.expiresAt,
+    );
+  }
+
+  Future<void> cancelPremiumSubscription() async {
+    await _walletRepository.cancelPremium();
+    await refreshSubscription();
+    await loadProfile(force: true);
+  }
+
+  void addMockWalletTopUp(int rupees) {
+    if (AppConfig.useApi) {
+      return;
+    }
+    state = state.copyWith(
+      walletBalance: state.walletBalance + rupees,
+      transactions: [
+        WalletTransaction(
+          id: 'txn-${DateTime.now().millisecondsSinceEpoch}',
+          title: 'Wallet top-up',
+          date: DateTime.now(),
+          amount: rupees,
+        ),
+        ...state.transactions,
+      ],
+    );
+  }
+
   void upgradeToPremium() {
+    if (AppConfig.useApi) {
+      return;
+    }
     state = state.copyWith(isPremium: true);
   }
 
@@ -441,6 +538,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
     state = state.copyWith(
       wishlist: state.wishlist.where((item) => item.id != itemId).toList(),
     );
+    _persistWishlist();
   }
 
   bool isWishlisted(String productId) {
@@ -457,10 +555,28 @@ class ProfileNotifier extends Notifier<ProfileState> {
             .where((entry) => entry.productId != item.productId)
             .toList(),
       );
+      _persistWishlist();
       return false;
     }
     state = state.copyWith(wishlist: [...state.wishlist, item]);
+    _persistWishlist();
     return true;
+  }
+
+  List<WishlistItem>? _readSavedWishlist() {
+    try {
+      return ref.read(wishlistLocalStoreProvider).load();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _persistWishlist() {
+    try {
+      ref.read(wishlistLocalStoreProvider).save(state.wishlist);
+    } catch (_) {
+      // Tests without SharedPreferences keep an in-memory wishlist.
+    }
   }
 
   void reset() {

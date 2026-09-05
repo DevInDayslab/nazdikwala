@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vendor_app/features/home/presentation/vendor_shell_screen.dart';
 import 'package:vendor_app/features/home/presentation/widgets/vendor_bottom_nav.dart';
-import 'package:vendor_app/features/onboarding/data/shop_location_local_store.dart';
+import 'package:vendor_app/core/storage/local_preferences.dart';
 import 'package:vendor_app/features/store/application/operating_hours_provider.dart';
 import 'package:vendor_app/features/store/data/operating_hours_local_store.dart';
 import 'package:vendor_app/features/store/domain/operating_hours.dart';

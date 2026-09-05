@@ -70,6 +70,7 @@ abstract final class SearchMockData {
       iconColor: AppColors.categoryFun,
       iconBgColor: AppColors.categoryFunBg,
       query: 'events',
+      route: AppRoutes.localEvents,
     ),
     SearchPopularCategory(
       id: 'stay',
@@ -78,6 +79,7 @@ abstract final class SearchMockData {
       iconColor: AppColors.categoryStay,
       iconBgColor: AppColors.categoryStayBg,
       query: 'hotels',
+      route: '${AppRoutes.shopsNearYou}?category=hotels-stays',
     ),
   ];
 

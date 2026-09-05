@@ -443,6 +443,29 @@ export class VendorRepository {
       .limit(limit);
   }
 
+  async listProductTitlesByVendorIds(vendorIds: string[], limit = 16) {
+    if (vendorIds.length === 0) {
+      return [];
+    }
+
+    return this.db
+      .select({
+        name: products.name,
+        vendorName: vendors.name,
+        categoryId: vendors.categoryId,
+      })
+      .from(products)
+      .innerJoin(vendors, eq(products.vendorId, vendors.id))
+      .where(
+        and(
+          inArray(products.vendorId, vendorIds),
+          eq(products.isActive, true),
+          eq(products.isAvailable, true),
+        ),
+      )
+      .limit(limit);
+  }
+
   async searchVendors(query: string, limit = 20) {
     const pattern = `%${query}%`;
     return this.db

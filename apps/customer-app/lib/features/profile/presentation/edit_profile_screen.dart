@@ -241,12 +241,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     context.pop();
   }
 
-  void _changeAvatar() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Avatar updates will be available soon')),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final r = context.r;
@@ -306,7 +300,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   VGapPx(24),
                   EditProfileAvatar(
                     avatarUrl: avatarUrl,
-                    onChangeAvatar: _changeAvatar,
                   ),
                   VGapPx(28),
                   EditProfileField(

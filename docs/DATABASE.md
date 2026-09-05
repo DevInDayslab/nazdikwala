@@ -218,6 +218,7 @@ The database is divided into the following domains.
 - services
 - service_bookings
 - table_bookings
+- event_tickets
 
 ## Trust & Safety
 
@@ -966,9 +967,13 @@ Fields:
 
 Wallet types:
 
+- CUSTOMER
 - VENDOR
 - DELIVERY_PARTNER
 - AD
+
+Customer prepaid wallets are a product extension used for customer top-ups.
+Vendor, delivery-partner, and ad wallets remain settlement/monetization accounts.
 
 Do not rely on `current_balance` alone for financial truth.
 
@@ -1023,6 +1028,7 @@ Account types:
 - PLATFORM
 - VENDOR
 - DELIVERY_PARTNER
+- CUSTOMER
 
 The ledger must support reconciliation between captured funds,
 vendor earnings, delivery earnings, platform fees, refunds and settlements.
@@ -1196,8 +1202,12 @@ Types:
 - REFUND
 - ADJUSTMENT
 
-The PRD explicitly defines a vendor Ad Wallet where vendors recharge larger
-amounts and micro-ad spending is deducted from that balance. Nazdikwala_PRD_Final(1).pdf
+The PRD defines a vendor Ad Wallet. This is the unified `wallets` row with
+`owner_type=VENDOR` and `wallet_type=AD` (not a separate `ad_wallets` table).
+Vendors top up via Razorpay (`POST /v1/ads/wallet/top-ups`); click charges
+debit that balance (`reference_type=AD_CLICK`). Campaign `budget_minor` is a
+cap only — nothing is held on campaign create. Serving/charging is refused
+when the Ad Wallet cannot cover the campaign bid.
 
 ---
 
@@ -1353,6 +1363,39 @@ The PRD includes dining and table bookings as an expansion vertical. Nazdikwala_
 
 ---
 
+## 16.4 event_tickets
+
+One row per attendee. A multi-quantity purchase shares `purchase_id` and Razorpay order id; each row has its own `ticket_code` and signed `qrPayload` (computed, not stored).
+
+Fields:
+
+- id
+- purchase_id
+- user_id
+- event_id
+- quantity (always 1 per row)
+- ticket_code
+- status
+- amount (minor units)
+- provider_order_id
+- provider_payment_id
+- created_at
+- updated_at
+
+Statuses:
+
+- PENDING — unpaid / payment not confirmed
+- CONFIRMED — payment captured
+- CANCELLED — cancelled before payment completed
+- USED — gate scan consumed the ticket
+- REFUNDED — captured payment returned via Razorpay refund
+
+`CANCELLED` vs `REFUNDED` matches order payments: unpaid cancel is `CANCELLED`; captured money returned is `REFUNDED`.
+
+Migrations: `0014_event_tickets.sql`, then `0015_event_ticket_qr_refund.sql`.
+
+---
+
 # 17. Review & Trust Domain
 
 ## 17.1 reviews
@@ -1405,10 +1448,13 @@ These are explicitly defined by the PRD. Nazdikwala_PRD_Final(1).pdf
 
 # 18. Communication Domain
 
-Nazdikwala does not require a heavy internal chat system.
+In-app SSE chat (`/v1/conversations` and conversation message streams) is the
+primary customer–vendor channel.
 
-The PRD explicitly chooses WhatsApp as the primary operational communication
-layer, with FCM for push notifications and SMS as fallback. Nazdikwala_PRD_Final(1).pdf
+WhatsApp is used for operational jobs and order actions (templates, interactive
+vendor accept/reject, job contact), not as the primary chat inbox. FCM is for
+push engagement; SMS remains OTP/critical fallback. The original PRD preferred
+WhatsApp-first ops; the implemented product uses in-app chat for conversations.
 
 ---
 

@@ -78,6 +78,21 @@ describe("v1 API", () => {
     ).toBe(false);
   });
 
+  it("returns nearby trending search tags", async () => {
+    if (!hasDatabase) return;
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/discovery/trending?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=50000`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = response.json() as {
+      tags: Array<{ label: string; query: string }>;
+    };
+    expect(Array.isArray(body.tags)).toBe(true);
+  });
+
   it("defaults missing discovery lng instead of rejecting NaN", async () => {
     if (!hasDatabase) return;
 

@@ -103,7 +103,9 @@ class HomeLandingSection extends StatelessWidget {
               iconColor: AppColors.categoryStay,
               iconBgColor: AppColors.categoryStayBg,
               imageAsset: HomeCategoryAssets.stay,
-              onTap: () => onComingSoon?.call('Hotels & stays'),
+              onTap: () => context.push(
+                '${AppRoutes.shopsNearYou}?category=hotels-stays',
+              ),
             ),
           ],
         ),

@@ -14,6 +14,7 @@ import {
   productPriceHistory,
   products,
   services,
+  subscriptionPlans,
   users,
   vendorOperatingHours,
   vendorPaymentProfiles,
@@ -276,6 +277,47 @@ async function seed() {
       verificationStatus: "PENDING" as const,
       deliveryFee: "0.00",
       hours24: { opensAt: "09:00", closesAt: "21:00" },
+    },
+    {
+      name: "Lakeview Inn",
+      uniqueNazdikwalaId: "NW-HV-4410",
+      categorySlug: "hotels-stays",
+      vendorKind: "SHOP" as const,
+      locality: "Shyamla Hills",
+      ratingAverage: "4.30",
+      ratingCount: 188,
+      completedOrdersCount: 420,
+      latitude: String(BHOPAL_LAT + 0.003),
+      longitude: String(BHOPAL_LNG - 0.002),
+      imageUrl:
+        "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=500&q=80",
+      coverImageUrl:
+        "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?w=800&q=80",
+      offerLabel: "Walk-in rooms",
+      openTime: "24 Hours",
+      closeTime: "24 Hours",
+      hours24: { opensAt: "00:00", closesAt: "23:59" },
+      verificationStatus: "VERIFIED" as const,
+      deliveryFee: "0.00",
+      supportsDelivery: false,
+    },
+    {
+      name: "City PG Rooms",
+      uniqueNazdikwalaId: "NW-PG-5521",
+      categorySlug: "pg-rooms",
+      vendorKind: "SHOP" as const,
+      locality: "MP Nagar",
+      ratingAverage: "4.10",
+      ratingCount: 96,
+      completedOrdersCount: 210,
+      latitude: String(BHOPAL_LAT - 0.002),
+      longitude: String(BHOPAL_LNG + 0.003),
+      imageUrl:
+        "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=500&q=80",
+      verificationStatus: "VERIFIED" as const,
+      deliveryFee: "0.00",
+      supportsDelivery: false,
+      hours24: { opensAt: "08:00", closesAt: "22:00" },
     },
   ];
 
@@ -767,6 +809,21 @@ async function seed() {
         status: "PUBLISHED",
       },
     ]);
+  }
+
+  const existingPlans = await db.select().from(subscriptionPlans).limit(1);
+  if (existingPlans.length === 0) {
+    await db.insert(subscriptionPlans).values({
+      name: "Nazdikwala Premium",
+      description: "City-wide search, expanded results, and price history.",
+      price: "99.00",
+      billingPeriod: "MONTHLY",
+      features: [
+        "City-wide search",
+        "Unlimited results",
+        "Price history",
+      ],
+    });
   }
 
   console.info("Seed complete");

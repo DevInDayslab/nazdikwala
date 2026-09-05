@@ -72,7 +72,10 @@ export class FcmService {
     body: string;
     data?: Record<string, string>;
   }) {
-    if (!this.isConfigured() || input.tokens.length === 0) {
+    const tokens = input.tokens.filter(
+      (token) => token.length >= 10 && !token.startsWith("local-"),
+    );
+    if (!this.isConfigured() || tokens.length === 0) {
       return { sent: 0, failed: input.tokens.length };
     }
 
@@ -80,7 +83,7 @@ export class FcmService {
     let sent = 0;
     let failed = 0;
 
-    for (const token of input.tokens) {
+    for (const token of tokens) {
       const response = await fetch(
         `https://fcm.googleapis.com/v1/projects/${this.config.fcm.projectId}/messages:send`,
         {

@@ -14,6 +14,8 @@ import { DeliveryRepository } from "../repositories/delivery.repository.js";
 import { ProductRepository } from "../repositories/product.repository.js";
 import { UserRepository } from "../repositories/user.repository.js";
 import { VendorRepository } from "../repositories/vendor.repository.js";
+import { SubscriptionRepository } from "../repositories/subscription.repository.js";
+import { WalletRepository } from "../repositories/wallet.repository.js";
 import { CatalogRepository } from "../repositories/catalog.repository.js";
 import {
   JobApplicationsRepository,
@@ -62,6 +64,8 @@ export function createRepositories(db: PostgresJsDatabase<typeof schema>) {
     masterCatalog: new MasterCatalogRepository(db),
     integration: new IntegrationRepository(db),
     notificationDelivery: new NotificationDeliveryRepository(db),
+    wallet: new WalletRepository(db),
+    subscription: new SubscriptionRepository(db),
   };
 }
 

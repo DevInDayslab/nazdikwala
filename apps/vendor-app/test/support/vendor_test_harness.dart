@@ -8,6 +8,7 @@ import 'package:vendor_app/features/catalog/application/catalog_provider.dart';
 import 'package:vendor_app/features/catalog/domain/catalog_item.dart';
 import 'package:vendor_app/features/dashboard/application/dashboard_provider.dart';
 import 'package:vendor_app/features/dashboard/domain/vendor_dashboard.dart';
+import 'package:vendor_app/core/storage/local_preferences.dart';
 import 'package:vendor_app/features/onboarding/data/shop_location_local_store.dart';
 import 'package:vendor_app/features/orders/application/orders_provider.dart';
 import 'package:vendor_app/features/orders/domain/vendor_order.dart';

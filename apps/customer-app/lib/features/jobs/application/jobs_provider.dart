@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/location/geo_distance.dart';
+import '../../../core/location/location_models.dart';
 import '../../../core/location/location_provider.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
@@ -31,14 +33,17 @@ final jobsListProvider = FutureProvider<List<JobListing>>((ref) async {
     }
 
     return data
-        .map((item) => _jobFromJson(item as Map<String, dynamic>))
+        .map((item) => _jobFromJson(item as Map<String, dynamic>, coords))
         .toList();
   } on Object {
     rethrow;
   }
 });
 
-JobListing _jobFromJson(Map<String, dynamic> json) {
+JobListing _jobFromJson(
+  Map<String, dynamic> json,
+  GeoCoordinates coords,
+) {
   final salaryMin = json['salaryMinMinor'] as int?;
   final salaryMax = json['salaryMaxMinor'] as int?;
   final salaryLabel = _formatSalary(salaryMin, salaryMax);
@@ -47,13 +52,21 @@ JobListing _jobFromJson(Map<String, dynamic> json) {
   final vendorWhatsapp = json['vendorWhatsapp'] as String?;
   final hasWhatsapp =
       vendorWhatsapp != null && vendorWhatsapp.trim().isNotEmpty;
+  final jobLat = (json['latitude'] as num?)?.toDouble();
+  final jobLng = (json['longitude'] as num?)?.toDouble();
+  final distance = distanceLabelBetween(
+    originLatitude: coords.latitude,
+    originLongitude: coords.longitude,
+    destinationLatitude: jobLat,
+    destinationLongitude: jobLng,
+  );
 
   return JobListing(
     id: json['id'] as String,
     title: json['title'] as String? ?? 'Job opening',
     subtitle: '$employmentType · $location',
     salaryLabel: salaryLabel,
-    distance: 'Near you',
+    distance: distance.isEmpty ? 'Near you' : distance,
     icon: LucideIcons.briefcase,
     iconColor: AppColors.categoryJobs,
     iconBgColor: AppColors.categoryJobsBg,

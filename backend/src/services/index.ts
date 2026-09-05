@@ -20,7 +20,10 @@ import { NotificationDispatchService } from "./notification-dispatch.service.js"
 import { AdminService } from "./admin.service.js";
 import { OrderSchedulerService } from "./order-scheduler.service.js";
 import { AdsService } from "./ads.service.js";
+import { EventTicketService } from "./event-ticket.service.js";
 import { DeliveryService } from "./delivery.service.js";
+import { WalletService } from "./wallet.service.js";
+import { SubscriptionService } from "./subscription.service.js";
 import {
   BillingBabaService,
   DeviceService,
@@ -43,7 +46,9 @@ export function createServices(repos: Repositories, config: Env) {
     fcm,
     whatsapp,
   );
-  const payment = new PaymentService(repos, config);
+  const wallet = new WalletService(repos, config);
+  const subscription = new SubscriptionService(repos, config);
+  const payment = new PaymentService(repos, config, { wallet, subscription });
   const order = new OrderService(repos, config, {
     notify: notificationDispatch,
     whatsapp,
@@ -60,11 +65,12 @@ export function createServices(repos: Repositories, config: Env) {
   const orderScheduler = new OrderSchedulerService(repos, notificationDispatch);
   const device = new DeviceService(repos);
   const report = new ReportService(repos);
-  const ads = new AdsService(repos);
+  const ads = new AdsService(repos, wallet);
   const masterCatalog = new MasterCatalogService(repos);
   const billingBaba = new BillingBabaService(repos);
   const visualSearch = new VisualSearchService(repos, config);
   const delivery = new DeliveryService(repos, config, notificationDispatch);
+  const eventTickets = new EventTicketService(repos, config);
 
   return {
     auth,
@@ -94,6 +100,9 @@ export function createServices(repos: Repositories, config: Env) {
     billingBaba,
     visualSearch,
     delivery,
+    wallet,
+    subscription,
+    eventTickets,
   };
 }
 

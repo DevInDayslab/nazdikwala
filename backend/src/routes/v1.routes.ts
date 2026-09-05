@@ -82,6 +82,8 @@ import {
   adCampaignIdParamsSchema,
   adPlacementQuerySchema,
   razorpayVerifyBodySchema,
+  walletTopUpBodySchema,
+  walletTopUpVerifyBodySchema,
   adIdParamsSchema,
   bulkAvailabilityBodySchema,
   visualSearchBodySchema,
@@ -95,6 +97,9 @@ import {
   orderRefundConfirmBodySchema,
   imageEnhanceBodySchema,
   eventIdParamsSchema,
+  eventTicketCreateBodySchema,
+  ticketIdParamsSchema,
+  ticketScanBodySchema,
 } from "../validators/index.js";
 import { verifyDevRelocateSecret } from "./admin.routes.js";
 
@@ -232,6 +237,106 @@ export async function registerV1Routes(app: FastifyInstance) {
     const user = (request as AuthenticatedRequest).user;
     return services.auth.getMe(user.id);
   });
+
+  app.get("/me/wallet", { preHandler: authenticate }, async (request) => {
+    const user = (request as AuthenticatedRequest).user;
+    return services.wallet.getWallet(user.id);
+  });
+
+  app.post(
+    "/me/wallet/top-ups",
+    { preHandler: [authenticate, validateBody(walletTopUpBodySchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as { amountMinor: number };
+      return services.wallet.createTopUp(user.id, body.amountMinor);
+    },
+  );
+
+  app.post(
+    "/me/wallet/top-ups/verify",
+    { preHandler: [authenticate, validateBody(walletTopUpVerifyBodySchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as {
+        razorpayOrderId: string;
+        razorpayPaymentId: string;
+        razorpaySignature: string;
+      };
+      return services.wallet.verifyTopUp(user.id, body);
+    },
+  );
+
+  app.get("/me/subscription", { preHandler: authenticate }, async (request) => {
+    const user = (request as AuthenticatedRequest).user;
+    return services.subscription.getMine(user.id);
+  });
+
+  app.get("/me/tickets", { preHandler: authenticate }, async (request) => {
+    const user = (request as AuthenticatedRequest).user;
+    return { data: await services.eventTickets.listMine(user.id) };
+  });
+
+  app.get(
+    "/me/tickets/:ticketId",
+    { preHandler: [authenticate, validateParams(ticketIdParamsSchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { ticketId } = request.params as { ticketId: string };
+      return services.eventTickets.getMine(user.id, ticketId);
+    },
+  );
+
+  app.post(
+    "/me/tickets/:ticketId/cancel",
+    { preHandler: [authenticate, validateParams(ticketIdParamsSchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { ticketId } = request.params as { ticketId: string };
+      return services.eventTickets.cancel(user.id, ticketId);
+    },
+  );
+
+  app.post(
+    "/tickets/scan",
+    { preHandler: [authenticate, requireVendor, validateBody(ticketScanBodySchema)] },
+    async (request) => {
+      const body = request.body as { payload: string };
+      return services.eventTickets.scan(body.payload);
+    },
+  );
+
+  app.post(
+    "/me/tickets/verify",
+    { preHandler: [authenticate, validateBody(walletTopUpVerifyBodySchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as {
+        razorpayOrderId: string;
+        razorpayPaymentId: string;
+        razorpaySignature: string;
+      };
+      return services.eventTickets.verify(user.id, body);
+    },
+  );
+
+  app.post(
+    "/me/subscriptions",
+    { preHandler: authenticate },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.subscription.start(user.id);
+    },
+  );
+
+  app.post(
+    "/me/subscriptions/cancel",
+    { preHandler: authenticate },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.subscription.cancel(user.id);
+    },
+  );
 
   app.get(
     "/vendors/me",
@@ -668,6 +773,19 @@ export async function registerV1Routes(app: FastifyInstance) {
         ...query,
         userId: user?.id,
       });
+    },
+  );
+
+  app.get(
+    "/discovery/trending",
+    { preHandler: validateQuery(discoveryQuerySchema) },
+    async (request) => {
+      const query = request.query as {
+        lat: number;
+        lng: number;
+        radiusMeters: number;
+      };
+      return services.discovery.trending(query);
     },
   );
 
@@ -1887,6 +2005,23 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
   );
 
+  app.post(
+    "/events/:eventId/tickets",
+    {
+      preHandler: [
+        authenticate,
+        validateParams(eventIdParamsSchema),
+        validateBody(eventTicketCreateBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { eventId } = request.params as { eventId: string };
+      const body = request.body as { quantity?: number };
+      return services.eventTickets.purchase(user.id, eventId, body.quantity ?? 1);
+    },
+  );
+
   app.get("/master-products/search", async (request) => {
     const q = String((request.query as { q?: string }).q ?? "").trim();
     if (!q) {
@@ -1931,6 +2066,57 @@ export async function registerV1Routes(app: FastifyInstance) {
         isAvailable: boolean;
       };
       return services.vendorCatalog.bulkUpdateAvailability(user.id, body);
+    },
+  );
+
+  app.get(
+    "/ads/wallet",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.ads.getAdWallet(user.id);
+    },
+  );
+
+  app.get(
+    "/ads/wallet/transactions",
+    {
+      preHandler: [authenticate, requireVendor, validateQuery(paginationQuerySchema)],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const query = request.query as { limit?: number };
+      return services.ads.listAdWalletTransactions(user.id, query.limit);
+    },
+  );
+
+  app.post(
+    "/ads/wallet/top-ups",
+    { preHandler: [authenticate, requireVendor, validateBody(walletTopUpBodySchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as { amountMinor: number };
+      return services.ads.createAdWalletTopUp(user.id, body.amountMinor);
+    },
+  );
+
+  app.post(
+    "/ads/wallet/top-ups/verify",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(walletTopUpVerifyBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as {
+        razorpayOrderId: string;
+        razorpayPaymentId: string;
+        razorpaySignature: string;
+      };
+      return services.ads.verifyAdWalletTopUp(user.id, body);
     },
   );
 

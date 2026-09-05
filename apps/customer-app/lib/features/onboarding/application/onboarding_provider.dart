@@ -34,6 +34,8 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
     String? city,
     String? pincode,
     String? addressLabel,
+    double? latitude,
+    double? longitude,
   }) {
     state = state.copyWith(
       houseNumber: houseNumber,
@@ -41,13 +43,21 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
       city: city,
       pincode: pincode,
       addressLabel: addressLabel,
+      latitude: latitude,
+      longitude: longitude,
     );
     _persist();
   }
 
-  void markAuthenticated() {
-    state = state.copyWith(isAuthenticated: true);
-    _persist();
+  Future<void> markAuthenticated({String? fullName}) {
+    final trimmedName = fullName?.trim();
+    state = state.copyWith(
+      isAuthenticated: true,
+      fullName: (trimmedName != null && trimmedName.isNotEmpty)
+          ? trimmedName
+          : null,
+    );
+    return _persist();
   }
 
   Future<void> completeOnboarding() {

@@ -44,6 +44,7 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
+# Local env and generated MSG91 config
 assets/config/firebase.json
 android/app/google-services.json
 .env

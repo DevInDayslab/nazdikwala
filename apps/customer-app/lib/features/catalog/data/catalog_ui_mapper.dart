@@ -231,6 +231,16 @@ abstract final class CatalogUiMapper {
       returnPolicyLabel:
           product.returnPolicyLabel ?? _returnPolicyFor(shop.category),
       isAvailable: product.isAvailable,
+      priceHistory: product.priceHistory
+          .map(
+            (entry) => ProductPriceHistoryPoint(
+              priceMinor: entry.priceMinor,
+              mrpMinor: entry.mrpMinor,
+              effectiveFrom:
+                  DateTime.tryParse(entry.effectiveFrom) ?? DateTime.now(),
+            ),
+          )
+          .toList(),
     );
   }
 

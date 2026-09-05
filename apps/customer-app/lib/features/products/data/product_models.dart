@@ -41,6 +41,20 @@ class ProductSpec {
   final String value;
 }
 
+class ProductPriceHistoryPoint {
+  const ProductPriceHistoryPoint({
+    required this.priceMinor,
+    required this.effectiveFrom,
+    this.mrpMinor,
+  });
+
+  final int priceMinor;
+  final int? mrpMinor;
+  final DateTime effectiveFrom;
+
+  String get priceLabel => '₹${(priceMinor / 100).round()}';
+}
+
 class ProductDetail {
   const ProductDetail({
     required this.id,
@@ -67,6 +81,7 @@ class ProductDetail {
     this.information,
     this.returnPolicyLabel = '7-day replacement',
     this.isAvailable = true,
+    this.priceHistory = const [],
   });
 
   final String id;
@@ -93,6 +108,7 @@ class ProductDetail {
   final String? information;
   final String returnPolicyLabel;
   final bool isAvailable;
+  final List<ProductPriceHistoryPoint> priceHistory;
 
   List<String> get galleryImages {
     if (galleryImageUrls.isNotEmpty) return galleryImageUrls;

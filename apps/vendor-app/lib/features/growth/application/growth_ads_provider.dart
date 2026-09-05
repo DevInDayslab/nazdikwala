@@ -21,6 +21,13 @@ final campaignAnalyticsProvider =
   return ref.watch(growthAdsRepositoryProvider).getAnalytics(campaignId);
 });
 
+final adWalletProvider = FutureProvider<AdWallet>((ref) async {
+  if (!AppConfig.useApi) {
+    return GrowthAdsPreviewData.wallet;
+  }
+  return ref.watch(growthAdsRepositoryProvider).getWallet();
+});
+
 Future<void> createAdCampaign(
   WidgetRef ref, {
   required String name,

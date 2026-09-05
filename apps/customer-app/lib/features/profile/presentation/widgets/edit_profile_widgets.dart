@@ -88,11 +88,11 @@ class EditProfileAvatar extends StatelessWidget {
   const EditProfileAvatar({
     super.key,
     required this.avatarUrl,
-    required this.onChangeAvatar,
+    this.onChangeAvatar,
   });
 
   final String? avatarUrl;
-  final VoidCallback onChangeAvatar;
+  final VoidCallback? onChangeAvatar;
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +143,9 @@ class EditProfileAvatar extends StatelessWidget {
               Positioned(
                 right: 0,
                 bottom: r.rh(6),
-                child: Material(
+                child: onChangeAvatar == null
+                    ? const SizedBox.shrink()
+                    : Material(
                   color: Colors.transparent,
                   child: InkWell(
                     onTap: onChangeAvatar,
@@ -180,19 +182,21 @@ class EditProfileAvatar extends StatelessWidget {
             ],
           ),
         ),
-        VGapPx(12),
-        GestureDetector(
-          onTap: onChangeAvatar,
-          child: Text(
-            'CHANGE AVATAR',
-            style: GoogleFonts.inter(
-              fontSize: r.sp(12),
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
-              color: AppColors.homeNavActive,
+        if (onChangeAvatar != null) ...[
+          VGapPx(12),
+          GestureDetector(
+            onTap: onChangeAvatar,
+            child: Text(
+              'CHANGE AVATAR',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(12),
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+                color: AppColors.homeNavActive,
+              ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }

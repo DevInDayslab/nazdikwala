@@ -6,10 +6,9 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 
 class SearchPremiumCard extends StatelessWidget {
-  const SearchPremiumCard({super.key, this.onUnlockPremium, this.onWatchAd});
+  const SearchPremiumCard({super.key, this.onUnlockPremium});
 
   final VoidCallback? onUnlockPremium;
-  final VoidCallback? onWatchAd;
 
   @override
   Widget build(BuildContext context) {
@@ -75,24 +74,10 @@ class SearchPremiumCard extends StatelessWidget {
                 ),
               ),
               VGapPx(14),
-              Row(
-                children: [
-                  Expanded(
-                    child: _PremiumButton(
-                      label: 'Unlock Premium',
-                      filled: true,
-                      onPressed: onUnlockPremium,
-                    ),
-                  ),
-                  HGapPx(10),
-                  Expanded(
-                    child: _PremiumButton(
-                      label: 'Watch Ad',
-                      filled: false,
-                      onPressed: onWatchAd,
-                    ),
-                  ),
-                ],
+              _PremiumButton(
+                label: 'Unlock Premium',
+                filled: true,
+                onPressed: onUnlockPremium,
               ),
             ],
           ),

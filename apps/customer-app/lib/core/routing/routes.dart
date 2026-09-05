@@ -37,9 +37,15 @@ abstract final class AppRoutes {
   static const profileEdit = '/profile/edit';
   static const profileAddresses = '/profile/addresses';
   static const profileWishlist = '/profile/wishlist';
+  static const profileProductWishlist = '/profile/product-wishlist';
+  static const profileInbox = '/profile/inbox';
+  static const profileTickets = '/profile/tickets';
+  static String ticketDetailPath(String ticketId) =>
+      '/profile/tickets/$ticketId';
   static const profileHelp = '/profile/help';
   static const profileTerms = '/profile/terms';
   static const profilePremium = '/profile/premium';
+  static const profileWallet = '/profile/wallet';
   static const profileBookings = '/profile/bookings';
   static const messages = '/messages';
   static String chatPath(String conversationId) => '/messages/$conversationId';

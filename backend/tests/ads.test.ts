@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { createHmac } from "node:crypto";
+import { sql } from "drizzle-orm";
 
 import { buildApp } from "../src/app.js";
 import type { FastifyInstance } from "fastify";
@@ -15,6 +17,15 @@ describe("ads monetization API", () => {
 
     app = buildApp();
     await app.ready();
+    if (hasDatabase && app.db) {
+      try {
+        await app.db.execute(
+          sql`ALTER TYPE "wallet_type" ADD VALUE IF NOT EXISTS 'AD'`,
+        );
+      } catch {
+        // ponytail: some Postgres versions refuse ADD VALUE in a transaction; migrate 0012 covers this.
+      }
+    }
   });
 
   afterAll(async () => {
@@ -61,6 +72,39 @@ describe("ads monetization API", () => {
     const product = productResponse.json() as { id: string };
 
     return { accessToken, productId: product.id, productName };
+  }
+
+  async function fundAdWallet(accessToken: string, amountMinor = 10_000) {
+    const topUp = await app.inject({
+      method: "POST",
+      url: "/v1/ads/wallet/top-ups",
+      headers: { authorization: `Bearer ${accessToken}` },
+      payload: { amountMinor },
+    });
+    expect(topUp.statusCode).toBe(200);
+    const session = topUp.json() as {
+      captured: boolean;
+      razorpayOrderId: string;
+    };
+    if (!session.captured) {
+      const secret = process.env.RAZORPAY_KEY_SECRET ?? "";
+      const verify = await app.inject({
+        method: "POST",
+        url: "/v1/ads/wallet/top-ups/verify",
+        headers: { authorization: `Bearer ${accessToken}` },
+        payload: {
+          razorpayOrderId: session.razorpayOrderId,
+          razorpayPaymentId: "pay_test",
+          razorpaySignature: secret
+            ? createHmac("sha256", secret)
+                .update(`${session.razorpayOrderId}|pay_test`)
+                .digest("hex")
+            : "sig_test",
+        },
+      });
+      expect(verify.statusCode).toBe(200);
+    }
+    return session;
   }
 
   it("creates vendor campaign and isolates vendor access", async () => {
@@ -123,6 +167,8 @@ describe("ads monetization API", () => {
     expect(createResponse.statusCode).toBe(200);
     const { id: campaignId } = createResponse.json() as { id: string };
 
+    await fundAdWallet(vendor.accessToken, 10_000);
+
     const detail = await app.inject({
       method: "GET",
       url: `/v1/ads/campaigns/${campaignId}`,
@@ -169,7 +215,7 @@ describe("ads monetization API", () => {
     expect(analytics.spentMinor).toBe(500);
     expect(analytics.remainingBudgetMinor).toBe(500);
 
-    await Bun.sleep(5100);
+    await new Promise((resolve) => setTimeout(resolve, 5100));
     const secondClick = await app.inject({
       method: "POST",
       url: `/v1/ads/${adId}/click`,
@@ -209,5 +255,99 @@ describe("ads monetization API", () => {
       headers: { authorization: `Bearer ${vendor.accessToken}` },
     });
     expect(resumeResponse.statusCode).toBe(422);
+  }, 90_000);
+
+  it("fetches ad wallet balance, tops up, and lists transactions", async () => {
+    if (!hasDatabase) return;
+
+    const vendor = await createVendorWithProduct();
+    const empty = await app.inject({
+      method: "GET",
+      url: "/v1/ads/wallet",
+      headers: { authorization: `Bearer ${vendor.accessToken}` },
+    });
+    expect(empty.statusCode).toBe(200);
+    expect((empty.json() as { balanceMinor: number }).balanceMinor).toBe(0);
+
+    await fundAdWallet(vendor.accessToken, 10_000);
+
+    const funded = await app.inject({
+      method: "GET",
+      url: "/v1/ads/wallet",
+      headers: { authorization: `Bearer ${vendor.accessToken}` },
+    });
+    expect((funded.json() as { balanceMinor: number }).balanceMinor).toBe(10_000);
+
+    const history = await app.inject({
+      method: "GET",
+      url: "/v1/ads/wallet/transactions",
+      headers: { authorization: `Bearer ${vendor.accessToken}` },
+    });
+    expect(history.statusCode).toBe(200);
+    const txns = (history.json() as { data: Array<{ type: string }> }).data;
+    expect(txns.some((row) => row.type === "CREDIT")).toBe(true);
+  }, 30_000);
+
+  it("debits the ad wallet on click and refuses when the balance is too low", async () => {
+    if (!hasDatabase) return;
+
+    const vendor = await createVendorWithProduct();
+    const startsAt = new Date(Date.now() - 60_000).toISOString();
+    const endsAt = new Date(Date.now() + 86_400_000).toISOString();
+
+    const createResponse = await app.inject({
+      method: "POST",
+      url: "/v1/ads/campaigns",
+      headers: { authorization: `Bearer ${vendor.accessToken}` },
+      payload: {
+        name: "Wallet Click Promo",
+        adType: "SPONSORED_VENDOR",
+        budgetMinor: 50_000,
+        bidAmountMinor: 500,
+        startsAt,
+        endsAt,
+      },
+    });
+    expect(createResponse.statusCode).toBe(200);
+    const { id: campaignId } = createResponse.json() as { id: string };
+    const detail = await app.inject({
+      method: "GET",
+      url: `/v1/ads/campaigns/${campaignId}`,
+      headers: { authorization: `Bearer ${vendor.accessToken}` },
+    });
+    const adId = (detail.json() as { ad: { id: string } }).ad.id;
+
+    const unfundedClick = await app.inject({
+      method: "POST",
+      url: `/v1/ads/${adId}/click`,
+    });
+    expect(unfundedClick.statusCode).toBe(422);
+
+    await fundAdWallet(vendor.accessToken, 10_000);
+
+    const click = await app.inject({
+      method: "POST",
+      url: `/v1/ads/${adId}/click`,
+    });
+    expect(click.statusCode).toBe(200);
+
+    const after = await app.inject({
+      method: "GET",
+      url: "/v1/ads/wallet",
+      headers: { authorization: `Bearer ${vendor.accessToken}` },
+    });
+    expect((after.json() as { balanceMinor: number }).balanceMinor).toBe(9_500);
+
+    const history = await app.inject({
+      method: "GET",
+      url: "/v1/ads/wallet/transactions",
+      headers: { authorization: `Bearer ${vendor.accessToken}` },
+    });
+    const txns = (
+      history.json() as { data: Array<{ type: string; amountMinor: number }> }
+    ).data;
+    expect(txns.some((row) => row.type === "DEBIT" && row.amountMinor === 500)).toBe(
+      true,
+    );
   }, 90_000);
 });

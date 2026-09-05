@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_client.dart';
-import 'shop_location_local_store.dart';
+import '../../../core/storage/local_preferences.dart';
 
 const vendorBrandingStorageKey = 'vendor_branding_local_v1';
 

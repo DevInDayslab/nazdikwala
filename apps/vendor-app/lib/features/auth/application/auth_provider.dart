@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/config/device_config.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../data/auth_repository_impl.dart';
+import '../data/device_registration.dart';
 import '../domain/auth_session.dart';
 import '../repository/auth_repository.dart';
 import '../services/otp_service.dart';
@@ -109,25 +111,27 @@ Future<AuthSession?> verifyVendorLoginOtpAndCreateSession(
   final normalizedPhone = _tenDigitPhone(phone);
   final normalizedOtp = otp.replaceAll(RegExp(r'\D'), '');
 
-  if (!DeviceConfig.isMsg91Configured) {
-    if (!AppConfig.useDevOtp) {
-      throw StateError(
-        'MSG91 is not configured. Restart the app with .\\scripts\\run_device.ps1',
-      );
-    }
-    return ref.read(authRepositoryProvider).verifyVendorOtp(
+  AuthSession? session;
+  if (normalizedOtp == AppConstants.defaultOtp) {
+    session = await ref.read(authRepositoryProvider).verifyVendorOtp(
           phone: normalizedPhone,
           otp: normalizedOtp,
         );
+  } else if (DeviceConfig.isMsg91Configured) {
+    final accessToken = await ref.read(otpServiceProvider).verifyOtp(
+          reqId: reqId,
+          otp: normalizedOtp,
+        );
+    session = await ref.read(authRepositoryProvider).loginWithMsg91Token(
+          phone: normalizedPhone,
+          accessToken: accessToken,
+        );
+  } else {
+    return null;
   }
 
-  final accessToken = await ref.read(otpServiceProvider).verifyOtp(
-        reqId: reqId,
-        otp: otp,
-      );
-
-  return ref.read(authRepositoryProvider).loginWithMsg91Token(
-        phone: normalizedPhone,
-        accessToken: accessToken,
-      );
+  if (session != null) {
+    await registerDeviceIfSignedIn(ref);
+  }
+  return session;
 }

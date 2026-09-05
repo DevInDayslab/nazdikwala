@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/maps_launcher.dart';
 import '../../../core/utils/phone_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -63,8 +64,19 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
     }
   }
 
-  void _openDirections(ShopItem shop) {
-    _showMessage('Directions to ${shop.name} coming soon');
+  Future<void> _openDirections(ShopItem shop) async {
+    final query = [
+      shop.name,
+      if (shop.address != null && shop.address!.trim().isNotEmpty) shop.address,
+      if (shop.locality != null && shop.locality!.trim().isNotEmpty)
+        shop.locality,
+    ].join(', ');
+    await launchMapsDirections(
+      latitude: shop.latitude,
+      longitude: shop.longitude,
+      query: query,
+      onError: _showMessage,
+    );
   }
 
   void _openBooking(ShopItem shop) {
@@ -98,9 +110,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
   Future<void> _shareShop(ShopItem shop) async {
     final id = shop.nazdikwalaId;
     final text = id == null ? shop.name : '${shop.name} on Nazdikwala ($id)';
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!mounted) return;
-    _showMessage('Shop details copied');
+    await SharePlus.instance.share(ShareParams(text: text));
   }
 
   void _showShopInfo(ShopDetail detail) {
