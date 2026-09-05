@@ -196,6 +196,35 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
   }
 
+  List<SearchPopularCategory> _popularCategories() {
+    if (!AppConfig.useApi) {
+      return SearchMockData.popularCategories;
+    }
+    final categories = ref.watch(discoveryCategoriesProvider(null));
+    return categories.maybeWhen(
+      data: (items) {
+        if (items.isEmpty) {
+          return SearchMockData.popularCategories;
+        }
+        return items
+            .map((category) {
+              final tile = VendorUiMapper.toCategoryTile(category);
+              return SearchPopularCategory(
+                id: category.id,
+                label: category.name,
+                icon: tile.placeholderIcon,
+                iconColor: tile.backgroundColor.withValues(alpha: 1),
+                iconBgColor: tile.backgroundColor,
+                query: category.name,
+                route: '${AppRoutes.shopsNearYou}?category=${category.slug}',
+              );
+            })
+            .toList();
+      },
+      orElse: () => SearchMockData.popularCategories,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final search = ref.watch(searchProvider);
@@ -247,7 +276,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               orElse: () => const <SearchTrendingTag>[],
                             )
                         : SearchMockData.trending,
-                    popularCategories: SearchMockData.popularCategories,
+                    popularCategories: _popularCategories(),
                     onRecentSelect: _submit,
                     onRecentRemove: _search.removeRecent,
                     onClearRecents: _search.clearRecents,

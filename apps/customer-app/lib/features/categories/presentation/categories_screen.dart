@@ -112,21 +112,21 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     List<CategoryTileData> foodTiles,
   ) {
     return CategoriesMockData.sections.map((section) {
-      if (section.id == 'shop' && shopTiles.isNotEmpty) {
+      if (section.id == 'shop') {
         return CategorySectionData(
           id: section.id,
           title: section.title,
           items: shopTiles,
         );
       }
-      if (section.id == 'services' && serviceTiles.isNotEmpty) {
+      if (section.id == 'services') {
         return CategorySectionData(
           id: section.id,
           title: section.title,
           items: serviceTiles,
         );
       }
-      if (section.id == 'food' && foodTiles.isNotEmpty) {
+      if (section.id == 'food') {
         return CategorySectionData(
           id: section.id,
           title: section.title,
@@ -152,11 +152,11 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
             .map(VendorUiMapper.toCategoryTile)
             .toList();
         if (tiles.isEmpty) {
-          return CategoriesMockData.shopNearby.items;
+          return AppConfig.useApi ? const <CategoryTileData>[] : CategoriesMockData.shopNearby.items;
         }
         return tiles;
       },
-      orElse: () => CategoriesMockData.shopNearby.items,
+      orElse: () => AppConfig.useApi ? const <CategoryTileData>[] : CategoriesMockData.shopNearby.items,
     );
     final foodTiles = shopCategories.maybeWhen(
       data: (categories) {
@@ -165,22 +165,22 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
             .map(VendorUiMapper.toCategoryTile)
             .toList();
         if (tiles.isEmpty) {
-          return CategoriesMockData.foodDining.items;
+          return AppConfig.useApi ? const <CategoryTileData>[] : CategoriesMockData.foodDining.items;
         }
         return tiles;
       },
-      orElse: () => CategoriesMockData.foodDining.items,
+      orElse: () => AppConfig.useApi ? const <CategoryTileData>[] : CategoriesMockData.foodDining.items,
     );
     final serviceTiles = serviceCategories.maybeWhen(
       data: (categories) {
         final tiles =
             categories.map(VendorUiMapper.toCategoryTile).toList();
         if (tiles.isEmpty) {
-          return CategoriesMockData.homeServices.items;
+          return AppConfig.useApi ? const <CategoryTileData>[] : CategoriesMockData.homeServices.items;
         }
         return tiles;
       },
-      orElse: () => CategoriesMockData.homeServices.items,
+      orElse: () => AppConfig.useApi ? const <CategoryTileData>[] : CategoriesMockData.homeServices.items,
     );
     final spotlightStores = ref
         .watch(discoveryResultProvider(shopsDiscoveryParams))

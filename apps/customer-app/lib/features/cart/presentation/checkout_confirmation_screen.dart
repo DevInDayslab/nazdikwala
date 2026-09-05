@@ -170,6 +170,7 @@ class _CheckoutConfirmationScreenState
                     paymentConfirmed: paymentConfirmed,
                     closedMessage: _closedMessage(_order),
                     orderNumber: _order?.orderNumber,
+                    expiresAt: _order?.expiresAt,
                   ),
                   VGapPx(12),
                   if (group != null)

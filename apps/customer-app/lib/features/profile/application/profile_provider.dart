@@ -425,6 +425,32 @@ class ProfileNotifier extends Notifier<ProfileState> {
     await updateAddress(address.copyWith(isDefault: true));
   }
 
+  Future<void> addFavorite(String vendorId, {String? name}) async {
+    if (!AppConfig.useApi) {
+      if (state.favorites.any((item) => item.vendorId == vendorId)) {
+        return;
+      }
+      state = state.copyWith(
+        favorites: [
+          ...state.favorites,
+          FavoriteShop(vendorId: vendorId, name: name ?? 'Shop'),
+        ],
+      );
+      return;
+    }
+
+    await _repository.addFavorite(vendorId);
+    if (state.favorites.any((item) => item.vendorId == vendorId)) {
+      return;
+    }
+    state = state.copyWith(
+      favorites: [
+        ...state.favorites,
+        FavoriteShop(vendorId: vendorId, name: name ?? 'Shop'),
+      ],
+    );
+  }
+
   Future<void> removeFavorite(String vendorId) async {
     if (!AppConfig.useApi) {
       state = state.copyWith(

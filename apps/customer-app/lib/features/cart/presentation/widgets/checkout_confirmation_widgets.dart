@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -9,7 +11,7 @@ import '../../data/cart_formatters.dart';
 import '../../data/cart_models.dart';
 import '../../data/checkout_mock_data.dart';
 
-class DealLockedBanner extends StatelessWidget {
+class DealLockedBanner extends StatefulWidget {
   const DealLockedBanner({
     super.key,
     required this.timestamp,
@@ -19,6 +21,7 @@ class DealLockedBanner extends StatelessWidget {
     this.paymentConfirmed = false,
     this.closedMessage,
     this.orderNumber,
+    this.expiresAt,
   });
 
   final String timestamp;
@@ -28,32 +31,115 @@ class DealLockedBanner extends StatelessWidget {
   final bool paymentConfirmed;
   final String? closedMessage;
   final String? orderNumber;
+  final DateTime? expiresAt;
+
+  @override
+  State<DealLockedBanner> createState() => _DealLockedBannerState();
+}
+
+class _DealLockedBannerState extends State<DealLockedBanner> {
+  Timer? _timer;
+  Duration _remaining = Duration.zero;
+  bool _expired = false;
+
+  bool get _shouldCountDown =>
+      widget.awaitingAcceptance && widget.expiresAt != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncRemaining();
+    _startTimer();
+  }
+
+  @override
+  void didUpdateWidget(DealLockedBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.expiresAt != widget.expiresAt ||
+        oldWidget.awaitingAcceptance != widget.awaitingAcceptance) {
+      _syncRemaining();
+      _startTimer();
+    }
+  }
+
+  void _syncRemaining() {
+    if (!_shouldCountDown) {
+      _expired = false;
+      _remaining = Duration.zero;
+      return;
+    }
+    final remaining = widget.expiresAt!.difference(DateTime.now());
+    if (remaining <= Duration.zero) {
+      _expired = true;
+      _remaining = Duration.zero;
+    } else {
+      _expired = false;
+      _remaining = remaining;
+    }
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    if (!_shouldCountDown || _expired) return;
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final remaining = widget.expiresAt!.difference(DateTime.now());
+      if (remaining <= Duration.zero) {
+        _timer?.cancel();
+        setState(() {
+          _expired = true;
+          _remaining = Duration.zero;
+        });
+        return;
+      }
+      setState(() => _remaining = remaining);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  String get _timerLabel {
+    final minutes = _remaining.inMinutes;
+    final seconds =
+        _remaining.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final suffix = orderNumber != null ? ' • $orderNumber' : '';
-    final title = closedMessage != null
+    final suffix = widget.orderNumber != null ? ' • ${widget.orderNumber}' : '';
+    final title = widget.closedMessage != null
         ? 'Order update'
-        : paymentConfirmed
+        : widget.paymentConfirmed
             ? 'Payment confirmed'
-            : verificationPending || paymentMarked
+            : widget.verificationPending || widget.paymentMarked
                 ? 'Payment verification pending'
-                : awaitingAcceptance
+                : widget.awaitingAcceptance
                     ? 'Request sent'
                     : 'Deal Secured';
-    final subtitle = closedMessage ??
-        (paymentConfirmed
+    final waitingCopy = _expired
+        ? 'Order expired$suffix'
+        : widget.expiresAt == null
+            ? 'Waiting for shop to accept (5 min)$suffix'
+            : 'Waiting for shop to accept ($_timerLabel)$suffix';
+    final subtitle = widget.closedMessage ??
+        (widget.paymentConfirmed
             ? 'Shop confirmed your UPI payment$suffix'
-            : verificationPending || paymentMarked
+            : widget.verificationPending || widget.paymentMarked
                 ? 'Waiting for the shop to verify payment$suffix'
-                : awaitingAcceptance
-                    ? 'Waiting for shop to accept (5 min)$suffix'
+                : widget.awaitingAcceptance
+                    ? waitingCopy
                     : 'Pay only after the shop accepts$suffix');
 
-    final isClosed = closedMessage != null;
-    final isPending =
-        !isClosed && !paymentConfirmed && (verificationPending || paymentMarked);
+    final isClosed = widget.closedMessage != null;
+    final isPending = !isClosed &&
+        !widget.paymentConfirmed &&
+        (widget.verificationPending || widget.paymentMarked);
     final accent = isClosed
         ? AppColors.error
         : isPending
@@ -116,7 +202,7 @@ class DealLockedBanner extends StatelessWidget {
             ),
           ),
           Text(
-            timestamp,
+            widget.timestamp,
             style: GoogleFonts.inter(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w700,

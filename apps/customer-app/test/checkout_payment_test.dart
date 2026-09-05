@@ -80,6 +80,8 @@ void main() {
 
     expect(find.text('Item total'), findsOneWidget);
     expect(find.text('Delivery fee'), findsOneWidget);
+    expect(find.text('Tax'), findsOneWidget);
+    expect(find.text('Platform fee'), findsOneWidget);
     expect(find.text('You save'), findsOneWidget);
     expect(find.text('To pay'), findsOneWidget);
   });

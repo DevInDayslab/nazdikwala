@@ -12,8 +12,11 @@ class WalletRepository {
   }
 
   Future<WalletTopUpSession> createTopUp(int amountMinor) async {
+    final idemKey =
+        'wallet-topup-$amountMinor-${DateTime.now().microsecondsSinceEpoch.toRadixString(16)}';
     final body = await _apiClient.postJson(
       '/v1/me/wallet/top-ups',
+      headers: {'Idempotency-Key': idemKey},
       body: {'amountMinor': amountMinor},
     );
     return WalletTopUpSession.fromJson(body);
@@ -26,6 +29,7 @@ class WalletRepository {
   }) async {
     final body = await _apiClient.postJson(
       '/v1/me/wallet/top-ups/verify',
+      headers: {'Idempotency-Key': 'verify-$razorpayOrderId'},
       body: {
         'razorpayOrderId': razorpayOrderId,
         'razorpayPaymentId': razorpayPaymentId,

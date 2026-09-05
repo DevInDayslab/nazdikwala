@@ -163,9 +163,12 @@ class _ProductDetailBottomBarState
     });
   }
 
-  void _addToCart() {
-    ref.read(cartProvider.notifier).addProduct(widget.product);
-    _showAddedPopup();
+  Future<void> _addToCart() async {
+    await addProductToCart(context, ref, widget.product);
+    if (!mounted) return;
+    if (ref.read(cartProvider).items.any((item) => item.lineKey == _lineKey)) {
+      _showAddedPopup();
+    }
   }
 
   Future<void> _notifyRestock() async {

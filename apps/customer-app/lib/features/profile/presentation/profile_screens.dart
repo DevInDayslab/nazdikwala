@@ -10,6 +10,7 @@ import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../cart/application/cart_provider.dart';
+import '../../cart/presentation/cart_navigation.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../application/profile_provider.dart';
@@ -267,7 +268,7 @@ class WishlistScreen extends ConsumerWidget {
                               .removeWishlistItem(item.id);
                         },
                         onAdd: () {
-                          ref.read(cartProvider.notifier).addProduct(product);
+                          addProductToCart(context, ref, product);
                         },
                         onIncrement: () {
                           ref
@@ -341,7 +342,7 @@ class ProductWishlistScreen extends ConsumerWidget {
                     ref.read(profileProvider.notifier).removeWishlistItem(item.id);
                   },
                   onAdd: () {
-                    ref.read(cartProvider.notifier).addProduct(product);
+                    addProductToCart(context, ref, product);
                   },
                   onIncrement: () {
                     ref.read(cartProvider.notifier).incrementQuantity(

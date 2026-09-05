@@ -50,6 +50,7 @@ class VendorDashboardScreen extends StatelessWidget {
     String? shopName,
     this.ownerPhotoUrl = StorePreviewImages.ownerProfile,
     this.isOnline = true,
+    this.operationalStatus,
     this.pendingRequestCount = 2,
     this.nextExpiryLabel = '03:45 mins',
     this.nextExpiryAt,
@@ -95,6 +96,7 @@ class VendorDashboardScreen extends StatelessWidget {
   final String shopName;
   final String? ownerPhotoUrl;
   final bool isOnline;
+  final String? operationalStatus;
   final int pendingRequestCount;
   final String nextExpiryLabel;
   final DateTime? nextExpiryAt;
@@ -144,6 +146,7 @@ class VendorDashboardScreen extends StatelessWidget {
             shopName: displayName,
             ownerPhotoUrl: ownerPhotoUrl,
             isOnline: isOnline,
+            operationalStatus: operationalStatus,
             onOnlineToggle: onOnlineToggle,
           ),
           Expanded(
@@ -193,6 +196,7 @@ class _DashboardHeader extends StatelessWidget {
     required this.initials,
     required this.shopName,
     required this.isOnline,
+    this.operationalStatus,
     this.ownerPhotoUrl,
     this.onOnlineToggle,
   });
@@ -201,6 +205,7 @@ class _DashboardHeader extends StatelessWidget {
   final String shopName;
   final String? ownerPhotoUrl;
   final bool isOnline;
+  final String? operationalStatus;
   final VoidCallback? onOnlineToggle;
 
   @override
@@ -238,6 +243,7 @@ class _DashboardHeader extends StatelessWidget {
           HGapPx(8),
           _OnlineStatusButton(
             isOnline: isOnline,
+            operationalStatus: operationalStatus,
             onPressed: onOnlineToggle,
           ),
         ],
@@ -249,17 +255,28 @@ class _DashboardHeader extends StatelessWidget {
 class _OnlineStatusButton extends StatelessWidget {
   const _OnlineStatusButton({
     required this.isOnline,
+    this.operationalStatus,
     this.onPressed,
   });
 
   final bool isOnline;
+  final String? operationalStatus;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final label = isOnline ? 'Online' : 'Offline';
-    final dotColor = isOnline ? AppColors.success : AppColors.textMuted;
+    final status = operationalStatus ?? (isOnline ? 'OPEN' : 'CLOSED');
+    final label = switch (status) {
+      'OPEN' => 'Open',
+      'BUSY' => 'Busy',
+      _ => 'Closed',
+    };
+    final accent = switch (status) {
+      'OPEN' => AppColors.success,
+      'BUSY' => AppColors.warning,
+      _ => AppColors.textMuted,
+    };
 
     return Material(
       color: Colors.transparent,
@@ -273,14 +290,14 @@ class _OnlineStatusButton extends StatelessWidget {
             vertical: r.rh(8),
           ),
           decoration: BoxDecoration(
-            color: isOnline
-                ? AppColors.success.withValues(alpha: 0.18)
-                : Colors.white.withValues(alpha: 0.08),
+            color: status == 'CLOSED'
+                ? Colors.white.withValues(alpha: 0.08)
+                : accent.withValues(alpha: 0.18),
             borderRadius: BorderRadius.circular(r.rw(999)),
             border: Border.all(
-              color: isOnline
-                  ? AppColors.success.withValues(alpha: 0.45)
-                  : Colors.white.withValues(alpha: 0.14),
+              color: status == 'CLOSED'
+                  ? Colors.white.withValues(alpha: 0.14)
+                  : accent.withValues(alpha: 0.45),
             ),
           ),
           child: Row(
@@ -290,7 +307,7 @@ class _OnlineStatusButton extends StatelessWidget {
                 width: r.rw(7),
                 height: r.rw(7),
                 decoration: BoxDecoration(
-                  color: dotColor,
+                  color: accent,
                   shape: BoxShape.circle,
                 ),
               ),

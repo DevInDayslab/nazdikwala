@@ -36,6 +36,10 @@ abstract final class DeviceConfig {
   static bool get isMsg91Configured =>
       _msg91WidgetId.isNotEmpty && _msg91WidgetAuthToken.isNotEmpty;
 
+  /// MSG91 widget when credentials exist; backend OTP otherwise (or if USE_DEV_OTP).
+  static bool get useMsg91Widget =>
+      isMsg91Configured && !AppConfig.useDevOtp;
+
   /// Exposed for unit tests only.
   static String resolveForPlatformTest(String url) => _resolveForPlatform(url);
 

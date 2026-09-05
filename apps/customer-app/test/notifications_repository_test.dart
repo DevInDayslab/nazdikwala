@@ -17,12 +17,34 @@ void main() {
     expect(items, hasLength(1));
     expect(items.first.title, 'Order packed');
   });
+
+  test('markRead calls POST /v1/notifications/:id/read', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final client = _RecordingApiClient(TokenStorage(prefs));
+    final repo = NotificationsRepository(client);
+
+    await repo.markRead('n1');
+
+    expect(client.path, '/v1/notifications/n1/read');
+  });
 }
 
 class _RecordingApiClient extends ApiClient {
   _RecordingApiClient(super.tokenStorage);
 
   String? path;
+
+  @override
+  Future<Map<String, dynamic>> postJson(
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, dynamic>? queryParameters,
+    Map<String, String>? headers,
+  }) async {
+    this.path = path;
+    return {};
+  }
 
   @override
   Future<Map<String, dynamic>> getJson(

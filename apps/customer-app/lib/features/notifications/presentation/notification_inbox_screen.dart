@@ -56,32 +56,38 @@ class NotificationInboxScreen extends ConsumerWidget {
                     separatorBuilder: (_, _) => VGapPx(10),
                     itemBuilder: (context, index) {
                       final item = items[index];
-                      return Container(
-                        padding: EdgeInsets.all(r.rw(14)),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(r.radiusLg),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item.title,
-                              style: GoogleFonts.inter(
-                                fontSize: r.sp(14),
-                                fontWeight: FontWeight.w700,
+                      return InkWell(
+                        onTap: () => ref
+                            .read(notificationInboxProvider.notifier)
+                            .markRead(item.id),
+                        borderRadius: BorderRadius.circular(r.radiusLg),
+                        child: Container(
+                          padding: EdgeInsets.all(r.rw(14)),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(r.radiusLg),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.title,
+                                style: GoogleFonts.inter(
+                                  fontSize: r.sp(14),
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                            ),
-                            VGapPx(4),
-                            Text(
-                              item.body,
-                              style: GoogleFonts.inter(
-                                fontSize: r.sp(13),
-                                color: AppColors.textSecondary,
+                              VGapPx(4),
+                              Text(
+                                item.body,
+                                style: GoogleFonts.inter(
+                                  fontSize: r.sp(13),
+                                  color: AppColors.textSecondary,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       );
                     },

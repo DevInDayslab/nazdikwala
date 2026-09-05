@@ -29,6 +29,24 @@ class InboxNotification {
   final String body;
   final String? readAt;
   final String? createdAt;
+
+  InboxNotification copyWith({
+    String? id,
+    String? type,
+    String? title,
+    String? body,
+    String? readAt,
+    String? createdAt,
+  }) {
+    return InboxNotification(
+      id: id ?? this.id,
+      type: type ?? this.type,
+      title: title ?? this.title,
+      body: body ?? this.body,
+      readAt: readAt ?? this.readAt,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
 }
 
 class NotificationsRepository {
@@ -43,6 +61,10 @@ class NotificationsRepository {
         .map((item) => InboxNotification.fromJson(item as Map<String, dynamic>))
         .toList();
   }
+
+  Future<void> markRead(String notificationId) async {
+    await _apiClient.postJson('/v1/notifications/$notificationId/read');
+  }
 }
 
 final notificationsRepositoryProvider = Provider<NotificationsRepository>((ref) {
@@ -50,6 +72,30 @@ final notificationsRepositoryProvider = Provider<NotificationsRepository>((ref) 
 });
 
 final notificationInboxProvider =
-    FutureProvider<List<InboxNotification>>((ref) {
-  return ref.watch(notificationsRepositoryProvider).listInbox();
-});
+    AsyncNotifierProvider<NotificationInboxNotifier, List<InboxNotification>>(
+      NotificationInboxNotifier.new,
+    );
+
+class NotificationInboxNotifier extends AsyncNotifier<List<InboxNotification>> {
+  @override
+  Future<List<InboxNotification>> build() {
+    return ref.watch(notificationsRepositoryProvider).listInbox();
+  }
+
+  Future<void> markRead(String notificationId) async {
+    try {
+      await ref.read(notificationsRepositoryProvider).markRead(notificationId);
+      final items = state.value;
+      if (items == null) {
+        return;
+      }
+      final readAt = DateTime.now().toUtc().toIso8601String();
+      state = AsyncData([
+        for (final item in items)
+          if (item.id == notificationId) item.copyWith(readAt: readAt) else item,
+      ]);
+    } on Object {
+      // Best-effort; unread state stays until the next successful tap or refresh.
+    }
+  }
+}

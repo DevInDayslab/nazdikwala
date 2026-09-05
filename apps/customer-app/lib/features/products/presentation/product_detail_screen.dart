@@ -9,7 +9,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
-import '../../cart/application/cart_provider.dart';
+import '../../cart/presentation/cart_navigation.dart';
 import '../../home/presentation/widgets/home_card_image.dart';
 import '../../profile/application/profile_provider.dart';
 import '../../profile/data/profile_models.dart';
@@ -477,9 +477,7 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
                             products: similar,
                             wishlistedIds: wishlistedIds,
                             onOpen: _openProduct,
-                            onAdd: (item) => ref
-                                .read(cartProvider.notifier)
-                                .addProduct(item),
+                            onAdd: (item) => addProductToCart(context, ref, item),
                             onToggleWishlist: _toggleWishlist,
                           ),
                           ProductDetailProductRail(
@@ -487,9 +485,7 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
                             products: alsoLike,
                             wishlistedIds: wishlistedIds,
                             onOpen: _openProduct,
-                            onAdd: (item) => ref
-                                .read(cartProvider.notifier)
-                                .addProduct(item),
+                            onAdd: (item) => addProductToCart(context, ref, item),
                             onToggleWishlist: _toggleWishlist,
                           ),
                           VGapPx(36),
