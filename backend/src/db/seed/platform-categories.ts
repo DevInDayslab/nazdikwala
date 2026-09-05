@@ -95,6 +95,20 @@ export const SHOP_CATEGORIES: PlatformCategorySeed[] = [
     vendorKind: "SHOP",
     icon: "gift",
   },
+  {
+    name: "Hotels & Stays",
+    slug: "hotels-stays",
+    vendorKind: "SHOP",
+    icon: "building",
+    imageUrl:
+      "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=400&q=80",
+  },
+  {
+    name: "PG & Rooms",
+    slug: "pg-rooms",
+    vendorKind: "SHOP",
+    icon: "bed",
+  },
 ];
 
 export const SERVICE_PROVIDER_CATEGORIES: PlatformCategorySeed[] = [

@@ -13,6 +13,7 @@ import '../../onboarding/application/onboarding_provider.dart';
 import '../../../core/location/location_provider.dart';
 import '../../ads/application/ad_provider.dart';
 import '../../ads/domain/ad_placement.dart';
+import '../../auth/data/device_registration.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../search/application/search_provider.dart';
 import '../../discovery/application/discovery_provider.dart';
@@ -49,6 +50,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _searchController = TextEditingController();
     _searchFocus = FocusNode();
     Future.microtask(() => ref.read(geoLocationProvider.future));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _promptForLocationIfNeeded();
+      unawaited(registerDeviceIfSignedIn(ref));
+    });
+  }
+
+  Future<void> _promptForLocationIfNeeded() async {
+    if (!mounted) return;
+    if (ref.read(onboardingProvider).hasUserChosenLocation) {
+      return;
+    }
+    await showLocationPickerSheet(context, requireChoice: true);
   }
 
   @override
@@ -131,7 +144,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final onboarding = ref.watch(onboardingProvider);
-    final city = onboarding.city.isNotEmpty ? onboarding.city : 'Bhopal';
+    final city = onboarding.city;
     final discovery = ref.watch(discoveryResultProvider(homeDiscoveryParams));
     final debouncedQuery = ref.watch(homeDebouncedSearchQueryProvider);
     final awaitingDebounce =
@@ -188,7 +201,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         iconColor: AppColors.categoryStay,
         iconBgColor: AppColors.categoryStayBg,
         imageAsset: HomeCategoryAssets.stay,
-        onTap: () => _showComingSoon('Hotels & stays'),
+        onTap: () => context.push(
+          '${AppRoutes.shopsNearYou}?category=hotels-stays',
+        ),
       ),
       HomeCategoryItem(
         icon: LucideIcons.layoutGrid,

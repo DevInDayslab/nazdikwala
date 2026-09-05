@@ -9,6 +9,8 @@ import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../messages/presentation/messages_navigation.dart';
 import '../../onboarding/application/onboarding_provider.dart';
+import '../../profile/application/profile_provider.dart';
+import '../data/checkout_address_format.dart';
 import '../../shops/data/shops_mock_data.dart';
 import '../application/cart_provider.dart';
 import '../application/checkout_delivery_provider.dart';
@@ -59,14 +61,11 @@ class _CheckoutConfirmationScreenState
     return null;
   }
 
-  String _formatAddress(OnboardingState profile) {
-    final name = profile.fullName.isNotEmpty ? profile.fullName : 'Rahul Sharma';
-    final street = profile.street.isNotEmpty
-        ? profile.street.replaceAll(' Zone 2', '')
-        : 'MP Nagar';
-    final city = profile.city.isNotEmpty ? profile.city : 'Bhopal';
-    final pincode = profile.pincode.isNotEmpty ? profile.pincode : '462011';
-    return '$name, $street, $city, $pincode';
+  String _formatAddress() {
+    return checkoutDeliveryAddressLine(
+      addresses: ref.read(profileProvider).addresses,
+      onboarding: ref.read(onboardingProvider),
+    );
   }
 
   String? _closedMessage(CheckoutOrderDetail? order) {
@@ -81,7 +80,8 @@ class _CheckoutConfirmationScreenState
   @override
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
-    final profile = ref.watch(onboardingProvider);
+    ref.watch(onboardingProvider);
+    ref.watch(profileProvider);
     final deliverySelection =
         watchCheckoutDeliverySelection(ref, widget.sellerId);
     final group = _sellerGroup(cart);
@@ -187,7 +187,7 @@ class _CheckoutConfirmationScreenState
                     label: deliveryLabel,
                     isDelivery: resolvedSelection.isDelivery,
                     addressLine: resolvedSelection.isDelivery
-                        ? _formatAddress(profile)
+                        ? _formatAddress()
                         : null,
                   ),
                   VGapPx(16),

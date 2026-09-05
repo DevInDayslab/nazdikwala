@@ -154,7 +154,7 @@ abstract final class ServicesMockData {
 
   static const timeSlots = [
     ServiceTimeSlot(label: '10:00 AM', isAvailable: true),
-    ServiceTimeSlot(label: '12:30 PM', isAvailable: false),
+    ServiceTimeSlot(label: '12:30 PM', isAvailable: true),
     ServiceTimeSlot(label: '4:00 PM', isAvailable: true),
     ServiceTimeSlot(label: '6:30 PM', isAvailable: true),
     ServiceTimeSlot(label: '7:00 PM', isAvailable: true),

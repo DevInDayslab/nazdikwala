@@ -61,6 +61,17 @@ class _AdCampaignCreateScreenState extends ConsumerState<AdCampaignCreateScreen>
       );
       return;
     }
+    final wallet = ref.read(adWalletProvider).asData?.value;
+    if (wallet != null && wallet.balanceRupees < bid) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Ad Wallet has ₹${wallet.balanceRupees}. Top up at least ₹$bid to cover one click.',
+          ),
+        ),
+      );
+      return;
+    }
     if (_type == AdPromotionType.product && _productId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Select a product to promote')),
@@ -100,6 +111,7 @@ class _AdCampaignCreateScreenState extends ConsumerState<AdCampaignCreateScreen>
   Widget build(BuildContext context) {
     final r = context.r;
     final catalog = ref.watch(catalogProvider);
+    final wallet = ref.watch(adWalletProvider);
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -131,6 +143,22 @@ class _AdCampaignCreateScreenState extends ConsumerState<AdCampaignCreateScreen>
               },
             ),
             VGapPx(16),
+            wallet.when(
+              data: (data) => Text(
+                data.balanceRupees <= 0
+                    ? 'Ad Wallet is empty. Top up from Growth & Ads before clicks can be served.'
+                    : 'Ad Wallet balance: ₹${data.balanceRupees}',
+                key: const Key('ad_wallet_create_balance'),
+                style: GoogleFonts.inter(
+                  color: data.balanceRupees <= 0
+                      ? AppColors.error
+                      : AppColors.textSecondary,
+                ),
+              ),
+              loading: () => const SizedBox.shrink(),
+              error: (_, _) => const SizedBox.shrink(),
+            ),
+            VGapPx(12),
             TextField(
               controller: _nameController,
               decoration: const InputDecoration(labelText: 'Campaign name'),

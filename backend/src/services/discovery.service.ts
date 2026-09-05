@@ -28,6 +28,8 @@ type DiscoverInput = {
   userId?: string;
 };
 
+const PREMIUM_MIN_RADIUS_METERS = 25000;
+
 type VendorWithDistance = {
   vendor: Awaited<ReturnType<Repositories["vendor"]["discoverCandidates"]>>[number];
   distanceMeters: number;
@@ -113,8 +115,17 @@ export class DiscoveryService {
   }
 
   async discover(input: DiscoverInput) {
+    let isPremium = false;
+    if (input.userId) {
+      const user = await this.repos.user.getById(input.userId);
+      isPremium = user?.isPremium === true;
+    }
+
+    const radiusMeters = isPremium
+      ? Math.max(input.radiusMeters, PREMIUM_MIN_RADIUS_METERS)
+      : input.radiusMeters;
     const categoryId = await this.resolveCategoryId(input.category);
-    const bbox = boundingBox(input.lat, input.lng, input.radiusMeters);
+    const bbox = boundingBox(input.lat, input.lng, radiusMeters);
 
     const candidates = await this.repos.vendor.discoverCandidates({
       ...bbox,
@@ -150,7 +161,7 @@ export class DiscoveryService {
         isFavorite: favoriteIds.has(vendor.id),
         isOpenNow: false,
       }))
-      .filter((entry) => entry.distanceMeters <= input.radiusMeters)
+      .filter((entry) => entry.distanceMeters <= radiusMeters)
       .map((entry) => ({
         ...entry,
         isOpenNow: this.isVendorOpen(entry.vendor, hoursByVendor),
@@ -189,7 +200,7 @@ export class DiscoveryService {
     const sortBy = input.sortBy ?? "nearby";
     filtered = this.rankVendors(filtered, sortBy);
 
-    const assembled = this.assembleTenSellerFeed(filtered, input.limit);
+    const assembled = this.assembleTenSellerFeed(filtered, input.limit, isPremium);
     const offset = input.cursor ? Number.parseInt(input.cursor, 10) || 0 : 0;
     const page = assembled.vendors.slice(offset, offset + input.limit);
     const nextOffset = offset + page.length;
@@ -231,7 +242,18 @@ export class DiscoveryService {
   private assembleTenSellerFeed(
     entries: VendorWithDistance[],
     limit: number,
+    isPremium = false,
   ) {
+    if (isPremium) {
+      const sponsored = entries
+        .filter((entry) => entry.vendor.isSponsored)
+        .slice(0, 6);
+      return {
+        vendors: entries.slice(0, Math.max(limit, 40)),
+        sponsored,
+      };
+    }
+
     const favorites = entries.filter((entry) => entry.isFavorite).slice(0, 3);
     const favoriteIds = new Set(favorites.map((entry) => entry.vendor.id));
 
@@ -355,6 +377,64 @@ export class DiscoveryService {
       );
 
     return { products, vendors };
+  }
+
+  async trending(input: {
+    lat: number;
+    lng: number;
+    radiusMeters: number;
+  }) {
+    const bbox = boundingBox(input.lat, input.lng, input.radiusMeters);
+    const candidates = await this.repos.vendor.discoverCandidates(bbox);
+    const nearby = candidates
+      .map((vendor) => ({
+        vendor,
+        distanceMeters: haversineDistanceMeters(
+          input.lat,
+          input.lng,
+          Number(vendor.latitude),
+          Number(vendor.longitude),
+        ),
+      }))
+      .filter((entry) => entry.distanceMeters <= input.radiusMeters)
+      .sort((a, b) => a.distanceMeters - b.distanceMeters)
+      .slice(0, 12);
+
+    const products = await this.repos.vendor.listProductTitlesByVendorIds(
+      nearby.map((entry) => entry.vendor.id),
+    );
+    const categories = await this.repos.vendor.listCategories();
+    const categoryById = new Map(categories.map((row) => [row.id, row.name]));
+
+    const tags: Array<{ label: string; query: string }> = [];
+    const seen = new Set<string>();
+
+    const pushTag = (query: string) => {
+      const key = query.trim().toLowerCase();
+      if (!key || seen.has(key) || tags.length >= 8) {
+        return;
+      }
+      seen.add(key);
+      const compact = query.replace(/\s+/g, "");
+      tags.push({
+        label: compact.startsWith("#") ? compact : `#${compact}`,
+        query,
+      });
+    };
+
+    for (const product of products) {
+      pushTag(product.name);
+    }
+    for (const entry of nearby) {
+      const categoryName = entry.vendor.categoryId
+        ? categoryById.get(entry.vendor.categoryId)
+        : undefined;
+      if (typeof categoryName === "string") {
+        pushTag(categoryName);
+      }
+    }
+
+    return { tags };
   }
 
   async listCategories(vendorKind?: "SHOP" | "SERVICE_PROVIDER") {

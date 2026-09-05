@@ -1,0 +1,7 @@
+DO $$ BEGIN
+  CREATE TYPE "wallet_type" AS ENUM('CUSTOMER', 'VENDOR', 'DELIVERY_PARTNER', 'AD');
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END $$;
+
+ALTER TYPE "wallet_type" ADD VALUE IF NOT EXISTS 'AD';

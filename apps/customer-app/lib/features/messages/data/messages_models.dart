@@ -31,6 +31,7 @@ class Conversation {
     this.shopIsOpen = true,
     this.lastMessageAt,
     this.peerPhone,
+    this.orderId,
   });
 
   final String id;
@@ -50,6 +51,7 @@ class Conversation {
   final bool shopIsOpen;
   final DateTime? lastMessageAt;
   final String? peerPhone;
+  final String? orderId;
 
   bool get allowsReply =>
       kind == ConversationKind.seller || kind == ConversationKind.support;
@@ -91,6 +93,7 @@ class Conversation {
       shopIsOpen: shopIsOpen ?? this.shopIsOpen,
       lastMessageAt: lastMessageAt ?? this.lastMessageAt,
       peerPhone: peerPhone ?? this.peerPhone,
+      orderId: orderId,
     );
   }
 }

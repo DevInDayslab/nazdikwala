@@ -131,4 +131,41 @@ class GrowthAdsRepositoryImpl {
     }
     return '$value';
   }
+
+  Future<AdWallet> getWallet() async {
+    final body = await _apiClient.getJson('/v1/ads/wallet');
+    return AdWallet.fromJson(body);
+  }
+
+  Future<List<AdWalletTransaction>> getTransactions() async {
+    final body = await _apiClient.getJson('/v1/ads/wallet/transactions');
+    final rows = body['data'] as List<dynamic>? ?? [];
+    return rows
+        .map((item) => AdWalletTransaction.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<AdWalletTopUpSession> createTopUp(int amountMinor) async {
+    final body = await _apiClient.postJson(
+      '/v1/ads/wallet/top-ups',
+      body: {'amountMinor': amountMinor},
+    );
+    return AdWalletTopUpSession.fromJson(body);
+  }
+
+  Future<AdWallet> verifyTopUp({
+    required String razorpayOrderId,
+    required String razorpayPaymentId,
+    required String razorpaySignature,
+  }) async {
+    final body = await _apiClient.postJson(
+      '/v1/ads/wallet/top-ups/verify',
+      body: {
+        'razorpayOrderId': razorpayOrderId,
+        'razorpayPaymentId': razorpayPaymentId,
+        'razorpaySignature': razorpaySignature,
+      },
+    );
+    return AdWallet.fromJson(body);
+  }
 }

@@ -5,6 +5,7 @@ import 'package:customer_app/core/theme/app_theme.dart';
 import 'package:customer_app/features/cart/application/cart_provider.dart';
 import 'package:customer_app/features/catalog/application/catalog_provider.dart';
 import 'package:customer_app/features/shops/data/shop_catalogue_mock_data.dart';
+import 'package:customer_app/features/products/data/product_detail_resolver.dart';
 import 'package:customer_app/features/products/data/products_mock_data.dart';
 import 'package:customer_app/features/products/presentation/product_detail_screen.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +16,17 @@ import 'helpers/session_prefs.dart';
 import 'support/customer_test_harness.dart';
 
 void main() {
+  test('API mode does not use mock slug catalogs', () {
+    expect(
+      localProductForRoute(productId: 'iphone-15', useApi: true),
+      isNull,
+    );
+    expect(
+      localProductForRoute(productId: 'iphone-15', useApi: false)?.id,
+      'iphone-15',
+    );
+  });
+
   test('similarTo returns other products from the same shop', () {
     final similar = ProductsMockData.similarTo('iphone-15');
 

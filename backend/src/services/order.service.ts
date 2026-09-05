@@ -1479,6 +1479,10 @@ export class PaymentService {
   constructor(
     private readonly repos: Repositories,
     private readonly config: Env,
+    private readonly finance?: {
+      wallet?: import("./wallet.service.js").WalletService;
+      subscription?: import("./subscription.service.js").SubscriptionService;
+    },
   ) {}
 
   async createRazorpayOrder(userId: string, orderId: string) {
@@ -1595,6 +1599,19 @@ export class PaymentService {
             order_id?: string;
             status?: string;
             amount?: number;
+            notes?: Record<string, string>;
+          };
+        };
+        subscription?: {
+          entity?: {
+            id?: string;
+            status?: string;
+            notes?: Record<string, string>;
+          };
+        };
+        invoice?: {
+          entity?: {
+            subscription_id?: string;
           };
         };
         refund?: {
@@ -1618,10 +1635,16 @@ export class PaymentService {
     }
 
     const paymentEntity = payload.payload?.payment?.entity;
+    const subscriptionEntity = payload.payload?.subscription?.entity;
+    const invoiceEntity = payload.payload?.invoice?.entity;
     let orderId: string | undefined;
     let paymentId: string | undefined;
 
     if (paymentEntity?.order_id && eventType === "payment.captured") {
+      if (paymentEntity.notes?.purpose === "CUSTOMER_WALLET_TOPUP") {
+        await this.finance?.wallet?.creditProviderOrder(paymentEntity.order_id);
+      }
+
       const payment = await this.repos.payment.findPaymentByProviderOrderId(
         paymentEntity.order_id,
       );
@@ -1645,6 +1668,16 @@ export class PaymentService {
           });
         }
       }
+    }
+
+    const providerSubscriptionId =
+      subscriptionEntity?.id ?? invoiceEntity?.subscription_id;
+    if (providerSubscriptionId) {
+      await this.finance?.subscription?.applyProviderEvent({
+        providerSubscriptionId,
+        eventType,
+        userId: subscriptionEntity?.notes?.userId,
+      });
     }
 
     await this.repos.payment.createPaymentEvent({

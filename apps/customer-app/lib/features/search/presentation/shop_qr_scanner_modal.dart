@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../../core/location/location_provider.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../discovery/application/discovery_provider.dart';
 import '../../home/presentation/widgets/home_card_image.dart';
-import '../../shops/data/shops_mock_data.dart';
 import '../../shops/data/shops_models.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../../visual_search/presentation/widgets/camera_scan_chrome.dart';
+import '../data/shop_qr_lookup.dart';
 import '../data/shop_qr_parser.dart';
 
-class ShopQrScannerModal extends StatefulWidget {
+class ShopQrScannerModal extends ConsumerStatefulWidget {
   const ShopQrScannerModal({super.key});
 
   static Future<void> show(BuildContext context) async {
@@ -29,10 +33,10 @@ class ShopQrScannerModal extends StatefulWidget {
   }
 
   @override
-  State<ShopQrScannerModal> createState() => _ShopQrScannerModalState();
+  ConsumerState<ShopQrScannerModal> createState() => _ShopQrScannerModalState();
 }
 
-class _ShopQrScannerModalState extends State<ShopQrScannerModal> {
+class _ShopQrScannerModalState extends ConsumerState<ShopQrScannerModal> {
   final MobileScannerController _controller = MobileScannerController(
     detectionSpeed: DetectionSpeed.normal,
     facing: CameraFacing.back,
@@ -71,7 +75,20 @@ class _ShopQrScannerModalState extends State<ShopQrScannerModal> {
     await _controller.pause();
 
     final shopId = shopIdFromQrPayload(raw);
-    final shop = shopId == null ? null : ShopsMockData.shopById(shopId);
+    ShopItem? shop;
+    if (shopId != null) {
+      try {
+        final coords = ref.read(currentCoordinatesProvider);
+        shop = await resolveShopFromQrId(
+          shopId: shopId,
+          repository: ref.read(discoveryRepositoryProvider),
+          lat: coords.latitude,
+          lng: coords.longitude,
+        );
+      } on ApiException {
+        shop = null;
+      }
+    }
 
     if (!mounted) return;
 

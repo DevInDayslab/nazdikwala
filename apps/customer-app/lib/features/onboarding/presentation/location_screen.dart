@@ -1,26 +1,61 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:permission_handler/permission_handler.dart';
 
+import '../../../core/location/save_chosen_place.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/onboarding_widgets.dart';
 import '../../../core/widgets/primary_button.dart';
+import '../../home/presentation/location_picker_sheet.dart';
+import '../application/onboarding_provider.dart';
 
-class LocationScreen extends StatelessWidget {
+class LocationScreen extends ConsumerStatefulWidget {
   const LocationScreen({super.key});
 
-  Future<void> _requestLocation(BuildContext context) async {
-    final status = await Permission.locationWhenInUse.request();
+  @override
+  ConsumerState<LocationScreen> createState() => _LocationScreenState();
+}
 
-    if (!context.mounted) return;
+class _LocationScreenState extends ConsumerState<LocationScreen> {
+  var _detecting = false;
 
-    if (status.isGranted) {
-      context.push(AppRoutes.address);
-    } else {
-      context.push(AppRoutes.locationDenied);
+  Future<void> _continueIfChosen() async {
+    if (!mounted) return;
+    if (ref.read(onboardingProvider).hasUserChosenLocation) {
+      context.go(AppRoutes.notifications);
     }
+  }
+
+  Future<void> _requestLocation() async {
+    setState(() => _detecting = true);
+    try {
+      final suggestion = await captureDevicePlace(ref);
+      if (!mounted) return;
+      saveChosenPlace(ref, suggestion);
+      context.go(AppRoutes.notifications);
+    } on DeviceLocationException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+      context.push(AppRoutes.locationDenied);
+    } on Exception {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not detect your current location')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _detecting = false);
+      }
+    }
+  }
+
+  Future<void> _chooseLocality() async {
+    await showLocationPickerSheet(context, requireChoice: true);
+    await _continueIfChosen();
   }
 
   @override
@@ -53,7 +88,7 @@ class LocationScreen extends StatelessWidget {
                     ),
                     VGapPx(8),
                     Text(
-                      'Allow location access to see shops, services and prices closest to you.',
+                      'Allow location access or choose your area. We need this to show shops and prices near you.',
                       textAlign: TextAlign.center,
                       style: r.bodyLarge,
                     ),
@@ -77,16 +112,17 @@ class LocationScreen extends StatelessWidget {
               padding: r.screenPadding.copyWith(bottom: r.rh(12)),
               child: PrimaryButton(
                 label: 'Allow Location Access',
-                onPressed: () => _requestLocation(context),
+                isLoading: _detecting,
+                onPressed: _detecting ? null : _requestLocation,
               ),
             ),
             Padding(
               padding: EdgeInsets.only(bottom: r.rh(24)),
               child: Center(
                 child: TextButton(
-                  onPressed: () => context.push(AppRoutes.address),
+                  onPressed: _detecting ? null : _chooseLocality,
                   child: Text(
-                    'Enter address manually instead',
+                    'Choose locality',
                     style: r.bodyMedium,
                   ),
                 ),

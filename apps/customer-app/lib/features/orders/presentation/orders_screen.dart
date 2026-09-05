@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../shops/presentation/shop_catalogue_navigation.dart';
 import '../application/orders_provider.dart';
 import '../data/orders_filters.dart';
 import '../data/orders_mock_data.dart';
@@ -29,6 +32,14 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
+  }
+
+  void _openShopAgain(String? shopId) {
+    if (shopId == null || shopId.isEmpty) {
+      _showMessage('Shop is no longer available');
+      return;
+    }
+    openShopCatalogue(context, shopId);
   }
 
   @override
@@ -61,7 +72,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
             child: Column(
               children: [
                 OrdersHeader(
-                  onHelp: () => _showMessage('Help coming soon'),
+                  onHelp: () => context.push(AppRoutes.profileHelp),
                   onBack: Navigator.of(context).canPop()
                       ? () => Navigator.of(context).pop()
                       : null,
@@ -91,9 +102,9 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                         ),
                         ActiveOrdersSliver(
                           orders: activeOrders,
-                          onHelp: (_) => _showMessage('Help coming soon'),
+                          onHelp: (_) => context.push(AppRoutes.profileHelp),
                           onRate: (order) => openOrderDetail(order.id),
-                          onReorder: (_) => _showMessage('Reorder coming soon'),
+                          onReorder: (order) => _openShopAgain(order.shopId),
                           onOpen: (order) => openOrderDetail(order.id),
                         ),
                         SliverToBoxAdapter(child: VGapPx(18)),
@@ -105,7 +116,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                           ),
                         PastOrdersList(
                           orders: pastOrders,
-                          onReorder: (_) => _showMessage('Reorder coming soon'),
+                          onReorder: (order) => _openShopAgain(order.shopId),
                           onRate: (order) => openOrderDetail(order.id),
                           onOpen: (order) => openOrderDetail(order.id),
                         ),
@@ -124,11 +135,11 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                           : 'Need help with an order?',
                       actionLabel: hasLiveDelivery ? 'Track' : 'Help',
                       onAction: () {
-                        _showMessage(
-                          hasLiveDelivery
-                              ? 'Tracking is on this page'
-                              : 'Help coming soon',
-                        );
+                        if (hasLiveDelivery) {
+                          _showMessage('Tracking is on this page');
+                          return;
+                        }
+                        context.push(AppRoutes.profileHelp);
                       },
                       onClose: () => setState(() => _showBanner = false),
                     ),

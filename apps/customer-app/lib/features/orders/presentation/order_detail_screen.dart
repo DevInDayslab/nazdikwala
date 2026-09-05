@@ -3,13 +3,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../cart/application/checkout_order_repository_provider.dart';
+import '../../cart/data/checkout_razorpay_payment.dart';
 import '../../cart/presentation/widgets/direct_upi_payment_section.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/utils/phone_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../messages/presentation/messages_navigation.dart';
+import '../../shops/presentation/shop_catalogue_navigation.dart';
 import '../application/orders_provider.dart';
 import '../application/orders_repository_provider.dart';
 import '../data/orders_models.dart';
@@ -28,6 +32,8 @@ class OrderDetailScreen extends ConsumerStatefulWidget {
 class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   bool _rateExpanded = true;
   bool _detailsExpanded = true;
+  bool _cancelling = false;
+  bool _paying = false;
   String? _paymentFingerprint;
 
   void _showMessage(String message) {
@@ -36,6 +42,115 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
       ..showSnackBar(
         SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
       );
+  }
+
+  Future<void> _cancelOrder(OrderDetail order) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Cancel this order?'),
+          content: const Text(
+            'The shop will be notified and this request will be closed.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Keep order'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Cancel order'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _cancelling = true);
+    try {
+      if (AppConfig.useApi) {
+        await ref.read(ordersRepositoryProvider).cancelOrder(
+          orderId: order.id,
+        );
+        ref.invalidate(orderDetailProvider(widget.orderId));
+        await ref.read(ordersProvider.notifier).refresh();
+      }
+      if (!mounted) return;
+      _showMessage('Order cancelled');
+    } on Object catch (error) {
+      if (!mounted) return;
+      _showMessage(error.toString());
+    } finally {
+      if (mounted) {
+        setState(() => _cancelling = false);
+      }
+    }
+  }
+
+  Future<void> _payRazorpay(OrderDetail order) async {
+    if (_paying) return;
+    setState(() => _paying = true);
+    try {
+      await collectRazorpayForOrder(
+        repository: ref.read(checkoutOrderRepositoryProvider),
+        orderId: order.id,
+      );
+      ref.invalidate(orderDetailProvider(widget.orderId));
+      await ref.read(ordersProvider.notifier).refresh();
+      if (!mounted) return;
+      _showMessage('Payment captured');
+    } on StateError catch (error) {
+      if (!mounted) return;
+      _showMessage(error.message);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      _showMessage(error.message);
+    } on Object catch (error) {
+      if (!mounted) return;
+      _showMessage(error.toString());
+    } finally {
+      if (mounted) {
+        setState(() => _paying = false);
+      }
+    }
+  }
+
+  Widget _cancelSection(OrderDetail order) {
+    final canCancel = order.canCancelOrder;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: context.r.rw(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OutlinedButton(
+            key: const Key('order-cancel-button'),
+            onPressed: canCancel && !_cancelling
+                ? () => _cancelOrder(order)
+                : null,
+            child: _cancelling
+                ? const SizedBox(
+                    height: 18,
+                    width: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Cancel order'),
+          ),
+          if (!canCancel) ...[
+            SizedBox(height: context.r.rh(6)),
+            Text(
+              order.cancelBlockedReason,
+              key: const Key('order-cancel-blocked-reason'),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: context.r.sp(12),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   OrderDetail? _mergeLiveState(OrderDetail detail) {
@@ -157,6 +272,23 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                         ),
                         VGapPx(12),
                       ],
+                      if (AppConfig.useApi && order.canPayRazorpay) ...[
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: context.r.rw(16),
+                          ),
+                          child: FilledButton(
+                            key: const Key('order-pay-now-button'),
+                            onPressed: _paying
+                                ? null
+                                : () => _payRazorpay(order),
+                            child: Text(
+                              _paying ? 'Opening Razorpay…' : 'Pay now',
+                            ),
+                          ),
+                        ),
+                        VGapPx(12),
+                      ],
                       if (order.refunds.isNotEmpty) ...[
                         Padding(
                           padding: EdgeInsets.symmetric(
@@ -205,6 +337,8 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                           ),
                         ),
                       VGapPx(12),
+                      _cancelSection(order),
+                      VGapPx(12),
                       OrderDetailsSection(
                         order: order,
                         expanded: _detailsExpanded,
@@ -222,8 +356,13 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                           if (!mounted) return;
                           _showMessage('Nazdikwala ID copied');
                         },
-                        onReorder: () =>
-                            _showMessage('${order.againLabel} coming soon'),
+                        onReorder: () {
+                          if (order.shopId.isEmpty) {
+                            _showMessage('Shop is no longer available');
+                            return;
+                          }
+                          openShopCatalogue(context, order.shopId);
+                        },
                       ),
                     ],
                   ),

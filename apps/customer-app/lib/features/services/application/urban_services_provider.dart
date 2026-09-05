@@ -77,10 +77,11 @@ abstract final class ServicesUiMapper {
   static ServiceProvider toServiceProvider(DiscoveryVendor vendor) {
     final shop = VendorUiMapper.toShopItem(vendor);
     return ServiceProvider(
+      id: vendor.id,
       name: vendor.name,
       rating: vendor.rating,
       reviewCount: vendor.reviewCount,
-      experienceYears: (vendor.completedOrdersCount / 200).clamp(1, 15).round(),
+      completedOrdersCount: vendor.completedOrdersCount,
       isAvailableToday: vendor.isOpen,
       imageColor: shop.imageColor,
       imageUrl: vendor.imageUrl,

@@ -11,6 +11,7 @@ class CategoryTileData {
     this.shopId,
     this.comingSoon,
     this.categorySlug,
+    this.lateNight = false,
   });
 
   final String id;
@@ -22,6 +23,7 @@ class CategoryTileData {
   final String? shopId;
   final String? comingSoon;
   final String? categorySlug;
+  final bool lateNight;
 }
 
 class CategorySectionData {

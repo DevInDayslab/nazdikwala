@@ -25,6 +25,9 @@ void main() {
         growthAdsProvider.overrideWith(
           (ref) async => GrowthAdsPreviewData.snapshot,
         ),
+        adWalletProvider.overrideWith(
+          (ref) async => GrowthAdsPreviewData.wallet,
+        ),
       ],
       child: MaterialApp(home: child),
     );
@@ -38,6 +41,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Growth & Ads'), findsOneWidget);
+    expect(find.byKey(const Key('ad_wallet_card')), findsOneWidget);
+    expect(find.text('AD WALLET'), findsOneWidget);
+    expect(find.text('₹250'), findsOneWidget);
     expect(find.text('LAUNCH NEW CAMPAIGN'), findsOneWidget);
     expect(find.text('Promote Shop'), findsOneWidget);
     expect(find.text('Promote Product'), findsOneWidget);
@@ -88,6 +94,9 @@ void main() {
         overrides: [
           growthAdsProvider.overrideWith(
             (ref) async => GrowthAdsPreviewData.snapshot,
+          ),
+          adWalletProvider.overrideWith(
+            (ref) async => GrowthAdsPreviewData.wallet,
           ),
         ],
         child: VendorShellScreen(

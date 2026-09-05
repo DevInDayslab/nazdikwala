@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/utils/phone_launcher.dart';
+import '../../orders/presentation/order_track_navigation.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
@@ -162,8 +163,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             else
               ChatReadOnlyNotice(
                 message: _readOnlyMessage(conversation.kind),
-                actionLabel: _readOnlyActionLabel(conversation.kind),
-                onAction: _readOnlyAction(context, conversation.kind),
+                actionLabel: conversation.orderId == null
+                    ? null
+                    : _readOnlyActionLabel(conversation.kind),
+                onAction: _readOnlyAction(context, conversation),
               ),
           ],
         ),
@@ -189,16 +192,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   VoidCallback? _readOnlyAction(
     BuildContext context,
-    ConversationKind kind,
+    Conversation conversation,
   ) {
-    return switch (kind) {
-      ConversationKind.orderUpdate => () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Opening order tracking...')),
-          );
-        },
-      _ => null,
-    };
+    final orderId = conversation.orderId;
+    if (conversation.kind != ConversationKind.orderUpdate ||
+        orderId == null ||
+        orderId.isEmpty) {
+      return null;
+    }
+    return () => openOrderTrack(context, orderId);
   }
 }
 

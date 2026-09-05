@@ -241,6 +241,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ? SearchDiscoveryBody(
                     recentSearches: search.recentSearches,
                     suggestedSellers: suggestedSellers,
+                    trending: AppConfig.useApi
+                        ? ref.watch(searchTrendingProvider).maybeWhen(
+                              data: (tags) => tags,
+                              orElse: () => const <SearchTrendingTag>[],
+                            )
+                        : SearchMockData.trending,
+                    popularCategories: SearchMockData.popularCategories,
                     onRecentSelect: _submit,
                     onRecentRemove: _search.removeRecent,
                     onClearRecents: _search.clearRecents,
@@ -292,12 +299,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       if (awaitingDebounce) {
         return const Center(child: CircularProgressIndicator());
       }
-      return SearchResultsBody(
-        query: query,
-        results: SearchMockData.resultsFor(query),
-        lockedRegion: null,
-        onResultTap: _onResultTap,
-      );
+        return SearchResultsBody(
+          query: query,
+          results: SearchMockData.resultsFor(query),
+          lockedRegion: null,
+          onResultTap: _onResultTap,
+          onUnlockPremium: () => context.push(AppRoutes.profilePremium),
+        );
     }
 
     if (awaitingDebounce || apiResults == null || apiResults.isLoading) {
@@ -335,6 +343,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           results: merged,
           lockedRegion: null,
           onResultTap: _onResultTap,
+          onUnlockPremium: () => context.push(AppRoutes.profilePremium),
         );
       },
     );

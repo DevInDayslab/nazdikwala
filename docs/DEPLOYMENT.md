@@ -51,8 +51,21 @@ Set secrets in Railway service/environment variables, never in Git, client bundl
 | `OBJECT_STORAGE_BUCKET`, `OBJECT_STORAGE_REGION` | when media enabled | Target bucket and region. |
 | `OBJECT_STORAGE_ACCESS_KEY`, `OBJECT_STORAGE_SECRET_KEY` | when media enabled | Scoped server-only object storage credentials. |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | when Razorpay enabled | Payment API and webhook verification. |
+| `VISUAL_SEARCH_API_URL`, `VISUAL_SEARCH_API_KEY` | when visual search enabled | External vision-label API. If either is unset, `POST /v1/visual-search/identify` returns empty matches (`providerAvailable: false`) instead of calling a provider. |
 | `WHATSAPP_API_URL`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID` | when WhatsApp enabled | WhatsApp Business integration. |
-| `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` | when FCM enabled | Server-side FCM credentials; preserve newline handling for private key. |
+| `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` | when FCM enabled | Firebase Admin / FCM HTTP v1 service-account fields. Preserve `\n` in the private key. Inbox rows are always written; FCM delivery is skipped until these are set. |
+
+### Firebase client apps (customer + vendor Flutter)
+
+There is no Firebase project checked into this repo. Real push (banner when backgrounded/killed) needs files you download from the Firebase Console — they cannot be generated here:
+
+1. Create (or reuse) a Firebase project.
+2. Add Android apps `com.nazdikwala.customer` and `com.nazdikwala.vendor`, download each `google-services.json` to `apps/customer-app/android/app/` and `apps/vendor-app/android/app/`.
+3. Add iOS apps with the Runner bundle IDs, download each `GoogleService-Info.plist` to `apps/customer-app/ios/Runner/` and `apps/vendor-app/ios/Runner/`.
+4. Uncomment `com.google.gms.google-services` in each app’s `android/settings.gradle.kts` and `android/app/build.gradle.kts`.
+5. Put the same project’s service account on the API: `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY`.
+
+Until those files and env vars exist, `Firebase.initializeApp()` fails closed (apps still run), `POST /v1/me/devices` is skipped when there is no FCM token, and the API still stores in-app inbox rows without sending FCM.
 
 Planned additions must be named and documented before use: token-signing/identity configuration, allowed CORS origins, SMS credentials, Billing Baba credentials, error-monitoring DSN, and explicit webhook verification settings. Use Railway variable references for internal services where available. Rotate keys after suspected exposure and replay/disable affected webhooks as needed.
 

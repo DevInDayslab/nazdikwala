@@ -216,7 +216,7 @@ abstract final class HomeMockData {
   ];
 
   static String trustHeadline(String city) {
-    final location = city.isNotEmpty ? city : 'Bhopal';
+    final location = city.trim().isNotEmpty ? city.trim() : 'your area';
     return 'Trusted by 10,000+ buyers across $location';
   }
 }

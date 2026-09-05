@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vendor_app/features/onboarding/data/shop_location_local_store.dart';
+import 'package:vendor_app/core/storage/local_preferences.dart';
 import 'package:vendor_app/features/onboarding/presentation/store_timings_screen.dart';
 import 'package:vendor_app/features/store/application/operating_hours_provider.dart';
 import 'package:vendor_app/features/store/domain/operating_hours.dart';

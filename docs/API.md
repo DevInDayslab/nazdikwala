@@ -67,13 +67,15 @@ When `DATABASE_URL` is configured, it also performs `select 1` and returns `"dat
 
 | Method and path | Auth | Purpose |
 |---|---|---|
-| `GET /v1/discovery` | customer | Nearby search. Query: `lat`, `lng`, `radiusMeters`, `query`, `category`, `openNow`, `lateNight`, `minRating`, pagination. Enforces sponsored/result caps. |
+| `GET /v1/discovery` | customer | Nearby search. Query: `lat`, `lng`, `radiusMeters`, `query`, `category`, `openNow`, `lateNight`, `minRating`, pagination. Enforces sponsored/result caps. Premium users receive expanded radius and uncapped organic results. |
+| `GET /v1/discovery/trending` | public/customer | Nearby trending queries derived from live catalog and categories. |
 | `GET /v1/vendors/{vendorId}` | public/customer | Public storefront and trust metrics. |
 | `GET /v1/vendors/by-code/{nazdikwalaId}` | public/customer | Resolve unique printed ID/QR payload. |
 | `POST /v1/vendors` | vendor/admin | Create vendor organization/onboarding application. |
 | `PATCH /v1/vendors/{vendorId}` | vendor owner/admin | Update profile, address, service area, hours, fulfillment configuration. |
 | `PATCH /v1/vendors/{vendorId}/status` | vendor member | Set `open`, `closed`, or `busy` and late-night availability. |
 | `GET /v1/vendors/{vendorId}/products` | public/customer | Visible catalogue with availability and price. |
+| `POST /v1/visual-search/identify` | customer | Identify nearby in-stock products from an uploaded image. Body `{ imageAssetId, lat, lng, radiusMeters? }`. Response `{ matches, providerAvailable, message }`. Returns empty matches with `providerAvailable: false` when `VISUAL_SEARCH_API_URL` or `VISUAL_SEARCH_API_KEY` is unset. |
 | `POST /v1/vendors/{vendorId}/products` | vendor member | Add a product/manual listing or attach a master product. |
 | `PATCH /v1/vendors/{vendorId}/products/{productId}` | vendor member | Update product, price, stock state, images, or discount. |
 | `POST /v1/vendors/{vendorId}/catalogue-syncs/billing-baba` | vendor/admin | Create or run an authorized Billing Baba sync. |
@@ -90,26 +92,46 @@ When `DATABASE_URL` is configured, it also performs `select 1` and returns `"dat
 | `GET /v1/orders/{orderId}` | participant/admin | Read order, item, payment, fulfillment, and timeline state. |
 | `GET /v1/orders` | authenticated | Customer/vendor/delivery scoped order list. |
 | `POST /v1/orders/{orderId}/accept` | vendor member | Accept a request; unlock direct-UPI payment if applicable. |
+| `POST /v1/orders/{orderId}/cancel` | customer | Cancel while `PENDING_VENDOR_ACCEPTANCE` or `CONFIRMED`. Body `{ reason?: string }`. `409` otherwise. |
 | `POST /v1/orders/{orderId}/reject` | vendor member | Reject with reason; starts platform-flow refund if captured. |
 | `POST /v1/orders/{orderId}/status` | authorized participant | Valid state transition, e.g. packing/dispatch/delivered. |
 | `POST /v1/orders/{orderId}/payment-confirmations` | customer/vendor | Record direct-UPI customer paid or vendor received confirmation. |
 | `POST /v1/orders/{orderId}/disputes` | customer/vendor/admin | Create/resolve P2P dispute with evidence/reference. |
-| `POST /v1/orders/{orderId}/delivery-assignment` | admin/dispatcher | Assign platform delivery partner. |
+| `POST /v1/orders/{orderId}/delivery-assignment` | admin/dispatcher | Assign a delivery partner for internal fulfillment. This is not a customer checkout option. |
 
 Order creation response includes immutable price breakdown, selected fulfillment, payment flow/status, status, expiry time where relevant, and an `actions` list. For direct UPI the QR/UPI payment instruction is absent until acceptance. State transition requests include `toStatus`, optional `reason`, and source metadata; invalid transitions return `409 Conflict`.
+
+Customer checkout fulfillment is `VENDOR_DELIVERY` or `SELF_PICKUP` only.
 
 ### Payments, offers, wallets, and ads
 
 | Method and path | Auth | Purpose |
 |---|---|---|
-| `POST /v1/payments/razorpay/orders` | customer | Create provider order for eligible platform-controlled order. |
+| `POST /v1/payments/razorpay/orders` | customer | Create provider order for eligible platform-controlled order. Body `{ orderId }`. |
+| `POST /v1/payments/razorpay/verify` | customer | Confirm Razorpay payment; sets `paymentStatus` to `CAPTURED` without changing `orderStatus`. |
 | `POST /v1/payments/direct-upi/instructions` | customer | Get vendor UPI/QR only after accepted eligible request. |
 | `POST /v1/orders/{orderId}/refunds` | admin/service | Initiate Razorpay refund; records ledger event. |
 | `POST /v1/coupons/validate` | customer | Validate coupon against cart/payment flow. |
-| `POST /v1/vendor-wallet/top-ups` | vendor member | Initiate prepaid Ad Wallet top-up. |
-| `GET /v1/vendor-wallet` | vendor member | Wallet balance and transaction history. |
-| `POST /v1/ad-campaigns` | vendor member/admin | Create sponsored/category/banner/job campaign from wallet. |
-| `GET /v1/ad-campaigns` | vendor/admin | Campaign status and plain-language metrics. |
+| `GET /v1/me/wallet` | customer | Customer prepaid wallet balance and ledger history. |
+| `POST /v1/me/wallet/top-ups` | customer | Create Razorpay order to top up the customer wallet. |
+| `POST /v1/me/wallet/top-ups/verify` | customer | Confirm a wallet top-up after Razorpay checkout. |
+| `GET /v1/me/subscription` | customer | Current Premium plan and subscription status. |
+| `POST /v1/me/subscriptions` | customer | Start Razorpay Premium subscription checkout. |
+| `POST /v1/me/subscriptions/cancel` | customer | Cancel the current Premium subscription. |
+| `POST /v1/ads/campaigns` | vendor member | Create a sponsored vendor/product campaign. Body includes `name`, `adType` (`SPONSORED_VENDOR` \| `SPONSORED_PRODUCT`), `budgetMinor`, `bidAmountMinor`, `startsAt`, optional `productId` / `dailyBudgetMinor` / `endsAt` / `submit`. |
+| `GET /v1/ads/campaigns` | vendor member | List the vendor's campaigns. |
+| `GET /v1/ads/campaigns/{id}` | vendor member | Campaign detail and metrics. |
+| `PATCH /v1/ads/campaigns/{id}` | vendor member | Update budget/schedule/creative fields. |
+| `POST /v1/ads/campaigns/{id}/pause` | vendor member | Pause an active campaign. |
+| `POST /v1/ads/campaigns/{id}/resume` | vendor member | Resume a paused campaign. |
+| `GET /v1/ads/campaigns/{id}/analytics` | vendor member | Impression/click/spend metrics. |
+| `GET /v1/ads/wallet` | vendor member | Ad Wallet (`ownerType=VENDOR`, `walletType=AD`) balance and recent ledger. Response: `{ walletId, balanceMinor, currency, transactions: [{ id, type: CREDIT\|DEBIT\|..., amountMinor, description, createdAt }] }`. Campaign create does not hold/debit this balance. |
+| `GET /v1/ads/wallet/transactions` | vendor member | Paginated Ad Wallet ledger (`data` array, same transaction shape as `/v1/me/wallet`). Query: `limit`. |
+| `POST /v1/ads/wallet/top-ups` | vendor member | Razorpay top-up, same body as customer wallet: `{ amountMinor }` (₹100–₹5,000). Response: `{ razorpayOrderId, amountMinor, currency, keyId, captured }`. Local/test auto-captures when Razorpay is unset. |
+| `POST /v1/ads/wallet/top-ups/verify` | vendor member | Confirm top-up after checkout. Body: `{ razorpayOrderId, razorpayPaymentId, razorpaySignature }`. Returns the updated wallet payload. |
+
+Clicks are pay-per-click: `POST /v1/ads/{id}/click` debits `bidAmountMinor` from the vendor Ad Wallet in the same transaction as campaign spend. Insufficient balance → `422` (`Ad wallet balance insufficient`); the ad is not served in placements until the wallet covers one bid. Campaign `budgetMinor` is still a spend cap, not an upfront hold.
+
 | `POST /v1/admin/settlements/run` | admin/service | Create idempotent approved payout batch. |
 
 Provider callbacks are not client APIs:
@@ -134,6 +156,19 @@ Provider callbacks are not client APIs:
 | `POST /v1/media/upload-intents` | authenticated | Obtain scoped object storage upload intent. |
 | `POST /v1/admin/vendors/{vendorId}/verification` | admin | Approve/reject verification with audit record. |
 | `GET /v1/admin/reports` | admin | Moderation queue. |
+
+| `GET /v1/events` | public | List published local events. |
+| `GET /v1/events/{eventId}` | public | Event detail, including `ticketPriceMinor`. |
+| `POST /v1/events/{eventId}/tickets` | customer | Buy tickets. Body `{ quantity?: 1-10 }`. Creates **one ticket row per attendee** (each `quantity` is 1) sharing `purchaseId`. Response `{ tickets[], ticket, purchaseId, quantity, razorpayOrderId, amountMinor, currency, keyId, captured }`. Each ticket includes `ticketCode`, `qrPayload` (`nw1.{ticketId}.{ticketCode}.{hmac}`), `status` (`PENDING`\|`CONFIRMED`\|`CANCELLED`\|`USED`\|`REFUNDED`). Local/test auto-captures when Razorpay is unset. |
+| `POST /v1/me/tickets/verify` | customer | Confirm Razorpay payment for a ticket order. Body `{ razorpayOrderId, razorpayPaymentId, razorpaySignature }`. Confirms every ticket on that provider order. This is **not** gate scan. |
+| `GET /v1/me/tickets` | customer | List the caller's tickets. |
+| `GET /v1/me/tickets/{ticketId}` | customer | Ticket detail including `qrPayload` for on-device QR rendering. |
+| `POST /v1/me/tickets/{ticketId}/cancel` | customer | Unpaid/`PENDING` → `CANCELLED`. Paid/`CONFIRMED` → Razorpay refund then `REFUNDED`. |
+| `POST /v1/tickets/scan` | vendor | Gate scan. Body `{ payload }` with the signed `qrPayload`. Marks `CONFIRMED` → `USED`. Invalid HMAC 400; already used 409. |
+| `POST /v1/me/devices` | customer/vendor | Register the current **FCM** token `{ fcmToken, platform: ios\|android\|web }`. Local install tokens (`local-…`) are rejected by the sender. |
+| `DELETE /v1/me/devices` | customer/vendor | Deactivate a token. Body `{ fcmToken }`. |
+| `GET /v1/notifications` | customer | In-app notification inbox. Creating a notification also attempts FCM HTTP v1 when `FCM_*` env is set. |
+| `GET /v1/conversations` | customer/vendor | In-app SSE chat is the primary messaging channel; WhatsApp is for jobs/order ops. |
 
 ## Error, retry, and compatibility rules
 

@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vendor_app/features/auth/presentation/auth_screen.dart';
 import 'package:vendor_app/features/onboarding/data/device_location_service.dart';
-import 'package:vendor_app/features/onboarding/data/shop_location_local_store.dart';
+import 'package:vendor_app/core/storage/local_preferences.dart';
 import 'package:vendor_app/features/onboarding/presentation/shop_setup_screen.dart';
 
 class _FakeDeviceLocationService implements DeviceLocationService {

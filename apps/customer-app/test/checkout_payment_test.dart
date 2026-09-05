@@ -11,16 +11,21 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
-  test('checkout supports direct UPI and COD', () {
+  test('checkout supports direct UPI, Razorpay, and COD', () {
     expect(
       CheckoutPaymentMethod.values,
-      [CheckoutPaymentMethod.upi, CheckoutPaymentMethod.cod],
+      [
+        CheckoutPaymentMethod.upi,
+        CheckoutPaymentMethod.razorpay,
+        CheckoutPaymentMethod.cod,
+      ],
     );
     expect(CheckoutPaymentMethod.upi.apiValue, 'DIRECT_UPI');
+    expect(CheckoutPaymentMethod.razorpay.apiValue, 'RAZORPAY');
     expect(CheckoutPaymentMethod.cod.apiValue, 'COD');
   });
 
-  testWidgets('payment card shows direct UPI and no Razorpay methods', (
+  testWidgets('payment card shows Razorpay alongside UPI and COD', (
     tester,
   ) async {
     await setPhoneSize(tester);
@@ -38,9 +43,9 @@ void main() {
 
     expect(find.text('Direct UPI'), findsOneWidget);
     expect(find.text('Cash on delivery'), findsOneWidget);
+    expect(find.text('Pay with Razorpay'), findsOneWidget);
     expect(find.text('Credit / Debit Card'), findsNothing);
     expect(find.text('Netbanking'), findsNothing);
-    expect(find.text('Pay with Razorpay'), findsNothing);
     expect(
       find.textContaining('Nazdikwala does not hold this money'),
       findsOneWidget,

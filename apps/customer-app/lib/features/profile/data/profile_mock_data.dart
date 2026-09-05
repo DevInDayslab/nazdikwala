@@ -11,6 +11,8 @@ abstract final class ProfileMockData {
       city: 'Bhopal',
       pincode: '462011',
       isDefault: true,
+      latitude: 23.2599,
+      longitude: 77.4126,
     ),
     SavedAddress(
       id: 'addr-work',
@@ -19,6 +21,8 @@ abstract final class ProfileMockData {
       street: 'Arera Colony',
       city: 'Bhopal',
       pincode: '462016',
+      latitude: 23.2156,
+      longitude: 77.4305,
     ),
   ];
 

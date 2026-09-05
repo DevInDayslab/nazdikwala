@@ -22,6 +22,7 @@ class OrdersApiMapper {
       totalAmount: _minorToRupee(json['totalAmountMinor']),
       statusLabel: statusLabel,
       showDetailedTracking: _isTrackable(status),
+      shopId: vendorId.isEmpty ? null : vendorId,
     );
   }
 
@@ -41,6 +42,7 @@ class OrdersApiMapper {
       status: _pastStatus(status),
       activityType: _activityType(json['fulfillmentType'] as String?),
       locality: 'Near you',
+      shopId: vendorId.isEmpty ? null : vendorId,
     );
   }
 

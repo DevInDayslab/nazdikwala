@@ -61,6 +61,12 @@
 	<string>Nazdikwala needs camera access so you can take your shop storefront photo.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Nazdikwala may use the microphone when recording video with the camera.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
+	<key>FirebaseAppDelegateProxyEnabled</key>
+	<false/>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>comgooglemaps</string>

@@ -106,6 +106,31 @@ class CheckoutOrderRepository {
     );
     return assetId;
   }
+
+  Future<RazorpayOrderSession> createRazorpayOrder(String orderId) async {
+    final body = await _apiClient.postJson(
+      '/v1/payments/razorpay/orders',
+      body: {'orderId': orderId},
+    );
+    return RazorpayOrderSession.fromJson(body);
+  }
+
+  Future<void> verifyRazorpayPayment({
+    required String orderId,
+    required String razorpayOrderId,
+    required String razorpayPaymentId,
+    required String razorpaySignature,
+  }) async {
+    await _apiClient.postJson(
+      '/v1/payments/razorpay/verify',
+      body: {
+        'orderId': orderId,
+        'razorpayOrderId': razorpayOrderId,
+        'razorpayPaymentId': razorpayPaymentId,
+        'razorpaySignature': razorpaySignature,
+      },
+    );
+  }
 }
 
 String _idempotencyKey(String vendorId, List<CartLineItem> items) {

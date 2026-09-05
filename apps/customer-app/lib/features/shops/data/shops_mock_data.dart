@@ -387,7 +387,7 @@ abstract final class ShopsMockData {
 
   static ShopItem? shopById(String id) {
     for (final shop in allShopItems) {
-      if (shop.id == id) return shop;
+      if (shop.id == id || shop.nazdikwalaId == id) return shop;
     }
     return null;
   }
@@ -411,7 +411,7 @@ abstract final class ShopsMockData {
     if (shop == null) {
       throw ArgumentError('Unknown shop id: $id');
     }
-    return _details[id] ?? _defaultDetail(shop);
+    return _details[shop.id] ?? _defaultDetail(shop);
   }
 
   static const _defaultReviews = [
@@ -549,7 +549,7 @@ abstract final class ShopsMockData {
       offers.add(
         const ShopOffer(
           title: 'Local delivery',
-          subtitle: 'Vendor or platform delivery where available',
+          subtitle: 'Delivered by the shop',
         ),
       );
     }

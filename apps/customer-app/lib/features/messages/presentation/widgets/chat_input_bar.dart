@@ -71,19 +71,6 @@ class _ChatInputBarState extends State<ChatInputBar> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            _ComposerIconButton(
-              icon: LucideIcons.paperclip,
-              onTap: widget.enabled
-                  ? () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Attachments coming soon'),
-                        ),
-                      );
-                    }
-                  : null,
-            ),
-            HGapPx(8),
             Expanded(
               child: TextField(
                 controller: _controller,
@@ -161,39 +148,6 @@ class _ChatInputBarState extends State<ChatInputBar> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ComposerIconButton extends StatelessWidget {
-  const _ComposerIconButton({
-    required this.icon,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Material(
-      color: AppColors.background,
-      shape: const CircleBorder(),
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: SizedBox(
-          width: r.rw(40),
-          height: r.rw(40),
-          child: Icon(
-            icon,
-            size: r.sp(16),
-            color: onTap == null ? AppColors.textMuted : AppColors.textSecondary,
-          ),
         ),
       ),
     );

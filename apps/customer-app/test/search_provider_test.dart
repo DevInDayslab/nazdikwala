@@ -1,7 +1,6 @@
 import 'package:customer_app/core/storage/local_preferences.dart';
 import 'package:customer_app/features/search/application/search_provider.dart';
 import 'package:customer_app/features/search/data/search_local_store.dart';
-import 'package:customer_app/features/search/data/search_mock_data.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,14 +31,11 @@ void main() {
     return container;
   }
 
-  test('uses seed recents when nothing has been saved yet', () async {
+  test('starts with empty recents when nothing has been saved yet', () async {
     final prefs = await prefsWith();
     final container = containerWith(prefs);
 
-    expect(
-      container.read(searchProvider).recentSearches,
-      SearchMockData.recentSearches,
-    );
+    expect(container.read(searchProvider).recentSearches, isEmpty);
     expect(container.read(searchProvider).hasActiveQuery, isFalse);
   });
 

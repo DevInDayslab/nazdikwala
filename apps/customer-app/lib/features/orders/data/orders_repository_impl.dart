@@ -65,4 +65,18 @@ class OrdersRepositoryImpl implements OrdersRepository {
       body: {'reason': reason},
     );
   }
+
+  @override
+  Future<OrderDetail> cancelOrder({
+    required String orderId,
+    String? reason,
+  }) async {
+    final body = await _apiClient.postJson(
+      '/v1/orders/$orderId/cancel',
+      body: {
+        if (reason != null && reason.isNotEmpty) 'reason': reason,
+      },
+    );
+    return OrdersApiMapper.toOrderDetail(body);
+  }
 }

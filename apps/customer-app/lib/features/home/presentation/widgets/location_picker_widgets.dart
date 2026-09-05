@@ -4,23 +4,32 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/location/place_suggestion.dart';
 import '../../../onboarding/domain/onboarding_state.dart';
 import '../../../profile/data/profile_models.dart';
-import '../../data/location_picker_models.dart';
 
 String locationPickerTitle(OnboardingState location) {
-  if (location.addressLabel.isNotEmpty) {
+  if (location.hasUserChosenLocation && location.addressLabel.isNotEmpty) {
     return location.addressLabel;
   }
-  return 'Home';
+  if (location.hasUserChosenLocation && location.street.isNotEmpty) {
+    return location.street;
+  }
+  return 'Set your location';
 }
 
 String locationPickerSubtitle(OnboardingState location) {
+  if (!location.hasUserChosenLocation) {
+    return 'Enable GPS or search an area';
+  }
   final parts = [
     if (location.houseNumber.isNotEmpty) location.houseNumber,
     if (location.street.isNotEmpty) location.street,
     if (location.city.isNotEmpty) location.city,
   ];
+  if (parts.isEmpty) {
+    return 'Enable GPS or search an area';
+  }
   return parts.join(', ');
 }
 
@@ -29,12 +38,12 @@ class LocationPickerHeader extends StatelessWidget {
     super.key,
     required this.title,
     required this.subtitle,
-    required this.onClose,
+    this.onClose,
   });
 
   final String title;
   final String subtitle;
-  final VoidCallback onClose;
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +53,14 @@ class LocationPickerHeader extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(8), r.rw(16), 0),
       child: Row(
         children: [
-          _RoundIconButton(icon: LucideIcons.arrowLeft, onTap: onClose),
+          if (onClose != null)
+            _RoundIconButton(
+              key: const Key('location-picker-close'),
+              icon: LucideIcons.arrowLeft,
+              onTap: onClose!,
+            )
+          else
+            SizedBox(width: r.rw(38), height: r.rw(38)),
           HGapPx(12),
           Expanded(
             child: Column(
@@ -261,19 +277,20 @@ class LocationPickerAddressTile extends StatelessWidget {
 class LocationPickerLocalityTile extends StatelessWidget {
   const LocationPickerLocalityTile({
     super.key,
-    required this.locality,
+    required this.suggestion,
     required this.onTap,
   });
 
-  final PopularLocality locality;
+  final PlaceSuggestion suggestion;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return _LocationListTile(
       icon: LucideIcons.trendingUp,
-      title: locality.title,
-      distanceLabel: locality.distanceLabel,
+      title: suggestion.title,
+      subtitle: suggestion.subtitle,
+      distanceLabel: '',
       onTap: onTap,
     );
   }
@@ -360,15 +377,17 @@ class _LocationListTile extends StatelessWidget {
                             ),
                           ),
                         ),
-                        HGapPx(8),
-                        Text(
-                          distanceLabel,
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(12),
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textMuted,
+                        if (distanceLabel.isNotEmpty) ...[
+                          HGapPx(8),
+                          Text(
+                            distanceLabel,
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(12),
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textMuted,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                     if (subtitle != null) ...[
@@ -397,7 +416,11 @@ class _LocationListTile extends StatelessWidget {
 }
 
 class _RoundIconButton extends StatelessWidget {
-  const _RoundIconButton({required this.icon, required this.onTap});
+  const _RoundIconButton({
+    super.key,
+    required this.icon,
+    required this.onTap,
+  });
 
   final IconData icon;
   final VoidCallback onTap;

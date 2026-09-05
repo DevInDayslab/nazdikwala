@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../auth/application/session_guard.dart';
@@ -13,8 +14,10 @@ import '../application/cart_provider.dart';
 import '../application/checkout_delivery_provider.dart';
 import '../application/checkout_order_repository_provider.dart';
 import '../data/cart_models.dart';
+import '../data/checkout_address_format.dart';
 import '../data/checkout_constants.dart';
 import '../data/checkout_delivery_models.dart';
+import '../data/checkout_razorpay_payment.dart';
 import 'checkout_navigation.dart';
 import 'widgets/checkout_payment_widgets.dart';
 import 'widgets/checkout_widgets.dart';
@@ -44,17 +47,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     return null;
   }
 
-  String _formatAddress(OnboardingState profile) {
-    final name = profile.fullName.isNotEmpty
-        ? profile.fullName
-        : 'Rahul Sharma';
-    final street = profile.street.isNotEmpty
-        ? profile.street.replaceAll(' Zone 2', '')
-        : 'MP Nagar';
-    final city = profile.city.isNotEmpty ? profile.city : 'Bhopal';
-    final pincode = profile.pincode.isNotEmpty ? profile.pincode : '462011';
-
-    return '$name, $street, $city, $pincode';
+  String _formatAddress() {
+    return checkoutDeliveryAddressLine(
+      addresses: ref.read(profileProvider).addresses,
+      onboarding: ref.read(onboardingProvider),
+    );
   }
 
   void _syncDeliverySelectionIfNeeded(
@@ -147,6 +144,27 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       // Independent per-vendor order: clear only this seller from the cart.
       cartNotifier.removeSellerItems(widget.sellerId);
 
+      if (_paymentMethod == CheckoutPaymentMethod.razorpay) {
+        try {
+          await collectRazorpayForOrder(
+            repository: ref.read(checkoutOrderRepositoryProvider),
+            orderId: order.id,
+          );
+        } on StateError catch (error) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(error.message)),
+            );
+          }
+        } on ApiException catch (error) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(error.message)),
+            );
+          }
+        }
+      }
+
       if (!mounted) return;
       await openCheckoutConfirmation(
         context,
@@ -183,7 +201,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   @override
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
-    final profile = ref.watch(onboardingProvider);
+    ref.watch(profileProvider);
+    ref.watch(onboardingProvider);
     final group = _sellerGroup(cart);
     final fulfillmentAsync =
         ref.watch(checkoutVendorFulfillmentProvider(widget.sellerId));
@@ -238,7 +257,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       ),
       data: (vendorFulfillment) => _buildCheckoutBody(
         group: group,
-        profile: profile,
         vendorFulfillment: vendorFulfillment,
       ),
     );
@@ -246,7 +264,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   Widget _buildCheckoutBody({
     required CartSellerGroup group,
-    required OnboardingState profile,
     required VendorCheckoutFulfillment vendorFulfillment,
   }) {
     final deliverySelection =
@@ -306,14 +323,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   if (isDelivery) ...[
                     VGapPx(12),
                     CheckoutAddressCard(
-                      addressLine: _formatAddress(profile),
-                      onChange: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Address change coming soon'),
-                          ),
-                        );
-                      },
+                      addressLine: _formatAddress(),
+                      onChange: () => context.push(AppRoutes.profileAddresses),
                     ),
                     if (deliveryConfig.supportsFastDelivery) ...[
                       VGapPx(12),

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/config/app_config.dart';
+import '../../../core/payments/razorpay_checkout.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
@@ -62,10 +64,60 @@ class EventDetailScreen extends ConsumerWidget {
   }
 }
 
-class _EventDetailBody extends StatelessWidget {
+class _EventDetailBody extends ConsumerStatefulWidget {
   const _EventDetailBody({required this.event});
 
   final LocalEvent event;
+
+  @override
+  ConsumerState<_EventDetailBody> createState() => _EventDetailBodyState();
+}
+
+class _EventDetailBodyState extends ConsumerState<_EventDetailBody> {
+  int _quantity = 1;
+  bool _buying = false;
+
+  LocalEvent get event => widget.event;
+
+  Future<void> _buy() async {
+    if (!AppConfig.useApi) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Connect the API to buy tickets')),
+      );
+      return;
+    }
+    setState(() => _buying = true);
+    try {
+      final repo = ref.read(eventsRepositoryProvider);
+      final session = await repo.purchaseTickets(event.id, quantity: _quantity);
+      if (!session.captured &&
+          session.razorpayOrderId != null &&
+          session.razorpayOrderId!.isNotEmpty) {
+        final paid = await RazorpayCheckout().open(
+          keyId: session.keyId,
+          amountMinor: session.amountMinor,
+          orderId: session.razorpayOrderId,
+          name: event.title,
+        );
+        await repo.verifyPurchase(
+          razorpayOrderId: paid.orderId,
+          razorpayPaymentId: paid.paymentId,
+          razorpaySignature: paid.signature,
+        );
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Ticket ${session.ticket.ticketCode} confirmed')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      );
+    } finally {
+      if (mounted) setState(() => _buying = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -125,6 +177,33 @@ class _EventDetailBody extends StatelessWidget {
             ),
           ),
         ],
+        VGapPx(20),
+        Text(
+          '${event.priceLabel} per ticket',
+          style: GoogleFonts.inter(
+            fontSize: r.sp(16),
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        VGapPx(12),
+        Row(
+          children: [
+            IconButton(
+              onPressed: _quantity > 1 ? () => setState(() => _quantity--) : null,
+              icon: const Icon(Icons.remove_circle_outline),
+            ),
+            Text('$_quantity', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+            IconButton(
+              onPressed: _quantity < 10 ? () => setState(() => _quantity++) : null,
+              icon: const Icon(Icons.add_circle_outline),
+            ),
+            const Spacer(),
+            FilledButton(
+              onPressed: _buying ? null : _buy,
+              child: Text(_buying ? 'Buying…' : 'Buy tickets'),
+            ),
+          ],
+        ),
       ],
     );
   }

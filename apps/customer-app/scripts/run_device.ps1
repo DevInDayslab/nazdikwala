@@ -47,23 +47,26 @@ $config = Read-DotEnvFile -Path $dotEnvFile
 if (Test-Path $jsonEnvFile) {
     $jsonConfig = Get-Content $jsonEnvFile -Raw | ConvertFrom-Json
     foreach ($property in $jsonConfig.PSObject.Properties) {
-        if (-not $config.ContainsKey($property.Name) -or [string]::IsNullOrWhiteSpace($config[$property.Name])) {
+        # Keep explicit empty .env values (used to disable MSG91 locally).
+        if (-not $config.ContainsKey($property.Name)) {
             $config[$property.Name] = [string]$property.Value
         }
     }
 }
 
 $apiBaseUrl = if ($config["API_BASE_URL"]) { $config["API_BASE_URL"] } else { "http://127.0.0.1:8080" }
-$widgetId = $config["MSG91_WIDGET_ID"]
-$widgetAuthToken = $config["MSG91_WIDGET_AUTH_TOKEN"]
-
-if ([string]::IsNullOrWhiteSpace($widgetId) -or [string]::IsNullOrWhiteSpace($widgetAuthToken)) {
-    Write-Error "MSG91_WIDGET_ID and MSG91_WIDGET_AUTH_TOKEN are required in apps/customer-app/.env"
+$widgetId = [string]$config["MSG91_WIDGET_ID"]
+$widgetAuthToken = [string]$config["MSG91_WIDGET_AUTH_TOKEN"]
+$msg91Configured = -not [string]::IsNullOrWhiteSpace($widgetId) -and -not [string]::IsNullOrWhiteSpace($widgetAuthToken)
+if (-not $msg91Configured) {
+    $widgetId = ""
+    $widgetAuthToken = ""
 }
 
+# Empty MSG91 credentials are valid for local/dev direct backend OTP.
 $msg91Config = [ordered]@{
-    MSG91_WIDGET_ID = $widgetId
-    MSG91_WIDGET_AUTH_TOKEN = $widgetAuthToken
+    MSG91_WIDGET_ID = if ($msg91Configured) { $widgetId } else { "" }
+    MSG91_WIDGET_AUTH_TOKEN = if ($msg91Configured) { $widgetAuthToken } else { "" }
 }
 $msg91Config | ConvertTo-Json | Set-Content -Path $msg91Asset -Encoding UTF8
 
@@ -81,7 +84,11 @@ $flutterArgs = @(
     "--dart-define=MSG91_WIDGET_AUTH_TOKEN=$widgetAuthToken"
 )
 
-Write-Host "Starting Flutter with MSG91 widget credentials from .env ..."
+if ($msg91Configured) {
+    Write-Host "Starting Flutter with MSG91 widget credentials from .env ..."
+} else {
+    Write-Host "Starting Flutter with direct backend OTP (MSG91 widget disabled) ..."
+}
 & flutter @flutterArgs
 
 Write-Host ""

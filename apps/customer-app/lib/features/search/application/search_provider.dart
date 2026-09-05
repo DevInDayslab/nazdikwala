@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/search_local_store.dart';
-import '../data/search_mock_data.dart';
 
 const searchRecentLimit = 8;
 const searchDebounceDuration = Duration(milliseconds: 400);
@@ -30,7 +29,7 @@ class SearchNotifier extends Notifier<SearchState> {
   @override
   SearchState build() {
     final stored = _store.loadRecent();
-    return SearchState(recentSearches: stored ?? SearchMockData.recentSearches);
+    return SearchState(recentSearches: stored ?? const []);
   }
 
   List<String> _recentsWith(String trimmed) {

@@ -14,3 +14,15 @@ final localEventDetailProvider =
     FutureProvider.family<LocalEvent, String>((ref, eventId) async {
   return ref.watch(eventsRepositoryProvider).getEvent(eventId);
 });
+
+final myEventTicketsProvider = FutureProvider<List<EventTicket>>((ref) async {
+  if (!AppConfig.useApi) {
+    return const [];
+  }
+  return ref.watch(eventsRepositoryProvider).listMyTickets();
+});
+
+final myEventTicketDetailProvider =
+    FutureProvider.family<EventTicket, String>((ref, ticketId) {
+  return ref.watch(eventsRepositoryProvider).getTicket(ticketId);
+});

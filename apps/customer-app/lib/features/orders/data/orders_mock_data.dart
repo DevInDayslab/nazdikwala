@@ -274,6 +274,7 @@ abstract final class OrdersMockData {
         serviceName: 'Nazdikwala Delivery',
       ),
       currentStage: OrderStage.outForDelivery,
+      rawOrderStatus: 'OUT_FOR_DELIVERY',
       isVerified: true,
       etaMinutes: 5,
     ),
@@ -312,6 +313,8 @@ abstract final class OrdersMockData {
       deliveryAddress: _homeAddress,
       couponLabel: 'FRESH180',
       currentStage: OrderStage.confirmed,
+      rawOrderStatus: 'CONFIRMED',
+      actions: ['view_order', 'cancel_order'],
       isVerified: true,
     ),
     OrderDetail(

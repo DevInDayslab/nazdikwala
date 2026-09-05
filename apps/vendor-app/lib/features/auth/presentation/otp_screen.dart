@@ -150,10 +150,6 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
       ref.invalidate(authSessionProvider);
       ref.invalidate(myVendorProvider);
-      if (!mounted) return;
-      while (Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
-      }
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {

@@ -246,3 +246,26 @@ int _minorToRupees(dynamic value) {
   }
   return 0;
 }
+
+class RazorpayOrderSession {
+  const RazorpayOrderSession({
+    required this.orderId,
+    required this.razorpayOrderId,
+    required this.amountMinor,
+    required this.keyId,
+  });
+
+  factory RazorpayOrderSession.fromJson(Map<String, dynamic> json) {
+    return RazorpayOrderSession(
+      orderId: json['orderId'] as String? ?? '',
+      razorpayOrderId: json['razorpayOrderId'] as String? ?? '',
+      amountMinor: (json['amountMinor'] as num?)?.toInt() ?? 0,
+      keyId: json['keyId'] as String? ?? '',
+    );
+  }
+
+  final String orderId;
+  final String razorpayOrderId;
+  final int amountMinor;
+  final String keyId;
+}

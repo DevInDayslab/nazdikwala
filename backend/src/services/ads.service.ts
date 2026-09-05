@@ -1,5 +1,7 @@
 import type { Repositories } from "../repositories/index.js";
+import type { WalletService } from "./wallet.service.js";
 import { haversineDistanceMeters } from "../utils/geo.js";
+import { parseNumeric, toMinorUnits } from "../utils/money.js";
 import {
   badRequest,
   notFound,
@@ -105,7 +107,10 @@ export class AdsBillingModule {
 export class AdsService {
   private readonly billing = new AdsBillingModule();
 
-  constructor(private readonly repos: Repositories) {}
+  constructor(
+    private readonly repos: Repositories,
+    private readonly wallet: WalletService,
+  ) {}
 
   private async requireVendor(userId: string) {
     const vendor = await this.repos.vendor.findByOwnerUserId(userId);
@@ -113,6 +118,41 @@ export class AdsService {
       throw notFound("Vendor profile not found");
     }
     return vendor;
+  }
+
+  async getAdWallet(userId: string) {
+    const vendor = await this.requireVendor(userId);
+    return this.wallet.getAdWallet(vendor.id);
+  }
+
+  async listAdWalletTransactions(userId: string, limit = 20) {
+    const vendor = await this.requireVendor(userId);
+    const wallet = await this.wallet.getWalletByKey(
+      {
+        ownerType: "VENDOR",
+        ownerId: vendor.id,
+        walletType: "AD",
+      },
+      limit,
+    );
+    return { data: wallet.transactions };
+  }
+
+  async createAdWalletTopUp(userId: string, amountMinor: number) {
+    const vendor = await this.requireVendor(userId);
+    return this.wallet.createAdTopUp(userId, vendor.id, amountMinor);
+  }
+
+  async verifyAdWalletTopUp(
+    userId: string,
+    input: {
+      razorpayOrderId: string;
+      razorpayPaymentId: string;
+      razorpaySignature: string;
+    },
+  ) {
+    const vendor = await this.requireVendor(userId);
+    return this.wallet.verifyAdTopUp(userId, vendor.id, input);
   }
 
   private async requireOwnedCampaign(userId: string, campaignId: string) {
@@ -413,7 +453,15 @@ export class AdsService {
     startOfDay.setHours(0, 0, 0, 0);
 
     const ranked: RankedAd[] = [];
+    const vendorIds = [...new Set(rows.map((row) => row.ad.vendorId))];
+    const balances = await this.repos.wallet.findAdBalancesByVendorIds(vendorIds);
     for (const row of rows) {
+      const walletBalanceMinor = toMinorUnits(
+        parseNumeric(balances.get(row.ad.vendorId) ?? "0"),
+      );
+      if (walletBalanceMinor < row.campaign.bidAmountMinor) {
+        continue;
+      }
       const dailySpend = await this.repos.ad.getDailySpendMinor(
         row.campaign.id,
         startOfDay,
@@ -653,18 +701,32 @@ export class AdsService {
       throw tooManyRequests("Duplicate click ignored");
     }
 
+    const charged = await this.repos.wallet.chargeAdClick({
+      vendorId: campaign.vendorId,
+      campaignId: campaign.id,
+      amountMinor: campaign.bidAmountMinor,
+    });
+    if (!charged.ok) {
+      throw unprocessable(
+        charged.reason === "INSUFFICIENT_WALLET"
+          ? "Ad wallet balance insufficient"
+          : "Campaign budget exhausted",
+      );
+    }
+    if (charged.spentMinor >= charged.budgetMinor) {
+      await this.repos.ad.updateCampaign(campaign.id, { status: "COMPLETED" });
+      const campaignAds = await this.repos.ad.listAdsByCampaign(campaign.id);
+      for (const ad of campaignAds) {
+        await this.repos.ad.updateAd(ad.id, { status: "INACTIVE" });
+      }
+    }
+
     const event = await this.repos.ad.recordEvent({
       adId,
       vendorId: ad.vendorId,
       userId: userId ?? null,
       eventType: "CLICK",
     });
-
-    await this.billing.chargeClick(
-      this.repos,
-      campaign.id,
-      campaign.bidAmountMinor,
-    );
 
     return { id: event.id };
   }

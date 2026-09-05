@@ -463,6 +463,7 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       shopIsOpen: summary.shopIsOpen,
       lastMessageAt: DateTime.tryParse(summary.lastMessageAt ?? ''),
       peerPhone: summary.vendorPhone,
+      orderId: summary.orderId,
     );
   }
 
