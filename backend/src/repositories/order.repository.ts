@@ -491,7 +491,12 @@ export class OrderRepository {
     return this.db
       .select()
       .from(orders)
-      .where(eq(orders.orderStatus, "DISPUTED"))
+      .where(
+        or(
+          eq(orders.paymentStatus, "DISPUTED"),
+          eq(orders.orderStatus, "DISPUTED"),
+        ),
+      )
       .orderBy(desc(orders.createdAt))
       .limit(100);
   }

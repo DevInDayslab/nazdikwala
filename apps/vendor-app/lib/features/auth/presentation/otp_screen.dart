@@ -142,8 +142,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       if (!mounted) return;
       if (session == null) {
         setState(() {
-          _errorMessage =
-              'Invalid OTP. Use ${AppConstants.defaultOtp} for development.';
+          _errorMessage = 'Invalid OTP. Please try again.';
         });
         return;
       }

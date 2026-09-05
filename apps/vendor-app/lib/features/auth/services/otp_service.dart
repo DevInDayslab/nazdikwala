@@ -1,7 +1,7 @@
 import 'package:sendotp_flutter_sdk/sendotp_flutter_sdk.dart';
 
-import '../../../core/config/device_config.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/config/device_config.dart';
 
 class OtpException implements Exception {
   const OtpException(this.message);
@@ -24,7 +24,7 @@ class OtpService {
     _initialized = true;
   }
 
-  bool get isConfigured => _initialized;
+  bool get isMockMode => !_initialized;
 
   String _normalizeIdentifier(String phone) {
     final digits = phone.replaceAll(RegExp(r'\D'), '');
@@ -34,9 +34,9 @@ class OtpService {
   }
 
   Future<String> sendOtp(String phone) async {
-    if (!isConfigured) {
+    if (isMockMode) {
       throw const OtpException(
-        'MSG91 widget is not configured. Use OTP ${AppConstants.defaultOtp} in development.',
+        'MSG91 widget is not configured. Add MSG91_WIDGET_ID and MSG91_WIDGET_AUTH_TOKEN to apps/vendor-app/.env, then rerun .\\scripts\\run_device.ps1',
       );
     }
 
@@ -59,8 +59,8 @@ class OtpService {
   }
 
   Future<String> resendOtp(String reqId) async {
-    if (!isConfigured) {
-      throw const OtpException('MSG91 resend is not available without widget config.');
+    if (isMockMode) {
+      throw const OtpException('MSG91 resend is not available in mock mode.');
     }
 
     final result = await OTPWidget.retryOTP({'reqId': reqId});
@@ -78,8 +78,8 @@ class OtpService {
     required String reqId,
     required String otp,
   }) async {
-    if (!isConfigured) {
-      throw const OtpException('MSG91 verification requires widget configuration.');
+    if (isMockMode) {
+      throw const OtpException('MSG91 verification is not available in mock mode.');
     }
 
     final normalizedOtp = otp.replaceAll(RegExp(r'\D'), '');
@@ -103,6 +103,11 @@ class OtpService {
       if (value is String && value.trim().isNotEmpty) {
         return value.trim();
       }
+    }
+
+    final message = result['message'];
+    if (message is String && message.trim().split('.').length >= 3) {
+      return message.trim();
     }
 
     throw const OtpException('OTP verified but access token is missing.');

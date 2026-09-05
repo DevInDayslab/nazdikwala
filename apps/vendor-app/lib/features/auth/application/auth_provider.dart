@@ -55,6 +55,15 @@ String _tenDigitPhone(String phone) {
   return digits;
 }
 
+Future<void> checkVendorPhoneAvailability(WidgetRef ref, String phone) async {
+  if (!AppConfig.useApi) return;
+
+  final normalizedPhone = _tenDigitPhone(phone);
+  await ref
+      .read(authRepositoryProvider)
+      .checkVendorPhoneAvailability(normalizedPhone);
+}
+
 Future<String> requestVendorLoginOtp(WidgetRef ref, String phone) async {
   if (!AppConfig.useApi) {
     return phone;
@@ -62,12 +71,21 @@ Future<String> requestVendorLoginOtp(WidgetRef ref, String phone) async {
 
   final normalizedPhone = _tenDigitPhone(phone);
 
+  await checkVendorPhoneAvailability(ref, normalizedPhone);
+
   if (DeviceConfig.isMsg91Configured) {
     return ref.read(otpServiceProvider).sendOtp(normalizedPhone);
   }
 
-  await ref.read(authRepositoryProvider).requestVendorOtp(normalizedPhone);
-  return normalizedPhone;
+  if (AppConfig.useDevOtp) {
+    await ref.read(authRepositoryProvider).requestVendorOtp(normalizedPhone);
+    return normalizedPhone;
+  }
+
+  throw StateError(
+    'MSG91 is not configured. Add MSG91_WIDGET_ID and MSG91_WIDGET_AUTH_TOKEN '
+    'to apps/vendor-app/.env, then run .\\scripts\\run_device.ps1',
+  );
 }
 
 Future<String> resendVendorLoginOtp(WidgetRef ref, String reqId) async {

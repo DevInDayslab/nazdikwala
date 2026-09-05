@@ -67,7 +67,7 @@ describe("customer ↔ vendor integration", () => {
       if (!hasDatabase) return;
 
       const vendorToken = await loginVendor(vendorPhone);
-      const shopName = `Integration Shop ${uniqueSuffix}`;
+      const shopName = `Onboarded Mart ${uniqueSuffix}`;
 
       const createVendorResponse = await app.inject({
         method: "POST",
@@ -93,7 +93,7 @@ describe("customer ↔ vendor integration", () => {
 
       const discoveryResponse = await app.inject({
         method: "GET",
-        url: `/v1/discovery?lat=${shopLat}&lng=${shopLng}&radiusMeters=5000`,
+        url: `/v1/discovery?lat=${shopLat}&lng=${shopLng}&radiusMeters=5000&limit=100`,
       });
       expect(discoveryResponse.statusCode).toBe(200);
       const discovery = discoveryResponse.json() as {

@@ -3,6 +3,7 @@ import postgres from "postgres";
 
 import { verifyPendingOwnerVendors } from "../db/verify-pending-vendors.js";
 import { vendors } from "../db/schema/index.js";
+import { isTestVendorName } from "../utils/test-vendors.js";
 import { isNotNull } from "drizzle-orm";
 
 const DEFAULT_LAT = Number.parseFloat(process.env.SEED_LAT ?? "23.2599");
@@ -25,7 +26,7 @@ function haversineDistanceMeters(
 }
 
 function isIntegrationTestVendor(name: string) {
-  return /^Integration Shop \d+$/.test(name);
+  return isTestVendorName(name);
 }
 
 function parseArg(name: string): string | undefined {

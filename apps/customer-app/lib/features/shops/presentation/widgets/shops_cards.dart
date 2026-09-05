@@ -291,7 +291,7 @@ class ShopListCard extends StatelessWidget {
                         ),
                         VGapPx(4),
                         Text(
-                          '${shop.category} · ${shop.rating}★ (${shop.reviewCount}) · ${shop.distance}',
+                          '${shop.category ?? 'Local shop'} · ${shop.rating}★ (${shop.reviewCount}) · ${shop.distance ?? 'Nearby'}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(

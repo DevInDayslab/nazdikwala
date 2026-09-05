@@ -15,11 +15,13 @@ import {
   products,
   services,
   subscriptionPlans,
+  users,
   vendorOperatingHours,
   vendorPaymentProfiles,
   vendors,
 } from "./schema/index.js";
 import { PLATFORM_CATEGORIES } from "./seed/platform-categories.js";
+import { hashPassword } from "../utils/password.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -54,8 +56,55 @@ async function seedOperatingHours(
   }
 }
 
+async function seedAdminUser() {
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email || !password) {
+    return;
+  }
+
+  const phone = process.env.ADMIN_PHONE?.trim() ?? "+910000000001";
+  const passwordHash = await hashPassword(password);
+  const existing = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, email))
+    .limit(1);
+
+  if (existing[0]) {
+    if (existing[0].role !== "ADMIN") {
+      console.warn(
+        `Skipping admin seed: ${email} already exists with role ${existing[0].role}`,
+      );
+      return;
+    }
+    await db
+      .update(users)
+      .set({
+        passwordHash,
+        name: process.env.ADMIN_NAME?.trim() || existing[0].name || "Admin",
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, existing[0].id));
+    console.info(`Updated admin user password for ${email}`);
+    return;
+  }
+
+  await db.insert(users).values({
+    phone,
+    email,
+    passwordHash,
+    name: process.env.ADMIN_NAME?.trim() || "Admin",
+    role: "ADMIN",
+    isVerified: true,
+  });
+  console.info(`Seeded admin user ${email}`);
+}
+
 async function seed() {
   console.info("Seeding development data...");
+
+  await seedAdminUser();
 
   await db
     .insert(categories)

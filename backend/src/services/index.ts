@@ -61,7 +61,7 @@ export function createServices(repos: Repositories, config: Env) {
   const vendorCatalog = new VendorCatalogService(repos, notificationDispatch);
   const messaging = new MessagingService(repos);
   const verticals = new VerticalsService(repos, notificationDispatch);
-  const admin = new AdminService(repos, config);
+  const admin = new AdminService(repos, config, notificationDispatch);
   const orderScheduler = new OrderSchedulerService(repos, notificationDispatch);
   const device = new DeviceService(repos);
   const report = new ReportService(repos);

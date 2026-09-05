@@ -3,25 +3,57 @@ import { timingSafeEqual } from "node:crypto";
 
 import { authenticate } from "../middleware/authenticate.js";
 import { requireRoles } from "../middleware/authorize.js";
-import { validateBody, validateParams } from "../middleware/validate.js";
-import type { AuthenticatedRequest } from "../types/auth.js";
+import {
+  validateBody,
+  validateParams,
+  validateQuery,
+} from "../middleware/validate.js";
 import { badRequest } from "../utils/errors.js";
 import {
-  adminVendorVerificationBodySchema,
+  adminAdCampaignsQuerySchema,
+  adminBroadcastBodySchema,
+  adminCouponStatusBodySchema,
+  adminCouponsQuerySchema,
+  adminDeliveryPartnersQuerySchema,
+  adminDeliveryVerificationBodySchema,
   adminDisputeResolveBodySchema,
+  adminMasterProductsQuerySchema,
+  adminOrdersQuerySchema,
+  adminPaginationQuerySchema,
+  adminPasswordLoginBodySchema,
+  adminPaymentsQuerySchema,
+  adminPlatformCouponBodySchema,
+  adminUserStatusBodySchema,
+  adminUsersQuerySchema,
+  adminVendorVerificationBodySchema,
+  adminVendorsQuerySchema,
+  adCampaignIdParamsSchema,
   authLoginBodySchema,
+  couponIdParamsSchema,
+  deliveryPartnerIdParamsSchema,
   orderIdParamsSchema,
-  reportCreateBodySchema,
   reportIdParamsSchema,
   reportResolveBodySchema,
+  userIdParamsSchema,
   vendorIdParamsSchema,
 } from "../validators/index.js";
+
+const adminAuth = [authenticate, requireRoles("ADMIN")];
 
 export async function registerAdminRoutes(app: FastifyInstance) {
   const services = app.services!;
 
   app.post(
     "/admin/auth/login",
+    { preHandler: validateBody(adminPasswordLoginBodySchema) },
+    async (request) => {
+      const body = request.body as { identifier: string; password: string };
+      return services.admin.loginWithPassword(body.identifier, body.password);
+    },
+  );
+
+  app.post(
+    "/admin/auth/login/phone",
     { preHandler: validateBody(authLoginBodySchema) },
     async (request) => {
       const body = request.body as { access_token: string; phone: string };
@@ -31,22 +63,130 @@ export async function registerAdminRoutes(app: FastifyInstance) {
 
   app.get(
     "/admin/dashboard",
-    { preHandler: [authenticate, requireRoles("ADMIN")] },
+    { preHandler: adminAuth },
     async () => services.admin.getDashboard(),
   );
 
   app.get(
+    "/admin/analytics",
+    { preHandler: adminAuth },
+    async () => services.admin.getAnalytics(),
+  );
+
+  app.get(
+    "/admin/users",
+    { preHandler: [...adminAuth, validateQuery(adminUsersQuerySchema)] },
+    async (request) => {
+      const query = request.query as {
+        search?: string;
+        role?: "CUSTOMER" | "VENDOR" | "DELIVERY_PARTNER";
+        isActive?: boolean;
+        limit?: number;
+        offset?: number;
+      };
+      return services.admin.listUsers(query);
+    },
+  );
+
+  app.get(
+    "/admin/users/:userId",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(userIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const { userId } = request.params as { userId: string };
+      return services.admin.getUser(userId);
+    },
+  );
+
+  app.patch(
+    "/admin/users/:userId/status",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(userIdParamsSchema),
+        validateBody(adminUserStatusBodySchema),
+      ],
+    },
+    async (request) => {
+      const { userId } = request.params as { userId: string };
+      const body = request.body as { isActive: boolean };
+      return services.admin.updateUserStatus(userId, body.isActive);
+    },
+  );
+
+  app.get(
+    "/admin/vendors",
+    { preHandler: [...adminAuth, validateQuery(adminVendorsQuerySchema)] },
+    async (request) => {
+      const query = request.query as {
+        search?: string;
+        verificationStatus?: "PENDING" | "VERIFIED" | "REJECTED" | "SUSPENDED";
+        operationalStatus?: "OPEN" | "CLOSED" | "BUSY";
+        limit?: number;
+        offset?: number;
+      };
+      return services.admin.listVendors(query);
+    },
+  );
+
+  app.get(
     "/admin/vendors/pending",
-    { preHandler: [authenticate, requireRoles("ADMIN")] },
+    { preHandler: adminAuth },
     async () => ({ data: await services.admin.listPendingVendors() }),
+  );
+
+  app.get(
+    "/admin/vendors/:vendorId",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(vendorIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const { vendorId } = request.params as { vendorId: string };
+      return services.admin.getVendor(vendorId);
+    },
+  );
+
+  app.get(
+    "/admin/vendors/:vendorId/products",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(vendorIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const { vendorId } = request.params as { vendorId: string };
+      return services.admin.getVendorProducts(vendorId);
+    },
+  );
+
+  app.get(
+    "/admin/vendors/:vendorId/orders",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(vendorIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const { vendorId } = request.params as { vendorId: string };
+      const limit = Number((request.query as { limit?: string }).limit) || 25;
+      return services.admin.getVendorOrders(vendorId, limit);
+    },
   );
 
   app.post(
     "/admin/vendors/:vendorId/verification",
     {
       preHandler: [
-        authenticate,
-        requireRoles("ADMIN"),
+        ...adminAuth,
         validateParams(vendorIdParamsSchema),
         validateBody(adminVendorVerificationBodySchema),
       ],
@@ -66,8 +206,336 @@ export async function registerAdminRoutes(app: FastifyInstance) {
   );
 
   app.get(
+    "/admin/orders",
+    { preHandler: [...adminAuth, validateQuery(adminOrdersQuerySchema)] },
+    async (request) => {
+      const query = request.query as Record<string, string | number | undefined>;
+      return services.admin.listOrders({
+        search: query.search as string | undefined,
+        orderStatus: query.orderStatus as string | undefined,
+        paymentStatus: query.paymentStatus as string | undefined,
+        paymentMode: query.paymentMode as string | undefined,
+        vendorId: query.vendorId as string | undefined,
+        userId: query.userId as string | undefined,
+        limit: query.limit as number | undefined,
+        offset: query.offset as number | undefined,
+      });
+    },
+  );
+
+  app.get(
+    "/admin/orders/:orderId",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(orderIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const { orderId } = request.params as { orderId: string };
+      return services.admin.getOrder(orderId);
+    },
+  );
+
+  app.get(
+    "/admin/orders/disputed",
+    { preHandler: adminAuth },
+    async () => ({ data: await services.admin.listDisputedOrders() }),
+  );
+
+  app.post(
+    "/admin/orders/:orderId/dispute/resolve",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(orderIdParamsSchema),
+        validateBody(adminDisputeResolveBodySchema),
+      ],
+    },
+    async (request) => {
+      const { orderId } = request.params as { orderId: string };
+      const body = request.body as {
+        resolution: "confirm_payment" | "cancel_order";
+        notes?: string;
+      };
+      return services.admin.resolveDisputedOrder(
+        orderId,
+        body.resolution,
+        body.notes,
+      );
+    },
+  );
+
+  app.get(
+    "/admin/payments",
+    { preHandler: [...adminAuth, validateQuery(adminPaymentsQuerySchema)] },
+    async (request) => {
+      const query = request.query as {
+        status?: string;
+        paymentMode?: string;
+        limit?: number;
+        offset?: number;
+      };
+      return services.admin.listPayments(query);
+    },
+  );
+
+  app.get(
+    "/admin/refunds",
+    { preHandler: [...adminAuth, validateQuery(adminPaginationQuerySchema)] },
+    async (request) => {
+      const query = request.query as { limit?: number; offset?: number };
+      return services.admin.listRefunds(query);
+    },
+  );
+
+  app.get(
+    "/admin/delivery-partners",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateQuery(adminDeliveryPartnersQuerySchema),
+      ],
+    },
+    async (request) => {
+      const query = request.query as {
+        verificationStatus?: string;
+        availabilityStatus?: string;
+        limit?: number;
+        offset?: number;
+      };
+      return services.admin.listDeliveryPartners(query);
+    },
+  );
+
+  app.get(
+    "/admin/delivery-partners/:partnerId",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(deliveryPartnerIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const { partnerId } = request.params as { partnerId: string };
+      return services.admin.getDeliveryPartner(partnerId);
+    },
+  );
+
+  app.post(
+    "/admin/delivery-partners/:partnerId/verification",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(deliveryPartnerIdParamsSchema),
+        validateBody(adminDeliveryVerificationBodySchema),
+      ],
+    },
+    async (request) => {
+      const { partnerId } = request.params as { partnerId: string };
+      const body = request.body as {
+        verificationStatus: "VERIFIED" | "REJECTED" | "SUSPENDED";
+      };
+      return services.admin.updateDeliveryPartnerVerification(
+        partnerId,
+        body.verificationStatus,
+      );
+    },
+  );
+
+  app.get(
+    "/admin/ad-campaigns",
+    { preHandler: [...adminAuth, validateQuery(adminAdCampaignsQuerySchema)] },
+    async (request) => {
+      const query = request.query as {
+        status?: string;
+        vendorId?: string;
+        limit?: number;
+        offset?: number;
+      };
+      return services.admin.listAdCampaigns(query);
+    },
+  );
+
+  app.get(
+    "/admin/ad-campaigns/:id",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(adCampaignIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const { id } = request.params as { id: string };
+      return services.admin.getAdCampaign(id);
+    },
+  );
+
+  app.get(
+    "/admin/coupons",
+    { preHandler: [...adminAuth, validateQuery(adminCouponsQuerySchema)] },
+    async (request) => {
+      const query = request.query as {
+        fundingSource?: string;
+        isActive?: boolean;
+        vendorId?: string;
+        limit?: number;
+        offset?: number;
+      };
+      return services.admin.listCoupons(query);
+    },
+  );
+
+  app.post(
+    "/admin/coupons",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateBody(adminPlatformCouponBodySchema),
+      ],
+    },
+    async (request) => {
+      const body = request.body as {
+        code: string;
+        discountType: "PERCENTAGE" | "FIXED_AMOUNT" | "FREE_DELIVERY";
+        discountValue: string;
+        maximumDiscount?: string;
+        minimumOrderValue?: string;
+        usageLimit?: number;
+        perUserLimit?: number;
+        startsAt?: string;
+        expiresAt?: string;
+        label?: string;
+      };
+      return services.admin.createPlatformCoupon(body);
+    },
+  );
+
+  app.patch(
+    "/admin/coupons/:couponId",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(couponIdParamsSchema),
+        validateBody(adminCouponStatusBodySchema),
+      ],
+    },
+    async (request) => {
+      const { couponId } = request.params as { couponId: string };
+      const body = request.body as { isActive: boolean };
+      return services.admin.updateCouponStatus(couponId, body.isActive);
+    },
+  );
+
+  app.get(
+    "/admin/categories",
+    { preHandler: adminAuth },
+    async () => services.admin.listCategories(),
+  );
+
+  app.get(
+    "/admin/master-products",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateQuery(adminMasterProductsQuerySchema),
+      ],
+    },
+    async (request) => {
+      const query = request.query as {
+        search?: string;
+        limit?: number;
+        offset?: number;
+      };
+      return services.admin.listMasterProducts(query);
+    },
+  );
+
+  app.get(
+    "/admin/jobs",
+    { preHandler: [...adminAuth, validateQuery(adminPaginationQuerySchema)] },
+    async (request) => {
+      const query = request.query as {
+        status?: string;
+        vendorId?: string;
+        limit?: number;
+        offset?: number;
+      };
+      return services.admin.listJobs(query);
+    },
+  );
+
+  app.get(
+    "/admin/services",
+    { preHandler: [...adminAuth, validateQuery(adminPaginationQuerySchema)] },
+    async (request) => {
+      const query = request.query as {
+        vendorId?: string;
+        limit?: number;
+        offset?: number;
+      };
+      return services.admin.listServices(query);
+    },
+  );
+
+  app.get(
+    "/admin/table-bookings",
+    { preHandler: [...adminAuth, validateQuery(adminPaginationQuerySchema)] },
+    async (request) => {
+      const query = request.query as {
+        status?: string;
+        vendorId?: string;
+        limit?: number;
+        offset?: number;
+      };
+      return services.admin.listTableBookings(query);
+    },
+  );
+
+  app.get(
+    "/admin/events",
+    { preHandler: [...adminAuth, validateQuery(adminPaginationQuerySchema)] },
+    async (request) => {
+      const query = request.query as {
+        status?: string;
+        limit?: number;
+        offset?: number;
+      };
+      return services.admin.listEvents(query);
+    },
+  );
+
+  app.get(
+    "/admin/notifications",
+    { preHandler: adminAuth },
+    async (request) => {
+      const limit = Number((request.query as { limit?: string }).limit) || 50;
+      return services.admin.listNotifications(limit);
+    },
+  );
+
+  app.post(
+    "/admin/notifications/broadcast",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateBody(adminBroadcastBodySchema),
+      ],
+    },
+    async (request) => {
+      const body = request.body as {
+        userId?: string;
+        role?: "CUSTOMER" | "VENDOR" | "DELIVERY_PARTNER";
+        title: string;
+        body: string;
+      };
+      return services.admin.broadcastNotification(body);
+    },
+  );
+
+  app.get(
     "/admin/reports",
-    { preHandler: [authenticate, requireRoles("ADMIN")] },
+    { preHandler: adminAuth },
     async (request) => {
       const status = (request.query as { status?: string }).status as
         | "PENDING"
@@ -83,8 +551,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     "/admin/reports/:reportId/resolve",
     {
       preHandler: [
-        authenticate,
-        requireRoles("ADMIN"),
+        ...adminAuth,
         validateParams(reportIdParamsSchema),
         validateBody(reportResolveBodySchema),
       ],
@@ -104,29 +571,9 @@ export async function registerAdminRoutes(app: FastifyInstance) {
   );
 
   app.get(
-    "/admin/orders/disputed",
-    { preHandler: [authenticate, requireRoles("ADMIN")] },
-    async () => ({ data: await services.admin.listDisputedOrders() }),
-  );
-
-  app.post(
-    "/admin/orders/:orderId/dispute/resolve",
-    {
-      preHandler: [
-        authenticate,
-        requireRoles("ADMIN"),
-        validateParams(orderIdParamsSchema),
-        validateBody(adminDisputeResolveBodySchema),
-      ],
-    },
-    async (request) => {
-      const { orderId } = request.params as { orderId: string };
-      const body = request.body as {
-        resolution: "confirm_payment" | "cancel_order";
-        notes?: string;
-      };
-      return services.admin.resolveDisputedOrder(orderId, body.resolution, body.notes);
-    },
+    "/admin/settings",
+    { preHandler: adminAuth },
+    async () => services.admin.getSettings(),
   );
 }
 

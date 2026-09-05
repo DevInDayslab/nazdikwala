@@ -9,6 +9,7 @@ import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../auth/application/auth_provider.dart';
+import '../../notifications/application/push_notifications_provider.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../orders/data/orders_mock_data.dart';
 import '../application/profile_provider.dart';
@@ -57,6 +58,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
           TextButton(
             onPressed: () async {
+              await unregisterCustomerPushNotifications(ref);
               await ref.read(authRepositoryProvider).logout();
               ref.read(profileProvider.notifier).reset();
               ref.read(onboardingProvider.notifier).reset();

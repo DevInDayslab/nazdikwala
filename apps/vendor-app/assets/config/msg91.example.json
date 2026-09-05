@@ -1,4 +1,5 @@
 {
   "MSG91_WIDGET_ID": "",
-  "MSG91_WIDGET_AUTH_TOKEN": ""
+  "MSG91_WIDGET_AUTH_TOKEN": "",
+  "_comment": "Copy from apps/vendor-app/.env or customer-app/.env, then run .\\scripts\\run_device.ps1"
 }

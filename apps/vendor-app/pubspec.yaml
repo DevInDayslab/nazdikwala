@@ -99,6 +99,8 @@ flutter:
     - assets/images/customers/
     - assets/images/store/
     - assets/config/
+    - assets/config/firebase.json
+    - assets/config/msg91.json
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

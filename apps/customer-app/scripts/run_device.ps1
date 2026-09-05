@@ -1,5 +1,8 @@
 # Run the customer app on a USB-connected physical Android device.
 # Uses adb reverse so the phone can reach the backend on your PC via localhost.
+param(
+    [switch]$SyncConfigOnly
+)
 
 $ErrorActionPreference = "Stop"
 
@@ -69,6 +72,12 @@ $msg91Config = [ordered]@{
     MSG91_WIDGET_AUTH_TOKEN = if ($msg91Configured) { $widgetAuthToken } else { "" }
 }
 $msg91Config | ConvertTo-Json | Set-Content -Path $msg91Asset -Encoding UTF8
+Write-Host "Synced MSG91 config to assets/config/msg91.json"
+
+if ($SyncConfigOnly) {
+    Write-Host "Config sync complete. Restart the app with: flutter run"
+    exit 0
+}
 
 Write-Host "Checking device..."
 & $adb devices

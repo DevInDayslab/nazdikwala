@@ -1,0 +1,98 @@
+export type UserRole = "CUSTOMER" | "VENDOR" | "DELIVERY_PARTNER" | "ADMIN";
+
+export type AuthUser = {
+  id: string;
+  phone: string;
+  email: string | null;
+  name: string | null;
+  profileImageUrl: string | null;
+  role: UserRole;
+};
+
+export type AuthSession = {
+  accessToken: string;
+  refreshToken: string;
+  tokenType: string;
+  expiresIn: number;
+  user: AuthUser;
+};
+
+export type ApiError = {
+  statusCode: number;
+  message: string;
+};
+
+export type PaginatedResponse<T> = {
+  data: T[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export type DashboardStats = {
+  userCount: number;
+  vendorCount: number;
+  orderCount: number;
+  completedOrderCount: number;
+  totalRevenue: string;
+  platformFees: string;
+  deliveryFees: string;
+  pendingVendorCount: number;
+  pendingReportCount: number;
+  disputedOrderCount: number;
+  activeAdCampaignCount: number;
+  deliveryPartnerCount: number;
+  activeCouponCount: number;
+};
+
+export type AdminUser = {
+  id: string;
+  phone: string;
+  email: string | null;
+  name: string | null;
+  role: UserRole;
+  isActive: boolean;
+  isPremium: boolean;
+  isVerified: boolean;
+  createdAt: string;
+};
+
+export type VendorSummary = {
+  id: string;
+  name: string;
+  phone: string | null;
+  locality: string | null;
+  verificationStatus: string;
+  operationalStatus?: string;
+  uniqueNazdikwalaId?: string;
+  ratingAverage?: string | null;
+  createdAt: string;
+};
+
+export type OrderSummary = {
+  id: string;
+  orderNumber: string;
+  userId: string;
+  vendorId: string;
+  orderStatus: string;
+  paymentStatus: string;
+  paymentMode: string;
+  fulfillmentType: string;
+  totalAmount: string;
+  platformFee: string;
+  disputeDeadlineAt: string | null;
+  createdAt: string;
+};
+
+export type Report = {
+  id: string;
+  reporterUserId: string;
+  vendorId: string | null;
+  productId: string | null;
+  orderId: string | null;
+  reason: string;
+  details: string | null;
+  status: string;
+  adminNotes: string | null;
+  createdAt: string;
+};

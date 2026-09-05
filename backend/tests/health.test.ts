@@ -9,8 +9,9 @@ describe("health endpoint", () => {
   beforeAll(async () => {
     process.env.NODE_ENV = "test";
     process.env.API_ENV = "local";
-    delete process.env.DATABASE_URL;
 
+    // Keep DATABASE_URL intact so concurrently loaded test files still hit
+    // the database. Health remains valid with or without a DB connection.
     app = buildApp();
     await app.ready();
   });
@@ -26,11 +27,16 @@ describe("health endpoint", () => {
     });
 
     expect(response.statusCode).toBe(200);
-    const body = response.json() as { status: string; environment: string };
+    const body = response.json() as {
+      status: string;
+      environment: string;
+      database?: string;
+    };
 
-    expect(body).toEqual({
-      status: "ok",
-      environment: "local",
-    });
+    expect(body.status).toBe("ok");
+    expect(body.environment).toBe("local");
+    if (body.database) {
+      expect(body.database).toBe("connected");
+    }
   });
 });

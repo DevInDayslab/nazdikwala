@@ -34,6 +34,20 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<void> checkPhoneAvailability(String phone) async {
+    final body = await _apiClient.postJson(
+      '/v1/auth/phone/check',
+      body: {'phone': phone},
+    );
+    final allowed = body['allowed'] as bool? ?? false;
+    if (!allowed) {
+      final message = body['message'] as String? ??
+          'Mobile number already registered';
+      throw ApiException(message, statusCode: 409);
+    }
+  }
+
+  @override
   Future<AuthSession> verifyOtp({
     required String phone,
     required String otp,

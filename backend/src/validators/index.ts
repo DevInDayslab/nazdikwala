@@ -38,12 +38,24 @@ export const authLoginBodySchema = z.object({
     .regex(/^\d{10}$/, "Phone must be a 10-digit mobile number"),
 });
 
+export const adminPasswordLoginBodySchema = z.object({
+  identifier: z.string().trim().min(1, "Email or username is required"),
+  password: z.string().min(1, "Password is required"),
+});
+
 export const vendorOtpVerifyBodySchema = z.object({
   phone: z
     .string()
     .trim()
     .regex(/^\d{10}$/, "Phone must be a 10-digit mobile number"),
   otp: z.string().trim().min(4).max(6),
+});
+
+export const phoneCheckBodySchema = z.object({
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\d{10}$/, "Phone must be a 10-digit mobile number"),
 });
 
 export const createVendorBodySchema = z.object({
@@ -606,4 +618,109 @@ export const ticketScanBodySchema = z.object({
 
 export const eventIdParamsSchema = z.object({
   eventId: z.string().uuid(),
+});
+
+export const userIdParamsSchema = z.object({
+  userId: z.string().uuid(),
+});
+
+export const deliveryPartnerIdParamsSchema = z.object({
+  partnerId: z.string().uuid(),
+});
+
+export const couponIdParamsSchema = z.object({
+  couponId: z.string().uuid(),
+});
+
+export const adminPaginationQuerySchema = z.object({
+  limit: queryNumber(z.number().int().min(1).max(100)).optional(),
+  offset: queryNumber(z.number().int().min(0)).optional(),
+});
+
+export const adminUsersQuerySchema = adminPaginationQuerySchema.extend({
+  search: z.string().trim().max(120).optional(),
+  role: z.enum(["CUSTOMER", "VENDOR", "DELIVERY_PARTNER"]).optional(),
+  isActive: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((v) => v === undefined ? undefined : v === "true"),
+});
+
+export const adminVendorsQuerySchema = adminPaginationQuerySchema.extend({
+  search: z.string().trim().max(120).optional(),
+  verificationStatus: z
+    .enum(["PENDING", "VERIFIED", "REJECTED", "SUSPENDED"])
+    .optional(),
+  operationalStatus: z.enum(["OPEN", "CLOSED", "BUSY"]).optional(),
+});
+
+export const adminOrdersQuerySchema = adminPaginationQuerySchema.extend({
+  search: z.string().trim().max(64).optional(),
+  orderStatus: z.string().trim().max(64).optional(),
+  paymentStatus: z.string().trim().max(64).optional(),
+  paymentMode: z.enum(["RAZORPAY", "DIRECT_UPI", "COD"]).optional(),
+  vendorId: z.string().uuid().optional(),
+  userId: z.string().uuid().optional(),
+});
+
+export const adminPaymentsQuerySchema = adminPaginationQuerySchema.extend({
+  status: z.string().trim().max(64).optional(),
+  paymentMode: z.enum(["RAZORPAY", "DIRECT_UPI", "COD"]).optional(),
+});
+
+export const adminDeliveryPartnersQuerySchema = adminPaginationQuerySchema.extend({
+  verificationStatus: z
+    .enum(["PENDING", "VERIFIED", "REJECTED", "SUSPENDED"])
+    .optional(),
+  availabilityStatus: z.enum(["ONLINE", "OFFLINE", "SUSPENDED"]).optional(),
+});
+
+export const adminAdCampaignsQuerySchema = adminPaginationQuerySchema.extend({
+  status: z.string().trim().max(64).optional(),
+  vendorId: z.string().uuid().optional(),
+});
+
+export const adminCouponsQuerySchema = adminPaginationQuerySchema.extend({
+  fundingSource: z.enum(["PLATFORM", "VENDOR"]).optional(),
+  isActive: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((v) => v === undefined ? undefined : v === "true"),
+  vendorId: z.string().uuid().optional(),
+});
+
+export const adminMasterProductsQuerySchema = adminPaginationQuerySchema.extend({
+  search: z.string().trim().max(120).optional(),
+});
+
+export const adminUserStatusBodySchema = z.object({
+  isActive: z.boolean(),
+});
+
+export const adminDeliveryVerificationBodySchema = z.object({
+  verificationStatus: z.enum(["VERIFIED", "REJECTED", "SUSPENDED"]),
+});
+
+export const adminPlatformCouponBodySchema = z.object({
+  code: z.string().trim().min(3).max(64),
+  discountType: z.enum(["PERCENTAGE", "FIXED_AMOUNT", "FREE_DELIVERY"]),
+  discountValue: z.string().trim().min(1),
+  maximumDiscount: z.string().trim().optional(),
+  minimumOrderValue: z.string().trim().optional(),
+  usageLimit: z.number().int().min(1).optional(),
+  perUserLimit: z.number().int().min(1).optional(),
+  startsAt: z.string().datetime().optional(),
+  expiresAt: z.string().datetime().optional(),
+  label: z.string().trim().max(128).optional(),
+});
+
+export const adminCouponStatusBodySchema = z.object({
+  isActive: z.boolean(),
+});
+
+export const adminBroadcastBodySchema = z.object({
+  userId: z.string().uuid().optional(),
+  role: z.enum(["CUSTOMER", "VENDOR", "DELIVERY_PARTNER"]).optional(),
+  title: z.string().trim().min(1).max(255),
+  body: z.string().trim().min(1).max(2000),
 });

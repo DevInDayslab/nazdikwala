@@ -9,7 +9,8 @@ import 'app_config.dart';
 abstract final class DeviceConfig {
   static const deviceConfigAssetPath = 'assets/config/device.json';
   static const msg91ConfigAssetPath = 'assets/config/msg91.json';
-  static const _localhostDefault = 'http://127.0.0.1:8080';
+  static const _localhostDefault = 'http://localhost:8080';
+  static const _androidEmulatorHost = '10.0.2.2';
 
   static String _apiBaseUrl = AppConfig.apiBaseUrl;
   static String _msg91WidgetId = AppConfig.msg91WidgetId;
@@ -93,10 +94,10 @@ abstract final class DeviceConfig {
     }
 
     final host = uri.host.toLowerCase();
-    // Physical device + `adb reverse tcp:8080 tcp:8080` → use loopback.
-    // Android emulator → set API_BASE_URL to http://10.0.2.2:8080 in device.json.
-    if (host == 'localhost' || host == '127.0.0.1') {
-      return uri.replace(host: '127.0.0.1').toString();
+    // Physical device + `adb reverse tcp:8080 tcp:8080` → keep 127.0.0.1.
+    // Android emulator → rewrite loopback hosts to the host machine.
+    if (host == 'localhost') {
+      return uri.replace(host: _androidEmulatorHost).toString();
     }
 
     return url;

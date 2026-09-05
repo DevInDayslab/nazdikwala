@@ -11,6 +11,12 @@ abstract final class AppConfig {
     defaultValue: true,
   );
 
+  /// Local-only fallback to backend dev OTP (`123456`). Disabled by default.
+  static const bool useDevOtp = bool.fromEnvironment(
+    'USE_DEV_OTP',
+    defaultValue: false,
+  );
+
   @visibleForTesting
   static bool? useApiOverride;
 
