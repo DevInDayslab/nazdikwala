@@ -23,6 +23,10 @@ abstract final class DeviceConfig {
   static bool get isMsg91Configured =>
       _msg91WidgetId.isNotEmpty && _msg91WidgetAuthToken.isNotEmpty;
 
+  /// MSG91 widget when credentials exist; backend OTP otherwise (or if USE_DEV_OTP).
+  static bool get useMsg91Widget =>
+      isMsg91Configured && !AppConfig.useDevOtp;
+
   static Future<void> load() async {
     if (AppConfig.apiBaseUrl != _localhostDefault) {
       _apiBaseUrl = AppConfig.apiBaseUrl;

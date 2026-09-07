@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
+import '../../../core/routing/app_back.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../application/orders_provider.dart';
@@ -27,7 +27,7 @@ class OrderTrackScreen extends ConsumerWidget {
         body: SafeArea(
           child: Column(
             children: [
-              OrderTrackHeader(onBack: () => context.pop()),
+              OrderTrackHeader(onBack: () => popOrGoHome(context)),
               const Expanded(
                 child: Center(child: Text('Order not found')),
               ),
@@ -45,7 +45,7 @@ class OrderTrackScreen extends ConsumerWidget {
         bottom: false,
         child: Column(
           children: [
-            OrderTrackHeader(onBack: () => context.pop()),
+            OrderTrackHeader(onBack: () => popOrGoHome(context)),
             Expanded(
               child: ListView(
                 physics: const BouncingScrollPhysics(),

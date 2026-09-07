@@ -1,6 +1,7 @@
 import { and, eq, gt, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
+import { TEST_VENDOR_NAME_SQL_REGEX } from "../utils/test-vendors.js";
 import type * as schema from "../db/schema/index.js";
 import {
   adCampaigns,
@@ -19,11 +20,15 @@ export type DiscoverCandidatesInput = {
   maxLat: number;
   minLng: number;
   maxLng: number;
+  lat?: number;
+  lng?: number;
+  limit?: number;
   categoryId?: string;
   vendorKind?: "SHOP" | "SERVICE_PROVIDER";
   lateNight?: boolean;
   minRating?: number;
   query?: string;
+  excludeTestVendors?: boolean;
 };
 
 export class VendorRepository {
@@ -350,10 +355,23 @@ export class VendorRepository {
       );
     }
 
-    return this.db
+    if (input.excludeTestVendors) {
+      conditions.push(sql`${vendors.name} !~ ${TEST_VENDOR_NAME_SQL_REGEX}`);
+    }
+
+    const query = this.db
       .select()
       .from(vendors)
       .where(and(...conditions));
+
+    if (input.lat != null && input.lng != null) {
+      const ordered = query.orderBy(
+        sql`((${vendors.latitude})::float - ${input.lat}) * ((${vendors.latitude})::float - ${input.lat}) + ((${vendors.longitude})::float - ${input.lng}) * ((${vendors.longitude})::float - ${input.lng})`,
+      );
+      return input.limit != null ? ordered.limit(input.limit) : ordered;
+    }
+
+    return input.limit != null ? query.limit(input.limit) : query;
   }
 
   async listOperatingHours(vendorIds: string[]) {

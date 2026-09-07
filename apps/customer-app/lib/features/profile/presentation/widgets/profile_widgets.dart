@@ -529,7 +529,7 @@ class ProfileSubScreenScaffold extends StatelessWidget {
               padding: r.headerPadding(bottom: 8),
               child: Row(
                 children: [
-                  AppBackButton(onPressed: () => Navigator.of(context).pop()),
+                  AppBackButton(),
                   SizedBox(width: r.headerBackGap),
                   Expanded(
                     child: Text(

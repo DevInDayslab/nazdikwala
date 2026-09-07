@@ -31,7 +31,9 @@ import { buildUpiPayDeepLink } from "../utils/upi.js";
 import {
   createRazorpayProviderOrder,
   createRazorpayRefund,
+  fetchRazorpayPayment,
   isRazorpayConfigured,
+  razorpayRemotePaymentConfirmsOrder,
   verifyRazorpayPaymentSignature,
   verifyRazorpayWebhookSignature,
 } from "../utils/razorpay.js";
@@ -465,7 +467,9 @@ export class OrderService {
       items: orderLineItems,
     });
 
-    await this.repos.cart.markCartConverted(cart.id);
+    if (resolvedPaymentMode !== "RAZORPAY") {
+      await this.repos.cart.markCartConverted(cart.id);
+    }
 
     if (couponId) {
       await this.repos.coupon.createRedemption({
@@ -1179,8 +1183,9 @@ export class OrderService {
     }
     if (
       order.paymentMode === "RAZORPAY" &&
-      order.orderStatus === "CONFIRMED" &&
-      order.paymentStatus === "PENDING"
+      order.paymentStatus === "PENDING" &&
+      order.orderStatus !== "DISPUTED" &&
+      !isTerminalStatus(order.orderStatus as Parameters<typeof isTerminalStatus>[0])
     ) {
       actions.push("pay_now");
     }
@@ -1567,8 +1572,21 @@ export class PaymentService {
     }
 
     const amountMinor = toMinorUnits(parseNumeric(order.totalAmount));
-    let providerOrderId: string;
+    const existing = await this.repos.payment.findLatestRazorpayPayment(order.id);
+    if (existing?.status === "CAPTURED") {
+      throw unprocessable("Payment already captured");
+    }
+    if (existing?.status === "PENDING" && existing.providerOrderId) {
+      return {
+        orderId: order.id,
+        razorpayOrderId: existing.providerOrderId,
+        amountMinor,
+        currency: "INR",
+        keyId: this.config.razorpay.keyId || "rzp_test_placeholder",
+      };
+    }
 
+    let providerOrderId: string;
     if (isRazorpayConfigured(this.config.razorpay)) {
       providerOrderId = await createRazorpayProviderOrder(this.config.razorpay, {
         amountMinor,
@@ -1584,8 +1602,9 @@ export class PaymentService {
       throw unprocessable("Razorpay is not configured");
     }
 
-    const existing = await this.repos.payment.findLatestRazorpayPayment(order.id);
-    if (!existing) {
+    if (existing) {
+      await this.repos.payment.updateProviderOrderId(existing.id, providerOrderId);
+    } else {
       await this.repos.order.createPayment({
         orderId: order.id,
         provider: "RAZORPAY",
@@ -1611,7 +1630,7 @@ export class PaymentService {
       orderId: string;
       razorpayOrderId: string;
       razorpayPaymentId: string;
-      razorpaySignature: string;
+      razorpaySignature?: string;
     },
   ) {
     const order = await this.repos.order.findByIdForUser(input.orderId, userId);
@@ -1620,18 +1639,55 @@ export class PaymentService {
       throw unprocessable("Order does not use Razorpay");
     }
 
-    if (this.config.apiEnv === "production" || isRazorpayConfigured(this.config.razorpay)) {
-      const valid = verifyRazorpayPaymentSignature(this.config.razorpay, input);
-      if (!valid) {
-        throw badRequest("Invalid Razorpay payment signature");
-      }
+    const captured = {
+      orderId: order.id,
+      paymentStatus: "CAPTURED" as const,
+      verified: true as const,
+    };
+
+    if (order.paymentStatus === "CAPTURED") {
+      return captured;
     }
 
-    const payment = await this.repos.payment.findPaymentByProviderOrderId(
+    let payment = await this.repos.payment.findPaymentByProviderOrderId(
       input.razorpayOrderId,
     );
     if (!payment || payment.orderId !== order.id) {
+      payment = await this.repos.payment.findLatestRazorpayPayment(order.id);
+    }
+    if (!payment || payment.orderId !== order.id) {
       throw notFound("Payment record not found");
+    }
+
+    if (payment.status === "CAPTURED") {
+      return captured;
+    }
+
+    const signature = input.razorpaySignature?.trim() ?? "";
+    const hmacOk = verifyRazorpayPaymentSignature(this.config.razorpay, {
+      razorpayOrderId: input.razorpayOrderId,
+      razorpayPaymentId: input.razorpayPaymentId,
+      razorpaySignature: signature,
+    });
+    let confirmed = hmacOk;
+    const mustConfirm =
+      this.config.apiEnv === "production" ||
+      isRazorpayConfigured(this.config.razorpay);
+
+    if (!confirmed && mustConfirm && !signature) {
+      const remote = await fetchRazorpayPayment(
+        this.config.razorpay,
+        input.razorpayPaymentId,
+      );
+      const providerOrderId =
+        payment.providerOrderId ?? input.razorpayOrderId;
+      confirmed = Boolean(
+        remote && razorpayRemotePaymentConfirmsOrder(remote, providerOrderId),
+      );
+    }
+
+    if (!confirmed && mustConfirm) {
+      throw badRequest("Invalid Razorpay payment signature");
     }
 
     await this.repos.payment.captureWithOrderLedger({
@@ -1648,12 +1704,9 @@ export class PaymentService {
       toStatus: order.orderStatus,
       paymentStatus: "CAPTURED",
     });
+    await this.repos.cart.markActiveCartConverted(order.userId, order.vendorId);
 
-    return {
-      orderId: order.id,
-      paymentStatus: "CAPTURED",
-      verified: true,
-    };
+    return captured;
   }
 
   async processRazorpayWebhook(rawBody: string, signature: string | undefined) {
@@ -1757,6 +1810,10 @@ export class PaymentService {
             toStatus: order.orderStatus,
             paymentStatus: "CAPTURED",
           });
+          await this.repos.cart.markActiveCartConverted(
+            order.userId,
+            order.vendorId,
+          );
         } else {
           await this.repos.payment.updatePaymentCapture({
             paymentId: payment.id,

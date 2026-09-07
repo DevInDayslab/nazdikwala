@@ -10,8 +10,6 @@ enum ShopsQuickFilterType {
   ratingAbove4,
 }
 
-enum ShopFulfillmentMode { visit, delivery }
-
 enum ShopReportReason {
   fraud,
   fakeListing,

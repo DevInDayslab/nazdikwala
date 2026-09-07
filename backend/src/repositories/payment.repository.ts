@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -10,6 +10,41 @@ function vendorEarningsAmount(order: { totalAmount: string; platformFee?: string
   return (
     parseFloat(order.totalAmount) - parseFloat(order.platformFee ?? "0")
   ).toFixed(2);
+}
+
+type LedgerWrite = {
+  accountType: "PLATFORM" | "VENDOR";
+  accountId: string | null;
+  entryType: "CREDIT" | "DEBIT";
+  amount: string;
+  referenceType: string;
+  referenceId: string;
+  description: string;
+};
+
+// ponytail: omit settlement_id; older local DBs never got 0018's column. 0019 adds it.
+function insertLedgerRows(
+  tx: PostgresJsDatabase<typeof schema>,
+  rows: LedgerWrite[],
+) {
+  return Promise.all(
+    rows.map((row) =>
+      tx.execute(sql`
+        INSERT INTO ledger_entries (
+          account_type, account_id, entry_type, amount,
+          reference_type, reference_id, description
+        ) VALUES (
+          ${row.accountType}::ledger_account_type,
+          ${row.accountId},
+          ${row.entryType}::wallet_transaction_type,
+          ${row.amount}::numeric,
+          ${row.referenceType},
+          ${row.referenceId}::uuid,
+          ${row.description}
+        )
+      `),
+    ),
+  );
 }
 
 export class PaymentRepository {
@@ -53,6 +88,18 @@ export class PaymentRepository {
       .where(eq(payments.orderId, orderId))
       .orderBy(desc(payments.createdAt))
       .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async updateProviderOrderId(paymentId: string, providerOrderId: string) {
+    const rows = await this.db
+      .update(payments)
+      .set({
+        providerOrderId,
+        updatedAt: new Date(),
+      })
+      .where(eq(payments.id, paymentId))
+      .returning();
     return rows[0] ?? null;
   }
 
@@ -111,7 +158,7 @@ export class PaymentRepository {
 
       if (!alreadyCaptured) {
         const totalDecimal = input.order.totalAmount.toString();
-        await tx.insert(ledgerEntries).values([
+        await insertLedgerRows(tx, [
           {
             accountType: "PLATFORM",
             accountId: null,
@@ -189,7 +236,7 @@ export class PaymentRepository {
 
       if (input.status !== "FAILED") {
         const amount = input.order.totalAmount.toString();
-        await tx.insert(ledgerEntries).values([
+        await insertLedgerRows(tx, [
           {
             accountType: "PLATFORM",
             accountId: null,

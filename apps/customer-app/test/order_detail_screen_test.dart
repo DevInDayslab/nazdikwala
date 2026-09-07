@@ -1,4 +1,6 @@
+import 'package:customer_app/core/config/app_config.dart';
 import 'package:customer_app/features/orders/application/orders_provider.dart';
+import 'package:customer_app/features/orders/data/orders_mock_data.dart';
 import 'package:customer_app/features/orders/presentation/order_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +15,13 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
   }
+
+  setUp(() {
+    AppConfig.useApiOverride = false;
+  });
+  tearDown(() {
+    AppConfig.useApiOverride = null;
+  });
 
   testWidgets('order details show shop ID, bill and items', (tester) async {
     await setPhoneSize(tester);
@@ -152,9 +161,53 @@ void main() {
       find.byKey(const Key('order-cancel-button')),
     );
     expect(button.onPressed, isNull);
-    expect(
-      find.text('This order is already out for delivery'),
-      findsOneWidget,
+    expect(find.text('This order is already out for delivery'), findsOneWidget);
+  });
+
+  testWidgets('pending Razorpay order shows Pay now', (tester) async {
+    await setPhoneSize(tester);
+    AppConfig.useApiOverride = true;
+    addTearDown(() => AppConfig.useApiOverride = null);
+
+    final order = OrdersMockData.detailFor('order-razorpay-pending')!;
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const OrderDetailScreen(orderId: 'order-razorpay-pending'),
+      overrides: [
+        orderDetailProvider(
+          'order-razorpay-pending',
+        ).overrideWith((ref) async => order),
+      ],
     );
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('order-pay-now-button')),
+      200,
+    );
+
+    expect(find.byKey(const Key('order-pay-now-button')), findsOneWidget);
+    expect(find.text('Pay now'), findsOneWidget);
+    expect(find.text('Pay with UPI app'), findsNothing);
+  });
+
+  testWidgets('COD order does not show Pay now or UPI pay', (tester) async {
+    await setPhoneSize(tester);
+    AppConfig.useApiOverride = true;
+    addTearDown(() => AppConfig.useApiOverride = null);
+
+    final order = OrdersMockData.detailFor('order-groceries')!;
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const OrderDetailScreen(orderId: 'order-groceries'),
+      overrides: [
+        orderDetailProvider(
+          'order-groceries',
+        ).overrideWith((ref) async => order),
+      ],
+    );
+    await tester.pump();
+
+    expect(find.byKey(const Key('order-pay-now-button')), findsNothing);
+    expect(find.text('Pay with UPI app'), findsNothing);
   });
 }

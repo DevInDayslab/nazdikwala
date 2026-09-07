@@ -1,17 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../routing/app_back.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_responsive.dart';
 
 class AppBackButton extends StatelessWidget {
-  const AppBackButton({
-    super.key,
-    required this.onPressed,
-    this.color,
-  });
+  const AppBackButton({super.key, this.onPressed, this.color});
 
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final Color? color;
 
   @override
@@ -19,7 +16,7 @@ class AppBackButton extends StatelessWidget {
     final r = context.r;
 
     return IconButton(
-      onPressed: onPressed,
+      onPressed: onPressed ?? () => popOrGoHome(context),
       tooltip: 'Back',
       icon: Icon(
         LucideIcons.arrowLeft,

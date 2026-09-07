@@ -407,11 +407,25 @@ describe("orders API", () => {
         orderStatus: string;
         paymentStatus: string;
         paymentMode: string;
+        actions: string[];
       };
+      actions: string[];
     };
     expect(created.order.orderStatus).toBe("PENDING_VENDOR_ACCEPTANCE");
     expect(created.order.paymentStatus).toBe("PENDING");
     expect(created.order.paymentMode).toBe("RAZORPAY");
+    expect(created.actions).toContain("pay_now");
+    expect(created.order.actions).toContain("pay_now");
+
+    const cartAfterCreate = await app.inject({
+      method: "GET",
+      url: "/v1/cart",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(cartAfterCreate.statusCode).toBe(200);
+    expect(
+      (cartAfterCreate.json() as { itemCount: number }).itemCount,
+    ).toBeGreaterThan(0);
 
     const rzpOrder = await app.inject({
       method: "POST",
@@ -428,6 +442,17 @@ describe("orders API", () => {
       amountMinor: number;
     };
     expect(session.razorpayOrderId).toBeTruthy();
+
+    const rzpRetry = await app.inject({
+      method: "POST",
+      url: "/v1/payments/razorpay/orders",
+      headers: { authorization: `Bearer ${token}` },
+      payload: { orderId: created.order.id },
+    });
+    expect(rzpRetry.statusCode).toBe(200);
+    expect(
+      (rzpRetry.json() as { razorpayOrderId: string }).razorpayOrderId,
+    ).toBe(session.razorpayOrderId);
 
     const verify = await app.inject({
       method: "POST",
@@ -452,6 +477,26 @@ describe("orders API", () => {
     expect(verified.verified).toBe(true);
     expect(verified.paymentStatus).toBe("CAPTURED");
 
+    const verifyAgain = await app.inject({
+      method: "POST",
+      url: "/v1/payments/razorpay/verify",
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        orderId: created.order.id,
+        razorpayOrderId: session.razorpayOrderId,
+        razorpayPaymentId: "pay_test",
+        razorpaySignature: "",
+      },
+    });
+    expect(verifyAgain.statusCode).toBe(200);
+    expect(
+      (verifyAgain.json() as { verified: boolean; paymentStatus: string })
+        .verified,
+    ).toBe(true);
+    expect(
+      (verifyAgain.json() as { paymentStatus: string }).paymentStatus,
+    ).toBe("CAPTURED");
+
     const after = await app.inject({
       method: "GET",
       url: `/v1/orders/${created.order.id}`,
@@ -463,6 +508,15 @@ describe("orders API", () => {
     };
     expect(afterBody.orderStatus).toBe("PENDING_VENDOR_ACCEPTANCE");
     expect(afterBody.paymentStatus).toBe("CAPTURED");
+
+    const cartAfterPay = await app.inject({
+      method: "GET",
+      url: "/v1/cart",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(
+      (cartAfterPay.json() as { itemCount: number }).itemCount,
+    ).toBe(0);
   }, 60000);
 
   it("overrides client RAZORPAY when the vendor paymentFlow is DIRECT_UPI", async () => {

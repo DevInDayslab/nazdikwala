@@ -1,3 +1,4 @@
+import 'package:customer_app/core/config/app_config.dart';
 import 'package:customer_app/core/routing/app_router.dart';
 import 'package:customer_app/core/routing/routes.dart';
 import 'package:customer_app/core/storage/local_preferences.dart';
@@ -16,6 +17,14 @@ import 'helpers/session_prefs.dart';
 import 'support/customer_test_harness.dart';
 
 void main() {
+  setUp(() {
+    AppConfig.useApiOverride = false;
+  });
+
+  tearDown(() {
+    AppConfig.useApiOverride = null;
+  });
+
   test('API mode does not use mock slug catalogs', () {
     expect(
       localProductForRoute(productId: 'iphone-15', useApi: true),
@@ -109,6 +118,27 @@ void main() {
 
     expect(container.read(cartProvider).totalItemCount, 1);
     expect(find.text('View Cart'), findsOneWidget);
+    expect(find.byKey(const Key('product-detail-qty')), findsOneWidget);
+    expect(find.text('1'), findsWidgets);
+
+    await tester.tap(find.byKey(const Key('product-detail-qty-increment')));
+    await tester.pump();
+
+    expect(container.read(cartProvider).totalItemCount, 2);
+    expect(find.byKey(const Key('product-detail-qty')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('product-detail-qty-decrement')));
+    await tester.pump();
+
+    expect(container.read(cartProvider).totalItemCount, 1);
+    expect(find.text('View Cart'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('product-detail-qty-decrement')));
+    await tester.pump();
+
+    expect(container.read(cartProvider).totalItemCount, 0);
+    expect(find.text('Add to Cart'), findsOneWidget);
+    expect(find.byKey(const Key('product-detail-qty')), findsNothing);
   });
 
   testWidgets('opening a shop catalogue from product detail does not crash', (

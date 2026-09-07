@@ -14,24 +14,15 @@ export async function verifyPendingOwnerVendors(
     return 0;
   }
 
-  const pending = await db
-    .select({ id: vendors.id })
-    .from(vendors)
+  const updated = await db
+    .update(vendors)
+    .set({ verificationStatus: "VERIFIED" })
     .where(
       and(
         eq(vendors.verificationStatus, "PENDING"),
         isNotNull(vendors.ownerUserId),
       ),
-    );
-
-  let updated = 0;
-  for (const row of pending) {
-    await db
-      .update(vendors)
-      .set({ verificationStatus: "VERIFIED" })
-      .where(eq(vendors.id, row.id));
-    updated += 1;
-  }
-
-  return updated;
+    )
+    .returning({ id: vendors.id });
+  return updated.length;
 }

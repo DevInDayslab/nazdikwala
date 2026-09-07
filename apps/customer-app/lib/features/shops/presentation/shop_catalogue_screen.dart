@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/routing/app_back.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../cart/application/cart_provider.dart';
@@ -194,7 +194,7 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
               addressLine: addressLine,
               searching: _searching,
               searchController: _searchController,
-              onBack: () => context.pop(),
+              onBack: () => popOrGoHome(context),
               onToggleSearch: () {
                 setState(() {
                   _searching = !_searching;

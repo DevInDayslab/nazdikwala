@@ -4,16 +4,21 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../discovery/application/discovery_provider.dart';
 
 class HomePromoCards extends StatelessWidget {
   const HomePromoCards({
     super.key,
     this.onNearYouTap,
     this.onGoBeyondTap,
+    this.nearYouStoreCount,
+    this.nearYouCountLoading = false,
   });
 
   final VoidCallback? onNearYouTap;
   final VoidCallback? onGoBeyondTap;
+  final int? nearYouStoreCount;
+  final bool nearYouCountLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -35,18 +40,31 @@ class HomePromoCards extends StatelessWidget {
                     'assets/images/home/near_you_illustration.png',
                 onTap: onNearYouTap,
                 subtitle: [
-                  Text(
-                    '24 stores within 1 km',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(11),
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.promoNearYou,
-                      height: 1.3,
+                  if (nearYouCountLoading) ...[
+                    SizedBox(
+                      width: r.sp(12),
+                      height: r.sp(12),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.5,
+                        color: AppColors.promoNearYou,
+                      ),
                     ),
-                  ),
-                  VGapPx(4),
+                    VGapPx(4),
+                  ] else if (nearYouStoreCount != null &&
+                      nearYouStoreCount! > 0) ...[
+                    Text(
+                      '$nearYouStoreCount ${nearYouStoreCount == 1 ? 'store' : 'stores'} within ${kHomeDiscoveryRadiusMeters ~/ 1000} km',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(11),
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.promoNearYou,
+                        height: 1.3,
+                      ),
+                    ),
+                    VGapPx(4),
+                  ],
                   Text(
                     'Groceries • Food • Services',
                     maxLines: 1,

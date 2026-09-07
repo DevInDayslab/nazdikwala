@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/routing/app_back.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/utils/maps_launcher.dart';
 import '../../../core/utils/phone_launcher.dart';
@@ -47,7 +48,6 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
   bool _favoriteInFlight = false;
   bool _favoriteInitializedFromVendor = false;
   bool _showCompactBar = false;
-  ShopFulfillmentMode _fulfillment = ShopFulfillmentMode.visit;
 
   @override
   void initState() {
@@ -411,14 +411,16 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
       return _buildMockDetailView();
     }
 
+    // Start products with vendor so the preview strip is not a second RTT.
+    ref.watch(vendorProductsProvider(widget.shopId));
     final vendorAsync = ref.watch(vendorDetailProvider(widget.shopId));
 
     return vendorAsync.when(
-      loading: () => _ShopDetailLoadingScaffold(onBack: () => context.pop()),
+      loading: () => _ShopDetailLoadingScaffold(onBack: () => popOrGoHome(context)),
       error: (error, _) {
         return _ShopDetailErrorScaffold(
           message: error.toString(),
-          onBack: () => context.pop(),
+          onBack: () => popOrGoHome(context),
           onRetry: () {
             ref.invalidate(vendorDetailProvider(widget.shopId));
             ref.invalidate(vendorProductsProvider(widget.shopId));
@@ -442,6 +444,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
     required List<ShopProductPreview> cataloguePreviews,
     required bool isServiceProvider,
     required List<ShopItem> similar,
+    bool catalogueLoading = false,
   }) {
     final shop = detail.shop;
     final r = context.r;
@@ -461,7 +464,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                   ShopDetailHero(
                     shop: shop,
                     isFavorite: _isFavorite,
-                    onBack: () => context.pop(),
+                    onBack: () => popOrGoHome(context),
                     onFavoriteToggle: () => _toggleFavorite(shop),
                     onShare: () => _shareShop(shop),
                     onMore: () => _showMoreSheet(detail),
@@ -490,16 +493,6 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (shop.supportsDelivery) ...[
-                          ShopDetailFulfillmentToggle(
-                            shop: shop,
-                            selected: _fulfillment,
-                            onSelected: (mode) {
-                              setState(() => _fulfillment = mode);
-                            },
-                          ),
-                          VGapPx(16),
-                        ],
                         ShopDetailOffersSection(offers: detail.offers),
                         VGapPx(16),
                       ],
@@ -507,6 +500,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                   ),
                   ShopDetailProductsSection(
                     products: cataloguePreviews,
+                    isLoading: catalogueLoading,
                     title: isServiceProvider
                         ? 'Services'
                         : shop.isRestaurant
@@ -578,7 +572,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
               shop: shop,
               isFavorite: _isFavorite,
               visible: _showCompactBar,
-              onBack: () => context.pop(),
+              onBack: () => popOrGoHome(context),
               onFavoriteToggle: () => _toggleFavorite(shop),
               onShare: () => _shareShop(shop),
               onMore: () => _showMoreSheet(detail),
@@ -604,6 +598,7 @@ class _ShopDetailLoadedView extends ConsumerWidget {
     required List<ShopProductPreview> cataloguePreviews,
     required bool isServiceProvider,
     required List<ShopItem> similar,
+    bool catalogueLoading,
   })
   buildDetailView;
 
@@ -625,6 +620,9 @@ class _ShopDetailLoadedView extends ConsumerWidget {
       data: (catalogue) => catalogue.allServices,
       orElse: () => const <CatalogServiceItem>[],
     );
+    final productsLoading =
+        !isServiceProvider && productsAsync.isLoading;
+    final servicesLoading = isServiceProvider && servicesAsync.isLoading;
     final detail = VendorUiMapper.toShopDetail(vendor, products);
     final cataloguePreviews = isServiceProvider
         ? serviceItems.map(CatalogUiMapper.toShopServicePreview).toList()
@@ -635,6 +633,7 @@ class _ShopDetailLoadedView extends ConsumerWidget {
       cataloguePreviews: cataloguePreviews,
       isServiceProvider: isServiceProvider,
       similar: const <ShopItem>[],
+      catalogueLoading: productsLoading || servicesLoading,
     );
   }
 }
@@ -650,29 +649,41 @@ class _ShopDetailLoadingScaffold extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: r.headerPadding(),
-              child: Row(
-                children: [
-                  AppBackButton(onPressed: onBack),
-                  SizedBox(width: r.headerBackGap),
-                  Text(
-                    'Loading shop...',
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(16),
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
+      body: Column(
+        children: [
+          SizedBox(
+            height: r.rh(268),
+            width: double.infinity,
+            child: Stack(
+              children: [
+                const ColoredBox(
+                  color: AppColors.background,
+                  child: SizedBox.expand(),
+                ),
+                SafeArea(
+                  child: Padding(
+                    padding: r.headerPadding(),
+                    child: AppBackButton(onPressed: onBack),
                   ),
-                ],
+                ),
+              ],
+            ),
+          ),
+          Transform.translate(
+            offset: Offset(0, -r.rh(28)),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(r.rw(16), 0, r.rw(16), 0),
+              child: Container(
+                height: r.rh(160),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(r.radiusXl),
+                  border: Border.all(color: AppColors.border),
+                ),
               ),
             ),
-            const Expanded(child: Center(child: CircularProgressIndicator())),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

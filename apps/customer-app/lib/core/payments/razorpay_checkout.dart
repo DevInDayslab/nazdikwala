@@ -2,6 +2,19 @@ import 'dart:async';
 
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 
+import '../constants/app_constants.dart';
+
+String? razorpayPrefillContact(String? phone) {
+  final digits = phone?.replaceAll(RegExp(r'\D'), '') ?? '';
+  if (digits.length == 10) {
+    return '${AppConstants.countryCode}$digits';
+  }
+  if (digits.length == 12 && digits.startsWith('91')) {
+    return '+$digits';
+  }
+  return null;
+}
+
 class RazorpayCheckoutResult {
   const RazorpayCheckoutResult({
     required this.paymentId,
@@ -21,6 +34,9 @@ class RazorpayCheckout {
     String? orderId,
     String? subscriptionId,
     String name = 'Nazdikwala',
+    String? contact,
+    String? email,
+    String? customerName,
   }) {
     final razorpay = Razorpay();
     final completer = Completer<RazorpayCheckoutResult>();
@@ -29,7 +45,9 @@ class RazorpayCheckout {
       razorpay.clear();
     }
 
-    razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, (PaymentSuccessResponse response) {
+    razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, (
+      PaymentSuccessResponse response,
+    ) {
       if (!completer.isCompleted) {
         completer.complete(
           RazorpayCheckoutResult(
@@ -41,7 +59,9 @@ class RazorpayCheckout {
       }
       clear();
     });
-    razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, (PaymentFailureResponse response) {
+    razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, (
+      PaymentFailureResponse response,
+    ) {
       if (!completer.isCompleted) {
         completer.completeError(
           StateError(response.message ?? 'Payment was cancelled'),
@@ -51,6 +71,10 @@ class RazorpayCheckout {
     });
     razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, (_) {});
 
+    final prefillContact = razorpayPrefillContact(contact);
+    final prefillEmail = email?.trim() ?? '';
+    final prefillName = customerName?.trim() ?? '';
+
     razorpay.open({
       'key': keyId,
       'amount': amountMinor,
@@ -58,7 +82,11 @@ class RazorpayCheckout {
       'name': name,
       if (orderId != null) 'order_id': orderId,
       if (subscriptionId != null) 'subscription_id': subscriptionId,
-      'prefill': <String, String>{},
+      'prefill': <String, String>{
+        if (prefillContact != null) 'contact': prefillContact,
+        if (prefillEmail.isNotEmpty) 'email': prefillEmail,
+        if (prefillName.isNotEmpty) 'name': prefillName,
+      },
     });
 
     return completer.future;

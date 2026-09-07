@@ -125,4 +125,50 @@ void main() {
     });
     expect(confirmation.screenshotAssetId, isNull);
   });
+
+  test('Razorpay pay now is available while awaiting shop acceptance', () {
+    const pending = CheckoutOrderDetail(
+      id: 'o-rzp',
+      orderNumber: 'NW-R',
+      vendorId: 'v1',
+      vendorName: 'Shop A',
+      orderStatus: 'PENDING_VENDOR_ACCEPTANCE',
+      paymentStatus: 'PENDING',
+      paymentMode: 'RAZORPAY',
+      totalAmountMinor: 24900,
+      actions: ['pay_now', 'await_vendor_acceptance'],
+    );
+    expect(pending.isRazorpay, isTrue);
+    expect(pending.canPayRazorpay, isTrue);
+    expect(pending.isPaymentUnlocked, isFalse);
+
+    const captured = CheckoutOrderDetail(
+      id: 'o-rzp',
+      orderNumber: 'NW-R',
+      vendorId: 'v1',
+      vendorName: 'Shop A',
+      orderStatus: 'PENDING_VENDOR_ACCEPTANCE',
+      paymentStatus: 'CAPTURED',
+      paymentMode: 'RAZORPAY',
+      totalAmountMinor: 24900,
+      actions: ['await_vendor_acceptance'],
+    );
+    expect(captured.canPayRazorpay, isFalse);
+    expect(captured.hasMarkedPaid, isTrue);
+
+    const cod = CheckoutOrderDetail(
+      id: 'o-cod',
+      orderNumber: 'NW-C',
+      vendorId: 'v1',
+      vendorName: 'Shop A',
+      orderStatus: 'PENDING_VENDOR_ACCEPTANCE',
+      paymentStatus: 'PENDING',
+      paymentMode: 'COD',
+      totalAmountMinor: 24900,
+      actions: ['await_vendor_acceptance'],
+    );
+    expect(cod.isCod, isTrue);
+    expect(cod.canPayRazorpay, isFalse);
+    expect(cod.isPaymentUnlocked, isFalse);
+  });
 }

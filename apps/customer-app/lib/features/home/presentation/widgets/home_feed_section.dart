@@ -14,6 +14,8 @@ class HomeFeedSection extends StatelessWidget {
     this.sponsoredBanners = HomeMockData.sponsoredBanners,
     this.sellers = HomeMockData.topSellers,
     this.products = HomeMockData.topProducts,
+    this.sellersLoading = false,
+    this.productsLoading = false,
     this.onSellersSeeAll,
     this.onProductsSeeAll,
   });
@@ -22,6 +24,8 @@ class HomeFeedSection extends StatelessWidget {
   final List<HomeSponsoredBannerData> sponsoredBanners;
   final List<HomeSellerItem> sellers;
   final List<HomeProductItem> products;
+  final bool sellersLoading;
+  final bool productsLoading;
   final VoidCallback? onSellersSeeAll;
   final VoidCallback? onProductsSeeAll;
 
@@ -34,11 +38,13 @@ class HomeFeedSection extends StatelessWidget {
         const VGapPx(20),
         HomeSellersSection(
           sellers: sellers,
+          isLoading: sellersLoading,
           onSeeAll: onSellersSeeAll,
         ),
         const VGapPx(20),
         HomeProductsSection(
           products: products,
+          isLoading: productsLoading,
           onSeeAll: onProductsSeeAll,
         ),
         const VGapPx(20),

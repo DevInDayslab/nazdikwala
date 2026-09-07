@@ -68,10 +68,15 @@ final vendorDetailProvider = FutureProvider.family<DiscoveryVendor, String>(
   },
 );
 
+const kVendorProductsPreviewLimit = 10;
+
 final vendorProductsProvider =
     FutureProvider.family<List<DiscoveryProduct>, String>(
   (ref, vendorId) {
-    return ref.watch(discoveryRepositoryProvider).getVendorProducts(vendorId);
+    return ref.watch(discoveryRepositoryProvider).getVendorProducts(
+          vendorId,
+          limit: kVendorProductsPreviewLimit,
+        );
   },
 );
 
@@ -174,12 +179,16 @@ class DiscoveryQueryParams {
 
 const kHomeDiscoveryRadiusMeters = int.fromEnvironment(
   'HOME_DISCOVERY_RADIUS_METERS',
-  defaultValue: 2000,
+  defaultValue: 5000,
 );
 
 const homeDiscoveryParams = DiscoveryQueryParams(
   limit: 10,
   radiusMeters: kHomeDiscoveryRadiusMeters,
+);
+const exploreDiscoveryParams = DiscoveryQueryParams(
+  limit: 20,
+  radiusMeters: 50000,
 );
 const shopsDiscoveryParams = DiscoveryQueryParams(
   vendorKind: 'SHOP',

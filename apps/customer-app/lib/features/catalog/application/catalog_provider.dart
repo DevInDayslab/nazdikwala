@@ -64,9 +64,12 @@ final vendorShopCatalogueProvider =
     final catalogue = ShopCatalogueMockData.forShop(vendorId);
     return ShopCatalogueBundle(shop: catalogue.shop, catalogue: catalogue);
   }
-  final vendor = await ref.watch(vendorDetailProvider(vendorId).future);
-  final storefront = await ref.watch(vendorStorefrontProvider(vendorId).future);
-  final catalogue = await ref.watch(vendorCatalogueProvider(vendorId).future);
+  final vendorFuture = ref.watch(vendorDetailProvider(vendorId).future);
+  final storefrontFuture = ref.watch(vendorStorefrontProvider(vendorId).future);
+  final catalogueFuture = ref.watch(vendorCatalogueProvider(vendorId).future);
+  final vendor = await vendorFuture;
+  final storefront = await storefrontFuture;
+  final catalogue = await catalogueFuture;
   final shop = VendorUiMapper.toShopItem(vendor);
 
   return ShopCatalogueBundle(

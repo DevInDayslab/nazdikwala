@@ -191,7 +191,7 @@ export const razorpayVerifyBodySchema = z.object({
   orderId: z.string().uuid(),
   razorpayOrderId: z.string().trim().min(1),
   razorpayPaymentId: z.string().trim().min(1),
-  razorpaySignature: z.string().trim().min(1),
+  razorpaySignature: z.string().trim().optional().default(""),
 });
 
 export const walletTopUpBodySchema = z.object({
@@ -228,6 +228,10 @@ export const vendorCatalogueQuerySchema = paginationQuerySchema.extend({
 
 export const vendorServicesQuerySchema = paginationQuerySchema.extend({
   sectionId: z.string().uuid().optional(),
+});
+
+export const vendorProductsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
 export const searchQuerySchema = paginationQuerySchema.extend({

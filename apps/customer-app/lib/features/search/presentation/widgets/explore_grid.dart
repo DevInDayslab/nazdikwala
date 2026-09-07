@@ -40,7 +40,7 @@ class ExploreGrid extends StatelessWidget {
         ),
         Expanded(
           child: isLoading
-              ? const Center(child: CircularProgressIndicator())
+              ? const _ExploreSkeletonList()
               : errorMessage != null
               ? _ExploreError(message: errorMessage!, onRetry: onRetry)
               : tiles.isEmpty
@@ -115,6 +115,124 @@ class _ExploreChips extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _ExploreSkeletonList extends StatelessWidget {
+  const _ExploreSkeletonList();
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return ListView.builder(
+      key: const Key('explore-skeleton'),
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.only(bottom: r.rh(12)),
+      itemCount: 4,
+      itemBuilder: (context, index) => const _ExploreSkeletonCard(),
+    );
+  }
+}
+
+class _ExploreSkeletonCard extends StatefulWidget {
+  const _ExploreSkeletonCard();
+
+  @override
+  State<_ExploreSkeletonCard> createState() => _ExploreSkeletonCardState();
+}
+
+class _ExploreSkeletonCardState extends State<_ExploreSkeletonCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final radius = BorderRadius.circular(r.radiusLg);
+
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0.45, end: 1).animate(_controller),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(r.rw(12), r.rh(6), r.rw(12), r.rh(14)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: r.rw(36),
+                  height: r.rw(36),
+                  decoration: const BoxDecoration(
+                    color: AppColors.border,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                HGapPx(10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        height: r.rh(12),
+                        width: r.rw(140),
+                        decoration: BoxDecoration(
+                          color: AppColors.border,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                      VGapPx(8),
+                      Container(
+                        height: r.rh(10),
+                        width: r.rw(88),
+                        decoration: BoxDecoration(
+                          color: AppColors.border,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            VGapPx(10),
+            ClipRRect(
+              borderRadius: radius,
+              child: Column(
+                children: [
+                  ColoredBox(
+                    color: AppColors.background,
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: r.rh(280),
+                    ),
+                  ),
+                  const ColoredBox(
+                    color: AppColors.homeNavy,
+                    child: SizedBox(width: double.infinity, height: 44),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
