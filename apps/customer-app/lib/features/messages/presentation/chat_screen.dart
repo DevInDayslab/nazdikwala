@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/routing/app_back.dart';
 import '../../../core/utils/phone_launcher.dart';
 import '../../orders/presentation/order_track_navigation.dart';
 import '../../../core/theme/app_colors.dart';
@@ -96,7 +96,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 padding: context.r.headerPadding(),
                 child: Row(
                   children: [
-                    AppBackButton(onPressed: () => context.pop()),
+                    const AppBackButton(),
                   ],
                 ),
               ),
@@ -124,7 +124,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           children: [
             ChatHeader(
               conversation: conversation,
-              onBack: () => context.pop(),
+              onBack: () => popOrGoHome(context),
               onCall: conversation.kind == ConversationKind.seller
                   ? () => launchPhoneCall(
                         conversation.peerPhone,

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/config/app_config.dart';
@@ -8,6 +7,8 @@ import '../../../core/payments/razorpay_checkout.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../onboarding/application/onboarding_provider.dart';
+import '../../profile/application/profile_provider.dart';
 import '../application/events_provider.dart';
 import '../data/events_repository.dart';
 
@@ -32,7 +33,7 @@ class EventDetailScreen extends ConsumerWidget {
               padding: EdgeInsets.fromLTRB(r.rw(8), r.rh(8), r.rw(16), 0),
               child: Row(
                 children: [
-                  AppBackButton(onPressed: () => context.pop()),
+                  const AppBackButton(),
                   HGapPx(8),
                   Expanded(
                     child: Text(
@@ -93,11 +94,19 @@ class _EventDetailBodyState extends ConsumerState<_EventDetailBody> {
       if (!session.captured &&
           session.razorpayOrderId != null &&
           session.razorpayOrderId!.isNotEmpty) {
+        final profile = ref.read(profileProvider);
+        final onboarding = ref.read(onboardingProvider);
         final paid = await RazorpayCheckout().open(
           keyId: session.keyId,
           amountMinor: session.amountMinor,
           orderId: session.razorpayOrderId,
           name: event.title,
+          contact: profile.phone.isNotEmpty
+              ? profile.phone
+              : onboarding.phoneNumber,
+          email: profile.email,
+          customerName:
+              profile.name.isNotEmpty ? profile.name : onboarding.fullName,
         );
         await repo.verifyPurchase(
           razorpayOrderId: paid.orderId,

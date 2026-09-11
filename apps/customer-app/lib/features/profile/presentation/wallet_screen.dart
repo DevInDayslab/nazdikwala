@@ -7,6 +7,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/payments/razorpay_checkout.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../onboarding/application/onboarding_provider.dart';
 import '../application/profile_provider.dart';
 import 'widgets/profile_widgets.dart';
 
@@ -45,11 +46,19 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
         return;
       }
 
+      final profile = ref.read(profileProvider);
+      final onboarding = ref.read(onboardingProvider);
       final result = await RazorpayCheckout().open(
         keyId: session.keyId,
         amountMinor: session.amountMinor,
         orderId: session.razorpayOrderId,
         name: 'Nazdikwala Wallet',
+        contact: profile.phone.isNotEmpty
+            ? profile.phone
+            : onboarding.phoneNumber,
+        email: profile.email,
+        customerName:
+            profile.name.isNotEmpty ? profile.name : onboarding.fullName,
       );
       await ref.read(profileProvider.notifier).confirmWalletTopUp(
             razorpayOrderId: result.orderId.isEmpty

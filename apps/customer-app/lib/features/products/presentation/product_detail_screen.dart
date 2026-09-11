@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/routing/app_back.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -436,7 +437,7 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
                         product: product,
                         height: heroHeight,
                         wishlisted: wishlisted,
-                        onBack: () => Navigator.of(context).maybePop(),
+                        onBack: () => popOrGoHome(context),
                         onToggleWishlist: () => _toggleWishlist(product),
                         onShare: _share,
                         onMore: _showMoreSheet,
@@ -498,7 +499,7 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
                   product: product,
                   wishlisted: wishlisted,
                   visible: _showCompactBar,
-                  onBack: () => Navigator.of(context).maybePop(),
+                  onBack: () => popOrGoHome(context),
                   onToggleWishlist: () => _toggleWishlist(product),
                   onShare: _share,
                   onMore: _showMoreSheet,

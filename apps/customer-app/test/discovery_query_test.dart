@@ -1,3 +1,4 @@
+import 'package:customer_app/features/discovery/application/discovery_provider.dart';
 import 'package:customer_app/features/discovery/data/discovery_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -10,5 +11,12 @@ void main() {
     );
 
     expect(query.toQueryParameters()['lateNight'], isTrue);
+  });
+
+  test('explore discovery params stay wider than home', () {
+    expect(exploreDiscoveryParams.radiusMeters, 50000);
+    expect(exploreDiscoveryParams.limit, 20);
+    expect(homeDiscoveryParams.radiusMeters, lessThan(exploreDiscoveryParams.radiusMeters));
+    expect(kVendorProductsPreviewLimit, 10);
   });
 }

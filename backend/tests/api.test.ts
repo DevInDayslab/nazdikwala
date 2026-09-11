@@ -120,6 +120,31 @@ describe("v1 API", () => {
     expect(body.message.toLowerCase()).toContain("lng");
   });
 
+  it("caps bbox discovery candidates when a limit is provided", async () => {
+    if (!hasDatabase || !app.repos) return;
+
+    const uncapped = await app.repos.vendor.discoverCandidates({
+      minLat: -90,
+      maxLat: 90,
+      minLng: -180,
+      maxLng: 180,
+    });
+    const capped = await app.repos.vendor.discoverCandidates({
+      minLat: -90,
+      maxLat: 90,
+      minLng: -180,
+      maxLng: 180,
+      lat: discoveryLat,
+      lng: discoveryLng,
+      limit: 5,
+    });
+
+    expect(capped.length).toBeLessThanOrEqual(5);
+    if (uncapped.length > 5) {
+      expect(capped.length).toBe(5);
+    }
+  });
+
   it("allows backend OTP request in local mode for an eligible customer phone", async () => {
     if (!hasDatabase) return;
 
@@ -261,19 +286,28 @@ describe("v1 API", () => {
     async () => {
     if (!hasDatabase) return;
 
-    const discoveryResponse = await app.inject({
+    const shopDiscoveryResponse = await app.inject({
       method: "GET",
-      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000&limit=100`,
+      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000&limit=20&vendorKind=SHOP`,
     });
-    expect(discoveryResponse.statusCode).toBe(200);
-    const discovery = discoveryResponse.json() as {
+    expect(shopDiscoveryResponse.statusCode).toBe(200);
+    const shopDiscovery = shopDiscoveryResponse.json() as {
       vendors: Array<{ id: string; name: string; vendorKind?: string }>;
     };
 
-    const shop = discovery.vendors.find(
+    const serviceDiscoveryResponse = await app.inject({
+      method: "GET",
+      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000&limit=20&vendorKind=SERVICE_PROVIDER`,
+    });
+    expect(serviceDiscoveryResponse.statusCode).toBe(200);
+    const serviceDiscovery = serviceDiscoveryResponse.json() as {
+      vendors: Array<{ id: string; name: string; vendorKind?: string }>;
+    };
+
+    const shop = shopDiscovery.vendors.find(
       (vendor) => vendor.name === "Smart Bazaar",
     );
-    const serviceProvider = discovery.vendors.find(
+    const serviceProvider = serviceDiscovery.vendors.find(
       (vendor) => vendor.name === "Style Studio",
     );
     expect(shop).toBeTruthy();
@@ -304,6 +338,24 @@ describe("v1 API", () => {
     };
     expect(catalogue.total).toBeGreaterThan(0);
     expect(catalogue.products[0]?.priceMinor).toBeGreaterThan(0);
+
+    const previewResponse = await app.inject({
+      method: "GET",
+      url: `/v1/vendors/${shop!.id}/products?limit=1`,
+    });
+    expect(previewResponse.statusCode).toBe(200);
+    const preview = previewResponse.json() as { data: unknown[] };
+    expect(preview.data.length).toBeLessThanOrEqual(1);
+
+    const allProductsResponse = await app.inject({
+      method: "GET",
+      url: `/v1/vendors/${shop!.id}/products`,
+    });
+    expect(allProductsResponse.statusCode).toBe(200);
+    const allProducts = allProductsResponse.json() as { data: unknown[] };
+    if (allProducts.data.length > 1) {
+      expect(preview.data.length).toBe(1);
+    }
 
     const servicesDenied = await app.inject({
       method: "GET",

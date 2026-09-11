@@ -55,9 +55,12 @@ class CheckoutOrderDetail {
 
   bool get isDirectUpi => paymentMode == 'DIRECT_UPI';
 
+  bool get isRazorpay => paymentMode == 'RAZORPAY';
+
+  bool get isCod => paymentMode == 'COD';
+
   bool get isAwaitingAcceptance =>
-      orderStatus == 'PENDING_VENDOR_ACCEPTANCE' ||
-      orderStatus == 'INITIATED';
+      orderStatus == 'PENDING_VENDOR_ACCEPTANCE' || orderStatus == 'INITIATED';
 
   bool get isRejected => orderStatus == 'REJECTED';
 
@@ -79,8 +82,7 @@ class CheckoutOrderDetail {
   bool get isCompleted =>
       orderStatus == 'DELIVERED' || orderStatus == 'COMPLETED';
 
-  bool get isTerminal =>
-      isCancelled || isCompleted || isDisputed;
+  bool get isTerminal => isCancelled || isCompleted || isDisputed;
 
   bool get isPaymentUnlocked =>
       isDirectUpi &&
@@ -91,6 +93,14 @@ class CheckoutOrderDetail {
       (paymentStatus == 'PENDING' ||
           actions.contains('mark_payment_sent') ||
           actions.contains('open_upi_app'));
+
+  bool get canPayRazorpay =>
+      isRazorpay &&
+      paymentStatus == 'PENDING' &&
+      !isTerminal &&
+      (actions.contains('pay_now') ||
+          isAwaitingAcceptance ||
+          orderStatus == 'CONFIRMED');
 
   bool get hasMarkedPaid =>
       paymentStatus == 'CUSTOMER_MARKED_PAID' ||
@@ -127,13 +137,15 @@ class CheckoutOrderDetail {
       id: json['id'] as String,
       orderNumber: json['orderNumber'] as String? ?? '',
       vendorId: json['vendorId'] as String? ?? json['shopId'] as String? ?? '',
-      vendorName: json['vendorName'] as String? ??
+      vendorName:
+          json['vendorName'] as String? ??
           json['shopName'] as String? ??
           'Shop',
       orderStatus: json['orderStatus'] as String? ?? 'INITIATED',
       paymentStatus: json['paymentStatus'] as String? ?? 'PENDING',
       paymentMode: json['paymentMode'] as String? ?? 'DIRECT_UPI',
-      totalAmountMinor: (json['totalAmountMinor'] as num?)?.toInt() ??
+      totalAmountMinor:
+          (json['totalAmountMinor'] as num?)?.toInt() ??
           ((json['bill'] as Map?)?['totalAmountMinor'] as num?)?.toInt() ??
           0,
       actions: actions.map((e) => e.toString()).toList(),
@@ -147,13 +159,13 @@ class CheckoutOrderDetail {
           : null,
       items: itemsJson is List
           ? itemsJson
-              .whereType<Map>()
-              .map(
-                (item) => CheckoutOrderLine.fromJson(
-                  Map<String, dynamic>.from(item),
-                ),
-              )
-              .toList()
+                .whereType<Map>()
+                .map(
+                  (item) => CheckoutOrderLine.fromJson(
+                    Map<String, dynamic>.from(item),
+                  ),
+                )
+                .toList()
           : const [],
       fulfillmentType: json['fulfillmentType'] as String?,
     );

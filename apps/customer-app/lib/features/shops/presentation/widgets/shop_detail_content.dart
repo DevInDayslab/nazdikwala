@@ -531,6 +531,7 @@ class ShopDetailProductsSection extends StatelessWidget {
     this.subtitle = 'From this shop',
     this.icon = LucideIcons.tag,
     this.carousel = false,
+    this.isLoading = false,
     this.onViewAll,
   });
 
@@ -542,6 +543,7 @@ class ShopDetailProductsSection extends StatelessWidget {
   final String subtitle;
   final IconData icon;
   final bool carousel;
+  final bool isLoading;
   final VoidCallback? onViewAll;
 
   static int _compactColumnCount(int productCount) =>
@@ -549,7 +551,7 @@ class ShopDetailProductsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (products.isEmpty) return const SizedBox.shrink();
+    if (!isLoading && products.isEmpty) return const SizedBox.shrink();
 
     final r = context.r;
     final preview = products.take(previewCount).toList();
@@ -562,11 +564,13 @@ class ShopDetailProductsSection extends StatelessWidget {
           icon: icon,
           title: title,
           subtitle: subtitle,
-          onSeeAll: onViewAll,
+          onSeeAll: isLoading ? null : onViewAll,
           padding: r.screenPadding.copyWith(top: 0, bottom: 0),
         ),
         VGapPx(12),
-        if (preview.length <= compactRowLimit)
+        if (isLoading)
+          const _ShopProductsSkeleton()
+        else if (preview.length <= compactRowLimit)
           _ShopProductsCompactGrid(items: items)
         else if (carousel)
           _ShopMenuCarousel(
@@ -607,6 +611,49 @@ class ShopDetailProductsSection extends StatelessWidget {
       imageColor: product.imageColor,
       placeholderIcon: product.placeholderIcon,
       imageUrl: product.imageUrl,
+    );
+  }
+}
+
+class _ShopProductsSkeleton extends StatelessWidget {
+  const _ShopProductsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Padding(
+      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+      child: Row(
+        children: [
+          for (var i = 0; i < 4; i++) ...[
+            if (i > 0) HGapPx(10),
+            Expanded(
+              child: Column(
+                children: [
+                  AspectRatio(
+                    aspectRatio: 1,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.circular(r.rw(16)),
+                      ),
+                    ),
+                  ),
+                  VGapPx(8),
+                  Container(
+                    height: r.rh(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

@@ -28,7 +28,7 @@ class EventsScreen extends ConsumerWidget {
               padding: EdgeInsets.fromLTRB(r.rw(8), r.rh(8), r.rw(16), 0),
               child: Row(
                 children: [
-                  AppBackButton(onPressed: () => context.pop()),
+                  const AppBackButton(),
                   HGapPx(8),
                   Text(
                     'Fun & Events',

@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/config/device_config.dart';
-import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../data/auth_repository_impl.dart';
 import '../data/device_registration.dart';
@@ -73,19 +72,12 @@ Future<String> requestVendorLoginOtp(WidgetRef ref, String phone) async {
 
   await checkVendorPhoneAvailability(ref, normalizedPhone);
 
-  if (DeviceConfig.isMsg91Configured) {
+  if (DeviceConfig.useMsg91Widget) {
     return ref.read(otpServiceProvider).sendOtp(normalizedPhone);
   }
 
-  if (AppConfig.useDevOtp) {
-    await ref.read(authRepositoryProvider).requestVendorOtp(normalizedPhone);
-    return normalizedPhone;
-  }
-
-  throw StateError(
-    'MSG91 is not configured. Add MSG91_WIDGET_ID and MSG91_WIDGET_AUTH_TOKEN '
-    'to apps/vendor-app/.env, then run .\\scripts\\run_device.ps1',
-  );
+  await ref.read(authRepositoryProvider).requestVendorOtp(normalizedPhone);
+  return normalizedPhone;
 }
 
 Future<String> resendVendorLoginOtp(WidgetRef ref, String reqId) async {
@@ -93,7 +85,7 @@ Future<String> resendVendorLoginOtp(WidgetRef ref, String reqId) async {
     return reqId;
   }
 
-  if (DeviceConfig.isMsg91Configured) {
+  if (DeviceConfig.useMsg91Widget) {
     return ref.read(otpServiceProvider).resendOtp(reqId);
   }
 
@@ -111,13 +103,8 @@ Future<AuthSession?> verifyVendorLoginOtpAndCreateSession(
   final normalizedPhone = _tenDigitPhone(phone);
   final normalizedOtp = otp.replaceAll(RegExp(r'\D'), '');
 
-  AuthSession? session;
-  if (normalizedOtp == AppConstants.defaultOtp) {
-    session = await ref.read(authRepositoryProvider).verifyVendorOtp(
-          phone: normalizedPhone,
-          otp: normalizedOtp,
-        );
-  } else if (DeviceConfig.isMsg91Configured) {
+  final AuthSession session;
+  if (DeviceConfig.useMsg91Widget) {
     final accessToken = await ref.read(otpServiceProvider).verifyOtp(
           reqId: reqId,
           otp: normalizedOtp,
@@ -127,11 +114,16 @@ Future<AuthSession?> verifyVendorLoginOtpAndCreateSession(
           accessToken: accessToken,
         );
   } else {
-    return null;
+    session = await ref.read(authRepositoryProvider).verifyVendorOtp(
+          phone: normalizedPhone,
+          otp: normalizedOtp,
+        );
   }
 
-  if (session != null) {
-    await registerDeviceIfSignedIn(ref);
+  if (session.accessToken.isEmpty) {
+    throw Exception('Login succeeded but no session token was returned.');
   }
+
+  await registerDeviceIfSignedIn(ref);
   return session;
 }

@@ -123,7 +123,10 @@ class _FakeDiscoveryRepository implements DiscoveryRepository {
   }
 
   @override
-  Future<List<DiscoveryProduct>> getVendorProducts(String vendorId) {
+  Future<List<DiscoveryProduct>> getVendorProducts(
+    String vendorId, {
+    int? limit,
+  }) {
     throw UnimplementedError();
   }
 

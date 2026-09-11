@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../config/app_config.dart';
 import '../config/device_config.dart';
 import 'location_models.dart';
 
@@ -18,6 +19,7 @@ typedef RequestLocationPermission = Future<PermissionStatus> Function();
 typedef LocationServiceEnabledCheck = Future<bool> Function();
 typedef LastKnownPosition = Future<Position?> Function();
 typedef CurrentPosition = Future<Position> Function(LocationSettings settings);
+typedef DevFixedLocation = GeoCoordinates? Function();
 
 class LocationService {
   LocationService({
@@ -25,6 +27,7 @@ class LocationService {
     LocationServiceEnabledCheck? isServiceEnabled,
     LastKnownPosition? lastKnownPosition,
     CurrentPosition? currentPosition,
+    DevFixedLocation? devFixedLocation,
   })  : _requestPermission =
             requestPermission ?? _requestUsablePermission,
         _isServiceEnabled =
@@ -36,12 +39,25 @@ class LocationService {
         _currentPosition = currentPosition ??
             ((settings) => Geolocator.getCurrentPosition(
                   locationSettings: settings,
-                ));
+                )),
+        _devFixedLocation = devFixedLocation ?? _deviceConfigFixed;
 
   final RequestLocationPermission _requestPermission;
   final LocationServiceEnabledCheck _isServiceEnabled;
   final LastKnownPosition _lastKnownPosition;
   final CurrentPosition _currentPosition;
+  final DevFixedLocation _devFixedLocation;
+
+  static GeoCoordinates? _deviceConfigFixed() {
+    if (!DeviceConfig.hasDevFixedLocation) {
+      return null;
+    }
+    return GeoCoordinates(
+      latitude: DeviceConfig.devFixedLat!,
+      longitude: DeviceConfig.devFixedLng!,
+      source: GeoLocationSource.savedAddress,
+    );
+  }
 
   Future<GeoLocationState> resolveCurrentLocation({
     double? savedLatitude,
@@ -59,16 +75,12 @@ class LocationService {
       );
     }
 
-    if (DeviceConfig.hasDevFixedLocation) {
-      return GeoLocationState(
-        status: GeoLocationStatus.ready,
-        coordinates: GeoCoordinates(
-          latitude: DeviceConfig.devFixedLat!,
-          longitude: DeviceConfig.devFixedLng!,
-          source: GeoLocationSource.savedAddress,
-        ),
-        message: 'Using dev fixed test location',
-      );
+    // Mock mode: pin to DEV_FIXED so widget tests never wait on GPS.
+    if (!AppConfig.useApi) {
+      final fixed = _devFixedState();
+      if (fixed != null) {
+        return fixed;
+      }
     }
 
     try {
@@ -82,22 +94,43 @@ class LocationService {
         ),
       );
     } on DeviceLocationException catch (error) {
-      final denied = error.message.contains('Allow location');
-      final disabled = error.message.contains('Turn on location');
-      return GeoLocationState(
-        status: denied
-            ? GeoLocationStatus.permissionDenied
-            : disabled
-                ? GeoLocationStatus.serviceDisabled
-                : GeoLocationStatus.unavailable,
-        coordinates: GeoCoordinates.bhopal,
-        message: denied
-            ? 'Location permission denied. Showing Bhopal area results.'
-            : disabled
-                ? 'Location services are disabled. Showing Bhopal area results.'
-                : 'Could not get current location. Showing Bhopal area results.',
-      );
+      return _devFixedOrBhopal(error);
     }
+  }
+
+  GeoLocationState? _devFixedState() {
+    final coords = _devFixedLocation();
+    if (coords == null) {
+      return null;
+    }
+    return GeoLocationState(
+      status: GeoLocationStatus.ready,
+      coordinates: coords,
+      message: 'Using dev fixed test location',
+    );
+  }
+
+  GeoLocationState _devFixedOrBhopal(DeviceLocationException error) {
+    final fixed = _devFixedState();
+    if (fixed != null) {
+      return fixed;
+    }
+
+    final denied = error.message.contains('Allow location');
+    final disabled = error.message.contains('Turn on location');
+    return GeoLocationState(
+      status: denied
+          ? GeoLocationStatus.permissionDenied
+          : disabled
+              ? GeoLocationStatus.serviceDisabled
+              : GeoLocationStatus.unavailable,
+      coordinates: GeoCoordinates.bhopal,
+      message: denied
+          ? 'Location permission denied. Showing Bhopal area results.'
+          : disabled
+              ? 'Location services are disabled. Showing Bhopal area results.'
+              : 'Could not get current location. Showing Bhopal area results.',
+    );
   }
 
   Future<Position> readDevicePosition() async {
@@ -156,16 +189,17 @@ class LocationService {
     // ponytail: Fused Location often never returns a fix on the Android
     // emulator. LocationManager consumes geo-fix / mock GPS. Switch back to
     // fused (forceLocationManager: false) if OEM devices need Play Services.
+    const timeLimit = Duration(seconds: 5);
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return AndroidSettings(
         accuracy: LocationAccuracy.low,
         forceLocationManager: true,
-        timeLimit: const Duration(seconds: 15),
+        timeLimit: timeLimit,
       );
     }
     return const LocationSettings(
       accuracy: LocationAccuracy.low,
-      timeLimit: Duration(seconds: 15),
+      timeLimit: timeLimit,
     );
   }
 }

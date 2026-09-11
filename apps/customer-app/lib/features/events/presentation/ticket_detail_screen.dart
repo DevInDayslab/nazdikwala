@@ -29,7 +29,7 @@ class TicketDetailScreen extends ConsumerWidget {
               padding: EdgeInsets.fromLTRB(r.rw(8), r.rh(8), r.rw(16), 0),
               child: Row(
                 children: [
-                  AppBackButton(onPressed: () => Navigator.of(context).maybePop()),
+                  AppBackButton(),
                   HGapPx(8),
                   Text(
                     'Ticket',

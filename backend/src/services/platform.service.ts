@@ -184,6 +184,9 @@ export class VisualSearchService {
       maxLat: box.maxLat,
       minLng: box.minLng,
       maxLng: box.maxLng,
+      lat: input.lat,
+      lng: input.lng,
+      limit: 40,
     });
 
     const matches: Array<{

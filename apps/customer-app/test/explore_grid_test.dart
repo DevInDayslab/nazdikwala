@@ -1,4 +1,6 @@
+import 'package:customer_app/core/config/app_config.dart';
 import 'package:customer_app/core/storage/local_preferences.dart';
+import 'package:customer_app/features/search/data/search_local_store.dart';
 import 'package:customer_app/features/search/data/search_mock_data.dart';
 import 'package:customer_app/features/search/data/search_models.dart';
 import 'package:customer_app/features/search/presentation/search_screen.dart';
@@ -11,6 +13,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUp(() {
+    AppConfig.useApiOverride = false;
+  });
+
+  tearDown(() {
+    AppConfig.useApiOverride = false;
+  });
+
   Future<void> setPhoneSize(WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -19,7 +29,9 @@ void main() {
   }
 
   Future<void> pumpSearchScreen(WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      searchRecentStorageKey: SearchMockData.recentSearches,
+    });
     final prefs = await SharedPreferences.getInstance();
 
     await tester.pumpWidget(
@@ -118,5 +130,28 @@ void main() {
     await tester.pump();
 
     expect(tapped?.id, tile.id);
+  });
+
+  testWidgets('loading explore keeps chips and shows skeletons', (tester) async {
+    await setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ExploreGrid(
+            tiles: const [],
+            selectedChip: ExploreChipId.all,
+            isLoading: true,
+            onChipSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('All'), findsOneWidget);
+    expect(find.text('Shops'), findsOneWidget);
+    expect(find.byKey(const Key('explore-skeleton')), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 }

@@ -57,6 +57,7 @@ import {
   vendorProductInventoryBodySchema,
   vendorProductParamsSchema,
   vendorProductUpdateBodySchema,
+  vendorProductsQuerySchema,
   vendorRiderBodySchema,
   vendorServicesQuerySchema,
   vendorStatusBodySchema,
@@ -880,10 +881,18 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   app.get(
     "/vendors/:vendorId/products",
-    { preHandler: validateParams(vendorIdParamsSchema) },
+    {
+      preHandler: [
+        validateParams(vendorIdParamsSchema),
+        validateQuery(vendorProductsQuerySchema),
+      ],
+    },
     async (request) => {
       const { vendorId } = request.params as { vendorId: string };
-      return { data: await services.discovery.getVendorProducts(vendorId) };
+      const query = request.query as { limit?: number };
+      return {
+        data: await services.discovery.getVendorProducts(vendorId, query.limit),
+      };
     },
   );
 
@@ -1400,7 +1409,7 @@ export async function registerV1Routes(app: FastifyInstance) {
         orderId: string;
         razorpayOrderId: string;
         razorpayPaymentId: string;
-        razorpaySignature: string;
+        razorpaySignature?: string;
       };
       return services.payment.verifyRazorpayPayment(user.id, body);
     },

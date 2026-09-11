@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/routing/app_back.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -73,9 +74,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
               children: [
                 OrdersHeader(
                   onHelp: () => context.push(AppRoutes.profileHelp),
-                  onBack: Navigator.of(context).canPop()
-                      ? () => Navigator.of(context).pop()
-                      : null,
+                  onBack: () => popOrGoHome(context),
                 ),
                 OrdersCategoryTabs(
                   selected: _filter,

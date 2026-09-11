@@ -4,11 +4,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/routing/app_back.dart';
+import '../../../core/routing/app_router.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../auth/application/session_guard.dart';
 import '../../onboarding/application/onboarding_provider.dart';
+import '../../orders/presentation/order_detail_navigation.dart';
 import '../../profile/application/profile_provider.dart';
 import '../application/cart_provider.dart';
 import '../application/checkout_delivery_provider.dart';
@@ -23,10 +26,7 @@ import 'widgets/checkout_payment_widgets.dart';
 import 'widgets/checkout_widgets.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
-  const CheckoutScreen({
-    super.key,
-    required this.sellerId,
-  });
+  const CheckoutScreen({super.key, required this.sellerId});
 
   final String sellerId;
 
@@ -66,8 +66,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         resolved.fastDeliveryEnabled != selection.fastDeliveryEnabled) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        final notifier =
-            checkoutDeliveryNotifier(ref, widget.sellerId);
+        final notifier = checkoutDeliveryNotifier(ref, widget.sellerId);
         notifier.setMode(resolved.mode);
         notifier.setFastDelivery(resolved.fastDeliveryEnabled);
       });
@@ -79,6 +78,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   String _paymentMode() => _paymentMethod.apiValue;
+
+  void _showMessage(String message) {
+    final messengerContext = rootNavigatorKey.currentContext ?? context;
+    if (!messengerContext.mounted) return;
+    ScaffoldMessenger.of(
+      messengerContext,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
 
   Future<void> proceedToConfirmation() async {
     if (_isProceeding) return;
@@ -98,7 +105,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       final cartNotifier = ref.read(cartProvider.notifier);
       await cartNotifier.syncSellerCart(widget.sellerId);
 
-      final deliverySelection = ref.read(checkoutDeliveryProvider)[widget.sellerId] ??
+      final deliverySelection =
+          ref.read(checkoutDeliveryProvider)[widget.sellerId] ??
           const CheckoutDeliverySelection();
       final group = _sellerGroup(ref.read(cartProvider));
       if (group == null) {
@@ -131,7 +139,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       final cart = ref.read(cartProvider);
       final couponCode = cart.appliedCoupon?.code;
 
-      final order = await ref.read(checkoutOrderRepositoryProvider).createOrder(
+      final order = await ref
+          .read(checkoutOrderRepositoryProvider)
+          .createOrder(
             vendorId: widget.sellerId,
             cartItems: group.items,
             fulfillmentType: _fulfillmentType(resolvedSelection),
@@ -141,36 +151,41 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             couponCode: couponCode,
           );
 
-      // Independent per-vendor order: clear only this seller from the cart.
-      cartNotifier.removeSellerItems(widget.sellerId);
-
-      if (_paymentMethod == CheckoutPaymentMethod.razorpay) {
+      var razorpayCaptured = !order.isRazorpay;
+      String? paymentMessage;
+      if (order.isRazorpay) {
         try {
+          final profile = ref.read(profileProvider);
           await collectRazorpayForOrder(
             repository: ref.read(checkoutOrderRepositoryProvider),
             orderId: order.id,
+            contact: profile.phone.isNotEmpty
+                ? profile.phone
+                : onboarding.phoneNumber,
+            email: profile.email,
+            customerName: profile.name.isNotEmpty
+                ? profile.name
+                : onboarding.fullName,
           );
+          razorpayCaptured = true;
         } on StateError catch (error) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(error.message)),
-            );
-          }
+          paymentMessage = error.message;
         } on ApiException catch (error) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(error.message)),
-            );
-          }
+          paymentMessage = error.message;
         }
       }
 
-      if (!mounted) return;
-      await openCheckoutConfirmation(
-        context,
-        widget.sellerId,
-        orderId: order.id,
-      );
+      if (shouldClearSellerCartAfterPlace(
+        isRazorpay: order.isRazorpay,
+        razorpayCaptured: razorpayCaptured,
+      )) {
+        cartNotifier.removeSellerItems(widget.sellerId);
+      }
+
+      openPlacedOrder(order.id);
+      if (paymentMessage != null) {
+        _showMessage(paymentMessage);
+      }
     } on SessionExpiredException catch (_) {
       if (!mounted) return;
       await handleSessionExpired(ref, context);
@@ -180,17 +195,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         await handleSessionExpired(ref, context);
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
     } on Object catch (error) {
       if (!mounted) return;
       final message = error is ApiException
           ? error.message
           : error.toString().replaceFirst('Exception: ', '');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     } finally {
       if (mounted) {
         setState(() => _isProceeding = false);
@@ -204,8 +219,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     ref.watch(profileProvider);
     ref.watch(onboardingProvider);
     final group = _sellerGroup(cart);
-    final fulfillmentAsync =
-        ref.watch(checkoutVendorFulfillmentProvider(widget.sellerId));
+    final fulfillmentAsync = ref.watch(
+      checkoutVendorFulfillmentProvider(widget.sellerId),
+    );
 
     if (group == null) {
       return Scaffold(
@@ -213,10 +229,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              CheckoutHeader(onBack: () => context.pop()),
-              const Expanded(
+              CheckoutHeader(onBack: () => popOrGoHome(context)),
+              Expanded(
                 child: Center(
-                  child: Text('No items found for this seller.'),
+                  child: _isProceeding
+                      ? const CircularProgressIndicator()
+                      : const Text('No items found for this seller.'),
                 ),
               ),
             ],
@@ -231,7 +249,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              CheckoutHeader(onBack: () => context.pop()),
+              CheckoutHeader(onBack: () => popOrGoHome(context)),
               const Expanded(child: Center(child: CircularProgressIndicator())),
             ],
           ),
@@ -242,7 +260,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              CheckoutHeader(onBack: () => context.pop()),
+              CheckoutHeader(onBack: () => popOrGoHome(context)),
               Expanded(
                 child: Center(
                   child: Padding(
@@ -266,10 +284,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     required CartSellerGroup group,
     required VendorCheckoutFulfillment vendorFulfillment,
   }) {
-    final deliverySelection =
-        watchCheckoutDeliverySelection(ref, widget.sellerId);
-    final deliveryNotifier =
-        checkoutDeliveryNotifier(ref, widget.sellerId);
+    final deliverySelection = watchCheckoutDeliverySelection(
+      ref,
+      widget.sellerId,
+    );
+    final deliveryNotifier = checkoutDeliveryNotifier(ref, widget.sellerId);
 
     final deliveryConfig = checkoutDeliveryConfigFor(
       group,
@@ -303,7 +322,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         bottom: false,
         child: Column(
           children: [
-            CheckoutHeader(onBack: () => context.pop()),
+            CheckoutHeader(onBack: () => popOrGoHome(context)),
             VGapPx(12),
             Expanded(
               child: ListView(

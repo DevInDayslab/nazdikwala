@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
 import { badRequest, forbidden, notFound, unprocessable } from "../utils/errors.js";
+import { objectStorageUrl, s3Fetch } from "../utils/s3.js";
 
 const ALLOWED_MIME = new Set([
   "image/jpeg",
@@ -25,26 +26,14 @@ function objectStorageConfigured(config: Env) {
   );
 }
 
-function objectUrl(config: Env, storageKey: string) {
-  const endpoint = config.objectStorage.endpoint.replace(/\/$/, "");
-  return `${endpoint}/${config.objectStorage.bucket}/${storageKey}`;
-}
-
 async function putObject(
   config: Env,
   storageKey: string,
   body: Buffer,
   contentType: string,
 ) {
-  const endpoint = config.objectStorage.endpoint.replace(/\/$/, "");
-  const url = `${endpoint}/${config.objectStorage.bucket}/${storageKey}`;
-  const response = await fetch(url, {
-    method: "PUT",
-    headers: {
-      "Content-Type": contentType,
-      "Content-Length": String(body.byteLength),
-    },
-    body: new Uint8Array(body),
+  const response = await s3Fetch(config, "PUT", storageKey, body, {
+    "content-type": contentType,
   });
   if (!response.ok) {
     throw badRequest(`Object storage upload failed (${response.status})`);
@@ -52,18 +41,11 @@ async function putObject(
 }
 
 async function getObject(config: Env, storageKey: string) {
-  const endpoint = config.objectStorage.endpoint.replace(/\/$/, "");
-  const url = `${endpoint}/${config.objectStorage.bucket}/${storageKey}`;
-  const response = await fetch(url, {
-    headers: {
-      Authorization: `Bearer ${config.objectStorage.accessKey}:${config.objectStorage.secretKey}`,
-    },
-  });
+  const response = await s3Fetch(config, "GET", storageKey);
   if (!response.ok) {
     throw notFound("Media content not found");
   }
-  const bytes = Buffer.from(await response.arrayBuffer());
-  return bytes;
+  return Buffer.from(await response.arrayBuffer());
 }
 
 export class MediaService {
@@ -147,23 +129,35 @@ export class MediaService {
     }
 
     const uploadsRoot = path.join(process.cwd(), ".media-uploads");
-    if (!objectStorageConfigured(this.config)) {
+    const writeLocal = async () => {
       await mkdir(path.dirname(path.join(uploadsRoot, asset.storageKey)), {
         recursive: true,
       });
-      const absolutePath = path.join(uploadsRoot, asset.storageKey);
-      await writeFile(absolutePath, body);
-    } else {
-      await putObject(
-        this.config,
-        asset.storageKey,
-        body,
-        contentType ?? asset.mimeType,
-      );
+      await writeFile(path.join(uploadsRoot, asset.storageKey), body);
+    };
+
+    let usedObjectStorage = objectStorageConfigured(this.config);
+    if (usedObjectStorage) {
+      try {
+        await putObject(
+          this.config,
+          asset.storageKey,
+          body,
+          contentType ?? asset.mimeType,
+        );
+      } catch (error) {
+        // ponytail: local disk if signed S3 PUT is rejected outside production.
+        // Upgrade: drop this branch once bucket credentials are always valid.
+        if (this.config.apiEnv === "production") throw error;
+        usedObjectStorage = false;
+      }
+    }
+    if (!usedObjectStorage) {
+      await writeLocal();
     }
 
-    const publicUrl = objectStorageConfigured(this.config)
-      ? objectUrl(this.config, asset.storageKey)
+    const publicUrl = usedObjectStorage
+      ? objectStorageUrl(this.config, asset.storageKey)
       : `/v1/media/${asset.id}/content`;
     const updated = await this.repos.media.markUploaded({
       assetId: asset.id,

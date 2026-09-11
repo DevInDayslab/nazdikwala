@@ -1,3 +1,4 @@
+import 'package:customer_app/core/config/app_config.dart';
 import 'package:customer_app/features/shops/presentation/shop_detail_screen.dart';
 import 'package:customer_app/features/shops/presentation/widgets/shop_detail_header.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/customer_test_harness.dart';
 
 void main() {
+  setUp(() {
+    AppConfig.useApiOverride = false;
+  });
+
+  tearDown(() {
+    AppConfig.useApiOverride = false;
+  });
   Future<void> setPhoneSize(WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -124,7 +132,7 @@ void main() {
 
     await pumpCustomerMaterialApp(
       tester,
-      home: const ShopDetailScreen(shopId: 'maa-tailors'),
+      home: const ShopDetailScreen(shopId: 'fresh-mart'),
     );
     await tester.pump();
 

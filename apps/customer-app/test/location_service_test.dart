@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:customer_app/core/config/app_config.dart';
+import 'package:customer_app/core/location/location_models.dart';
 import 'package:customer_app/core/location/location_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
@@ -24,11 +26,18 @@ Position _position({
   );
 }
 
+const _devFixed = GeoCoordinates(
+  latitude: 22.7196,
+  longitude: 75.8577,
+  source: GeoLocationSource.savedAddress,
+);
+
 LocationService _service({
   PermissionStatus permission = PermissionStatus.granted,
   bool serviceEnabled = true,
   Position? lastKnown,
   Future<Position> Function(LocationSettings settings)? currentPosition,
+  GeoCoordinates? Function()? devFixedLocation,
 }) {
   return LocationService(
     requestPermission: () async => permission,
@@ -36,10 +45,18 @@ LocationService _service({
     lastKnownPosition: () async => lastKnown,
     currentPosition: currentPosition ??
         (_) async => _position(timestamp: DateTime.now()),
+    devFixedLocation: devFixedLocation,
   );
 }
 
 void main() {
+  setUp(() {
+    AppConfig.useApiOverride = true;
+  });
+  tearDown(() {
+    AppConfig.useApiOverride = null;
+  });
+
   test('uses a fresh last-known fix without waiting for GPS', () async {
     final fresh = _position(
       timestamp: DateTime.now().subtract(const Duration(minutes: 2)),
@@ -71,7 +88,7 @@ void main() {
     final service = _service(
       lastKnown: stale,
       currentPosition: (_) async =>
-          throw TimeoutException('no gps', const Duration(seconds: 15)),
+          throw TimeoutException('no gps', const Duration(seconds: 5)),
     );
 
     final position = await service.readDevicePosition();
@@ -105,5 +122,68 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('API mode prefers GPS over DEV_FIXED', () async {
+    final service = _service(
+      lastKnown: null,
+      currentPosition: (_) async => _position(
+        timestamp: DateTime.now(),
+        latitude: 28.6139,
+        longitude: 77.209,
+      ),
+      devFixedLocation: () => _devFixed,
+    );
+
+    final resolved = await service.resolveCurrentLocation();
+
+    expect(resolved.coordinates.latitude, 28.6139);
+    expect(resolved.coordinates.longitude, 77.209);
+    expect(resolved.coordinates.source, GeoLocationSource.device);
+  });
+
+  test('API mode falls back to DEV_FIXED when permission is denied', () async {
+    final service = _service(
+      permission: PermissionStatus.denied,
+      lastKnown: null,
+      currentPosition: (_) async => throw Exception('should not be called'),
+      devFixedLocation: () => _devFixed,
+    );
+
+    final resolved = await service.resolveCurrentLocation();
+
+    expect(resolved.coordinates.latitude, _devFixed.latitude);
+    expect(resolved.coordinates.longitude, _devFixed.longitude);
+    expect(resolved.message, 'Using dev fixed test location');
+  });
+
+  test('API mode falls back to DEV_FIXED when GPS times out', () async {
+    final service = _service(
+      lastKnown: null,
+      currentPosition: (_) async =>
+          throw TimeoutException('no gps', const Duration(seconds: 5)),
+      devFixedLocation: () => _devFixed,
+    );
+
+    final resolved = await service.resolveCurrentLocation();
+
+    expect(resolved.coordinates.latitude, _devFixed.latitude);
+    expect(resolved.coordinates.longitude, _devFixed.longitude);
+    expect(resolved.message, 'Using dev fixed test location');
+  });
+
+  test('GPS request uses a 5 second timeLimit', () async {
+    Duration? timeLimit;
+    final service = _service(
+      lastKnown: null,
+      currentPosition: (settings) async {
+        timeLimit = settings.timeLimit;
+        return _position(timestamp: DateTime.now());
+      },
+    );
+
+    await service.readDevicePosition();
+
+    expect(timeLimit, const Duration(seconds: 5));
   });
 }

@@ -27,8 +27,8 @@ export class CatalogRepository {
       .orderBy(asc(catalogSections.sortOrder), asc(catalogSections.name));
   }
 
-  async listProductsByVendor(vendorId: string) {
-    return this.db
+  async listProductsByVendor(vendorId: string, limit?: number) {
+    const query = this.db
       .select({
         product: products,
         inventory: inventory,
@@ -37,11 +37,21 @@ export class CatalogRepository {
       .leftJoin(inventory, eq(inventory.productId, products.id))
       .where(and(eq(products.vendorId, vendorId), eq(products.isActive, true)))
       .orderBy(asc(products.name));
+
+    if (limit != null) {
+      return query.limit(limit);
+    }
+    return query;
   }
 
-  async listAvailableProductsByVendor(vendorId: string) {
-    const rows = await this.listProductsByVendor(vendorId);
-    return rows.filter((row) => this.isProductAvailable(row.product, row.inventory));
+  async listAvailableProductsByVendor(vendorId: string, limit?: number) {
+    // ponytail: over-fetch then filter availability in memory; move availability into SQL if preview counts drift.
+    const fetchLimit = limit != null ? limit * 3 : undefined;
+    const rows = await this.listProductsByVendor(vendorId, fetchLimit);
+    const available = rows.filter((row) =>
+      this.isProductAvailable(row.product, row.inventory),
+    );
+    return limit != null ? available.slice(0, limit) : available;
   }
 
   async countActiveProductsByVendor(vendorId: string) {

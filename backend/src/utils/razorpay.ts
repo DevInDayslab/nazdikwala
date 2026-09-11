@@ -199,7 +199,7 @@ export function verifyRazorpayPaymentSignature(
     razorpaySignature: string;
   },
 ): boolean {
-  if (!config.keySecret) {
+  if (!config.keySecret || !input.razorpaySignature) {
     return false;
   }
 
@@ -209,6 +209,57 @@ export function verifyRazorpayPaymentSignature(
     .digest("hex");
 
   return safeEqual(expected, input.razorpaySignature);
+}
+
+export type RazorpayRemotePayment = {
+  id: string;
+  orderId: string;
+  status: string;
+};
+
+export function razorpayRemotePaymentConfirmsOrder(
+  payment: RazorpayRemotePayment,
+  providerOrderId: string,
+): boolean {
+  const status = payment.status.toLowerCase();
+  return (
+    payment.orderId === providerOrderId &&
+    (status === "captured" || status === "authorized")
+  );
+}
+
+export async function fetchRazorpayPayment(
+  config: RazorpayConfig,
+  paymentId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<RazorpayRemotePayment | null> {
+  if (!paymentId.trim()) {
+    return null;
+  }
+  try {
+    const response = await fetchImpl(
+      `https://api.razorpay.com/v1/payments/${paymentId}`,
+      {
+        headers: { Authorization: basicAuthHeader(config) },
+        signal: AbortSignal.timeout(8000),
+      },
+    );
+    const body = (await response.json()) as {
+      id?: string;
+      order_id?: string;
+      status?: string;
+    };
+    if (!response.ok || !body.id || !body.order_id) {
+      return null;
+    }
+    return {
+      id: body.id,
+      orderId: body.order_id,
+      status: body.status ?? "",
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function verifyRazorpayWebhookSignature(

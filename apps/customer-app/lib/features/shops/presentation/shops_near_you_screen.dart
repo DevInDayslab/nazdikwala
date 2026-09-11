@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/location/location_provider.dart';
+import '../../../core/routing/app_back.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -111,7 +112,7 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppBackButton(onPressed: () => context.pop()),
+          const AppBackButton(),
           SizedBox(width: r.headerBackGap),
           Expanded(
             child: Column(
@@ -280,7 +281,7 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
                       setState(() => _didAutoRetry = false);
                       ref.invalidate(discoveryResultProvider(_queryParams));
                     },
-                    onBack: () => context.pop(),
+                    onBack: () => popOrGoHome(context),
                   );
                 },
                 data: (result) {

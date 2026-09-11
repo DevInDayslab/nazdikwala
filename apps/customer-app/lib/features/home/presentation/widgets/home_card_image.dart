@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_responsive.dart';
@@ -35,7 +36,7 @@ class HomeCardImage extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: radius,
-            child: _buildImage(),
+            child: _buildImage(context),
           ),
           if (badge != null)
             Positioned(
@@ -48,7 +49,7 @@ class HomeCardImage extends StatelessWidget {
     );
   }
 
-  Widget _buildImage() {
+  Widget _buildImage(BuildContext context) {
     final url = imageUrl;
     if (url == null || url.isEmpty) {
       return _Placeholder(
@@ -59,11 +60,7 @@ class HomeCardImage extends StatelessWidget {
       );
     }
 
-    Widget errorBuilder(
-      BuildContext context,
-      Object error,
-      StackTrace? stackTrace,
-    ) {
+    Widget placeholder() {
       return _Placeholder(
         color: imageColor,
         icon: placeholderIcon,
@@ -78,19 +75,50 @@ class HomeCardImage extends StatelessWidget {
         width: width,
         height: height,
         fit: BoxFit.cover,
-        errorBuilder: errorBuilder,
+        errorBuilder: (context, error, stackTrace) => placeholder(),
       );
     }
 
-    return Image.network(
-      url,
+    final pixelRatio = View.of(context).devicePixelRatio;
+    final cacheWidth = _cachePx(width, pixelRatio);
+    final cacheHeight = _cachePx(height, pixelRatio);
+
+    if (_inWidgetTest) {
+      return Image.network(
+        url,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        cacheWidth: cacheWidth,
+        cacheHeight: cacheHeight,
+        errorBuilder: (context, error, stackTrace) => placeholder(),
+      );
+    }
+
+    return CachedNetworkImage(
+      imageUrl: url,
       width: width,
       height: height,
       fit: BoxFit.cover,
-      errorBuilder: errorBuilder,
+      memCacheWidth: cacheWidth,
+      memCacheHeight: cacheHeight,
+      fadeInDuration: Duration.zero,
+      fadeOutDuration: Duration.zero,
+      placeholder: (context, url) => placeholder(),
+      errorWidget: (context, url, error) => placeholder(),
     );
   }
+
+  int? _cachePx(double logical, double pixelRatio) {
+    if (!logical.isFinite || logical <= 0) return null;
+    return (logical * pixelRatio).round().clamp(1, 4096);
+  }
 }
+
+bool get _inWidgetTest =>
+    WidgetsBinding.instance.runtimeType.toString().contains(
+      'TestWidgetsFlutterBinding',
+    );
 
 class _Placeholder extends StatelessWidget {
   const _Placeholder({

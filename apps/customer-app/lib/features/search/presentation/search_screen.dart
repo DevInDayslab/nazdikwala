@@ -140,11 +140,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   DiscoveryQueryParams _exploreParamsFor(ExploreChipId chip) {
-    return DiscoveryQueryParams(
+    return exploreDiscoveryParams.copyWith(
       vendorKind: _chipVendorKind(chip),
       category: chip == ExploreChipId.food ? 'restaurant-food' : null,
-      limit: 20,
-      radiusMeters: 50000,
     );
   }
 

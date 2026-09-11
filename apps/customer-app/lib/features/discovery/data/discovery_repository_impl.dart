@@ -71,8 +71,16 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
   }
 
   @override
-  Future<List<DiscoveryProduct>> getVendorProducts(String vendorId) async {
-    final body = await _apiClient.getJson('/v1/vendors/$vendorId/products');
+  Future<List<DiscoveryProduct>> getVendorProducts(
+    String vendorId, {
+    int? limit,
+  }) async {
+    final body = await _apiClient.getJson(
+      '/v1/vendors/$vendorId/products',
+      queryParameters: {
+        if (limit != null) 'limit': limit,
+      },
+    );
     return (body['data'] as List<dynamic>? ?? [])
         .map((item) => DiscoveryProduct.fromJson(item as Map<String, dynamic>))
         .toList();

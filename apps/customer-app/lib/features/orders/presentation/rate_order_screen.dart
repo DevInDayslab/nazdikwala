@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/routing/app_back.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../application/orders_provider.dart';
@@ -43,7 +44,7 @@ class _RateOrderScreenState extends ConsumerState<RateOrderScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              RateOrderHeader(onBack: () => context.pop()),
+              RateOrderHeader(onBack: () => popOrGoHome(context)),
               const Expanded(child: Center(child: Text('Order not found'))),
             ],
           ),
@@ -57,7 +58,7 @@ class _RateOrderScreenState extends ConsumerState<RateOrderScreen> {
         bottom: false,
         child: Column(
           children: [
-            RateOrderHeader(onBack: () => context.pop()),
+            RateOrderHeader(onBack: () => popOrGoHome(context)),
             Expanded(
               child: ListView(
                 physics: const BouncingScrollPhysics(),

@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/app_back_button.dart';
 import '../application/messages_provider.dart';
 import '../data/messages_models.dart';
 import 'messages_navigation.dart';
@@ -51,9 +52,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     return asyncState.when(
       loading: () => Scaffold(
         backgroundColor: AppColors.homeBg,
-        body: const SafeArea(
-          child: Center(child: CircularProgressIndicator()),
-        ),
+        body: const SafeArea(child: Center(child: CircularProgressIndicator())),
       ),
       error: (error, _) => Scaffold(
         backgroundColor: AppColors.homeBg,
@@ -89,12 +88,11 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: r.screenPadding.copyWith(
-                    top: r.rh(10),
-                    bottom: 0,
-                  ),
+                  padding: r.screenPadding.copyWith(top: r.rh(10), bottom: 0),
                   child: Row(
                     children: [
+                      const AppBackButton(),
+                      SizedBox(width: r.headerBackGap),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,7 +127,9 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                             vertical: r.rh(5),
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.homeNavActive.withValues(alpha: 0.1),
+                            color: AppColors.homeNavActive.withValues(
+                              alpha: 0.1,
+                            ),
                             borderRadius: BorderRadius.circular(r.radiusMd),
                           ),
                           child: Text(
@@ -147,9 +147,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                 VGapPx(14),
                 Padding(
                   padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-                  child: MessagesSearchBar(
-                    onChanged: notifier.setSearchQuery,
-                  ),
+                  child: MessagesSearchBar(onChanged: notifier.setSearchQuery),
                 ),
                 VGapPx(12),
                 SizedBox(
@@ -250,9 +248,7 @@ class _FilterChip extends StatelessWidget {
             vertical: r.rh(8),
           ),
           decoration: BoxDecoration(
-            color: selected
-                ? AppColors.homeNavActive
-                : AppColors.surface,
+            color: selected ? AppColors.homeNavActive : AppColors.surface,
             borderRadius: BorderRadius.circular(r.radiusMd),
             border: Border.all(
               color: selected
@@ -290,8 +286,8 @@ class MessagesEmptyState extends StatelessWidget {
     final title = isSearchResult
         ? 'No chats match your search'
         : filter == MessagesFilter.all
-            ? 'No conversations yet'
-            : 'No ${filter.label.toLowerCase()} chats';
+        ? 'No conversations yet'
+        : 'No ${filter.label.toLowerCase()} chats';
     final subtitle = isSearchResult
         ? 'Try a different keyword or clear your search.'
         : 'Messages from sellers, order updates and support will appear here.';
