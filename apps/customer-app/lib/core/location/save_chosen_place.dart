@@ -1,13 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import '../../features/discovery/application/discovery_provider.dart';
 import '../../features/jobs/application/jobs_provider.dart';
 import '../../features/onboarding/application/onboarding_provider.dart';
+import '../../features/profile/application/profile_provider.dart';
+import '../../features/profile/data/profile_models.dart';
+import '../config/app_config.dart';
 import 'location_provider.dart';
 import 'place_geocoding_service.dart';
 import 'place_suggestion.dart';
+
+export 'location_service.dart' show DeviceLocationException;
 
 void saveChosenPlace(WidgetRef ref, PlaceSuggestion suggestion) {
   ref.read(onboardingProvider.notifier).setAddress(
@@ -20,6 +23,37 @@ void saveChosenPlace(WidgetRef ref, PlaceSuggestion suggestion) {
         longitude: suggestion.longitude,
       );
   invalidateLocationConsumers(ref);
+  _persistChosenPlace(ref, suggestion);
+}
+
+void _persistChosenPlace(WidgetRef ref, PlaceSuggestion suggestion) {
+  final onboarding = ref.read(onboardingProvider);
+  if (!AppConfig.useApi || !onboarding.isAuthenticated) {
+    return;
+  }
+
+  final city = suggestion.city.trim().isNotEmpty
+      ? suggestion.city.trim()
+      : suggestion.name;
+  final pincode =
+      suggestion.pincode.trim().isEmpty ? '000000' : suggestion.pincode.trim();
+
+  ref
+      .read(profileRepositoryProvider)
+      .createAddress(
+        SavedAddress(
+          id: '',
+          label: 'Home',
+          houseNumber: '',
+          street: suggestion.name,
+          city: city,
+          pincode: pincode,
+          isDefault: true,
+          latitude: suggestion.latitude,
+          longitude: suggestion.longitude,
+        ),
+      )
+      .ignore();
 }
 
 void invalidateLocationConsumers(WidgetRef ref) {
@@ -31,38 +65,11 @@ void invalidateLocationConsumers(WidgetRef ref) {
 }
 
 Future<PlaceSuggestion> captureDevicePlace(WidgetRef ref) async {
-  final status = await Permission.locationWhenInUse.request();
-  if (!status.isGranted) {
-    throw const DeviceLocationException(
-      'Allow location access to detect your area',
-    );
-  }
-
-  final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-  if (!serviceEnabled) {
-    throw const DeviceLocationException(
-      'Turn on location services to detect your area',
-    );
-  }
-
-  final position = await Geolocator.getCurrentPosition(
-    locationSettings: const LocationSettings(
-      accuracy: LocationAccuracy.medium,
-      timeLimit: Duration(seconds: 10),
-    ),
-  );
+  final position =
+      await ref.read(locationServiceProvider).readDevicePosition();
 
   return ref.read(placeGeocodingServiceProvider).reverse(
         latitude: position.latitude,
         longitude: position.longitude,
       );
-}
-
-class DeviceLocationException implements Exception {
-  const DeviceLocationException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => message;
 }

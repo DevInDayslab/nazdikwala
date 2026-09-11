@@ -45,14 +45,17 @@ class VendorProfileNotifier extends AsyncNotifier<VendorProfile?> {
     return updated;
   }
 
-  Future<VendorProfile> setOnline(bool online) async {
+  Future<VendorProfile> setStatus(String status) async {
     final updated = await ref.read(vendorRepositoryProvider).updateStatus(
-          operationalStatus: online ? 'OPEN' : 'CLOSED',
+          operationalStatus: status,
         );
     state = AsyncData(updated);
     ref.invalidate(myVendorProvider);
     return updated;
   }
+
+  Future<VendorProfile> setOnline(bool online) =>
+      setStatus(online ? 'OPEN' : 'CLOSED');
 
   Future<VendorProfile> saveOperatingHours(OperatingHoursConfig config) async {
     if (!AppConfig.useApi) {

@@ -14,6 +14,20 @@ import {
 } from "./routes/admin.routes.js";
 import { AppError } from "./utils/errors.js";
 
+function publicErrorMessage(
+  message: string,
+  statusCode: number,
+  nodeEnv: string,
+) {
+  if (statusCode < 500) {
+    return message;
+  }
+  if (nodeEnv === "production" || message.includes("Failed query:")) {
+    return "Internal Server Error";
+  }
+  return message;
+}
+
 export function buildApp() {
   const config = getConfig();
   validateProductionConfig(config);
@@ -29,6 +43,26 @@ export function buildApp() {
   });
 
   app.decorate("config", config);
+
+  app.addContentTypeParser(
+    "application/json",
+    { parseAs: "string" },
+    (request, body, done) => {
+      const text = typeof body === "string" ? body : Buffer.from(body).toString("utf8");
+      request.rawBody = text;
+      if (!text) {
+        done(null, {});
+        return;
+      }
+      try {
+        done(null, JSON.parse(text) as unknown);
+      } catch (error) {
+        const err = error as Error & { statusCode?: number };
+        err.statusCode = 400;
+        done(err, undefined);
+      }
+    },
+  );
 
   const binaryTypes = [
     "image/jpeg",
@@ -59,10 +93,7 @@ export function buildApp() {
     void reply.status(statusCode).send({
       statusCode,
       error: statusCode >= 500 ? "Internal Server Error" : error.name,
-      message:
-        config.nodeEnv === "production" && statusCode >= 500
-          ? "Internal Server Error"
-          : error.message,
+      message: publicErrorMessage(error.message, statusCode, config.nodeEnv),
     });
   });
 
@@ -114,6 +145,9 @@ export function buildApp() {
 }
 
 declare module "fastify" {
+  interface FastifyRequest {
+    rawBody?: string;
+  }
   interface FastifyInstance {
     config: ReturnType<typeof getConfig>;
     db?: NonNullable<ReturnType<typeof getDb>>;

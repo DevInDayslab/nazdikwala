@@ -38,14 +38,6 @@ import {
 
 const ACCEPTANCE_WINDOW_MS = 5 * 60 * 1000;
 
-function createEventFingerprint(rawBody: string): string {
-  let hash = 0;
-  for (let i = 0; i < rawBody.length; i += 1) {
-    hash = (hash * 31 + rawBody.charCodeAt(i)) >>> 0;
-  }
-  return hash.toString(16);
-}
-
 export class OrderService {
   constructor(
     private readonly repos: Repositories,
@@ -492,6 +484,27 @@ export class OrderService {
       data: { orderId: order.id },
     });
 
+    if (vendor.ownerUserId) {
+      try {
+        await this.notifyUser({
+          userId: vendor.ownerUserId,
+          type: "ORDER_UPDATE",
+          title: "New Order Request",
+          body: "You have a new order. Tap to review.",
+          data: {
+            type: "new_order",
+            orderId: order.id,
+            vendorId: vendor.id,
+          },
+        });
+      } catch (error) {
+        console.error("Vendor FCM on createOrder failed", {
+          orderId: order.id,
+          error,
+        });
+      }
+    }
+
     if (this.deps?.whatsapp && vendor.whatsappNumber) {
       const itemSummary = orderLineItems
         .map((item) => `${item.quantity}x ${item.productNameSnapshot}`)
@@ -587,6 +600,22 @@ export class OrderService {
       body: `Your order ${order.orderNumber} was accepted by the shop.`,
       data: { orderId: order.id },
     });
+
+    if (this.deps?.whatsapp) {
+      try {
+        const customer = await this.repos.user.getById(order.userId);
+        if (customer?.phone) {
+          await this.deps.whatsapp.sendTextMessage({
+            to: customer.phone,
+            text: `✅ Order ${order.orderNumber} confirmed! The shop is preparing your items.`,
+            orderId: order.id,
+            eventType: "order_confirmed_customer",
+          });
+        }
+      } catch {
+        // WhatsApp must not break a successful order transition.
+      }
+    }
 
     if (!userId) {
       return updated;
@@ -712,6 +741,31 @@ export class OrderService {
       body: `Your order ${order.orderNumber} is now ${toStatus.replaceAll("_", " ").toLowerCase()}.`,
       data: { orderId: order.id, status: toStatus },
     });
+
+    if (this.deps?.whatsapp) {
+      try {
+        const customer = await this.repos.user.getById(order.userId);
+        if (customer?.phone) {
+          if (toStatus === "OUT_FOR_DELIVERY") {
+            await this.deps.whatsapp.sendTextMessage({
+              to: customer.phone,
+              text: `🛵 Order ${order.orderNumber} is on its way! Your delivery is heading to you now.`,
+              orderId: order.id,
+              eventType: "order_out_for_delivery_customer",
+            });
+          } else if (toStatus === "DELIVERED") {
+            await this.deps.whatsapp.sendTextMessage({
+              to: customer.phone,
+              text: `📦 Order ${order.orderNumber} delivered! Enjoy. You can rate your experience in the Nazdikwala app.`,
+              orderId: order.id,
+              eventType: "order_delivered_customer",
+            });
+          }
+        }
+      } catch {
+        // WhatsApp must not break a successful order transition.
+      }
+    }
 
     if (
       toStatus === "PACKING" &&
@@ -1333,6 +1387,13 @@ export class OrderService {
     return { id: updated!.id, status: updated!.status };
   }
 
+  async refundCapturedOrder(orderId: string, reason?: string) {
+    if (!this.deps?.payment) {
+      throw unprocessable("Payment service is not configured");
+    }
+    return this.deps.payment.refundCapturedOrder(orderId, reason);
+  }
+
   private async initiateSupportedRefund(orderId: string, reason?: string) {
     const order = await this.repos.order.findById(orderId);
     if (!order) return null;
@@ -1485,6 +1546,18 @@ export class PaymentService {
     },
   ) {}
 
+  runVendorSettlements() {
+    return this.repos.payment.runVendorSettlements();
+  }
+
+  listSettlements(filters?: {
+    beneficiaryId?: string;
+    status?: string;
+    limit?: number;
+  }) {
+    return this.repos.payment.listSettlements(filters);
+  }
+
   async createRazorpayOrder(userId: string, orderId: string) {
     const order = await this.repos.order.findByIdForUser(orderId, userId);
     if (!order) throw notFound("Order not found");
@@ -1561,11 +1634,12 @@ export class PaymentService {
       throw notFound("Payment record not found");
     }
 
-    await this.repos.payment.updatePaymentCapture({
+    await this.repos.payment.captureWithOrderLedger({
       paymentId: payment.id,
       providerPaymentId: input.razorpayPaymentId,
       status: "CAPTURED",
       metadata: JSON.stringify(input),
+      order: { ...order, platformFee: order.platformFee ?? "0" },
     });
 
     await this.repos.order.updateOrderStatus({
@@ -1584,7 +1658,7 @@ export class PaymentService {
 
   async processRazorpayWebhook(rawBody: string, signature: string | undefined) {
     if (
-      this.config.apiEnv === "production" &&
+      this.config.razorpay.webhookSecret &&
       !verifyRazorpayWebhookSignature(this.config.razorpay, rawBody, signature)
     ) {
       throw badRequest("Invalid Razorpay webhook signature");
@@ -1625,7 +1699,26 @@ export class PaymentService {
     };
 
     const eventType = payload.event ?? "unknown";
-    const externalId = `${eventType}:${rawBody.length}:${createEventFingerprint(rawBody)}`;
+    const paymentEntity = payload.payload?.payment?.entity;
+    const subscriptionEntity = payload.payload?.subscription?.entity;
+    const invoiceEntity = payload.payload?.invoice?.entity;
+    const refundEntity = payload.payload?.refund?.entity;
+    const fallbackId =
+      paymentEntity?.id ?? subscriptionEntity?.id ?? String(rawBody.length);
+    let externalId = `${eventType}:${fallbackId}`;
+    if (
+      (eventType === "payment.captured" || eventType === "payment.failed") &&
+      paymentEntity?.id
+    ) {
+      externalId = `payment:${paymentEntity.id}`;
+    } else if (
+      (eventType === "refund.created" || eventType === "refund.processed") &&
+      refundEntity?.id
+    ) {
+      externalId = `refund:${refundEntity.id}`;
+    } else if (eventType.startsWith("subscription.") && subscriptionEntity?.id) {
+      externalId = `subscription:${eventType}:${subscriptionEntity.id}`;
+    }
 
     const existing = await this.repos.payment.findPaymentEventByExternalId(
       externalId,
@@ -1634,14 +1727,12 @@ export class PaymentService {
       return { received: true, duplicate: true };
     }
 
-    const paymentEntity = payload.payload?.payment?.entity;
-    const subscriptionEntity = payload.payload?.subscription?.entity;
-    const invoiceEntity = payload.payload?.invoice?.entity;
     let orderId: string | undefined;
     let paymentId: string | undefined;
 
     if (paymentEntity?.order_id && eventType === "payment.captured") {
-      if (paymentEntity.notes?.purpose === "CUSTOMER_WALLET_TOPUP") {
+      const purpose = paymentEntity.notes?.purpose;
+      if (purpose === "CUSTOMER_WALLET_TOPUP" || purpose === "AD_WALLET_TOPUP") {
         await this.finance?.wallet?.creditProviderOrder(paymentEntity.order_id);
       }
 
@@ -1651,20 +1742,27 @@ export class PaymentService {
       if (payment) {
         paymentId = payment.id;
         orderId = payment.orderId;
-        await this.repos.payment.updatePaymentCapture({
-          paymentId: payment.id,
-          providerPaymentId: paymentEntity.id ?? payment.providerPaymentId ?? "",
-          status: "CAPTURED",
-          metadata: rawBody,
-        });
-
         const order = await this.repos.order.findById(payment.orderId);
         if (order) {
+          await this.repos.payment.captureWithOrderLedger({
+            paymentId: payment.id,
+            providerPaymentId: paymentEntity.id ?? payment.providerPaymentId ?? "",
+            status: "CAPTURED",
+            metadata: rawBody,
+            order: { ...order, platformFee: order.platformFee ?? "0" },
+          });
           await this.repos.order.updateOrderStatus({
             orderId: order.id,
             fromStatus: order.orderStatus,
             toStatus: order.orderStatus,
             paymentStatus: "CAPTURED",
+          });
+        } else {
+          await this.repos.payment.updatePaymentCapture({
+            paymentId: payment.id,
+            providerPaymentId: paymentEntity.id ?? payment.providerPaymentId ?? "",
+            status: "CAPTURED",
+            metadata: rawBody,
           });
         }
       }
@@ -1727,7 +1825,7 @@ export class PaymentService {
       throw unprocessable("Razorpay is not configured for refunds");
     }
 
-    const refundRecord = await this.repos.payment.createRefund({
+    const refundRecord = await this.repos.payment.createRefundWithLedger({
       orderId,
       paymentId: payment.id,
       provider: "RAZORPAY",
@@ -1736,6 +1834,7 @@ export class PaymentService {
       status,
       reason,
       metadata: JSON.stringify({ providerRefundId }),
+      order: { ...order, platformFee: order.platformFee ?? "0" },
     });
 
     await this.repos.order.updateOrderStatus({

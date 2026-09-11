@@ -33,8 +33,11 @@ ApiException apiExceptionFromDio(DioException error) {
     case DioExceptionType.badResponse:
       final data = error.response?.data;
       if (data is Map && data['message'] is String) {
+        final message = data['message'] as String;
         return ApiException(
-          data['message'] as String,
+          message.contains('Failed query:')
+              ? 'Something went wrong. Please try again.'
+              : message,
           statusCode: error.response?.statusCode,
         );
       }

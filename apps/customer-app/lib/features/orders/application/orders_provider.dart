@@ -120,9 +120,18 @@ class OrdersNotifier extends Notifier<OrdersState> {
 
   Future<void> _loadFromApi() async {
     try {
+      final previous = state.activeOrders;
       final active =
           await ref.read(ordersRepositoryProvider).listActiveOrders();
-      state = state.copyWith(activeOrders: active);
+      final pendingReviewOrderId = newlyDeliveredOrderId(
+        previous: previous,
+        next: active,
+        reviewedOrderIds: state.reviews.keys.toSet(),
+      );
+      state = state.copyWith(
+        activeOrders: active,
+        pendingReviewOrderId: pendingReviewOrderId,
+      );
     } on Object {
       // Keep empty state when orders API is unavailable.
     }
@@ -262,4 +271,25 @@ class OrdersNotifier extends Notifier<OrdersState> {
     );
     state = state.copyWith(reviews: next, clearPendingReview: true);
   }
+}
+
+String? newlyDeliveredOrderId({
+  required List<ActiveOrder> previous,
+  required List<ActiveOrder> next,
+  required Set<String> reviewedOrderIds,
+}) {
+  if (previous.isEmpty) return null;
+  final previousById = {
+    for (final order in previous) order.id: order.currentStage,
+  };
+  for (final order in next) {
+    final previousStage = previousById[order.id];
+    if (previousStage == null || previousStage == OrderStage.delivered) {
+      continue;
+    }
+    if (order.currentStage != OrderStage.delivered) continue;
+    if (reviewedOrderIds.contains(order.id)) continue;
+    return order.id;
+  }
+  return null;
 }

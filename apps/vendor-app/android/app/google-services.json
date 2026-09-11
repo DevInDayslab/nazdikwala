@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "983347870663",
+    "project_id": "nazdikwala-26",
+    "storage_bucket": "nazdikwala-26.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:983347870663:android:d62189e277c0b5715cf7e2",
+        "android_client_info": {
+          "package_name": "com.nazdikwala.customer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBDKh2hc_3yz-PgZGnHXtxnS21weRp6hqU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:983347870663:android:0f27d8955d543cef5cf7e2",
+        "android_client_info": {
+          "package_name": "com.nazdikwala.vendor"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBDKh2hc_3yz-PgZGnHXtxnS21weRp6hqU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

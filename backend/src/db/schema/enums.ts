@@ -265,6 +265,13 @@ export const subscriptionStatusEnum = pgEnum("subscription_status", [
   "PENDING",
 ]);
 
+export const settlementStatusEnum = pgEnum("settlement_status", [
+  "PENDING",
+  "PROCESSING",
+  "COMPLETED",
+  "FAILED",
+]);
+
 export const eventTicketStatusEnum = pgEnum("event_ticket_status", [
   "PENDING",
   "CONFIRMED",

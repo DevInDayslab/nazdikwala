@@ -35,16 +35,48 @@ class ShopsNearYouScreen extends ConsumerStatefulWidget {
 
 class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
   ShopsFilterType _selectedFilter = ShopsFilterType.nearby;
-  ShopsQuickFilterType _selectedQuickFilter = ShopsQuickFilterType.quickFilters;
+  bool _openNowSelected = false;
+  bool _lateNightSelected = false;
+  bool _underOneKmSelected = false;
+  bool _minRatingSelected = false;
   bool _didAutoRetry = false;
 
   @override
   void initState() {
     super.initState();
     if (widget.initialLateNight) {
-      _selectedQuickFilter = ShopsQuickFilterType.lateNight;
+      _lateNightSelected = true;
     }
     Future.microtask(() => ref.read(geoLocationProvider.future));
+  }
+
+  Set<ShopsQuickFilterType> get _selectedQuickFilters {
+    return {
+      if (_openNowSelected) ShopsQuickFilterType.openNow,
+      if (_underOneKmSelected) ShopsQuickFilterType.underOneKm,
+      if (_lateNightSelected) ShopsQuickFilterType.lateNight,
+      if (_minRatingSelected) ShopsQuickFilterType.ratingAbove4,
+    };
+  }
+
+  void _onQuickFilterSelected(ShopsQuickFilterType value) {
+    setState(() {
+      switch (value) {
+        case ShopsQuickFilterType.quickFilters:
+          _openNowSelected = false;
+          _lateNightSelected = false;
+          _underOneKmSelected = false;
+          _minRatingSelected = false;
+        case ShopsQuickFilterType.openNow:
+          _openNowSelected = !_openNowSelected;
+        case ShopsQuickFilterType.underOneKm:
+          _underOneKmSelected = !_underOneKmSelected;
+        case ShopsQuickFilterType.lateNight:
+          _lateNightSelected = !_lateNightSelected;
+        case ShopsQuickFilterType.ratingAbove4:
+          _minRatingSelected = !_minRatingSelected;
+      }
+    });
   }
 
   DiscoveryQueryParams get _queryParams {
@@ -61,16 +93,10 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
         break;
     }
 
-    switch (_selectedQuickFilter) {
-      case ShopsQuickFilterType.openNow:
-        params = params.copyWith(openNow: true);
-      case ShopsQuickFilterType.underOneKm:
-        params = params.copyWith(radiusMeters: 1000);
-      case ShopsQuickFilterType.lateNight:
-        params = params.copyWith(lateNight: true);
-      case ShopsQuickFilterType.quickFilters:
-        break;
-    }
+    if (_openNowSelected) params = params.copyWith(openNow: true);
+    if (_lateNightSelected) params = params.copyWith(lateNight: true);
+    if (_underOneKmSelected) params = params.copyWith(radiusMeters: 1000);
+    if (_minRatingSelected) params = params.copyWith(minRating: 4.0);
 
     return params;
   }
@@ -191,10 +217,8 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
         SliverToBoxAdapter(child: VGapPx(12)),
         SliverToBoxAdapter(
           child: ShopsQuickFilterChips(
-            selected: _selectedQuickFilter,
-            onSelected: (value) {
-              setState(() => _selectedQuickFilter = value);
-            },
+            selected: _selectedQuickFilters,
+            onSelected: _onQuickFilterSelected,
           ),
         ),
         SliverToBoxAdapter(child: VGapPx(12)),

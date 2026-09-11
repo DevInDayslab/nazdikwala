@@ -289,11 +289,11 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
                                   product: product.toProductDetail(shop),
                                 ),
                                 onAdd: () {
-                                  ref
-                                      .read(cartProvider.notifier)
-                                      .addProduct(
-                                        product.toProductDetail(shop),
-                                      );
+                                  addProductToCart(
+                                    context,
+                                    ref,
+                                    product.toProductDetail(shop),
+                                  );
                                 },
                                 onIncrement: () {
                                   ref

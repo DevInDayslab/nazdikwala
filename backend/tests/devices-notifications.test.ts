@@ -78,4 +78,30 @@ describe("devices and notification inbox", () => {
     };
     expect(body.data.some((row) => row.title === "Welcome")).toBe(true);
   }, 30_000);
+
+  it("registers a device for a vendor session", async () => {
+    if (!hasDatabase) return;
+
+    const loginResponse = await app.inject({
+      method: "POST",
+      url: "/v1/auth/vendor/otp/verify",
+      payload: {
+        phone: "9844466002",
+        otp: "123456",
+      },
+    });
+    expect(loginResponse.statusCode).toBe(200);
+    const token = (loginResponse.json() as { accessToken: string }).accessToken;
+
+    const register = await app.inject({
+      method: "POST",
+      url: "/v1/me/devices",
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        fcmToken: "vendor-install-token-abc123",
+        platform: "android",
+      },
+    });
+    expect(register.statusCode).toBe(200);
+  }, 30_000);
 });

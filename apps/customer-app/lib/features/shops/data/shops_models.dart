@@ -2,11 +2,24 @@ import 'package:flutter/material.dart';
 
 enum ShopsFilterType { nearby, topRated, favorites, deals }
 
-enum ShopsQuickFilterType { quickFilters, openNow, underOneKm, lateNight }
+enum ShopsQuickFilterType {
+  quickFilters,
+  openNow,
+  underOneKm,
+  lateNight,
+  ratingAbove4,
+}
 
 enum ShopFulfillmentMode { visit, delivery }
 
-enum ShopReportReason { fraud, fakeListing }
+enum ShopReportReason {
+  fraud,
+  fakeListing,
+  poorService,
+  wrongItems,
+  harassment,
+  other,
+}
 
 class ShopItem {
   const ShopItem({

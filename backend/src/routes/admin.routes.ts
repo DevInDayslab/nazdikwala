@@ -237,6 +237,25 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     },
   );
 
+  app.post(
+    "/admin/orders/:orderId/refunds",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(orderIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const { orderId } = request.params as { orderId: string };
+      const body = (request.body ?? {}) as { reason?: string };
+      const refund = await services.order.refundCapturedOrder(orderId, body.reason);
+      if (!refund) {
+        return { success: false, message: "Order is not in a refundable state" };
+      }
+      return { success: true, refund };
+    },
+  );
+
   app.get(
     "/admin/orders/disputed",
     { preHandler: adminAuth },
@@ -277,6 +296,33 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         offset?: number;
       };
       return services.admin.listPayments(query);
+    },
+  );
+
+  app.get(
+    "/admin/settlements",
+    { preHandler: adminAuth },
+    async (request) => {
+      const query = request.query as {
+        vendorId?: string;
+        status?: string;
+        limit?: string;
+      };
+      const rows = await services.payment.listSettlements({
+        beneficiaryId: query.vendorId,
+        status: query.status,
+        limit: query.limit ? parseInt(query.limit, 10) : undefined,
+      });
+      return { data: rows, total: rows.length };
+    },
+  );
+
+  app.post(
+    "/admin/settlements/run",
+    { preHandler: adminAuth },
+    async () => {
+      const results = await services.payment.runVendorSettlements();
+      return { settled: results.length, settlements: results };
     },
   );
 
@@ -594,7 +640,7 @@ export async function registerWebhookRoutes(app: FastifyInstance) {
   });
 
   app.post("/webhooks/whatsapp", async (request, reply) => {
-    const rawBody = JSON.stringify(request.body ?? {});
+    const rawBody = request.rawBody ?? "";
     const signature = request.headers["x-hub-signature-256"] as
       | string
       | undefined;
@@ -641,17 +687,17 @@ export async function registerWebhookRoutes(app: FastifyInstance) {
   });
 
   app.post("/webhooks/razorpay", async (request, reply) => {
-    const rawBody =
-      typeof request.body === "string"
-        ? request.body
-        : JSON.stringify(request.body ?? {});
     const signature = request.headers["x-razorpay-signature"] as
       | string
       | undefined;
+    const rawBody = request.rawBody;
+    if (signature && rawBody == null) {
+      return reply.status(400).send({ error: "Webhook processing failed" });
+    }
 
     try {
       const result = await services.payment.processRazorpayWebhook(
-        rawBody,
+        rawBody ?? "",
         signature,
       );
       return result;

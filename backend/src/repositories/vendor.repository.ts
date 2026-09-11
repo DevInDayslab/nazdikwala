@@ -1,8 +1,10 @@
-import { and, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
 import {
+  adCampaigns,
+  ads,
   categories,
   favorites,
   products,
@@ -386,6 +388,25 @@ export class VendorRepository {
       .select()
       .from(products)
       .where(and(eq(products.vendorId, vendorId), eq(products.isActive, true)));
+  }
+
+  async listActiveSponsoredVendorIds(vendorIds: string[]): Promise<Set<string>> {
+    if (vendorIds.length === 0) return new Set();
+    const now = new Date();
+    const rows = await this.db
+      .select({ vendorId: adCampaigns.vendorId })
+      .from(adCampaigns)
+      .innerJoin(ads, eq(ads.campaignId, adCampaigns.id))
+      .where(
+        and(
+          inArray(adCampaigns.vendorId, vendorIds),
+          eq(ads.adType, "SPONSORED_VENDOR"),
+          eq(adCampaigns.status, "ACTIVE"),
+          lte(adCampaigns.startsAt, now),
+          or(isNull(adCampaigns.endsAt), gt(adCampaigns.endsAt, now)),
+        ),
+      );
+    return new Set(rows.map((row) => row.vendorId));
   }
 
   async listFavoriteVendorIds(userId: string) {

@@ -146,8 +146,11 @@ class GrowthAdsRepositoryImpl {
   }
 
   Future<AdWalletTopUpSession> createTopUp(int amountMinor) async {
+    final idemKey =
+        'ads-topup-$amountMinor-${DateTime.now().microsecondsSinceEpoch.toRadixString(16)}';
     final body = await _apiClient.postJson(
       '/v1/ads/wallet/top-ups',
+      headers: {'Idempotency-Key': idemKey},
       body: {'amountMinor': amountMinor},
     );
     return AdWalletTopUpSession.fromJson(body);
@@ -160,6 +163,7 @@ class GrowthAdsRepositoryImpl {
   }) async {
     final body = await _apiClient.postJson(
       '/v1/ads/wallet/top-ups/verify',
+      headers: {'Idempotency-Key': 'verify-$razorpayOrderId'},
       body: {
         'razorpayOrderId': razorpayOrderId,
         'razorpayPaymentId': razorpayPaymentId,

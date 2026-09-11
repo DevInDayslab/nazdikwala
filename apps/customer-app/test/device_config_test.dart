@@ -10,6 +10,11 @@ void main() {
     expect(AppConfig.defaultUseApi, isTrue);
   });
 
+  test('plain flutter run without MSG91 uses backend OTP', () {
+    expect(AppConfig.useDevOtp, isFalse);
+    expect(DeviceConfig.useMsg91Widget, isFalse);
+  });
+
   test('keeps non-loopback API URLs unchanged on all platforms', () {
     expect(
       DeviceConfig.resolveForPlatformTest('http://192.168.1.12:8080'),

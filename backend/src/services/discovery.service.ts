@@ -165,6 +165,7 @@ export class DiscoveryService {
     if (
       filtered.length === 0 &&
       process.env.API_ENV !== "production" &&
+      process.env.ALLOW_OUTSIDE_RADIUS_FALLBACK === "true" &&
       candidates.length > 0
     ) {
       filtered = candidates
@@ -195,7 +196,15 @@ export class DiscoveryService {
     const sortBy = input.sortBy ?? "nearby";
     filtered = this.rankVendors(filtered, sortBy);
 
-    const assembled = this.assembleTenSellerFeed(filtered, input.limit, isPremium);
+    const sponsoredVendorIds = await this.repos.vendor.listActiveSponsoredVendorIds(
+      filtered.map((e) => e.vendor.id),
+    );
+    const assembled = this.assembleTenSellerFeed(
+      filtered,
+      input.limit,
+      isPremium,
+      sponsoredVendorIds,
+    );
     const offset = input.cursor ? Number.parseInt(input.cursor, 10) || 0 : 0;
     const page = assembled.vendors.slice(offset, offset + input.limit);
     const nextOffset = offset + page.length;
@@ -238,10 +247,11 @@ export class DiscoveryService {
     entries: VendorWithDistance[],
     limit: number,
     isPremium = false,
+    sponsoredVendorIds = new Set<string>(),
   ) {
     if (isPremium) {
       const sponsored = entries
-        .filter((entry) => entry.vendor.isSponsored)
+        .filter((entry) => sponsoredVendorIds.has(entry.vendor.id))
         .slice(0, 6);
       return {
         vendors: entries.slice(0, Math.max(limit, 40)),
@@ -255,7 +265,8 @@ export class DiscoveryService {
     const sponsored = entries
       .filter(
         (entry) =>
-          entry.vendor.isSponsored && !favoriteIds.has(entry.vendor.id),
+          sponsoredVendorIds.has(entry.vendor.id) &&
+          !favoriteIds.has(entry.vendor.id),
       )
       .slice(0, 3);
     const sponsoredIds = new Set(sponsored.map((entry) => entry.vendor.id));
@@ -268,17 +279,7 @@ export class DiscoveryService {
       )
       .slice(0, 3);
 
-    const usedIds = new Set<string>([
-      ...favoriteIds,
-      ...sponsoredIds,
-      ...organic.map((entry) => entry.vendor.id),
-    ]);
-
-    const remainder = entries.filter((entry) => !usedIds.has(entry.vendor.id));
-    const vendors = [...favorites, ...sponsored, ...organic, ...remainder].slice(
-      0,
-      Math.max(limit, 10),
-    );
+    const vendors = [...favorites, ...sponsored, ...organic];
 
     return { vendors, sponsored };
   }

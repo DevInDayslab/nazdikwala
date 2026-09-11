@@ -172,7 +172,15 @@ class DiscoveryQueryParams {
   );
 }
 
-const homeDiscoveryParams = DiscoveryQueryParams(limit: 10, radiusMeters: 50);
+const kHomeDiscoveryRadiusMeters = int.fromEnvironment(
+  'HOME_DISCOVERY_RADIUS_METERS',
+  defaultValue: 2000,
+);
+
+const homeDiscoveryParams = DiscoveryQueryParams(
+  limit: 10,
+  radiusMeters: kHomeDiscoveryRadiusMeters,
+);
 const shopsDiscoveryParams = DiscoveryQueryParams(
   vendorKind: 'SHOP',
   radiusMeters: 50000,

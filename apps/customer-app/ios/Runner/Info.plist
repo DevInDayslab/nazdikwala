@@ -68,6 +68,10 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Camera access is needed to scan shop QR codes and identify products.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>We use your location to show nearby shops, delivery times, and local prices.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>We use your location to show nearby shops, delivery times, and local prices.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
