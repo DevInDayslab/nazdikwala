@@ -233,7 +233,7 @@ abstract final class VendorUiMapper {
       label: category.name,
       backgroundColor: _colorFor(category.slug).withValues(alpha: 0.12),
       placeholderIcon: _iconFor(category.name, vendorKind: category.vendorKind),
-      imageUrl: category.imageUrl,
+      imageUrl: _shopCategoryImages[category.slug] ?? category.imageUrl,
       route: null,
       comingSoon: null,
       categorySlug: category.slug,
@@ -250,4 +250,20 @@ abstract final class VendorUiMapper {
       shopId: vendor.id,
     );
   }
+
+  static const _shopCategoryImages = {
+    'electronics-mobiles': 'assets/images/categories/electronics-mobiles.png',
+    'fashion-clothing': 'assets/images/categories/fashion-clothing.png',
+    'footwear': 'assets/images/categories/footwear.png',
+    'fruits-vegetables': 'assets/images/categories/fruits-vegetables.png',
+    'gifts-flowers': 'assets/images/categories/gifts-flowers.png',
+    'grocery-kirana': 'assets/images/categories/grocery-kirana.png',
+    'hardware-paints': 'assets/images/categories/hardware-paints.png',
+    'home-decor': 'assets/images/categories/home-decor.png',
+    'hotels-stays': 'assets/images/categories/hotels-stays.png',
+    'jewellery': 'assets/images/categories/jewellery.png',
+    'pharmacy-chemist': 'assets/images/categories/pharmacy-chemist.png',
+    'pg-rooms': 'assets/images/categories/pg-rooms.png',
+    'stationery-books': 'assets/images/categories/stationery-books.png',
+  };
 }

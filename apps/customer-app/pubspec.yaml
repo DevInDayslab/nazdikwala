@@ -99,6 +99,7 @@ flutter:
 
   assets:
     - assets/images/home/
+    - assets/images/categories/
     - assets/config/
 
   # An image asset can refer to one or more resolution-specific "variants", see
