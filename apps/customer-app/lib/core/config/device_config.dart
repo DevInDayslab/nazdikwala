@@ -20,6 +20,7 @@ abstract final class DeviceConfig {
   static String _apiBaseUrl = AppConfig.apiBaseUrl;
   static String _msg91WidgetId = AppConfig.msg91WidgetId;
   static String _msg91WidgetAuthToken = AppConfig.msg91WidgetAuthToken;
+  static String _googleServerClientId = AppConfig.googleServerClientId;
   static bool _syncSeedLocation = false;
   static double? _devFixedLat;
   static double? _devFixedLng;
@@ -27,6 +28,7 @@ abstract final class DeviceConfig {
   static String get apiBaseUrl => _apiBaseUrl;
   static String get msg91WidgetId => _msg91WidgetId;
   static String get msg91WidgetAuthToken => _msg91WidgetAuthToken;
+  static String get googleServerClientId => _googleServerClientId;
   static bool get syncSeedLocation => _syncSeedLocation;
   static double? get devFixedLat => _devFixedLat;
   static double? get devFixedLng => _devFixedLng;
@@ -46,6 +48,7 @@ abstract final class DeviceConfig {
   static Future<void> load() async {
     _loadApiBaseUrlFromDartDefine();
     _loadMsg91FromDartDefine();
+    _loadGoogleFromDartDefine();
     await _loadFromBundledAssets();
   }
 
@@ -61,6 +64,12 @@ abstract final class DeviceConfig {
     }
     if (AppConfig.msg91WidgetAuthToken.isNotEmpty) {
       _msg91WidgetAuthToken = AppConfig.msg91WidgetAuthToken;
+    }
+  }
+
+  static void _loadGoogleFromDartDefine() {
+    if (AppConfig.googleServerClientId.isNotEmpty) {
+      _googleServerClientId = AppConfig.googleServerClientId;
     }
   }
 
@@ -87,6 +96,13 @@ abstract final class DeviceConfig {
       if (fixedLat is num && fixedLng is num) {
         _devFixedLat = fixedLat.toDouble();
         _devFixedLng = fixedLng.toDouble();
+      }
+      if (_googleServerClientId.isEmpty) {
+        final googleServerClientId = deviceConfig['GOOGLE_SERVER_CLIENT_ID'];
+        if (googleServerClientId is String &&
+            googleServerClientId.trim().isNotEmpty) {
+          _googleServerClientId = googleServerClientId.trim();
+        }
       }
     }
   }

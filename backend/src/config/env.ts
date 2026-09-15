@@ -9,6 +9,8 @@ export interface Env {
   jwtAccessTtlSeconds: number;
   jwtRefreshTtlDays: number;
   msg91AuthKey: string;
+  /** OAuth client IDs allowed as Google ID token audiences (web + Android). */
+  googleClientIds: string[];
   devOtpCode: string;
   otpTtlSeconds: number;
   otpResendCooldownSeconds: number;

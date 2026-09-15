@@ -3,5 +3,6 @@
   "SYNC_SEED_LOCATION": true,
   "DEV_FIXED_LAT": 23.2599,
   "DEV_FIXED_LNG": 77.4126,
-  "_comment": "Physical phone on same Wi‑Fi: use your PC LAN IP. Android emulator: http://localhost:8080. USB device: http://127.0.0.1:8080 with adb reverse tcp:8080 tcp:8080"
+  "GOOGLE_SERVER_CLIENT_ID": "",
+  "_comment": "Physical phone on same Wi‑Fi: use your PC LAN IP. Android emulator: http://localhost:8080. USB device: http://127.0.0.1:8080 with adb reverse tcp:8080 tcp:8080. GOOGLE_SERVER_CLIENT_ID is the Web OAuth client ID from Firebase/Google Cloud."
 }

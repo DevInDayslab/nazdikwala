@@ -38,6 +38,15 @@ export const authLoginBodySchema = z.object({
     .regex(/^\d{10}$/, "Phone must be a 10-digit mobile number"),
 });
 
+export const googleLoginBodySchema = z.object({
+  idToken: z.string().trim().min(1, "idToken is required"),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\d{10}$/, "Phone must be a 10-digit mobile number")
+    .optional(),
+});
+
 export const adminPasswordLoginBodySchema = z.object({
   identifier: z.string().trim().min(1, "Email or username is required"),
   password: z.string().min(1, "Password is required"),

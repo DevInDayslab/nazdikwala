@@ -28,6 +28,7 @@ Planned auth endpoints:
 | Method and path | Purpose |
 |---|---|
 | `POST /v1/auth/login` | Exchange MSG91 widget token for access/refresh session |
+| `POST /v1/auth/google` | Exchange Google ID token for access/refresh session |
 | `POST /v1/auth/otp/request` | Request OTP for supported login channel |
 | `POST /v1/auth/otp/verify` | Verify OTP and issue access/refresh tokens |
 | `POST /v1/auth/refresh` | Rotate refresh token |
@@ -42,6 +43,17 @@ Planned auth endpoints:
   "phone": "9876543210"
 }
 ```
+
+`POST /v1/auth/google` request body:
+
+```json
+{
+  "idToken": "<google-id-token>",
+  "phone": "9876543210"
+}
+```
+
+`phone` is optional. Without a phone, the API finds or creates a customer from the Google email. With a phone, it also links that number to the account. Configure allowed OAuth client IDs via `GOOGLE_CLIENT_IDS`.
 
 ## Implemented/current endpoints
 

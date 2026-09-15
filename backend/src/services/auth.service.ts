@@ -3,6 +3,7 @@ import type { Repositories } from "../repositories/index.js";
 import type { AuthUser } from "../types/auth.js";
 import { badRequest, conflict, unauthorized, isPgUniqueViolation } from "../utils/errors.js";
 import { generateRefreshToken, hashValue } from "../utils/crypto.js";
+import { verifyGoogleIdToken, type GoogleIdProfile } from "../utils/google.js";
 import { signAccessToken } from "../utils/jwt.js";
 import { verifyMsg91AccessToken } from "../utils/msg91.js";
 import { toStoredPhone } from "../utils/phone.js";
@@ -11,6 +12,8 @@ import { serializeUser } from "../utils/serializers.js";
 type AppRole = "CUSTOMER" | "VENDOR" | "DELIVERY_PARTNER";
 
 const PHONE_ALREADY_REGISTERED = "Mobile number already registered";
+const GOOGLE_EMAIL_IN_USE =
+  "This Google account is already linked to another user";
 
 export class AuthService {
   constructor(
@@ -81,6 +84,77 @@ export class AuthService {
     const phone = await this.verifyMsg91Phone(accessToken, phoneHint);
     const user = await this.findOrCreateRoleUser(phone, "VENDOR");
     return this.buildAuthResponse(user);
+  }
+
+  /**
+   * Google Sign-In for customers.
+   * Creates a customer from Google email when new; phone is optional.
+   */
+  async loginWithGoogle(idToken: string, phoneHint?: string) {
+    const profile = await verifyGoogleIdToken(
+      idToken,
+      this.config.googleClientIds,
+    );
+
+    if (phoneHint?.trim()) {
+      const phone = toStoredPhone(phoneHint);
+      const emailOwner = await this.repos.auth.findUserByEmail(profile.email);
+      if (emailOwner) {
+        if (emailOwner.role !== "CUSTOMER") {
+          throw conflict(PHONE_ALREADY_REGISTERED);
+        }
+        if (emailOwner.phone != null && emailOwner.phone !== phone) {
+          throw conflict(GOOGLE_EMAIL_IN_USE);
+        }
+        if (emailOwner.phone == null) {
+          await this.repos.auth.updateUserPhone(emailOwner.id, phone);
+        }
+        const user = await this.attachGoogleProfile(emailOwner.id, profile);
+        return this.buildAuthResponse(user);
+      }
+
+      let user = await this.findOrCreateRoleUser(
+        phone,
+        "CUSTOMER",
+        profile.name,
+        profile.email,
+      );
+      user = await this.attachGoogleProfile(user.id, profile);
+      return this.buildAuthResponse(user);
+    }
+
+    const existing = await this.repos.auth.findUserByEmail(profile.email);
+    if (existing) {
+      if (existing.role !== "CUSTOMER") {
+        throw conflict(PHONE_ALREADY_REGISTERED);
+      }
+      if (!existing.isActive) {
+        throw unauthorized("User not found");
+      }
+      const user = await this.attachGoogleProfile(existing.id, profile);
+      return this.buildAuthResponse(user);
+    }
+
+    try {
+      const created = await this.repos.auth.createUser({
+        phone: null,
+        email: profile.email,
+        name: profile.name,
+        role: "CUSTOMER",
+      });
+      const user = await this.attachGoogleProfile(created.id, profile);
+      return this.buildAuthResponse(user);
+    } catch (error) {
+      if (!isPgUniqueViolation(error)) {
+        throw error;
+      }
+      const raced = await this.repos.auth.findUserByEmail(profile.email);
+      if (!raced || raced.role !== "CUSTOMER") {
+        throw conflict(GOOGLE_EMAIL_IN_USE);
+      }
+      const user = await this.attachGoogleProfile(raced.id, profile);
+      return this.buildAuthResponse(user);
+    }
   }
 
   async requestDeliveryOtp(_phone: string) {
@@ -202,10 +276,40 @@ export class AuthService {
     });
   }
 
-  private async findOrCreateRoleUser(phone: string, role: AppRole) {
+  private async attachGoogleProfile(userId: string, profile: GoogleIdProfile) {
+    const emailOwner = await this.repos.auth.findUserByEmail(profile.email);
+    if (emailOwner && emailOwner.id !== userId) {
+      throw conflict(GOOGLE_EMAIL_IN_USE);
+    }
+
+    const current = await this.repos.auth.findUserById(userId);
+    if (!current) {
+      throw unauthorized("User not found");
+    }
+
+    const name =
+      profile.name && (!current.name || !current.name.trim())
+        ? profile.name
+        : undefined;
+
+    return (
+      (await this.repos.auth.updateUserGoogleProfile(userId, {
+        email: profile.email,
+        name,
+        profileImageUrl: profile.picture,
+      })) ?? current
+    );
+  }
+
+  private async findOrCreateRoleUser(
+    phone: string,
+    role: AppRole,
+    name?: string,
+    email?: string,
+  ) {
     const user = await this.repos.auth.findUserByPhone(phone);
     if (!user) {
-      return this.createUserWithRole(phone, role);
+      return this.createUserWithRole(phone, role, name, email);
     }
     if (user.role !== role) {
       throw conflict(PHONE_ALREADY_REGISTERED);
@@ -217,9 +321,10 @@ export class AuthService {
     phone: string,
     role: AppRole,
     name?: string,
+    email?: string,
   ) {
     try {
-      return await this.repos.auth.createUser({ phone, role, name });
+      return await this.repos.auth.createUser({ phone, role, name, email });
     } catch (error) {
       if (!isPgUniqueViolation(error)) {
         throw error;
@@ -238,7 +343,7 @@ export class AuthService {
 
   private async buildAuthResponse(user: {
     id: string;
-    phone: string;
+    phone: string | null;
     role: AuthUser["role"];
   }) {
     const tokens = await this.issueTokens({

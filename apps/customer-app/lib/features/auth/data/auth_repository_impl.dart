@@ -26,6 +26,22 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<AuthSession> loginWithGoogle({
+    required String idToken,
+    String? phone,
+  }) async {
+    final body = await _apiClient.postJson(
+      '/v1/auth/google',
+      body: {
+        'idToken': idToken,
+        if (phone != null && phone.isNotEmpty) 'phone': phone,
+      },
+    );
+
+    return _sessionFromAuthResponse(body, fallbackPhone: phone ?? '');
+  }
+
+  @override
   Future<void> requestOtp(String phone) async {
     await _apiClient.postJson(
       '/v1/auth/otp/request',
