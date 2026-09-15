@@ -61,6 +61,10 @@ export function getConfig(): Env {
       ((process.env.API_ENV ?? "local") === "production" ? 900 : 7 * 24 * 60 * 60),
     jwtRefreshTtlDays: Number(process.env.JWT_REFRESH_TTL_DAYS) || 30,
     msg91AuthKey: process.env.MSG91_AUTH_KEY ?? "",
+    googleClientIds: (process.env.GOOGLE_CLIENT_IDS ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean),
     devOtpCode: process.env.DEV_OTP_CODE ?? "123456",
     otpTtlSeconds: Number(process.env.OTP_TTL_SECONDS) || 300,
     otpResendCooldownSeconds:

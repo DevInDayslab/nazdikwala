@@ -7,6 +7,7 @@ import '../data/auth_repository_impl.dart';
 import '../data/device_registration.dart';
 import '../domain/auth_session.dart';
 import '../repository/auth_repository.dart';
+import '../services/google_auth_service.dart';
 import '../services/otp_service.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
@@ -17,6 +18,9 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 });
 
 final otpServiceProvider = Provider<OtpService>((ref) => OtpService());
+
+final googleAuthServiceProvider =
+    Provider<GoogleAuthService>((ref) => GoogleAuthService());
 
 String _tenDigitPhone(String phone) {
   final digits = phone.replaceAll(RegExp(r'\D'), '');
@@ -102,5 +106,45 @@ Future<AuthSession?> verifyLoginOtpAndCreateSession(
 
   await registerDeviceIfSignedIn(ref);
 
+  return session;
+}
+
+Future<GoogleSignInResult?> signInWithGoogleAccount(WidgetRef ref) {
+  return ref.read(googleAuthServiceProvider).signIn();
+}
+
+Future<AuthSession> completeGoogleLoginSession(
+  WidgetRef ref, {
+  required String idToken,
+  String? phone,
+  String? displayName,
+  String? email,
+}) async {
+  if (!AppConfig.useApi) {
+    return AuthSession(
+      accessToken: 'local-google',
+      refreshToken: '',
+      userId: email ?? 'google-user',
+      phone: phone ?? '',
+      name: displayName,
+    );
+  }
+
+  final normalizedPhone = phone == null || phone.trim().isEmpty
+      ? null
+      : _tenDigitPhone(phone);
+
+  final session = await ref.read(authRepositoryProvider).loginWithGoogle(
+        idToken: idToken,
+        phone: normalizedPhone,
+      );
+
+  if (session.accessToken.isEmpty) {
+    throw Exception(
+      'Google login succeeded but no session token was returned.',
+    );
+  }
+
+  await registerDeviceIfSignedIn(ref);
   return session;
 }

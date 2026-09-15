@@ -6,6 +6,11 @@ abstract class AuthRepository {
     required String accessToken,
   });
 
+  Future<AuthSession> loginWithGoogle({
+    required String idToken,
+    String? phone,
+  });
+
   Future<void> requestOtp(String phone);
 
   Future<void> checkPhoneAvailability(String phone);

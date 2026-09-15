@@ -8,7 +8,7 @@ export type UserRole =
 
 export interface AuthUser {
   id: string;
-  phone: string;
+  phone: string | null;
   role: UserRole;
 }
 

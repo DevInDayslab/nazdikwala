@@ -34,6 +34,7 @@ import {
   otpVerifyBodySchema,
   phoneCheckBodySchema,
   authLoginBodySchema,
+  googleLoginBodySchema,
   createVendorBodySchema,
   paginationQuerySchema,
   paymentConfirmationBodySchema,
@@ -119,6 +120,15 @@ export async function registerV1Routes(app: FastifyInstance) {
     async (request) => {
       const body = request.body as { access_token: string; phone: string };
       return services.auth.loginWithMsg91(body.access_token, body.phone);
+    },
+  );
+
+  app.post(
+    "/auth/google",
+    { preHandler: validateBody(googleLoginBodySchema) },
+    async (request) => {
+      const body = request.body as { idToken: string; phone?: string };
+      return services.auth.loginWithGoogle(body.idToken, body.phone);
     },
   );
 

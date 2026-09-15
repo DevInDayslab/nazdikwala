@@ -65,6 +65,16 @@ There is no Firebase project checked into this repo. Real push (banner when back
 4. Uncomment `com.google.gms.google-services` in each app’s `android/settings.gradle.kts` and `android/app/build.gradle.kts`.
 5. Put the same project’s service account on the API: `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY`.
 
+### Google Sign-In (customer app)
+
+1. In Google Cloud / Firebase for project `nazdikwala-26`, enable Google Sign-In and add an **Android** OAuth client for `com.nazdikwala.customer` with your debug/release SHA-1.
+2. Add a **Web** OAuth client — its client ID is the Flutter `serverClientId` (needed so Android returns an ID token).
+3. Re-download `google-services.json` so `oauth_client` is populated.
+4. Set backend `GOOGLE_CLIENT_IDS` to a comma-separated list of those client IDs (Web + Android).
+5. Optionally put `GOOGLE_SERVER_CLIENT_ID` in `apps/customer-app/assets/config/device.json` or pass `--dart-define=GOOGLE_SERVER_CLIENT_ID=...`.
+
+Until OAuth clients exist, the Google button will fail with a configuration error from the Google Sign-In SDK.
+
 Until those files and env vars exist, `Firebase.initializeApp()` fails closed (apps still run), `POST /v1/me/devices` is skipped when there is no FCM token, and the API still stores in-app inbox rows without sending FCM.
 
 Planned additions must be named and documented before use: token-signing/identity configuration, allowed CORS origins, SMS credentials, Billing Baba credentials, error-monitoring DSN, and explicit webhook verification settings. Use Railway variable references for internal services where available. Rotate keys after suspected exposure and replay/disable affected webhooks as needed.

@@ -37,7 +37,7 @@ export class AuthRepository {
   }
 
   async createUser(input: {
-    phone: string;
+    phone?: string | null;
     name?: string;
     email?: string;
     passwordHash?: string;
@@ -46,7 +46,7 @@ export class AuthRepository {
     const rows = await this.db
       .insert(users)
       .values({
-        phone: input.phone,
+        phone: input.phone ?? null,
         name: input.name,
         email: input.email?.trim().toLowerCase(),
         passwordHash: input.passwordHash,
@@ -94,6 +94,34 @@ export class AuthRepository {
     const rows = await this.db
       .update(users)
       .set({ name, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning();
+    return rows[0];
+  }
+
+  async updateUserPhone(userId: string, phone: string) {
+    const rows = await this.db
+      .update(users)
+      .set({ phone, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning();
+    return rows[0];
+  }
+
+  async updateUserGoogleProfile(
+    userId: string,
+    input: { email: string; name?: string; profileImageUrl?: string },
+  ) {
+    const rows = await this.db
+      .update(users)
+      .set({
+        email: input.email.trim().toLowerCase(),
+        ...(input.name ? { name: input.name } : {}),
+        ...(input.profileImageUrl
+          ? { profileImageUrl: input.profileImageUrl }
+          : {}),
+        updatedAt: new Date(),
+      })
       .where(eq(users.id, userId))
       .returning();
     return rows[0];

@@ -33,6 +33,12 @@ abstract final class AppConfig {
     defaultValue: '',
   );
 
+  /// Web OAuth client ID — required on Android so Google Sign-In returns an ID token.
+  static const String googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+    defaultValue: '',
+  );
+
   static bool get isMsg91Configured =>
       msg91WidgetId.isNotEmpty && msg91WidgetAuthToken.isNotEmpty;
 }

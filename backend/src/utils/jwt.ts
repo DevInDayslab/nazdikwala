@@ -24,12 +24,15 @@ export async function verifyAccessToken(
 ): Promise<AuthUser | null> {
   try {
     const { payload } = await jwtVerify(token, secretKey(config.jwtSecret));
-    if (!payload.sub || !payload.phone || !payload.role) {
+    if (!payload.sub || !payload.role) {
       return null;
     }
     return {
       id: String(payload.sub),
-      phone: String(payload.phone),
+      phone:
+        payload.phone === undefined || payload.phone === null
+          ? null
+          : String(payload.phone),
       role: payload.role as AuthUser["role"],
     };
   } catch {

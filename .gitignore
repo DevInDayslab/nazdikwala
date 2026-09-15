@@ -42,6 +42,10 @@ coverage/
 # Local media uploads (dev)
 backend/.media-uploads/
 
+# Graphify (local agent knowledge graph — not project source)
+graphify-out/
+.cursor/rules/graphify.mdc
+
 # TypeScript
 *.tsbuildinfo
 
