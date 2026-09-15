@@ -416,6 +416,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
     final vendorAsync = ref.watch(vendorDetailProvider(widget.shopId));
 
     return vendorAsync.when(
+      skipLoadingOnReload: true,
       loading: () => _ShopDetailLoadingScaffold(onBack: () => popOrGoHome(context)),
       error: (error, _) {
         return _ShopDetailErrorScaffold(

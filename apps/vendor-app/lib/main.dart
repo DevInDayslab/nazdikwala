@@ -17,10 +17,6 @@ import 'vendor_app.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await DeviceConfig.load();
-  await FcmRuntime.initialize();
-  if (DeviceConfig.isMsg91Configured) {
-    OtpService.initializeWidget();
-  }
   final prefs = await SharedPreferences.getInstance();
   final tokens = TokenStorage(prefs);
   await tokens.hydrate();
@@ -37,13 +33,35 @@ Future<void> main() async {
   );
 }
 
-class PushSessionBinder extends ConsumerWidget {
+class PushSessionBinder extends ConsumerStatefulWidget {
   const PushSessionBinder({super.key, required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PushSessionBinder> createState() => _PushSessionBinderState();
+}
+
+class _PushSessionBinderState extends ConsumerState<PushSessionBinder> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_initDeferred());
+    });
+  }
+
+  Future<void> _initDeferred() async {
+    if (DeviceConfig.isMsg91Configured) {
+      OtpService.initializeWidget();
+    }
+    await FcmRuntime.initialize();
+    if (!mounted) return;
+    FcmRuntime.bind(ref);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     ref.listen(authSessionProvider, (previous, next) {
       next.whenData((session) {
         if (session == null) return;
@@ -51,6 +69,6 @@ class PushSessionBinder extends ConsumerWidget {
         unawaited(registerDeviceIfSignedIn(ref));
       });
     });
-    return child;
+    return widget.child;
   }
 }

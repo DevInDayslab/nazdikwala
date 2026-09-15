@@ -1,4 +1,4 @@
-import { and, eq, gt, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import { TEST_VENDOR_NAME_SQL_REGEX } from "../utils/test-vendors.js";
@@ -372,6 +372,20 @@ export class VendorRepository {
     }
 
     return input.limit != null ? query.limit(input.limit) : query;
+  }
+
+  /** Owner-registered shops for local emulator discovery (skip geo bbox). */
+  async listVerifiedOwnedVendors(limit = 20) {
+    const conditions = [
+      eq(vendors.verificationStatus, "VERIFIED"),
+      isNotNull(vendors.ownerUserId),
+    ];
+    return this.db
+      .select()
+      .from(vendors)
+      .where(and(...conditions))
+      .orderBy(desc(vendors.createdAt))
+      .limit(limit);
   }
 
   async listOperatingHours(vendorIds: string[]) {

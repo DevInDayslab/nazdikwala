@@ -11,21 +11,19 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
-  test('checkout supports direct UPI, Razorpay, and COD', () {
+  test('checkout offers direct UPI and COD only', () {
     expect(
-      CheckoutPaymentMethod.values,
+      checkoutSelectableMethods,
       [
         CheckoutPaymentMethod.upi,
-        CheckoutPaymentMethod.razorpay,
         CheckoutPaymentMethod.cod,
       ],
     );
     expect(CheckoutPaymentMethod.upi.apiValue, 'DIRECT_UPI');
-    expect(CheckoutPaymentMethod.razorpay.apiValue, 'RAZORPAY');
     expect(CheckoutPaymentMethod.cod.apiValue, 'COD');
   });
 
-  testWidgets('payment card shows Razorpay alongside UPI and COD', (
+  testWidgets('payment card shows UPI and COD without Razorpay', (
     tester,
   ) async {
     await setPhoneSize(tester);
@@ -43,7 +41,7 @@ void main() {
 
     expect(find.text('Direct UPI'), findsOneWidget);
     expect(find.text('Cash on delivery'), findsOneWidget);
-    expect(find.text('Pay with Razorpay'), findsOneWidget);
+    expect(find.text('Pay with Razorpay'), findsNothing);
     expect(find.text('Credit / Debit Card'), findsNothing);
     expect(find.text('Netbanking'), findsNothing);
     expect(

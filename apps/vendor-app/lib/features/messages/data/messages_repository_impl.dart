@@ -49,11 +49,15 @@ class VendorMessagesRepositoryImpl {
 
   Future<VendorChatMessage> sendMessage(
     String conversationId,
-    String body,
-  ) async {
+    String body, {
+    String? mediaAssetId,
+  }) async {
     final response = await _apiClient.postJson(
       '/v1/vendors/me/conversations/$conversationId/messages',
-      body: {'body': body},
+      body: {
+        if (body.trim().isNotEmpty) 'body': body.trim(),
+        if (mediaAssetId != null) 'mediaAssetId': mediaAssetId,
+      },
     );
     return _toMessage(response);
   }
@@ -99,6 +103,7 @@ class VendorMessagesRepositoryImpl {
       text: json['body'] as String? ?? '',
       timeLabel: json['timeLabel'] as String? ?? '',
       isRead: json['isRead'] as bool? ?? false,
+      mediaUrl: json['mediaUrl'] as String?,
     );
   }
 }

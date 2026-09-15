@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import 'home_card_image.dart';
 
 abstract final class HomeCategoryAssets {
   static const shop = 'assets/images/home/category_shop.png';
@@ -338,7 +339,9 @@ class _CategoryGlyph extends StatelessWidget {
                   width: size,
                   height: size,
                   fit: BoxFit.cover,
-                  filterQuality: FilterQuality.high,
+                  filterQuality: FilterQuality.medium,
+                  cacheWidth: cachePx(size, View.of(context).devicePixelRatio),
+                  cacheHeight: cachePx(size, View.of(context).devicePixelRatio),
                 ),
               )
             : ColoredBox(

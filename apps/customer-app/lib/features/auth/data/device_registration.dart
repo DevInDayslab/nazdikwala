@@ -1,23 +1,60 @@
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
-import '../../../core/storage/token_storage.dart';
 
 /// Supplies the current FCM token. Tests inject a fake.
 typedef PushTokenProvider = Future<String?> Function();
+
+/// Coalesces concurrent POSTs of the same FCM token.
+class DeviceRegisterGate {
+  Future<void>? _inFlight;
+  String? _lastToken;
+
+  String? get lastToken => _lastToken;
+
+  Future<void> run(String token, Future<void> Function() send) async {
+    if (token == _lastToken) return;
+    final existing = _inFlight;
+    if (existing != null) {
+      await existing;
+      if (token == _lastToken) return;
+    }
+    final future = send();
+    _inFlight = future;
+    try {
+      await future;
+      _lastToken = token;
+    } finally {
+      if (identical(_inFlight, future)) {
+        _inFlight = null;
+      }
+    }
+  }
+
+  @visibleForTesting
+  void reset() {
+    _inFlight = null;
+    _lastToken = null;
+  }
+}
+
+final deviceRegisterGate = DeviceRegisterGate();
 
 class DeviceRegistration {
   DeviceRegistration(
     this._apiClient, {
     PushTokenProvider? tokenProvider,
-  }) : _tokenProvider = tokenProvider ?? _unavailableToken;
+    DeviceRegisterGate? gate,
+  })  : _tokenProvider = tokenProvider ?? _unavailableToken,
+        _gate = gate ?? deviceRegisterGate;
 
   final ApiClient _apiClient;
   final PushTokenProvider _tokenProvider;
+  final DeviceRegisterGate _gate;
 
   static Future<String?> _unavailableToken() async => null;
 
@@ -27,17 +64,19 @@ class DeviceRegistration {
       return false;
     }
 
-    await _apiClient.postJson(
-      '/v1/me/devices',
-      body: {
-        'fcmToken': token,
-        'platform': kIsWeb
-            ? 'web'
-            : Platform.isIOS
-                ? 'ios'
-                : 'android',
-      },
-    );
+    await _gate.run(token, () {
+      return _apiClient.postJson(
+        '/v1/me/devices',
+        body: {
+          'fcmToken': token,
+          'platform': kIsWeb
+              ? 'web'
+              : Platform.isIOS
+                  ? 'ios'
+                  : 'android',
+        },
+      );
+    });
     return true;
   }
 }

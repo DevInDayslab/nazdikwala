@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import 'home_card_image.dart';
 import '../../../discovery/application/discovery_provider.dart';
 
 class HomePromoCards extends StatelessWidget {
@@ -202,7 +203,15 @@ class _PromoModeCard extends StatelessWidget {
                       child: Image.asset(
                         illustrationAsset,
                         fit: BoxFit.contain,
-                        filterQuality: FilterQuality.high,
+                        filterQuality: FilterQuality.medium,
+                        cacheWidth: cachePx(
+                          r.rw(88),
+                          View.of(context).devicePixelRatio,
+                        ),
+                        cacheHeight: cachePx(
+                          r.rh(80),
+                          View.of(context).devicePixelRatio,
+                        ),
                       ),
                     ),
                   ),

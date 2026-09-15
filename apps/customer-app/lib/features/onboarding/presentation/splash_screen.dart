@@ -25,7 +25,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(seconds: 5), _navigateNext);
+    _timer = Timer(const Duration(milliseconds: 800), _navigateNext);
   }
 
   Future<void> _navigateNext() async {

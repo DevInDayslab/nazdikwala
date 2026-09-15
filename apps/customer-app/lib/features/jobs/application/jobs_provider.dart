@@ -16,6 +16,7 @@ final jobsListProvider = FutureProvider<List<JobListing>>((ref) async {
     return JobsMockData.listings;
   }
 
+  await awaitResolvedCoordinates(ref);
   final coords = ref.watch(currentCoordinatesProvider);
 
   try {

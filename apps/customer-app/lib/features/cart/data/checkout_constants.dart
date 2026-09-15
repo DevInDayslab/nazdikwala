@@ -4,6 +4,13 @@ abstract final class CheckoutConstants {
 
 enum CheckoutPaymentMethod { upi, razorpay, cod }
 
+/// Checkout only offers shop-direct UPI and cash. Razorpay stays on the enum
+/// for existing orders, wallet, and events.
+const checkoutSelectableMethods = [
+  CheckoutPaymentMethod.upi,
+  CheckoutPaymentMethod.cod,
+];
+
 extension CheckoutPaymentMethodX on CheckoutPaymentMethod {
   String get label => switch (this) {
         CheckoutPaymentMethod.upi => 'UPI',

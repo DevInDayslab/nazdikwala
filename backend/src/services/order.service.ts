@@ -154,6 +154,9 @@ export class OrderService {
       ) {
         await this.expireOrderIfNeeded(order.id);
       }
+      if (order.orderStatus === "DELIVERED") {
+        await this.repos.order.completeIfDelivered(order.id);
+      }
     }
 
     const refreshed = await this.repos.order.listForVendor(
@@ -209,6 +212,7 @@ export class OrderService {
     if (!vendor) throw notFound("Vendor not found");
 
     const items = await this.repos.order.listItems(order.id);
+    const customer = await this.repos.user.getById(order.userId);
     const timeline = await this.repos.order.listStatusHistory(order.id);
     const paymentProfile = await this.repos.vendor.getPaymentProfile(
       order.vendorId,
@@ -237,6 +241,7 @@ export class OrderService {
     }
 
     return serializeOrderDetail(order, items, vendor, {
+      customer,
       timeline,
       actions: this.buildActions(order, paymentProfile),
       paymentConfirmation: latestDirectUpi
@@ -704,6 +709,15 @@ export class OrderService {
     if (!order) throw notFound("Order not found");
 
     if (order.orderStatus === toStatus) {
+      if (toStatus === "DELIVERED") {
+        const completed = await this.repos.order.completeIfDelivered(
+          orderId,
+          userId,
+        );
+        if (!userId) return completed ?? order;
+        if (!completed) throw notFound("Order not found");
+        return this.serializeVendorOrderMutation(completed, userId);
+      }
       if (!userId) return order;
       return this.serializeVendorOrderMutation(order, userId);
     }
@@ -781,13 +795,19 @@ export class OrderService {
       );
     }
 
+    const finalized =
+      toStatus === "DELIVERED"
+        ? ((await this.repos.order.completeIfDelivered(orderId, userId)) ??
+          updated)
+        : updated;
+
     if (!userId) {
-      return updated;
+      return finalized;
     }
-    if (!updated) {
+    if (!finalized) {
       throw notFound("Order not found");
     }
-    return this.serializeVendorOrderMutation(updated, userId);
+    return this.serializeVendorOrderMutation(finalized, userId);
   }
 
   async confirmPayment(
@@ -1095,6 +1115,9 @@ export class OrderService {
         order.disputeDeadlineAt.getTime() <= Date.now()
       ) {
         await this.escalateDirectUpiIfNeeded(order.id);
+      }
+      if (order.orderStatus === "DELIVERED") {
+        await this.repos.order.completeIfDelivered(order.id);
       }
     }
   }

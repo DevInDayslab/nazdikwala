@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../../../core/network/api_client.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
@@ -219,8 +222,8 @@ class ChatMessageBubble extends StatelessWidget {
             ],
             Container(
               padding: EdgeInsets.symmetric(
-                horizontal: r.rw(14),
-                vertical: r.rh(10),
+                horizontal: message.mediaUrl == null ? r.rw(14) : r.rw(6),
+                vertical: message.mediaUrl == null ? r.rh(10) : r.rh(6),
               ),
               decoration: BoxDecoration(
                 color: backgroundColor,
@@ -243,14 +246,39 @@ class ChatMessageBubble extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Text(
-                message.text,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(14),
-                  fontWeight: FontWeight.w400,
-                  color: textColor,
-                  height: 1.45,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (message.mediaUrl != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(r.radiusMd),
+                      child: SizedBox(
+                        width: r.rw(200),
+                        height: r.rh(150),
+                        child: _ChatMediaImage(source: message.mediaUrl!),
+                      ),
+                    ),
+                  if (message.text.isNotEmpty)
+                    Padding(
+                      padding: message.mediaUrl == null
+                          ? EdgeInsets.zero
+                          : EdgeInsets.fromLTRB(
+                              r.rw(8),
+                              r.rh(8),
+                              r.rw(8),
+                              r.rh(2),
+                            ),
+                      child: Text(
+                        message.text,
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(14),
+                          fontWeight: FontWeight.w400,
+                          color: textColor,
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             if (!isGroupedWithNext) ...[
@@ -357,6 +385,38 @@ class _SystemMessageBubble extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ChatMediaImage extends ConsumerStatefulWidget {
+  const _ChatMediaImage({required this.source});
+
+  final String source;
+
+  @override
+  ConsumerState<_ChatMediaImage> createState() => _ChatMediaImageState();
+}
+
+class _ChatMediaImageState extends ConsumerState<_ChatMediaImage> {
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder(
+      future: ref.read(apiClientProvider).getBytes(widget.source),
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        if (bytes != null) {
+          return Image.memory(bytes, fit: BoxFit.cover);
+        }
+        return ColoredBox(
+          color: AppColors.border.withValues(alpha: 0.4),
+          child: Icon(
+            LucideIcons.image,
+            color: AppColors.textMuted,
+            size: context.r.sp(24),
+          ),
+        );
+      },
     );
   }
 }

@@ -41,6 +41,14 @@ void main() {
     expect(find.text('Rahul Sharma'), findsOneWidget);
     expect(find.text('Can you deliver by 7pm?'), findsOneWidget);
     expect(find.text('Order #1025'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Rahul Sharma')).dy,
+      lessThan(tester.getTopLeft(find.text('Order #1025')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('Order #1025')).dy,
+      lessThan(tester.getTopLeft(find.text('Can you deliver by 7pm?')).dy),
+    );
     expect(find.text('Priya Nair'), findsOneWidget);
     expect(find.text('Aman Verma'), findsOneWidget);
     expect(find.text('Inquiry'), findsOneWidget);

@@ -36,6 +36,28 @@ export function isTerminalStatus(status: OrderStatus): boolean {
   return ["COMPLETED", "CANCELLED", "REJECTED", "EXPIRED"].includes(status);
 }
 
+/** Fulfillment is done; COMPLETED is the terminal success state. */
+export function autoCompleteAfter(status: OrderStatus): "COMPLETED" | null {
+  return status === "DELIVERED" ? "COMPLETED" : null;
+}
+
+export const VENDOR_PENDING_STATUSES = ["PENDING_VENDOR_ACCEPTANCE"] as const;
+
+export const VENDOR_ACTIVE_STATUSES = [
+  "CONFIRMED",
+  "PACKING",
+  "OUT_FOR_DELIVERY",
+  "DISPUTED",
+] as const;
+
+export const VENDOR_COMPLETED_STATUSES = [
+  "DELIVERED",
+  "COMPLETED",
+  "CANCELLED",
+  "REJECTED",
+  "EXPIRED",
+] as const;
+
 export function requiresPaymentBeforeFulfillment(
   paymentMode: string,
 ): boolean {

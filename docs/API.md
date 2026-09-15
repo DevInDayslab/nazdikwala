@@ -180,7 +180,7 @@ Provider callbacks are not client APIs:
 | `POST /v1/me/devices` | customer/vendor | Register the current **FCM** token `{ fcmToken, platform: ios\|android\|web }`. Local install tokens (`local-…`) are rejected by the sender. |
 | `DELETE /v1/me/devices` | customer/vendor | Deactivate a token. Body `{ fcmToken }`. |
 | `GET /v1/notifications` | customer | In-app notification inbox. Creating a notification also attempts FCM HTTP v1 when `FCM_*` env is set. |
-| `GET /v1/conversations` | customer/vendor | In-app SSE chat is the primary messaging channel; WhatsApp is for jobs/order ops. |
+| `GET /v1/conversations` | customer/vendor | In-app SSE chat is the primary messaging channel; WhatsApp is for jobs/order ops. `POST .../messages` accepts `{ body?, mediaAssetId? }` (at least one required). Chat photos use the existing media upload intent, then `mediaAssetId`. |
 
 ## Error, retry, and compatibility rules
 

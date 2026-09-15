@@ -1,4 +1,4 @@
-import { isNotNull, sql } from "drizzle-orm";
+import { isNotNull, isNull, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
@@ -140,7 +140,8 @@ export async function relocateVendors(
 ) {
   const rows = await db
     .select({ latitude: vendors.latitude, longitude: vendors.longitude })
-    .from(vendors);
+    .from(vendors)
+    .where(isNull(vendors.ownerUserId));
   const points = rows
     .map((row) => parseLatLng(row.latitude, row.longitude))
     .filter((point): point is LatLng => point != null);
@@ -152,6 +153,7 @@ export async function relocateVendors(
   const updated = await db
     .update(vendors)
     .set(relocateLatLngSet(targetLat, targetLng, base, vendors.latitude, vendors.longitude))
+    .where(isNull(vendors.ownerUserId))
     .returning({ id: vendors.id });
   return updated.length;
 }

@@ -22,6 +22,7 @@ final vendorStorefrontProvider = FutureProvider.family<VendorStorefront, String>
     if (!AppConfig.useApi) {
       return const VendorStorefront(vendorKind: 'SHOP', sections: []);
     }
+    await awaitResolvedCoordinates(ref);
     final coordinates = ref.watch(currentCoordinatesProvider);
     final body = await ref.watch(catalogRepositoryProvider).getStorefront(
       vendorId,

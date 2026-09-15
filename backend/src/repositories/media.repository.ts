@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -49,6 +49,22 @@ export class MediaRepository {
       .where(
         and(eq(mediaAssets.id, assetId), eq(mediaAssets.ownerId, ownerId)),
       )
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async findLatestUploadedByOwner(ownerId: string, purpose: string) {
+    const rows = await this.db
+      .select()
+      .from(mediaAssets)
+      .where(
+        and(
+          eq(mediaAssets.ownerId, ownerId),
+          eq(mediaAssets.purpose, purpose),
+          eq(mediaAssets.status, "UPLOADED"),
+        ),
+      )
+      .orderBy(desc(mediaAssets.createdAt))
       .limit(1);
     return rows[0] ?? null;
   }

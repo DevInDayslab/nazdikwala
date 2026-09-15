@@ -246,7 +246,7 @@ class CheckoutPaymentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final methods = CheckoutPaymentMethod.values;
+    const methods = checkoutSelectableMethods;
 
     return CheckoutCard(
       padding: EdgeInsets.zero,

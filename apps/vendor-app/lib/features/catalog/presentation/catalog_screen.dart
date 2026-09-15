@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -393,21 +394,13 @@ class _CatalogItemThumb extends StatelessWidget {
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: SizedBox(width: size, height: size, child: _buildImage()),
+      child: SizedBox(width: size, height: size, child: _buildImage(context)),
     );
   }
 
-  Widget _buildImage() {
+  Widget _buildImage(BuildContext context) {
     final url = imageUrl;
     if (url == null || url.isEmpty) {
-      return const ColoredBox(color: Color(0xFFF0F1F5));
-    }
-
-    Widget errorBuilder(
-      BuildContext context,
-      Object error,
-      StackTrace? stackTrace,
-    ) {
       return const ColoredBox(color: Color(0xFFF0F1F5));
     }
 
@@ -417,16 +410,29 @@ class _CatalogItemThumb extends StatelessWidget {
         width: size,
         height: size,
         fit: BoxFit.cover,
-        errorBuilder: errorBuilder,
+        errorBuilder: (context, error, stackTrace) {
+          return const ColoredBox(color: Color(0xFFF0F1F5));
+        },
       );
     }
 
-    return Image.network(
-      url,
+    final cache = (size * View.of(context).devicePixelRatio).round().clamp(
+      1,
+      4096,
+    );
+    return CachedNetworkImage(
+      imageUrl: url,
       width: size,
       height: size,
       fit: BoxFit.cover,
-      errorBuilder: errorBuilder,
+      memCacheWidth: cache,
+      memCacheHeight: cache,
+      fadeInDuration: Duration.zero,
+      fadeOutDuration: Duration.zero,
+      placeholder: (context, url) =>
+          const ColoredBox(color: Color(0xFFF0F1F5)),
+      errorWidget: (context, url, error) =>
+          const ColoredBox(color: Color(0xFFF0F1F5)),
     );
   }
 }

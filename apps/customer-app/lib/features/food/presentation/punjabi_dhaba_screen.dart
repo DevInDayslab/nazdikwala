@@ -47,6 +47,7 @@ class _PunjabiDhabaScreenState extends ConsumerState<PunjabiDhabaScreen> {
     );
 
     return foodAsync.when(
+      skipLoadingOnReload: true,
       loading: () => const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       ),
@@ -61,6 +62,7 @@ class _PunjabiDhabaScreenState extends ConsumerState<PunjabiDhabaScreen> {
         final vendors = result.vendors;
         if (vendors.isEmpty) {
           return restaurantAsync.when(
+            skipLoadingOnReload: true,
             loading: () => const Scaffold(
               body: Center(child: CircularProgressIndicator()),
             ),

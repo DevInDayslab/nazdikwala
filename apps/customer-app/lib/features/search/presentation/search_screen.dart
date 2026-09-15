@@ -306,6 +306,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         : null,
                     onRetry: () =>
                         ref.invalidate(discoveryResultProvider(exploreParams)),
+                    onRefresh: () =>
+                        refreshDiscovery(ref, params: exploreParams),
                     onChipSelected: (chip) {
                       setState(() => _selectedChip = chip);
                     },
@@ -335,11 +337,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         );
     }
 
-    if (awaitingDebounce || apiResults == null || apiResults.isLoading) {
+    if (awaitingDebounce ||
+        apiResults == null ||
+        (apiResults.isLoading && !apiResults.hasValue)) {
       return const Center(child: CircularProgressIndicator());
     }
 
     return apiResults.when(
+      skipLoadingOnReload: true,
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, _) => SearchErrorBody(
         message: error.toString(),

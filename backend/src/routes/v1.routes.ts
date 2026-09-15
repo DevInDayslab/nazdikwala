@@ -1515,11 +1515,11 @@ export async function registerV1Routes(app: FastifyInstance) {
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       const { conversationId } = request.params as { conversationId: string };
-      const body = request.body as { body: string };
+      const body = request.body as { body?: string; mediaAssetId?: string };
       return services.messaging.sendMessageAsCustomer(
         user.id,
         conversationId,
-        body.body,
+        body,
       );
     },
   );
@@ -1631,12 +1631,12 @@ export async function registerV1Routes(app: FastifyInstance) {
       const user = (request as AuthenticatedRequest).user;
       const vendor = (request as VendorAuthenticatedRequest).vendor;
       const { conversationId } = request.params as { conversationId: string };
-      const body = request.body as { body: string };
+      const body = request.body as { body?: string; mediaAssetId?: string };
       return services.messaging.sendMessageAsVendor(
         user.id,
         vendor.id,
         conversationId,
-        body.body,
+        body,
       );
     },
   );

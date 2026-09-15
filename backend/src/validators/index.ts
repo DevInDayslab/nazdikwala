@@ -14,6 +14,16 @@ function queryNumber(schema: z.ZodNumber = z.number()) {
   }, schema);
 }
 
+/** Absolute http(s) URLs or API-relative media paths (`/v1/media/...`). */
+const httpOrMediaPath = z
+  .string()
+  .trim()
+  .min(1)
+  .refine(
+    (value) => value.startsWith("/") || /^https?:\/\//i.test(value),
+    { message: "Invalid url" },
+  );
+
 export const phoneSchema = z
   .string()
   .trim()
@@ -76,8 +86,8 @@ export const createVendorBodySchema = z.object({
   categorySlug: z.string().trim().max(128).optional(),
   customCategoryLabel: z.string().trim().max(255).optional(),
   vendorKind: z.enum(["SHOP", "SERVICE_PROVIDER"]).optional(),
-  coverImageUrl: z.string().url().optional(),
-  imageUrl: z.string().url().optional(),
+  coverImageUrl: httpOrMediaPath.optional(),
+  imageUrl: httpOrMediaPath.optional(),
   supportsDelivery: z.boolean().optional(),
   deliveryFee: z.coerce.number().min(0).optional(),
   supportsBooking: z.boolean().optional(),
@@ -310,8 +320,8 @@ export const updateVendorBodySchema = z.object({
   city: z.string().trim().max(100).optional(),
   latitude: z.coerce.number().min(-90).max(90).optional(),
   longitude: z.coerce.number().min(-180).max(180).optional(),
-  coverImageUrl: z.string().url().optional(),
-  imageUrl: z.string().url().optional(),
+  coverImageUrl: httpOrMediaPath.optional(),
+  imageUrl: httpOrMediaPath.optional(),
   about: z.string().trim().max(2000).optional(),
   categorySlug: z.string().trim().max(128).optional(),
   customCategoryLabel: z.string().trim().max(255).optional(),
@@ -419,9 +429,14 @@ export const createConversationBodySchema = z
     message: "vendorId or orderId is required",
   });
 
-export const sendMessageBodySchema = z.object({
-  body: z.string().trim().min(1).max(4000),
-});
+export const sendMessageBodySchema = z
+  .object({
+    body: z.string().trim().min(1).max(4000).optional(),
+    mediaAssetId: z.string().uuid().optional(),
+  })
+  .refine((value) => Boolean(value.body || value.mediaAssetId), {
+    message: "body or mediaAssetId is required",
+  });
 
 export const jobsListQuerySchema = z.object({
   lat: z.coerce.number().min(-90).max(90).optional(),

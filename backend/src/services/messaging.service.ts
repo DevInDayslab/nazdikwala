@@ -2,6 +2,10 @@ import { messagingHub } from "../realtime/messaging-hub.js";
 import { presenceHub } from "../realtime/presence-hub.js";
 import type { Repositories } from "../repositories/index.js";
 import type { MessagingRepository } from "../repositories/messaging.repository.js";
+import {
+  decodeChatMedia,
+  encodeChatMedia,
+} from "../utils/chat-media.js";
 import { badRequest, forbidden, notFound } from "../utils/errors.js";
 
 function formatRelativeTime(date: Date | null): string {
@@ -170,11 +174,8 @@ export class MessagingService {
   async sendMessageAsCustomer(
     userId: string,
     conversationId: string,
-    body: string,
+    input: { body?: string; mediaAssetId?: string },
   ) {
-    const trimmed = body.trim();
-    if (!trimmed) throw badRequest("Message body is required");
-
     const conversation = await this.repos.messaging.findConversationById(
       conversationId,
     );
@@ -182,11 +183,12 @@ export class MessagingService {
       throw notFound("Conversation not found");
     }
 
+    const storedBody = await this.resolveStoredBody(userId, input);
     const message = await this.repos.messaging.insertMessage({
       conversationId,
       senderUserId: userId,
       senderRole: "CUSTOMER",
-      body: trimmed,
+      body: storedBody,
     });
 
     const mapped = this.mapMessage(message, true);
@@ -198,11 +200,8 @@ export class MessagingService {
     userId: string,
     vendorId: string,
     conversationId: string,
-    body: string,
+    input: { body?: string; mediaAssetId?: string },
   ) {
-    const trimmed = body.trim();
-    if (!trimmed) throw badRequest("Message body is required");
-
     const conversation = await this.repos.messaging.findConversationById(
       conversationId,
     );
@@ -210,16 +209,42 @@ export class MessagingService {
       throw notFound("Conversation not found");
     }
 
+    const storedBody = await this.resolveStoredBody(userId, input);
     const message = await this.repos.messaging.insertMessage({
       conversationId,
       senderUserId: userId,
       senderRole: "VENDOR",
-      body: trimmed,
+      body: storedBody,
     });
 
     const mapped = this.mapMessage(message, true);
     this.publishMessageCreated(conversation, mapped);
     return mapped;
+  }
+
+  private async resolveStoredBody(
+    userId: string,
+    input: { body?: string; mediaAssetId?: string },
+  ) {
+    const caption = input.body?.trim() ?? "";
+    if (!input.mediaAssetId) {
+      if (!caption) throw badRequest("Message body is required");
+      return caption;
+    }
+
+    const asset = await this.repos.media.findOwnedByUser(
+      input.mediaAssetId,
+      userId,
+    );
+    if (!asset || asset.status !== "UPLOADED" || !asset.url) {
+      throw badRequest("Media asset is not available");
+    }
+
+    return encodeChatMedia({
+      assetId: asset.id,
+      url: asset.url,
+      caption,
+    });
   }
 
   private publishMessageCreated(
@@ -234,7 +259,9 @@ export class MessagingService {
       customerUserId: conversation.customerUserId,
       vendorId: conversation.vendorId,
       message,
-      preview: message.body,
+      preview: message.mediaUrl
+        ? message.body.trim() || "Photo"
+        : message.body,
       lastMessageAt: message.createdAt,
     });
   }
@@ -346,10 +373,13 @@ export class MessagingService {
     message: Awaited<ReturnType<MessagingRepository["listMessages"]>>[number],
     isRead: boolean,
   ) {
+    const decoded = decodeChatMedia(message.body);
     return {
       id: message.id,
       senderRole: message.senderRole,
-      body: message.body,
+      body: decoded.body,
+      mediaAssetId: decoded.mediaAssetId ?? null,
+      mediaUrl: decoded.mediaUrl ?? null,
       createdAt: message.createdAt.toISOString(),
       timeLabel: message.createdAt.toLocaleTimeString("en-IN", {
         hour: "numeric",

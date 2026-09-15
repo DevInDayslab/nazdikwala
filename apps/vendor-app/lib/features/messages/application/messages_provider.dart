@@ -166,6 +166,7 @@ class VendorMessagesNotifier extends AsyncNotifier<VendorMessagesState> {
       text: messageJson['body'] as String? ?? '',
       timeLabel: messageJson['timeLabel'] as String? ?? '',
       isRead: messageJson['isRead'] as bool? ?? false,
+      mediaUrl: messageJson['mediaUrl'] as String?,
     );
     if (message.id.isEmpty) return;
 
@@ -255,6 +256,7 @@ class VendorMessagesNotifier extends AsyncNotifier<VendorMessagesState> {
                     text: message.text,
                     timeLabel: message.timeLabel,
                     isRead: true,
+                    mediaUrl: message.mediaUrl,
                   )
                 : message,
           )
@@ -391,10 +393,12 @@ class VendorMessagesNotifier extends AsyncNotifier<VendorMessagesState> {
 
   Future<VendorChatMessage> sendMessage(
     String conversationId,
-    String body,
-  ) async {
+    String body, {
+    String? mediaAssetId,
+    String? localMediaPath,
+  }) async {
     final trimmed = body.trim();
-    if (trimmed.isEmpty) {
+    if (trimmed.isEmpty && mediaAssetId == null && localMediaPath == null) {
       throw ArgumentError('Message body is required');
     }
 
@@ -408,6 +412,7 @@ class VendorMessagesNotifier extends AsyncNotifier<VendorMessagesState> {
       text: trimmed,
       timeLabel: '$hour:$minute $period',
       isRead: false,
+      mediaUrl: localMediaPath,
     );
 
     final current = state.value ?? const VendorMessagesState();
@@ -429,7 +434,11 @@ class VendorMessagesNotifier extends AsyncNotifier<VendorMessagesState> {
     try {
       final message = await ref
           .read(vendorMessagesRepositoryProvider)
-          .sendMessage(conversationId, trimmed);
+          .sendMessage(
+        conversationId,
+        trimmed,
+        mediaAssetId: mediaAssetId,
+      );
 
       final latest = state.value ?? const VendorMessagesState();
       final latestConversation = latest.conversationsById[conversationId];

@@ -1,9 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../core/network/api_client.dart';
 import '../../../core/storage/local_preferences.dart';
 
 const vendorBrandingStorageKey = 'vendor_branding_local_v1';
@@ -59,6 +60,36 @@ class VendorBrandingLocalStore {
   }
 
   Future<void> clear() => _prefs.remove(vendorBrandingStorageKey);
+
+  /// Copies picker/temp files into app documents so launch can still upload.
+  Future<VendorBrandingPaths> persistDurable(VendorBrandingPaths incoming) async {
+    final existing = await read();
+    final paths = VendorBrandingPaths(
+      coverImagePath: await _copyDurable(
+        incoming.coverImagePath ?? existing.coverImagePath,
+        'cover.jpg',
+      ),
+      profileImagePath: await _copyDurable(
+        incoming.profileImagePath ?? existing.profileImagePath,
+        'profile.jpg',
+      ),
+    );
+    await save(paths);
+    return paths;
+  }
+}
+
+Future<String?> _copyDurable(String? sourcePath, String filename) async {
+  if (sourcePath == null || sourcePath.isEmpty) return null;
+  final source = File(sourcePath);
+  if (!await source.exists()) return null;
+  final docs = await getApplicationDocumentsDirectory();
+  final dir = Directory('${docs.path}/vendor_branding');
+  await dir.create(recursive: true);
+  final dest = File('${dir.path}/$filename');
+  if (source.path == dest.path) return dest.path;
+  await source.copy(dest.path);
+  return dest.path;
 }
 
 final vendorBrandingLocalStoreProvider = Provider<VendorBrandingLocalStore>(

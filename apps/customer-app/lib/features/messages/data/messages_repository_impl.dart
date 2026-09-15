@@ -106,6 +106,7 @@ class MessagesRepositoryImpl implements MessagesRepository {
       createdAt: json['createdAt'] as String? ?? '',
       timeLabel: json['timeLabel'] as String? ?? '',
       isRead: json['isRead'] as bool? ?? false,
+      mediaUrl: json['mediaUrl'] as String?,
     );
   }
 }

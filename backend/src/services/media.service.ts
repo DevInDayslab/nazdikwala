@@ -186,6 +186,10 @@ export class MediaService {
       }
     }
 
+    if (await this.repos.messaging.userCanAccessChatMedia(userId, assetId)) {
+      return this.serialize(asset);
+    }
+
     throw forbidden("Not allowed to access this media asset");
   }
 

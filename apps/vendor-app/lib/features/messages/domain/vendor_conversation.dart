@@ -11,6 +11,7 @@ class VendorChatMessage {
     required this.text,
     required this.timeLabel,
     this.isRead = false,
+    this.mediaUrl,
   });
 
   final String id;
@@ -18,6 +19,7 @@ class VendorChatMessage {
   final String text;
   final String timeLabel;
   final bool isRead;
+  final String? mediaUrl;
 }
 
 /// Order strip pinned above the chat thread.

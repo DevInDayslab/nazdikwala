@@ -120,6 +120,15 @@ describe("customer ↔ vendor integration", () => {
       const productId = (productResponse.json() as { id: string }).id;
 
       const customerToken = await loginCustomer(customerPhone);
+      const customerName = "Saksham Kochhar";
+      const profileResponse = await app.inject({
+        method: "PATCH",
+        url: "/v1/me",
+        headers: { authorization: `Bearer ${customerToken}` },
+        payload: { name: customerName },
+      });
+      expect(profileResponse.statusCode).toBe(200);
+
       await app.inject({
         method: "PUT",
         url: "/v1/cart",
@@ -170,16 +179,37 @@ describe("customer ↔ vendor integration", () => {
       expect(vendorOrdersResponse.statusCode).toBe(200);
       const pendingOrders = (
         vendorOrdersResponse.json() as {
-          data: Array<{ id: string; orderStatus: string }>;
+          data: Array<{
+            id: string;
+            orderStatus: string;
+            customerName: string | null;
+          }>;
         }
       ).data;
       expect(
         pendingOrders.some(
           (order) =>
             order.id === orderId &&
-            order.orderStatus === "PENDING_VENDOR_ACCEPTANCE",
+            order.orderStatus === "PENDING_VENDOR_ACCEPTANCE" &&
+            order.customerName === customerName,
         ),
       ).toBe(true);
+
+      const vendorOrderDetailResponse = await app.inject({
+        method: "GET",
+        url: `/v1/vendors/me/orders/${orderId}`,
+        headers: { authorization: `Bearer ${vendorToken}` },
+      });
+      expect(vendorOrderDetailResponse.statusCode).toBe(200);
+      const vendorOrderDetail = vendorOrderDetailResponse.json() as {
+        customerName: string | null;
+        customerPhone: string | null;
+        customer: { name: string | null; phone: string | null } | null;
+      };
+      expect(vendorOrderDetail.customerName).toBe(customerName);
+      expect(vendorOrderDetail.customer?.name).toBe(customerName);
+      expect(vendorOrderDetail.customerPhone).toBe(`+91${customerPhone}`);
+      expect(vendorOrderDetail.customer?.phone).toBe(`+91${customerPhone}`);
     },
     60000,
   );

@@ -422,12 +422,12 @@ class OrderTrackMapPreview extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          Image.network(
-            imageUrl,
+          cachedRemoteImage(
+            context: context,
+            url: imageUrl,
             width: double.infinity,
             height: r.rh(180),
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => Container(
+            error: Container(
               width: double.infinity,
               height: r.rh(180),
               color: AppColors.border,
@@ -506,12 +506,12 @@ class OrderDriverSection extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(avatarSize / 2),
             child: driver.photoUrl != null
-                ? Image.network(
-                    driver.photoUrl!,
+                ? cachedRemoteImage(
+                    context: context,
+                    url: driver.photoUrl!,
                     width: avatarSize,
                     height: avatarSize,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => _avatarFallback(r, avatarSize),
+                    error: _avatarFallback(r, avatarSize),
                   )
                 : _avatarFallback(r, avatarSize),
           ),

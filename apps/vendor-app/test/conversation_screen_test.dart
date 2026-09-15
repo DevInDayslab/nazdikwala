@@ -26,10 +26,10 @@ void main() {
   ) async {
     setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      MaterialApp(home: ConversationScreen(thread: rahul)),
+    await pumpVendorMaterialApp(
+      tester,
+      home: ConversationScreen(thread: rahul),
     );
-    await tester.pumpAndSettle();
 
     expect(find.text('Rahul Sharma'), findsOneWidget);
     expect(find.text('Order #1032 · 1.2 km away'), findsOneWidget);
@@ -57,10 +57,10 @@ void main() {
   testWidgets('quick reply appends a vendor bubble', (tester) async {
     setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      MaterialApp(home: ConversationScreen(thread: rahul)),
+    await pumpVendorMaterialApp(
+      tester,
+      home: ConversationScreen(thread: rahul),
     );
-    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('conversation_quick_reply_0')));
     await tester.pumpAndSettle();
@@ -71,10 +71,10 @@ void main() {
   testWidgets('composer send adds a vendor message', (tester) async {
     setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      MaterialApp(home: ConversationScreen(thread: rahul)),
+    await pumpVendorMaterialApp(
+      tester,
+      home: ConversationScreen(thread: rahul),
     );
-    await tester.pumpAndSettle();
 
     await tester.enterText(
       find.byKey(const Key('conversation_composer')),
@@ -102,5 +102,44 @@ void main() {
 
     expect(find.text('Can you deliver by 7pm?'), findsOneWidget);
     expect(find.byKey(const Key('conversation_composer')), findsOneWidget);
+  });
+
+  testWidgets('plus opens photo attachment options', (tester) async {
+    setPhoneSize(tester);
+
+    await pumpVendorMaterialApp(
+      tester,
+      home: ConversationScreen(thread: rahul),
+    );
+
+    await tester.tap(find.byKey(const Key('conversation_attach')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Photo library'), findsOneWidget);
+    expect(find.text('Camera'), findsOneWidget);
+  });
+
+  testWidgets('picked photo is staged and sent from the composer', (
+    tester,
+  ) async {
+    setPhoneSize(tester);
+
+    await pumpVendorMaterialApp(
+      tester,
+      home: ConversationScreen(
+        thread: rahul,
+        onPickMedia: (_) async => 'assets/images/catalog/parle_g.jpg',
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('conversation_attach')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('conversation_attach_gallery')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('conversation_send')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Image), findsWidgets);
   });
 }

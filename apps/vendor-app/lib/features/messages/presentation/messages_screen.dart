@@ -602,6 +602,20 @@ class _CustomerChatRow extends StatelessWidget {
                         height: 1.25,
                       ),
                     ),
+                    if (thread.tag != null) ...[
+                      VGapPx(2),
+                      Text(
+                        thread.tag!.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(12),
+                          fontWeight: FontWeight.w400,
+                          color: AppColors.textMuted,
+                          height: 1.25,
+                        ),
+                      ),
+                    ],
                     VGapPx(3),
                     Text(
                       thread.preview,
@@ -617,27 +631,6 @@ class _CustomerChatRow extends StatelessWidget {
                         height: 1.3,
                       ),
                     ),
-                    if (thread.tag != null) ...[
-                      VGapPx(6),
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: r.rw(8),
-                          vertical: r.rh(4),
-                        ),
-                        decoration: BoxDecoration(
-                          color: thread.tag!.background,
-                          borderRadius: BorderRadius.circular(r.rw(6)),
-                        ),
-                        child: Text(
-                          thread.tag!.label,
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(11),
-                            fontWeight: FontWeight.w700,
-                            color: thread.tag!.foreground,
-                          ),
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),

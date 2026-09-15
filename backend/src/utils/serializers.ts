@@ -289,20 +289,10 @@ export function serializeOrderSummary(order: OrderRow, vendorName?: string) {
   };
 }
 
-export function serializeVendorOrderListItem(
-  order: OrderRow,
-  customer?: {
-    name: string | null;
-    phone: string;
-    profileImageUrl: string | null;
-  } | null,
-  items?: OrderItemRow[],
-) {
-  const itemSummaries =
-    items?.map((item) => `${item.quantity}x ${item.productNameSnapshot}`) ?? [];
+type OrderCustomer = Pick<UserRow, "name" | "phone" | "profileImageUrl">;
 
+function serializeOrderCustomer(customer?: OrderCustomer | null) {
   return {
-    ...serializeOrderSummary(order),
     customer: customer
       ? {
           name: customer.name,
@@ -313,6 +303,20 @@ export function serializeVendorOrderListItem(
     customerName: customer?.name ?? null,
     customerPhone: customer?.phone ?? null,
     customerPhotoUrl: customer?.profileImageUrl ?? null,
+  };
+}
+
+export function serializeVendorOrderListItem(
+  order: OrderRow,
+  customer?: OrderCustomer | null,
+  items?: OrderItemRow[],
+) {
+  const itemSummaries =
+    items?.map((item) => `${item.quantity}x ${item.productNameSnapshot}`) ?? [];
+
+  return {
+    ...serializeOrderSummary(order),
+    ...serializeOrderCustomer(customer),
     itemCount: items?.length ?? 0,
     itemSummaries,
   };
@@ -343,6 +347,7 @@ export function serializeOrderDetail(
       capturedAt: string | null;
     } | null;
     viewerUserId?: string;
+    customer?: OrderCustomer | null;
     delivery?: {
       id: string;
       status: string;
@@ -371,6 +376,7 @@ export function serializeOrderDetail(
 ) {
   return {
     ...serializeOrderSummary(order, vendor.name),
+    ...serializeOrderCustomer(extras?.customer),
     shopId: vendor.id,
     shopName: vendor.name,
     nazdikwalaId: vendor.uniqueNazdikwalaId,

@@ -91,6 +91,8 @@ class OrdersState {
 class OrdersNotifier extends Notifier<OrdersState> {
   Timer? _deliveryTimer;
   Timer? _apiPollTimer;
+  bool _foreground = true;
+  bool _ordersScreenVisible = false;
 
   @override
   OrdersState build() {
@@ -102,7 +104,6 @@ class OrdersNotifier extends Notifier<OrdersState> {
 
     if (AppConfig.useApi && ref.read(onboardingProvider).isAuthenticated) {
       Future.microtask(_loadFromApi);
-      _startApiPolling();
       return const OrdersState();
     }
 
@@ -135,12 +136,35 @@ class OrdersNotifier extends Notifier<OrdersState> {
     } on Object {
       // Keep empty state when orders API is unavailable.
     }
+    _syncPolling();
   }
 
   Future<void> refresh() => _loadFromApi();
 
+  void setForegroundPolling(bool foreground) {
+    _foreground = foreground;
+    _syncPolling();
+  }
+
+  void setOrdersScreenVisible(bool visible) {
+    _ordersScreenVisible = visible;
+    _syncPolling();
+  }
+
+  void _syncPolling() {
+    if (!AppConfig.useApi) return;
+    final shouldPoll = _foreground &&
+        (_ordersScreenVisible || state.activeOrders.isNotEmpty);
+    if (shouldPoll) {
+      _startApiPolling();
+    } else {
+      _apiPollTimer?.cancel();
+      _apiPollTimer = null;
+    }
+  }
+
   void _startApiPolling() {
-    _apiPollTimer?.cancel();
+    if (_apiPollTimer != null) return;
     _apiPollTimer = Timer.periodic(const Duration(seconds: 10), (_) {
       _loadFromApi();
     });

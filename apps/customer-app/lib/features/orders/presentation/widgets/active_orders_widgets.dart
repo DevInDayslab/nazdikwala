@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/utils/phone_launcher.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../messages/presentation/messages_navigation.dart';
 import '../../data/orders_models.dart';
 import 'orders_shared_widgets.dart';
@@ -95,12 +96,12 @@ class ActiveOrderTrackingCard extends StatelessWidget {
             VGapPx(14),
             ClipRRect(
               borderRadius: BorderRadius.circular(context.r.rw(14)),
-              child: Image.network(
-                order.trackingImageUrl!,
+              child: cachedRemoteImage(
+                context: context,
+                url: order.trackingImageUrl!,
                 width: double.infinity,
                 height: context.r.rh(140),
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Container(
+                error: Container(
                   width: double.infinity,
                   height: context.r.rh(140),
                   color: AppColors.border,
@@ -352,12 +353,12 @@ class _DriverRow extends StatelessWidget {
         ClipRRect(
           borderRadius: BorderRadius.circular(avatarSize / 2),
           child: driver.photoUrl != null
-              ? Image.network(
-                  driver.photoUrl!,
+              ? cachedRemoteImage(
+                  context: context,
+                  url: driver.photoUrl!,
                   width: avatarSize,
                   height: avatarSize,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => _avatarFallback(r, avatarSize),
+                  error: _avatarFallback(r, avatarSize),
                 )
               : _avatarFallback(r, avatarSize),
         ),

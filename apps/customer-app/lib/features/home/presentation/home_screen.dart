@@ -53,11 +53,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _promptForLocationIfNeeded();
       unawaited(registerDeviceIfSignedIn(ref));
-      if (AppConfig.useApi) {
-        ref
-            .read(discoveryResultProvider(exploreDiscoveryParams).future)
-            .ignore();
-      }
     });
   }
 
@@ -89,10 +84,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  void _openSearchTab() {
-    context.go(AppRoutes.search);
-  }
-
   void _onSearchChanged(String value) {
     setState(() {});
     ref.read(homeDebouncedSearchQueryProvider.notifier).setQuery(value);
@@ -119,6 +110,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _searchFocus.unfocus();
     ref.read(homeDebouncedSearchQueryProvider.notifier).clear();
     setState(() {});
+  }
+
+  Future<void> _refreshNearbyShops() {
+    ref.invalidate(homeAdPlacementsProvider);
+    return refreshDiscovery(ref);
   }
 
   void _onAdTap(AdPlacement placement) {
@@ -235,13 +231,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           AppConfig.useApi ? const <HomeSellerItem>[] : HomeMockData.topSellers,
     );
     final coordinates = ref.watch(currentCoordinatesProvider);
-    final homeAds = ref.watch(
-      homeAdPlacementsProvider((
-        lat: coordinates?.latitude,
-        lng: coordinates?.longitude,
-        categoryId: null,
-      )),
-    );
+    final locationReady = onboarding.hasUserChosenLocation ||
+        ref.watch(geoLocationProvider).hasValue;
+    final homeAds = locationReady
+        ? ref.watch(
+            homeAdPlacementsProvider((
+              lat: coordinates.latitude,
+              lng: coordinates.longitude,
+              categoryId: null,
+            )),
+          )
+        : const AsyncValue<List<AdPlacement>>.loading();
     final sponsoredBanners = homeAds.maybeWhen(
       data: (placements) {
         if (placements.isEmpty) {
@@ -284,9 +284,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              CustomScrollView(
-                physics: const BouncingScrollPhysics(),
-                slivers: [
+              RefreshIndicator(
+                color: AppColors.homeNavActive,
+                onRefresh: _refreshNearbyShops,
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  slivers: [
                   SliverToBoxAdapter(
                     child: HomeTopBar(
                       onLocationTap: () => showLocationPickerSheet(context),
@@ -331,9 +336,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         HomePromoCards(
                           onNearYouTap: () =>
                               context.push(AppRoutes.shopsNearYou),
-                          onGoBeyondTap: _openSearchTab,
-                          nearYouCountLoading: discovery.isLoading,
+                          onGoBeyondTap: () =>
+                              context.push(AppRoutes.profilePremium),
+                          nearYouCountLoading:
+                              discovery.isLoading && !discovery.hasValue,
                           nearYouStoreCount: discovery.maybeWhen(
+                            skipLoadingOnReload: true,
                             data: (result) => result.vendors.length,
                             orElse: () => null,
                           ),
@@ -342,9 +350,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         HomeFeedSection(
                           city: city,
                           sponsoredBanners: sponsoredBanners,
+                          sponsoredBannersLoading: homeAds.isLoading,
                           sellers: sellers,
-                          sellersLoading: discovery.isLoading,
+                          sellersLoading:
+                              discovery.isLoading && !discovery.hasValue,
                           productsLoading: discovery.when(
+                            skipLoadingOnReload: true,
                             data: (result) {
                               if (result.vendors.isEmpty) {
                                 return false;
@@ -399,6 +410,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   ),
                 ],
+              ),
               ),
               if (_showResults)
                 CompositedTransformFollower(

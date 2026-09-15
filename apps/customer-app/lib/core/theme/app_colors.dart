@@ -19,8 +19,6 @@ abstract final class AppColors {
   static const errorBg = Color(0xFFFEF2F2);
   static const splashBg = Color(0xFF323896);
   static const splashCircle = Color(0xFF4A52B8);
-  static const welcomeBgTop = Color(0xFFF8F9FB);
-  static const welcomeBgBottom = Color(0xFFFFFFFF);
   static const welcomeButton = Color(0xFF3F4195);
   static const welcomeLink = Color(0xFF3F4195);
   static const inputBorder = Color(0xFFE5E7EB);

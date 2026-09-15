@@ -448,7 +448,12 @@ export class DeliveryService {
   ) {
     const order = await this.repos.order.findById(orderId);
     if (!order) return;
-    if (order.orderStatus === toStatus) return;
+    if (order.orderStatus === toStatus) {
+      if (toStatus === "DELIVERED") {
+        await this.repos.order.completeIfDelivered(orderId, userId);
+      }
+      return;
+    }
     if (!canVendorTransition(order.orderStatus, toStatus)) {
       if (toStatus === "OUT_FOR_DELIVERY" && order.orderStatus === "CONFIRMED") {
         if (
@@ -487,6 +492,9 @@ export class DeliveryService {
       `Order is now ${toStatus.replaceAll("_", " ").toLowerCase()}`,
       { event: "order_status", status: toStatus },
     );
+    if (toStatus === "DELIVERED") {
+      await this.repos.order.completeIfDelivered(orderId, userId);
+    }
   }
 
   private async syncOrderRider(

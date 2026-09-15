@@ -39,6 +39,9 @@ void main() {
     expect(find.text('₹12,450'), findsOneWidget);
     expect(find.text('Add Product'), findsOneWidget);
     expect(find.text('Rahul Sharma'), findsOneWidget);
+    expect(find.text('#1032'), findsOneWidget);
+    expect(find.text('2 items'), findsOneWidget);
+    expect(find.text('#1032 · 2 items'), findsNothing);
     expect(find.text('PENDING'), findsOneWidget);
     expect(find.byType(VendorBottomNav), findsOneWidget);
     expect(find.text('Orders'), findsOneWidget);
@@ -115,10 +118,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Operating Hours'), findsOneWidget);
-    expect(find.textContaining('automatically toggles Online / Offline'), findsOneWidget);
+    expect(
+      find.textContaining('automatically toggles Online / Offline'),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('online status button cycles open, busy, and closed', (tester) async {
+  testWidgets('online status button cycles open, busy, and closed', (
+    tester,
+  ) async {
     setPhoneSize(tester);
 
     await pumpVendorShell(

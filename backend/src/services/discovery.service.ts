@@ -130,7 +130,7 @@ export class DiscoveryService {
     const bbox = boundingBox(input.lat, input.lng, radiusMeters);
     const categoryById = new Map(categories.map((c) => [c.id, c.name]));
 
-    const candidates = await this.repos.vendor.discoverCandidates({
+    const nearbyCandidates = await this.repos.vendor.discoverCandidates({
       ...bbox,
       lat: input.lat,
       lng: input.lng,
@@ -142,6 +142,17 @@ export class DiscoveryService {
       query: input.query,
       excludeTestVendors: process.env.API_ENV !== "production",
     });
+
+    const candidates = await this.mergeOwnedVendorsForLocalDiscovery(
+      nearbyCandidates,
+      {
+        categoryId,
+        vendorKind: input.vendorKind,
+        lateNight: input.lateNight,
+        minRating: input.minRating,
+        query: input.query,
+      },
+    );
 
     const candidateIds = candidates.map((vendor) => vendor.id);
     const [hoursRows, sponsoredVendorIds] = await Promise.all([
@@ -162,7 +173,11 @@ export class DiscoveryService {
         isFavorite: favoriteIds.has(vendor.id),
         isOpenNow: false,
       }))
-      .filter((entry) => entry.distanceMeters <= radiusMeters)
+      .filter(
+        (entry) =>
+          entry.distanceMeters <= radiusMeters ||
+          this.keepOwnedVendorOutsideRadius(entry.vendor),
+      )
       .map((entry) => ({
         ...entry,
         isOpenNow: this.isVendorOpen(entry.vendor, hoursByVendor),
@@ -201,8 +216,9 @@ export class DiscoveryService {
 
     const sortBy = input.sortBy ?? "nearby";
     filtered = this.rankVendors(filtered, sortBy);
+    filtered = this.preferOwnedVendorsInLocalDiscovery(filtered);
 
-    const assembled = this.assembleTenSellerFeed(
+    const assembled = assembleTenSellerFeed(
       filtered,
       input.limit,
       isPremium,
@@ -246,45 +262,71 @@ export class DiscoveryService {
     };
   }
 
-  private assembleTenSellerFeed(
-    entries: VendorWithDistance[],
-    limit: number,
-    isPremium = false,
-    sponsoredVendorIds = new Set<string>(),
+  private keepOwnedVendorOutsideRadius(vendor: VendorWithDistance["vendor"]) {
+    return (
+      process.env.API_ENV !== "production" &&
+      vendor.ownerUserId != null &&
+      !isTestVendorName(vendor.name)
+    );
+  }
+
+  private preferOwnedVendorsInLocalDiscovery(entries: VendorWithDistance[]) {
+    if (process.env.API_ENV === "production") {
+      return entries;
+    }
+    const owned = entries.filter(
+      (entry) =>
+        entry.vendor.ownerUserId != null &&
+        !isTestVendorName(entry.vendor.name),
+    );
+    if (owned.length === 0) {
+      return entries;
+    }
+    const ownedIds = new Set(owned.map((entry) => entry.vendor.id));
+    return [...owned, ...entries.filter((entry) => !ownedIds.has(entry.vendor.id))];
+  }
+
+  private async mergeOwnedVendorsForLocalDiscovery(
+    nearby: VendorWithDistance["vendor"][],
+    filters: {
+      categoryId?: string;
+      vendorKind?: "SHOP" | "SERVICE_PROVIDER";
+      lateNight?: boolean;
+      minRating?: number;
+      query?: string;
+    },
   ) {
-    if (isPremium) {
-      const sponsored = entries
-        .filter((entry) => sponsoredVendorIds.has(entry.vendor.id))
-        .slice(0, 6);
-      return {
-        vendors: entries.slice(0, Math.max(limit, 40)),
-        sponsored,
-      };
+    if (process.env.API_ENV === "production") {
+      return nearby;
     }
 
-    const favorites = entries.filter((entry) => entry.isFavorite).slice(0, 3);
-    const favoriteIds = new Set(favorites.map((entry) => entry.vendor.id));
+    const owned = await this.repos.vendor.listVerifiedOwnedVendors(20);
+    const merged = new Map(nearby.map((vendor) => [vendor.id, vendor]));
+    const query = filters.query?.trim().toLowerCase();
 
-    const sponsored = entries
-      .filter(
-        (entry) =>
-          sponsoredVendorIds.has(entry.vendor.id) &&
-          !favoriteIds.has(entry.vendor.id),
-      )
-      .slice(0, 3);
-    const sponsoredIds = new Set(sponsored.map((entry) => entry.vendor.id));
+    for (const vendor of owned) {
+      if (isTestVendorName(vendor.name)) continue;
+      if (filters.categoryId && vendor.categoryId !== filters.categoryId) continue;
+      if (filters.vendorKind && vendor.vendorKind !== filters.vendorKind) continue;
+      if (filters.lateNight && !vendor.isLateNight) continue;
+      if (
+        filters.minRating != null &&
+        Number(vendor.ratingAverage) < filters.minRating
+      ) {
+        continue;
+      }
+      if (
+        query &&
+        !vendor.name.toLowerCase().includes(query) &&
+        !(vendor.locality ?? "").toLowerCase().includes(query) &&
+        !(vendor.city ?? "").toLowerCase().includes(query)
+      ) {
+        continue;
+      }
+      merged.set(vendor.id, vendor);
+    }
 
-    const organic = entries
-      .filter(
-        (entry) =>
-          !favoriteIds.has(entry.vendor.id) &&
-          !sponsoredIds.has(entry.vendor.id),
-      )
-      .slice(0, 3);
-
-    const vendors = [...favorites, ...sponsored, ...organic];
-
-    return { vendors, sponsored };
+    return [...merged.values()];
   }
 
   async getVendor(vendorId: string, lat?: number, lng?: number) {
@@ -459,4 +501,45 @@ export class DiscoveryService {
       vendorKind: category.vendorKind,
     }));
   }
+}
+
+/** Pool 1 favorites (max 3) + Pool 2 sponsored (max 3) + organic fills the rest up to `limit`. */
+export function assembleTenSellerFeed(
+  entries: VendorWithDistance[],
+  limit: number,
+  isPremium = false,
+  sponsoredVendorIds = new Set<string>(),
+) {
+  if (isPremium) {
+    const sponsored = entries
+      .filter((entry) => sponsoredVendorIds.has(entry.vendor.id))
+      .slice(0, 6);
+    return {
+      vendors: entries.slice(0, Math.max(limit, 40)),
+      sponsored,
+    };
+  }
+
+  const favorites = entries.filter((entry) => entry.isFavorite).slice(0, 3);
+  const favoriteIds = new Set(favorites.map((entry) => entry.vendor.id));
+
+  const sponsored = entries
+    .filter(
+      (entry) =>
+        sponsoredVendorIds.has(entry.vendor.id) &&
+        !favoriteIds.has(entry.vendor.id),
+    )
+    .slice(0, 3);
+  const sponsoredIds = new Set(sponsored.map((entry) => entry.vendor.id));
+  const remaining = Math.max(0, limit - favorites.length - sponsored.length);
+
+  const organic = entries
+    .filter(
+      (entry) =>
+        !favoriteIds.has(entry.vendor.id) &&
+        !sponsoredIds.has(entry.vendor.id),
+    )
+    .slice(0, remaining);
+
+  return { vendors: [...favorites, ...sponsored, ...organic], sponsored };
 }

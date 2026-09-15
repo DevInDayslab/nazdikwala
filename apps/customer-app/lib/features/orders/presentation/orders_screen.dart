@@ -28,6 +28,23 @@ class OrdersScreen extends ConsumerStatefulWidget {
 class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   OrderCategoryFilter _filter = OrderCategoryFilter.all;
   bool _showBanner = true;
+  OrdersNotifier? _notifier;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final notifier = ref.read(ordersProvider.notifier);
+      _notifier = notifier;
+      notifier.setOrdersScreenVisible(true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _notifier?.setOrdersScreenVisible(false);
+    super.dispose();
+  }
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
