@@ -309,10 +309,10 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
   }
 
   bool _orderNumbersMatch(String left, String right) {
-    final normalize = (String value) {
+    String normalize(String value) {
       final trimmed = value.trim();
       return trimmed.startsWith('#') ? trimmed : '#$trimmed';
-    };
+    }
 
     return normalize(left) == normalize(right);
   }

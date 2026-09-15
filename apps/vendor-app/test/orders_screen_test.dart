@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vendor_app/features/home/presentation/vendor_dashboard_screen.dart';
 import 'package:vendor_app/features/home/presentation/vendor_shell_screen.dart';
 import 'package:vendor_app/features/home/presentation/widgets/vendor_bottom_nav.dart';
 import 'package:vendor_app/features/orders/presentation/new_order_request_screen.dart';
 import 'package:vendor_app/features/orders/presentation/order_details_screen.dart';
 import 'package:vendor_app/features/orders/presentation/orders_screen.dart';
-import 'package:vendor_app/features/orders/presentation/payment_claimed_screen.dart';
 
 import 'support/vendor_test_harness.dart';
 

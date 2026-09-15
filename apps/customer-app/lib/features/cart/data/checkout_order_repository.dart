@@ -27,10 +27,10 @@ class CheckoutOrderRepository {
         'vendorId': vendorId,
         'fulfillmentType': fulfillmentType,
         'paymentMode': paymentMode,
-        if (customerAddressId != null) 'customerAddressId': customerAddressId,
+        'customerAddressId': ?customerAddressId,
         'fastDelivery': fastDelivery,
-        if (customerNotes != null) 'customerNotes': customerNotes,
-        if (couponCode != null) 'couponCode': couponCode,
+        'customerNotes': ?customerNotes,
+        'couponCode': ?couponCode,
       },
     );
 

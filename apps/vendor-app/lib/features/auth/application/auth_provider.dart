@@ -130,8 +130,6 @@ Future<AuthSession?> verifyVendorLoginOtpAndCreateSession(
     return null;
   }
 
-  if (session != null) {
-    await registerDeviceIfSignedIn(ref);
-  }
+  await registerDeviceIfSignedIn(ref);
   return session;
 }

@@ -232,8 +232,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final coordinates = ref.watch(currentCoordinatesProvider);
     final homeAds = ref.watch(
       homeAdPlacementsProvider((
-        lat: coordinates?.latitude,
-        lng: coordinates?.longitude,
+        lat: coordinates.latitude,
+        lng: coordinates.longitude,
         categoryId: null,
       )),
     );

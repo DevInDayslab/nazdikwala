@@ -61,7 +61,7 @@ class ProductDetailScreen extends ConsumerWidget {
         backgroundColor: AppColors.homeBg,
         body: Center(child: CircularProgressIndicator()),
       ),
-      error: (_, __) => _notFoundScaffold(r),
+      error: (_, _) => _notFoundScaffold(r),
       data: (response) {
         final vendorAsync = ref.watch(vendorDetailProvider(response.vendorId));
         return vendorAsync.when(
@@ -69,7 +69,7 @@ class ProductDetailScreen extends ConsumerWidget {
             backgroundColor: AppColors.homeBg,
             body: Center(child: CircularProgressIndicator()),
           ),
-          error: (_, __) => _notFoundScaffold(r),
+          error: (_, _) => _notFoundScaffold(r),
           data: (vendor) {
             final shop = VendorUiMapper.toShopItem(vendor);
             final mapped = CatalogUiMapper.toProductDetail(

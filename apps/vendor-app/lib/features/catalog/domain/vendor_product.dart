@@ -65,11 +65,11 @@ class VendorProduct {
         'description': description,
       'priceMinor': priceMinor,
       'mrpMinor': resolvedMrp,
-      if (available != null) 'isAvailable': available,
-      if (categoryId != null) 'categoryId': categoryId,
+      'isAvailable': ?available,
+      'categoryId': ?categoryId,
       if (sectionName != null && sectionName.isNotEmpty)
         'sectionName': sectionName,
-      if (masterProductId != null) 'masterProductId': masterProductId,
+      'masterProductId': ?masterProductId,
     };
   }
 

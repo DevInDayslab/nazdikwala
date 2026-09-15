@@ -210,7 +210,7 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
             VGapPx(16),
             categoriesAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, __) => ServiceCategoryChips(
+              error: (_, _) => ServiceCategoryChips(
                 categories: ServicesMockData.categories,
                 selectedId: resolvedCategoryId,
                 onSelected: _selectCategory,
@@ -236,7 +236,7 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
                         child: CircularProgressIndicator(),
                       ),
                     ),
-                    error: (_, __) => const Padding(
+                    error: (_, _) => const Padding(
                       padding: EdgeInsets.all(24),
                       child: Text('Unable to load service providers'),
                     ),
