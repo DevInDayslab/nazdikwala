@@ -10,6 +10,8 @@ import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../cart/application/cart_provider.dart';
+import '../../cart/presentation/cart_navigation.dart';
+import '../../onboarding/application/onboarding_provider.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../application/profile_provider.dart';
@@ -267,7 +269,7 @@ class WishlistScreen extends ConsumerWidget {
                               .removeWishlistItem(item.id);
                         },
                         onAdd: () {
-                          ref.read(cartProvider.notifier).addProduct(product);
+                          addProductToCart(context, ref, product);
                         },
                         onIncrement: () {
                           ref
@@ -341,7 +343,7 @@ class ProductWishlistScreen extends ConsumerWidget {
                     ref.read(profileProvider.notifier).removeWishlistItem(item.id);
                   },
                   onAdd: () {
-                    ref.read(cartProvider.notifier).addProduct(product);
+                    addProductToCart(context, ref, product);
                   },
                   onIncrement: () {
                     ref.read(cartProvider.notifier).incrementQuantity(
@@ -619,11 +621,20 @@ class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
                   return;
                 }
 
+                final profile = ref.read(profileProvider);
+                final onboarding = ref.read(onboardingProvider);
                 await RazorpayCheckout().open(
                   keyId: session.keyId,
                   amountMinor: session.amountMinor,
                   subscriptionId: session.razorpaySubscriptionId,
                   name: 'Nazdikwala Premium',
+                  contact: profile.phone.isNotEmpty
+                      ? profile.phone
+                      : onboarding.phoneNumber,
+                  email: profile.email,
+                  customerName: profile.name.isNotEmpty
+                      ? profile.name
+                      : onboarding.fullName,
                 );
                 await ref.read(profileProvider.notifier).applyPremiumFromServer();
                 if (!context.mounted) return;
@@ -1106,22 +1117,33 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
               ),
             ),
             VGapPx(16),
-            _AddressSheetField(label: 'Label', controller: _labelController),
+            _AddressSheetField(
+              label: 'Label',
+              hint: 'e.g. Home, Work',
+              controller: _labelController,
+            ),
             VGapPx(12),
             _AddressSheetField(
               label: 'House / Flat',
+              hint: 'e.g. 24B',
               controller: _houseController,
             ),
             VGapPx(12),
             _AddressSheetField(
               label: 'Street / Area',
+              hint: 'e.g. MG Road',
               controller: _streetController,
             ),
             VGapPx(12),
-            _AddressSheetField(label: 'City', controller: _cityController),
+            _AddressSheetField(
+              label: 'City',
+              hint: 'e.g. Bhopal',
+              controller: _cityController,
+            ),
             VGapPx(12),
             _AddressSheetField(
               label: 'Pincode',
+              hint: 'e.g. 462001',
               controller: _pincodeController,
               keyboardType: TextInputType.number,
             ),
@@ -1184,17 +1206,20 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
 class _AddressSheetField extends StatelessWidget {
   const _AddressSheetField({
     required this.label,
+    required this.hint,
     required this.controller,
     this.keyboardType,
   });
 
   final String label;
+  final String hint;
   final TextEditingController controller;
   final TextInputType? keyboardType;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final radius = BorderRadius.circular(r.radiusMd);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1217,24 +1242,31 @@ class _AddressSheetField extends StatelessWidget {
             color: AppColors.textPrimary,
           ),
           decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: GoogleFonts.inter(
+              fontSize: r.sp(14),
+              fontWeight: FontWeight.w500,
+              color: AppColors.textMuted,
+            ),
             filled: true,
-            fillColor: AppColors.homeBg,
+            fillColor: AppColors.background,
             contentPadding: EdgeInsets.symmetric(
               horizontal: r.rw(14),
               vertical: r.rh(14),
             ),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(r.radiusMd),
-              borderSide: BorderSide.none,
+              borderRadius: radius,
+              borderSide: const BorderSide(color: AppColors.border),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(r.radiusMd),
-              borderSide: BorderSide.none,
+              borderRadius: radius,
+              borderSide: const BorderSide(color: AppColors.border),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(r.radiusMd),
-              borderSide: BorderSide(
-                color: AppColors.homeNavActive.withValues(alpha: 0.35),
+              borderRadius: radius,
+              borderSide: const BorderSide(
+                color: AppColors.homeNavActive,
+                width: 1.5,
               ),
             ),
           ),

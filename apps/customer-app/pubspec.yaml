@@ -57,6 +57,7 @@ dependencies:
   geolocator: ^14.0.2
   geocoding: ^5.0.0
   google_fonts: ^6.2.1
+  cached_network_image: ^3.4.1
   camera: ^0.12.0+2
   mobile_scanner: ^7.4.0
   sendotp_flutter_sdk: ^0.0.2
@@ -67,6 +68,7 @@ dependencies:
   qr_flutter: ^4.1.0
   firebase_core: ^3.15.2
   firebase_messaging: ^15.2.10
+  flutter_local_notifications: ^19.5.0
 
 dev_dependencies:
   flutter_test:
@@ -96,9 +98,7 @@ flutter:
 
   assets:
     - assets/images/home/
-    - assets/config/device.json
-    - assets/config/msg91.json
-    - assets/config/firebase.json
+    - assets/config/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

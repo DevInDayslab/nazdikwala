@@ -5,11 +5,13 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../firebase/firebase_config.dart';
 import '../firebase/firebase_options.dart';
 import 'notification_deep_link.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await FirebaseConfig.load();
   if (!DefaultFirebaseOptions.isConfigured) return;
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 }
@@ -34,6 +36,7 @@ class PushNotificationService {
     if (_initialized) return _currentToken != null;
     onNotificationTap = onTap;
 
+    await FirebaseConfig.load();
     if (!DefaultFirebaseOptions.isConfigured) {
       return false;
     }
@@ -102,6 +105,7 @@ class PushNotificationService {
   }
 
   Future<void> clearTokenRegistration() async {
+    await FirebaseConfig.load();
     if (!DefaultFirebaseOptions.isConfigured) return;
     try {
       await FirebaseMessaging.instance.deleteToken();

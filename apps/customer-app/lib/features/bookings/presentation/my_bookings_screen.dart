@@ -84,7 +84,7 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen>
                 padding: r.headerPadding(),
                 child: Row(
                   children: [
-                    AppBackButton(onPressed: () => Navigator.of(context).pop()),
+                    const AppBackButton(),
                     SizedBox(width: r.headerBackGap),
                     Expanded(
                       child: Text(
@@ -124,7 +124,7 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen>
               padding: r.headerPadding(),
               child: Row(
                 children: [
-                  AppBackButton(onPressed: () => Navigator.of(context).pop()),
+                  const AppBackButton(),
                   SizedBox(width: r.headerBackGap),
                   Expanded(
                     child: Text(

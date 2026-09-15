@@ -407,11 +407,25 @@ describe("orders API", () => {
         orderStatus: string;
         paymentStatus: string;
         paymentMode: string;
+        actions: string[];
       };
+      actions: string[];
     };
     expect(created.order.orderStatus).toBe("PENDING_VENDOR_ACCEPTANCE");
     expect(created.order.paymentStatus).toBe("PENDING");
     expect(created.order.paymentMode).toBe("RAZORPAY");
+    expect(created.actions).toContain("pay_now");
+    expect(created.order.actions).toContain("pay_now");
+
+    const cartAfterCreate = await app.inject({
+      method: "GET",
+      url: "/v1/cart",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(cartAfterCreate.statusCode).toBe(200);
+    expect(
+      (cartAfterCreate.json() as { itemCount: number }).itemCount,
+    ).toBeGreaterThan(0);
 
     const rzpOrder = await app.inject({
       method: "POST",
@@ -428,6 +442,17 @@ describe("orders API", () => {
       amountMinor: number;
     };
     expect(session.razorpayOrderId).toBeTruthy();
+
+    const rzpRetry = await app.inject({
+      method: "POST",
+      url: "/v1/payments/razorpay/orders",
+      headers: { authorization: `Bearer ${token}` },
+      payload: { orderId: created.order.id },
+    });
+    expect(rzpRetry.statusCode).toBe(200);
+    expect(
+      (rzpRetry.json() as { razorpayOrderId: string }).razorpayOrderId,
+    ).toBe(session.razorpayOrderId);
 
     const verify = await app.inject({
       method: "POST",
@@ -452,6 +477,26 @@ describe("orders API", () => {
     expect(verified.verified).toBe(true);
     expect(verified.paymentStatus).toBe("CAPTURED");
 
+    const verifyAgain = await app.inject({
+      method: "POST",
+      url: "/v1/payments/razorpay/verify",
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        orderId: created.order.id,
+        razorpayOrderId: session.razorpayOrderId,
+        razorpayPaymentId: "pay_test",
+        razorpaySignature: "",
+      },
+    });
+    expect(verifyAgain.statusCode).toBe(200);
+    expect(
+      (verifyAgain.json() as { verified: boolean; paymentStatus: string })
+        .verified,
+    ).toBe(true);
+    expect(
+      (verifyAgain.json() as { paymentStatus: string }).paymentStatus,
+    ).toBe("CAPTURED");
+
     const after = await app.inject({
       method: "GET",
       url: `/v1/orders/${created.order.id}`,
@@ -463,6 +508,15 @@ describe("orders API", () => {
     };
     expect(afterBody.orderStatus).toBe("PENDING_VENDOR_ACCEPTANCE");
     expect(afterBody.paymentStatus).toBe("CAPTURED");
+
+    const cartAfterPay = await app.inject({
+      method: "GET",
+      url: "/v1/cart",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(
+      (cartAfterPay.json() as { itemCount: number }).itemCount,
+    ).toBe(0);
   }, 60000);
 
   it("overrides client RAZORPAY when the vendor paymentFlow is DIRECT_UPI", async () => {
@@ -543,5 +597,80 @@ describe("orders API", () => {
       payload: { orderId: created.order.id },
     });
     expect(rzpOrder.statusCode).toBe(422);
+  }, 60000);
+
+  it("writes order_status_history when pending orders expire", async () => {
+    if (!hasDatabase || !app.repos) return;
+
+    const token = await loginCustomer("43219");
+    const me = await app.inject({
+      method: "GET",
+      url: "/v1/me",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(me.statusCode).toBe(200);
+    const userId = (me.json() as { id: string }).id;
+
+    const vendors = await app.repos.vendor.discoverCandidates({
+      minLat: -90,
+      maxLat: 90,
+      minLng: -180,
+      maxLng: 180,
+    });
+    let vendorId: string | undefined;
+    let product: { id: string; name: string } | undefined;
+    for (const candidate of vendors) {
+      const products = await app.repos.catalog.listAvailableProductsByVendor(
+        candidate.id,
+      );
+      if (products[0]?.product) {
+        vendorId = candidate.id;
+        product = products[0].product;
+        break;
+      }
+    }
+    expect(vendorId).toBeTruthy();
+    expect(product).toBeTruthy();
+
+    const order = await app.repos.order.createOrder({
+      orderNumber: `EXP-${Date.now()}`,
+      userId,
+      vendorId: vendorId!,
+      paymentMode: "COD",
+      fulfillmentType: "SELF_PICKUP",
+      subtotal: "10.00",
+      taxAmount: "0.00",
+      deliveryFee: "0.00",
+      platformFee: "0.00",
+      discountAmount: "0.00",
+      totalAmount: "10.00",
+      expiresAt: new Date(Date.now() - 60_000),
+      orderStatus: "PENDING_VENDOR_ACCEPTANCE",
+      paymentStatus: "PENDING",
+      items: [
+        {
+          productId: product!.id,
+          productNameSnapshot: product!.name,
+          quantity: 1,
+          unitPrice: "10.00",
+          mrp: "10.00",
+          discountAmount: "0.00",
+          taxAmount: "0.00",
+          lineTotal: "10.00",
+        },
+      ],
+    });
+
+    const expired = await app.repos.order.expirePendingOrders();
+    expect(expired.some((row) => row.id === order.id)).toBe(true);
+
+    const history = await app.repos.order.listStatusHistory(order.id);
+    expect(
+      history.some(
+        (row) =>
+          row.fromStatus === "PENDING_VENDOR_ACCEPTANCE" &&
+          row.toStatus === "EXPIRED",
+      ),
+    ).toBe(true);
   }, 60000);
 });

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/routing/app_back.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../cart/application/cart_provider.dart';
 import '../../home/presentation/widgets/home_bottom_nav.dart';
@@ -62,20 +63,22 @@ class _CustomerShellState extends ConsumerState<CustomerShell> {
       },
     );
 
-    return Scaffold(
-      backgroundColor: AppColors.homeBg,
-      body: widget.navigationShell,
-      bottomNavigationBar: HomeBottomNav(
-        selected: selected,
-        cartBadgeCount: cartCount,
-        onItemSelected: (item) {
-          final maxIndex = HomeNavItem.values.length - 1;
-          final index = item.index.clamp(0, maxIndex);
-          widget.navigationShell.goBranch(
-            index,
-            initialLocation: index == widget.navigationShell.currentIndex,
-          );
-        },
+    return PopOrHome(
+      child: Scaffold(
+        backgroundColor: AppColors.homeBg,
+        body: widget.navigationShell,
+        bottomNavigationBar: HomeBottomNav(
+          selected: selected,
+          cartBadgeCount: cartCount,
+          onItemSelected: (item) {
+            final maxIndex = HomeNavItem.values.length - 1;
+            final index = item.index.clamp(0, maxIndex);
+            widget.navigationShell.goBranch(
+              index,
+              initialLocation: index == widget.navigationShell.currentIndex,
+            );
+          },
+        ),
       ),
     );
   }

@@ -67,10 +67,13 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _phoneError = error.message);
-    } on Exception catch (error) {
+    } on Object catch (error) {
       if (!mounted) return;
       setState(() {
-        _phoneError = error.toString().replaceFirst('Exception: ', '');
+        _phoneError = error
+            .toString()
+            .replaceFirst('Exception: ', '')
+            .replaceFirst('Bad state: ', '');
       });
     } finally {
       if (mounted) {

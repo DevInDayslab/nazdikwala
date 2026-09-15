@@ -76,6 +76,7 @@ class VendorShellScreen extends ConsumerStatefulWidget {
 class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
   late VendorNavItem _selected;
   Timer? _liveDataTimer;
+  String? _cycledStatus;
 
   String _resolvedShopName() {
     final profile = ref.read(myVendorProvider).asData?.value;
@@ -106,8 +107,13 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
   }
 
   Future<void> _handlePushPayload(Map<String, String> payload) async {
+    final type = payload['type']?.trim();
     final orderId = payload['orderId']?.trim();
-    if (orderId != null && orderId.isNotEmpty) {
+    if (type == 'new_order' || (orderId != null && orderId.isNotEmpty)) {
+      if (orderId == null || orderId.isEmpty) {
+        _selectTab(VendorNavItem.orders);
+        return;
+      }
       _selectTab(VendorNavItem.orders);
       try {
         final detail =
@@ -223,15 +229,21 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     );
   }
 
-  Future<void> _toggleOnlineStatus() async {
-    final hours = ref.read(operatingHoursProvider);
-    final nextOnline = !hours.isEffectivelyOnline();
+  Future<void> _cycleOnlineStatus() async {
+    final profile = ref.read(myVendorProvider).asData?.value;
+    final current = _cycledStatus ?? profile?.operationalStatus ?? 'CLOSED';
+    final next = switch (current) {
+      'OPEN' => 'BUSY',
+      'BUSY' => 'CLOSED',
+      _ => 'OPEN',
+    };
+    setState(() => _cycledStatus = next);
     await ref
         .read(operatingHoursProvider.notifier)
-        .setManualAvailability(nextOnline);
+        .setManualAvailability(next == 'OPEN');
     if (AppConfig.useApi) {
       try {
-        await ref.read(vendorProfileProvider.notifier).setOnline(nextOnline);
+        await ref.read(vendorProfileProvider.notifier).setStatus(next);
       } catch (error) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -773,6 +785,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     final isOnline = AppConfig.useApi
         ? (profile?.isOpen ?? hours.isEffectivelyOnline())
         : hours.isEffectivelyOnline();
+    final operationalStatus = _cycledStatus ??
+        profile?.operationalStatus ??
+        (isOnline ? 'OPEN' : 'CLOSED');
     final shopName = profile != null && profile.name.trim().isNotEmpty
         ? profile.name.trim()
         : _resolvedShopName();
@@ -812,6 +827,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
             shopName: shopName,
             ownerPhotoUrl: ownerPhoto,
             isOnline: isOnline,
+            operationalStatus: operationalStatus,
             pendingRequestCount: dashboard.pendingRequestCount,
             nextExpiryLabel: dashboard.nextExpiryLabel,
             nextExpiryAt: dashboard.nextExpiryAt,
@@ -822,7 +838,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
             recentOrders: dashboard.recentOrders
                 .map(_mapDashboardOrder)
                 .toList(growable: false),
-            onOnlineToggle: _toggleOnlineStatus,
+            onOnlineToggle: _cycleOnlineStatus,
             onReviewOrders: () => _selectTab(VendorNavItem.orders),
             onSeeAllOrders: () => _selectTab(VendorNavItem.orders),
             onAddProduct: () => _openAddEditItem(),

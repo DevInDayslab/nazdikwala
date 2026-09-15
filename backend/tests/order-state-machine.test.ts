@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { canCustomerCancel } from "../src/domain/order-state-machine.ts";
+import { canCustomerCancel } from "../src/domain/order-state-machine.js";
 
 describe("customer cancel", () => {
   it("allows cancel before packing", () => {

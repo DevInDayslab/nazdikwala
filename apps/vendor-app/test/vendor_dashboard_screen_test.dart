@@ -32,7 +32,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Online'), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
     expect(find.byKey(const Key('dashboard_online_toggle')), findsOneWidget);
     expect(find.text('2 Pending Requests'), findsOneWidget);
     expect(find.text("TODAY'S SALES"), findsOneWidget);
@@ -118,7 +118,7 @@ void main() {
     expect(find.textContaining('automatically toggles Online / Offline'), findsOneWidget);
   });
 
-  testWidgets('online status button toggles offline and online', (tester) async {
+  testWidgets('online status button cycles open, busy, and closed', (tester) async {
     setPhoneSize(tester);
 
     await pumpVendorShell(
@@ -126,18 +126,24 @@ void main() {
       home: VendorShellScreen(shopName: 'Sharma General Store'),
     );
 
-    expect(find.text('Online'), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('dashboard_online_toggle')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Offline'), findsOneWidget);
-    expect(find.text('Online'), findsNothing);
+    expect(find.text('Busy'), findsOneWidget);
+    expect(find.text('Open'), findsNothing);
 
     await tester.tap(find.byKey(const Key('dashboard_online_toggle')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Online'), findsOneWidget);
-    expect(find.text('Offline'), findsNothing);
+    expect(find.text('Closed'), findsOneWidget);
+    expect(find.text('Busy'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('dashboard_online_toggle')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Open'), findsOneWidget);
+    expect(find.text('Closed'), findsNothing);
   });
 }

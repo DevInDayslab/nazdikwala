@@ -75,16 +75,18 @@ if (Test-Path $deviceConfig) {
     }
 }
 
-$widgetId = $config["MSG91_WIDGET_ID"]
-$widgetAuthToken = $config["MSG91_WIDGET_AUTH_TOKEN"]
-
-if ([string]::IsNullOrWhiteSpace($widgetId) -or [string]::IsNullOrWhiteSpace($widgetAuthToken)) {
-    Write-Error "MSG91_WIDGET_ID and MSG91_WIDGET_AUTH_TOKEN are required in apps/vendor-app/.env (or customer-app/.env)"
+$widgetId = [string]$config["MSG91_WIDGET_ID"]
+$widgetAuthToken = [string]$config["MSG91_WIDGET_AUTH_TOKEN"]
+$msg91Configured = -not [string]::IsNullOrWhiteSpace($widgetId) -and -not [string]::IsNullOrWhiteSpace($widgetAuthToken)
+if (-not $msg91Configured) {
+    $widgetId = ""
+    $widgetAuthToken = ""
 }
 
+# Empty MSG91 credentials are valid for local/dev direct backend OTP.
 $msg91Config = [ordered]@{
-    MSG91_WIDGET_ID = $widgetId
-    MSG91_WIDGET_AUTH_TOKEN = $widgetAuthToken
+    MSG91_WIDGET_ID = if ($msg91Configured) { $widgetId } else { "" }
+    MSG91_WIDGET_AUTH_TOKEN = if ($msg91Configured) { $widgetAuthToken } else { "" }
 }
 $msg91Config | ConvertTo-Json | Set-Content -Path $msg91Asset -Encoding UTF8
 Write-Host "Synced MSG91 config to assets/config/msg91.json"
@@ -109,7 +111,11 @@ $flutterArgs = @(
 )
 
 Write-Host "API base URL: $apiBaseUrl"
-Write-Host "Starting Flutter with MSG91 widget credentials ..."
+if ($msg91Configured) {
+    Write-Host "Starting Flutter with MSG91 widget credentials from .env ..."
+} else {
+    Write-Host "Starting Flutter with direct backend OTP (MSG91 widget disabled) ..."
+}
 & flutter @flutterArgs
 
 Write-Host ""

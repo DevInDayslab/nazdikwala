@@ -7,6 +7,8 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/routing/app_back.dart';
+import '../../../core/routing/routes.dart';
 import '../../../core/utils/maps_launcher.dart';
 import '../../../core/utils/phone_launcher.dart';
 import '../../../core/theme/app_colors.dart';
@@ -15,6 +17,8 @@ import '../../../core/widgets/app_back_button.dart';
 import '../../food/data/food_mock_data.dart';
 import '../../food/presentation/widgets/food_widgets.dart';
 import '../../messages/presentation/messages_navigation.dart';
+import '../../onboarding/application/onboarding_provider.dart';
+import '../../profile/application/profile_provider.dart';
 import '../../profile/data/report_repository.dart';
 import '../../catalog/application/catalog_provider.dart';
 import '../../catalog/data/catalog_models.dart';
@@ -41,13 +45,61 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
   final _scrollController = ScrollController();
 
   bool _isFavorite = false;
+  bool _favoriteInFlight = false;
+  bool _favoriteInitializedFromVendor = false;
   bool _showCompactBar = false;
-  ShopFulfillmentMode _fulfillment = ShopFulfillmentMode.visit;
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    _isFavorite = ref
+        .read(profileProvider)
+        .favorites
+        .any((item) => item.vendorId == widget.shopId);
+  }
+
+  void _syncFavoriteFromVendor(bool isFavorite) {
+    if (_favoriteInitializedFromVendor) return;
+    _favoriteInitializedFromVendor = true;
+    if (_isFavorite == isFavorite) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _isFavorite = isFavorite);
+    });
+  }
+
+  Future<void> _toggleFavorite(ShopItem shop) async {
+    if (_favoriteInFlight) return;
+
+    if (!ref.read(onboardingProvider).isAuthenticated) {
+      context.go(AppRoutes.welcome);
+      return;
+    }
+
+    final previous = _isFavorite;
+    final next = !previous;
+    setState(() => _isFavorite = next);
+    _favoriteInFlight = true;
+
+    try {
+      final notifier = ref.read(profileProvider.notifier);
+      if (next) {
+        await notifier.addFavorite(shop.id, name: shop.name);
+      } else {
+        await notifier.removeFavorite(shop.id);
+      }
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _isFavorite = previous);
+      _showMessage(
+        error is ApiException
+            ? error.message
+            : 'Could not update favourite. Try again.',
+      );
+    } finally {
+      _favoriteInFlight = false;
+    }
   }
 
   @override
@@ -216,84 +268,109 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
 
   void _showReportSheet(ShopItem shop) {
     final r = context.r;
+    final detailsController = TextEditingController();
+    ShopReportReason? selectedReason;
 
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(r.radiusXl)),
       ),
-      builder: (context) {
-        return SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              r.rw(20),
-              r.rh(16),
-              r.rw(20),
-              r.rh(20),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Report ${shop.name}',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(18),
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  r.rw(20),
+                  r.rh(16),
+                  r.rw(20),
+                  r.rh(20) + MediaQuery.viewInsetsOf(sheetContext).bottom,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Report ${shop.name}',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(18),
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      VGapPx(6),
+                      Text(
+                        'Tell us if this listing looks fraudulent or fake. Reports are reviewed by the team.',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(13),
+                          fontWeight: FontWeight.w400,
+                          color: AppColors.textSecondary,
+                          height: 1.4,
+                        ),
+                      ),
+                      VGapPx(12),
+                      for (final option in _reportReasonOptions)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(option.label),
+                          selected: selectedReason == option.reason,
+                          onTap: () {
+                            setSheetState(() => selectedReason = option.reason);
+                          },
+                        ),
+                      VGapPx(8),
+                      TextField(
+                        controller: detailsController,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'Additional details',
+                          hintText: 'Optional',
+                        ),
+                      ),
+                      VGapPx(12),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: selectedReason == null
+                              ? null
+                              : () => _submitReport(
+                                    selectedReason!,
+                                    details: detailsController.text,
+                                  ),
+                          child: const Text('Submit'),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                VGapPx(6),
-                Text(
-                  'Tell us if this listing looks fraudulent or fake. Reports are reviewed by the team.',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(13),
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.textSecondary,
-                    height: 1.4,
-                  ),
-                ),
-                VGapPx(12),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Fraud'),
-                  subtitle: const Text('Suspicious activity or payment issues'),
-                  onTap: () => _submitReport(ShopReportReason.fraud),
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Fake listing'),
-                  subtitle: const Text(
-                    'This shop does not exist or is misrepresented',
-                  ),
-                  onTap: () => _submitReport(ShopReportReason.fakeListing),
-                ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
-    );
+    ).whenComplete(detailsController.dispose);
   }
 
-  Future<void> _submitReport(ShopReportReason reason) async {
+  Future<void> _submitReport(
+    ShopReportReason reason, {
+    String? details,
+  }) async {
     Navigator.pop(context);
+    final trimmed = details?.trim();
     if (!AppConfig.useApi) {
-      _showMessage(
-        reason == ShopReportReason.fraud
-            ? 'Fraud report submitted'
-            : 'Fake listing report submitted',
-      );
+      _showMessage('Report submitted');
       return;
     }
 
     try {
       await ref.read(reportRepositoryProvider).createReport(
-            reason: reason == ShopReportReason.fraud
-                ? ShopReportReasonApi.fraud
-                : ShopReportReasonApi.fakeListing,
+            reason: _toReportReasonApi(reason),
             vendorId: widget.shopId,
+            details: trimmed,
           );
       if (!mounted) return;
       _showMessage('Report submitted. Our team will review it.');
@@ -334,14 +411,16 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
       return _buildMockDetailView();
     }
 
+    // Start products with vendor so the preview strip is not a second RTT.
+    ref.watch(vendorProductsProvider(widget.shopId));
     final vendorAsync = ref.watch(vendorDetailProvider(widget.shopId));
 
     return vendorAsync.when(
-      loading: () => _ShopDetailLoadingScaffold(onBack: () => context.pop()),
+      loading: () => _ShopDetailLoadingScaffold(onBack: () => popOrGoHome(context)),
       error: (error, _) {
         return _ShopDetailErrorScaffold(
           message: error.toString(),
-          onBack: () => context.pop(),
+          onBack: () => popOrGoHome(context),
           onRetry: () {
             ref.invalidate(vendorDetailProvider(widget.shopId));
             ref.invalidate(vendorProductsProvider(widget.shopId));
@@ -349,11 +428,14 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
           },
         );
       },
-      data: (vendor) => _ShopDetailLoadedView(
-        shopId: widget.shopId,
-        vendor: vendor,
-        buildDetailView: _buildDetailView,
-      ),
+      data: (vendor) {
+        _syncFavoriteFromVendor(vendor.isFavorite);
+        return _ShopDetailLoadedView(
+          shopId: widget.shopId,
+          vendor: vendor,
+          buildDetailView: _buildDetailView,
+        );
+      },
     );
   }
 
@@ -362,6 +444,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
     required List<ShopProductPreview> cataloguePreviews,
     required bool isServiceProvider,
     required List<ShopItem> similar,
+    bool catalogueLoading = false,
   }) {
     final shop = detail.shop;
     final r = context.r;
@@ -381,10 +464,8 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                   ShopDetailHero(
                     shop: shop,
                     isFavorite: _isFavorite,
-                    onBack: () => context.pop(),
-                    onFavoriteToggle: () {
-                      setState(() => _isFavorite = !_isFavorite);
-                    },
+                    onBack: () => popOrGoHome(context),
+                    onFavoriteToggle: () => _toggleFavorite(shop),
                     onShare: () => _shareShop(shop),
                     onMore: () => _showMoreSheet(detail),
                   ),
@@ -412,16 +493,6 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (shop.supportsDelivery) ...[
-                          ShopDetailFulfillmentToggle(
-                            shop: shop,
-                            selected: _fulfillment,
-                            onSelected: (mode) {
-                              setState(() => _fulfillment = mode);
-                            },
-                          ),
-                          VGapPx(16),
-                        ],
                         ShopDetailOffersSection(offers: detail.offers),
                         VGapPx(16),
                       ],
@@ -429,6 +500,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                   ),
                   ShopDetailProductsSection(
                     products: cataloguePreviews,
+                    isLoading: catalogueLoading,
                     title: isServiceProvider
                         ? 'Services'
                         : shop.isRestaurant
@@ -500,10 +572,8 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
               shop: shop,
               isFavorite: _isFavorite,
               visible: _showCompactBar,
-              onBack: () => context.pop(),
-              onFavoriteToggle: () {
-                setState(() => _isFavorite = !_isFavorite);
-              },
+              onBack: () => popOrGoHome(context),
+              onFavoriteToggle: () => _toggleFavorite(shop),
               onShare: () => _shareShop(shop),
               onMore: () => _showMoreSheet(detail),
             ),
@@ -528,6 +598,7 @@ class _ShopDetailLoadedView extends ConsumerWidget {
     required List<ShopProductPreview> cataloguePreviews,
     required bool isServiceProvider,
     required List<ShopItem> similar,
+    bool catalogueLoading,
   })
   buildDetailView;
 
@@ -549,6 +620,9 @@ class _ShopDetailLoadedView extends ConsumerWidget {
       data: (catalogue) => catalogue.allServices,
       orElse: () => const <CatalogServiceItem>[],
     );
+    final productsLoading =
+        !isServiceProvider && productsAsync.isLoading;
+    final servicesLoading = isServiceProvider && servicesAsync.isLoading;
     final detail = VendorUiMapper.toShopDetail(vendor, products);
     final cataloguePreviews = isServiceProvider
         ? serviceItems.map(CatalogUiMapper.toShopServicePreview).toList()
@@ -559,6 +633,7 @@ class _ShopDetailLoadedView extends ConsumerWidget {
       cataloguePreviews: cataloguePreviews,
       isServiceProvider: isServiceProvider,
       similar: const <ShopItem>[],
+      catalogueLoading: productsLoading || servicesLoading,
     );
   }
 }
@@ -574,29 +649,41 @@ class _ShopDetailLoadingScaffold extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: r.headerPadding(),
-              child: Row(
-                children: [
-                  AppBackButton(onPressed: onBack),
-                  SizedBox(width: r.headerBackGap),
-                  Text(
-                    'Loading shop...',
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(16),
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
+      body: Column(
+        children: [
+          SizedBox(
+            height: r.rh(268),
+            width: double.infinity,
+            child: Stack(
+              children: [
+                const ColoredBox(
+                  color: AppColors.background,
+                  child: SizedBox.expand(),
+                ),
+                SafeArea(
+                  child: Padding(
+                    padding: r.headerPadding(),
+                    child: AppBackButton(onPressed: onBack),
                   ),
-                ],
+                ),
+              ],
+            ),
+          ),
+          Transform.translate(
+            offset: Offset(0, -r.rh(28)),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(r.rw(16), 0, r.rw(16), 0),
+              child: Container(
+                height: r.rh(160),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(r.radiusXl),
+                  border: Border.all(color: AppColors.border),
+                ),
               ),
             ),
-            const Expanded(child: Center(child: CircularProgressIndicator())),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -687,5 +774,31 @@ class _InfoLine extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+const _reportReasonOptions = [
+  (reason: ShopReportReason.fraud, label: 'Fraud'),
+  (reason: ShopReportReason.fakeListing, label: 'Fake Listing'),
+  (reason: ShopReportReason.poorService, label: 'Poor Service'),
+  (reason: ShopReportReason.wrongItems, label: 'Wrong Items Delivered'),
+  (reason: ShopReportReason.harassment, label: 'Harassment'),
+  (reason: ShopReportReason.other, label: 'Other'),
+];
+
+ShopReportReasonApi _toReportReasonApi(ShopReportReason reason) {
+  switch (reason) {
+    case ShopReportReason.fraud:
+      return ShopReportReasonApi.fraud;
+    case ShopReportReason.fakeListing:
+      return ShopReportReasonApi.fakeListing;
+    case ShopReportReason.poorService:
+      return ShopReportReasonApi.poorService;
+    case ShopReportReason.wrongItems:
+      return ShopReportReasonApi.wrongItems;
+    case ShopReportReason.harassment:
+      return ShopReportReasonApi.harassment;
+    case ShopReportReason.other:
+      return ShopReportReasonApi.other;
   }
 }

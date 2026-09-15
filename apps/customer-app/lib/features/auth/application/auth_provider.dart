@@ -47,19 +47,12 @@ Future<String> requestLoginOtp(WidgetRef ref, String phone) async {
 
   await checkCustomerPhoneAvailability(ref, normalizedPhone);
 
-  if (DeviceConfig.isMsg91Configured) {
+  if (DeviceConfig.useMsg91Widget) {
     return ref.read(otpServiceProvider).sendOtp(normalizedPhone);
   }
 
-  if (AppConfig.useDevOtp) {
-    await ref.read(authRepositoryProvider).requestOtp(normalizedPhone);
-    return normalizedPhone;
-  }
-
-  throw StateError(
-    'MSG91 is not configured. Add MSG91_WIDGET_ID and MSG91_WIDGET_AUTH_TOKEN '
-    'to apps/customer-app/.env, then run .\\scripts\\run_device.ps1',
-  );
+  await ref.read(authRepositoryProvider).requestOtp(normalizedPhone);
+  return normalizedPhone;
 }
 
 Future<String> resendLoginOtp(WidgetRef ref, String reqId) async {
@@ -67,7 +60,7 @@ Future<String> resendLoginOtp(WidgetRef ref, String reqId) async {
     return reqId;
   }
 
-  if (DeviceConfig.isMsg91Configured) {
+  if (DeviceConfig.useMsg91Widget) {
     return ref.read(otpServiceProvider).resendOtp(reqId);
   }
 
@@ -86,17 +79,7 @@ Future<AuthSession?> verifyLoginOtpAndCreateSession(
   final normalizedOtp = otp.replaceAll(RegExp(r'\D'), '');
 
   final AuthSession session;
-  if (!DeviceConfig.isMsg91Configured) {
-    if (!AppConfig.useDevOtp) {
-      throw StateError(
-        'MSG91 is not configured. Restart the app with .\\scripts\\run_device.ps1',
-      );
-    }
-    session = await ref.read(authRepositoryProvider).verifyOtp(
-          phone: normalizedPhone,
-          otp: normalizedOtp,
-        );
-  } else {
+  if (DeviceConfig.useMsg91Widget) {
     final accessToken = await ref.read(otpServiceProvider).verifyOtp(
           reqId: reqId,
           otp: otp,
@@ -105,6 +88,11 @@ Future<AuthSession?> verifyLoginOtpAndCreateSession(
     session = await ref.read(authRepositoryProvider).loginWithMsg91Token(
           phone: normalizedPhone,
           accessToken: accessToken,
+        );
+  } else {
+    session = await ref.read(authRepositoryProvider).verifyOtp(
+          phone: normalizedPhone,
+          otp: normalizedOtp,
         );
   }
 

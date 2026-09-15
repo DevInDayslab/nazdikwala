@@ -31,6 +31,11 @@ type DiscoverInput = {
 
 const PREMIUM_MIN_RADIUS_METERS = 25000;
 
+/** ponytail: rank in memory on a bounded nearby pool; raise cap if feed mix starts missing distant sponsored. */
+function discoveryCandidateLimit(pageLimit: number) {
+  return Math.min(Math.max(pageLimit * 6, 60), 120);
+}
+
 type VendorWithDistance = {
   vendor: Awaited<ReturnType<Repositories["vendor"]["discoverCandidates"]>>[number];
   distanceMeters: number;
@@ -110,39 +115,40 @@ export class DiscoveryService {
   }
 
   async discover(input: DiscoverInput) {
-    let isPremium = false;
-    if (input.userId) {
-      const user = await this.repos.user.getById(input.userId);
-      isPremium = user?.isPremium === true;
-    }
-
+    const [user, categoryId, categories, favoriteIds] = await Promise.all([
+      input.userId ? this.repos.user.getById(input.userId) : Promise.resolve(null),
+      this.resolveCategoryId(input.category),
+      this.repos.vendor.listCategories(),
+      input.userId
+        ? this.repos.vendor.listFavoriteVendorIds(input.userId)
+        : Promise.resolve(new Set<string>()),
+    ]);
+    const isPremium = user?.isPremium === true;
     const radiusMeters = isPremium
       ? Math.max(input.radiusMeters, PREMIUM_MIN_RADIUS_METERS)
       : input.radiusMeters;
-    const categoryId = await this.resolveCategoryId(input.category);
     const bbox = boundingBox(input.lat, input.lng, radiusMeters);
+    const categoryById = new Map(categories.map((c) => [c.id, c.name]));
 
     const candidates = await this.repos.vendor.discoverCandidates({
       ...bbox,
+      lat: input.lat,
+      lng: input.lng,
+      limit: discoveryCandidateLimit(input.limit),
       categoryId,
       vendorKind: input.vendorKind,
       lateNight: input.lateNight,
       minRating: input.minRating,
       query: input.query,
+      excludeTestVendors: process.env.API_ENV !== "production",
     });
 
-    const favoriteIds = input.userId
-      ? await this.repos.vendor.listFavoriteVendorIds(input.userId)
-      : new Set<string>();
-
-    const hoursByVendor = this.groupOperatingHours(
-      await this.repos.vendor.listOperatingHours(
-        candidates.map((vendor) => vendor.id),
-      ),
-    );
-
-    const categories = await this.repos.vendor.listCategories();
-    const categoryById = new Map(categories.map((c) => [c.id, c.name]));
+    const candidateIds = candidates.map((vendor) => vendor.id);
+    const [hoursRows, sponsoredVendorIds] = await Promise.all([
+      this.repos.vendor.listOperatingHours(candidateIds),
+      this.repos.vendor.listActiveSponsoredVendorIds(candidateIds),
+    ]);
+    const hoursByVendor = this.groupOperatingHours(hoursRows);
 
     let filtered: VendorWithDistance[] = candidates
       .map((vendor) => ({
@@ -165,6 +171,7 @@ export class DiscoveryService {
     if (
       filtered.length === 0 &&
       process.env.API_ENV !== "production" &&
+      process.env.ALLOW_OUTSIDE_RADIUS_FALLBACK === "true" &&
       candidates.length > 0
     ) {
       filtered = candidates
@@ -195,7 +202,12 @@ export class DiscoveryService {
     const sortBy = input.sortBy ?? "nearby";
     filtered = this.rankVendors(filtered, sortBy);
 
-    const assembled = this.assembleTenSellerFeed(filtered, input.limit, isPremium);
+    const assembled = this.assembleTenSellerFeed(
+      filtered,
+      input.limit,
+      isPremium,
+      sponsoredVendorIds,
+    );
     const offset = input.cursor ? Number.parseInt(input.cursor, 10) || 0 : 0;
     const page = assembled.vendors.slice(offset, offset + input.limit);
     const nextOffset = offset + page.length;
@@ -238,10 +250,11 @@ export class DiscoveryService {
     entries: VendorWithDistance[],
     limit: number,
     isPremium = false,
+    sponsoredVendorIds = new Set<string>(),
   ) {
     if (isPremium) {
       const sponsored = entries
-        .filter((entry) => entry.vendor.isSponsored)
+        .filter((entry) => sponsoredVendorIds.has(entry.vendor.id))
         .slice(0, 6);
       return {
         vendors: entries.slice(0, Math.max(limit, 40)),
@@ -255,7 +268,8 @@ export class DiscoveryService {
     const sponsored = entries
       .filter(
         (entry) =>
-          entry.vendor.isSponsored && !favoriteIds.has(entry.vendor.id),
+          sponsoredVendorIds.has(entry.vendor.id) &&
+          !favoriteIds.has(entry.vendor.id),
       )
       .slice(0, 3);
     const sponsoredIds = new Set(sponsored.map((entry) => entry.vendor.id));
@@ -268,17 +282,7 @@ export class DiscoveryService {
       )
       .slice(0, 3);
 
-    const usedIds = new Set<string>([
-      ...favoriteIds,
-      ...sponsoredIds,
-      ...organic.map((entry) => entry.vendor.id),
-    ]);
-
-    const remainder = entries.filter((entry) => !usedIds.has(entry.vendor.id));
-    const vendors = [...favorites, ...sponsored, ...organic, ...remainder].slice(
-      0,
-      Math.max(limit, 10),
-    );
+    const vendors = [...favorites, ...sponsored, ...organic];
 
     return { vendors, sponsored };
   }
@@ -287,9 +291,12 @@ export class DiscoveryService {
     const vendor = await this.repos.vendor.findVerifiedById(vendorId);
     if (!vendor) throw notFound("Vendor not found");
 
-    const categories = await this.repos.vendor.listCategories();
-    const categoryName = categories.find((c) => c.id === vendor.categoryId)?.name;
-    const hours = await this.repos.vendor.getOperatingHours(vendorId);
+    const [category, hours] = await Promise.all([
+      vendor.categoryId
+        ? this.repos.vendor.findCategoryById(vendor.categoryId)
+        : Promise.resolve(null),
+      this.repos.vendor.getOperatingHours(vendorId),
+    ]);
     const isOpenNow = this.isVendorOpen(
       vendor,
       this.groupOperatingHours(hours),
@@ -298,7 +305,7 @@ export class DiscoveryService {
     return serializeVendorDetail(vendor, {
       lat,
       lng,
-      categoryName,
+      categoryName: category?.name,
       isOpenNow,
       operatingHours: hours.map((row) => ({
         dayOfWeek: row.dayOfWeek,
@@ -317,7 +324,7 @@ export class DiscoveryService {
     return this.getVendor(vendor.id, lat, lng);
   }
 
-  async getVendorProducts(vendorId: string) {
+  async getVendorProducts(vendorId: string, limit?: number) {
     const vendor = await this.repos.vendor.findVerifiedById(vendorId);
     if (!vendor) throw notFound("Vendor not found");
     if (vendor.vendorKind !== "SHOP") {
@@ -326,6 +333,7 @@ export class DiscoveryService {
 
     const products = await this.repos.catalog.listAvailableProductsByVendor(
       vendorId,
+      limit,
     );
     return products.map((row) =>
       serializeProductSummary(row.product, { inventory: row.inventory }),
@@ -380,7 +388,13 @@ export class DiscoveryService {
     radiusMeters: number;
   }) {
     const bbox = boundingBox(input.lat, input.lng, input.radiusMeters);
-    const candidates = await this.repos.vendor.discoverCandidates(bbox);
+    const candidates = await this.repos.vendor.discoverCandidates({
+      ...bbox,
+      lat: input.lat,
+      lng: input.lng,
+      limit: 40,
+      excludeTestVendors: process.env.API_ENV !== "production",
+    });
     const nearby = candidates
       .map((vendor) => ({
         vendor,

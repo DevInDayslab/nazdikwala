@@ -10,3 +10,19 @@ void openOrderDetail(String orderId) {
   }
   context.push(AppRoutes.orderDetailPath(orderId));
 }
+
+/// Leaves checkout and shows the live order. Safe after Razorpay's native sheet.
+void openPlacedOrder(String orderId) {
+  final context = rootNavigatorKey.currentContext;
+  if (context == null) {
+    return;
+  }
+  GoRouter.of(context).go(AppRoutes.orderDetailPath(orderId));
+}
+
+bool shouldClearSellerCartAfterPlace({
+  required bool isRazorpay,
+  required bool razorpayCaptured,
+}) {
+  return !isRazorpay || razorpayCaptured;
+}

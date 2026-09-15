@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/discovery/application/discovery_provider.dart';
@@ -30,18 +32,23 @@ class GeoLocationNotifier extends AsyncNotifier<GeoLocationState> {
       savedLongitude: onboarding.longitude,
     );
     if (DeviceConfig.syncSeedLocation && AppConfig.useApi) {
-      final relocated = await SeedLocationSync.maybeSync(
-        ref.read(apiClientProvider),
-        resolved.coordinates,
-      );
-      if (relocated) {
-        ref.invalidate(discoveryResultProvider);
-        ref.invalidate(discoveryCategoriesProvider);
-        ref.invalidate(searchResultsProvider);
-        ref.invalidate(jobsListProvider);
-      }
+      unawaited(_syncSeedInBackground(resolved.coordinates));
     }
     return resolved;
+  }
+
+  Future<void> _syncSeedInBackground(GeoCoordinates coords) async {
+    final relocated = await SeedLocationSync.maybeSync(
+      ref.read(apiClientProvider),
+      coords,
+    );
+    if (!relocated) {
+      return;
+    }
+    ref.invalidate(discoveryResultProvider);
+    ref.invalidate(discoveryCategoriesProvider);
+    ref.invalidate(searchResultsProvider);
+    ref.invalidate(jobsListProvider);
   }
 
   Future<void> refresh() async {

@@ -163,9 +163,12 @@ class _ProductDetailBottomBarState
     });
   }
 
-  void _addToCart() {
-    ref.read(cartProvider.notifier).addProduct(widget.product);
-    _showAddedPopup();
+  Future<void> _addToCart() async {
+    await addProductToCart(context, ref, widget.product);
+    if (!mounted) return;
+    if (ref.read(cartProvider).items.any((item) => item.lineKey == _lineKey)) {
+      _showAddedPopup();
+    }
   }
 
   Future<void> _notifyRestock() async {
@@ -193,8 +196,14 @@ class _ProductDetailBottomBarState
   Widget build(BuildContext context) {
     final r = context.r;
     final cart = ref.watch(cartProvider);
-    final isInCart = cart.items.any((item) => item.lineKey == _lineKey);
+    final quantity = cart.quantityFor(
+      sellerId: widget.product.seller.shopId,
+      productId: widget.product.id,
+    );
+    final isInCart = quantity > 0;
+    final showQty = widget.product.isAvailable && isInCart;
     final count = cart.totalItemCount;
+    final barHeight = r.rh(50);
 
     return Container(
       padding: EdgeInsets.fromLTRB(
@@ -226,10 +235,25 @@ class _ProductDetailBottomBarState
             Row(
               children: [
                 _CartIconButton(count: count, onTap: () => goToCart(context)),
-                HGapPx(12),
+                HGapPx(10),
+                if (showQty) ...[
+                  Expanded(
+                    child: _ProductQtyStepper(
+                      quantity: quantity,
+                      height: barHeight,
+                      onDecrement: () => ref
+                          .read(cartProvider.notifier)
+                          .decrementQuantity(_lineKey),
+                      onIncrement: () => ref
+                          .read(cartProvider.notifier)
+                          .incrementQuantity(_lineKey),
+                    ),
+                  ),
+                  HGapPx(10),
+                ],
                 Expanded(
                   child: SizedBox(
-                    height: r.rh(50),
+                    height: barHeight,
                     child: FilledButton(
                       onPressed: widget.product.isAvailable
                           ? (isInCart ? () => goToCart(context) : _addToCart)
@@ -237,6 +261,7 @@ class _ProductDetailBottomBarState
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.homeNavActive,
                         foregroundColor: Colors.white,
+                        padding: EdgeInsets.symmetric(horizontal: r.rw(12)),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(r.radiusLg),
                         ),
@@ -245,6 +270,8 @@ class _ProductDetailBottomBarState
                         widget.product.isAvailable
                             ? (isInCart ? 'View Cart' : 'Add to Cart')
                             : (_notified ? 'We will notify you' : 'Notify me'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           fontSize: r.sp(15),
                           fontWeight: FontWeight.w800,
@@ -322,6 +349,89 @@ class _CartIconButton extends StatelessWidget {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProductQtyStepper extends StatelessWidget {
+  const _ProductQtyStepper({
+    required this.quantity,
+    required this.height,
+    required this.onDecrement,
+    required this.onIncrement,
+  });
+
+  final int quantity;
+  final double height;
+  final VoidCallback onDecrement;
+  final VoidCallback onIncrement;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Container(
+      height: height,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusMd),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.95)),
+      ),
+      child: Row(
+        children: [
+          _QtyIconButton(
+            key: const Key('product-detail-qty-decrement'),
+            icon: LucideIcons.minus,
+            onTap: onDecrement,
+          ),
+          Expanded(
+            child: Text(
+              '$quantity',
+              key: const Key('product-detail-qty'),
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(16),
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          _QtyIconButton(
+            key: const Key('product-detail-qty-increment'),
+            icon: LucideIcons.plus,
+            onTap: onIncrement,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QtyIconButton extends StatelessWidget {
+  const _QtyIconButton({
+    super.key,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return SizedBox(
+      width: r.rw(44),
+      height: double.infinity,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(r.radiusMd),
+          child: Icon(icon, size: r.sp(16), color: AppColors.textPrimary),
         ),
       ),
     );

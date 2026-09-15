@@ -140,11 +140,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   DiscoveryQueryParams _exploreParamsFor(ExploreChipId chip) {
-    return DiscoveryQueryParams(
+    return exploreDiscoveryParams.copyWith(
       vendorKind: _chipVendorKind(chip),
       category: chip == ExploreChipId.food ? 'restaurant-food' : null,
-      limit: 20,
-      radiusMeters: 50000,
     );
   }
 
@@ -194,6 +192,35 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         }
         return vendorTiles;
     }
+  }
+
+  List<SearchPopularCategory> _popularCategories() {
+    if (!AppConfig.useApi) {
+      return SearchMockData.popularCategories;
+    }
+    final categories = ref.watch(discoveryCategoriesProvider(null));
+    return categories.maybeWhen(
+      data: (items) {
+        if (items.isEmpty) {
+          return SearchMockData.popularCategories;
+        }
+        return items
+            .map((category) {
+              final tile = VendorUiMapper.toCategoryTile(category);
+              return SearchPopularCategory(
+                id: category.id,
+                label: category.name,
+                icon: tile.placeholderIcon,
+                iconColor: tile.backgroundColor.withValues(alpha: 1),
+                iconBgColor: tile.backgroundColor,
+                query: category.name,
+                route: '${AppRoutes.shopsNearYou}?category=${category.slug}',
+              );
+            })
+            .toList();
+      },
+      orElse: () => SearchMockData.popularCategories,
+    );
   }
 
   @override
@@ -247,7 +274,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               orElse: () => const <SearchTrendingTag>[],
                             )
                         : SearchMockData.trending,
-                    popularCategories: SearchMockData.popularCategories,
+                    popularCategories: _popularCategories(),
                     onRecentSelect: _submit,
                     onRecentRemove: _search.removeRecent,
                     onClearRecents: _search.clearRecents,

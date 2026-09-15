@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../cart/application/checkout_order_repository_provider.dart';
-import '../../cart/data/checkout_razorpay_payment.dart';
+import '../../cart/presentation/widgets/checkout_razorpay_pay_section.dart';
 import '../../cart/presentation/widgets/direct_upi_payment_section.dart';
 import '../../../core/config/app_config.dart';
-import '../../../core/network/api_client.dart';
+import '../../../core/routing/app_back.dart';
 import '../../../core/utils/phone_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -33,7 +31,6 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   bool _rateExpanded = true;
   bool _detailsExpanded = true;
   bool _cancelling = false;
-  bool _paying = false;
   String? _paymentFingerprint;
 
   void _showMessage(String message) {
@@ -71,9 +68,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     setState(() => _cancelling = true);
     try {
       if (AppConfig.useApi) {
-        await ref.read(ordersRepositoryProvider).cancelOrder(
-          orderId: order.id,
-        );
+        await ref.read(ordersRepositoryProvider).cancelOrder(orderId: order.id);
         ref.invalidate(orderDetailProvider(widget.orderId));
         await ref.read(ordersProvider.notifier).refresh();
       }
@@ -85,34 +80,6 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     } finally {
       if (mounted) {
         setState(() => _cancelling = false);
-      }
-    }
-  }
-
-  Future<void> _payRazorpay(OrderDetail order) async {
-    if (_paying) return;
-    setState(() => _paying = true);
-    try {
-      await collectRazorpayForOrder(
-        repository: ref.read(checkoutOrderRepositoryProvider),
-        orderId: order.id,
-      );
-      ref.invalidate(orderDetailProvider(widget.orderId));
-      await ref.read(ordersProvider.notifier).refresh();
-      if (!mounted) return;
-      _showMessage('Payment captured');
-    } on StateError catch (error) {
-      if (!mounted) return;
-      _showMessage(error.message);
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      _showMessage(error.message);
-    } on Object catch (error) {
-      if (!mounted) return;
-      _showMessage(error.toString());
-    } finally {
-      if (mounted) {
-        setState(() => _paying = false);
       }
     }
   }
@@ -192,7 +159,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                 padding: context.r.headerPadding(),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: AppBackButton(onPressed: () => context.pop()),
+                  child: const AppBackButton(),
                 ),
               ),
               Expanded(child: Center(child: Text(error.toString()))),
@@ -206,7 +173,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                     padding: context.r.headerPadding(),
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: AppBackButton(onPressed: () => context.pop()),
+                      child: const AppBackButton(),
                     ),
                   ),
                   const Expanded(
@@ -222,12 +189,9 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
               children: [
                 OrderDetailHeader(
                   order: order,
-                  onBack: () => context.pop(),
-                  onChat: () => openOrderChat(
-                    context,
-                    order.id,
-                    vendorId: order.shopId,
-                  ),
+                  onBack: () => popOrGoHome(context),
+                  onChat: () =>
+                      openOrderChat(context, order.id, vendorId: order.shopId),
                 ),
                 Expanded(
                   child: ListView(
@@ -254,6 +218,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                       ],
                       VGapPx(12),
                       if (AppConfig.useApi &&
+                          order.paymentMode == OrderPaymentMode.directUpi &&
                           (order.canPayDirectUpi ||
                               order.isPaymentVerificationPending ||
                               order.rawOrderStatus ==
@@ -273,19 +238,13 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                         VGapPx(12),
                       ],
                       if (AppConfig.useApi && order.canPayRazorpay) ...[
-                        Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: context.r.rw(16),
-                          ),
-                          child: FilledButton(
-                            key: const Key('order-pay-now-button'),
-                            onPressed: _paying
-                                ? null
-                                : () => _payRazorpay(order),
-                            child: Text(
-                              _paying ? 'Opening Razorpay…' : 'Pay now',
-                            ),
-                          ),
+                        CheckoutRazorpayPaySection(
+                          orderId: order.id,
+                          showSectionTitle: false,
+                          onPaid: () {
+                            ref.invalidate(orderDetailProvider(widget.orderId));
+                            ref.read(ordersProvider.notifier).refresh();
+                          },
                         ),
                         VGapPx(12),
                       ],

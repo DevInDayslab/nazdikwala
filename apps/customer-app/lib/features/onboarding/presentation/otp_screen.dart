@@ -181,10 +181,13 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
           accessToken: accessToken,
         ),
       );
-    } on Exception catch (error) {
+    } on Object catch (error) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = error.toString().replaceFirst('Exception: ', '');
+        _errorMessage = error
+            .toString()
+            .replaceFirst('Exception: ', '')
+            .replaceFirst('Bad state: ', '');
       });
     } finally {
       if (mounted) {
@@ -221,9 +224,13 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       ref.read(onboardingProvider.notifier).setOtpRequestId(newReqId);
       _clearOtp();
       _startTimer();
-    } on Exception catch (error) {
+    } on Object catch (error) {
+      if (!mounted) return;
       setState(() {
-        _errorMessage = error.toString().replaceFirst('Exception: ', '');
+        _errorMessage = error
+            .toString()
+            .replaceFirst('Exception: ', '')
+            .replaceFirst('Bad state: ', '');
       });
     } finally {
       if (mounted) {

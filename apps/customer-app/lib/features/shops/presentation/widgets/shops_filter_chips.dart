@@ -115,7 +115,7 @@ class ShopsQuickFilterChips extends StatelessWidget {
     required this.onSelected,
   });
 
-  final ShopsQuickFilterType selected;
+  final Set<ShopsQuickFilterType> selected;
   final ValueChanged<ShopsQuickFilterType> onSelected;
 
   static const _filters = [
@@ -123,6 +123,7 @@ class ShopsQuickFilterChips extends StatelessWidget {
     (ShopsQuickFilterType.openNow, 'Open Now'),
     (ShopsQuickFilterType.underOneKm, 'Under 1 km'),
     (ShopsQuickFilterType.lateNight, 'Late Night'),
+    (ShopsQuickFilterType.ratingAbove4, '4★ & Above'),
   ];
 
   @override
@@ -140,7 +141,7 @@ class ShopsQuickFilterChips extends StatelessWidget {
             _QuickFilterChip(
               label: _filters[i].$2,
               type: _filters[i].$1,
-              isSelected: selected == _filters[i].$1,
+              isSelected: selected.contains(_filters[i].$1),
               onTap: () => onSelected(_filters[i].$1),
             ),
           ],

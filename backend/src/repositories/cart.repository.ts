@@ -74,4 +74,10 @@ export class CartRepository {
       .set({ status: "CONVERTED", updatedAt: new Date() })
       .where(eq(carts.id, cartId));
   }
+
+  async markActiveCartConverted(userId: string, vendorId: string) {
+    const cart = await this.findActiveCart(userId);
+    if (!cart || cart.vendorId !== vendorId) return;
+    await this.markCartConverted(cart.id);
+  }
 }

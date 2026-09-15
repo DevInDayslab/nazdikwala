@@ -35,13 +35,13 @@ void main() {
     expect(container.read(cartProvider).items, isEmpty);
 
     notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
-    notifier.addProduct(ProductsMockData.detailFor('running-shoes'));
+    notifier.addProduct(ProductsMockData.detailFor('o-general-ac'));
 
     final items = container.read(cartProvider).items;
     expect(items.length, 2);
     expect(
       items.map((item) => item.productId),
-      containsAll(['iphone-15', 'running-shoes']),
+      containsAll(['iphone-15', 'o-general-ac']),
     );
   });
 
@@ -131,7 +131,7 @@ void main() {
 
     final notifier = await cartOf(container);
     notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
-    notifier.addProduct(ProductsMockData.detailFor('running-shoes'));
+    notifier.addProduct(ProductsMockData.detailFor('o-general-ac'));
 
     final lineKey = container.read(cartProvider).items.first.lineKey;
     notifier.removeItem(lineKey);
@@ -164,7 +164,7 @@ void main() {
 
     final notifier = await cartOf(container);
     notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
-    notifier.addProduct(ProductsMockData.detailFor('running-shoes'));
+    notifier.addProduct(ProductsMockData.detailFor('o-general-ac'));
 
     final cart = container.read(cartProvider);
     expect(
@@ -179,8 +179,43 @@ void main() {
       0,
     );
     expect(cart.subtotalForSeller('shiv-electronics'), greaterThan(0));
-    expect(cart.itemCountForSeller('shiv-electronics'), 1);
+    expect(cart.itemCountForSeller('shiv-electronics'), 2);
     expect(cart.subtotalForSeller('missing-shop'), 0);
     expect(cart.itemCountForSeller('missing-shop'), 0);
+  });
+
+  test('addProduct ignores a product from a different vendor', () async {
+    final container = await createCustomerTestContainer();
+    addTearDown(container.dispose);
+
+    final notifier = await cartOf(container);
+    notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
+    notifier.addProduct(ProductsMockData.detailFor('running-shoes'));
+
+    final cart = container.read(cartProvider);
+    expect(cart.items.length, 1);
+    expect(cart.items.first.productId, 'iphone-15');
+    expect(
+      notifier.conflictingSellerName(
+        ProductsMockData.detailFor('running-shoes').seller.shopId,
+      ),
+      'Shiv Electronics',
+    );
+  });
+
+  test('replaceCartThenAdd clears the previous vendor then adds', () async {
+    final container = await createCustomerTestContainer();
+    addTearDown(container.dispose);
+
+    final notifier = await cartOf(container);
+    notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
+    await notifier.replaceCartThenAdd(
+      ProductsMockData.detailFor('running-shoes'),
+    );
+
+    final cart = container.read(cartProvider);
+    expect(cart.items.length, 1);
+    expect(cart.items.first.productId, 'running-shoes');
+    expect(cart.items.first.sellerId, 'fresh-mart');
   });
 }

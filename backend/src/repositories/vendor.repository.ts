@@ -1,8 +1,11 @@
-import { and, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
+import { TEST_VENDOR_NAME_SQL_REGEX } from "../utils/test-vendors.js";
 import type * as schema from "../db/schema/index.js";
 import {
+  adCampaigns,
+  ads,
   categories,
   favorites,
   products,
@@ -17,11 +20,15 @@ export type DiscoverCandidatesInput = {
   maxLat: number;
   minLng: number;
   maxLng: number;
+  lat?: number;
+  lng?: number;
+  limit?: number;
   categoryId?: string;
   vendorKind?: "SHOP" | "SERVICE_PROVIDER";
   lateNight?: boolean;
   minRating?: number;
   query?: string;
+  excludeTestVendors?: boolean;
 };
 
 export class VendorRepository {
@@ -348,10 +355,23 @@ export class VendorRepository {
       );
     }
 
-    return this.db
+    if (input.excludeTestVendors) {
+      conditions.push(sql`${vendors.name} !~ ${TEST_VENDOR_NAME_SQL_REGEX}`);
+    }
+
+    const query = this.db
       .select()
       .from(vendors)
       .where(and(...conditions));
+
+    if (input.lat != null && input.lng != null) {
+      const ordered = query.orderBy(
+        sql`((${vendors.latitude})::float - ${input.lat}) * ((${vendors.latitude})::float - ${input.lat}) + ((${vendors.longitude})::float - ${input.lng}) * ((${vendors.longitude})::float - ${input.lng})`,
+      );
+      return input.limit != null ? ordered.limit(input.limit) : ordered;
+    }
+
+    return input.limit != null ? query.limit(input.limit) : query;
   }
 
   async listOperatingHours(vendorIds: string[]) {
@@ -386,6 +406,25 @@ export class VendorRepository {
       .select()
       .from(products)
       .where(and(eq(products.vendorId, vendorId), eq(products.isActive, true)));
+  }
+
+  async listActiveSponsoredVendorIds(vendorIds: string[]): Promise<Set<string>> {
+    if (vendorIds.length === 0) return new Set();
+    const now = new Date();
+    const rows = await this.db
+      .select({ vendorId: adCampaigns.vendorId })
+      .from(adCampaigns)
+      .innerJoin(ads, eq(ads.campaignId, adCampaigns.id))
+      .where(
+        and(
+          inArray(adCampaigns.vendorId, vendorIds),
+          eq(ads.adType, "SPONSORED_VENDOR"),
+          eq(adCampaigns.status, "ACTIVE"),
+          lte(adCampaigns.startsAt, now),
+          or(isNull(adCampaigns.endsAt), gt(adCampaigns.endsAt, now)),
+        ),
+      );
+    return new Set(rows.map((row) => row.vendorId));
   }
 
   async listFavoriteVendorIds(userId: string) {

@@ -8,6 +8,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/payments/razorpay_checkout.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../vendor/application/vendor_profile_provider.dart';
 import '../application/growth_ads_provider.dart';
 import '../domain/growth_ads.dart';
 import 'ad_campaign_create_screen.dart';
@@ -425,11 +426,14 @@ class _AdWalletCardState extends ConsumerState<_AdWalletCard> {
         );
         return;
       }
+      final vendor = ref.read(vendorProfileProvider).asData?.value;
       final result = await RazorpayCheckout().open(
         keyId: session.keyId,
         amountMinor: session.amountMinor,
         orderId: session.razorpayOrderId,
         name: 'Nazdikwala Ad Wallet',
+        contact: vendor?.phone,
+        customerName: vendor?.name,
       );
       await ref.read(growthAdsRepositoryProvider).verifyTopUp(
             razorpayOrderId: result.orderId.isEmpty

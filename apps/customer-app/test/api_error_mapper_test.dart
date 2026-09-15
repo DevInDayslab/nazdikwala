@@ -28,4 +28,25 @@ void main() {
     expect(error.message, contains('adb reverse'));
     expect(error.message, isNot(contains('Wi')));
   });
+
+  test('hides raw SQL from failed query responses', () {
+    final error = apiExceptionFromDio(
+      DioException(
+        requestOptions: RequestOptions(path: '/v1/me/subscriptions'),
+        type: DioExceptionType.badResponse,
+        response: Response(
+          requestOptions: RequestOptions(path: '/v1/me/subscriptions'),
+          statusCode: 500,
+          data: {
+            'message':
+                'Failed query: select "id" from "subscriptions" where "user_id" = \$1',
+          },
+        ),
+      ),
+    );
+
+    expect(error.message, 'Something went wrong. Please try again.');
+    expect(error.message, isNot(contains('Failed query')));
+    expect(error.statusCode, 500);
+  });
 }

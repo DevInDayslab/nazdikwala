@@ -57,6 +57,7 @@ import {
   vendorProductInventoryBodySchema,
   vendorProductParamsSchema,
   vendorProductUpdateBodySchema,
+  vendorProductsQuerySchema,
   vendorRiderBodySchema,
   vendorServicesQuerySchema,
   vendorStatusBodySchema,
@@ -880,10 +881,18 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   app.get(
     "/vendors/:vendorId/products",
-    { preHandler: validateParams(vendorIdParamsSchema) },
+    {
+      preHandler: [
+        validateParams(vendorIdParamsSchema),
+        validateQuery(vendorProductsQuerySchema),
+      ],
+    },
     async (request) => {
       const { vendorId } = request.params as { vendorId: string };
-      return { data: await services.discovery.getVendorProducts(vendorId) };
+      const query = request.query as { limit?: number };
+      return {
+        data: await services.discovery.getVendorProducts(vendorId, query.limit),
+      };
     },
   );
 
@@ -921,6 +930,28 @@ export async function registerV1Routes(app: FastifyInstance) {
         vendorId: product.vendorId,
         productId,
       });
+
+      // ponytail: notifies per request; aggregate demand query is future work
+      const vendor = await app.repos!.vendor.findById(product.vendorId);
+      if (vendor?.ownerUserId) {
+        await services.notificationDispatch.notify({
+          userId: vendor.ownerUserId,
+          type: "RESTOCK",
+          title: "Customer wants this item back",
+          body: `A customer has requested restock for "${product.name}". Check your catalogue.`,
+          data: { productId, vendorId: vendor.id, event: "restock_requested" },
+        });
+      }
+      if (services.whatsapp && vendor?.whatsappNumber) {
+        await services.whatsapp
+          .sendTextMessage({
+            to: vendor.whatsappNumber,
+            text: `📦 A customer wants "${product.name}" back in stock. Log in to Nazdikwala to update availability.`,
+            vendorId: vendor.id,
+            eventType: "restock_requested_vendor",
+          })
+          .catch(() => {});
+      }
 
       return { success: true };
     },
@@ -1378,7 +1409,7 @@ export async function registerV1Routes(app: FastifyInstance) {
         orderId: string;
         razorpayOrderId: string;
         razorpayPaymentId: string;
-        razorpaySignature: string;
+        razorpaySignature?: string;
       };
       return services.payment.verifyRazorpayPayment(user.id, body);
     },
@@ -1855,7 +1886,7 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   app.post(
     "/me/devices",
-    { preHandler: [authenticate, requireCustomer, validateBody(deviceRegisterBodySchema)] },
+    { preHandler: [authenticate, validateBody(deviceRegisterBodySchema)] },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       const body = request.body as {
@@ -1869,7 +1900,7 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   app.delete(
     "/me/devices",
-    { preHandler: [authenticate, requireCustomer] },
+    { preHandler: [authenticate] },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       const body = request.body as { fcmToken?: string };

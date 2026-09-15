@@ -125,6 +125,30 @@ class _CheckoutTotalCardState extends State<CheckoutTotalCard> {
                       value: CartFormatters.inr(widget.deliveryFee),
                     ),
                   ],
+                  VGapPx(8),
+                  const _AmountRow(
+                    label: 'Tax',
+                    value: '—',
+                    valueTooltip: 'Calculated at order placement',
+                  ),
+                  VGapPx(8),
+                  const _AmountRow(
+                    label: 'Platform fee',
+                    value: '—',
+                    valueTooltip: 'Calculated at order placement',
+                  ),
+                  VGapPx(4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Calculated at order placement',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(11),
+                        fontWeight: FontWeight.w400,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ),
                   if (widget.couponDiscount > 0) ...[
                     VGapPx(8),
                     _AmountRow(
@@ -163,12 +187,14 @@ class _AmountRow extends StatelessWidget {
     required this.value,
     this.valueColor,
     this.emphasized = false,
+    this.valueTooltip,
   });
 
   final String label;
   final String value;
   final Color? valueColor;
   final bool emphasized;
+  final String? valueTooltip;
 
   @override
   Widget build(BuildContext context) {
@@ -178,6 +204,18 @@ class _AmountRow extends StatelessWidget {
       fontWeight: emphasized ? FontWeight.w800 : FontWeight.w500,
       color: AppColors.textSecondary,
     );
+
+    Widget amount = Text(
+      value,
+      style: style.copyWith(
+        fontWeight: FontWeight.w700,
+        color: valueColor ??
+            (emphasized ? AppColors.homeNavActive : AppColors.textPrimary),
+      ),
+    );
+    if (valueTooltip != null) {
+      amount = Tooltip(message: valueTooltip!, child: amount);
+    }
 
     return Row(
       children: [
@@ -189,14 +227,7 @@ class _AmountRow extends StatelessWidget {
             ),
           ),
         ),
-        Text(
-          value,
-          style: style.copyWith(
-            fontWeight: FontWeight.w700,
-            color: valueColor ??
-                (emphasized ? AppColors.homeNavActive : AppColors.textPrimary),
-          ),
-        ),
+        amount,
       ],
     );
   }

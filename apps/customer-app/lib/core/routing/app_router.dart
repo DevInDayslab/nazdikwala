@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_back.dart';
 import 'routes.dart';
 import '../../features/cart/presentation/cart_screen.dart';
 import '../../features/categories/presentation/categories_screen.dart';
@@ -107,6 +108,8 @@ GoRouter createAppRouter({
   TokenStorage? tokens,
 }) {
   final tokenStorage = tokens ?? TokenStorage(prefs);
+  Widget wrap(Widget child) => PopOrHome(child: child);
+
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: AppRoutes.splash,
@@ -151,14 +154,14 @@ GoRouter createAppRouter({
       GoRoute(
         path: AppRoutes.messages,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const MessagesScreen(),
+        builder: (context, state) => wrap(const MessagesScreen()),
         routes: [
           GoRoute(
             path: ':conversationId',
             parentNavigatorKey: rootNavigatorKey,
             builder: (context, state) {
               final conversationId = state.pathParameters['conversationId']!;
-              return ChatScreen(conversationId: conversationId);
+              return wrap(ChatScreen(conversationId: conversationId));
             },
           ),
         ],
@@ -168,7 +171,7 @@ GoRouter createAppRouter({
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) {
           final shopId = state.pathParameters['shopId']!;
-          return ShopDetailScreen(shopId: shopId);
+          return wrap(ShopDetailScreen(shopId: shopId));
         },
       ),
       GoRoute(
@@ -176,7 +179,7 @@ GoRouter createAppRouter({
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) {
           final shopId = state.pathParameters['shopId']!;
-          return ShopCatalogueScreen(shopId: shopId);
+          return wrap(ShopCatalogueScreen(shopId: shopId));
         },
       ),
       GoRoute(
@@ -185,9 +188,11 @@ GoRouter createAppRouter({
         builder: (context, state) {
           final productId = state.pathParameters['productId']!;
           final extra = state.extra;
-          return ProductDetailScreen(
-            productId: productId,
-            product: extra is ProductDetail ? extra : null,
+          return wrap(
+            ProductDetailScreen(
+              productId: productId,
+              product: extra is ProductDetail ? extra : null,
+            ),
           );
         },
       ),
@@ -299,14 +304,14 @@ GoRouter createAppRouter({
                   GoRoute(
                     path: 'orders',
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => const OrdersScreen(),
+                    builder: (context, state) => wrap(const OrdersScreen()),
                     routes: [
                       GoRoute(
                         path: 'track/:orderId',
                         parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) {
                           final orderId = state.pathParameters['orderId']!;
-                          return OrderTrackScreen(orderId: orderId);
+                          return wrap(OrderTrackScreen(orderId: orderId));
                         },
                       ),
                       GoRoute(
@@ -314,7 +319,7 @@ GoRouter createAppRouter({
                         parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) {
                           final orderId = state.pathParameters['orderId']!;
-                          return RateOrderScreen(orderId: orderId);
+                          return wrap(RateOrderScreen(orderId: orderId));
                         },
                       ),
                       GoRoute(
@@ -322,7 +327,7 @@ GoRouter createAppRouter({
                         parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) {
                           final orderId = state.pathParameters['orderId']!;
-                          return OrderDetailScreen(orderId: orderId);
+                          return wrap(OrderDetailScreen(orderId: orderId));
                         },
                       ),
                     ],
@@ -330,42 +335,46 @@ GoRouter createAppRouter({
                   GoRoute(
                     path: 'bookings',
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => const MyBookingsScreen(),
+                    builder: (context, state) => wrap(const MyBookingsScreen()),
                   ),
                   GoRoute(
                     path: 'edit',
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => const EditProfileScreen(),
+                    builder: (context, state) =>
+                        wrap(const EditProfileScreen()),
                   ),
                   GoRoute(
                     path: 'addresses',
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => const SavedAddressesScreen(),
+                    builder: (context, state) =>
+                        wrap(const SavedAddressesScreen()),
                   ),
                   GoRoute(
                     path: 'wallet',
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => const WalletScreen(),
+                    builder: (context, state) => wrap(const WalletScreen()),
                   ),
                   GoRoute(
                     path: 'wishlist',
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => const WishlistScreen(),
+                    builder: (context, state) => wrap(const WishlistScreen()),
                   ),
                   GoRoute(
                     path: 'product-wishlist',
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => const ProductWishlistScreen(),
+                    builder: (context, state) =>
+                        wrap(const ProductWishlistScreen()),
                   ),
                   GoRoute(
                     path: 'inbox',
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => const NotificationInboxScreen(),
+                    builder: (context, state) =>
+                        wrap(const NotificationInboxScreen()),
                   ),
                   GoRoute(
                     path: 'tickets',
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => const MyTicketsScreen(),
+                    builder: (context, state) => wrap(const MyTicketsScreen()),
                     routes: [
                       GoRoute(
                         path: ':ticketId',
@@ -373,9 +382,11 @@ GoRouter createAppRouter({
                         builder: (context, state) {
                           final ticketId = state.pathParameters['ticketId']!;
                           final extra = state.extra;
-                          return TicketDetailScreen(
-                            ticketId: ticketId,
-                            initial: extra is EventTicket ? extra : null,
+                          return wrap(
+                            TicketDetailScreen(
+                              ticketId: ticketId,
+                              initial: extra is EventTicket ? extra : null,
+                            ),
                           );
                         },
                       ),
@@ -384,17 +395,18 @@ GoRouter createAppRouter({
                   GoRoute(
                     path: 'help',
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => const HelpCenterScreen(),
+                    builder: (context, state) => wrap(const HelpCenterScreen()),
                   ),
                   GoRoute(
                     path: 'terms',
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => const TermsScreen(),
+                    builder: (context, state) => wrap(const TermsScreen()),
                   ),
                   GoRoute(
                     path: 'premium',
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => const PremiumUpgradeScreen(),
+                    builder: (context, state) =>
+                        wrap(const PremiumUpgradeScreen()),
                   ),
                 ],
               ),

@@ -13,6 +13,7 @@ import {
 
 import {
   ledgerAccountTypeEnum,
+  settlementStatusEnum,
   subscriptionBillingPeriodEnum,
   subscriptionStatusEnum,
   walletOwnerTypeEnum,
@@ -88,6 +89,7 @@ export const ledgerEntries = pgTable(
     referenceType: varchar("reference_type", { length: 64 }),
     referenceId: uuid("reference_id"),
     description: text("description"),
+    settlementId: uuid("settlement_id").references(() => settlements.id),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -167,6 +169,36 @@ export const subscriptions = pgTable(
     index("subscriptions_user_id_idx").on(table.userId),
     uniqueIndex("subscriptions_provider_subscription_id_idx").on(
       table.providerSubscriptionId,
+    ),
+  ],
+);
+
+export const settlements = pgTable(
+  "settlements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    beneficiaryType: varchar("beneficiary_type", { length: 32 }).notNull(),
+    beneficiaryId: uuid("beneficiary_id").notNull(),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    currency: varchar("currency", { length: 8 }).notNull().default("INR"),
+    provider: varchar("provider", { length: 32 }).notNull().default("MANUAL"),
+    providerReference: varchar("provider_reference", { length: 128 }),
+    status: settlementStatusEnum("status").notNull().default("PENDING"),
+    initiatedAt: timestamp("initiated_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    failedAt: timestamp("failed_at", { withTimezone: true }),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("settlements_beneficiary_idx").on(
+      table.beneficiaryType,
+      table.beneficiaryId,
     ),
   ],
 );

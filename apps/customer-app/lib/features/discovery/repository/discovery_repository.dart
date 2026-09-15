@@ -17,7 +17,10 @@ abstract class DiscoveryRepository {
     double? lng,
   });
 
-  Future<List<DiscoveryProduct>> getVendorProducts(String vendorId);
+  Future<List<DiscoveryProduct>> getVendorProducts(
+    String vendorId, {
+    int? limit,
+  });
 
   Future<SearchResult> search(
     String query, {

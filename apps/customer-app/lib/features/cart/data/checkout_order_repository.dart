@@ -123,6 +123,7 @@ class CheckoutOrderRepository {
   }) async {
     await _apiClient.postJson(
       '/v1/payments/razorpay/verify',
+      headers: {'Idempotency-Key': 'verify-$razorpayOrderId'},
       body: {
         'orderId': orderId,
         'razorpayOrderId': razorpayOrderId,

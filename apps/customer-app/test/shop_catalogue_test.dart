@@ -1,3 +1,4 @@
+import 'package:customer_app/core/config/app_config.dart';
 import 'package:customer_app/features/cart/application/cart_provider.dart';
 import 'package:customer_app/features/shops/data/shop_catalogue_mock_data.dart';
 import 'package:customer_app/features/shops/data/shop_catalogue_models.dart';
@@ -9,6 +10,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/customer_test_harness.dart';
 
 void main() {
+  setUp(() {
+    AppConfig.useApiOverride = false;
+  });
+
+  tearDown(() {
+    AppConfig.useApiOverride = false;
+  });
+
   test('electronics catalogue groups existing shop products by category', () {
     final catalogue = ShopCatalogueMockData.forShop('shiv-electronics');
 

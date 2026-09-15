@@ -10,7 +10,10 @@ import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../application/auth_provider.dart';
+import '../../home/presentation/vendor_shell_screen.dart';
+import '../../onboarding/presentation/shop_setup_screen.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
+import '../../vendor/data/vendor_profile_local_store.dart';
 
 class OtpScreen extends ConsumerStatefulWidget {
   const OtpScreen({
@@ -132,6 +135,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       _errorMessage = null;
     });
 
+    var navigated = false;
     try {
       final session = await verifyVendorLoginOtpAndCreateSession(
         ref,
@@ -149,6 +153,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
       ref.invalidate(authSessionProvider);
       ref.invalidate(myVendorProvider);
+      if (!mounted) return;
+      await _goToPostAuthHome();
+      navigated = true;
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
@@ -157,8 +164,26 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
             : 'Invalid OTP. Please try again.';
       });
     } finally {
-      if (mounted) setState(() => _verifying = false);
+      if (mounted && !navigated) setState(() => _verifying = false);
     }
+  }
+
+  Future<void> _goToPostAuthHome() async {
+    var vendor = ref.read(vendorProfileLocalStoreProvider).loadProfile();
+    try {
+      vendor = await ref.read(myVendorProvider.future) ?? vendor;
+    } on Object {
+      // Login already succeeded; fall back to cache or shop setup.
+    }
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(
+        builder: (_) => vendor != null
+            ? VendorShellScreen(shopName: vendor.name)
+            : const ShopSetupScreen(),
+      ),
+      (_) => false,
+    );
   }
 
   Future<void> _resendOtp() async {

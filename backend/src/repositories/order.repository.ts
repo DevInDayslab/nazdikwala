@@ -206,20 +206,34 @@ export class OrderRepository {
   }
 
   async expirePendingOrders(now = new Date()) {
-    const rows = await this.db
-      .update(orders)
-      .set({
-        orderStatus: "EXPIRED",
-        updatedAt: now,
-      })
-      .where(
-        and(
-          eq(orders.orderStatus, "PENDING_VENDOR_ACCEPTANCE"),
-          lt(orders.expiresAt, now),
-        ),
-      )
-      .returning();
-    return rows;
+    return this.db.transaction(async (tx) => {
+      const rows = await tx
+        .update(orders)
+        .set({
+          orderStatus: "EXPIRED",
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(orders.orderStatus, "PENDING_VENDOR_ACCEPTANCE"),
+            lt(orders.expiresAt, now),
+          ),
+        )
+        .returning();
+
+      if (rows.length > 0) {
+        await tx.insert(orderStatusHistory).values(
+          rows.map((row) => ({
+            orderId: row.id,
+            fromStatus: "PENDING_VENDOR_ACCEPTANCE" as const,
+            toStatus: "EXPIRED" as const,
+            reason: "Vendor did not accept within 5 minutes",
+          })),
+        );
+      }
+
+      return rows;
+    });
   }
 
   async updateOrderStatus(input: {

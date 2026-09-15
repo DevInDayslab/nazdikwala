@@ -92,7 +92,31 @@ class CartNotifier extends Notifier<CartState> {
     return error.toString().replaceFirst('Exception: ', '');
   }
 
+  String? conflictingSellerName(String vendorId) {
+    if (state.items.isEmpty) return null;
+    for (final item in state.items) {
+      if (item.sellerId != vendorId) return item.sellerName;
+    }
+    return null;
+  }
+
+  Future<void> replaceCartThenAdd(
+    ProductDetail product, {
+    int quantity = 1,
+  }) async {
+    if (state.items.isNotEmpty) {
+      _lastVendorId = state.items.first.sellerId;
+    }
+    state = const CartState();
+    await _syncToApi();
+    addProduct(product, quantity: quantity);
+  }
+
   void addProduct(ProductDetail product, {int quantity = 1}) {
+    if (state.items.any((item) => item.sellerId != product.seller.shopId)) {
+      return;
+    }
+
     final unitPrice = CartFormatters.parseInr(product.salePrice);
     final mrp = CartFormatters.parseInr(product.mrp);
     final lineKey = '${product.seller.shopId}::${product.id}';

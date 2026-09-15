@@ -53,6 +53,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _promptForLocationIfNeeded();
       unawaited(registerDeviceIfSignedIn(ref));
+      if (AppConfig.useApi) {
+        ref
+            .read(discoveryResultProvider(exploreDiscoveryParams).future)
+            .ignore();
+      }
     });
   }
 
@@ -327,12 +332,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           onNearYouTap: () =>
                               context.push(AppRoutes.shopsNearYou),
                           onGoBeyondTap: _openSearchTab,
+                          nearYouCountLoading: discovery.isLoading,
+                          nearYouStoreCount: discovery.maybeWhen(
+                            data: (result) => result.vendors.length,
+                            orElse: () => null,
+                          ),
                         ),
                         VGapPx(18),
                         HomeFeedSection(
                           city: city,
                           sponsoredBanners: sponsoredBanners,
                           sellers: sellers,
+                          sellersLoading: discovery.isLoading,
+                          productsLoading: discovery.when(
+                            data: (result) {
+                              if (result.vendors.isEmpty) {
+                                return false;
+                              }
+                              return ref
+                                  .watch(
+                                    vendorProductsProvider(
+                                      result.vendors.first.id,
+                                    ),
+                                  )
+                                  .isLoading;
+                            },
+                            error: (_, __) => false,
+                            loading: () => true,
+                          ),
                           products: discovery.maybeWhen(
                             data: (result) {
                               if (result.vendors.isEmpty) {
