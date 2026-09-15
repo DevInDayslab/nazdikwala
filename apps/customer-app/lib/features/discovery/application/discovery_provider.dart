@@ -52,6 +52,7 @@ final discoveryResultProvider =
     if (!AppConfig.useApi) {
       return const DiscoveryResult();
     }
+    await awaitResolvedCoordinates(ref);
     final query = ref.watch(discoveryQueryProvider(params));
     return ref.watch(discoveryRepositoryProvider).discover(query);
   },
@@ -59,6 +60,7 @@ final discoveryResultProvider =
 
 final vendorDetailProvider = FutureProvider.family<DiscoveryVendor, String>(
   (ref, vendorId) async {
+    await awaitResolvedCoordinates(ref);
     final coordinates = ref.watch(currentCoordinatesProvider);
     return ref.watch(discoveryRepositoryProvider).getVendor(
           vendorId,
@@ -86,6 +88,7 @@ final searchResultsProvider = FutureProvider.family<SearchResult, String>(
     if (!AppConfig.useApi || trimmed.isEmpty) {
       return const SearchResult();
     }
+    await awaitResolvedCoordinates(ref);
     final coordinates = ref.watch(currentCoordinatesProvider);
     return ref.watch(discoveryRepositoryProvider).search(
           trimmed,
@@ -186,6 +189,19 @@ const homeDiscoveryParams = DiscoveryQueryParams(
   limit: 10,
   radiusMeters: kHomeDiscoveryRadiusMeters,
 );
+
+Future<void> refreshDiscovery(
+  WidgetRef ref, {
+  DiscoveryQueryParams params = homeDiscoveryParams,
+}) {
+  ref.invalidate(discoveryResultProvider);
+  ref.invalidate(vendorProductsProvider);
+  ref.invalidate(discoveryCategoriesProvider);
+  ref.invalidate(searchResultsProvider);
+  ref.invalidate(searchTrendingProvider);
+  return ref.read(discoveryResultProvider(params).future);
+}
+
 const exploreDiscoveryParams = DiscoveryQueryParams(
   limit: 20,
   radiusMeters: 50000,
@@ -204,6 +220,7 @@ final searchTrendingProvider = FutureProvider<List<SearchTrendingTag>>((ref) asy
   if (!AppConfig.useApi) {
     return SearchMockData.trending;
   }
+  await awaitResolvedCoordinates(ref);
   final coordinates = ref.watch(currentCoordinatesProvider);
   final tags = await ref.watch(discoveryRepositoryProvider).trending(
         lat: coordinates.latitude,

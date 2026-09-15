@@ -54,7 +54,9 @@ class Conversation {
   final String? orderId;
 
   bool get allowsReply =>
-      kind == ConversationKind.seller || kind == ConversationKind.support;
+      kind == ConversationKind.seller ||
+      kind == ConversationKind.support ||
+      (kind == ConversationKind.orderUpdate && shopId != null);
 
   bool get hasUnread => unreadCount > 0 || !isRead;
 
@@ -105,6 +107,7 @@ class ChatMessage {
     required this.text,
     required this.timestamp,
     this.isRead = false,
+    this.mediaUrl,
   });
 
   final String id;
@@ -112,6 +115,7 @@ class ChatMessage {
   final String text;
   final DateTime timestamp;
   final bool isRead;
+  final String? mediaUrl;
 
   ChatMessage copyWith({
     String? id,
@@ -119,6 +123,7 @@ class ChatMessage {
     String? text,
     DateTime? timestamp,
     bool? isRead,
+    String? mediaUrl,
   }) {
     return ChatMessage(
       id: id ?? this.id,
@@ -126,6 +131,7 @@ class ChatMessage {
       text: text ?? this.text,
       timestamp: timestamp ?? this.timestamp,
       isRead: isRead ?? this.isRead,
+      mediaUrl: mediaUrl ?? this.mediaUrl,
     );
   }
 }

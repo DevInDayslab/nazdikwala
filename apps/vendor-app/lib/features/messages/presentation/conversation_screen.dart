@@ -1,12 +1,16 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/network/media_upload_service.dart';
 import '../../../core/utils/phone_launcher.dart';
+import '../../../core/widgets/resolved_shop_image.dart';
 
 import '../../../core/config/app_config.dart';
 
@@ -25,10 +29,12 @@ class ConversationScreen extends ConsumerStatefulWidget {
     super.key,
     required this.thread,
     this.initialConversation,
+    this.onPickMedia,
   });
 
   final MessageThread thread;
   final VendorConversation? initialConversation;
+  final Future<String?> Function(ImageSource source)? onPickMedia;
 
   @override
   ConsumerState<ConversationScreen> createState() => _ConversationScreenState();
@@ -40,6 +46,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   late final ScrollController _scrollController;
   final _focusNode = FocusNode();
   var _canSend = false;
+  String? _pendingMediaPath;
+  var _sendingMedia = false;
   VendorMessagesNotifier? _notifier;
 
   @override
@@ -89,26 +97,49 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     );
   }
 
-  void _send(String raw) {
+  Future<void> _send(String raw) async {
     final text = raw.trim();
-    if (text.isEmpty) return;
+    final pendingPath = _pendingMediaPath;
+    if (text.isEmpty && pendingPath == null) return;
+    if (_sendingMedia) return;
 
     if (AppConfig.useApi) {
       _composer.clear();
-      setState(() => _canSend = false);
-      ref
-          .read(vendorMessagesProvider.notifier)
-          .sendMessage(widget.thread.id, text)
-          .then((_) {
+      setState(() {
+        _canSend = pendingPath != null;
+        _sendingMedia = pendingPath != null;
+      });
+      try {
+        String? mediaAssetId;
+        if (pendingPath != null) {
+          final uploaded = await ref.read(mediaUploadServiceProvider).uploadImage(
+            filePath: pendingPath,
+            purpose: 'generic',
+          );
+          mediaAssetId = uploaded.assetId;
+        }
         if (!mounted) return;
+        await ref.read(vendorMessagesProvider.notifier).sendMessage(
+          widget.thread.id,
+          text,
+          mediaAssetId: mediaAssetId,
+          localMediaPath: pendingPath,
+        );
+        if (!mounted) return;
+        setState(() {
+          _pendingMediaPath = null;
+          _sendingMedia = false;
+          _canSend = false;
+        });
         WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
         _focusNode.requestFocus();
-      }).catchError((error) {
+      } catch (error) {
         if (!mounted) return;
+        setState(() => _sendingMedia = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not send message: $error')),
         );
-      });
+      }
       return;
     }
 
@@ -128,14 +159,101 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             text: text,
             timeLabel: timeLabel,
             isRead: false,
+            mediaUrl: pendingPath,
           ),
         ],
       );
       _composer.clear();
+      _pendingMediaPath = null;
       _canSend = false;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
     _focusNode.requestFocus();
+  }
+
+  Future<void> _attach() async {
+    if (_sendingMedia) return;
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(context.r.radiusXl),
+        ),
+      ),
+      builder: (context) {
+        final r = context.r;
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(r.rw(8), r.rh(8), r.rw(8), r.rh(12)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    width: r.rw(36),
+                    height: r.rh(4),
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(r.rw(999)),
+                    ),
+                  ),
+                ),
+                VGapPx(16),
+                ListTile(
+                  key: const Key('conversation_attach_gallery'),
+                  leading: Icon(
+                    LucideIcons.image,
+                    color: AppColors.vendorDark,
+                    size: r.sp(20),
+                  ),
+                  title: Text(
+                    'Photo library',
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(14),
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.vendorDark,
+                    ),
+                  ),
+                  onTap: () => Navigator.pop(context, ImageSource.gallery),
+                ),
+                ListTile(
+                  key: const Key('conversation_attach_camera'),
+                  leading: Icon(
+                    LucideIcons.camera,
+                    color: AppColors.vendorDark,
+                    size: r.sp(20),
+                  ),
+                  title: Text(
+                    'Camera',
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(14),
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.vendorDark,
+                    ),
+                  ),
+                  onTap: () => Navigator.pop(context, ImageSource.camera),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (!mounted || source == null) return;
+
+    final path = widget.onPickMedia != null
+        ? await widget.onPickMedia!(source)
+        : (await ImagePicker().pickImage(
+            source: source,
+            imageQuality: 85,
+          ))
+            ?.path;
+    if (!mounted || path == null) return;
+    setState(() {
+      _pendingMediaPath = path;
+      _canSend = true;
+    });
   }
 
   Future<void> _callCustomer() async {
@@ -256,19 +374,24 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
               _ComposerBar(
                 controller: _composer,
                 focusNode: _focusNode,
-                canSend: _canSend,
+                canSend: (_canSend || _pendingMediaPath != null) && !_sendingMedia,
+                pendingMediaPath: _pendingMediaPath,
+                sending: _sendingMedia,
                 placeholder: 'Message $firstName',
                 onChanged: (value) {
-                  final canSend = value.trim().isNotEmpty;
+                  final canSend =
+                      value.trim().isNotEmpty || _pendingMediaPath != null;
                   if (canSend != _canSend) {
                     setState(() => _canSend = canSend);
                   }
                 },
                 onSend: () => _send(_composer.text),
-                onAttach: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Attachments coming soon')),
-                  );
+                onAttach: _attach,
+                onClearPendingMedia: () {
+                  setState(() {
+                    _pendingMediaPath = null;
+                    _canSend = _composer.text.trim().isNotEmpty;
+                  });
                 },
               ),
             ],
@@ -536,8 +659,8 @@ class _ChatBubble extends StatelessWidget {
           children: [
             Container(
               padding: EdgeInsets.symmetric(
-                horizontal: r.rw(14),
-                vertical: r.rh(12),
+                horizontal: message.mediaUrl == null ? r.rw(14) : r.rw(6),
+                vertical: message.mediaUrl == null ? r.rh(12) : r.rh(6),
               ),
               decoration: BoxDecoration(
                 color: isVendor ? AppColors.vendorDark : AppColors.surface,
@@ -549,14 +672,35 @@ class _ChatBubble extends StatelessWidget {
                 ),
                 border: isVendor ? null : Border.all(color: AppColors.border),
               ),
-              child: Text(
-                message.text,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(14),
-                  fontWeight: FontWeight.w500,
-                  color: isVendor ? Colors.white : AppColors.textPrimary,
-                  height: 1.4,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (message.mediaUrl != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(r.rw(12)),
+                      child: SizedBox(
+                        width: r.rw(220),
+                        height: r.rh(160),
+                        child: _ChatMedia(source: message.mediaUrl!),
+                      ),
+                    ),
+                  if (message.text.isNotEmpty &&
+                      !(message.mediaUrl != null && message.text == 'Photo'))
+                    Padding(
+                      padding: message.mediaUrl == null
+                          ? EdgeInsets.zero
+                          : EdgeInsets.fromLTRB(r.rw(8), r.rh(8), r.rw(8), r.rh(4)),
+                      child: Text(
+                        message.text,
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(14),
+                          fontWeight: FontWeight.w500,
+                          color: isVendor ? Colors.white : AppColors.textPrimary,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             VGapPx(4),
@@ -674,6 +818,54 @@ class _QuickReplies extends StatelessWidget {
   }
 }
 
+class _ChatMedia extends StatelessWidget {
+  const _ChatMedia({required this.source});
+
+  final String source;
+
+  @override
+  Widget build(BuildContext context) {
+    final file = File(source);
+    if (!source.startsWith('http') &&
+        !source.startsWith('/') &&
+        file.existsSync()) {
+      return Image.file(
+        file,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const _ChatMediaFallback(),
+      );
+    }
+    if (source.startsWith('assets/')) {
+      return Image.asset(
+        source,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const _ChatMediaFallback(),
+      );
+    }
+    return ResolvedShopImage(
+      source: source,
+      fit: BoxFit.cover,
+      fallback: const _ChatMediaFallback(),
+    );
+  }
+}
+
+class _ChatMediaFallback extends StatelessWidget {
+  const _ChatMediaFallback();
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: const Color(0xFFE5E7EB),
+      child: Icon(
+        LucideIcons.image,
+        color: AppColors.textMuted,
+        size: context.r.sp(28),
+      ),
+    );
+  }
+}
+
 class _ComposerBar extends StatelessWidget {
   const _ComposerBar({
     required this.controller,
@@ -683,6 +875,9 @@ class _ComposerBar extends StatelessWidget {
     required this.onChanged,
     required this.onSend,
     required this.onAttach,
+    this.pendingMediaPath,
+    this.sending = false,
+    this.onClearPendingMedia,
   });
 
   final TextEditingController controller;
@@ -692,6 +887,9 @@ class _ComposerBar extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final VoidCallback onSend;
   final VoidCallback onAttach;
+  final String? pendingMediaPath;
+  final bool sending;
+  final VoidCallback? onClearPendingMedia;
 
   @override
   Widget build(BuildContext context) {
@@ -702,23 +900,74 @@ class _ComposerBar extends StatelessWidget {
       color: AppColors.surface,
       child: SafeArea(
         top: false,
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (pendingMediaPath != null)
+              Padding(
+                padding: EdgeInsets.only(bottom: r.rh(8)),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(r.rw(12)),
+                      child: SizedBox(
+                        width: r.rw(72),
+                        height: r.rw(72),
+                        child: _ChatMedia(source: pendingMediaPath!),
+                      ),
+                    ),
+                    if (onClearPendingMedia != null)
+                      Positioned(
+                        top: -r.rh(6),
+                        right: -r.rw(6),
+                        child: Material(
+                          color: AppColors.vendorDark,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            key: const Key('conversation_clear_attach'),
+                            customBorder: const CircleBorder(),
+                            onTap: sending ? null : onClearPendingMedia,
+                            child: SizedBox(
+                              width: r.rw(22),
+                              height: r.rw(22),
+                              child: Icon(
+                                LucideIcons.x,
+                                size: r.sp(12),
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            Row(
+              children: [
             Material(
               color: const Color(0xFFF3F4F6),
               shape: const CircleBorder(),
               child: InkWell(
                 key: const Key('conversation_attach'),
                 customBorder: const CircleBorder(),
-                onTap: onAttach,
+                onTap: sending ? null : onAttach,
                 child: SizedBox(
                   width: r.rw(40),
                   height: r.rw(40),
-                  child: Icon(
-                    LucideIcons.plus,
-                    size: r.sp(20),
-                    color: AppColors.textSecondary,
-                  ),
+                  child: sending
+                      ? Padding(
+                          padding: EdgeInsets.all(r.rw(10)),
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : Icon(
+                          LucideIcons.plus,
+                          size: r.sp(20),
+                          color: AppColors.textSecondary,
+                        ),
                 ),
               ),
             ),
@@ -780,6 +1029,8 @@ class _ComposerBar extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
+              ],
             ),
           ],
         ),

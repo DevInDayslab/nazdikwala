@@ -11,6 +11,7 @@ import '../application/shop_location_provider.dart';
 import '../application/vendor_onboarding_submit.dart';
 import '../application/vendor_onboarding_provider.dart';
 import '../data/shop_photo_picker_service.dart';
+import '../data/vendor_branding_local_store.dart';
 import '../domain/onboarding_steps.dart';
 import '../domain/store_banner_image.dart';
 import 'business_category_screen.dart';
@@ -33,6 +34,20 @@ class _StoreBannerScreenState extends ConsumerState<StoreBannerScreen> {
   String? _profileImagePath;
   bool _picking = false;
   bool _pickingProfile = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final draft = ref.read(vendorOnboardingDraftProvider);
+      final local = await ref.read(vendorBrandingLocalStoreProvider).read();
+      if (!mounted) return;
+      setState(() {
+        _bannerPath ??= draft.coverImagePath ?? local.coverImagePath;
+        _profileImagePath ??= draft.profileImagePath ?? local.profileImagePath;
+      });
+    });
+  }
 
   String get _displayName {
     final trimmed = widget.shopName.trim();
@@ -340,8 +355,13 @@ class _StoreBannerScreenState extends ConsumerState<StoreBannerScreen> {
           coverImagePath: _bannerPath,
           profileImagePath: _profileImagePath,
         );
-    ref.read(vendorOnboardingDraftProvider.notifier).update((_) => updated);
-    await persistOnboardingBrandingPaths(ref, updated);
+    final paths = await persistOnboardingBrandingPaths(ref, updated);
+    ref.read(vendorOnboardingDraftProvider.notifier).update(
+          (_) => updated.copyWith(
+            coverImagePath: paths.coverImagePath ?? updated.coverImagePath,
+            profileImagePath: paths.profileImagePath ?? updated.profileImagePath,
+          ),
+        );
     if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(

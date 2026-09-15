@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, like, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -9,6 +9,7 @@ import {
   users,
   vendors,
 } from "../db/schema/index.js";
+import { chatMediaLikePattern, chatMediaPreview } from "../utils/chat-media.js";
 
 export class MessagingRepository {
   constructor(private readonly db: PostgresJsDatabase<typeof schema>) {}
@@ -157,8 +158,7 @@ export class MessagingRepository {
       .returning();
     const message = rows[0]!;
 
-    const preview =
-      input.body.length > 200 ? `${input.body.slice(0, 197)}...` : input.body;
+    const preview = chatMediaPreview(input.body);
 
     await this.db
       .update(conversations)
@@ -225,6 +225,28 @@ export class MessagingRepository {
       .from(messages)
       .where(and(...conditions));
     return rows[0]?.count ?? 0;
+  }
+
+  async userCanAccessChatMedia(userId: string, assetId: string) {
+    const rows = await this.db
+      .select({ id: messages.id })
+      .from(messages)
+      .innerJoin(
+        conversations,
+        eq(conversations.id, messages.conversationId),
+      )
+      .innerJoin(vendors, eq(vendors.id, conversations.vendorId))
+      .where(
+        and(
+          like(messages.body, chatMediaLikePattern(assetId)),
+          or(
+            eq(conversations.customerUserId, userId),
+            eq(vendors.ownerUserId, userId),
+          ),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
   }
 
   async getConversationDetailForCustomer(conversationId: string) {

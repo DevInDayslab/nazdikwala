@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -385,27 +386,39 @@ class _CustomerCard extends StatelessWidget {
             ),
           ),
           HGapPx(8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              _ContactChip(
-                key: const Key('order_details_call'),
-                label: 'Call',
-                foreground: AppColors.textPrimary,
-                background: AppColors.surface,
-                borderColor: AppColors.border,
-                onTap: onCall,
-              ),
-              VGapPx(8),
-              _ContactChip(
-                key: const Key('order_details_whatsapp'),
-                label: 'WhatsApp',
-                foreground: whatsAppGreen,
-                background: whatsAppBg,
-                borderColor: whatsAppBg,
-                onTap: onWhatsApp,
-              ),
-            ],
+          IntrinsicWidth(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _ContactChip(
+                  key: const Key('order_details_call'),
+                  label: 'Call',
+                  icon: Icon(
+                    LucideIcons.phone,
+                    size: r.sp(13),
+                    color: AppColors.textPrimary,
+                  ),
+                  foreground: AppColors.textPrimary,
+                  background: AppColors.surface,
+                  borderColor: AppColors.border,
+                  onTap: onCall,
+                ),
+                VGapPx(8),
+                _ContactChip(
+                  key: const Key('order_details_whatsapp'),
+                  label: 'WhatsApp',
+                  icon: FaIcon(
+                    FontAwesomeIcons.whatsapp,
+                    size: r.sp(13),
+                    color: whatsAppGreen,
+                  ),
+                  foreground: whatsAppGreen,
+                  background: whatsAppBg,
+                  borderColor: whatsAppBg,
+                  onTap: onWhatsApp,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -417,6 +430,7 @@ class _ContactChip extends StatelessWidget {
   const _ContactChip({
     super.key,
     required this.label,
+    required this.icon,
     required this.foreground,
     required this.background,
     required this.borderColor,
@@ -424,6 +438,7 @@ class _ContactChip extends StatelessWidget {
   });
 
   final String label;
+  final Widget icon;
   final Color foreground;
   final Color background;
   final Color borderColor;
@@ -441,20 +456,27 @@ class _ContactChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(r.rw(10)),
         child: Container(
           padding: EdgeInsets.symmetric(
-            horizontal: r.rw(12),
+            horizontal: r.rw(10),
             vertical: r.rh(8),
           ),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(r.rw(10)),
             border: Border.all(color: borderColor),
           ),
-          child: Text(
-            label,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(12),
-              fontWeight: FontWeight.w700,
-              color: foreground,
-            ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              icon,
+              HGapPx(6),
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(12),
+                  fontWeight: FontWeight.w700,
+                  color: foreground,
+                ),
+              ),
+            ],
           ),
         ),
       ),

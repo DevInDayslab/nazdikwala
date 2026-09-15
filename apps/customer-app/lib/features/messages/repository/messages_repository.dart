@@ -85,6 +85,7 @@ class ApiChatMessage {
     required this.createdAt,
     required this.timeLabel,
     required this.isRead,
+    this.mediaUrl,
   });
 
   final String id;
@@ -93,4 +94,5 @@ class ApiChatMessage {
   final String createdAt;
   final String timeLabel;
   final bool isRead;
+  final String? mediaUrl;
 }

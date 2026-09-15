@@ -102,6 +102,10 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
     return params;
   }
 
+  Future<void> _refreshShops() {
+    return refreshDiscovery(ref, params: _queryParams);
+  }
+
   void _openSearch() {
     context.go(AppRoutes.search);
   }
@@ -157,9 +161,14 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
     required List<ShopItem> topRatedShops,
     required List<ShopItem> allShops,
   }) {
-    return CustomScrollView(
-      physics: const BouncingScrollPhysics(),
-      slivers: [
+    return RefreshIndicator(
+      color: AppColors.homeNavActive,
+      onRefresh: _refreshShops,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        slivers: [
         SliverToBoxAdapter(child: VGapPx(18)),
         if (sponsored.isNotEmpty) ...[
           const SliverToBoxAdapter(
@@ -239,6 +248,7 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
           ),
         ),
       ],
+        ),
     );
   }
 
@@ -265,6 +275,7 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
             VGapPx(12),
             Expanded(
               child: discovery.when(
+                skipLoadingOnReload: true,
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error: (error, _) {
                   if (!_didAutoRetry) {
@@ -333,9 +344,21 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
                   if (sponsored.isEmpty &&
                       topRatedShops.isEmpty &&
                       allShops.isEmpty) {
-                    return _EmptyState(onRetry: () {
-                      ref.invalidate(discoveryResultProvider(_queryParams));
-                    });
+                    return RefreshIndicator(
+                      color: AppColors.homeNavActive,
+                      onRefresh: _refreshShops,
+                      child: CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(
+                          parent: BouncingScrollPhysics(),
+                        ),
+                        slivers: [
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: _EmptyState(onRetry: _refreshShops),
+                          ),
+                        ],
+                      ),
+                    );
                   }
 
                   return _buildShopFeed(

@@ -466,12 +466,12 @@ class OrderDriverCard extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(avatarSize / 2),
             child: driver.photoUrl != null
-                ? Image.network(
-                    driver.photoUrl!,
+                ? cachedRemoteImage(
+                    context: context,
+                    url: driver.photoUrl!,
                     width: avatarSize,
                     height: avatarSize,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => _fallback(r, avatarSize),
+                    error: _fallback(r, avatarSize),
                   )
                 : _fallback(r, avatarSize),
           ),

@@ -14,6 +14,7 @@ import '../../cart/presentation/cart_navigation.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../shops/presentation/shop_navigation.dart';
+import '../../home/presentation/widgets/home_card_image.dart';
 import '../application/profile_provider.dart';
 import '../data/profile_mock_data.dart';
 import '../data/profile_models.dart';
@@ -397,7 +398,12 @@ class _FavoriteShopCard extends StatelessWidget {
                   width: r.rw(56),
                   height: r.rw(56),
                   child: shop.imageUrl != null && shop.imageUrl!.isNotEmpty
-                      ? Image.network(shop.imageUrl!, fit: BoxFit.cover)
+                      ? cachedRemoteImage(
+                          context: context,
+                          url: shop.imageUrl!,
+                          width: r.rw(56),
+                          height: r.rw(56),
+                        )
                       : ColoredBox(
                           color: AppColors.homeNavActive.withValues(alpha: 0.12),
                           child: Icon(

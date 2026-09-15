@@ -62,6 +62,7 @@ class _JobsNearYouScreenState extends ConsumerState<JobsNearYouScreen> {
             VGapPx(16),
             Expanded(
               child: jobsAsync.when(
+                skipLoadingOnReload: true,
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error: (error, _) => Center(child: Text(error.toString())),
                 data: (jobs) {

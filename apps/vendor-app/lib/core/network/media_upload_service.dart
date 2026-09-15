@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api_client.dart';
-import 'api_url_resolver.dart';
 
 class MediaUploadResult {
   const MediaUploadResult({required this.url, required this.assetId});
@@ -60,7 +59,7 @@ class MediaUploadService {
 
     final rawUrl = uploaded['url'] as String? ?? uploadPath;
     return MediaUploadResult(
-      url: ApiUrlResolver.resolve(rawUrl) ?? rawUrl,
+      url: (rawUrl.trim().isEmpty ? uploadPath : rawUrl).trim(),
       assetId: assetId,
     );
   }

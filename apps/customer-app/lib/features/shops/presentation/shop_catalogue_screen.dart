@@ -113,6 +113,7 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
     final r = context.r;
 
     return catalogueAsync.when(
+      skipLoadingOnReload: true,
       loading: () => const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       ),

@@ -8,6 +8,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/cache/shop_image_memory_cache.dart';
 import '../../../core/network/media_upload_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_responsive.dart';
 import '../../auth/application/auth_provider.dart';
 import '../../auth/presentation/auth_screen.dart';
 import '../../catalog/application/catalog_provider.dart';
@@ -96,9 +97,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     _selected = widget.initialTab;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!AppConfig.useApi) return;
-      syncPendingVendorBranding(ref).then((_) {
-        if (mounted) ref.invalidate(myVendorProvider);
-      });
+      syncPendingVendorBranding(ref);
       _startLiveRefresh();
       unawaited(ref.read(vendorMessagesProvider.notifier).startInboxWatch());
       VendorPushNavigation.onTap = _handlePushPayload;
@@ -144,9 +143,16 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     if (!AppConfig.useApi) return;
     _liveDataTimer = Timer.periodic(const Duration(seconds: 20), (_) {
       if (!mounted) return;
-      ref.invalidate(ordersProvider);
-      if (_selected == VendorNavItem.dashboard) {
-        ref.invalidate(dashboardProvider);
+      switch (_selected) {
+        case VendorNavItem.orders:
+          unawaited(ref.read(ordersProvider.notifier).refresh());
+        case VendorNavItem.dashboard:
+          ref.invalidate(dashboardProvider);
+        case VendorNavItem.catalog:
+          unawaited(ref.read(catalogProvider.notifier).refresh());
+        case VendorNavItem.messages:
+        case VendorNavItem.store:
+          break;
       }
     });
   }
@@ -162,12 +168,6 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     if (_selected == item) return;
     setState(() => _selected = item);
     if (!AppConfig.useApi) return;
-    if (item == VendorNavItem.dashboard) {
-      ref.invalidate(dashboardProvider);
-    }
-    if (item == VendorNavItem.orders) {
-      ref.invalidate(ordersProvider);
-    }
     if (item == VendorNavItem.messages) {
       unawaited(ref.read(vendorMessagesProvider.notifier).refresh());
       unawaited(ref.read(vendorMessagesProvider.notifier).startInboxWatch());
@@ -775,13 +775,13 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     final ownerPhoto = pickBrandingImage(
       apiUrl: profile?.imageUrl,
       localPath: brandingPaths?.profileImagePath,
-      fallbackAsset: StorePreviewImages.ownerProfile,
-    )!;
+      fallbackAsset: AppConfig.useApi ? null : StorePreviewImages.ownerProfile,
+    );
     final bannerImage = pickBrandingImage(
       apiUrl: profile?.coverImageUrl,
       localPath: brandingPaths?.coverImagePath,
-      fallbackAsset: StorePreviewImages.shopBanner,
-    )!;
+      fallbackAsset: AppConfig.useApi ? null : StorePreviewImages.shopBanner,
+    );
     final isOnline = AppConfig.useApi
         ? (profile?.isOpen ?? hours.isEffectivelyOnline())
         : hours.isEffectivelyOnline();
@@ -793,14 +793,21 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
         : _resolvedShopName();
     final shopId = profile?.nazdikwalaId ??
         (AppConfig.useApi ? '' : ShopQrPreviewData.shopId);
-    final catalogAsync = ref.watch(catalogProvider);
-    final ordersAsync = ref.watch(ordersProvider);
-    final dashboardAsync = ref.watch(dashboardProvider);
+    final catalogAsync = _selected == VendorNavItem.catalog
+        ? ref.watch(catalogProvider)
+        : const AsyncValue<List<CatalogItem>>.loading();
+    final ordersAsync = _selected == VendorNavItem.orders
+        ? ref.watch(ordersProvider)
+        : const AsyncValue<VendorOrdersState>.loading();
+    final dashboardAsync = _selected == VendorNavItem.dashboard
+        ? ref.watch(dashboardProvider)
+        : const AsyncValue<VendorDashboard>.loading();
 
     switch (_selected) {
       case VendorNavItem.dashboard:
         return dashboardAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          skipLoadingOnReload: true,
+          loading: () => const _DashboardSkeleton(),
           error: (error, _) => Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
@@ -849,7 +856,8 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
         );
       case VendorNavItem.orders:
         return ordersAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          skipLoadingOnReload: true,
+          loading: () => const _OrdersTabSkeleton(),
           error: (error, _) => Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
@@ -881,7 +889,8 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
         );
       case VendorNavItem.catalog:
         return catalogAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          skipLoadingOnReload: true,
+          loading: () => const _CatalogTabSkeleton(),
           error: (error, _) => CatalogScreen(
             onAddTap: () => _openAddEditItem(),
             onItemTap: (item) => _openAddEditItem(item: item),
@@ -900,7 +909,8 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
         );
       case VendorNavItem.messages:
         return ref.watch(vendorMessagesProvider).when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          skipLoadingOnReload: true,
+          loading: () => const _MessagesTabSkeleton(),
           error: (_, _) => MessagesScreen(onThreadTap: _openThread),
           data: (state) => MessagesScreen(
             threads: state.threads,
@@ -914,8 +924,8 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
               ? ShopQrPreviewData.shopId
               : shopId,
           isVerified: profile?.isVerified ?? !AppConfig.useApi,
-          bannerImage: bannerImage,
-          ownerPhotoImage: ownerPhoto,
+          bannerImage: bannerImage ?? '',
+          ownerPhotoImage: ownerPhoto ?? '',
           onMenuItemTap: _onStoreMenuItemTap,
         );
     }
@@ -933,6 +943,527 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
         VendorDashboardOrderStatus.preparing => VendorOrderStatus.preparing,
         VendorDashboardOrderStatus.delivered => VendorOrderStatus.delivered,
       },
+    );
+  }
+}
+
+// ── Skeleton Pulse (repeating fade animation, mirrors customer app _HomePulse) ─
+
+class _SkeletonPulse extends StatefulWidget {
+  const _SkeletonPulse({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SkeletonPulse> createState() => _SkeletonPulseState();
+}
+
+class _SkeletonPulseState extends State<_SkeletonPulse>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0.45, end: 1).animate(_controller),
+      child: widget.child,
+    );
+  }
+}
+
+// ── Skeleton primitives ────────────────────────────────────────────────────────
+
+class _SkeletonBar extends StatelessWidget {
+  const _SkeletonBar({
+    required this.height,
+    this.width = double.infinity,
+    this.radius = 6,
+  });
+
+  final double height;
+  final double width;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.border,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: SizedBox(height: height, width: width),
+    );
+  }
+}
+
+class _SkeletonCircle extends StatelessWidget {
+  const _SkeletonCircle({required this.size, this.color = AppColors.border});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      child: SizedBox(width: size, height: size),
+    );
+  }
+}
+
+// ── Dashboard skeleton ─────────────────────────────────────────────────────────
+
+class _DashboardSkeleton extends StatelessWidget {
+  const _DashboardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final topInset = MediaQuery.paddingOf(context).top;
+
+    return _SkeletonPulse(
+      child: ColoredBox(
+        color: AppColors.background,
+        child: Column(
+          children: [
+            // Dark header — mirrors _DashboardHeader shape
+            Container(
+              width: double.infinity,
+              color: AppColors.vendorDark,
+              padding: r.screenInsets(
+                top: topInset + r.rh(14),
+                bottom: r.rh(18),
+              ),
+              child: Row(
+                children: [
+                  _SkeletonCircle(
+                    size: r.rw(44),
+                    color: AppColors.vendorDarkCard,
+                  ),
+                  SizedBox(width: r.rw(12)),
+                  Expanded(
+                    child: _SkeletonBar(height: r.rh(15), radius: 4),
+                  ),
+                  SizedBox(width: r.rw(8)),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.vendorDarkCard,
+                      borderRadius: BorderRadius.circular(r.rw(999)),
+                    ),
+                    child: SizedBox(width: r.rw(66), height: r.rh(32)),
+                  ),
+                ],
+              ),
+            ),
+            // Scrollable body area
+            Expanded(
+              child: Padding(
+                padding: r.screenInsets(top: r.rh(16), bottom: r.rh(24)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Metrics 2×2 grid
+                    Row(
+                      children: [
+                        Expanded(child: _MetricTileShell(r: r)),
+                        SizedBox(width: r.rw(12)),
+                        Expanded(child: _MetricTileShell(r: r)),
+                      ],
+                    ),
+                    SizedBox(height: r.rh(12)),
+                    Row(
+                      children: [
+                        Expanded(child: _MetricTileShell(r: r)),
+                        SizedBox(width: r.rw(12)),
+                        Expanded(child: _MetricTileShell(r: r)),
+                      ],
+                    ),
+                    SizedBox(height: r.rh(16)),
+                    // Quick actions row (3 buttons)
+                    Row(
+                      children: [
+                        Expanded(child: _QuickActionShell(r: r)),
+                        SizedBox(width: r.rw(8)),
+                        Expanded(child: _QuickActionShell(r: r)),
+                        SizedBox(width: r.rw(8)),
+                        Expanded(child: _QuickActionShell(r: r)),
+                      ],
+                    ),
+                    SizedBox(height: r.rh(22)),
+                    // Recent orders section header + 3 rows
+                    _SkeletonBar(
+                      height: r.rh(16),
+                      width: r.rw(130),
+                      radius: 4,
+                    ),
+                    SizedBox(height: r.rh(12)),
+                    _OrderRowShell(r: r),
+                    SizedBox(height: r.rh(10)),
+                    _OrderRowShell(r: r),
+                    SizedBox(height: r.rh(10)),
+                    _OrderRowShell(r: r),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MetricTileShell extends StatelessWidget {
+  const _MetricTileShell({required this.r});
+
+  final AppResponsive r;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.all(r.rw(14)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusMd),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _SkeletonBar(height: r.rh(11), width: r.rw(60), radius: 4),
+          SizedBox(height: r.rh(8)),
+          _SkeletonBar(height: r.rh(22), width: r.rw(80), radius: 4),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickActionShell extends StatelessWidget {
+  const _QuickActionShell({required this.r});
+
+  final AppResponsive r;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(vertical: r.rh(14)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusMd),
+      ),
+      child: Column(
+        children: [
+          _SkeletonCircle(size: r.rw(28)),
+          SizedBox(height: r.rh(6)),
+          Center(
+            child: _SkeletonBar(height: r.rh(10), width: r.rw(48), radius: 4),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OrderRowShell extends StatelessWidget {
+  const _OrderRowShell({required this.r});
+
+  final AppResponsive r;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.all(r.rw(12)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusMd),
+      ),
+      child: Row(
+        children: [
+          _SkeletonCircle(size: r.rw(36)),
+          SizedBox(width: r.rw(10)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SkeletonBar(height: r.rh(13), width: r.rw(100), radius: 4),
+                SizedBox(height: r.rh(6)),
+                _SkeletonBar(height: r.rh(10), width: r.rw(72), radius: 4),
+              ],
+            ),
+          ),
+          SizedBox(width: r.rw(10)),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.border,
+              borderRadius: BorderRadius.circular(r.rw(999)),
+            ),
+            child: SizedBox(width: r.rw(56), height: r.rh(24)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Orders tab skeleton ────────────────────────────────────────────────────────
+
+class _OrdersTabSkeleton extends StatelessWidget {
+  const _OrdersTabSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return _SkeletonPulse(
+      child: ColoredBox(
+        color: AppColors.background,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: r.screenInsets(top: r.rh(12), bottom: 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SkeletonBar(height: r.rh(28), width: r.rw(100), radius: 6),
+                SizedBox(height: r.rh(18)),
+                // Tab bar
+                Row(
+                  children: [
+                    Expanded(
+                      child: _SkeletonBar(
+                        height: r.rh(36),
+                        radius: r.radiusSm,
+                      ),
+                    ),
+                    SizedBox(width: r.rw(8)),
+                    Expanded(
+                      child: _SkeletonBar(
+                        height: r.rh(36),
+                        radius: r.radiusSm,
+                      ),
+                    ),
+                    SizedBox(width: r.rw(8)),
+                    Expanded(
+                      child: _SkeletonBar(
+                        height: r.rh(36),
+                        radius: r.radiusSm,
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: r.rh(16)),
+                _OrderRowShell(r: r),
+                SizedBox(height: r.rh(10)),
+                _OrderRowShell(r: r),
+                SizedBox(height: r.rh(10)),
+                _OrderRowShell(r: r),
+                SizedBox(height: r.rh(10)),
+                _OrderRowShell(r: r),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Catalog tab skeleton ───────────────────────────────────────────────────────
+
+class _CatalogTabSkeleton extends StatelessWidget {
+  const _CatalogTabSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return _SkeletonPulse(
+      child: ColoredBox(
+        color: AppColors.background,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: r.screenInsets(top: r.rh(12), bottom: 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SkeletonBar(height: r.rh(28), width: r.rw(110), radius: 6),
+                SizedBox(height: r.rh(16)),
+                // Filter chips row
+                Row(
+                  children: [
+                    for (var i = 0; i < 3; i++) ...[
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AppColors.border,
+                          borderRadius: BorderRadius.circular(r.rw(999)),
+                        ),
+                        child: SizedBox(
+                          width: r.rw(60 + i * 14.0),
+                          height: r.rh(32),
+                        ),
+                      ),
+                      SizedBox(width: r.rw(8)),
+                    ],
+                  ],
+                ),
+                SizedBox(height: r.rh(16)),
+                Expanded(
+                  child: GridView.builder(
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: r.rw(10),
+                      mainAxisSpacing: r.rh(10),
+                      childAspectRatio: 0.78,
+                    ),
+                    itemCount: 4,
+                    itemBuilder: (_, __) => _CatalogTileShell(r: r),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CatalogTileShell extends StatelessWidget {
+  const _CatalogTileShell({required this.r});
+
+  final AppResponsive r;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusMd),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 3,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(r.radiusMd),
+                  topRight: Radius.circular(r.radiusMd),
+                ),
+              ),
+              child: const SizedBox.expand(),
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Padding(
+              padding: EdgeInsets.all(r.rw(10)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _SkeletonBar(height: r.rh(12), radius: 4),
+                  SizedBox(height: r.rh(6)),
+                  _SkeletonBar(height: r.rh(10), width: r.rw(60), radius: 4),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Messages tab skeleton ──────────────────────────────────────────────────────
+
+class _MessagesTabSkeleton extends StatelessWidget {
+  const _MessagesTabSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return _SkeletonPulse(
+      child: ColoredBox(
+        color: AppColors.background,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: r.screenInsets(top: r.rh(12), bottom: 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SkeletonBar(height: r.rh(28), width: r.rw(130), radius: 6),
+                SizedBox(height: r.rh(16)),
+                _ThreadRowShell(r: r),
+                SizedBox(height: r.rh(10)),
+                _ThreadRowShell(r: r),
+                SizedBox(height: r.rh(10)),
+                _ThreadRowShell(r: r),
+                SizedBox(height: r.rh(10)),
+                _ThreadRowShell(r: r),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ThreadRowShell extends StatelessWidget {
+  const _ThreadRowShell({required this.r});
+
+  final AppResponsive r;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: r.rw(12),
+        vertical: r.rh(14),
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusMd),
+      ),
+      child: Row(
+        children: [
+          _SkeletonCircle(size: r.rw(42)),
+          SizedBox(width: r.rw(12)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SkeletonBar(height: r.rh(13), width: r.rw(120), radius: 4),
+                SizedBox(height: r.rh(6)),
+                _SkeletonBar(height: r.rh(10), radius: 4),
+              ],
+            ),
+          ),
+          SizedBox(width: r.rw(12)),
+          _SkeletonBar(height: r.rh(10), width: r.rw(32), radius: 4),
+        ],
+      ),
     );
   }
 }

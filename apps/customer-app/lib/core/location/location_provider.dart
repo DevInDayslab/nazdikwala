@@ -57,10 +57,29 @@ class GeoLocationNotifier extends AsyncNotifier<GeoLocationState> {
   }
 }
 
+GeoCoordinates? _savedOnboardingCoordinates(OnboardingState onboarding) {
+  if (!onboarding.hasUserChosenLocation) return null;
+  return GeoCoordinates(
+    latitude: onboarding.latitude!,
+    longitude: onboarding.longitude!,
+    source: GeoLocationSource.savedAddress,
+  );
+}
+
 final currentCoordinatesProvider = Provider<GeoCoordinates>((ref) {
+  final saved = _savedOnboardingCoordinates(ref.watch(onboardingProvider));
+  if (saved != null) return saved;
   final location = ref.watch(geoLocationProvider);
   return location.maybeWhen(
     data: (value) => value.coordinates,
     orElse: () => GeoCoordinates.bhopal,
   );
 });
+
+/// Waits for GPS only when the user has not already chosen a place.
+Future<GeoCoordinates> awaitResolvedCoordinates(Ref ref) async {
+  final saved = _savedOnboardingCoordinates(ref.read(onboardingProvider));
+  if (saved != null) return saved;
+  final location = await ref.watch(geoLocationProvider.future);
+  return location.coordinates;
+}

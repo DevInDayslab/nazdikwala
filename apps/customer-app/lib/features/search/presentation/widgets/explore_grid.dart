@@ -17,6 +17,7 @@ class ExploreGrid extends StatelessWidget {
     this.isLoading = false,
     this.errorMessage,
     this.onRetry,
+    this.onRefresh,
     this.onTileTap,
   });
 
@@ -26,6 +27,7 @@ class ExploreGrid extends StatelessWidget {
   final bool isLoading;
   final String? errorMessage;
   final VoidCallback? onRetry;
+  final Future<void> Function()? onRefresh;
   final ValueChanged<ExploreTile>? onTileTap;
 
   @override
@@ -43,21 +45,37 @@ class ExploreGrid extends StatelessWidget {
               ? const _ExploreSkeletonList()
               : errorMessage != null
               ? _ExploreError(message: errorMessage!, onRetry: onRetry)
-              : tiles.isEmpty
-              ? const _ExploreEmpty()
-              : ListView.builder(
-                  key: const Key('explore-grid'),
-                  physics: const BouncingScrollPhysics(),
-                  padding: EdgeInsets.only(bottom: r.rh(12)),
-                  itemCount: tiles.length,
-                  itemBuilder: (context, index) {
-                    final tile = tiles[index];
-                    return ExplorePostCard(
-                      key: Key('explore-tile-${tile.id}'),
-                      tile: tile,
-                      onTap: () => onTileTap?.call(tile),
-                    );
-                  },
+              : RefreshIndicator(
+                  color: AppColors.homeNavActive,
+                  onRefresh: onRefresh ?? () async {},
+                  child: tiles.isEmpty
+                      ? CustomScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: BouncingScrollPhysics(),
+                          ),
+                          slivers: const [
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: _ExploreEmpty(),
+                            ),
+                          ],
+                        )
+                      : ListView.builder(
+                          key: const Key('explore-grid'),
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: BouncingScrollPhysics(),
+                          ),
+                          padding: EdgeInsets.only(bottom: r.rh(12)),
+                          itemCount: tiles.length,
+                          itemBuilder: (context, index) {
+                            final tile = tiles[index];
+                            return ExplorePostCard(
+                              key: Key('explore-tile-${tile.id}'),
+                              tile: tile,
+                              onTap: () => onTileTap?.call(tile),
+                            );
+                          },
+                        ),
                 ),
         ),
       ],

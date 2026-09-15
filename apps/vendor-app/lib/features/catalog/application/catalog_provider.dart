@@ -21,7 +21,6 @@ class CatalogNotifier extends AsyncNotifier<List<CatalogItem>> {
   }
 
   Future<void> refresh() async {
-    state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       if (!AppConfig.useApi) {
         return List<CatalogItem>.of(CatalogPreviewData.items);
@@ -128,7 +127,10 @@ class CatalogNotifier extends AsyncNotifier<List<CatalogItem>> {
     await ref
         .read(catalogRepositoryProvider)
         .updateAvailability(id, isAvailable);
-    await refresh();
+    state = AsyncData([
+      for (final entry in _currentItems)
+        if (entry.id == id) entry.copyWith(isAvailable: isAvailable) else entry,
+    ]);
   }
 }
 

@@ -14,6 +14,7 @@ class HomeFeedSection extends StatelessWidget {
     this.sponsoredBanners = HomeMockData.sponsoredBanners,
     this.sellers = HomeMockData.topSellers,
     this.products = HomeMockData.topProducts,
+    this.sponsoredBannersLoading = false,
     this.sellersLoading = false,
     this.productsLoading = false,
     this.onSellersSeeAll,
@@ -24,6 +25,7 @@ class HomeFeedSection extends StatelessWidget {
   final List<HomeSponsoredBannerData> sponsoredBanners;
   final List<HomeSellerItem> sellers;
   final List<HomeProductItem> products;
+  final bool sponsoredBannersLoading;
   final bool sellersLoading;
   final bool productsLoading;
   final VoidCallback? onSellersSeeAll;
@@ -34,7 +36,10 @@ class HomeFeedSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        HomeSponsoredBanner(banners: sponsoredBanners),
+        HomeSponsoredBanner(
+          banners: sponsoredBanners,
+          isLoading: sponsoredBannersLoading,
+        ),
         const VGapPx(20),
         HomeSellersSection(
           sellers: sellers,

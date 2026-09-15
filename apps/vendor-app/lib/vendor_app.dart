@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/app_logo.dart';
 import 'features/auth/application/auth_provider.dart';
 import 'features/auth/presentation/auth_screen.dart';
 import 'features/home/presentation/vendor_shell_screen.dart';
@@ -27,7 +29,13 @@ class VendorApp extends ConsumerWidget {
     AsyncValue<VendorProfile?> vendorAsync,
   ) {
     return vendorAsync.when(
-      loading: () => const _SplashGate(),
+      loading: () {
+        final cached = ref.read(vendorProfileLocalStoreProvider).loadProfile();
+        if (cached != null) {
+          return _vendorHome(ref, cached);
+        }
+        return const _SplashGate();
+      },
       error: (_, _) {
         final cached = ref.read(vendorProfileLocalStoreProvider).loadProfile();
         if (cached != null) {
@@ -78,7 +86,34 @@ class _SplashGate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      body: Center(child: CircularProgressIndicator()),
+      backgroundColor: AppColors.background,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppLogo(fontSize: 32, walaColor: AppColors.vendorDark),
+            SizedBox(height: 8),
+            Text(
+              'Vendor Partner',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textSecondary,
+                letterSpacing: 0.3,
+              ),
+            ),
+            SizedBox(height: 40),
+            SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

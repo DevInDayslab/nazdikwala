@@ -166,6 +166,7 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
         createdAt: messageJson['createdAt'] as String? ?? '',
         timeLabel: messageJson['timeLabel'] as String? ?? '',
         isRead: messageJson['isRead'] as bool? ?? false,
+        mediaUrl: messageJson['mediaUrl'] as String?,
       ),
     );
     if (message.id.isEmpty) return;
@@ -480,6 +481,7 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       text: message.body,
       timestamp: DateTime.tryParse(message.createdAt) ?? DateTime.now(),
       isRead: message.isRead,
+      mediaUrl: message.mediaUrl,
     );
   }
 }

@@ -125,7 +125,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ChatHeader(
               conversation: conversation,
               onBack: () => popOrGoHome(context),
-              onCall: conversation.kind == ConversationKind.seller
+              onCall: conversation.shopId != null
                   ? () => launchPhoneCall(
                         conversation.peerPhone,
                         onError: (message) {
@@ -135,15 +135,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         },
                       )
                   : null,
-              onInfo: conversation.kind != ConversationKind.seller
-                  ? () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Conversation details'),
-                        ),
-                      );
-                    }
-                  : null,
+              onInfo: _headerInfoAction(context, conversation),
             ),
             Expanded(
               child: messages.isEmpty
@@ -172,6 +164,24 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
       ),
     );
+  }
+
+  VoidCallback? _headerInfoAction(
+    BuildContext context,
+    Conversation conversation,
+  ) {
+    final orderId = conversation.orderId;
+    if (orderId != null && orderId.isNotEmpty) {
+      return () => openOrderTrack(context, orderId);
+    }
+    if (conversation.shopId != null) {
+      return null;
+    }
+    return () {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Conversation details')),
+      );
+    };
   }
 
   String _readOnlyMessage(ConversationKind kind) {

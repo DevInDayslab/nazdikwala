@@ -78,11 +78,11 @@ Map<String, dynamic> buildVendorCreatePayload({
   };
 }
 
-Future<void> persistOnboardingBrandingPaths(
+Future<VendorBrandingPaths> persistOnboardingBrandingPaths(
   WidgetRef ref,
   VendorOnboardingDraft draft,
-) async {
-  await ref.read(vendorBrandingLocalStoreProvider).save(
+) {
+  return ref.read(vendorBrandingLocalStoreProvider).persistDurable(
         VendorBrandingPaths(
           coverImagePath: draft.coverImagePath,
           profileImagePath: draft.profileImagePath,
@@ -103,7 +103,9 @@ Future<({String? coverImageUrl, String? imageUrl})> uploadOnboardingBranding(
   String? imageUrl;
 
   final coverPath = draft.coverImagePath;
-  if (coverPath != null && await File(coverPath).exists()) {
+  if (coverPath != null &&
+      coverPath.isNotEmpty &&
+      await File(coverPath).exists()) {
     coverImageUrl = await uploader.uploadImageFile(
       filePath: coverPath,
       purpose: 'vendor_banner',
@@ -111,7 +113,9 @@ Future<({String? coverImageUrl, String? imageUrl})> uploadOnboardingBranding(
   }
 
   final profilePath = draft.profileImagePath;
-  if (profilePath != null && await File(profilePath).exists()) {
+  if (profilePath != null &&
+      profilePath.isNotEmpty &&
+      await File(profilePath).exists()) {
     imageUrl = await uploader.uploadImageFile(
       filePath: profilePath,
       purpose: 'profile_image',
@@ -129,7 +133,8 @@ Future<void> syncPendingVendorBranding(WidgetRef ref) async {
   final paths = await localStore.read();
   if (paths.isEmpty) return;
 
-  final profile = ref.read(myVendorProvider).asData?.value;
+  var profile = ref.read(myVendorProvider).asData?.value;
+  profile ??= await ref.read(vendorRepositoryProvider).tryGetMyVendor();
   if (profile == null) return;
 
   final uploader = ref.read(mediaUploadServiceProvider);
@@ -158,6 +163,7 @@ Future<void> syncPendingVendorBranding(WidgetRef ref) async {
   await ref.read(vendorProfileProvider.notifier).updateProfile(body);
   await localStore.clear();
   ref.invalidate(myVendorProvider);
+  ref.invalidate(vendorBrandingPathsProvider);
 }
 
 Future<void> createOnboardingCatalogProducts(
@@ -181,10 +187,15 @@ Future<Map<String, dynamic>> submitVendorOnboarding(WidgetRef ref) async {
     throw StateError('Shop location is required before launch.');
   }
 
-  await persistOnboardingBrandingPaths(ref, draft);
-  final branding = await uploadOnboardingBranding(ref, draft);
+  final paths = await persistOnboardingBrandingPaths(ref, draft);
+  final uploadDraft = draft.copyWith(
+    coverImagePath: paths.coverImagePath ?? draft.coverImagePath,
+    profileImagePath: paths.profileImagePath ?? draft.profileImagePath,
+  );
+  ref.read(vendorOnboardingDraftProvider.notifier).update((_) => uploadDraft);
+  final branding = await uploadOnboardingBranding(ref, uploadDraft);
   final payload = buildVendorCreatePayload(
-    draft: draft,
+    draft: uploadDraft,
     location: location,
     coverImageUrl: branding.coverImageUrl,
     imageUrl: branding.imageUrl,
@@ -194,12 +205,21 @@ Future<Map<String, dynamic>> submitVendorOnboarding(WidgetRef ref) async {
     return {'id': 'preview-vendor', 'name': payload['name']};
   }
 
-    try {
+  final localStore = ref.read(vendorBrandingLocalStoreProvider);
+  try {
     final created =
         await ref.read(vendorOnboardingRepositoryProvider).createVendor(payload);
     await ref.read(vendorProfileLocalStoreProvider).saveProfileFromApi(created);
-    await createOnboardingCatalogProducts(ref, draft);
-    await ref.read(vendorBrandingLocalStoreProvider).clear();
+    await createOnboardingCatalogProducts(ref, uploadDraft);
+    await localStore.save(
+      VendorBrandingPaths(
+        coverImagePath:
+            branding.coverImageUrl != null ? null : paths.coverImagePath,
+        profileImagePath:
+            branding.imageUrl != null ? null : paths.profileImagePath,
+      ),
+    );
+    ref.invalidate(vendorBrandingPathsProvider);
     return created;
   } on Object catch (error) {
     final message = error.toString();

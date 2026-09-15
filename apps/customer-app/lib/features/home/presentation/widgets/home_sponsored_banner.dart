@@ -14,9 +14,11 @@ class HomeSponsoredBanner extends ConsumerStatefulWidget {
   const HomeSponsoredBanner({
     super.key,
     required this.banners,
+    this.isLoading = false,
   });
 
   final List<HomeSponsoredBannerData> banners;
+  final bool isLoading;
 
   @override
   ConsumerState<HomeSponsoredBanner> createState() => _HomeSponsoredBannerState();
@@ -78,6 +80,7 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    if (widget.isLoading) return _SponsoredBannerShell(r: r);
     final banners = widget.banners;
     if (banners.isEmpty) return const SizedBox.shrink();
 
@@ -309,6 +312,92 @@ class _Dot extends StatelessWidget {
             ? Colors.white
             : Colors.white.withValues(alpha: 0.35),
         borderRadius: BorderRadius.circular(r.rw(999)),
+      ),
+    );
+  }
+}
+
+class _SponsoredBannerShell extends StatefulWidget {
+  const _SponsoredBannerShell({required this.r});
+
+  final AppResponsive r;
+
+  @override
+  State<_SponsoredBannerShell> createState() => _SponsoredBannerShellState();
+}
+
+class _SponsoredBannerShellState extends State<_SponsoredBannerShell>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.r;
+    return Padding(
+      padding: r.homePadding.copyWith(top: 0, bottom: 0),
+      child: FadeTransition(
+        opacity: Tween<double>(begin: 0.45, end: 1).animate(_controller),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(r.radiusLg),
+          child: ColoredBox(
+            color: AppColors.surface,
+            child: SizedBox(
+              height: r.rh(196),
+              width: double.infinity,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  r.rw(16),
+                  r.rh(16),
+                  r.rw(16),
+                  r.rh(16),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(r.radiusXl),
+                      ),
+                      child: SizedBox(height: r.rh(20), width: r.rw(72)),
+                    ),
+                    SizedBox(height: r.rh(16)),
+                    DecoratedBox(
+                      decoration: const BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.all(Radius.circular(6)),
+                      ),
+                      child: SizedBox(height: r.rh(20), width: r.rw(200)),
+                    ),
+                    SizedBox(height: r.rh(8)),
+                    DecoratedBox(
+                      decoration: const BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.all(Radius.circular(6)),
+                      ),
+                      child: SizedBox(height: r.rh(12), width: r.rw(140)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -80,8 +80,8 @@ class HomeCardImage extends StatelessWidget {
     }
 
     final pixelRatio = View.of(context).devicePixelRatio;
-    final cacheWidth = _cachePx(width, pixelRatio);
-    final cacheHeight = _cachePx(height, pixelRatio);
+    final cacheWidth = cachePx(width, pixelRatio);
+    final cacheHeight = cachePx(height, pixelRatio);
 
     if (_inWidgetTest) {
       return Image.network(
@@ -109,16 +109,53 @@ class HomeCardImage extends StatelessWidget {
     );
   }
 
-  int? _cachePx(double logical, double pixelRatio) {
-    if (!logical.isFinite || logical <= 0) return null;
-    return (logical * pixelRatio).round().clamp(1, 4096);
-  }
 }
 
 bool get _inWidgetTest =>
     WidgetsBinding.instance.runtimeType.toString().contains(
       'TestWidgetsFlutterBinding',
     );
+
+int? cachePx(double logical, double pixelRatio) {
+  if (!logical.isFinite || logical <= 0) return null;
+  return (logical * pixelRatio).round().clamp(1, 4096);
+}
+
+Widget cachedRemoteImage({
+  required BuildContext context,
+  required String url,
+  required double width,
+  required double height,
+  BoxFit fit = BoxFit.cover,
+  Widget? error,
+}) {
+  final pixelRatio = View.of(context).devicePixelRatio;
+  final cacheWidth = cachePx(width, pixelRatio);
+  final cacheHeight = cachePx(height, pixelRatio);
+  if (_inWidgetTest) {
+    return Image.network(
+      url,
+      width: width,
+      height: height,
+      fit: fit,
+      cacheWidth: cacheWidth,
+      cacheHeight: cacheHeight,
+      errorBuilder: (context, err, stackTrace) =>
+          error ?? const SizedBox.shrink(),
+    );
+  }
+  return CachedNetworkImage(
+    imageUrl: url,
+    width: width,
+    height: height,
+    fit: fit,
+    memCacheWidth: cacheWidth,
+    memCacheHeight: cacheHeight,
+    fadeInDuration: Duration.zero,
+    fadeOutDuration: Duration.zero,
+    errorWidget: (context, url, err) => error ?? const SizedBox.shrink(),
+  );
+}
 
 class _Placeholder extends StatelessWidget {
   const _Placeholder({

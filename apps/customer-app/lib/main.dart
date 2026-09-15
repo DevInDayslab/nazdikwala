@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,10 +19,6 @@ import 'features/notifications/data/fcm_runtime.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await DeviceConfig.load();
-  await FcmRuntime.initialize();
-  if (DeviceConfig.isMsg91Configured) {
-    OtpService.initializeWidget();
-  }
   final prefs = await SharedPreferences.getInstance();
   final tokens = TokenStorage(prefs);
   await tokens.hydrate();
@@ -36,7 +34,7 @@ Future<void> main() async {
   );
 }
 
-class CustomerApp extends ConsumerWidget {
+class CustomerApp extends ConsumerStatefulWidget {
   CustomerApp({
     super.key,
     required SharedPreferences prefs,
@@ -46,14 +44,34 @@ class CustomerApp extends ConsumerWidget {
   final GoRouter _router;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    FcmRuntime.bind(ref);
+  ConsumerState<CustomerApp> createState() => _CustomerAppState();
+}
+
+class _CustomerAppState extends ConsumerState<CustomerApp> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_initDeferred());
+    });
+  }
+
+  Future<void> _initDeferred() async {
+    if (DeviceConfig.isMsg91Configured) {
+      OtpService.initializeWidget();
+    }
+    await FcmRuntime.initialize();
+    if (mounted) FcmRuntime.bind(ref);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return MaterialApp.router(
       title: 'Nazdikwala',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       scaffoldMessengerKey: scaffoldMessengerKey,
-      routerConfig: _router,
+      routerConfig: widget._router,
     );
   }
 }

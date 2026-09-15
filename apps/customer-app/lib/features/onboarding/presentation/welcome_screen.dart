@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_constants.dart';
@@ -114,9 +115,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
         ref.read(onboardingProvider.notifier).setPhoneNumber(linkedPhone);
       }
 
-      await ref.read(onboardingProvider.notifier).markAuthenticated(
-            fullName: session.name ?? google.displayName,
-          );
+      await ref
+          .read(onboardingProvider.notifier)
+          .markAuthenticated(fullName: session.name ?? google.displayName);
       if (!mounted) return;
 
       final accessToken = ref.read(tokenStorageProvider).accessTokenOrNull;
@@ -153,173 +154,177 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     if (digits.length == 10) return digits;
     return null;
   }
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              AppColors.welcomeBgTop,
-              AppColors.welcomeBgBottom,
-            ],
-          ),
-        ),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: r.screenPadding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                VGapPx(20),
-                const AppLogo(sizeFraction: 0.154),
-                VGapPx(28),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Welcome to Nazdikwala',
-                    maxLines: 1,
-                    softWrap: false,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(26),
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                      height: 1.2,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                ),
-                VGapPx(10),
-                Text(
-                  'Find shops, services and deals nearby. Enter your number to get started.',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(15),
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.textSecondary,
-                    height: 1.55,
-                  ),
-                ),
-                VGapPx(32),
-                Text(
-                  'Mobile Number',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(13),
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF4B5563),
-                  ),
-                ),
-                VGapPx(10),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark.copyWith(
+        statusBarColor: AppColors.surface,
+        systemNavigationBarColor: AppColors.surface,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: AppColors.surface,
+        body: ClipRRect(
+          borderRadius: BorderRadius.circular(r.rw(32)),
+          child: ColoredBox(
+            color: AppColors.surface,
+            child: SafeArea(
+              child: SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: r.screenPadding,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _CountryCodeBox(),
-                    HGapPx(10),
-                    Expanded(
-                      child: _PhoneInputField(
-                        controller: _phoneController,
-                        focusNode: _phoneFocusNode,
-                        errorText: _phoneError,
-                        onChanged: () {
-                          if (_phoneError != null) {
-                            setState(() => _phoneError = null);
-                          }
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                if (_phoneError != null) ...[
-                  VGapPx(8),
-                  Text(
-                    _phoneError!,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(13),
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.error,
-                    ),
-                  ),
-                ],
-                VGapPx(24),
-                _SendOtpButton(
-                  onPressed: _sendOtp,
-                  isLoading: _isSendingOtp,
-                ),
-                VGapPx(16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Divider(
-                        color: AppColors.border.withValues(alpha: 0.8),
-                        thickness: 1,
-                      ),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: r.rw(14)),
+                    VGapPx(20),
+                    const AppLogo(sizeFraction: 0.154),
+                    VGapPx(28),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
                       child: Text(
-                        'or',
+                        'Welcome to Nazdikwala',
+                        maxLines: 1,
+                        softWrap: false,
                         style: GoogleFonts.inter(
-                          fontSize: r.sp(13),
-                          color: AppColors.textMuted,
-                          fontWeight: FontWeight.w400,
+                          fontSize: r.sp(26),
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                          height: 1.2,
+                          letterSpacing: -0.3,
                         ),
                       ),
                     ),
-                    Expanded(
-                      child: Divider(
-                        color: AppColors.border.withValues(alpha: 0.8),
-                        thickness: 1,
+                    VGapPx(10),
+                    Text(
+                      'Find shops, services and deals nearby. Enter your number to get started.',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(15),
+                        fontWeight: FontWeight.w400,
+                        color: AppColors.textSecondary,
+                        height: 1.55,
                       ),
                     ),
-                  ],
-                ),
-                VGapPx(16),
-                _ContinueWithGoogleButton(
-                  onPressed: _continueWithGoogle,
-                  isLoading: _isGoogleLoading,
-                ),
-                VGapPx(16),
-                Center(
-                  child: Text.rich(
-                    TextSpan(
+                    VGapPx(32),
+                    Text(
+                      'Mobile Number',
                       style: GoogleFonts.inter(
                         fontSize: r.sp(13),
-                        color: AppColors.textSecondary,
-                        height: 1.4,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF4B5563),
                       ),
+                    ),
+                    VGapPx(10),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        const TextSpan(
-                          text: 'By continuing, you agree to our ',
-                        ),
-                        TextSpan(
-                          text: 'Terms',
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(13),
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.welcomeLink,
-                          ),
-                        ),
-                        const TextSpan(text: ' & '),
-                        TextSpan(
-                          text: 'Privacy Policy',
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(13),
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.welcomeLink,
+                        _CountryCodeBox(),
+                        HGapPx(10),
+                        Expanded(
+                          child: _PhoneInputField(
+                            controller: _phoneController,
+                            focusNode: _phoneFocusNode,
+                            errorText: _phoneError,
+                            onChanged: () {
+                              if (_phoneError != null) {
+                                setState(() => _phoneError = null);
+                              }
+                            },
                           ),
                         ),
                       ],
                     ),
-                    textAlign: TextAlign.center,
-                  ),
+                    if (_phoneError != null) ...[
+                      VGapPx(8),
+                      Text(
+                        _phoneError!,
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(13),
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.error,
+                        ),
+                      ),
+                    ],
+                    VGapPx(24),
+                    _SendOtpButton(
+                      onPressed: _sendOtp,
+                      isLoading: _isSendingOtp,
+                    ),
+                    VGapPx(16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Divider(
+                            color: AppColors.border.withValues(alpha: 0.8),
+                            thickness: 1,
+                          ),
+                        ),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: r.rw(14)),
+                          child: Text(
+                            'or',
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(13),
+                              color: AppColors.textMuted,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Divider(
+                            color: AppColors.border.withValues(alpha: 0.8),
+                            thickness: 1,
+                          ),
+                        ),
+                      ],
+                    ),
+                    VGapPx(16),
+                    _ContinueWithGoogleButton(
+                      onPressed: _continueWithGoogle,
+                      isLoading: _isGoogleLoading,
+                    ),
+                    VGapPx(16),
+                    Center(
+                      child: Text.rich(
+                        TextSpan(
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(13),
+                            color: AppColors.textSecondary,
+                            height: 1.4,
+                          ),
+                          children: [
+                            const TextSpan(
+                              text: 'By continuing, you agree to our ',
+                            ),
+                            TextSpan(
+                              text: 'Terms',
+                              style: GoogleFonts.inter(
+                                fontSize: r.sp(13),
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.welcomeLink,
+                              ),
+                            ),
+                            const TextSpan(text: ' & '),
+                            TextSpan(
+                              text: 'Privacy Policy',
+                              style: GoogleFonts.inter(
+                                fontSize: r.sp(13),
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.welcomeLink,
+                              ),
+                            ),
+                          ],
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    VGapPx(24),
+                  ],
                 ),
-                VGapPx(24),
-              ],
+              ),
             ),
           ),
         ),
@@ -419,10 +424,7 @@ class _PhoneInputField extends StatelessWidget {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: borderRadius,
-            borderSide: BorderSide(
-              color: borderColor,
-              width: 2,
-            ),
+            borderSide: BorderSide(color: borderColor, width: 2),
           ),
           border: OutlineInputBorder(
             borderRadius: borderRadius,
@@ -438,10 +440,7 @@ class _PhoneInputField extends StatelessWidget {
 }
 
 class _SendOtpButton extends StatelessWidget {
-  const _SendOtpButton({
-    required this.onPressed,
-    this.isLoading = false,
-  });
+  const _SendOtpButton({required this.onPressed, this.isLoading = false});
 
   final VoidCallback? onPressed;
   final bool isLoading;
@@ -449,12 +448,13 @@ class _SendOtpButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final radius = BorderRadius.circular(r.buttonHeight / 2);
 
     return Container(
       width: double.infinity,
-      height: r.rh(54),
+      height: r.buttonHeight,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(r.radiusMd),
+        borderRadius: radius,
         boxShadow: [
           BoxShadow(
             color: AppColors.welcomeButton.withValues(alpha: 0.28),
@@ -468,16 +468,15 @@ class _SendOtpButton extends StatelessWidget {
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.welcomeButton,
           foregroundColor: Colors.white,
-          disabledBackgroundColor:
-              AppColors.welcomeButton.withValues(alpha: 0.75),
+          disabledBackgroundColor: AppColors.welcomeButton.withValues(
+            alpha: 0.75,
+          ),
           disabledForegroundColor: Colors.white,
           elevation: 0,
           shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(r.radiusMd),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: radius),
           textStyle: GoogleFonts.inter(
-            fontSize: r.sp(16),
+            fontSize: r.sp(14),
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -490,7 +489,15 @@ class _SendOtpButton extends StatelessWidget {
                   color: Colors.white,
                 ),
               )
-            : const Text('Send OTP'),
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(LucideIcons.phone, size: r.sp(20)),
+                  SizedBox(width: r.rw(10)),
+                  const Text('Send OTP'),
+                ],
+              ),
       ),
     );
   }
@@ -508,10 +515,11 @@ class _ContinueWithGoogleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final radius = BorderRadius.circular(r.buttonHeight / 2);
 
     return SizedBox(
       width: double.infinity,
-      height: r.rh(54),
+      height: r.buttonHeight,
       child: OutlinedButton(
         onPressed: isLoading ? null : onPressed,
         style: OutlinedButton.styleFrom(
@@ -519,11 +527,9 @@ class _ContinueWithGoogleButton extends StatelessWidget {
           foregroundColor: AppColors.textPrimary,
           disabledForegroundColor: AppColors.textPrimary,
           side: const BorderSide(color: AppColors.inputBorder, width: 1.5),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(r.radiusMd),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: radius),
           textStyle: GoogleFonts.inter(
-            fontSize: r.sp(16),
+            fontSize: r.sp(14),
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -536,10 +542,100 @@ class _ContinueWithGoogleButton extends StatelessWidget {
                   color: AppColors.textPrimary,
                 ),
               )
-            : const Text('Continue with Google'),
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _GoogleGMark(size: r.sp(22)),
+                  SizedBox(width: r.rw(10)),
+                  const Text('Continue with Google'),
+                ],
+              ),
       ),
     );
   }
+}
+
+class _GoogleGMark extends StatelessWidget {
+  const _GoogleGMark({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: size,
+      child: CustomPaint(painter: _GoogleGPainter()),
+    );
+  }
+}
+
+class _GoogleGPainter extends CustomPainter {
+  static const _blue = Color(0xFF4285F4);
+  static const _green = Color(0xFF34A853);
+  static const _yellow = Color(0xFFFBBC05);
+  static const _red = Color(0xFFEA4335);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 48, size.height / 48);
+
+    canvas.drawPath(
+      Path()
+        ..moveTo(24, 9.5)
+        ..relativeCubicTo(3.54, 0, 6.71, 1.22, 9.21, 3.6)
+        ..relativeLineTo(6.85, -6.85)
+        ..cubicTo(35.9, 2.38, 30.47, 0, 24, 0)
+        ..cubicTo(14.62, 0, 6.51, 5.38, 2.56, 13.22)
+        ..relativeLineTo(7.98, 6.19)
+        ..cubicTo(12.43, 13.72, 17.74, 9.5, 24, 9.5)
+        ..close(),
+      Paint()..color = _red,
+    );
+
+    canvas.drawPath(
+      Path()
+        ..moveTo(46.98, 24.55)
+        ..relativeCubicTo(0, -1.57, -0.15, -3.09, -0.38, -4.55)
+        ..lineTo(24, 20)
+        ..relativeLineTo(0, 8.51)
+        ..relativeLineTo(12.8, 0)
+        ..relativeCubicTo(-0.58, 2.96, -2.26, 5.48, -4.78, 7.18)
+        ..relativeLineTo(7.73, 6)
+        ..relativeCubicTo(4.51, -4.18, 7.09, -10.36, 7.09, -17.14)
+        ..close(),
+      Paint()..color = _blue,
+    );
+
+    canvas.drawPath(
+      Path()
+        ..moveTo(10.53, 28.59)
+        ..relativeCubicTo(-0.48, -1.45, -0.76, -2.99, -0.76, -4.59)
+        ..relativeCubicTo(0, -1.6, 0.27, -3.14, 0.76, -4.59)
+        ..relativeLineTo(-7.97, -6.19)
+        ..cubicTo(0.92, 16.46, 0, 20.12, 0, 24)
+        ..relativeCubicTo(0, 3.88, 0.92, 7.54, 2.56, 10.78)
+        ..relativeLineTo(7.97, -6.19)
+        ..close(),
+      Paint()..color = _yellow,
+    );
+
+    canvas.drawPath(
+      Path()
+        ..moveTo(24, 48)
+        ..relativeCubicTo(6.48, 0, 11.93, -2.13, 15.89, -5.81)
+        ..relativeLineTo(-7.73, -6)
+        ..relativeCubicTo(-2.15, 1.45, -4.92, 2.3, -8.16, 2.3)
+        ..relativeCubicTo(-6.26, 0, -11.57, -4.22, -13.47, -9.91)
+        ..relativeLineTo(-7.98, 6.19)
+        ..cubicTo(6.51, 42.62, 14.62, 48, 24, 48)
+        ..close(),
+      Paint()..color = _green,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _PhoneNumberFormatter extends TextInputFormatter {

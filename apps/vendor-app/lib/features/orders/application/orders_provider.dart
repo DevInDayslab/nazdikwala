@@ -69,7 +69,6 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
   }
 
   Future<void> refresh() async {
-    state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       if (!AppConfig.useApi) {
         return const VendorOrdersState(

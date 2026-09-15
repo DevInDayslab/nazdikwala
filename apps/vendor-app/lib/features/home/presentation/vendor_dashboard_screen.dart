@@ -353,7 +353,10 @@ class _PendingRequestsBannerState extends State<_PendingRequestsBanner> {
   void initState() {
     super.initState();
     _syncExpiryLabel();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _syncExpiryLabel());
+    _timer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _syncExpiryLabel(),
+    );
   }
 
   @override
@@ -735,6 +738,11 @@ class _RecentOrderTile extends StatelessWidget {
     final itemLabel = order.itemCount == 1
         ? '1 item'
         : '${order.itemCount} items';
+    final subtitleStyle = GoogleFonts.inter(
+      fontSize: r.sp(12),
+      fontWeight: FontWeight.w500,
+      color: AppColors.textSecondary,
+    );
 
     return InkWell(
       onTap: onTap,
@@ -765,13 +773,13 @@ class _RecentOrderTile extends StatelessWidget {
                   ),
                   VGapPx(3),
                   Text(
-                    '${order.orderNumber} · $itemLabel',
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(12),
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary,
-                    ),
+                    order.orderNumber,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: subtitleStyle,
                   ),
+                  VGapPx(2),
+                  Text(itemLabel, style: subtitleStyle),
                 ],
               ),
             ),

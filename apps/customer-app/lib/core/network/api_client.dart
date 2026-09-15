@@ -234,6 +234,21 @@ class ApiClient {
       return response.data ?? {};
     });
   }
+
+  Future<Uint8List> getBytes(String path) async {
+    return runApiRequest(() async {
+      final requestPath = path.startsWith('http')
+          ? path
+          : path.startsWith('/')
+              ? path
+              : '/$path';
+      final response = await _dio.get<List<int>>(
+        requestPath,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return Uint8List.fromList(response.data ?? const []);
+    });
+  }
 }
 
 final tokenStorageProvider = Provider<TokenStorage>(

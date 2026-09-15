@@ -202,6 +202,7 @@ class _BookingList<T> extends StatelessWidget {
     final r = context.r;
 
     return asyncValue.when(
+      skipLoadingOnReload: true,
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, _) => Center(child: Text(error.toString())),
       data: (bookings) {

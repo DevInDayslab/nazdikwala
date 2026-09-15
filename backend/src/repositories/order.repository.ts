@@ -1,6 +1,12 @@
 import { and, asc, desc, eq, inArray, lt, lte, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
+import {
+  autoCompleteAfter,
+  VENDOR_ACTIVE_STATUSES,
+  VENDOR_COMPLETED_STATUSES,
+  VENDOR_PENDING_STATUSES,
+} from "../domain/order-state-machine.js";
 import type * as schema from "../db/schema/index.js";
 import {
   idempotencyKeys,
@@ -23,23 +29,6 @@ const ACTIVE_STATUSES = [
 ] as const;
 
 const PAST_STATUSES = [
-  "COMPLETED",
-  "CANCELLED",
-  "REJECTED",
-  "EXPIRED",
-] as const;
-
-const VENDOR_PENDING_STATUSES = ["PENDING_VENDOR_ACCEPTANCE"] as const;
-
-const VENDOR_ACTIVE_STATUSES = [
-  "CONFIRMED",
-  "PACKING",
-  "OUT_FOR_DELIVERY",
-  "DELIVERED",
-  "DISPUTED",
-] as const;
-
-const VENDOR_COMPLETED_STATUSES = [
   "COMPLETED",
   "CANCELLED",
   "REJECTED",
@@ -282,6 +271,20 @@ export class OrderRepository {
     });
 
     return order;
+  }
+
+  async completeIfDelivered(orderId: string, changedByUserId?: string) {
+    const order = await this.findById(orderId);
+    if (!order || autoCompleteAfter(order.orderStatus) !== "COMPLETED") {
+      return order;
+    }
+    return this.updateOrderStatus({
+      orderId,
+      fromStatus: order.orderStatus,
+      toStatus: "COMPLETED",
+      changedByUserId,
+      timestamps: { completedAt: new Date() },
+    });
   }
 
   async listPayments(orderId: string) {

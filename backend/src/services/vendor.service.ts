@@ -79,6 +79,28 @@ export class VendorService {
   async getMyVendor(userId: string) {
     let vendor = await this.requireOwnedVendor(userId);
 
+    if (!vendor.imageUrl || !vendor.coverImageUrl) {
+      const [profileAsset, bannerAsset] = await Promise.all([
+        vendor.imageUrl
+          ? Promise.resolve(null)
+          : this.repos.media.findLatestUploadedByOwner(userId, "profile_image"),
+        vendor.coverImageUrl
+          ? Promise.resolve(null)
+          : this.repos.media.findLatestUploadedByOwner(userId, "vendor_banner"),
+      ]);
+      const patch: { imageUrl?: string; coverImageUrl?: string } = {};
+      if (!vendor.imageUrl && profileAsset?.url) {
+        patch.imageUrl = profileAsset.url;
+      }
+      if (!vendor.coverImageUrl && bannerAsset?.url) {
+        patch.coverImageUrl = bannerAsset.url;
+      }
+      if (Object.keys(patch).length > 0) {
+        vendor =
+          (await this.repos.vendor.updateVendor(vendor.id, patch)) ?? vendor;
+      }
+    }
+
     if (
       this.config.apiEnv !== "production" &&
       vendor.verificationStatus === "PENDING"
