@@ -71,7 +71,7 @@ class VendorPostedJobsScreen extends ConsumerWidget {
           return ListView.separated(
             padding: r.screenInsets(top: r.rh(16), bottom: r.rh(24)),
             itemCount: jobs.length,
-            separatorBuilder: (_, __) => VGapPx(12),
+            separatorBuilder: (_, _) => VGapPx(12),
             itemBuilder: (context, index) {
               final job = jobs[index];
               return _JobCard(

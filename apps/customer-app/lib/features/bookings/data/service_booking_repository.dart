@@ -20,7 +20,7 @@ class ServiceBookingRepository {
         'serviceId': serviceId,
         'bookingDate': bookingDate,
         'bookingTime': bookingTime,
-        if (notes != null) 'notes': notes,
+        'notes': ?notes,
       },
     );
   }

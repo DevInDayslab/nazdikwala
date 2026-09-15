@@ -10,7 +10,7 @@ class JobsRepository {
   Future<void> applyToJob(String jobId, {String? message}) async {
     await _apiClient.postJson(
       '/v1/jobs/$jobId/applications',
-      body: {if (message != null) 'message': message},
+      body: {'message': ?message},
     );
   }
 }

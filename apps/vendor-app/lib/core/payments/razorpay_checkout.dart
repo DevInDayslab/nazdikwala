@@ -80,10 +80,10 @@ class RazorpayCheckout {
       'amount': amountMinor,
       'currency': 'INR',
       'name': name,
-      if (orderId != null) 'order_id': orderId,
-      if (subscriptionId != null) 'subscription_id': subscriptionId,
+      'order_id': ?orderId,
+      'subscription_id': ?subscriptionId,
       'prefill': <String, String>{
-        if (prefillContact != null) 'contact': prefillContact,
+        'contact': ?prefillContact,
         if (prefillEmail.isNotEmpty) 'email': prefillEmail,
         if (prefillName.isNotEmpty) 'name': prefillName,
       },

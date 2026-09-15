@@ -25,8 +25,8 @@ class MessagesRepositoryImpl implements MessagesRepository {
     final body = await _apiClient.postJson(
       '/v1/conversations',
       body: {
-        if (vendorId != null) 'vendorId': vendorId,
-        if (orderId != null) 'orderId': orderId,
+        'vendorId': ?vendorId,
+        'orderId': ?orderId,
       },
     );
     return _toConversationDetail(body);

@@ -9,9 +9,8 @@ import 'package:vendor_app/features/onboarding/presentation/shop_setup_screen.da
 
 class _FakeDeviceLocationService implements DeviceLocationService {
   _FakeDeviceLocationService({
-    this.serviceEnabled = true,
     this.permission = LocationPermissionOutcome.granted,
-  });
+  }) : serviceEnabled = true;
 
   final bool serviceEnabled;
   final LocationPermissionOutcome permission;

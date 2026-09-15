@@ -42,7 +42,7 @@ class VendorIntegrationsRepository {
     final body = await _apiClient.postJson(
       '/v1/vendors/me/integrations/billing-baba/connect',
       body: {
-        if (externalStoreId != null) 'externalStoreId': externalStoreId,
+        'externalStoreId': ?externalStoreId,
       },
     );
     return BillingBabaIntegrationStatus.fromJson(body);

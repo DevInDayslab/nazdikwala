@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
-import '../../discovery/application/discovery_provider.dart';
 import '../data/ad_repository_impl.dart';
 import '../domain/ad_placement.dart';
 

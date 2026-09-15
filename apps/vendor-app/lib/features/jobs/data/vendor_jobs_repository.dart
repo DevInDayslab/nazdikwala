@@ -17,11 +17,11 @@ class VendorJobsRepository {
       '/v1/vendors/me/jobs',
       body: {
         'title': title,
-        if (description != null) 'description': description,
-        if (employmentType != null) 'employmentType': employmentType,
-        if (salaryMinMinor != null) 'salaryMinMinor': salaryMinMinor,
-        if (salaryMaxMinor != null) 'salaryMaxMinor': salaryMaxMinor,
-        if (location != null) 'location': location,
+        'description': ?description,
+        'employmentType': ?employmentType,
+        'salaryMinMinor': ?salaryMinMinor,
+        'salaryMaxMinor': ?salaryMaxMinor,
+        'location': ?location,
       },
     );
   }

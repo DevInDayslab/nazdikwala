@@ -57,7 +57,7 @@ class EventsScreen extends ConsumerWidget {
                   return ListView.separated(
                     padding: EdgeInsets.all(r.rw(16)),
                     itemCount: events.length,
-                    separatorBuilder: (_, __) => VGapPx(12),
+                    separatorBuilder: (_, _) => VGapPx(12),
                     itemBuilder: (context, index) {
                       return _EventCard(event: events[index]);
                     },
