@@ -47,6 +47,9 @@ Set secrets in Railway service/environment variables, never in Git, client bundl
 | `API_ENV` | yes | Human-readable environment returned by health check. |
 | `LOG_LEVEL` | yes | Fastify structured log level; `info` in normal production, `debug` only temporarily. |
 | `DATABASE_URL` | production yes | Railway PostgreSQL connection string; server-only. |
+| `JWT_SECRET` | production yes | Access-token signing secret; must not use the dev default. Generate with `openssl rand -base64 48`. |
+| `JWT_REFRESH_SECRET` | production yes | Refresh-token signing secret; separate from `JWT_SECRET`. |
+| `CORS_ORIGINS` | production yes | Comma-separated browser origins allowed to call the API (e.g. admin/vendor web domains). |
 | `OBJECT_STORAGE_ENDPOINT` | when media enabled | S3-compatible Railway endpoint. |
 | `OBJECT_STORAGE_BUCKET`, `OBJECT_STORAGE_REGION` | when media enabled | Target bucket and region. |
 | `OBJECT_STORAGE_ACCESS_KEY`, `OBJECT_STORAGE_SECRET_KEY` | when media enabled | Scoped server-only object storage credentials. |
@@ -77,7 +80,7 @@ Until OAuth clients exist, the Google button will fail with a configuration erro
 
 Until those files and env vars exist, `Firebase.initializeApp()` fails closed (apps still run), `POST /v1/me/devices` is skipped when there is no FCM token, and the API still stores in-app inbox rows without sending FCM.
 
-Planned additions must be named and documented before use: token-signing/identity configuration, allowed CORS origins, SMS credentials, Billing Baba credentials, error-monitoring DSN, and explicit webhook verification settings. Use Railway variable references for internal services where available. Rotate keys after suspected exposure and replay/disable affected webhooks as needed.
+Planned additions must be named and documented before use: SMS credentials, Billing Baba credentials, error-monitoring DSN, and explicit webhook verification settings. Use Railway variable references for internal services where available. Rotate keys after suspected exposure and replay/disable affected webhooks as needed.
 
 For Next.js, expose only intentionally public configuration with `NEXT_PUBLIC_` (typically the API URL); server-only variables must not be prefixed `NEXT_PUBLIC_`. Flutter build configuration similarly contains only public API endpoint/environment values, never database, storage, Razorpay secret, or messaging credentials.
 
