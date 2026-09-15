@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
-import '../../../core/storage/token_storage.dart';
 
 typedef PushTokenProvider = Future<String?> Function();
 

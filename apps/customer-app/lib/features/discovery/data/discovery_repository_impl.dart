@@ -12,7 +12,7 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
     final body = await _apiClient.getJson(
       '/v1/categories',
       queryParameters: {
-        if (vendorKind != null) 'vendorKind': vendorKind,
+        'vendorKind': ?vendorKind,
       },
     );
 
@@ -47,8 +47,8 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
     final body = await _apiClient.getJson(
       '/v1/vendors/$vendorId',
       queryParameters: {
-        if (lat != null) 'lat': lat,
-        if (lng != null) 'lng': lng,
+        'lat': ?lat,
+        'lng': ?lng,
       },
     );
     return DiscoveryVendor.fromJson(body);
@@ -63,8 +63,8 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
     final body = await _apiClient.getJson(
       '/v1/vendors/by-code/$nazdikwalaId',
       queryParameters: {
-        if (lat != null) 'lat': lat,
-        if (lng != null) 'lng': lng,
+        'lat': ?lat,
+        'lng': ?lng,
       },
     );
     return DiscoveryVendor.fromJson(body);

@@ -59,8 +59,8 @@ Map<String, dynamic> buildVendorCreatePayload({
     'supportsBooking': draft.supportsBooking,
     if (draft.upiId != null) 'upiId': draft.upiId,
     if (draft.fssaiLicense != null) 'fssaiLicense': draft.fssaiLicense,
-    if (coverImageUrl != null) 'coverImageUrl': coverImageUrl,
-    if (imageUrl != null) 'imageUrl': imageUrl,
+    'coverImageUrl': ?coverImageUrl,
+    'imageUrl': ?imageUrl,
     if (openDay != null) ...{
       'openTime': _minutesTo24Hour(openDay.openMinutes),
       'closeTime': _minutesTo24Hour(openDay.closeMinutes),

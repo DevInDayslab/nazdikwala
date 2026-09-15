@@ -76,7 +76,7 @@ class _LocationLabel extends StatelessWidget {
 }
 
 class _HeaderIconButton extends StatelessWidget {
-  const _HeaderIconButton({required this.icon, this.onTap});
+  const _HeaderIconButton({required this.icon}) : onTap = null;
 
   final IconData icon;
   final VoidCallback? onTap;

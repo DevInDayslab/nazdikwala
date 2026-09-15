@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vendor_app/features/catalog/domain/catalog_item.dart';
 import 'package:vendor_app/features/catalog/presentation/add_edit_item_screen.dart';
-import 'package:vendor_app/features/catalog/presentation/catalog_screen.dart';
 import 'package:vendor_app/features/home/presentation/vendor_shell_screen.dart';
 import 'package:vendor_app/features/home/presentation/widgets/vendor_bottom_nav.dart';
 

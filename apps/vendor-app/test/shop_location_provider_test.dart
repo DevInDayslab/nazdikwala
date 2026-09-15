@@ -11,14 +11,13 @@ class _FakeDeviceLocationService implements DeviceLocationService {
   _FakeDeviceLocationService({
     this.serviceEnabled = true,
     this.permission = LocationPermissionOutcome.granted,
-    this.position = const DevicePosition(
+    this.areaLabel = 'MP Nagar Zone 2, Bhopal',
+    this.throwOnPosition = false,
+  }) : position = const DevicePosition(
       latitude: 23.2332,
       longitude: 77.4343,
       accuracyMeters: 12,
-    ),
-    this.areaLabel = 'MP Nagar Zone 2, Bhopal',
-    this.throwOnPosition = false,
-  });
+    );
 
   bool serviceEnabled;
   LocationPermissionOutcome permission;

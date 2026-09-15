@@ -73,14 +73,14 @@ class GrowthAdsRepositoryImpl {
 
   Future<AdCampaign> getCampaign(String id) async {
     final body = await _apiClient.getJson('/v1/ads/campaigns/$id');
-    return AdCampaign.fromJson(body as Map<String, dynamic>);
+    return AdCampaign.fromJson(body);
   }
 
   Future<CampaignAnalytics> getAnalytics(String campaignId) async {
     final body = await _apiClient.getJson(
       '/v1/ads/campaigns/$campaignId/analytics',
     );
-    return CampaignAnalytics.fromJson(body as Map<String, dynamic>);
+    return CampaignAnalytics.fromJson(body);
   }
 
   Future<String> createCampaign({
@@ -98,9 +98,9 @@ class GrowthAdsRepositoryImpl {
       body: {
         'name': name,
         'adType': adType.apiValue,
-        if (productId != null) 'productId': productId,
+        'productId': ?productId,
         'budgetMinor': budgetMinor,
-        if (dailyBudgetMinor != null) 'dailyBudgetMinor': dailyBudgetMinor,
+        'dailyBudgetMinor': ?dailyBudgetMinor,
         'bidAmountMinor': bidAmountMinor,
         'startsAt': _toApiDateTime(startsAt),
         if (endsAt != null) 'endsAt': _toApiDateTime(endsAt),
@@ -122,7 +122,7 @@ class GrowthAdsRepositoryImpl {
     final utc = value.toUtc();
     final date = utc.toIso8601String().substring(0, 19);
     final ms = utc.millisecond.toString().padLeft(3, '0');
-    return '${date}.${ms}Z';
+    return '$date.${ms}Z';
   }
 
   String _formatCount(int value) {

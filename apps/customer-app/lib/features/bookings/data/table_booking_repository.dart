@@ -23,9 +23,8 @@ class TableBookingRepository {
         'bookingDate': bookingDate,
         'bookingTime': bookingTime,
         'guestCount': guestCount,
-        if (estimatedAmountMinor != null)
-          'estimatedAmountMinor': estimatedAmountMinor,
-        if (notes != null) 'notes': notes,
+        'estimatedAmountMinor': ?estimatedAmountMinor,
+        'notes': ?notes,
       },
     );
   }

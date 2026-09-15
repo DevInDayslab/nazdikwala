@@ -198,7 +198,7 @@ class _BookingList extends StatelessWidget {
         return ListView.separated(
           padding: r.screenInsets(top: r.rh(16), bottom: r.rh(24)),
           itemCount: bookings.length,
-          separatorBuilder: (_, __) => VGapPx(12),
+          separatorBuilder: (_, _) => VGapPx(12),
           itemBuilder: (context, index) => itemBuilder(bookings[index]),
         );
       },

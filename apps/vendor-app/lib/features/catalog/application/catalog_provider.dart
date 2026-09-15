@@ -73,7 +73,7 @@ class CatalogNotifier extends AsyncNotifier<List<CatalogItem>> {
           'priceMinor': priceMinor,
           'mrpMinor': priceMinor,
           'isAvailable': item.isAvailable,
-          if (sectionName != null) 'sectionName': sectionName,
+          'sectionName': ?sectionName,
           'masterProductId': item.masterProductId,
         },
       );

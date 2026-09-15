@@ -369,7 +369,7 @@ class _ResultsSheet extends StatelessWidget {
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: matches.length,
-                    separatorBuilder: (_, __) => HGapPx(10),
+                    separatorBuilder: (_, _) => HGapPx(10),
                     itemBuilder: (context, index) {
                       final match = matches[index];
                       return InkWell(

@@ -1,4 +1,5 @@
 /// Growth & Ads domain models.
+library;
 
 enum AdCampaignStatus {
   draft,

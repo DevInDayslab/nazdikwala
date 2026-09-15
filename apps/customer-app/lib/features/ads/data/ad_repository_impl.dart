@@ -33,9 +33,9 @@ class AdRepositoryImpl implements AdRepository {
     final body = await _apiClient.getJson(
       '/v1/ads/placements/home',
       queryParameters: {
-        if (lat != null) 'lat': lat,
-        if (lng != null) 'lng': lng,
-        if (categoryId != null) 'categoryId': categoryId,
+        'lat': ?lat,
+        'lng': ?lng,
+        'categoryId': ?categoryId,
       },
     );
     return _parsePlacements(body);
@@ -51,10 +51,10 @@ class AdRepositoryImpl implements AdRepository {
     final body = await _apiClient.getJson(
       '/v1/ads/placements/search',
       queryParameters: {
-        if (lat != null) 'lat': lat,
-        if (lng != null) 'lng': lng,
+        'lat': ?lat,
+        'lng': ?lng,
         if (query != null && query.isNotEmpty) 'query': query,
-        if (categoryId != null) 'categoryId': categoryId,
+        'categoryId': ?categoryId,
       },
     );
     return _parsePlacements(body);

@@ -29,7 +29,7 @@ class _AdCampaignCreateScreenState extends ConsumerState<AdCampaignCreateScreen>
   final _bidController = TextEditingController(text: '5');
   late AdPromotionType _type;
   String? _productId;
-  DateTime _startsAt = DateTime.now();
+  final DateTime _startsAt = DateTime.now();
   DateTime? _endsAt;
   bool _submitting = false;
 

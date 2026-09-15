@@ -29,9 +29,9 @@ class ReportRepository {
     await _apiClient.postJson(
       '/v1/reports',
       body: {
-        if (vendorId != null) 'vendorId': vendorId,
-        if (productId != null) 'productId': productId,
-        if (orderId != null) 'orderId': orderId,
+        'vendorId': ?vendorId,
+        'productId': ?productId,
+        'orderId': ?orderId,
         'reason': reason.apiValue,
         if (details != null && details.isNotEmpty) 'details': details,
       },
