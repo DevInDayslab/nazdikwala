@@ -82,6 +82,9 @@ final vendorProductsProvider =
   },
 );
 
+const kDiscoveryPageLimit = 100;
+const kSearchRadiusMeters = 50000;
+
 final searchResultsProvider = FutureProvider.family<SearchResult, String>(
   (ref, query) async {
     final trimmed = query.trim();
@@ -94,7 +97,8 @@ final searchResultsProvider = FutureProvider.family<SearchResult, String>(
           trimmed,
           lat: coordinates.latitude,
           lng: coordinates.longitude,
-          radiusMeters: homeDiscoveryParams.radiusMeters,
+          radiusMeters: kSearchRadiusMeters,
+          limit: kDiscoveryPageLimit,
         );
   },
 );
@@ -109,7 +113,7 @@ class DiscoveryQueryParams {
     this.lateNight,
     this.minRating,
     this.sortBy,
-    this.limit = 10,
+    this.limit = kDiscoveryPageLimit,
     this.cursor,
   });
 
@@ -186,7 +190,7 @@ const kHomeDiscoveryRadiusMeters = int.fromEnvironment(
 );
 
 const homeDiscoveryParams = DiscoveryQueryParams(
-  limit: 10,
+  limit: kDiscoveryPageLimit,
   radiusMeters: kHomeDiscoveryRadiusMeters,
 );
 
@@ -203,17 +207,17 @@ Future<void> refreshDiscovery(
 }
 
 const exploreDiscoveryParams = DiscoveryQueryParams(
-  limit: 20,
+  limit: kDiscoveryPageLimit,
   radiusMeters: 50000,
 );
 const shopsDiscoveryParams = DiscoveryQueryParams(
   vendorKind: 'SHOP',
   radiusMeters: 50000,
-  limit: 20,
+  limit: kDiscoveryPageLimit,
 );
 const topRatedDiscoveryParams = DiscoveryQueryParams(
   sortBy: 'topRated',
-  limit: 10,
+  limit: kDiscoveryPageLimit,
 );
 
 final searchTrendingProvider = FutureProvider<List<SearchTrendingTag>>((ref) async {

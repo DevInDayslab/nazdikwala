@@ -36,6 +36,21 @@ describe("assembleTenSellerFeed", () => {
     );
   });
 
+  it("returns every candidate when the requested limit covers the pool", () => {
+    const entries = Array.from({ length: 12 }, (_, index) =>
+      entry(`shop-${index}`),
+    );
+
+    const assembled = assembleTenSellerFeed(
+      entries as never,
+      100,
+      false,
+      new Set(),
+    );
+
+    expect(assembled.vendors).toHaveLength(12);
+  });
+
   it("keeps favorite and sponsored caps and fills the rest organically", () => {
     const entries = [
       entry("fav-1", { favorite: true }),

@@ -133,10 +133,10 @@ class _FakeDiscoveryRepository implements DiscoveryRepository {
   @override
   Future<SearchResult> search(
     String query, {
-    int limit = 20,
+    int limit = 100,
     double? lat,
     double? lng,
-    int radiusMeters = 5000,
+    int radiusMeters = 50000,
   }) {
     throw UnimplementedError();
   }

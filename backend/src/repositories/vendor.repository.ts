@@ -351,6 +351,13 @@ export class VendorRepository {
           ilike(vendors.name, pattern),
           ilike(vendors.locality, pattern),
           ilike(vendors.city, pattern),
+          sql`exists (
+            select 1 from ${products}
+            where ${products.vendorId} = ${vendors.id}
+              and ${products.isActive} = true
+              and ${products.isAvailable} = true
+              and ${products.name} ilike ${pattern}
+          )`,
         )!,
       );
     }
@@ -372,6 +379,25 @@ export class VendorRepository {
     }
 
     return input.limit != null ? query.limit(input.limit) : query;
+  }
+
+  /** Name matches for typed search, ignoring geo bbox so a shop remains findable. */
+  async listVerifiedVendorsByName(query: string, limit = 100) {
+    const pattern = `%${query.trim()}%`;
+    if (!query.trim()) {
+      return [];
+    }
+    return this.db
+      .select()
+      .from(vendors)
+      .where(
+        and(
+          eq(vendors.verificationStatus, "VERIFIED"),
+          ilike(vendors.name, pattern),
+          sql`${vendors.name} !~ ${TEST_VENDOR_NAME_SQL_REGEX}`,
+        ),
+      )
+      .limit(limit);
   }
 
   /** Owner-registered shops for local emulator discovery (skip geo bbox). */
@@ -490,6 +516,7 @@ export class VendorRepository {
           eq(products.isActive, true),
           eq(products.isAvailable, true),
           eq(vendors.verificationStatus, "VERIFIED"),
+          sql`${vendors.name} !~ ${TEST_VENDOR_NAME_SQL_REGEX}`,
           or(ilike(products.name, pattern), ilike(vendors.name, pattern)),
         ),
       )
@@ -527,6 +554,7 @@ export class VendorRepository {
       .where(
         and(
           eq(vendors.verificationStatus, "VERIFIED"),
+          sql`${vendors.name} !~ ${TEST_VENDOR_NAME_SQL_REGEX}`,
           or(
             ilike(vendors.name, pattern),
             ilike(vendors.locality, pattern),
