@@ -3,6 +3,8 @@ import type { Repositories } from "../repositories/index.js";
 import type { AuthUser } from "../types/auth.js";
 import { notFound, unauthorized, unprocessable } from "../utils/errors.js";
 import { serializeUser } from "../utils/serializers.js";
+import { toMinorUnits } from "../utils/money.js";
+import { serializeMasterProductRequest } from "./platform.service.js";
 import { verifyMsg91AccessToken } from "../utils/msg91.js";
 import { signAccessToken } from "../utils/jwt.js";
 import { generateRefreshToken, hashValue } from "../utils/crypto.js";
@@ -791,6 +793,75 @@ export class AdminService {
       total: result.total,
       limit: input.limit ?? 25,
       offset: input.offset ?? 0,
+    };
+  }
+
+  async listMasterProductRequests(input: {
+    status?: "PENDING" | "APPROVED" | "REJECTED";
+    limit?: number;
+    offset?: number;
+  }) {
+    const result = await this.repos.masterCatalog.listRequests(input);
+    return {
+      data: result.rows.map(serializeMasterProductRequest),
+      total: result.total,
+      limit: input.limit ?? 25,
+      offset: input.offset ?? 0,
+    };
+  }
+
+  async reviewMasterProductRequest(
+    requestId: string,
+    status: "APPROVED" | "REJECTED",
+    adminNotes?: string,
+  ) {
+    const request = await this.repos.masterCatalog.findRequestById(requestId);
+    if (!request) {
+      throw notFound("Product request not found");
+    }
+    if (request.status !== "PENDING") {
+      throw unprocessable("Product request has already been reviewed");
+    }
+
+    if (status === "REJECTED") {
+      const updated = await this.repos.masterCatalog.updateRequest(requestId, {
+        status: "REJECTED",
+        adminNotes: adminNotes?.trim(),
+        reviewedAt: new Date(),
+      });
+      if (!updated) {
+        throw unprocessable("Could not update product request");
+      }
+      return serializeMasterProductRequest(updated);
+    }
+
+    const master = await this.repos.masterCatalog.create({
+      name: request.name,
+      description: request.description,
+      categorySlug: request.categorySlug,
+      imageUrl: request.imageUrl,
+      suggestedMrp: request.mrp,
+      isActive: true,
+    });
+    if (!master) {
+      throw unprocessable("Could not create master product");
+    }
+    const updated = await this.repos.masterCatalog.updateRequest(requestId, {
+      status: "APPROVED",
+      adminNotes: adminNotes?.trim(),
+      masterProductId: master.id,
+      reviewedAt: new Date(),
+    });
+    if (!updated) {
+      throw unprocessable("Could not update product request");
+    }
+    return {
+      ...serializeMasterProductRequest(updated),
+      masterProduct: {
+        id: master.id,
+        name: master.name,
+        suggestedMrpMinor: toMinorUnits(master.suggestedMrp ?? request.mrp),
+      },
     };
   }
 

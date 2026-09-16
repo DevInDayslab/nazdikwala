@@ -155,6 +155,7 @@ The database is divided into the following domains.
 
 - categories
 - master_products
+- master_product_requests
 - products
 - vendor_products
 - inventory
@@ -509,6 +510,37 @@ Fields:
 
 The PRD specifically describes a master database for products such as
 Maggi, Amul Milk and Paracetamol. Nazdikwala_PRD_Final.pdf
+
+---
+
+## 6.2.1 master_product_requests
+
+Vendor requests to add a missing product to the master catalogue.
+
+Fields:
+
+- id
+- requested_by_user_id
+- vendor_id (nullable until the shop profile exists)
+- name
+- description
+- mrp
+- image_url (optional)
+- category_slug
+- status
+- admin_notes
+- master_product_id
+- reviewed_at
+- created_at
+- updated_at
+
+Statuses:
+
+- PENDING
+- APPROVED
+- REJECTED
+
+Approving a request creates a `master_products` row.
 
 ---
 

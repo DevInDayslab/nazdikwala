@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vendor_app/features/catalog/application/catalog_provider.dart';
@@ -30,7 +31,7 @@ class _PreviewOrdersNotifier extends OrdersNotifier {
 }
 
 void main() {
-  testWidgets('renders store tab on launch', (WidgetTester tester) async {
+  testWidgets('verified vendor opens dashboard', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -60,12 +61,56 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Store'), findsWidgets);
-    expect(find.text('Operating Hours & Timings'), findsOneWidget);
+    expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('Sharma General Store'), findsOneWidget);
+    expect(find.text('Store'), findsWidgets);
+  });
+
+  testWidgets('unverified vendor stays on waiting screen', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues({
+      'auth_access_token': 'test-access-token',
+      'auth_refresh_token': 'test-refresh-token',
+    });
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          myVendorProvider.overrideWith(
+            (ref) async => VendorProfile.preview(
+              name: 'Pending Shop',
+              isVerified: false,
+            ),
+          ),
+          catalogProvider.overrideWith(_PreviewCatalogNotifier.new),
+          ordersProvider.overrideWith(_PreviewOrdersNotifier.new),
+          dashboardProvider.overrideWith(
+            (ref) async => VendorDashboard.preview,
+          ),
+        ],
+        child: const VendorApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Submitted for review'), findsOneWidget);
+    expect(find.text('Check status'), findsOneWidget);
+    expect(find.text('Store'), findsNothing);
   });
 
   testWidgets('shows auth screen when logged out', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
 

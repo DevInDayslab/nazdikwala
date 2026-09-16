@@ -73,6 +73,7 @@ class VendorProfileLocalStore {
       'coverImageUrl': profile.coverImageUrl,
       'imageUrl': profile.imageUrl,
       'isVerified': profile.isVerified,
+      'verificationStatus': profile.verificationStatus,
       'operationalStatus': profile.operationalStatus,
       'isOpen': profile.isOpen,
       'isLateNight': profile.isLateNight,

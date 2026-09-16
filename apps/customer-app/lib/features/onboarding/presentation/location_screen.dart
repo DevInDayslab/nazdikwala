@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/location/location_provider.dart';
 import '../../../core/location/save_chosen_place.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -9,6 +12,7 @@ import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/onboarding_widgets.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../home/presentation/location_picker_sheet.dart';
+import '../application/onboarding_permissions.dart';
 import '../application/onboarding_provider.dart';
 
 class LocationScreen extends ConsumerStatefulWidget {
@@ -20,11 +24,32 @@ class LocationScreen extends ConsumerStatefulWidget {
 
 class _LocationScreenState extends ConsumerState<LocationScreen> {
   var _detecting = false;
+  var _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_skipIfAlreadyAllowed());
+    });
+  }
+
+  Future<void> _skipIfAlreadyAllowed() async {
+    final alreadyChosen = ref.read(onboardingProvider).hasUserChosenLocation;
+    final allowed =
+        await ref.read(locationServiceProvider).hasUsablePermission();
+    if (!mounted) return;
+    if (alreadyChosen || allowed) {
+      await advanceOnboarding(context, ref);
+      return;
+    }
+    setState(() => _ready = true);
+  }
 
   Future<void> _continueIfChosen() async {
     if (!mounted) return;
     if (ref.read(onboardingProvider).hasUserChosenLocation) {
-      context.go(AppRoutes.notifications);
+      await advanceOnboarding(context, ref);
     }
   }
 
@@ -34,7 +59,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
       final suggestion = await captureDevicePlace(ref);
       if (!mounted) return;
       saveChosenPlace(ref, suggestion);
-      context.go(AppRoutes.notifications);
+      await advanceOnboarding(context, ref);
     } on DeviceLocationException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -61,6 +86,13 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+
+    if (!_ready) {
+      return const Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,

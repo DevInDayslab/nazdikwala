@@ -16,6 +16,7 @@ class DeviceLocationException implements Exception {
 }
 
 typedef RequestLocationPermission = Future<PermissionStatus> Function();
+typedef CheckLocationPermission = Future<PermissionStatus> Function();
 typedef LocationServiceEnabledCheck = Future<bool> Function();
 typedef LastKnownPosition = Future<Position?> Function();
 typedef CurrentPosition = Future<Position> Function(LocationSettings settings);
@@ -24,12 +25,14 @@ typedef DevFixedLocation = GeoCoordinates? Function();
 class LocationService {
   LocationService({
     RequestLocationPermission? requestPermission,
+    CheckLocationPermission? checkPermission,
     LocationServiceEnabledCheck? isServiceEnabled,
     LastKnownPosition? lastKnownPosition,
     CurrentPosition? currentPosition,
     DevFixedLocation? devFixedLocation,
   })  : _requestPermission =
             requestPermission ?? _requestUsablePermission,
+        _checkPermission = checkPermission ?? _readUsablePermission,
         _isServiceEnabled =
             isServiceEnabled ?? Geolocator.isLocationServiceEnabled,
         _lastKnownPosition = lastKnownPosition ??
@@ -43,6 +46,7 @@ class LocationService {
         _devFixedLocation = devFixedLocation ?? _deviceConfigFixed;
 
   final RequestLocationPermission _requestPermission;
+  final CheckLocationPermission _checkPermission;
   final LocationServiceEnabledCheck _isServiceEnabled;
   final LastKnownPosition _lastKnownPosition;
   final CurrentPosition _currentPosition;
@@ -135,7 +139,7 @@ class LocationService {
 
   Future<Position> readDevicePosition() async {
     final permission = await _requestPermission();
-    if (!_permissionUsable(permission)) {
+    if (!isPermissionUsable(permission)) {
       throw const DeviceLocationException(
         'Allow location access to detect your area',
       );
@@ -165,16 +169,28 @@ class LocationService {
     }
   }
 
+  Future<bool> hasUsablePermission() async {
+    return isPermissionUsable(await _checkPermission());
+  }
+
+  static Future<PermissionStatus> _readUsablePermission() async {
+    final whenInUse = await Permission.locationWhenInUse.status;
+    if (isPermissionUsable(whenInUse)) {
+      return whenInUse;
+    }
+    return Permission.location.status;
+  }
+
   static Future<PermissionStatus> _requestUsablePermission() async {
     final whenInUse = await Permission.locationWhenInUse.request();
-    if (_permissionUsable(whenInUse)) {
+    if (isPermissionUsable(whenInUse)) {
       return whenInUse;
     }
     // Android 12+ approximate-only grants coarse, not when-in-use/fine.
     return Permission.location.request();
   }
 
-  static bool _permissionUsable(PermissionStatus status) =>
+  static bool isPermissionUsable(PermissionStatus status) =>
       status.isGranted || status.isLimited || status.isProvisional;
 
   static bool _isFreshEnough(Position? position) {

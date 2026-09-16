@@ -21,6 +21,7 @@ import {
   integrationStatusEnum,
   localEventStatusEnum,
   eventTicketStatusEnum,
+  masterProductRequestStatusEnum,
   reportReasonEnum,
   reportStatusEnum,
   serviceBookingStatusEnum,
@@ -337,6 +338,43 @@ export const masterProducts = pgTable(
   (table) => [
     index("master_products_name_idx").on(table.name),
     uniqueIndex("master_products_barcode_uidx").on(table.barcode),
+  ],
+);
+
+export const masterProductRequests = pgTable(
+  "master_product_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    requestedByUserId: uuid("requested_by_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    vendorId: uuid("vendor_id").references(() => vendors.id, {
+      onDelete: "set null",
+    }),
+    name: varchar("name", { length: 255 }).notNull(),
+    description: text("description").notNull(),
+    mrp: numeric("mrp", { precision: 12, scale: 2 }).notNull(),
+    imageUrl: text("image_url"),
+    categorySlug: varchar("category_slug", { length: 128 }),
+    status: masterProductRequestStatusEnum("status")
+      .notNull()
+      .default("PENDING"),
+    adminNotes: text("admin_notes"),
+    masterProductId: uuid("master_product_id").references(
+      () => masterProducts.id,
+      { onDelete: "set null" },
+    ),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("master_product_requests_status_idx").on(table.status),
+    index("master_product_requests_user_idx").on(table.requestedByUserId),
   ],
 );
 

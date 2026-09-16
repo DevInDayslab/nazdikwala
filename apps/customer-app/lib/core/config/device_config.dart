@@ -38,12 +38,36 @@ abstract final class DeviceConfig {
   static bool get isMsg91Configured =>
       _msg91WidgetId.isNotEmpty && _msg91WidgetAuthToken.isNotEmpty;
 
-  /// MSG91 widget when credentials exist; backend OTP otherwise (or if USE_DEV_OTP).
-  static bool get useMsg91Widget =>
-      isMsg91Configured && !AppConfig.useDevOtp;
+  /// MSG91 widget when credentials exist, unless USE_DEV_OTP forces backend OTP.
+  static bool get useMsg91Widget => isMsg91Configured && !AppConfig.useDevOtp;
+
+  static bool get isLocalDevApi => isLocalDevApiUrl(_apiBaseUrl);
+
+  /// Backend `/otp/request` only on local/dev, or when USE_DEV_OTP is set.
+  /// Remote APIs (e.g. Railway production) reject that path.
+  static bool get useBackendOtp => allowsBackendOtp(
+    apiBaseUrl: _apiBaseUrl,
+    msg91Configured: isMsg91Configured,
+    useDevOtp: AppConfig.useDevOtp,
+  );
 
   /// Exposed for unit tests only.
   static String resolveForPlatformTest(String url) => _resolveForPlatform(url);
+
+  static bool isLocalDevApiUrl(String url) {
+    final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
+    return host == 'localhost' || host == '127.0.0.1' || host == '10.0.2.2';
+  }
+
+  static bool allowsBackendOtp({
+    required String apiBaseUrl,
+    required bool msg91Configured,
+    required bool useDevOtp,
+  }) {
+    if (useDevOtp) return true;
+    if (msg91Configured) return false;
+    return isLocalDevApiUrl(apiBaseUrl);
+  }
 
   static Future<void> load() async {
     _loadApiBaseUrlFromDartDefine();
@@ -78,7 +102,8 @@ abstract final class DeviceConfig {
     _applyMsg91Config(msg91Config);
 
     final deviceConfig = await _readJsonAsset(deviceConfigAssetPath);
-    if (_apiBaseUrl == _localhostDefault || _apiBaseUrl == AppConfig.apiBaseUrl) {
+    if (_apiBaseUrl == _localhostDefault ||
+        _apiBaseUrl == AppConfig.apiBaseUrl) {
       final url = deviceConfig?['API_BASE_URL'];
       if (url is String && url.trim().isNotEmpty) {
         _apiBaseUrl = _resolveForPlatform(url.trim());

@@ -92,6 +92,9 @@ When `DATABASE_URL` is configured, it also performs `select 1` and returns `"dat
 | `PATCH /v1/vendors/{vendorId}/products/{productId}` | vendor member | Update product, price, stock state, images, or discount. |
 | `POST /v1/vendors/{vendorId}/catalogue-syncs/billing-baba` | vendor/admin | Create or run an authorized Billing Baba sync. |
 | `POST /v1/products/{productId}/restock-requests` | customer | Register a restock interest. |
+| `POST /v1/master-product-requests` | vendor | Request a missing master-catalogue product. Body `{ name, description, mrpMinor, imageUrl?, categorySlug? }`. Image is optional. Allowed during onboarding before a vendor profile exists. |
+| `GET /v1/admin/master-product-requests` | admin | List vendor product-add requests. Query: `status` (`PENDING` \| `APPROVED` \| `REJECTED`), `limit`, `offset`. |
+| `POST /v1/admin/master-product-requests/{requestId}/review` | admin | Approve (creates a master product) or reject. Body `{ status: "APPROVED" \| "REJECTED", adminNotes? }`. |
 
 `POST /v1/vendors/{vendorId}/products` accepts fields such as `title`, `description`, `priceMinor`, `mrpMinor`, `masterProductId`, `categoryId`, `available`, `mediaIds`, and inventory policy. The API validates that an item price is non-negative and that a vendor can only reference its own uploaded media.
 

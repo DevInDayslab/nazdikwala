@@ -60,7 +60,7 @@ void main() {
     );
   }
 
-  testWidgets('store banner shows upload slot, preview, skip and next', (
+  testWidgets('store banner shows upload slot, preview and disabled next', (
     WidgetTester tester,
   ) async {
     setPhoneSize(tester);
@@ -86,26 +86,12 @@ void main() {
     expect(find.text('Sharma General Store'), findsOneWidget);
     expect(find.text('SG'), findsNWidgets(2));
     expect(find.textContaining('MP Nagar Zone 2'), findsOneWidget);
-    expect(find.byKey(const Key('store_banner_skip')), findsOneWidget);
-    expect(find.byKey(const Key('store_banner_next')), findsOneWidget);
-  });
+    expect(find.text('Skip'), findsNothing);
+    expect(find.byKey(const Key('store_banner_skip')), findsNothing);
 
-  testWidgets('skip continues to business category step', (
-    WidgetTester tester,
-  ) async {
-    setPhoneSize(tester);
-
-    await tester.pumpWidget(
-      await wrap(
-        const StoreBannerScreen(shopName: 'Sharma General Store'),
-      ),
+    final next = tester.widget<ElevatedButton>(
+      find.byKey(const Key('store_banner_next')),
     );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const Key('store_banner_skip')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('What do you sell?'), findsOneWidget);
-    expect(find.text('Step 3 of 6'), findsOneWidget);
+    expect(next.onPressed, isNull);
   });
 }

@@ -129,6 +129,7 @@ export class VendorService {
           isClosed: row.isClosed,
         })),
       }),
+      verificationStatus: vendor.verificationStatus,
       fssaiLicenseNumber: vendor.fssaiLicenseNumber,
       customCategoryLabel: vendor.customCategoryLabel,
       paymentProfile: paymentProfile

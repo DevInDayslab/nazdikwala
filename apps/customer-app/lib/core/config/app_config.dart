@@ -12,7 +12,7 @@ abstract final class AppConfig {
   );
 
   /// Force backend OTP (`123456`) even if MSG91 widget credentials are present.
-  /// When MSG91 is absent, backend OTP is used automatically.
+  /// When MSG91 is absent, backend OTP is used only against a local/dev API.
   static const bool useDevOtp = bool.fromEnvironment(
     'USE_DEV_OTP',
     defaultValue: false,

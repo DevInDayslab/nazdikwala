@@ -202,7 +202,12 @@ Future<Map<String, dynamic>> submitVendorOnboarding(WidgetRef ref) async {
   );
 
   if (!AppConfig.useApi) {
-    return {'id': 'preview-vendor', 'name': payload['name']};
+    return {
+      'id': 'preview-vendor',
+      'name': payload['name'],
+      'isVerified': false,
+      'verificationStatus': 'PENDING',
+    };
   }
 
   final localStore = ref.read(vendorBrandingLocalStoreProvider);

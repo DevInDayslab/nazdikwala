@@ -13,15 +13,23 @@ class OtpException implements Exception {
 }
 
 class OtpService {
+  static const missingWidgetMessage =
+      'MSG91 widget is not configured. Add MSG91_WIDGET_ID and MSG91_WIDGET_AUTH_TOKEN to apps/vendor-app/.env, then rerun .\\scripts\\run_device.ps1 -SyncConfigOnly and fully restart the app.';
+
   static bool _initialized = false;
 
   static void initializeWidget() {
-    if (!DeviceConfig.isMsg91Configured) return;
+    if (_initialized || !DeviceConfig.isMsg91Configured) return;
     OTPWidget.initializeWidget(
       DeviceConfig.msg91WidgetId,
       DeviceConfig.msg91WidgetAuthToken,
     );
     _initialized = true;
+  }
+
+  void _ensureInitialized() {
+    if (_initialized) return;
+    initializeWidget();
   }
 
   bool get isMockMode => !_initialized;
@@ -34,10 +42,9 @@ class OtpService {
   }
 
   Future<String> sendOtp(String phone) async {
+    _ensureInitialized();
     if (isMockMode) {
-      throw const OtpException(
-        'MSG91 widget is not configured. Add MSG91_WIDGET_ID and MSG91_WIDGET_AUTH_TOKEN to apps/vendor-app/.env, then rerun .\\scripts\\run_device.ps1',
-      );
+      throw const OtpException(missingWidgetMessage);
     }
 
     final result = await OTPWidget.sendOTP({
@@ -59,6 +66,7 @@ class OtpService {
   }
 
   Future<String> resendOtp(String reqId) async {
+    _ensureInitialized();
     if (isMockMode) {
       throw const OtpException('MSG91 resend is not available in mock mode.');
     }
@@ -78,6 +86,7 @@ class OtpService {
     required String reqId,
     required String otp,
   }) async {
+    _ensureInitialized();
     if (isMockMode) {
       throw const OtpException('MSG91 verification is not available in mock mode.');
     }

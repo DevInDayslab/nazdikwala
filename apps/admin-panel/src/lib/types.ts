@@ -96,3 +96,19 @@ export type Report = {
   adminNotes: string | null;
   createdAt: string;
 };
+
+export type MasterProductRequest = {
+  id: string;
+  requestedByUserId: string;
+  vendorId: string | null;
+  name: string;
+  description: string;
+  mrpMinor: number;
+  imageUrl: string | null;
+  categorySlug: string | null;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  adminNotes: string | null;
+  masterProductId: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+};

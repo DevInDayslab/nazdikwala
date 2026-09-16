@@ -19,8 +19,9 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 
 final otpServiceProvider = Provider<OtpService>((ref) => OtpService());
 
-final googleAuthServiceProvider =
-    Provider<GoogleAuthService>((ref) => GoogleAuthService());
+final googleAuthServiceProvider = Provider<GoogleAuthService>(
+  (ref) => GoogleAuthService(),
+);
 
 String _tenDigitPhone(String phone) {
   final digits = phone.replaceAll(RegExp(r'\D'), '');
@@ -55,8 +56,12 @@ Future<String> requestLoginOtp(WidgetRef ref, String phone) async {
     return ref.read(otpServiceProvider).sendOtp(normalizedPhone);
   }
 
-  await ref.read(authRepositoryProvider).requestOtp(normalizedPhone);
-  return normalizedPhone;
+  if (DeviceConfig.useBackendOtp) {
+    await ref.read(authRepositoryProvider).requestOtp(normalizedPhone);
+    return normalizedPhone;
+  }
+
+  throw const OtpException(OtpService.missingWidgetMessage);
 }
 
 Future<String> resendLoginOtp(WidgetRef ref, String reqId) async {
@@ -84,20 +89,19 @@ Future<AuthSession?> verifyLoginOtpAndCreateSession(
 
   final AuthSession session;
   if (DeviceConfig.useMsg91Widget) {
-    final accessToken = await ref.read(otpServiceProvider).verifyOtp(
-          reqId: reqId,
-          otp: otp,
-        );
+    final accessToken = await ref
+        .read(otpServiceProvider)
+        .verifyOtp(reqId: reqId, otp: otp);
 
-    session = await ref.read(authRepositoryProvider).loginWithMsg91Token(
-          phone: normalizedPhone,
-          accessToken: accessToken,
-        );
+    session = await ref
+        .read(authRepositoryProvider)
+        .loginWithMsg91Token(phone: normalizedPhone, accessToken: accessToken);
+  } else if (DeviceConfig.useBackendOtp) {
+    session = await ref
+        .read(authRepositoryProvider)
+        .verifyOtp(phone: normalizedPhone, otp: normalizedOtp);
   } else {
-    session = await ref.read(authRepositoryProvider).verifyOtp(
-          phone: normalizedPhone,
-          otp: normalizedOtp,
-        );
+    throw const OtpException(OtpService.missingWidgetMessage);
   }
 
   if (session.accessToken.isEmpty) {
@@ -134,10 +138,9 @@ Future<AuthSession> completeGoogleLoginSession(
       ? null
       : _tenDigitPhone(phone);
 
-  final session = await ref.read(authRepositoryProvider).loginWithGoogle(
-        idToken: idToken,
-        phone: normalizedPhone,
-      );
+  final session = await ref
+      .read(authRepositoryProvider)
+      .loginWithGoogle(idToken: idToken, phone: normalizedPhone);
 
   if (session.accessToken.isEmpty) {
     throw Exception(

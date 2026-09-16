@@ -6,23 +6,15 @@ import 'core/theme/app_theme.dart';
 import 'core/widgets/app_logo.dart';
 import 'features/auth/application/auth_provider.dart';
 import 'features/auth/presentation/auth_screen.dart';
-import 'features/home/presentation/vendor_shell_screen.dart';
-import 'features/home/presentation/widgets/vendor_bottom_nav.dart';
 import 'features/notifications/data/push_navigator.dart';
 import 'features/onboarding/presentation/shop_setup_screen.dart';
+import 'features/vendor/application/vendor_home.dart';
 import 'features/vendor/application/vendor_profile_provider.dart';
 import 'features/vendor/domain/vendor_profile.dart';
 import 'features/vendor/data/vendor_profile_local_store.dart';
 
 class VendorApp extends ConsumerWidget {
   const VendorApp({super.key});
-
-  Widget _vendorHome(WidgetRef ref, VendorProfile vendor) {
-    return VendorShellScreen(
-      shopName: vendor.name,
-      initialTab: VendorNavItem.dashboard,
-    );
-  }
 
   Widget _resolveVendorHome(
     WidgetRef ref,
@@ -32,24 +24,24 @@ class VendorApp extends ConsumerWidget {
       loading: () {
         final cached = ref.read(vendorProfileLocalStoreProvider).loadProfile();
         if (cached != null) {
-          return _vendorHome(ref, cached);
+          return vendorHomeFor(cached);
         }
         return const _SplashGate();
       },
       error: (_, _) {
         final cached = ref.read(vendorProfileLocalStoreProvider).loadProfile();
         if (cached != null) {
-          return _vendorHome(ref, cached);
+          return vendorHomeFor(cached);
         }
         return const ShopSetupScreen();
       },
       data: (vendor) {
         if (vendor != null) {
-          return _vendorHome(ref, vendor);
+          return vendorHomeFor(vendor);
         }
         final cached = ref.read(vendorProfileLocalStoreProvider).loadProfile();
         if (cached != null) {
-          return _vendorHome(ref, cached);
+          return vendorHomeFor(cached);
         }
         return const ShopSetupScreen();
       },

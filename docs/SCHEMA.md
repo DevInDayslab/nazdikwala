@@ -346,7 +346,7 @@ The database is divided into the following business domains.
 |---|---|
 | Identity | `users`, `user_devices`, `user_addresses` |
 | Vendor | `vendors`, `vendor_members`, `vendor_payment_profiles`, `vendor_integrations` |
-| Catalog | `categories`, `master_products`, `products`, `inventory`, `product_price_history`, `media_assets` |
+| Catalog | `categories`, `master_products`, `master_product_requests`, `products`, `inventory`, `product_price_history`, `media_assets` |
 | Discovery | `favorites`, `restock_requests` |
 | Cart & Orders | `carts`, `cart_items`, `orders`, `order_items`, `order_status_history` |
 | Payments | `payments`, `payment_events`, `refunds` |
@@ -653,6 +653,29 @@ Examples:
 | `standard_mrp` | numeric(12,2) |
 | `metadata` | jsonb |
 | `is_active` | boolean |
+| `created_at` | timestamptz |
+| `updated_at` | timestamptz |
+
+---
+
+## 9.2.1 `master_product_requests`
+
+Vendor requests for missing master-catalogue products.
+
+| Field | Type |
+|---|---|
+| `id` | UUID |
+| `requested_by_user_id` | UUID |
+| `vendor_id` | UUID nullable |
+| `name` | varchar |
+| `description` | text |
+| `mrp` | numeric(12,2) |
+| `image_url` | text nullable |
+| `category_slug` | varchar |
+| `status` | enum `PENDING` \| `APPROVED` \| `REJECTED` |
+| `admin_notes` | text nullable |
+| `master_product_id` | UUID nullable |
+| `reviewed_at` | timestamptz nullable |
 | `created_at` | timestamptz |
 | `updated_at` | timestamptz |
 

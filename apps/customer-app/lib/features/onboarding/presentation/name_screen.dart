@@ -3,12 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/app_config.dart';
-import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/onboarding_widgets.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../profile/application/profile_provider.dart';
+import '../application/onboarding_permissions.dart';
 import '../application/onboarding_provider.dart';
 
 class NameScreen extends ConsumerStatefulWidget {
@@ -51,7 +51,7 @@ class _NameScreenState extends ConsumerState<NameScreen> {
         await ref.read(profileProvider.notifier).updateName(name);
       }
       if (!mounted) return;
-      context.push(AppRoutes.location);
+      await advanceOnboarding(context, ref, pushNext: true);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

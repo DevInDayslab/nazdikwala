@@ -112,7 +112,7 @@ void main() {
     expect(find.text('Add your store banner'), findsOneWidget);
     expect(find.text('Step 2 of 6'), findsOneWidget);
     expect(find.text('Upload banner'), findsOneWidget);
-    expect(find.text('Skip'), findsOneWidget);
+    expect(find.text('Skip'), findsNothing);
   });
 
   testWidgets('shop setup has no back control after authentication', (

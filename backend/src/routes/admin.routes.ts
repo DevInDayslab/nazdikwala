@@ -18,6 +18,9 @@ import {
   adminDeliveryVerificationBodySchema,
   adminDisputeResolveBodySchema,
   adminMasterProductsQuerySchema,
+  adminMasterProductRequestsQuerySchema,
+  adminMasterProductRequestReviewBodySchema,
+  masterProductRequestIdParamsSchema,
   adminOrdersQuerySchema,
   adminPaginationQuerySchema,
   adminPasswordLoginBodySchema,
@@ -494,6 +497,47 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         offset?: number;
       };
       return services.admin.listMasterProducts(query);
+    },
+  );
+
+  app.get(
+    "/admin/master-product-requests",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateQuery(adminMasterProductRequestsQuerySchema),
+      ],
+    },
+    async (request) => {
+      const query = request.query as {
+        status?: "PENDING" | "APPROVED" | "REJECTED";
+        limit?: number;
+        offset?: number;
+      };
+      return services.admin.listMasterProductRequests(query);
+    },
+  );
+
+  app.post(
+    "/admin/master-product-requests/:requestId/review",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(masterProductRequestIdParamsSchema),
+        validateBody(adminMasterProductRequestReviewBodySchema),
+      ],
+    },
+    async (request) => {
+      const { requestId } = request.params as { requestId: string };
+      const body = request.body as {
+        status: "APPROVED" | "REJECTED";
+        adminNotes?: string;
+      };
+      return services.admin.reviewMasterProductRequest(
+        requestId,
+        body.status,
+        body.adminNotes,
+      );
     },
   );
 
