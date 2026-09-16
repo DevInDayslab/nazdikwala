@@ -17,10 +17,15 @@ final cartProvider = NotifierProvider<CartNotifier, CartState>(
 
 class CartNotifier extends Notifier<CartState> {
   String? _lastVendorId;
+  int _revision = 0;
+  int _syncedRevision = 0;
+  bool _flushing = false;
 
   bool get isApiEnabled => AppConfig.useApi;
   bool get canSyncWithBackend =>
       AppConfig.useApi && ref.read(onboardingProvider).isAuthenticated;
+
+  bool get _isDirty => _revision != _syncedRevision;
 
   @override
   CartState build() {
@@ -28,10 +33,18 @@ class CartNotifier extends Notifier<CartState> {
     ref.listen(onboardingProvider, (previous, next) {
       if (!AppConfig.useApi) return;
       if (next.isAuthenticated && previous?.isAuthenticated != true) {
-        Future.microtask(refreshFromApi);
+        Future.microtask(() async {
+          if (_isDirty) {
+            await _flush();
+          } else {
+            await refreshFromApi();
+          }
+        });
       }
       if (!next.isAuthenticated && previous?.isAuthenticated == true) {
         _lastVendorId = null;
+        _revision = 0;
+        _syncedRevision = 0;
         state = const CartState();
       }
     });
@@ -46,44 +59,70 @@ class CartNotifier extends Notifier<CartState> {
   }
 
   Future<void> refreshFromApi() async {
-    if (!canSyncWithBackend) return;
+    if (!canSyncWithBackend || _isDirty) return;
 
+    final revision = _revision;
     try {
       final cart = await ref.read(cartRepositoryProvider).getCart();
+      if (_revision != revision) return;
       if (cart != null) {
         if (cart.items.isNotEmpty) {
           _lastVendorId = cart.items.first.sellerId;
         }
+        _syncedRevision = revision;
         state = cart.copyWith(clearSyncError: true);
       } else {
+        _syncedRevision = revision;
         state = const CartState();
       }
     } on Object catch (error) {
+      if (_revision != revision) return;
       state = state.copyWith(syncError: _errorMessage(error));
     }
   }
 
-  Future<void> _syncToApi() async {
-    if (!canSyncWithBackend) return;
+  void _markDirty() {
+    _revision++;
+    Future.microtask(_flush);
+  }
 
-    final vendorId = state.items.isNotEmpty
-        ? state.items.first.sellerId
-        : _lastVendorId;
-    if (vendorId == null || vendorId.isEmpty) {
-      return;
-    }
-
+  Future<void> _flush() async {
+    if (!canSyncWithBackend || _flushing) return;
+    _flushing = true;
     try {
-      final cart = await ref.read(cartRepositoryProvider).replaceCart(
-            vendorId: vendorId,
-            items: state.items,
-          );
-      if (cart.items.isNotEmpty) {
-        _lastVendorId = cart.items.first.sellerId;
+      while (_isDirty) {
+        final revision = _revision;
+        final vendorId = state.items.isNotEmpty
+            ? state.items.first.sellerId
+            : _lastVendorId;
+        if (vendorId == null || vendorId.isEmpty) {
+          _syncedRevision = revision;
+          break;
+        }
+
+        final snapshot = List<CartLineItem>.from(state.items);
+        try {
+          final cart = await ref.read(cartRepositoryProvider).replaceCart(
+                vendorId: vendorId,
+                items: snapshot,
+              );
+          if (_revision != revision) continue;
+          if (cart.items.isNotEmpty) {
+            _lastVendorId = cart.items.first.sellerId;
+          }
+          _syncedRevision = revision;
+          state = cart.copyWith(clearSyncError: true);
+        } on Object catch (error) {
+          if (_revision != revision) continue;
+          state = state.copyWith(syncError: _errorMessage(error));
+          break;
+        }
       }
-      state = cart.copyWith(clearSyncError: true);
-    } on Object catch (error) {
-      state = state.copyWith(syncError: _errorMessage(error));
+    } finally {
+      _flushing = false;
+      if (_isDirty && canSyncWithBackend) {
+        Future.microtask(_flush);
+      }
     }
   }
 
@@ -108,7 +147,8 @@ class CartNotifier extends Notifier<CartState> {
       _lastVendorId = state.items.first.sellerId;
     }
     state = const CartState();
-    await _syncToApi();
+    _markDirty();
+    await _flush();
     addProduct(product, quantity: quantity);
   }
 
@@ -150,7 +190,7 @@ class CartNotifier extends Notifier<CartState> {
 
     _lastVendorId = product.seller.shopId;
     state = state.copyWith(items: items, clearSyncError: true);
-    Future.microtask(_syncToApi);
+    _markDirty();
   }
 
   void incrementQuantity(String lineKey) {
@@ -180,7 +220,7 @@ class CartNotifier extends Notifier<CartState> {
       items: state.items.where((item) => item.lineKey != lineKey).toList(),
       clearSyncError: true,
     );
-    Future.microtask(_syncToApi);
+    _markDirty();
   }
 
   void clearCoupon() {
@@ -222,7 +262,7 @@ class CartNotifier extends Notifier<CartState> {
       _lastVendorId = state.items.first.sellerId;
     }
     state = const CartState();
-    Future.microtask(_syncToApi);
+    _markDirty();
   }
 
   void removeSellerItems(String sellerId) {
@@ -233,7 +273,7 @@ class CartNotifier extends Notifier<CartState> {
       items: state.items.where((item) => item.sellerId != sellerId).toList(),
       clearSyncError: true,
     );
-    Future.microtask(_syncToApi);
+    _markDirty();
   }
 
   /// Sync only one seller's lines to the single-vendor backend cart.
@@ -245,16 +285,18 @@ class CartNotifier extends Notifier<CartState> {
       throw Exception('No items found for this seller');
     }
 
+    final revision = _revision;
     try {
       final cart = await ref.read(cartRepositoryProvider).replaceCart(
             vendorId: sellerId,
             items: sellerItems,
           );
+      if (_revision != revision) return;
       _lastVendorId = sellerId;
-      // Keep other sellers locally; merge API lines for this seller.
+      _syncedRevision = revision;
       final otherItems =
           state.items.where((item) => item.sellerId != sellerId).toList();
-      state = CartState(
+      state = CartState.collapsed(
         items: [...otherItems, ...cart.items],
         appliedCoupon: state.appliedCoupon,
       );
@@ -268,14 +310,18 @@ class CartNotifier extends Notifier<CartState> {
     String lineKey,
     CartLineItem Function(CartLineItem item) transform,
   ) {
-    final updated = state.items.map((item) {
-      if (item.lineKey == lineKey) {
-        return transform(item);
+    var updated = false;
+    final items = <CartLineItem>[];
+    for (final item in state.items) {
+      if (!updated && item.lineKey == lineKey) {
+        items.add(transform(item));
+        updated = true;
+      } else if (item.lineKey != lineKey) {
+        items.add(item);
       }
-      return item;
-    }).toList();
+    }
 
-    state = state.copyWith(items: updated, clearSyncError: true);
-    Future.microtask(_syncToApi);
+    state = state.copyWith(items: items, clearSyncError: true);
+    _markDirty();
   }
 }

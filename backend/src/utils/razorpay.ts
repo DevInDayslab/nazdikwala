@@ -199,16 +199,42 @@ export function verifyRazorpayPaymentSignature(
     razorpaySignature: string;
   },
 ): boolean {
-  if (!config.keySecret || !input.razorpaySignature) {
+  return verifyRazorpayHmac(
+    config,
+    `${input.razorpayOrderId}|${input.razorpayPaymentId}`,
+    input.razorpaySignature,
+  );
+}
+
+export function verifyRazorpaySubscriptionSignature(
+  config: RazorpayConfig,
+  input: {
+    razorpaySubscriptionId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+  },
+): boolean {
+  return verifyRazorpayHmac(
+    config,
+    `${input.razorpayPaymentId}|${input.razorpaySubscriptionId}`,
+    input.razorpaySignature,
+  );
+}
+
+function verifyRazorpayHmac(
+  config: RazorpayConfig,
+  payload: string,
+  signature: string,
+): boolean {
+  if (!config.keySecret || !signature) {
     return false;
   }
 
-  const payload = `${input.razorpayOrderId}|${input.razorpayPaymentId}`;
   const expected = createHmac("sha256", config.keySecret)
     .update(payload)
     .digest("hex");
 
-  return safeEqual(expected, input.razorpaySignature);
+  return safeEqual(expected, signature);
 }
 
 export type RazorpayRemotePayment = {
@@ -226,6 +252,50 @@ export function razorpayRemotePaymentConfirmsOrder(
     payment.orderId === providerOrderId &&
     (status === "captured" || status === "authorized")
   );
+}
+
+export type RazorpayRemoteSubscription = {
+  id: string;
+  status: string;
+};
+
+export function razorpaySubscriptionConfirmsActivation(
+  subscription: RazorpayRemoteSubscription,
+): boolean {
+  const status = subscription.status.toLowerCase();
+  return status === "authenticated" || status === "active";
+}
+
+export async function fetchRazorpaySubscription(
+  config: RazorpayConfig,
+  subscriptionId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<RazorpayRemoteSubscription | null> {
+  if (!subscriptionId.trim()) {
+    return null;
+  }
+  try {
+    const response = await fetchImpl(
+      `https://api.razorpay.com/v1/subscriptions/${subscriptionId}`,
+      {
+        headers: { Authorization: basicAuthHeader(config) },
+        signal: AbortSignal.timeout(8000),
+      },
+    );
+    const body = (await response.json()) as {
+      id?: string;
+      status?: string;
+    };
+    if (!response.ok || !body.id) {
+      return null;
+    }
+    return {
+      id: body.id,
+      status: body.status ?? "",
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function fetchRazorpayPayment(

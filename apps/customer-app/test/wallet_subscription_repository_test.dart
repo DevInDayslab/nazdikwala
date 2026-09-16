@@ -17,12 +17,39 @@ void main() {
     expect(status.isPremium, isTrue);
     expect(status.planName, 'Nazdikwala Premium');
   });
+
+  test('startPremium and verifyPremium post checkout then confirm', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final client = _RecordingApiClient(TokenStorage(prefs));
+    final repo = WalletRepository(client);
+
+    final session = await repo.startPremium();
+    expect(client.path, '/v1/me/subscriptions');
+    expect(session.razorpaySubscriptionId, 'sub_test');
+    expect(session.keyId, 'rzp_test_key');
+    expect(session.amountMinor, 9900);
+
+    final status = await repo.verifyPremium(
+      razorpaySubscriptionId: 'sub_test',
+      razorpayPaymentId: 'pay_test',
+      razorpaySignature: 'sig',
+    );
+    expect(client.path, '/v1/me/subscriptions/verify');
+    expect(client.body, {
+      'razorpaySubscriptionId': 'sub_test',
+      'razorpayPaymentId': 'pay_test',
+      'razorpaySignature': 'sig',
+    });
+    expect(status.isPremium, isTrue);
+  });
 }
 
 class _RecordingApiClient extends ApiClient {
   _RecordingApiClient(super.tokenStorage);
 
   String? path;
+  Map<String, dynamic>? body;
 
   @override
   Future<Map<String, dynamic>> getJson(
@@ -38,6 +65,34 @@ class _RecordingApiClient extends ApiClient {
         'plan': {'name': 'Nazdikwala Premium'},
       },
       'plans': <dynamic>[],
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> postJson(
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, dynamic>? queryParameters,
+    Map<String, String>? headers,
+  }) async {
+    this.path = path;
+    this.body = body;
+    if (path.endsWith('/verify')) {
+      return {
+        'isPremium': true,
+        'subscription': {
+          'status': 'ACTIVE',
+          'plan': {'name': 'Nazdikwala Premium'},
+        },
+      };
+    }
+    return {
+      'subscriptionId': 'sub_local',
+      'razorpaySubscriptionId': 'sub_test',
+      'keyId': 'rzp_test_key',
+      'amountMinor': 9900,
+      'currency': 'INR',
+      'alreadyActive': false,
     };
   }
 }

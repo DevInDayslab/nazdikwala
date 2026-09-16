@@ -46,6 +46,16 @@ class CartLineItem {
   String get lineKey => '$sellerId::$productId';
 }
 
+/// Last write wins. Duplicate rows are racing PUT leftovers, not extra qty.
+List<CartLineItem> collapseCartLines(List<CartLineItem> items) {
+  if (items.length <= 1) return items;
+  final byKey = <String, CartLineItem>{};
+  for (final item in items) {
+    byKey[item.lineKey] = item;
+  }
+  return byKey.values.toList();
+}
+
 class CartSellerGroup {
   const CartSellerGroup({
     required this.sellerId,
@@ -86,6 +96,18 @@ class CartState {
     this.appliedCoupon,
     this.syncError,
   });
+
+  factory CartState.collapsed({
+    required List<CartLineItem> items,
+    AppliedCoupon? appliedCoupon,
+    String? syncError,
+  }) {
+    return CartState(
+      items: collapseCartLines(items),
+      appliedCoupon: appliedCoupon,
+      syncError: syncError,
+    );
+  }
 
   final List<CartLineItem> items;
   final AppliedCoupon? appliedCoupon;
@@ -152,7 +174,7 @@ class CartState {
     bool clearSyncError = false,
   }) {
     return CartState(
-      items: items ?? this.items,
+      items: items != null ? collapseCartLines(items) : this.items,
       appliedCoupon: clearCoupon ? null : (appliedCoupon ?? this.appliedCoupon),
       syncError: clearSyncError ? null : (syncError ?? this.syncError),
     );

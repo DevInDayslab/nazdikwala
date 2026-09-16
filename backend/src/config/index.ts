@@ -79,9 +79,9 @@ export function getConfig(): Env {
       secretKey: process.env.OBJECT_STORAGE_SECRET_KEY ?? "",
     },
     razorpay: {
-      keyId: process.env.RAZORPAY_KEY_ID ?? "",
-      keySecret: process.env.RAZORPAY_KEY_SECRET ?? "",
-      webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET ?? "",
+      keyId: (process.env.RAZORPAY_KEY_ID ?? "").trim(),
+      keySecret: (process.env.RAZORPAY_KEY_SECRET ?? "").trim(),
+      webhookSecret: (process.env.RAZORPAY_WEBHOOK_SECRET ?? "").trim(),
     },
     whatsapp: {
       phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID ?? "",

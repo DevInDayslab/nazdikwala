@@ -44,6 +44,23 @@ class WalletRepository {
     return PremiumCheckoutSession.fromJson(body);
   }
 
+  Future<PremiumSubscriptionStatus> verifyPremium({
+    required String razorpaySubscriptionId,
+    required String razorpayPaymentId,
+    required String razorpaySignature,
+  }) async {
+    final body = await _apiClient.postJson(
+      '/v1/me/subscriptions/verify',
+      headers: {'Idempotency-Key': 'verify-$razorpaySubscriptionId'},
+      body: {
+        'razorpaySubscriptionId': razorpaySubscriptionId,
+        'razorpayPaymentId': razorpayPaymentId,
+        'razorpaySignature': razorpaySignature,
+      },
+    );
+    return PremiumSubscriptionStatus.fromJson(body);
+  }
+
   Future<void> cancelPremium() async {
     await _apiClient.postJson('/v1/me/subscriptions/cancel');
   }
