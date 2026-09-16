@@ -9,10 +9,11 @@ import '../../../core/theme/app_responsive.dart';
 import '../../store/application/operating_hours_provider.dart';
 import '../../store/domain/operating_hours.dart';
 import '../application/vendor_onboarding_provider.dart';
+import '../../vendor/application/vendor_home.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
+import '../../vendor/domain/vendor_profile.dart';
 import '../application/vendor_onboarding_submit.dart';
 import '../domain/onboarding_steps.dart';
-import 'launch_confirmation_screen.dart';
 
 /// Final onboarding step — simple open/close hours + weekly off, then launch.
 class StoreTimingsScreen extends ConsumerStatefulWidget {
@@ -132,13 +133,18 @@ class _StoreTimingsScreenState extends ConsumerState<StoreTimingsScreen> {
         );
 
     try {
-      await submitVendorOnboarding(ref);
+      final created = await submitVendorOnboarding(ref);
       ref.invalidate(myVendorProvider);
       if (!mounted) return;
-      Navigator.of(context).push(
+      final vendor = VendorProfile.fromJson({
+        ...created,
+        'name': created['name'] ?? widget.shopName,
+      });
+      Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute<void>(
-          builder: (_) => LaunchConfirmationScreen(shopName: widget.shopName),
+          builder: (_) => vendorHomeFor(vendor),
         ),
+        (_) => false,
       );
     } on Object catch (error) {
       if (!mounted) return;

@@ -176,7 +176,7 @@ void main() {
     expect(next.onPressed, isNotNull);
   });
 
-  testWidgets('shop setup next opens store banner then category',
+  testWidgets('shop setup next opens store banner',
       (WidgetTester tester) async {
     setPhoneSize(tester);
 
@@ -190,17 +190,11 @@ void main() {
 
     expect(find.text('Add your store banner'), findsOneWidget);
     expect(find.text('Tell us about your shop'), findsNothing);
+    expect(find.text('Skip'), findsNothing);
 
-    await tester.tap(find.byKey(const Key('store_banner_skip')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('What do you sell?'), findsOneWidget);
-    expect(find.text('Step 3 of 6'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Add your store banner'), findsOneWidget);
-    expect(find.text('What do you sell?'), findsNothing);
+    final next = tester.widget<ElevatedButton>(
+      find.byKey(const Key('store_banner_next')),
+    );
+    expect(next.onPressed, isNull);
   });
 }

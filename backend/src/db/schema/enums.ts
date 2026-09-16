@@ -279,3 +279,8 @@ export const eventTicketStatusEnum = pgEnum("event_ticket_status", [
   "USED",
   "REFUNDED",
 ]);
+
+export const masterProductRequestStatusEnum = pgEnum(
+  "master_product_request_status",
+  ["PENDING", "APPROVED", "REJECTED"],
+);

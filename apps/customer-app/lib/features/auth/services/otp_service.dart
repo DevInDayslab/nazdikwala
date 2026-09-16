@@ -13,15 +13,23 @@ class OtpException implements Exception {
 }
 
 class OtpService {
+  static const missingWidgetMessage =
+      'MSG91 widget is not configured. Add MSG91_WIDGET_ID and MSG91_WIDGET_AUTH_TOKEN to apps/customer-app/.env or device.env.json, then rerun .\\scripts\\run_device.ps1 -SyncConfigOnly and fully restart the app.';
+
   static bool _initialized = false;
 
   static void initializeWidget() {
-    if (!DeviceConfig.isMsg91Configured) return;
+    if (_initialized || !DeviceConfig.isMsg91Configured) return;
     OTPWidget.initializeWidget(
       DeviceConfig.msg91WidgetId,
       DeviceConfig.msg91WidgetAuthToken,
     );
     _initialized = true;
+  }
+
+  void _ensureInitialized() {
+    if (_initialized) return;
+    initializeWidget();
   }
 
   bool get isMockMode => !_initialized;
@@ -34,10 +42,9 @@ class OtpService {
   }
 
   Future<String> sendOtp(String phone) async {
+    _ensureInitialized();
     if (isMockMode) {
-      throw const OtpException(
-        'MSG91 widget is not configured. Add MSG91_WIDGET_ID and MSG91_WIDGET_AUTH_TOKEN to apps/customer-app/.env, then rerun .\\scripts\\run_device.ps1',
-      );
+      throw const OtpException(missingWidgetMessage);
     }
 
     final result = await OTPWidget.sendOTP({
@@ -47,7 +54,8 @@ class OtpService {
 
     if (result == null || result['type']?.toString().toLowerCase() == 'error') {
       throw OtpException(
-        result?['message']?.toString() ?? 'Unable to send OTP. Please try again.',
+        result?['message']?.toString() ??
+            'Unable to send OTP. Please try again.',
       );
     }
 
@@ -59,6 +67,7 @@ class OtpService {
   }
 
   Future<String> resendOtp(String reqId) async {
+    _ensureInitialized();
     if (isMockMode) {
       throw const OtpException('MSG91 resend is not available in mock mode.');
     }
@@ -66,7 +75,8 @@ class OtpService {
     final result = await OTPWidget.retryOTP({'reqId': reqId});
     if (result == null || result['type']?.toString().toLowerCase() == 'error') {
       throw OtpException(
-        result?['message']?.toString() ?? 'Unable to resend OTP. Please try again.',
+        result?['message']?.toString() ??
+            'Unable to resend OTP. Please try again.',
       );
     }
     return result['message']?.toString().trim().isNotEmpty == true
@@ -74,17 +84,19 @@ class OtpService {
         : reqId;
   }
 
-  Future<String> verifyOtp({
-    required String reqId,
-    required String otp,
-  }) async {
+  Future<String> verifyOtp({required String reqId, required String otp}) async {
+    _ensureInitialized();
     if (isMockMode) {
-      throw const OtpException('MSG91 verification is not available in mock mode.');
+      throw const OtpException(
+        'MSG91 verification is not available in mock mode.',
+      );
     }
 
     final normalizedOtp = otp.replaceAll(RegExp(r'\D'), '');
     if (normalizedOtp.length != AppConstants.otpLength) {
-      throw OtpException('Please enter the ${AppConstants.otpLength}-digit OTP.');
+      throw OtpException(
+        'Please enter the ${AppConstants.otpLength}-digit OTP.',
+      );
     }
 
     final result = await OTPWidget.verifyOTP({
@@ -92,13 +104,19 @@ class OtpService {
       'reqId': reqId,
     });
 
-    if (result == null || result['type']?.toString().toLowerCase() != 'success') {
+    if (result == null ||
+        result['type']?.toString().toLowerCase() != 'success') {
       throw OtpException(
         result?['message']?.toString() ?? 'Invalid or expired OTP.',
       );
     }
 
-    for (final key in ['access-token', 'access_token', 'accessToken', 'token']) {
+    for (final key in [
+      'access-token',
+      'access_token',
+      'accessToken',
+      'token',
+    ]) {
       final value = result[key];
       if (value is String && value.trim().isNotEmpty) {
         return value.trim();

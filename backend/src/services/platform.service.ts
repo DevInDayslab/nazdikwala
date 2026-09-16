@@ -1,7 +1,9 @@
 import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
+import { masterProductRequests } from "../db/schema/platform.js";
 import { boundingBox } from "../repositories/vendor.repository.js";
 import { conflict, notFound, unprocessable } from "../utils/errors.js";
+import { fromMinorUnits, toMinorUnits } from "../utils/money.js";
 
 export class ReportService {
   constructor(private readonly repos: Repositories) {}
@@ -85,7 +87,55 @@ export class MasterCatalogService {
         : null,
     }));
   }
+
+  async createRequest(
+    userId: string,
+    input: {
+      name: string;
+      description: string;
+      mrpMinor: number;
+      imageUrl?: string;
+      categorySlug?: string;
+    },
+  ) {
+    const vendor = await this.repos.vendor.findByOwnerUserId(userId);
+    const request = await this.repos.masterCatalog.createRequest({
+      requestedByUserId: userId,
+      vendorId: vendor?.id,
+      name: input.name.trim(),
+      description: input.description.trim(),
+      mrp: fromMinorUnits(input.mrpMinor),
+      imageUrl: input.imageUrl,
+      categorySlug: input.categorySlug,
+    });
+    if (!request) {
+      throw unprocessable("Could not create product request");
+    }
+    return serializeMasterProductRequest(request);
+  }
 }
+
+function serializeMasterProductRequest(
+  row: typeof masterProductRequests.$inferSelect,
+) {
+  return {
+    id: row.id,
+    requestedByUserId: row.requestedByUserId,
+    vendorId: row.vendorId,
+    name: row.name,
+    description: row.description,
+    mrpMinor: toMinorUnits(row.mrp),
+    imageUrl: row.imageUrl,
+    categorySlug: row.categorySlug,
+    status: row.status,
+    adminNotes: row.adminNotes,
+    masterProductId: row.masterProductId,
+    createdAt: row.createdAt.toISOString(),
+    reviewedAt: row.reviewedAt?.toISOString() ?? null,
+  };
+}
+
+export { serializeMasterProductRequest };
 
 export class BillingBabaService {
   constructor(private readonly repos: Repositories) {}

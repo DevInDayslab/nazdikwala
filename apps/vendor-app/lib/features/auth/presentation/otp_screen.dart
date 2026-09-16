@@ -10,8 +10,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../application/auth_provider.dart';
-import '../../home/presentation/vendor_shell_screen.dart';
-import '../../onboarding/presentation/shop_setup_screen.dart';
+import '../../vendor/application/vendor_home.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
 import '../../vendor/data/vendor_profile_local_store.dart';
 
@@ -178,9 +177,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(
-        builder: (_) => vendor != null
-            ? VendorShellScreen(shopName: vendor.name)
-            : const ShopSetupScreen(),
+        builder: (_) => vendorHomeOrSetup(vendor),
       ),
       (_) => false,
     );

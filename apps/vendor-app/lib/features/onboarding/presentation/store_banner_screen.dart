@@ -349,7 +349,17 @@ class _StoreBannerScreenState extends ConsumerState<StoreBannerScreen> {
     }
   }
 
+  bool get _canContinue {
+    final banner = _bannerPath?.trim();
+    final photo = _profileImagePath?.trim();
+    return banner != null &&
+        banner.isNotEmpty &&
+        photo != null &&
+        photo.isNotEmpty;
+  }
+
   Future<void> _goNext() async {
+    if (!_canContinue) return;
     final updated = ref.read(vendorOnboardingDraftProvider).copyWith(
           shopName: _displayName,
           coverImagePath: _bannerPath,
@@ -486,50 +496,31 @@ class _StoreBannerScreenState extends ConsumerState<StoreBannerScreen> {
               ),
               Padding(
                 padding: r.screenPadding,
-                child: Row(
-                  children: [
-                    TextButton(
-                      key: const Key('store_banner_skip'),
-                      onPressed: _goNext,
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.textSecondary,
-                        padding: EdgeInsets.symmetric(
-                          horizontal: r.rw(8),
-                          vertical: r.rh(14),
-                        ),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: r.rh(54),
+                  child: ElevatedButton(
+                    key: const Key('store_banner_next'),
+                    onPressed: _canContinue ? _goNext : null,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.vendorDark,
+                      disabledBackgroundColor:
+                          AppColors.vendorDark.withValues(alpha: 0.45),
+                      foregroundColor: Colors.white,
+                      disabledForegroundColor:
+                          Colors.white.withValues(alpha: 0.6),
+                      elevation: 0,
+                      shadowColor: Colors.transparent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(r.radiusMd),
                       ),
-                      child: Text(
-                        'Skip',
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(15),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    SizedBox(
-                      width: r.rw(148),
-                      height: r.rh(54),
-                      child: ElevatedButton(
-                        key: const Key('store_banner_next'),
-                        onPressed: _goNext,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.vendorDark,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shadowColor: Colors.transparent,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(r.radiusMd),
-                          ),
-                          textStyle: GoogleFonts.inter(
-                            fontSize: r.sp(16),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        child: const Text('Next'),
+                      textStyle: GoogleFonts.inter(
+                        fontSize: r.sp(16),
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ],
+                    child: const Text('Next'),
+                  ),
                 ),
               ),
               VGapPx(24),

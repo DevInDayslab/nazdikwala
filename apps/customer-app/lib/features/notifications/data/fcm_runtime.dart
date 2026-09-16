@@ -4,7 +4,6 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/routing/app_router.dart';
 import '../../auth/data/device_registration.dart';
@@ -38,8 +37,6 @@ abstract final class FcmRuntime {
     } catch (_) {
       return;
     }
-    await Permission.notification.request();
-    await FirebaseMessaging.instance.requestPermission();
     await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
       alert: true,
       badge: true,

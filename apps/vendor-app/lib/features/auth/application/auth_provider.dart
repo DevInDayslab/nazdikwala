@@ -76,8 +76,12 @@ Future<String> requestVendorLoginOtp(WidgetRef ref, String phone) async {
     return ref.read(otpServiceProvider).sendOtp(normalizedPhone);
   }
 
-  await ref.read(authRepositoryProvider).requestVendorOtp(normalizedPhone);
-  return normalizedPhone;
+  if (DeviceConfig.useBackendOtp) {
+    await ref.read(authRepositoryProvider).requestVendorOtp(normalizedPhone);
+    return normalizedPhone;
+  }
+
+  throw const OtpException(OtpService.missingWidgetMessage);
 }
 
 Future<String> resendVendorLoginOtp(WidgetRef ref, String reqId) async {

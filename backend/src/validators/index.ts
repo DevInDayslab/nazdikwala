@@ -727,6 +727,28 @@ export const adminMasterProductsQuerySchema = adminPaginationQuerySchema.extend(
   search: z.string().trim().max(120).optional(),
 });
 
+export const createMasterProductRequestBodySchema = z.object({
+  name: z.string().trim().min(1).max(255),
+  description: z.string().trim().min(1).max(2000),
+  mrpMinor: z.number().int().min(1).max(10_000_000),
+  imageUrl: httpOrMediaPath.optional(),
+  categorySlug: z.string().trim().max(128).optional(),
+});
+
+export const adminMasterProductRequestsQuerySchema =
+  adminPaginationQuerySchema.extend({
+    status: z.enum(["PENDING", "APPROVED", "REJECTED"]).optional(),
+  });
+
+export const masterProductRequestIdParamsSchema = z.object({
+  requestId: z.string().uuid(),
+});
+
+export const adminMasterProductRequestReviewBodySchema = z.object({
+  status: z.enum(["APPROVED", "REJECTED"]),
+  adminNotes: z.string().trim().max(2000).optional(),
+});
+
 export const adminUserStatusBodySchema = z.object({
   isActive: z.boolean(),
 });

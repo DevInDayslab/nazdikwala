@@ -1,42 +1,77 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-import '../../../core/config/app_config.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/onboarding_widgets.dart';
 import '../../../core/widgets/primary_button.dart';
-import '../../profile/application/profile_provider.dart';
-import '../application/onboarding_provider.dart';
+import '../application/onboarding_permissions.dart';
 
-class NotificationsScreen extends ConsumerWidget {
+class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
 
-  Future<void> _finishOnboarding(BuildContext context, WidgetRef ref) async {
-    final status = await Permission.notification.request();
-    final notificationsEnabled = status.isGranted;
+  @override
+  ConsumerState<NotificationsScreen> createState() =>
+      _NotificationsScreenState();
+}
 
-    if (AppConfig.useApi) {
-      await ref.read(profileProvider.notifier).updateNotificationPreferences(
-            orderUpdates: true,
-            offersAndDeals: true,
-            smsAlerts: notificationsEnabled,
-          );
+class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
+  var _ready = false;
+  var _finishing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_skipIfAlreadyAllowed());
+    });
+  }
+
+  Future<void> _skipIfAlreadyAllowed() async {
+    if (await notificationPermissionAllowed()) {
+      await _complete(notificationsEnabled: true);
+      return;
     }
+    if (mounted) setState(() => _ready = true);
+  }
 
-    await ref.read(onboardingProvider.notifier).completeOnboarding();
-    if (context.mounted) {
+  Future<void> _allow() async {
+    final status = await Permission.notification.request();
+    await _complete(notificationsEnabled: status.isGranted);
+  }
+
+  Future<void> _maybeLater() {
+    return _complete(notificationsEnabled: false);
+  }
+
+  Future<void> _complete({required bool notificationsEnabled}) async {
+    if (_finishing) return;
+    _finishing = true;
+    await completeOnboardingSession(
+      ref,
+      notificationsEnabled: notificationsEnabled,
+    );
+    if (mounted) {
       context.go(AppRoutes.home);
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final r = context.r;
     final badgeSize = r.rw(28);
+
+    if (!_ready) {
+      return const Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -121,7 +156,11 @@ class NotificationsScreen extends ConsumerWidget {
               padding: r.screenPadding.copyWith(bottom: r.rh(12)),
               child: PrimaryButton(
                 label: 'Allow Notifications',
-                onPressed: () => _finishOnboarding(context, ref),
+                onPressed: _finishing
+                    ? null
+                    : () {
+                        unawaited(_allow());
+                      },
               ),
             ),
             Padding(
@@ -129,7 +168,10 @@ class NotificationsScreen extends ConsumerWidget {
               child: Center(
                 child: SecondaryTextButton(
                   label: 'Maybe later',
-                  onPressed: () => _finishOnboarding(context, ref),
+                  onPressed: () {
+                    if (_finishing) return;
+                    unawaited(_maybeLater());
+                  },
                 ),
               ),
             ),

@@ -13,6 +13,7 @@ import '../domain/catalog_product.dart';
 import '../domain/onboarding_steps.dart';
 import '../domain/vendor_business_category.dart';
 import 'fulfillment_payment_screen.dart';
+import 'product_request_screen.dart';
 
 class CatalogSetupScreen extends ConsumerStatefulWidget {
   const CatalogSetupScreen({
@@ -318,6 +319,18 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
           categories: _catalog.filters,
           selected: _selectedFilter,
           onSelected: (value) => setState(() => _selectedFilter = value),
+        ),
+        VGapPx(16),
+        _MissingProductBanner(
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ProductRequestScreen(
+                  categorySlug: widget.categoryId,
+                ),
+              ),
+            );
+          },
         ),
         VGapPx(16),
         if (products.isEmpty)
@@ -1312,6 +1325,83 @@ class _AdvanceBookingToggle extends StatelessWidget {
           onChanged: onChanged,
         ),
       ],
+    );
+  }
+}
+
+class _MissingProductBanner extends StatelessWidget {
+  const _MissingProductBanner({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: const Key('missing_product_banner'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(r.rw(16)),
+        child: Ink(
+          padding: EdgeInsets.all(r.rw(14)),
+          decoration: BoxDecoration(
+            color: AppColors.warningBg,
+            borderRadius: BorderRadius.circular(r.rw(16)),
+            border: Border.all(
+              color: AppColors.brandOrange.withValues(alpha: 0.28),
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: r.rw(42),
+                height: r.rw(42),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFE4CC),
+                  borderRadius: BorderRadius.circular(r.rw(12)),
+                ),
+                child: Icon(
+                  Icons.add_box_outlined,
+                  size: r.sp(22),
+                  color: AppColors.brandOrange,
+                ),
+              ),
+              HGapPx(12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Can't find a product?",
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(14.5),
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.vendorDark,
+                      ),
+                    ),
+                    VGapPx(3),
+                    Text(
+                      'Send a request to admin to add it',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(12.5),
+                        fontWeight: FontWeight.w400,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: r.sp(22),
+                color: AppColors.textMuted,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

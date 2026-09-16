@@ -64,6 +64,7 @@ class VendorProfile {
     this.coverImageUrl,
     this.imageUrl,
     this.isVerified = false,
+    this.verificationStatus,
     this.operationalStatus,
     this.isOpen = false,
     this.isLateNight = false,
@@ -85,6 +86,7 @@ class VendorProfile {
   final String? coverImageUrl;
   final String? imageUrl;
   final bool isVerified;
+  final String? verificationStatus;
   final String? operationalStatus;
   final bool isOpen;
   final bool isLateNight;
@@ -112,6 +114,7 @@ class VendorProfile {
     }
 
     final payment = json['paymentProfile'];
+    final verificationStatus = json['verificationStatus'] as String?;
     return VendorProfile(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? 'Your shop',
@@ -123,7 +126,9 @@ class VendorProfile {
       phone: json['phone'] as String?,
       coverImageUrl: ApiUrlResolver.resolve(json['coverImageUrl'] as String?),
       imageUrl: ApiUrlResolver.resolve(json['imageUrl'] as String?),
-      isVerified: json['isVerified'] as bool? ?? false,
+      isVerified:
+          json['isVerified'] as bool? ?? verificationStatus == 'VERIFIED',
+      verificationStatus: verificationStatus,
       operationalStatus: json['operationalStatus'] as String?,
       isOpen: json['isOpen'] as bool? ?? false,
       isLateNight: json['isLateNight'] as bool? ?? false,
@@ -145,12 +150,16 @@ class VendorProfile {
     String id = 'preview-vendor',
     String name = 'Sharma General Store',
     String nazdikwalaId = 'NZK-48213',
+    bool isVerified = true,
+    String? verificationStatus,
   }) {
     return VendorProfile(
       id: id,
       name: name,
       nazdikwalaId: nazdikwalaId,
-      isVerified: true,
+      isVerified: isVerified,
+      verificationStatus:
+          verificationStatus ?? (isVerified ? 'VERIFIED' : 'PENDING'),
       isOpen: true,
       operationalStatus: 'OPEN',
     );

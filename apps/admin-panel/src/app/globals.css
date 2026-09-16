@@ -194,7 +194,8 @@ input {
 .badge-completed,
 .badge-active,
 .badge-published,
-.badge-resolved {
+.badge-resolved,
+.badge-approved {
   background: color-mix(in srgb, #16a34a 18%, transparent);
   color: #15803d;
 }

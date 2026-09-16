@@ -18,7 +18,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
-  testWidgets('shows live confirmation with shop name and radius',
+  testWidgets('shows pending review copy for a submitted shop',
       (WidgetTester tester) async {
     setPhoneSize(tester);
 
@@ -29,17 +29,34 @@ void main() {
       ),
     );
 
-    expect(find.text("You're live on nazdikwala!"), findsOneWidget);
+    expect(find.text('Submitted for review'), findsOneWidget);
     expect(
       find.text(
-        'Sharma General Store is now visible to customers within 50 meters.',
+        "Sharma General Store is waiting for admin approval. "
+        "It won't be visible to customers until then.",
       ),
       findsOneWidget,
     );
-    expect(find.text('Go to Dashboard'), findsOneWidget);
+    expect(find.text('Check status'), findsOneWidget);
   });
 
-  testWidgets('go to dashboard replaces stack with dashboard',
+  testWidgets('shows rejected copy when verification failed',
+      (WidgetTester tester) async {
+    setPhoneSize(tester);
+
+    await pumpVendorMaterialApp(
+      tester,
+      home: const LaunchConfirmationScreen(
+        shopName: 'Sharma General Store',
+        verificationStatus: 'REJECTED',
+      ),
+    );
+
+    expect(find.text('Application not approved'), findsOneWidget);
+    expect(find.text('Check status'), findsOneWidget);
+  });
+
+  testWidgets('check status with verified profile opens dashboard',
       (WidgetTester tester) async {
     setPhoneSize(tester);
 
@@ -50,17 +67,17 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byKey(const Key('go_to_dashboard')));
+    await tester.tap(find.byKey(const Key('check_status')));
     await tester.pumpAndSettle();
 
     expect(find.byType(VendorShellScreen), findsOneWidget);
     expect(find.byType(VendorDashboardScreen), findsOneWidget);
     expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('Sharma General Store'), findsWidgets);
-    expect(find.text("You're live on nazdikwala!"), findsNothing);
+    expect(find.text('Submitted for review'), findsNothing);
   });
 
-  testWidgets('fulfillment launch opens confirmation screen',
+  testWidgets('fulfillment launch opens pending review screen',
       (WidgetTester tester) async {
     setPhoneSize(tester);
 
@@ -80,10 +97,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(LaunchConfirmationScreen), findsOneWidget);
-    expect(find.text("You're live on nazdikwala!"), findsOneWidget);
+    expect(find.text('Submitted for review'), findsOneWidget);
     expect(
       find.text(
-        'Sharma General Store is now visible to customers within 50 meters.',
+        "Sharma General Store is waiting for admin approval. "
+        "It won't be visible to customers until then.",
       ),
       findsOneWidget,
     );

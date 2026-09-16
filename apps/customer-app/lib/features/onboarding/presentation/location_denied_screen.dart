@@ -3,12 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/location/save_chosen_place.dart';
-import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/onboarding_widgets.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../home/presentation/location_picker_sheet.dart';
+import '../application/onboarding_permissions.dart';
 import '../application/onboarding_provider.dart';
 
 class LocationDeniedScreen extends ConsumerStatefulWidget {
@@ -25,7 +25,7 @@ class _LocationDeniedScreenState extends ConsumerState<LocationDeniedScreen> {
   Future<void> _continueIfChosen() async {
     if (!mounted) return;
     if (ref.read(onboardingProvider).hasUserChosenLocation) {
-      context.go(AppRoutes.notifications);
+      await advanceOnboarding(context, ref);
     }
   }
 
@@ -35,7 +35,7 @@ class _LocationDeniedScreenState extends ConsumerState<LocationDeniedScreen> {
       final suggestion = await captureDevicePlace(ref);
       if (!mounted) return;
       saveChosenPlace(ref, suggestion);
-      context.go(AppRoutes.notifications);
+      await advanceOnboarding(context, ref);
     } on DeviceLocationException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

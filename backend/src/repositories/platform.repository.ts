@@ -9,6 +9,7 @@ import {
   localEvents,
   eventTickets,
   masterProducts,
+  masterProductRequests,
   notificationDeliveries,
   reports,
   serviceBookings,
@@ -541,6 +542,67 @@ export class MasterCatalogRepository {
       .from(masterProducts)
       .where(eq(masterProducts.id, id))
       .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async create(input: typeof masterProducts.$inferInsert) {
+    const rows = await this.db.insert(masterProducts).values(input).returning();
+    return rows[0];
+  }
+
+  async createRequest(input: typeof masterProductRequests.$inferInsert) {
+    const rows = await this.db
+      .insert(masterProductRequests)
+      .values(input)
+      .returning();
+    return rows[0];
+  }
+
+  async findRequestById(id: string) {
+    const rows = await this.db
+      .select()
+      .from(masterProductRequests)
+      .where(eq(masterProductRequests.id, id))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async listRequests(input: {
+    status?: (typeof masterProductRequests.$inferSelect)["status"];
+    limit?: number;
+    offset?: number;
+  }) {
+    const limit = input.limit ?? 25;
+    const offset = input.offset ?? 0;
+    const where = input.status
+      ? eq(masterProductRequests.status, input.status)
+      : undefined;
+
+    const [countRow] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(masterProductRequests)
+      .where(where);
+
+    const rows = await this.db
+      .select()
+      .from(masterProductRequests)
+      .where(where)
+      .orderBy(desc(masterProductRequests.createdAt))
+      .limit(limit)
+      .offset(offset);
+
+    return { rows, total: countRow?.count ?? 0 };
+  }
+
+  async updateRequest(
+    id: string,
+    patch: Partial<typeof masterProductRequests.$inferInsert>,
+  ) {
+    const rows = await this.db
+      .update(masterProductRequests)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(eq(masterProductRequests.id, id))
+      .returning();
     return rows[0] ?? null;
   }
 }

@@ -2,11 +2,18 @@
 
 import { useEffect, useState } from "react";
 
-import { fetchCategories, fetchMasterProducts } from "@/lib/admin-api";
+import {
+  fetchCategories,
+  fetchMasterProductRequests,
+  fetchMasterProducts,
+  reviewMasterProductRequest,
+} from "@/lib/admin-api";
 import { getApiErrorMessage } from "@/features/auth/auth-context";
+import type { MasterProductRequest } from "@/lib/types";
 import {
   EmptyState,
   ErrorState,
+  formatDate,
   LoadingState,
   PageHeader,
   Pagination,
@@ -15,61 +22,93 @@ import {
 } from "@/components/admin/ui";
 
 const LIMIT = 25;
+type CatalogueTab = "categories" | "master" | "requests";
+
+function formatRupees(mrpMinor: number) {
+  return `₹${(mrpMinor / 100).toFixed(mrpMinor % 100 === 0 ? 0 : 2)}`;
+}
 
 export default function CataloguePage() {
-  const [tab, setTab] = useState<"categories" | "master">("categories");
+  const [tab, setTab] = useState<CatalogueTab>("categories");
   const [categories, setCategories] = useState<Array<Record<string, unknown>>>([]);
   const [products, setProducts] = useState<Array<Record<string, unknown>>>([]);
+  const [requests, setRequests] = useState<MasterProductRequest[]>([]);
+  const [requestStatus, setRequestStatus] = useState("PENDING");
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  async function load() {
+    setLoading(true);
+    setError(null);
+    try {
+      if (tab === "categories") {
+        const result = await fetchCategories();
+        setCategories(result.data);
+        setTotal(result.data.length);
+        return;
+      }
+      if (tab === "master") {
+        const result = await fetchMasterProducts({
+          limit: LIMIT,
+          offset,
+          search: search || undefined,
+        });
+        setProducts(result.data);
+        setTotal(result.total);
+        return;
+      }
+      const result = await fetchMasterProductRequests({
+        limit: LIMIT,
+        offset,
+        status: requestStatus || undefined,
+      });
+      setRequests(result.data);
+      setTotal(result.total);
+    } catch (err) {
+      setError(getApiErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    let active = true;
-    void (async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        if (tab === "categories") {
-          const result = await fetchCategories();
-          if (!active) return;
-          setCategories(result.data);
-          setTotal(result.data.length);
-        } else {
-          const result = await fetchMasterProducts({
-            limit: LIMIT,
-            offset,
-            search: search || undefined,
-          });
-          if (!active) return;
-          setProducts(result.data);
-          setTotal(result.total);
-        }
-      } catch (err) {
-        if (!active) return;
-        setError(getApiErrorMessage(err));
-      } finally {
-        if (active) setLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [tab, offset, search]);
+    void load();
+  }, [tab, offset, search, requestStatus]);
+
+  async function handleReview(
+    requestId: string,
+    status: "APPROVED" | "REJECTED",
+  ) {
+    setBusyId(requestId);
+    setError(null);
+    try {
+      await reviewMasterProductRequest(requestId, status);
+      await load();
+    } catch (err) {
+      setError(getApiErrorMessage(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   return (
     <>
       <PageHeader
-        description="PRD categories and master product catalogue."
+        description="PRD categories, master products, and vendor add requests."
         title="Catalogue"
       />
 
       <div className="tab-row">
         <button
           className={tab === "categories" ? "tab-button active" : "tab-button"}
-          onClick={() => setTab("categories")}
+          onClick={() => {
+            setOffset(0);
+            setTab("categories");
+          }}
           type="button"
         >
           Categories
@@ -83,6 +122,16 @@ export default function CataloguePage() {
           type="button"
         >
           Master products
+        </button>
+        <button
+          className={tab === "requests" ? "tab-button active" : "tab-button"}
+          onClick={() => {
+            setOffset(0);
+            setTab("requests");
+          }}
+          type="button"
+        >
+          Product requests
         </button>
       </div>
 
@@ -100,6 +149,23 @@ export default function CataloguePage() {
           </div>
         ) : null}
 
+        {tab === "requests" ? (
+          <div className="filters-row">
+            <select
+              value={requestStatus}
+              onChange={(e) => {
+                setOffset(0);
+                setRequestStatus(e.target.value);
+              }}
+            >
+              <option value="PENDING">Pending</option>
+              <option value="APPROVED">Approved</option>
+              <option value="REJECTED">Rejected</option>
+              <option value="">All</option>
+            </select>
+          </div>
+        ) : null}
+
         {error ? <ErrorState message={error} /> : null}
         {loading ? <LoadingState /> : null}
 
@@ -108,6 +174,9 @@ export default function CataloguePage() {
         ) : null}
         {tab === "master" && !loading && products.length === 0 ? (
           <EmptyState />
+        ) : null}
+        {tab === "requests" && !loading && requests.length === 0 ? (
+          <EmptyState label="No product requests." />
         ) : null}
 
         {tab === "categories" && !loading && categories.length > 0 ? (
@@ -168,7 +237,82 @@ export default function CataloguePage() {
           </div>
         ) : null}
 
-        {tab === "master" ? (
+        {tab === "requests" && !loading && requests.length > 0 ? (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Photo</th>
+                  <th>Product</th>
+                  <th>MRP</th>
+                  <th>Category</th>
+                  <th>Status</th>
+                  <th>Requested</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {requests.map((request) => (
+                  <tr key={request.id}>
+                    <td>
+                      {request.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          alt=""
+                          src={request.imageUrl}
+                          style={{
+                            width: 40,
+                            height: 40,
+                            objectFit: "cover",
+                            borderRadius: 8,
+                          }}
+                        />
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td>
+                      <strong>{request.name}</strong>
+                      <p className="muted small">{request.description}</p>
+                    </td>
+                    <td>{formatRupees(request.mrpMinor)}</td>
+                    <td>{request.categorySlug ?? "—"}</td>
+                    <td>
+                      <StatusBadge value={request.status} />
+                    </td>
+                    <td>{formatDate(request.createdAt)}</td>
+                    <td className="actions-cell">
+                      {request.status === "PENDING" ? (
+                        <>
+                          <button
+                            className="primary-button small"
+                            disabled={busyId === request.id}
+                            onClick={() => void handleReview(request.id, "APPROVED")}
+                            type="button"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            className="secondary-button small"
+                            disabled={busyId === request.id}
+                            onClick={() => void handleReview(request.id, "REJECTED")}
+                            type="button"
+                          >
+                            Reject
+                          </button>
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+
+        {tab === "master" || tab === "requests" ? (
           <Pagination
             limit={LIMIT}
             offset={offset}

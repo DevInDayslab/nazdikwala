@@ -46,6 +46,25 @@ describe("vendor catalog API", () => {
       },
     });
     expect(vendorResponse.statusCode).toBe(200);
+    const createdVendor = vendorResponse.json() as {
+      verificationStatus: string;
+      isVerified: boolean;
+    };
+    expect(createdVendor.verificationStatus).toBe("VERIFIED");
+    expect(createdVendor.isVerified).toBe(true);
+
+    const meResponse = await app.inject({
+      method: "GET",
+      url: "/v1/vendors/me",
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    expect(meResponse.statusCode).toBe(200);
+    const me = meResponse.json() as {
+      verificationStatus: string;
+      isVerified: boolean;
+    };
+    expect(me.verificationStatus).toBe("VERIFIED");
+    expect(me.isVerified).toBe(true);
 
     const createResponse = await app.inject({
       method: "POST",

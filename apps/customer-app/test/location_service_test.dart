@@ -172,6 +172,23 @@ void main() {
     expect(resolved.message, 'Using dev fixed test location');
   });
 
+  test('hasUsablePermission reads status without requesting', () async {
+    var requested = false;
+    final service = LocationService(
+      requestPermission: () async {
+        requested = true;
+        return PermissionStatus.denied;
+      },
+      checkPermission: () async => PermissionStatus.granted,
+      isServiceEnabled: () async => true,
+      lastKnownPosition: () async => null,
+      currentPosition: (_) async => throw Exception('unused'),
+    );
+
+    expect(await service.hasUsablePermission(), isTrue);
+    expect(requested, isFalse);
+  });
+
   test('GPS request uses a 5 second timeLimit', () async {
     Duration? timeLimit;
     final service = _service(

@@ -6,11 +6,6 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$adb = "$env:LOCALAPPDATA\Android\sdk\platform-tools\adb.exe"
-if (-not (Test-Path $adb)) {
-    Write-Error "adb not found at $adb"
-}
-
 $appRoot = Join-Path $PSScriptRoot ".."
 $dotEnvFile = Join-Path $appRoot ".env"
 $jsonEnvFile = Join-Path $appRoot "device.env.json"
@@ -50,9 +45,11 @@ $config = Read-DotEnvFile -Path $dotEnvFile
 if (Test-Path $jsonEnvFile) {
     $jsonConfig = Get-Content $jsonEnvFile -Raw | ConvertFrom-Json
     foreach ($property in $jsonConfig.PSObject.Properties) {
-        # Keep explicit empty .env values (used to disable MSG91 locally).
-        if (-not $config.ContainsKey($property.Name)) {
-            $config[$property.Name] = [string]$property.Value
+        $existing = if ($config.ContainsKey($property.Name)) { [string]$config[$property.Name] } else { "" }
+        $incoming = [string]$property.Value
+        # Blank .env keys (e.g. copied from .env.example) must not wipe filled device.env.json values.
+        if ([string]::IsNullOrWhiteSpace($existing) -and -not [string]::IsNullOrWhiteSpace($incoming)) {
+            $config[$property.Name] = $incoming
         }
     }
 }
@@ -71,12 +68,18 @@ $msg91Config = [ordered]@{
     MSG91_WIDGET_ID = if ($msg91Configured) { $widgetId } else { "" }
     MSG91_WIDGET_AUTH_TOKEN = if ($msg91Configured) { $widgetAuthToken } else { "" }
 }
-$msg91Config | ConvertTo-Json | Set-Content -Path $msg91Asset -Encoding UTF8
+$msg91Path = [System.IO.Path]::GetFullPath($msg91Asset)
+[System.IO.File]::WriteAllText($msg91Path, ($msg91Config | ConvertTo-Json))
 Write-Host "Synced MSG91 config to assets/config/msg91.json"
 
 if ($SyncConfigOnly) {
     Write-Host "Config sync complete. Restart the app with: flutter run"
     exit 0
+}
+
+$adb = "$env:LOCALAPPDATA\Android\sdk\platform-tools\adb.exe"
+if (-not (Test-Path $adb)) {
+    Write-Error "adb not found at $adb"
 }
 
 Write-Host "Checking device..."

@@ -2,6 +2,7 @@ import { apiRequest } from "./api-client";
 import type {
   AdminUser,
   DashboardStats,
+  MasterProductRequest,
   OrderSummary,
   PaginatedResponse,
   Report,
@@ -187,6 +188,23 @@ export function fetchMasterProducts(params: ListParams = {}) {
   return apiRequest<PaginatedResponse<Record<string, unknown>>>(
     `/admin/master-products${buildQuery(params)}`,
   );
+}
+
+export function fetchMasterProductRequests(params: ListParams = {}) {
+  return apiRequest<PaginatedResponse<MasterProductRequest>>(
+    `/admin/master-product-requests${buildQuery(params)}`,
+  );
+}
+
+export function reviewMasterProductRequest(
+  requestId: string,
+  status: "APPROVED" | "REJECTED",
+  adminNotes?: string,
+) {
+  return apiRequest(`/admin/master-product-requests/${requestId}/review`, {
+    method: "POST",
+    body: { status, adminNotes },
+  });
 }
 
 export function fetchJobs(params: ListParams = {}) {

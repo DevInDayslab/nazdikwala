@@ -19,6 +19,7 @@ import 'features/notifications/data/fcm_runtime.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await DeviceConfig.load();
+  OtpService.initializeWidget();
   final prefs = await SharedPreferences.getInstance();
   final tokens = TokenStorage(prefs);
   await tokens.hydrate();
@@ -57,9 +58,6 @@ class _CustomerAppState extends ConsumerState<CustomerApp> {
   }
 
   Future<void> _initDeferred() async {
-    if (DeviceConfig.isMsg91Configured) {
-      OtpService.initializeWidget();
-    }
     await FcmRuntime.initialize();
     if (mounted) FcmRuntime.bind(ref);
   }

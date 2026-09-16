@@ -10,6 +10,7 @@ import '../../../core/widgets/onboarding_widgets.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../home/presentation/widgets/location_picker_widgets.dart';
 import '../../profile/application/profile_provider.dart';
+import '../application/onboarding_permissions.dart';
 import '../application/onboarding_provider.dart';
 
 class AddressScreen extends ConsumerStatefulWidget {
@@ -81,7 +82,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
       }
 
       if (!mounted) return;
-      context.push(AppRoutes.notifications);
+      await advanceOnboarding(context, ref, pushNext: true);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

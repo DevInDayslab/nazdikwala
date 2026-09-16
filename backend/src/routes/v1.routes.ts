@@ -7,6 +7,7 @@ import {
   requireVendor,
   requireVendorOwnership,
 } from "../middleware/vendor-auth.js";
+import { requireRoles } from "../middleware/authorize.js";
 import { requireDeliveryPartner } from "../middleware/delivery-auth.js";
 import type { VendorAuthenticatedRequest } from "../middleware/vendor-auth.js";
 import { validateBody, validateParams, validateQuery } from "../middleware/validate.js";
@@ -103,6 +104,7 @@ import {
   eventTicketCreateBodySchema,
   ticketIdParamsSchema,
   ticketScanBodySchema,
+  createMasterProductRequestBodySchema,
 } from "../validators/index.js";
 import { verifyDevRelocateSecret } from "./admin.routes.js";
 
@@ -2085,6 +2087,28 @@ export async function registerV1Routes(app: FastifyInstance) {
     }
     return { data: await services.masterCatalog.search(q) };
   });
+
+  app.post(
+    "/master-product-requests",
+    {
+      preHandler: [
+        authenticate,
+        requireRoles("VENDOR"),
+        validateBody(createMasterProductRequestBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as {
+        name: string;
+        description: string;
+        mrpMinor: number;
+        imageUrl?: string;
+        categorySlug?: string;
+      };
+      return services.masterCatalog.createRequest(user.id, body);
+    },
+  );
 
   app.post(
     "/vendors/me/integrations/billing-baba/connect",

@@ -77,7 +77,33 @@ void main() {
     expect(find.text('Search Amul Milk'), findsOneWidget);
     expect(find.text('Amul Milk 500ml'), findsOneWidget);
     expect(find.text('MRP ₹30'), findsOneWidget);
+    expect(find.text("Can't find a product?"), findsOneWidget);
+    expect(find.text('Send a request to admin to add it'), findsOneWidget);
+    expect(find.byKey(const Key('missing_product_banner')), findsOneWidget);
     expect(find.text('Next'), findsOneWidget);
+  });
+
+  testWidgets('retail missing-product banner opens request form',
+      (WidgetTester tester) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      await wrap(
+        const CatalogSetupScreen(
+          vertical: BusinessCategory.retail,
+          categoryId: 'grocery-kirana',
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('missing_product_banner')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Request a product'), findsOneWidget);
+    expect(find.text('PRODUCT NAME'), findsOneWidget);
+    expect(find.text('MRP'), findsOneWidget);
+    expect(find.text('DESCRIPTION'), findsOneWidget);
+    expect(find.text('Optional'), findsOneWidget);
   });
 
   testWidgets('services catalog shows fixed-price cards and add form',
