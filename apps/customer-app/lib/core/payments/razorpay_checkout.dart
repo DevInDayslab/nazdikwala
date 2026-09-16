@@ -80,6 +80,9 @@ class RazorpayCheckout {
       'amount': amountMinor,
       'currency': 'INR',
       'name': name,
+      'description': subscriptionId != null && subscriptionId.isNotEmpty
+          ? 'Nazdikwala Premium'
+          : name,
       'order_id': ?orderId,
       'subscription_id': ?subscriptionId,
       'prefill': <String, String>{
@@ -87,6 +90,7 @@ class RazorpayCheckout {
         if (prefillEmail.isNotEmpty) 'email': prefillEmail,
         if (prefillName.isNotEmpty) 'name': prefillName,
       },
+      'theme': {'color': '#F97316'},
     });
 
     return completer.future;

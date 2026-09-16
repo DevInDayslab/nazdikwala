@@ -223,6 +223,12 @@ export const walletTopUpVerifyBodySchema = z.object({
   razorpaySignature: z.string().trim().min(1),
 });
 
+export const subscriptionVerifyBodySchema = z.object({
+  razorpaySubscriptionId: z.string().trim().min(1),
+  razorpayPaymentId: z.string().trim().min(1),
+  razorpaySignature: z.string().trim().min(1),
+});
+
 export const adminDisputeResolveBodySchema = z.object({
   resolution: z.enum(["confirm_payment", "cancel_order"]),
   notes: z.string().trim().max(1000).optional(),

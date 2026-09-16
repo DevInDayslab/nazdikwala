@@ -108,8 +108,8 @@ abstract final class CategoriesMockData {
         label: 'Plumbers',
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.wrench,
-        imageUrl:
-            'https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=400&q=80',
+        imageUrl: 'assets/images/categories/plumbers.png',
+        categorySlug: 'plumbers',
         route: AppRoutes.urbanServices,
       ),
       CategoryTileData(
@@ -117,8 +117,8 @@ abstract final class CategoriesMockData {
         label: 'Electricians',
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.zap,
-        imageUrl:
-            'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=400&q=80',
+        imageUrl: 'assets/images/categories/electricians.png',
+        categorySlug: 'electricians',
         route: AppRoutes.urbanServices,
       ),
       CategoryTileData(
@@ -126,8 +126,8 @@ abstract final class CategoriesMockData {
         label: 'AC repair',
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.airVent,
-        imageUrl:
-            'https://images.unsplash.com/photo-1631545806609-39a7252959d0?w=400&q=80',
+        imageUrl: 'assets/images/categories/ac-appliance-repair.png',
+        categorySlug: 'ac-appliance-repair',
         route: AppRoutes.urbanServices,
       ),
       CategoryTileData(
@@ -135,7 +135,7 @@ abstract final class CategoriesMockData {
         label: 'Salons',
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.sparkles,
-        imageUrl: 'assets/images/home/seller_salon.jpg',
+        imageUrl: 'assets/images/categories/salons-grooming.png',
         categorySlug: 'salons-grooming',
         route: AppRoutes.urbanServices,
       ),
@@ -144,7 +144,7 @@ abstract final class CategoriesMockData {
         label: 'Tailors',
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.scissors,
-        imageUrl: 'assets/images/home/seller_tailor.jpg',
+        imageUrl: 'assets/images/categories/tailoring-alterations.png',
         categorySlug: 'tailoring-alterations',
         route: AppRoutes.urbanServices,
       ),
@@ -153,8 +153,8 @@ abstract final class CategoriesMockData {
         label: 'Cooks',
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.chefHat,
-        imageUrl:
-            'https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=400&q=80',
+        imageUrl: 'assets/images/categories/cooks-catering.png',
+        categorySlug: 'cooks-catering',
         route: AppRoutes.urbanServices,
       ),
       CategoryTileData(
@@ -186,7 +186,7 @@ abstract final class CategoriesMockData {
         label: 'Restaurants',
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.utensils,
-        imageUrl: 'assets/images/home/seller_restaurant.jpg',
+        imageUrl: 'assets/images/categories/restaurant-food.png',
         categorySlug: 'restaurant-food',
       ),
       CategoryTileData(
@@ -194,8 +194,7 @@ abstract final class CategoriesMockData {
         label: 'Dhabas',
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.cookingPot,
-        imageUrl:
-            'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=400&q=80',
+        imageUrl: 'assets/images/categories/restaurant-food.png',
         categorySlug: 'restaurant-food',
       ),
       CategoryTileData(
@@ -203,8 +202,7 @@ abstract final class CategoriesMockData {
         label: 'Sweets',
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.cake,
-        imageUrl:
-            'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400&q=80',
+        imageUrl: 'assets/images/categories/bakery-sweets.png',
         categorySlug: 'bakery-sweets',
       ),
       CategoryTileData(
@@ -227,8 +225,7 @@ abstract final class CategoriesMockData {
         label: 'Delivery',
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.bike,
-        imageUrl:
-            'https://images.unsplash.com/photo-1526367794366-89cd1553da7f?w=400&q=80',
+        imageUrl: 'assets/images/categories/jobs-delivery.png',
         route: AppRoutes.jobsNearYou,
       ),
       CategoryTileData(
@@ -236,8 +233,7 @@ abstract final class CategoriesMockData {
         label: 'Kitchen',
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.utensils,
-        imageUrl:
-            'https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=400&q=80',
+        imageUrl: 'assets/images/categories/jobs-kitchen.png',
         route: AppRoutes.jobsNearYou,
       ),
       CategoryTileData(
@@ -245,7 +241,7 @@ abstract final class CategoriesMockData {
         label: 'Shop staff',
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.store,
-        imageUrl: 'assets/images/home/seller_electronics.jpg',
+        imageUrl: 'assets/images/categories/jobs-shop-staff.png',
         route: AppRoutes.jobsNearYou,
       ),
       CategoryTileData(
@@ -253,7 +249,7 @@ abstract final class CategoriesMockData {
         label: 'Part-time',
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.briefcase,
-        imageUrl: 'assets/images/home/category_jobs.png',
+        imageUrl: 'assets/images/categories/jobs-part-time.png',
         route: AppRoutes.jobsNearYou,
       ),
     ],

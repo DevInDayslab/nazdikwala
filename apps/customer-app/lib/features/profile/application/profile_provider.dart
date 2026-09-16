@@ -512,6 +512,25 @@ class ProfileNotifier extends Notifier<ProfileState> {
     return _walletRepository.startPremium();
   }
 
+  Future<void> confirmPremiumCheckout({
+    required String razorpaySubscriptionId,
+    required String razorpayPaymentId,
+    required String razorpaySignature,
+  }) async {
+    final status = await _walletRepository.verifyPremium(
+      razorpaySubscriptionId: razorpaySubscriptionId,
+      razorpayPaymentId: razorpayPaymentId,
+      razorpaySignature: razorpaySignature,
+    );
+    state = state.copyWith(
+      isPremium: status.isPremium,
+      premiumPlanName: status.planName,
+      premiumStatus: status.status,
+      premiumExpiresAt: status.expiresAt,
+    );
+    await loadProfile(force: true);
+  }
+
   Future<void> applyPremiumFromServer() async {
     await loadProfile(force: true);
   }

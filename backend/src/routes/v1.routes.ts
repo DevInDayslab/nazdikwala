@@ -84,6 +84,7 @@ import {
   adCampaignIdParamsSchema,
   adPlacementQuerySchema,
   razorpayVerifyBodySchema,
+  subscriptionVerifyBodySchema,
   walletTopUpBodySchema,
   walletTopUpVerifyBodySchema,
   adIdParamsSchema,
@@ -337,6 +338,20 @@ export async function registerV1Routes(app: FastifyInstance) {
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       return services.subscription.start(user.id);
+    },
+  );
+
+  app.post(
+    "/me/subscriptions/verify",
+    { preHandler: [authenticate, validateBody(subscriptionVerifyBodySchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as {
+        razorpaySubscriptionId: string;
+        razorpayPaymentId: string;
+        razorpaySignature: string;
+      };
+      return services.subscription.verify(user.id, body);
     },
   );
 

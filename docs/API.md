@@ -128,7 +128,8 @@ Customer checkout fulfillment is `VENDOR_DELIVERY` or `SELF_PICKUP` only.
 | `POST /v1/me/wallet/top-ups` | customer | Create Razorpay order to top up the customer wallet. |
 | `POST /v1/me/wallet/top-ups/verify` | customer | Confirm a wallet top-up after Razorpay checkout. |
 | `GET /v1/me/subscription` | customer | Current Premium plan and subscription status. |
-| `POST /v1/me/subscriptions` | customer | Start Razorpay Premium subscription checkout. |
+| `POST /v1/me/subscriptions` | customer | Start Razorpay Premium subscription checkout. Returns `{ subscriptionId, razorpaySubscriptionId, keyId, amountMinor, currency, alreadyActive }`. |
+| `POST /v1/me/subscriptions/verify` | customer | Confirm Premium after Razorpay checkout. Body `{ razorpaySubscriptionId, razorpayPaymentId, razorpaySignature }`. Activates the plan without waiting for the webhook. |
 | `POST /v1/me/subscriptions/cancel` | customer | Cancel the current Premium subscription. |
 | `POST /v1/ads/campaigns` | vendor member | Create a sponsored vendor/product campaign. Body includes `name`, `adType` (`SPONSORED_VENDOR` \| `SPONSORED_PRODUCT`), `budgetMinor`, `bidAmountMinor`, `startsAt`, optional `productId` / `dailyBudgetMinor` / `endsAt` / `submit`. |
 | `GET /v1/ads/campaigns` | vendor member | List the vendor's campaigns. |

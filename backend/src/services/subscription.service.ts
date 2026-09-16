@@ -1,12 +1,15 @@
 import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
-import { conflict, notFound, unprocessable } from "../utils/errors.js";
+import { badRequest, conflict, notFound, unprocessable } from "../utils/errors.js";
 import { parseNumeric, toMinorUnits } from "../utils/money.js";
 import {
   cancelRazorpaySubscription,
   createRazorpayPlan,
   createRazorpaySubscription,
+  fetchRazorpaySubscription,
   isRazorpayConfigured,
+  razorpaySubscriptionConfirmsActivation,
+  verifyRazorpaySubscriptionSignature,
 } from "../utils/razorpay.js";
 
 function addMonths(from: Date, months: number) {
@@ -75,22 +78,30 @@ export class SubscriptionService {
     const activateImmediately = !configured && this.config.apiEnv !== "production";
 
     if (configured) {
-      if (!providerPlanId) {
-        providerPlanId = await createRazorpayPlan(this.config.razorpay, {
-          name: plan.name,
-          amountMinor: toMinorUnits(parseNumeric(plan.price)),
-          period: plan.billingPeriod === "YEARLY" ? "yearly" : "monthly",
-          description: plan.description ?? undefined,
-        });
-        await this.repos.subscription.setProviderPlanId(plan.id, providerPlanId);
+      try {
+        if (!providerPlanId) {
+          providerPlanId = await createRazorpayPlan(this.config.razorpay, {
+            name: plan.name,
+            amountMinor: toMinorUnits(parseNumeric(plan.price)),
+            period: plan.billingPeriod === "YEARLY" ? "yearly" : "monthly",
+            description: plan.description ?? undefined,
+          });
+          await this.repos.subscription.setProviderPlanId(plan.id, providerPlanId);
+        }
+        providerSubscriptionId = await createRazorpaySubscription(
+          this.config.razorpay,
+          {
+            planId: providerPlanId,
+            notes: { purpose: "CUSTOMER_PREMIUM", userId, planId: plan.id },
+          },
+        );
+      } catch (error) {
+        throw unprocessable(
+          error instanceof Error
+            ? error.message
+            : "Failed to create Razorpay subscription",
+        );
       }
-      providerSubscriptionId = await createRazorpaySubscription(
-        this.config.razorpay,
-        {
-          planId: providerPlanId,
-          notes: { purpose: "CUSTOMER_PREMIUM", userId, planId: plan.id },
-        },
-      );
     } else if (this.config.apiEnv !== "production") {
       providerSubscriptionId = `sub_dev_${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}`;
     } else {
@@ -119,6 +130,56 @@ export class SubscriptionService {
       currency: "INR",
       alreadyActive: activateImmediately,
     };
+  }
+
+  async verify(
+    userId: string,
+    input: {
+      razorpaySubscriptionId: string;
+      razorpayPaymentId: string;
+      razorpaySignature: string;
+    },
+  ) {
+    const subscription = await this.repos.subscription.findByProviderSubscriptionId(
+      input.razorpaySubscriptionId,
+    );
+    if (!subscription || subscription.userId !== userId) {
+      throw notFound("Subscription not found");
+    }
+
+    if (subscription.status === "ACTIVE") {
+      return this.getMine(userId);
+    }
+
+    const mustConfirm =
+      this.config.apiEnv === "production" ||
+      isRazorpayConfigured(this.config.razorpay);
+    let confirmed = !mustConfirm;
+    if (mustConfirm) {
+      confirmed = verifyRazorpaySubscriptionSignature(this.config.razorpay, input);
+      if (!confirmed && !input.razorpaySignature.trim()) {
+        const remote = await fetchRazorpaySubscription(
+          this.config.razorpay,
+          input.razorpaySubscriptionId,
+        );
+        confirmed = Boolean(
+          remote &&
+            remote.id === input.razorpaySubscriptionId &&
+            razorpaySubscriptionConfirmsActivation(remote),
+        );
+      }
+    }
+
+    if (!confirmed) {
+      throw badRequest("Invalid Razorpay payment signature");
+    }
+
+    await this.applyProviderEvent({
+      providerSubscriptionId: input.razorpaySubscriptionId,
+      eventType: "subscription.activated",
+      userId,
+    });
+    return this.getMine(userId);
   }
 
   async cancel(userId: string) {

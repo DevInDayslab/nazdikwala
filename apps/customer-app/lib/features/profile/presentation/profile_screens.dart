@@ -535,7 +535,68 @@ class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
+        SnackBar(content: Text(_premiumError(error))),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _upgradePremium() async {
+    if (_busy) return;
+    if (!AppConfig.useApi) {
+      ref.read(profileProvider.notifier).upgradeToPremium();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Welcome to Premium!')),
+      );
+      context.pop();
+      return;
+    }
+
+    setState(() => _busy = true);
+    try {
+      final session = await ref
+          .read(profileProvider.notifier)
+          .startPremiumCheckout();
+      if (session.alreadyActive) {
+        await ref.read(profileProvider.notifier).applyPremiumFromServer();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Welcome to Premium!')),
+        );
+        context.pop();
+        return;
+      }
+
+      final profile = ref.read(profileProvider);
+      final onboarding = ref.read(onboardingProvider);
+      final paid = await RazorpayCheckout().open(
+        keyId: session.keyId,
+        amountMinor: session.amountMinor,
+        subscriptionId: session.razorpaySubscriptionId,
+        name: 'Nazdikwala Premium',
+        contact: profile.phone.isNotEmpty
+            ? profile.phone
+            : onboarding.phoneNumber,
+        email: profile.email,
+        customerName: profile.name.isNotEmpty
+            ? profile.name
+            : onboarding.fullName,
+      );
+      await ref.read(profileProvider.notifier).confirmPremiumCheckout(
+            razorpaySubscriptionId: session.razorpaySubscriptionId,
+            razorpayPaymentId: paid.paymentId,
+            razorpaySignature: paid.signature,
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Welcome to Premium!')),
+      );
+      context.pop();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_premiumError(error))),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -603,64 +664,13 @@ class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
           ),
           VGapPx(20),
           FilledButton(
-            onPressed: () async {
-              if (!AppConfig.useApi) {
-                ref.read(profileProvider.notifier).upgradeToPremium();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Welcome to Premium!')),
-                );
-                context.pop();
-                return;
-              }
-
-              try {
-                final session = await ref
-                    .read(profileProvider.notifier)
-                    .startPremiumCheckout();
-                if (session.alreadyActive) {
-                  await ref.read(profileProvider.notifier).applyPremiumFromServer();
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Welcome to Premium!')),
-                  );
-                  context.pop();
-                  return;
-                }
-
-                final profile = ref.read(profileProvider);
-                final onboarding = ref.read(onboardingProvider);
-                await RazorpayCheckout().open(
-                  keyId: session.keyId,
-                  amountMinor: session.amountMinor,
-                  subscriptionId: session.razorpaySubscriptionId,
-                  name: 'Nazdikwala Premium',
-                  contact: profile.phone.isNotEmpty
-                      ? profile.phone
-                      : onboarding.phoneNumber,
-                  email: profile.email,
-                  customerName: profile.name.isNotEmpty
-                      ? profile.name
-                      : onboarding.fullName,
-                );
-                await ref.read(profileProvider.notifier).applyPremiumFromServer();
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Welcome to Premium!')),
-                );
-                context.pop();
-              } catch (error) {
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(error.toString())),
-                );
-              }
-            },
+            onPressed: _busy ? null : _upgradePremium,
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.brandOrange,
               minimumSize: Size(double.infinity, r.rh(48)),
             ),
             child: Text(
-              'Upgrade for ₹99/month',
+              _busy ? 'Opening Razorpay…' : 'Upgrade for ₹99/month',
               style: GoogleFonts.inter(fontWeight: FontWeight.w700),
             ),
           ),
@@ -668,6 +678,10 @@ class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
       ),
     );
   }
+}
+
+String _premiumError(Object error) {
+  return error.toString().replaceFirst('Exception: ', '');
 }
 
 enum _AddressAction { edit, setDefault, delete }

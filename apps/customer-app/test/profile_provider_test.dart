@@ -151,6 +151,30 @@ void main() {
     expect(wallet.getCalls, greaterThan(0));
     expect(container.read(profileProvider).isPremium, isFalse);
   });
+
+  test('confirmPremiumCheckout verifies Razorpay then refreshes status', () async {
+    AppConfig.useApiOverride = true;
+    addTearDown(() => AppConfig.useApiOverride = false);
+
+    final wallet = _FakeWalletRepository(
+      subscription: const PremiumSubscriptionStatus(isPremium: false),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        walletRepositoryProvider.overrideWithValue(wallet),
+        profileRepositoryProvider.overrideWithValue(FakeProfileRepository()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(profileProvider.notifier).confirmPremiumCheckout(
+          razorpaySubscriptionId: 'sub_test',
+          razorpayPaymentId: 'pay_test',
+          razorpaySignature: 'sig',
+        );
+    expect(wallet.verifyCalls, 1);
+    expect(container.read(profileProvider).isPremium, isTrue);
+  });
 }
 
 class _FakeWalletRepository extends WalletRepository {
@@ -160,6 +184,7 @@ class _FakeWalletRepository extends WalletRepository {
   PremiumSubscriptionStatus subscription;
   var getCalls = 0;
   var cancelCalls = 0;
+  var verifyCalls = 0;
 
   @override
   Future<CustomerWallet> getWallet() async {
@@ -169,6 +194,21 @@ class _FakeWalletRepository extends WalletRepository {
   @override
   Future<PremiumSubscriptionStatus> getSubscription() async {
     getCalls++;
+    return subscription;
+  }
+
+  @override
+  Future<PremiumSubscriptionStatus> verifyPremium({
+    required String razorpaySubscriptionId,
+    required String razorpayPaymentId,
+    required String razorpaySignature,
+  }) async {
+    verifyCalls++;
+    subscription = const PremiumSubscriptionStatus(
+      isPremium: true,
+      planName: 'Nazdikwala Premium',
+      status: 'ACTIVE',
+    );
     return subscription;
   }
 

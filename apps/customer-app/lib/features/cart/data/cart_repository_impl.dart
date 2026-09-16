@@ -18,7 +18,7 @@ class CartRepositoryImpl implements CartRepository {
       return const CartState();
     }
 
-    return CartState(
+    return CartState.collapsed(
       items: items
           .map((item) => _lineFromJson(item as Map<String, dynamic>))
           .toList(),
@@ -46,7 +46,7 @@ class CartRepositoryImpl implements CartRepository {
     );
 
     final responseItems = body['items'] as List<dynamic>? ?? [];
-    return CartState(
+    return CartState.collapsed(
       items: responseItems
           .map((item) => _lineFromJson(item as Map<String, dynamic>))
           .toList(),

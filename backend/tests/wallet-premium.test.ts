@@ -153,5 +153,19 @@ describe("customer wallet and premium", () => {
       },
     });
     expect(webhook.statusCode).toBe(200);
+
+    const verified = await app.inject({
+      method: "POST",
+      url: "/v1/me/subscriptions/verify",
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        razorpaySubscriptionId: (started.json() as { razorpaySubscriptionId: string })
+          .razorpaySubscriptionId,
+        razorpayPaymentId: "pay_premium_test",
+        razorpaySignature: "local",
+      },
+    });
+    expect(verified.statusCode).toBe(200);
+    expect((verified.json() as { isPremium: boolean }).isPremium).toBe(true);
   });
 });

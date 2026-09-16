@@ -414,6 +414,10 @@ class CategoriesTileRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (items.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
     final r = context.r;
     final itemWidth = itemWidthFor(context, rows: rows);
     final itemHeight = itemHeightFor(context, rows: rows);
@@ -613,6 +617,10 @@ class CategoriesSpotlightRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (stores.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
     final r = context.r;
     final cardWidth = cardWidthFor(context);
     final cardHeight = cardHeightFor(context);

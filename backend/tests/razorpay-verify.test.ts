@@ -1,8 +1,11 @@
+import { createHmac } from "node:crypto";
 import { describe, expect, it } from "bun:test";
 
 import {
   fetchRazorpayPayment,
   razorpayRemotePaymentConfirmsOrder,
+  razorpaySubscriptionConfirmsActivation,
+  verifyRazorpaySubscriptionSignature,
 } from "../src/utils/razorpay.js";
 
 const config = {
@@ -72,5 +75,48 @@ describe("razorpay remote payment confirmation", () => {
       null,
     );
     expect(await fetchRazorpayPayment(config, "  ")).toBe(null);
+  });
+});
+
+describe("razorpay subscription confirmation", () => {
+  it("accepts authenticated or active subscriptions", () => {
+    expect(
+      razorpaySubscriptionConfirmsActivation({
+        id: "sub_1",
+        status: "authenticated",
+      }),
+    ).toBe(true);
+    expect(
+      razorpaySubscriptionConfirmsActivation({
+        id: "sub_1",
+        status: "active",
+      }),
+    ).toBe(true);
+    expect(
+      razorpaySubscriptionConfirmsActivation({
+        id: "sub_1",
+        status: "created",
+      }),
+    ).toBe(false);
+  });
+
+  it("verifies payment_id|subscription_id HMAC", () => {
+    const signature = createHmac("sha256", config.keySecret)
+      .update("pay_1|sub_1")
+      .digest("hex");
+    expect(
+      verifyRazorpaySubscriptionSignature(config, {
+        razorpaySubscriptionId: "sub_1",
+        razorpayPaymentId: "pay_1",
+        razorpaySignature: signature,
+      }),
+    ).toBe(true);
+    expect(
+      verifyRazorpaySubscriptionSignature(config, {
+        razorpaySubscriptionId: "sub_other",
+        razorpayPaymentId: "pay_1",
+        razorpaySignature: signature,
+      }),
+    ).toBe(false);
   });
 });

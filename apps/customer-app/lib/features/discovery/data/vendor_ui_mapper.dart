@@ -265,5 +265,18 @@ abstract final class VendorUiMapper {
     'pharmacy-chemist': 'assets/images/categories/pharmacy-chemist.png',
     'pg-rooms': 'assets/images/categories/pg-rooms.png',
     'stationery-books': 'assets/images/categories/stationery-books.png',
+    'ac-appliance-repair': 'assets/images/categories/ac-appliance-repair.png',
+    'carpenters-furniture': 'assets/images/categories/carpenters-furniture.png',
+    'cleaning-pest-control': 'assets/images/categories/cleaning-pest-control.png',
+    'cooks-catering': 'assets/images/categories/cooks-catering.png',
+    'electricians': 'assets/images/categories/electricians.png',
+    'movers-packers': 'assets/images/categories/movers-packers.png',
+    'painters': 'assets/images/categories/painters.png',
+    'plumbers': 'assets/images/categories/plumbers.png',
+    'salons-grooming': 'assets/images/categories/salons-grooming.png',
+    'tailoring-alterations': 'assets/images/categories/tailoring-alterations.png',
+    'bakery-sweets': 'assets/images/categories/bakery-sweets.png',
+    'cafe-beverages': 'assets/images/categories/cafe-beverages.png',
+    'restaurant-food': 'assets/images/categories/restaurant-food.png',
   };
 }
