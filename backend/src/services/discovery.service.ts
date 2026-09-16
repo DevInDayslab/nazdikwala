@@ -6,7 +6,7 @@ import {
   isVendorOpenNow,
   type OperatingHoursEntry,
 } from "../utils/operating-hours.js";
-import { isTestVendorName } from "../utils/test-vendors.js";
+import { isTestVendorName, vendorNameMatchesQuery } from "../utils/test-vendors.js";
 import {
   serializeProductSummary,
   serializeVendorDetail,
@@ -31,9 +31,9 @@ type DiscoverInput = {
 
 const PREMIUM_MIN_RADIUS_METERS = 25000;
 
-/** ponytail: rank in memory on a bounded nearby pool; raise cap if feed mix starts missing distant sponsored. */
+/** ponytail: rank in memory on a nearby pool; 500 covers a dense city tile without another DB round. */
 function discoveryCandidateLimit(pageLimit: number) {
-  return Math.min(Math.max(pageLimit * 6, 60), 120);
+  return Math.min(Math.max(pageLimit * 8, 200), 500);
 }
 
 type VendorWithDistance = {
@@ -114,6 +114,25 @@ export class DiscoveryService {
     });
   }
 
+  private rankSearchVendors(entries: VendorWithDistance[], query: string) {
+    const q = query.trim().toLowerCase();
+    const nameScore = (name: string) => {
+      const n = name.trim().toLowerCase();
+      if (n === q) return 0;
+      if (n.startsWith(q)) return 1;
+      if (n.includes(q)) return 2;
+      return 3;
+    };
+
+    return [...entries].sort((a, b) => {
+      const scoreDiff = nameScore(a.vendor.name) - nameScore(b.vendor.name);
+      if (scoreDiff !== 0) {
+        return scoreDiff;
+      }
+      return a.distanceMeters - b.distanceMeters;
+    });
+  }
+
   async discover(input: DiscoverInput) {
     const [user, categoryId, categories, favoriteIds] = await Promise.all([
       input.userId ? this.repos.user.getById(input.userId) : Promise.resolve(null),
@@ -140,7 +159,7 @@ export class DiscoveryService {
       lateNight: input.lateNight,
       minRating: input.minRating,
       query: input.query,
-      excludeTestVendors: process.env.API_ENV !== "production",
+      excludeTestVendors: true,
     });
 
     const candidates = await this.mergeOwnedVendorsForLocalDiscovery(
@@ -176,7 +195,8 @@ export class DiscoveryService {
       .filter(
         (entry) =>
           entry.distanceMeters <= radiusMeters ||
-          this.keepOwnedVendorOutsideRadius(entry.vendor),
+          this.keepOwnedVendorOutsideRadius(entry.vendor) ||
+          this.keepNamedMatchOutsideRadius(entry.vendor, input.query),
       )
       .map((entry) => ({
         ...entry,
@@ -208,22 +228,25 @@ export class DiscoveryService {
       filtered = filtered.filter((entry) => entry.isOpenNow);
     }
 
-    if (process.env.API_ENV !== "production") {
-      filtered = filtered.filter(
-        (entry) => !isTestVendorName(entry.vendor.name),
-      );
-    }
+    filtered = filtered.filter(
+      (entry) => !isTestVendorName(entry.vendor.name),
+    );
 
+    const searchQuery = input.query?.trim();
     const sortBy = input.sortBy ?? "nearby";
-    filtered = this.rankVendors(filtered, sortBy);
+    filtered = searchQuery
+      ? this.rankSearchVendors(filtered, searchQuery)
+      : this.rankVendors(filtered, sortBy);
     filtered = this.preferOwnedVendorsInLocalDiscovery(filtered);
 
-    const assembled = assembleTenSellerFeed(
-      filtered,
-      input.limit,
-      isPremium,
-      sponsoredVendorIds,
-    );
+    const assembled = searchQuery
+      ? { vendors: filtered, sponsored: [] as VendorWithDistance[] }
+      : assembleTenSellerFeed(
+          filtered,
+          input.limit,
+          isPremium,
+          sponsoredVendorIds,
+        );
     const offset = input.cursor ? Number.parseInt(input.cursor, 10) || 0 : 0;
     const page = assembled.vendors.slice(offset, offset + input.limit);
     const nextOffset = offset + page.length;
@@ -262,6 +285,13 @@ export class DiscoveryService {
     };
   }
 
+  private keepNamedMatchOutsideRadius(
+    vendor: VendorWithDistance["vendor"],
+    query?: string,
+  ) {
+    return Boolean(query && vendorNameMatchesQuery(vendor.name, query));
+  }
+
   private keepOwnedVendorOutsideRadius(vendor: VendorWithDistance["vendor"]) {
     return (
       process.env.API_ENV !== "production" &&
@@ -296,15 +326,23 @@ export class DiscoveryService {
       query?: string;
     },
   ) {
-    if (process.env.API_ENV === "production") {
-      return nearby;
+    const merged = new Map(nearby.map((vendor) => [vendor.id, vendor]));
+    const extras: Array<VendorWithDistance["vendor"]> = [];
+
+    if (filters.query?.trim()) {
+      extras.push(
+        ...(await this.repos.vendor.listVerifiedVendorsByName(
+          filters.query,
+          100,
+        )),
+      );
     }
 
-    const owned = await this.repos.vendor.listVerifiedOwnedVendors(20);
-    const merged = new Map(nearby.map((vendor) => [vendor.id, vendor]));
-    const query = filters.query?.trim().toLowerCase();
+    if (process.env.API_ENV !== "production") {
+      extras.push(...(await this.repos.vendor.listVerifiedOwnedVendors(20)));
+    }
 
-    for (const vendor of owned) {
+    for (const vendor of extras) {
       if (isTestVendorName(vendor.name)) continue;
       if (filters.categoryId && vendor.categoryId !== filters.categoryId) continue;
       if (filters.vendorKind && vendor.vendorKind !== filters.vendorKind) continue;
@@ -316,10 +354,10 @@ export class DiscoveryService {
         continue;
       }
       if (
-        query &&
-        !vendor.name.toLowerCase().includes(query) &&
-        !(vendor.locality ?? "").toLowerCase().includes(query) &&
-        !(vendor.city ?? "").toLowerCase().includes(query)
+        filters.query &&
+        !vendorNameMatchesQuery(vendor.name, filters.query) &&
+        !(vendor.locality ?? "").toLowerCase().includes(filters.query.trim().toLowerCase()) &&
+        !(vendor.city ?? "").toLowerCase().includes(filters.query.trim().toLowerCase())
       ) {
         continue;
       }
@@ -384,7 +422,7 @@ export class DiscoveryService {
 
   async search(
     query: string,
-    limit = 20,
+    limit = 100,
     lat?: number,
     lng?: number,
   ) {
@@ -406,11 +444,7 @@ export class DiscoveryService {
     }));
 
     const vendors = vendorRows
-      .filter(
-        (vendor) =>
-          process.env.API_ENV === "production" ||
-          !isTestVendorName(vendor.name),
-      )
+      .filter((vendor) => !isTestVendorName(vendor.name))
       .map((vendor) =>
         serializeVendorSummary(vendor, {
           lat,
@@ -435,7 +469,7 @@ export class DiscoveryService {
       lat: input.lat,
       lng: input.lng,
       limit: 40,
-      excludeTestVendors: process.env.API_ENV !== "production",
+      excludeTestVendors: true,
     });
     const nearby = candidates
       .map((vendor) => ({

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../products/data/product_models.dart';
 
@@ -178,9 +179,6 @@ class WishlistItem {
       'storeName': storeName,
       'price': price,
       'imageColor': imageColor.toARGB32(),
-      'placeholderIconCodePoint': placeholderIcon.codePoint,
-      'placeholderIconFontFamily': placeholderIcon.fontFamily,
-      'placeholderIconFontPackage': placeholderIcon.fontPackage,
       'imageUrl': imageUrl,
       'shopId': shopId,
       'mrp': mrp,
@@ -202,11 +200,7 @@ class WishlistItem {
       storeName: json['storeName'] as String,
       price: json['price'] as int,
       imageColor: Color(json['imageColor'] as int),
-      placeholderIcon: IconData(
-        json['placeholderIconCodePoint'] as int,
-        fontFamily: json['placeholderIconFontFamily'] as String?,
-        fontPackage: json['placeholderIconFontPackage'] as String?,
-      ),
+      placeholderIcon: LucideIcons.package,
       imageUrl: json['imageUrl'] as String?,
       shopId: json['shopId'] as String?,
       mrp: json['mrp'] as int?,

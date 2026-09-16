@@ -15,8 +15,11 @@ void main() {
 
   test('explore discovery params stay wider than home', () {
     expect(exploreDiscoveryParams.radiusMeters, 50000);
-    expect(exploreDiscoveryParams.limit, 20);
+    expect(exploreDiscoveryParams.limit, kDiscoveryPageLimit);
+    expect(homeDiscoveryParams.limit, kDiscoveryPageLimit);
+    expect(shopsDiscoveryParams.limit, kDiscoveryPageLimit);
     expect(homeDiscoveryParams.radiusMeters, lessThan(exploreDiscoveryParams.radiusMeters));
     expect(kVendorProductsPreviewLimit, 10);
+    expect(kSearchRadiusMeters, 50000);
   });
 }

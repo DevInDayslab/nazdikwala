@@ -304,7 +304,7 @@ class DiscoveryQuery {
     this.lateNight,
     this.minRating,
     this.sortBy,
-    this.limit = 10,
+    this.limit = 100,
     this.cursor,
   });
 
