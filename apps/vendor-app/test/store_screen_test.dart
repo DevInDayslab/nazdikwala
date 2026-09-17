@@ -21,9 +21,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: StoreScreen(shopName: 'Sharma General Store'),
-        ),
+        home: Scaffold(body: StoreScreen(shopName: 'Sharma General Store')),
       ),
     );
 
@@ -52,13 +50,13 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: StoreScreen(
-            onMenuItemTap: (item) => tapped = item,
-          ),
+          body: StoreScreen(onMenuItemTap: (item) => tapped = item),
         ),
       ),
     );
 
+    await tester.ensureVisible(find.byKey(const Key('store_menu_growth_ads')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('store_menu_growth_ads')));
     await tester.pumpAndSettle();
 
@@ -73,9 +71,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: StoreScreen(
-            onMenuItemTap: (item) => tapped = item,
-          ),
+          body: StoreScreen(onMenuItemTap: (item) => tapped = item),
         ),
       ),
     );
@@ -86,6 +82,33 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tapped, StoreMenuItem.logout);
+  });
+
+  testWidgets('edit banner and photo callbacks fire', (tester) async {
+    setPhoneSize(tester);
+
+    var bannerTaps = 0;
+    var photoTaps = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StoreScreen(
+            shopName: 'Saksham Store',
+            onEditBanner: () => bannerTaps++,
+            onEditOwnerPhoto: () => photoTaps++,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('store_edit_banner')));
+    await tester.tap(find.byKey(const Key('store_edit_photo')));
+    await tester.pump();
+
+    expect(bannerTaps, 1);
+    expect(photoTaps, 1);
+    expect(find.text('Change banner'), findsOneWidget);
   });
 
   testWidgets('store tab opens Store screen in shell', (tester) async {

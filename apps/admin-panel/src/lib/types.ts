@@ -39,6 +39,7 @@ export type DashboardStats = {
   deliveryFees: string;
   pendingVendorCount: number;
   pendingReportCount: number;
+  pendingProductRequestCount: number;
   disputedOrderCount: number;
   activeAdCampaignCount: number;
   deliveryPartnerCount: number;

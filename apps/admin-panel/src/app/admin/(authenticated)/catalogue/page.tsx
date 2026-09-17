@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import {
   fetchCategories,
@@ -9,6 +10,7 @@ import {
   reviewMasterProductRequest,
 } from "@/lib/admin-api";
 import { getApiErrorMessage } from "@/features/auth/auth-context";
+import { resolveMediaUrl } from "@/lib/api-client";
 import type { MasterProductRequest } from "@/lib/types";
 import {
   EmptyState,
@@ -24,12 +26,21 @@ import {
 const LIMIT = 25;
 type CatalogueTab = "categories" | "master" | "requests";
 
+function parseTab(value: string | null): CatalogueTab {
+  if (value === "master" || value === "requests" || value === "categories") {
+    return value;
+  }
+  return "categories";
+}
+
 function formatRupees(mrpMinor: number) {
   return `₹${(mrpMinor / 100).toFixed(mrpMinor % 100 === 0 ? 0 : 2)}`;
 }
 
 export default function CataloguePage() {
-  const [tab, setTab] = useState<CatalogueTab>("categories");
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const tab = parseTab(searchParams.get("tab"));
   const [categories, setCategories] = useState<Array<Record<string, unknown>>>([]);
   const [products, setProducts] = useState<Array<Record<string, unknown>>>([]);
   const [requests, setRequests] = useState<MasterProductRequest[]>([]);
@@ -40,6 +51,20 @@ export default function CataloguePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  function setTab(next: CatalogueTab) {
+    setOffset(0);
+    const params = new URLSearchParams(searchParams.toString());
+    if (next === "categories") {
+      params.delete("tab");
+    } else {
+      params.set("tab", next);
+    }
+    const query = params.toString();
+    router.replace(query ? `/admin/catalogue?${query}` : "/admin/catalogue", {
+      scroll: false,
+    });
+  }
 
   async function load() {
     setLoading(true);
@@ -76,6 +101,10 @@ export default function CataloguePage() {
   }
 
   useEffect(() => {
+    setOffset(0);
+  }, [tab]);
+
+  useEffect(() => {
     void load();
   }, [tab, offset, search, requestStatus]);
 
@@ -98,40 +127,31 @@ export default function CataloguePage() {
   return (
     <>
       <PageHeader
-        description="PRD categories, master products, and vendor add requests."
+        description="PRD categories, master products, and vendor addition requests."
         title="Catalogue"
       />
 
       <div className="tab-row">
         <button
           className={tab === "categories" ? "tab-button active" : "tab-button"}
-          onClick={() => {
-            setOffset(0);
-            setTab("categories");
-          }}
+          onClick={() => setTab("categories")}
           type="button"
         >
           Categories
         </button>
         <button
           className={tab === "master" ? "tab-button active" : "tab-button"}
-          onClick={() => {
-            setOffset(0);
-            setTab("master");
-          }}
+          onClick={() => setTab("master")}
           type="button"
         >
           Master products
         </button>
         <button
           className={tab === "requests" ? "tab-button active" : "tab-button"}
-          onClick={() => {
-            setOffset(0);
-            setTab("requests");
-          }}
+          onClick={() => setTab("requests")}
           type="button"
         >
-          Product requests
+          Addition requests
         </button>
       </div>
 
@@ -176,7 +196,7 @@ export default function CataloguePage() {
           <EmptyState />
         ) : null}
         {tab === "requests" && !loading && requests.length === 0 ? (
-          <EmptyState label="No product requests." />
+          <EmptyState label="No addition requests." />
         ) : null}
 
         {tab === "categories" && !loading && categories.length > 0 ? (
@@ -255,11 +275,11 @@ export default function CataloguePage() {
                 {requests.map((request) => (
                   <tr key={request.id}>
                     <td>
-                      {request.imageUrl ? (
+                      {resolveMediaUrl(request.imageUrl) ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           alt=""
-                          src={request.imageUrl}
+                          src={resolveMediaUrl(request.imageUrl)!}
                           style={{
                             width: 40,
                             height: 40,
@@ -298,7 +318,7 @@ export default function CataloguePage() {
                             onClick={() => void handleReview(request.id, "REJECTED")}
                             type="button"
                           >
-                            Reject
+                            Deny
                           </button>
                         </>
                       ) : (

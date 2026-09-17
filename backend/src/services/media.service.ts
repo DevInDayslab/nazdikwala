@@ -168,11 +168,23 @@ export class MediaService {
     return this.serialize(updated!);
   }
 
-  async getAsset(userId: string, assetId: string, opts?: { vendorId?: string }) {
+  async getAsset(
+    userId: string | undefined,
+    assetId: string,
+    opts?: { vendorId?: string; role?: string },
+  ) {
     const asset = await this.repos.media.findById(assetId);
     if (!asset) throw notFound("Media asset not found");
 
-    if (asset.ownerId === userId) {
+    if (isPublicCatalogMedia(asset)) {
+      return this.serialize(asset);
+    }
+
+    if (opts?.role === "ADMIN") {
+      return this.serialize(asset);
+    }
+
+    if (userId && asset.ownerId === userId) {
       return this.serialize(asset);
     }
 
@@ -186,15 +198,23 @@ export class MediaService {
       }
     }
 
-    if (await this.repos.messaging.userCanAccessChatMedia(userId, assetId)) {
+    if (
+      userId &&
+      (await this.repos.messaging.userCanAccessChatMedia(userId, assetId))
+    ) {
       return this.serialize(asset);
     }
 
     throw forbidden("Not allowed to access this media asset");
   }
 
-  async readContent(userId: string, assetId: string, vendorId?: string) {
-    const asset = await this.getAsset(userId, assetId, { vendorId });
+  async readContent(
+    userId: string | undefined,
+    assetId: string,
+    vendorId?: string,
+    role?: string,
+  ) {
+    const asset = await this.getAsset(userId, assetId, { vendorId, role });
     if (asset.status !== "UPLOADED") {
       throw badRequest("Media has not been uploaded yet");
     }
@@ -204,17 +224,25 @@ export class MediaService {
       throw notFound("Media asset not found");
     }
 
+    const readLocal = async () => {
+      const { readFile } = await import("node:fs/promises");
+      return readFile(
+        path.join(process.cwd(), ".media-uploads", row.storageKey),
+      );
+    };
+
     let bytes: Buffer;
     if (objectStorageConfigured(this.config)) {
-      bytes = await getObject(this.config, row.storageKey);
+      try {
+        bytes = await getObject(this.config, row.storageKey);
+      } catch (error) {
+        // ponytail: local disk if S3 GET fails outside production (upload has the same fallback).
+        // Upgrade: drop this branch once bucket credentials are always valid.
+        if (this.config.apiEnv === "production") throw error;
+        bytes = await readLocal();
+      }
     } else {
-      const absolutePath = path.join(
-        process.cwd(),
-        ".media-uploads",
-        row.storageKey,
-      );
-      const { readFile } = await import("node:fs/promises");
-      bytes = await readFile(absolutePath);
+      bytes = await readLocal();
     }
 
     return {
@@ -257,6 +285,16 @@ export class MediaService {
       "Image enhancement provider is configured but not yet connected.",
     );
   }
+}
+
+const PUBLIC_CATALOG_PURPOSES = new Set([
+  "product_image",
+  "profile_image",
+  "vendor_banner",
+]);
+
+function isPublicCatalogMedia(asset: { status: string; purpose: string }) {
+  return asset.status === "UPLOADED" && PUBLIC_CATALOG_PURPOSES.has(asset.purpose);
 }
 
 function extensionFor(mimeType: string) {

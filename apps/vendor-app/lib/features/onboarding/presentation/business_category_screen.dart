@@ -39,7 +39,7 @@ class _BusinessCategoryScreenState extends ConsumerState<BusinessCategoryScreen>
   @override
   void initState() {
     super.initState();
-    _fssaiController = TextEditingController(text: '12345678901234');
+    _fssaiController = TextEditingController();
     _customTypeController = TextEditingController();
     _fssaiController.addListener(() => setState(() {}));
     _customTypeController.addListener(() => setState(() {}));
@@ -118,8 +118,10 @@ class _BusinessCategoryScreenState extends ConsumerState<BusinessCategoryScreen>
         if (category == BusinessCategory.food) ...[
           VGapPx(14),
           _LabeledTextField(
+            fieldKey: const Key('fssai_license_field'),
             label: 'FSSAI LICENSE NUMBER',
             controller: _fssaiController,
+            hintText: '12345678901234',
             keyboardType: TextInputType.number,
             inputFormatters: [
               FilteringTextInputFormatter.digitsOnly,
@@ -507,6 +509,7 @@ class _LabeledTextField extends StatelessWidget {
   const _LabeledTextField({
     required this.label,
     required this.controller,
+    this.fieldKey,
     this.hintText,
     this.keyboardType,
     this.textCapitalization = TextCapitalization.none,
@@ -516,6 +519,7 @@ class _LabeledTextField extends StatelessWidget {
 
   final String label;
   final TextEditingController controller;
+  final Key? fieldKey;
   final String? hintText;
   final TextInputType? keyboardType;
   final TextCapitalization textCapitalization;
@@ -540,6 +544,7 @@ class _LabeledTextField extends StatelessWidget {
         ),
         VGapPx(8),
         TextField(
+          key: fieldKey,
           controller: controller,
           keyboardType: keyboardType,
           textCapitalization: textCapitalization,

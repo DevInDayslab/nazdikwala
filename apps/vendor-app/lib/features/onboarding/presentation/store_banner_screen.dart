@@ -18,10 +18,7 @@ import 'business_category_screen.dart';
 import 'shop_photo_crop_screen.dart';
 
 class StoreBannerScreen extends ConsumerStatefulWidget {
-  const StoreBannerScreen({
-    super.key,
-    required this.shopName,
-  });
+  const StoreBannerScreen({super.key, required this.shopName});
 
   final String shopName;
 
@@ -89,14 +86,13 @@ class _StoreBannerScreenState extends ConsumerState<StoreBannerScreen> {
       if (!mounted) return;
       if (bytes > StoreBannerImage.maxBytes) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Banner must be 5 MB or smaller.'),
-          ),
+          const SnackBar(content: Text('Banner must be 5 MB or smaller.')),
         );
         return;
       }
 
       setState(() => _bannerPath = picked);
+      await _persistCurrentBranding();
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -123,6 +119,7 @@ class _StoreBannerScreenState extends ConsumerState<StoreBannerScreen> {
       );
       if (!mounted || cropped == null) return;
       setState(() => _profileImagePath = cropped);
+      await _persistCurrentBranding();
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -367,20 +364,34 @@ class _StoreBannerScreenState extends ConsumerState<StoreBannerScreen> {
         photo.isNotEmpty;
   }
 
-  Future<void> _goNext() async {
-    if (!_canContinue) return;
-    final updated = ref.read(vendorOnboardingDraftProvider).copyWith(
+  Future<void> _persistCurrentBranding() async {
+    final updated = ref
+        .read(vendorOnboardingDraftProvider)
+        .copyWith(
           shopName: _displayName,
           coverImagePath: _bannerPath,
           profileImagePath: _profileImagePath,
         );
     final paths = await persistOnboardingBrandingPaths(ref, updated);
-    ref.read(vendorOnboardingDraftProvider.notifier).update(
+    if (!mounted) return;
+    setState(() {
+      _bannerPath = paths.coverImagePath ?? _bannerPath;
+      _profileImagePath = paths.profileImagePath ?? _profileImagePath;
+    });
+    ref
+        .read(vendorOnboardingDraftProvider.notifier)
+        .update(
           (_) => updated.copyWith(
             coverImagePath: paths.coverImagePath ?? updated.coverImagePath,
-            profileImagePath: paths.profileImagePath ?? updated.profileImagePath,
+            profileImagePath:
+                paths.profileImagePath ?? updated.profileImagePath,
           ),
         );
+  }
+
+  Future<void> _goNext() async {
+    if (!_canContinue) return;
+    await _persistCurrentBranding();
     if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -513,11 +524,13 @@ class _StoreBannerScreenState extends ConsumerState<StoreBannerScreen> {
                     onPressed: _canContinue ? _goNext : null,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.vendorDark,
-                      disabledBackgroundColor:
-                          AppColors.vendorDark.withValues(alpha: 0.45),
+                      disabledBackgroundColor: AppColors.vendorDark.withValues(
+                        alpha: 0.45,
+                      ),
                       foregroundColor: Colors.white,
-                      disabledForegroundColor:
-                          Colors.white.withValues(alpha: 0.6),
+                      disabledForegroundColor: Colors.white.withValues(
+                        alpha: 0.6,
+                      ),
                       elevation: 0,
                       shadowColor: Colors.transparent,
                       shape: RoundedRectangleBorder(
@@ -576,9 +589,7 @@ class _BannerUploadSlot extends StatelessWidget {
             width: double.infinity,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(r.rw(16)),
-              border: hasBanner
-                  ? Border.all(color: AppColors.border)
-                  : null,
+              border: hasBanner ? Border.all(color: AppColors.border) : null,
             ),
             clipBehavior: Clip.antiAlias,
             child: AspectRatio(

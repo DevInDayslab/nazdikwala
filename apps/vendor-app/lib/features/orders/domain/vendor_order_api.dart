@@ -145,11 +145,13 @@ class VendorOrderApiDetail {
     this.platformDeliveryStatus,
     this.platformPartnerName,
     this.pendingRefundId,
+    this.deliveryFeeMinor = 0,
   });
 
   final VendorOrderApiSummary summary;
   final List<VendorOrderApiLineItem> items;
   final int taxesMinor;
+  final int deliveryFeeMinor;
   final String? deliveryAddress;
   final String? customerNotes;
   final String? riderName;
@@ -243,6 +245,7 @@ class VendorOrderApiDetail {
       summary: VendorOrderApiSummary.fromJson(json),
       items: items,
       taxesMinor: (billMap?['taxAmountMinor'] as num?)?.toInt() ?? 0,
+      deliveryFeeMinor: (billMap?['deliveryFeeMinor'] as num?)?.toInt() ?? 0,
       deliveryAddress: addressLabel,
       customerNotes: json['customerNotes'] as String?,
       riderName: json['riderName'] as String? ??
@@ -277,11 +280,15 @@ class VendorOrderApiDetail {
       customerPhotoUrl:
           summary.customerPhotoUrl ?? CustomerPreviewPhotos.forName(name),
       distanceLabel: summary.distanceLabel == null
-          ? 'Nearby'
+          ? 'Distance unavailable'
           : '${summary.distanceLabel} away',
+      shopDistanceLabel: summary.distanceLabel,
       phoneLabel: _formatPhoneLabel(phone),
       phoneE164: _normalizePhoneE164(phone),
       totalLabel: VendorProduct.formatRupeeMinor(summary.totalAmountMinor),
+      deliveryFeeMinor: deliveryFeeMinor,
+      totalAmountMinor: summary.totalAmountMinor,
+      isDelivery: summary.fulfillmentType != 'SELF_PICKUP',
       items: [
         for (final item in items)
           NewOrderLineItem(

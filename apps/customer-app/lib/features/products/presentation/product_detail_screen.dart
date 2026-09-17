@@ -458,17 +458,17 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
                                 context.push(AppRoutes.profilePremium),
                           ),
                           VGapPx(12),
-                          ProductDetailServiceCards(
-                            product: product,
-                            fulfillment: _fulfillment,
-                          ),
-                          VGapPx(16),
                           ProductDetailFulfillmentSection(
                             options: product.fulfillmentOptions,
                             selected: _fulfillment,
                             onSelected: (value) {
                               setState(() => _fulfillment = value);
                             },
+                          ),
+                          VGapPx(16),
+                          ProductDetailServiceCards(
+                            product: product,
+                            fulfillment: _fulfillment,
                           ),
                           VGapPx(8),
                           ProductDetailAccordions(product: product),

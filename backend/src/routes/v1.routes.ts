@@ -28,6 +28,7 @@ import {
   orderCancelBodySchema,
   orderIdParamsSchema,
   orderRejectBodySchema,
+  orderAcceptBodySchema,
   orderStatusBodySchema,
   ordersListQuerySchema,
   otpRequestBodySchema,
@@ -1255,10 +1256,13 @@ export async function registerV1Routes(app: FastifyInstance) {
   app.get(
     "/media/:assetId/content",
     {
-      preHandler: [authenticate, validateParams(mediaAssetParamsSchema)],
+      preHandler: [
+        optionalAuthenticate,
+        validateParams(mediaAssetParamsSchema),
+      ],
     },
     async (request, reply) => {
-      const user = (request as AuthenticatedRequest).user;
+      const user = (request as Partial<AuthenticatedRequest>).user;
       const { assetId } = request.params as { assetId: string };
       const vendorId =
         typeof request.query === "object" &&
@@ -1268,12 +1272,14 @@ export async function registerV1Routes(app: FastifyInstance) {
             undefined
           : undefined;
       const content = await services.media.readContent(
-        user.id,
+        user?.id,
         assetId,
         vendorId,
+        user?.role,
       );
       return reply
         .header("Content-Type", content.mimeType)
+        .header("Cache-Control", "private, max-age=300")
         .send(content.bytes);
     },
   );
@@ -1304,6 +1310,7 @@ export async function registerV1Routes(app: FastifyInstance) {
         authenticate,
         validateParams(vendorOrderParamsSchema),
         requireVendorOwnership,
+        validateBody(orderAcceptBodySchema),
       ],
     },
     async (request) => {
@@ -1312,7 +1319,10 @@ export async function registerV1Routes(app: FastifyInstance) {
         vendorId: string;
         orderId: string;
       };
-      return services.order.acceptOrder(vendorId, orderId, user.id);
+      const body = (request.body ?? {}) as { deliveryFeeMinor?: number };
+      return services.order.acceptOrder(vendorId, orderId, user.id, {
+        deliveryFeeMinor: body.deliveryFeeMinor,
+      });
     },
   );
 

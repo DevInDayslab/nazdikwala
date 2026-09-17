@@ -80,7 +80,9 @@ Future<VendorBrandingPaths> persistOnboardingBrandingPaths(
   WidgetRef ref,
   VendorOnboardingDraft draft,
 ) {
-  return ref.read(vendorBrandingLocalStoreProvider).persistDurable(
+  return ref
+      .read(vendorBrandingLocalStoreProvider)
+      .persistDurable(
         VendorBrandingPaths(
           coverImagePath: draft.coverImagePath,
           profileImagePath: draft.profileImagePath,
@@ -159,9 +161,53 @@ Future<void> syncPendingVendorBranding(WidgetRef ref) async {
   if (body.isEmpty) return;
 
   await ref.read(vendorProfileProvider.notifier).updateProfile(body);
-  await localStore.clear();
   ref.invalidate(myVendorProvider);
   ref.invalidate(vendorBrandingPathsProvider);
+}
+
+enum VendorBrandingSlot { cover, profile }
+
+/// Persists a replacement banner/profile photo and patches the vendor profile.
+Future<VendorBrandingPaths> saveVendorBrandingImage(
+  WidgetRef ref, {
+  required VendorBrandingSlot slot,
+  required String filePath,
+}) async {
+  final localStore = ref.read(vendorBrandingLocalStoreProvider);
+  final persisted = await localStore.persistDurable(switch (slot) {
+    VendorBrandingSlot.cover => VendorBrandingPaths(coverImagePath: filePath),
+    VendorBrandingSlot.profile => VendorBrandingPaths(
+      profileImagePath: filePath,
+    ),
+  });
+  ref.invalidate(vendorBrandingPathsProvider);
+
+  if (!AppConfig.useApi) return persisted;
+
+  final persistedPath = slot == VendorBrandingSlot.cover
+      ? persisted.coverImagePath
+      : persisted.profileImagePath;
+  if (persistedPath == null || !await File(persistedPath).exists()) {
+    return persisted;
+  }
+
+  final url = await ref
+      .read(mediaUploadServiceProvider)
+      .uploadImageFile(
+        filePath: persistedPath,
+        purpose: slot == VendorBrandingSlot.cover
+            ? 'vendor_banner'
+            : 'profile_image',
+      );
+  await ref
+      .read(vendorProfileProvider.notifier)
+      .updateProfile(
+        slot == VendorBrandingSlot.cover
+            ? {'coverImageUrl': url}
+            : {'imageUrl': url},
+      );
+  ref.invalidate(myVendorProvider);
+  return persisted;
 }
 
 Future<void> createOnboardingCatalogProducts(
@@ -214,18 +260,12 @@ Future<Map<String, dynamic>> submitVendorOnboarding(WidgetRef ref) async {
 
   final localStore = ref.read(vendorBrandingLocalStoreProvider);
   try {
-    final created =
-        await ref.read(vendorOnboardingRepositoryProvider).createVendor(payload);
+    final created = await ref
+        .read(vendorOnboardingRepositoryProvider)
+        .createVendor(payload);
     await ref.read(vendorProfileLocalStoreProvider).saveProfileFromApi(created);
     await createOnboardingCatalogProducts(ref, uploadDraft);
-    await localStore.save(
-      VendorBrandingPaths(
-        coverImagePath:
-            branding.coverImageUrl != null ? null : paths.coverImagePath,
-        profileImagePath:
-            branding.imageUrl != null ? null : paths.profileImagePath,
-      ),
-    );
+    await localStore.save(paths);
     ref.invalidate(vendorBrandingPathsProvider);
     return created;
   } on Object catch (error) {

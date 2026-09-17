@@ -139,7 +139,10 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
     return null;
   }
 
-  Future<VendorOrderApiDetail> acceptOrder(VendorOrder order) async {
+  Future<VendorOrderApiDetail> acceptOrder(
+    VendorOrder order, {
+    int? deliveryFeeMinor,
+  }) async {
     final orderId = await _resolveOrderId(order);
     final vendorId = ref.read(vendorIdProvider);
     if (vendorId == null || !AppConfig.useApi || orderId.startsWith('preview-')) {
@@ -159,8 +162,11 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
       return detail;
     }
 
-    final detail =
-        await ref.read(ordersRepositoryProvider).acceptOrder(vendorId, orderId);
+    final detail = await ref.read(ordersRepositoryProvider).acceptOrder(
+          vendorId,
+          orderId,
+          deliveryFeeMinor: deliveryFeeMinor,
+        );
     await refresh();
     return detail;
   }
@@ -404,6 +410,7 @@ VendorOrderApiDetail _previewDetailFor(
       ),
     ],
     taxesMinor: 5000,
+    deliveryFeeMinor: 0,
     deliveryAddress: 'Shop No. 12, MP Nagar Zone 2, near Bus Stand, Bhopal',
     paymentMethodLabel: 'GPay',
     actions: actions,

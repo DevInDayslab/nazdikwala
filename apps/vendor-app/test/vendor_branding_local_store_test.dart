@@ -34,21 +34,31 @@ void main() {
     }
   });
 
-  test('pickBrandingImage prefers API url then local file then fallback', () {
+  test(
+    'pickBrandingImage prefers an existing local file over API url',
+    () async {
+      final local = File('${docsDir.path}/me.jpg');
+      await local.writeAsBytes(const [1, 2, 3]);
+
+      expect(
+        pickBrandingImage(
+          apiUrl: 'https://cdn.example/me.jpg',
+          localPath: local.path,
+          fallbackAsset: 'assets/dummy.jpg',
+        ),
+        local.path,
+      );
+    },
+  );
+
+  test('pickBrandingImage uses API url when local file is missing', () {
     expect(
       pickBrandingImage(
         apiUrl: 'https://cdn.example/me.jpg',
-        localPath: '/tmp/local.jpg',
+        localPath: '/tmp/missing.jpg',
         fallbackAsset: 'assets/dummy.jpg',
       ),
       'https://cdn.example/me.jpg',
-    );
-    expect(
-      pickBrandingImage(
-        localPath: '/tmp/local.jpg',
-        fallbackAsset: 'assets/dummy.jpg',
-      ),
-      '/tmp/local.jpg',
     );
     expect(
       pickBrandingImage(fallbackAsset: 'assets/dummy.jpg'),
@@ -57,22 +67,68 @@ void main() {
     expect(pickBrandingImage(), isNull);
   });
 
-  test('persistDurable copies a temp profile photo into app documents', () async {
+  test(
+    'persistDurable copies a temp profile photo into app documents',
+    () async {
+      final source = File('${docsDir.path}/picked.jpg');
+      await source.writeAsBytes(const [1, 2, 3, 4]);
+      final prefs = await SharedPreferences.getInstance();
+      final store = VendorBrandingLocalStore(prefs);
+
+      final paths = await store.persistDurable(
+        VendorBrandingPaths(profileImagePath: source.path),
+      );
+
+      expect(paths.profileImagePath, isNotNull);
+      expect(paths.profileImagePath, isNot(source.path));
+      expect(await File(paths.profileImagePath!).exists(), isTrue);
+      expect(await File(paths.profileImagePath!).readAsBytes(), const [
+        1,
+        2,
+        3,
+        4,
+      ]);
+    },
+  );
+
+  test('persistDurable keeps existing file if incoming path is gone', () async {
     final source = File('${docsDir.path}/picked.jpg');
-    await source.writeAsBytes(const [1, 2, 3, 4]);
+    await source.writeAsBytes(const [9, 8, 7]);
     final prefs = await SharedPreferences.getInstance();
     final store = VendorBrandingLocalStore(prefs);
 
-    final paths = await store.persistDurable(
+    final first = await store.persistDurable(
       VendorBrandingPaths(profileImagePath: source.path),
     );
+    expect(first.profileImagePath, isNotNull);
 
-    expect(paths.profileImagePath, isNotNull);
-    expect(paths.profileImagePath, isNot(source.path));
-    expect(await File(paths.profileImagePath!).exists(), isTrue);
-    expect(
-      await File(paths.profileImagePath!).readAsBytes(),
-      const [1, 2, 3, 4],
+    final second = await store.persistDurable(
+      VendorBrandingPaths(profileImagePath: '${docsDir.path}/missing.jpg'),
     );
+    expect(second.profileImagePath, first.profileImagePath);
+    expect(await File(second.profileImagePath!).exists(), isTrue);
+  });
+
+  test('read recovers durable files after prefs are cleared', () async {
+    final source = File('${docsDir.path}/picked.jpg');
+    await source.writeAsBytes(const [5, 6, 7, 8]);
+    final prefs = await SharedPreferences.getInstance();
+    final store = VendorBrandingLocalStore(prefs);
+
+    final saved = await store.persistDurable(
+      VendorBrandingPaths(profileImagePath: source.path),
+    );
+    expect(saved.profileImagePath, isNotNull);
+    await store.clear();
+
+    final recovered = await store.read();
+    expect(recovered.profileImagePath, isNotNull);
+    expect(await File(recovered.profileImagePath!).exists(), isTrue);
+    expect(await File(recovered.profileImagePath!).readAsBytes(), const [
+      5,
+      6,
+      7,
+      8,
+    ]);
   });
 }

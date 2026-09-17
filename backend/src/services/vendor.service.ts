@@ -5,6 +5,7 @@ import { parseNumeric, toMinorUnits } from "../utils/money.js";
 import {
   serializeCoupon,
   serializeVendorDetail,
+  serializeShopCustomerDistance,
   serializeVendorOrderListItem,
 } from "../utils/serializers.js";
 
@@ -354,8 +355,15 @@ export class VendorService {
     for (const order of recentOrderRows) {
       const customer = await this.repos.user.getById(order.userId);
       const items = await this.repos.order.listItems(order.id);
+      const address = order.customerAddressId
+        ? await this.repos.user.getAddress(order.userId, order.customerAddressId)
+        : null;
+      const distance = serializeShopCustomerDistance(vendor, address);
       recentOrders.push(
-        serializeVendorOrderListItem(order, customer, items),
+        serializeVendorOrderListItem(order, customer, items, {
+          distance: distance?.distance ?? null,
+          distanceMeters: distance?.distanceMeters ?? null,
+        }),
       );
     }
 

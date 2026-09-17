@@ -46,7 +46,7 @@ class _FulfillmentPaymentScreenState
     );
     _mode = _config.defaultMode;
     _feeController = TextEditingController();
-    _upiController = TextEditingController(text: 'sharmastore@upi');
+    _upiController = TextEditingController();
     _feeController.addListener(() => setState(() {}));
     _upiController.addListener(() => setState(() {}));
   }
@@ -60,7 +60,12 @@ class _FulfillmentPaymentScreenState
 
   bool get _isUpiVerified => _isValidUpiId(_upiController.text);
 
-  bool get _canContinue => _isUpiVerified;
+  bool get _feeRequired => _config.showsFeeFor(_mode);
+
+  bool get _isFeeValid =>
+      !_feeRequired || isValidVendorFeeRupees(_feeController.text);
+
+  bool get _canContinue => _isUpiVerified && _isFeeValid;
 
   static bool _isValidUpiId(String value) {
     final trimmed = value.trim();
@@ -76,8 +81,9 @@ class _FulfillmentPaymentScreenState
 
   void _onContinue() {
     if (!_canContinue) return;
-    final fee = double.tryParse(_feeController.text.trim()) ??
-        _config.defaultFeeRupees.toDouble();
+    final fee = _feeRequired
+        ? double.parse(_feeController.text.trim())
+        : 0.0;
     ref.read(vendorOnboardingDraftProvider.notifier).update(
           (draft) => draft.copyWith(
             shopName: widget.shopName,
@@ -169,7 +175,19 @@ class _FulfillmentPaymentScreenState
                         _FeeField(
                           label: _config.feeLabel,
                           controller: _feeController,
-                          placeholderRupees: _config.defaultFeeRupees,
+                          showError: _feeController.text.trim().isNotEmpty &&
+                              !_isFeeValid,
+                        ),
+                        VGapPx(8),
+                        Text(
+                          _feeController.text.trim().isEmpty
+                              ? 'Required · enter 0 for free · max ₹$kMaxVendorFeeRupees'
+                              : 'Max ₹$kMaxVendorFeeRupees',
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(12),
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textMuted,
+                          ),
                         ),
                       ],
                       VGapPx(28),
@@ -402,12 +420,12 @@ class _FeeField extends StatelessWidget {
   const _FeeField({
     required this.label,
     required this.controller,
-    required this.placeholderRupees,
+    required this.showError,
   });
 
   final String label;
   final TextEditingController controller;
-  final int placeholderRupees;
+  final bool showError;
 
   @override
   Widget build(BuildContext context) {
@@ -422,7 +440,10 @@ class _FeeField extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(r.rw(14)),
-        border: Border.all(color: AppColors.border, width: 1.2),
+        border: Border.all(
+          color: showError ? AppColors.error : AppColors.border,
+          width: 1.2,
+        ),
       ),
       child: Row(
         children: [
@@ -437,7 +458,7 @@ class _FeeField extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: r.rw(72),
+            width: r.rw(84),
             child: TextField(
               key: const Key('fulfillment_fee_field'),
               controller: controller,
@@ -445,7 +466,10 @@ class _FeeField extends StatelessWidget {
               textAlign: TextAlign.right,
               inputFormatters: [
                 FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(4),
+                LengthLimitingTextInputFormatter(
+                  kMaxVendorFeeRupees.toString().length,
+                ),
+                _MaxIntInputFormatter(kMaxVendorFeeRupees),
               ],
               style: GoogleFonts.inter(
                 fontSize: r.sp(15),
@@ -455,7 +479,7 @@ class _FeeField extends StatelessWidget {
               decoration: InputDecoration(
                 isDense: true,
                 border: InputBorder.none,
-                hintText: '$placeholderRupees',
+                hintText: '0',
                 hintStyle: GoogleFonts.inter(
                   fontSize: r.sp(15),
                   fontWeight: FontWeight.w500,
@@ -474,6 +498,23 @@ class _FeeField extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _MaxIntInputFormatter extends TextInputFormatter {
+  const _MaxIntInputFormatter(this.max);
+
+  final int max;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (newValue.text.isEmpty) return newValue;
+    final parsed = int.tryParse(newValue.text);
+    if (parsed == null || parsed > max) return oldValue;
+    return newValue;
   }
 }
 
@@ -500,6 +541,12 @@ class _UpiField extends StatelessWidget {
         labelText: 'Your UPI ID',
         labelStyle: GoogleFonts.inter(
           fontSize: r.sp(13),
+          fontWeight: FontWeight.w500,
+          color: AppColors.textMuted,
+        ),
+        hintText: 'nazdikwala@upi.com',
+        hintStyle: GoogleFonts.inter(
+          fontSize: r.sp(15),
           fontWeight: FontWeight.w500,
           color: AppColors.textMuted,
         ),

@@ -22,11 +22,31 @@ export function PageHeader({
   );
 }
 
-export function StatCard({ label, value }: { label: string; value: string | number }) {
-  return (
-    <article className="stat-card">
+export function StatCard({
+  label,
+  value,
+  href,
+}: {
+  label: string;
+  value: string | number;
+  href?: string;
+}) {
+  const inner = (
+    <>
       <p className="muted small">{label}</p>
       <p className="stat-value">{value}</p>
+    </>
+  );
+  if (href) {
+    return (
+      <Link className="stat-card" href={href}>
+        {inner}
+      </Link>
+    );
+  }
+  return (
+    <article className="stat-card">
+      {inner}
     </article>
   );
 }
@@ -116,7 +136,13 @@ export function LoadingState({
       {variant === "stats" ? <StatsPlaceholder /> : null}
       {variant === "dashboard" ? (
         <>
-          <StatsPlaceholder count={11} />
+          <StatsPlaceholder count={12} />
+          <section className="panel">
+            <div className="panel-header">
+              <PlaceholderBar className="placeholder-bar-md" />
+            </div>
+            <TablePlaceholder rows={4} cols={5} />
+          </section>
           <section className="panel">
             <div className="panel-header">
               <PlaceholderBar className="placeholder-bar-md" />

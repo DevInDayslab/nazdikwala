@@ -28,12 +28,17 @@ class NewOrderRequest {
     required this.acceptWindow,
     this.customerPhotoUrl,
     this.chatThreadId,
+    this.shopDistanceLabel,
+    this.deliveryFeeMinor = 0,
+    this.totalAmountMinor = 0,
+    this.isDelivery = true,
   });
 
   final String customerName;
   final String customerInitials;
   final String? customerPhotoUrl;
   final String distanceLabel;
+  final String? shopDistanceLabel;
   final String phoneLabel;
   final String phoneE164;
   final String totalLabel;
@@ -45,15 +50,36 @@ class NewOrderRequest {
   /// Optional inbox thread id used to open in-app chat for this customer.
   final String? chatThreadId;
 
+  /// Onboarding default already on the order, in paise.
+  final int deliveryFeeMinor;
+
+  /// Order total in paise, including [deliveryFeeMinor].
+  final int totalAmountMinor;
+
+  final bool isDelivery;
+
+  String get shopDistanceCopy {
+    final label = shopDistanceLabel?.trim();
+    if (label == null || label.isEmpty) return 'Distance unavailable';
+    return 'Customer is $label from your shop';
+  }
+
+  int totalMinorFor(int feeMinor) =>
+      (totalAmountMinor <= 0
+          ? 0
+          : totalAmountMinor - deliveryFeeMinor) +
+      feeMinor;
+
   /// Sample request used for UI preview until order APIs are wired.
   static const preview = NewOrderRequest(
     customerName: 'Rahul Sharma',
     customerInitials: 'RS',
     customerPhotoUrl: CustomerPreviewPhotos.rahul,
     distanceLabel: '1.2 km away',
+    shopDistanceLabel: '1.2 km',
     phoneLabel: '+91 98123 44556',
     phoneE164: '+919812344556',
-    totalLabel: '₹450',
+    totalLabel: '₹490',
     items: [
       NewOrderLineItem(
         quantity: 2,
@@ -66,5 +92,8 @@ class NewOrderRequest {
     deliveryAddress: 'Shop No. 12, MP Nagar Zone 2, near Bus Stand, Bhopal',
     acceptWindow: Duration(minutes: 4, seconds: 32),
     chatThreadId: 'rahul',
+    deliveryFeeMinor: 4000,
+    totalAmountMinor: 49000,
+    isDelivery: true,
   );
 }

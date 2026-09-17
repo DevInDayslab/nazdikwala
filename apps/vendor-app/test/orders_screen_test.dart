@@ -105,7 +105,7 @@ void main() {
     expect(find.byType(VendorBottomNav), findsOneWidget);
   });
 
-  testWidgets('pending accept button opens order details', (tester) async {
+  testWidgets('pending accept button opens new order request', (tester) async {
     setPhoneSize(tester);
 
     await pumpVendorShell(
@@ -119,8 +119,9 @@ void main() {
     await tester.tap(find.byKey(const Key('pending_order_accept_button')));
     await tester.pumpAndSettle();
 
-    expect(find.byType(OrderDetailsScreen), findsOneWidget);
-    expect(find.text('Waiting for customer payment'), findsOneWidget);
+    expect(find.byType(NewOrderRequestScreen), findsOneWidget);
+    expect(find.text('DELIVERY CHARGE'), findsOneWidget);
+    expect(find.textContaining('from your shop'), findsOneWidget);
   });
 
   testWidgets('pending order opens new order request', (tester) async {

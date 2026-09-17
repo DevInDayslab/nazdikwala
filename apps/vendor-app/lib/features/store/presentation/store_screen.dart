@@ -33,6 +33,8 @@ class StoreScreen extends StatelessWidget {
     this.bannerImage = StorePreviewImages.shopBanner,
     this.ownerPhotoImage = StorePreviewImages.ownerProfile,
     this.onMenuItemTap,
+    this.onEditBanner,
+    this.onEditOwnerPhoto,
   }) : shopName = _normalizeShopName(shopName);
 
   final String shopName;
@@ -41,6 +43,8 @@ class StoreScreen extends StatelessWidget {
   final String bannerImage;
   final String ownerPhotoImage;
   final ValueChanged<StoreMenuItem>? onMenuItemTap;
+  final VoidCallback? onEditBanner;
+  final VoidCallback? onEditOwnerPhoto;
 
   static String _normalizeShopName(String? value) {
     if (value == null) return 'Your shop';
@@ -76,6 +80,8 @@ class StoreScreen extends StatelessWidget {
             isVerified: isVerified,
             bannerImage: bannerImage,
             ownerPhotoImage: ownerPhotoImage,
+            onEditBanner: onEditBanner,
+            onEditOwnerPhoto: onEditOwnerPhoto,
           ),
           Expanded(
             child: SingleChildScrollView(
@@ -213,6 +219,8 @@ class _StoreHeader extends StatelessWidget {
     required this.isVerified,
     required this.bannerImage,
     required this.ownerPhotoImage,
+    this.onEditBanner,
+    this.onEditOwnerPhoto,
   });
 
   final String initials;
@@ -221,6 +229,8 @@ class _StoreHeader extends StatelessWidget {
   final bool isVerified;
   final String bannerImage;
   final String ownerPhotoImage;
+  final VoidCallback? onEditBanner;
+  final VoidCallback? onEditOwnerPhoto;
 
   @override
   Widget build(BuildContext context) {
@@ -247,9 +257,9 @@ class _StoreHeader extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Color(0x990E1C36),
-                    Color(0xCC0E1C36),
-                    Color(0xF20E1C36),
+                    Color(0x330E1C36),
+                    Color(0x730E1C36),
+                    Color(0xE00E1C36),
                   ],
                   stops: [0, 0.45, 1],
                 ),
@@ -263,14 +273,26 @@ class _StoreHeader extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Store',
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(28),
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      height: 1.15,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Store',
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(28),
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            height: 1.15,
+                          ),
+                        ),
+                      ),
+                      if (onEditBanner != null)
+                        _HeaderEditChip(
+                          key: const Key('store_edit_banner'),
+                          label: 'Change banner',
+                          onTap: onEditBanner!,
+                        ),
+                    ],
                   ),
                   const Spacer(),
                   Row(
@@ -280,6 +302,7 @@ class _StoreHeader extends StatelessWidget {
                         photoUrl: ownerPhotoImage,
                         initials: initials,
                         size: r.rw(64),
+                        onEdit: onEditOwnerPhoto,
                       ),
                       HGapPx(14),
                       Expanded(
@@ -331,17 +354,18 @@ class _OwnerAvatar extends StatelessWidget {
     required this.photoUrl,
     required this.initials,
     required this.size,
+    this.onEdit,
   });
 
   final String photoUrl;
   final String initials;
   final double size;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-
-    return Container(
+    final avatar = Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
@@ -376,7 +400,168 @@ class _OwnerAvatar extends StatelessWidget {
         ),
       ),
     );
+
+    if (onEdit == null) return avatar;
+
+    return SizedBox(
+      width: size + r.rw(4),
+      height: size + r.rw(4),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          avatar,
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: Material(
+              color: Colors.white,
+              shape: const CircleBorder(),
+              child: InkWell(
+                key: const Key('store_edit_photo'),
+                onTap: onEdit,
+                customBorder: const CircleBorder(),
+                child: Padding(
+                  padding: EdgeInsets.all(r.rw(6)),
+                  child: Icon(
+                    LucideIcons.camera,
+                    size: r.sp(12),
+                    color: AppColors.vendorDark,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
+}
+
+class _HeaderEditChip extends StatelessWidget {
+  const _HeaderEditChip({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Material(
+      color: Colors.black.withValues(alpha: 0.45),
+      borderRadius: BorderRadius.circular(r.rw(999)),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(r.rw(999)),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: r.rw(10),
+            vertical: r.rh(7),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(LucideIcons.camera, size: r.sp(13), color: Colors.white),
+              HGapPx(6),
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(11.5),
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+enum StorePhotoSource { gallery, camera }
+
+Future<StorePhotoSource?> showStorePhotoSourceSheet(
+  BuildContext context, {
+  required String title,
+}) {
+  return showModalBottomSheet<StorePhotoSource>(
+    context: context,
+    backgroundColor: AppColors.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(context.r.radiusXl),
+      ),
+    ),
+    builder: (context) {
+      final r = context.r;
+      return SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(r.rw(8), r.rh(8), r.rw(8), r.rh(12)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: r.rw(36),
+                  height: r.rh(4),
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(r.rw(999)),
+                  ),
+                ),
+              ),
+              VGapPx(16),
+              Padding(
+                padding: r.screenPadding,
+                child: Text(
+                  title,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(16),
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.vendorDark,
+                  ),
+                ),
+              ),
+              VGapPx(8),
+              ListTile(
+                key: const Key('store_photo_gallery'),
+                leading: const Icon(
+                  Icons.photo_library_outlined,
+                  color: AppColors.vendorDark,
+                ),
+                title: Text(
+                  'Choose from gallery',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(14),
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.vendorDark,
+                  ),
+                ),
+                onTap: () => Navigator.pop(context, StorePhotoSource.gallery),
+              ),
+              ListTile(
+                key: const Key('store_photo_camera'),
+                leading: const Icon(
+                  Icons.photo_camera_outlined,
+                  color: AppColors.vendorDark,
+                ),
+                title: Text(
+                  'Take a photo',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(14),
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.vendorDark,
+                  ),
+                ),
+                onTap: () => Navigator.pop(context, StorePhotoSource.camera),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }
 
 class _StoreImage extends ConsumerWidget {
@@ -402,10 +587,14 @@ class _StoreImage extends ConsumerWidget {
       );
     }
 
-    final localFile = File(imageUrl);
-    if (localFile.existsSync()) {
-      return Image.file(
-        localFile,
+    if (_isLocalDiskPath(imageUrl)) {
+      final localFile = File(imageUrl);
+      if (!localFile.existsSync()) return fallback;
+      return Image(
+        image: FileImage(localFile),
+        key: ValueKey(
+          '${localFile.path}:${localFile.lastModifiedSync().millisecondsSinceEpoch}',
+        ),
         fit: fit,
         errorBuilder: (_, _, _) => fallback,
       );
@@ -414,12 +603,18 @@ class _StoreImage extends ConsumerWidget {
     final resolved = ApiUrlResolver.resolve(imageUrl);
     if (resolved == null) return fallback;
 
-    return ResolvedShopImage(
-      source: resolved,
-      fit: fit,
-      fallback: fallback,
-    );
+    return ResolvedShopImage(source: resolved, fit: fit, fallback: fallback);
   }
+}
+
+bool _isLocalDiskPath(String value) {
+  if (value.startsWith('http://') || value.startsWith('https://')) {
+    return false;
+  }
+  if (value.startsWith('assets/') || value.startsWith('/v1/')) {
+    return false;
+  }
+  return true;
 }
 
 class _VerifiedBadge extends StatelessWidget {

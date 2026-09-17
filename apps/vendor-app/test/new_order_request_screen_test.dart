@@ -26,8 +26,10 @@ void main() {
     expect(find.text('Rahul Sharma'), findsOneWidget);
     expect(find.byType(CustomerAvatar), findsOneWidget);
     expect(find.text('1.2 km away'), findsOneWidget);
+    expect(find.text('Customer is 1.2 km from your shop'), findsOneWidget);
+    expect(find.byKey(const Key('accept_order_distance')), findsOneWidget);
     expect(find.text('+91 98123 44556'), findsOneWidget);
-    expect(find.text('₹450'), findsOneWidget);
+    expect(find.text('₹490'), findsOneWidget);
     expect(find.text('Call'), findsOneWidget);
     expect(find.text('Chat'), findsOneWidget);
     expect(find.text('WhatsApp'), findsOneWidget);
@@ -38,6 +40,9 @@ void main() {
     expect(find.text('₹80'), findsOneWidget);
     expect(find.text('Taxes & charges'), findsOneWidget);
     expect(find.text('₹50'), findsOneWidget);
+    expect(find.text('DELIVERY CHARGE'), findsOneWidget);
+    expect(find.byKey(const Key('accept_delivery_charge_field')), findsOneWidget);
+    expect(find.text('40'), findsOneWidget);
     expect(
       find.text('Shop No. 12, MP Nagar Zone 2, near Bus Stand, Bhopal'),
       findsOneWidget,
@@ -49,13 +54,13 @@ void main() {
   testWidgets('accept and reject callbacks fire', (tester) async {
     setPhoneSize(tester);
 
-    var accepted = false;
+    var acceptedFee = -1;
     var rejected = false;
 
     await tester.pumpWidget(
       MaterialApp(
         home: NewOrderRequestScreen(
-          onAccept: () => accepted = true,
+          onAccept: (fee) async => acceptedFee = fee,
           onReject: () => rejected = true,
         ),
       ),
@@ -63,11 +68,69 @@ void main() {
 
     await tester.tap(find.byKey(const Key('accept_order_button')));
     await tester.pump();
-    expect(accepted, isTrue);
+    expect(acceptedFee, 4000);
 
     await tester.tap(find.byKey(const Key('reject_order_button')));
     await tester.pump();
     expect(rejected, isTrue);
+  });
+
+  testWidgets('editing delivery charge updates total and accept payload',
+      (tester) async {
+    setPhoneSize(tester);
+
+    var acceptedFee = -1;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NewOrderRequestScreen(
+          onAccept: (fee) async => acceptedFee = fee,
+        ),
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('accept_delivery_charge_field')),
+      '99',
+    );
+    await tester.pump();
+
+    expect(find.text('₹549'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('accept_order_button')));
+    await tester.pump();
+    expect(acceptedFee, 9900);
+  });
+
+  testWidgets('pickup hides delivery charge editor', (tester) async {
+    setPhoneSize(tester);
+
+    const pickup = NewOrderRequest(
+      customerName: 'Rahul Sharma',
+      customerInitials: 'RS',
+      distanceLabel: 'Distance unavailable',
+      phoneLabel: '+91 98123 44556',
+      phoneE164: '+919812344556',
+      totalLabel: '₹400',
+      items: [
+        NewOrderLineItem(
+          quantity: 1,
+          name: 'Paneer Butter Masala',
+          priceLabel: '₹400',
+        ),
+      ],
+      taxesLabel: '₹0',
+      deliveryAddress: 'Pickup at shop',
+      acceptWindow: Duration(minutes: 4),
+      isDelivery: false,
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(home: NewOrderRequestScreen(request: pickup)),
+    );
+
+    expect(find.text('DELIVERY CHARGE'), findsNothing);
+    expect(find.byKey(const Key('accept_delivery_charge_field')), findsNothing);
   });
 
   testWidgets('call chat and whatsapp callbacks fire', (tester) async {

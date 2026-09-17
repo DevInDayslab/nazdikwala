@@ -12,9 +12,11 @@ import '../../../core/utils/phone_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/customer_avatar.dart';
+import '../../catalog/domain/vendor_product.dart';
 import '../../messages/domain/message_thread.dart';
 import '../../messages/presentation/conversation_screen.dart';
 import '../../messages/presentation/messages_screen.dart';
+import '../../onboarding/domain/fulfillment_onboarding_config.dart';
 import '../domain/new_order_request.dart';
 import '../domain/payment_claim.dart';
 import 'payment_claimed_screen.dart';
@@ -32,7 +34,7 @@ class NewOrderRequestScreen extends StatefulWidget {
 
   final NewOrderRequest request;
   final VoidCallback? onReject;
-  final VoidCallback? onAccept;
+  final Future<void> Function(int deliveryFeeMinor)? onAccept;
   final Future<void> Function(String phoneE164)? onCall;
   final Future<void> Function(NewOrderRequest request)? onChat;
   final Future<void> Function(String phoneE164)? onWhatsApp;
@@ -44,11 +46,18 @@ class NewOrderRequestScreen extends StatefulWidget {
 class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
   late Duration _remaining;
   Timer? _timer;
+  late final TextEditingController _feeController;
 
   @override
   void initState() {
     super.initState();
     _remaining = widget.request.acceptWindow;
+    _feeController = TextEditingController(
+      text: (widget.request.deliveryFeeMinor / 100).round().toString(),
+    );
+    _feeController.addListener(() {
+      if (mounted) setState(() {});
+    });
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       if (_remaining.inSeconds <= 0) {
@@ -64,6 +73,7 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _feeController.dispose();
     super.dispose();
   }
 
@@ -79,9 +89,39 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
     return '$minutes:$seconds';
   }
 
+  int get _feeMinor {
+    if (!widget.request.isDelivery) return 0;
+    return (int.tryParse(_feeController.text.trim()) ?? 0) * 100;
+  }
+
+  String get _totalLabel {
+    if (widget.request.totalAmountMinor <= 0) {
+      return widget.request.totalLabel;
+    }
+    return VendorProduct.formatRupeeMinor(
+      widget.request.totalMinorFor(_feeMinor),
+    );
+  }
+
   void _handleAccept() {
+    if (widget.request.isDelivery) {
+      final rupees = int.tryParse(_feeController.text.trim()) ?? 0;
+      if (rupees < kMinVendorFeeRupees || rupees > kMaxVendorFeeRupees) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Enter a delivery charge between ₹$kMinVendorFeeRupees and ₹$kMaxVendorFeeRupees',
+            ),
+          ),
+        );
+        return;
+      }
+    }
+    final feeMinor = widget.request.isDelivery
+        ? _feeMinor
+        : widget.request.deliveryFeeMinor;
     if (widget.onAccept != null) {
-      widget.onAccept!();
+      widget.onAccept!(feeMinor);
       return;
     }
     Navigator.of(context).push(
@@ -223,7 +263,10 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _CustomerHeader(request: request),
+                              _CustomerHeader(
+                                request: request,
+                                totalLabel: _totalLabel,
+                              ),
                               VGapPx(16),
                               _ContactActions(
                                 onCall: _launchCall,
@@ -232,6 +275,13 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
                               ),
                               VGapPx(22),
                               _OrderSummaryCard(request: request),
+                              if (request.isDelivery) ...[
+                                VGapPx(22),
+                                _DeliveryChargeCard(
+                                  controller: _feeController,
+                                  distanceCopy: request.shopDistanceCopy,
+                                ),
+                              ],
                               VGapPx(22),
                               _DeliveryAddress(
                                 address: request.deliveryAddress,
@@ -318,9 +368,13 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
 }
 
 class _CustomerHeader extends StatelessWidget {
-  const _CustomerHeader({required this.request});
+  const _CustomerHeader({
+    required this.request,
+    required this.totalLabel,
+  });
 
   final NewOrderRequest request;
+  final String totalLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -370,7 +424,7 @@ class _CustomerHeader extends StatelessWidget {
           ),
         ),
         Text(
-          request.totalLabel,
+          totalLabel,
           style: GoogleFonts.inter(
             fontSize: r.sp(22),
             fontWeight: FontWeight.w800,
@@ -645,6 +699,117 @@ class _DeliveryAddress extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _DeliveryChargeCard extends StatelessWidget {
+  const _DeliveryChargeCard({
+    required this.controller,
+    required this.distanceCopy,
+  });
+
+  final TextEditingController controller;
+  final String distanceCopy;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(16), r.rw(16), r.rh(14)),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3F4F8),
+        borderRadius: BorderRadius.circular(r.rw(16)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'DELIVERY CHARGE',
+            style: GoogleFonts.inter(
+              fontSize: r.sp(11),
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
+              color: AppColors.textMuted,
+            ),
+          ),
+          VGapPx(8),
+          Row(
+            children: [
+              Icon(
+                LucideIcons.mapPin,
+                size: r.sp(14),
+                color: AppColors.brandOrange,
+              ),
+              HGapPx(6),
+              Expanded(
+                child: Text(
+                  distanceCopy,
+                  key: const Key('accept_order_distance'),
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(13),
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          VGapPx(12),
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: r.rw(12)),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(r.rw(12)),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: TextField(
+              key: const Key('accept_delivery_charge_field'),
+              controller: controller,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(
+                  kMaxVendorFeeRupees.toString().length,
+                ),
+              ],
+              style: GoogleFonts.inter(
+                fontSize: r.sp(16),
+                fontWeight: FontWeight.w700,
+                color: AppColors.vendorDark,
+              ),
+              decoration: InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                prefixText: '₹ ',
+                prefixStyle: GoogleFonts.inter(
+                  fontSize: r.sp(16),
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.vendorDark,
+                ),
+                hintText: '0',
+                hintStyle: GoogleFonts.inter(
+                  fontSize: r.sp(16),
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textMuted,
+                ),
+                contentPadding: EdgeInsets.symmetric(vertical: r.rh(12)),
+              ),
+            ),
+          ),
+          VGapPx(8),
+          Text(
+            'Default is your onboarding delivery charge. Edit for this order.',
+            style: GoogleFonts.inter(
+              fontSize: r.sp(12),
+              fontWeight: FontWeight.w500,
+              color: AppColors.textMuted,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
