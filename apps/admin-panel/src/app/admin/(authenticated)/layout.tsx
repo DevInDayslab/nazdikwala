@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 import { AdminShell } from "@/components/admin/admin-shell";
+import { LoadingState } from "@/components/admin/ui";
 import { useAuth } from "@/features/auth/auth-context";
 
 export default function AuthenticatedAdminLayout({
@@ -22,9 +23,9 @@ export default function AuthenticatedAdminLayout({
 
   if (isLoading) {
     return (
-      <main className="admin-shell">
-        <p className="muted">Checking session…</p>
-      </main>
+      <AdminShell>
+        <LoadingState variant="dashboard" />
+      </AdminShell>
     );
   }
 

@@ -26,10 +26,15 @@ class ShopSetupScreen extends ConsumerStatefulWidget {
 class _ShopSetupScreenState extends ConsumerState<ShopSetupScreen> {
   late final TextEditingController _storeNameController;
 
+  bool get _hasStoreName => _storeNameController.text.trim().isNotEmpty;
+
   @override
   void initState() {
     super.initState();
     _storeNameController = TextEditingController();
+    _storeNameController.addListener(() {
+      if (mounted) setState(() {});
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final draftName = ref.read(vendorOnboardingDraftProvider).shopName;
       final savedName = ref.read(vendorProfileLocalStoreProvider).loadShopName();
@@ -111,21 +116,21 @@ class _ShopSetupScreenState extends ConsumerState<ShopSetupScreen> {
                 Padding(
                   padding: r.screenPadding,
                   child: _NextButton(
-                    enabled: locationState.status == ShopLocationStatus.ready,
+                    enabled: _hasStoreName &&
+                        locationState.status == ShopLocationStatus.ready,
                     onPressed: () {
                       final shopName = _storeNameController.text.trim();
-                      final resolvedName =
-                          shopName.isEmpty ? 'Your shop' : shopName;
+                      if (shopName.isEmpty) return;
                       ref.read(vendorProfileLocalStoreProvider).saveShopName(
-                            resolvedName,
+                            shopName,
                           );
                       ref.read(vendorOnboardingDraftProvider.notifier).update(
-                            (draft) => draft.copyWith(shopName: resolvedName),
+                            (draft) => draft.copyWith(shopName: shopName),
                           );
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => StoreBannerScreen(
-                            shopName: resolvedName,
+                            shopName: shopName,
                           ),
                         ),
                       );
@@ -197,13 +202,21 @@ class _StoreNameField extends StatelessWidget {
     final r = context.r;
 
     return TextField(
+      key: const Key('store_name_field'),
       controller: controller,
+      textCapitalization: TextCapitalization.words,
       style: GoogleFonts.inter(
         fontSize: r.sp(15),
         fontWeight: FontWeight.w600,
         color: AppColors.vendorDark,
       ),
       decoration: InputDecoration(
+        hintText: 'e.g. Sharma General Store',
+        hintStyle: GoogleFonts.inter(
+          fontSize: r.sp(15),
+          fontWeight: FontWeight.w500,
+          color: AppColors.textMuted,
+        ),
         filled: true,
         fillColor: AppColors.surface,
         contentPadding: EdgeInsets.symmetric(

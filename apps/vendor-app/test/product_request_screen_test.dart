@@ -19,9 +19,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     return ProviderScope(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-      ],
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
       child: MaterialApp(home: child),
     );
   }
@@ -37,6 +35,13 @@ void main() {
     expect(find.text('Request a product'), findsOneWidget);
     expect(find.text('Add product photo'), findsOneWidget);
     expect(find.text('Optional'), findsOneWidget);
+    expect(find.text('PRODUCT NAME'), findsOneWidget);
+    expect(find.text('MRP'), findsOneWidget);
+    expect(find.text('DESCRIPTION'), findsOneWidget);
+    expect(
+      find.text('Your request will be reviewed by the admin'),
+      findsOneWidget,
+    );
 
     var submit = tester.widget<ElevatedButton>(
       find.byKey(const Key('product_request_submit')),
@@ -80,11 +85,13 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.byKey(const Key('product_request_submit')));
+    final submitButton = find.byKey(const Key('product_request_submit'));
+    await tester.ensureVisible(submitButton);
+    await tester.tap(submitButton);
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Request sent to admin. We will add it to the list.'),
+      find.text("Request sent. We'll add it to the list."),
       findsOneWidget,
     );
   });

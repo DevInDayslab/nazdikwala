@@ -55,9 +55,9 @@ export default function DeliveryPartnerDetailPage() {
       />
 
       {error ? <ErrorState message={error} /> : null}
-      {loading ? <LoadingState /> : null}
+      {loading ? <LoadingState variant="detail" /> : null}
 
-      {partner ? (
+      {!loading && partner ? (
         <Panel title="Profile">
           <dl className="detail-grid">
             <div className="detail-row">
@@ -96,7 +96,8 @@ export default function DeliveryPartnerDetailPage() {
         </Panel>
       ) : null}
 
-      <Panel title="Assignments">
+      {!loading ? (
+        <Panel title="Assignments">
         <div className="table-wrap">
           <table className="data-table">
             <thead>
@@ -122,6 +123,7 @@ export default function DeliveryPartnerDetailPage() {
           </table>
         </div>
       </Panel>
+      ) : null}
     </>
   );
 }

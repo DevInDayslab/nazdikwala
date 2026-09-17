@@ -31,8 +31,113 @@ export function StatCard({ label, value }: { label: string; value: string | numb
   );
 }
 
-export function LoadingState({ label = "Loading…" }: { label?: string }) {
-  return <p className="muted state-message">{label}</p>;
+function PlaceholderBar({ className = "" }: { className?: string }) {
+  return <span className={`placeholder-bar ${className}`.trim()} />;
+}
+
+function TablePlaceholder({ rows = 6, cols = 5 }: { rows?: number; cols?: number }) {
+  return (
+    <div className="table-wrap">
+      <table className="data-table placeholder-table">
+        <thead>
+          <tr>
+            {Array.from({ length: cols }, (_, i) => (
+              <th key={i}>
+                <PlaceholderBar className="placeholder-bar-head" />
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: rows }, (_, row) => (
+            <tr key={row}>
+              {Array.from({ length: cols }, (_, col) => (
+                <td key={col}>
+                  <PlaceholderBar />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function StatsPlaceholder({ count = 8 }: { count?: number }) {
+  return (
+    <section className="stat-grid">
+      {Array.from({ length: count }, (_, i) => (
+        <article className="stat-card" key={i}>
+          <PlaceholderBar className="placeholder-bar-sm" />
+          <PlaceholderBar className="placeholder-bar-value" />
+        </article>
+      ))}
+    </section>
+  );
+}
+
+function DetailPlaceholder({ rows = 6 }: { rows?: number }) {
+  return (
+    <section className="panel">
+      <div className="panel-header">
+        <PlaceholderBar className="placeholder-bar-md" />
+      </div>
+      <dl className="detail-grid">
+        {Array.from({ length: rows }, (_, i) => (
+          <div className="detail-row" key={i}>
+            <dt>
+              <PlaceholderBar className="placeholder-bar-sm" />
+            </dt>
+            <dd>
+              <PlaceholderBar className="placeholder-bar-md" />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+export function LoadingState({
+  variant = "table",
+}: {
+  variant?: "table" | "stats" | "detail" | "dashboard";
+}) {
+  return (
+    <div
+      aria-busy="true"
+      aria-live="polite"
+      className="placeholder-state"
+      role="status"
+    >
+      <span className="visually-hidden">Loading</span>
+      {variant === "table" ? <TablePlaceholder /> : null}
+      {variant === "stats" ? <StatsPlaceholder /> : null}
+      {variant === "dashboard" ? (
+        <>
+          <StatsPlaceholder count={11} />
+          <section className="panel">
+            <div className="panel-header">
+              <PlaceholderBar className="placeholder-bar-md" />
+            </div>
+            <TablePlaceholder rows={4} cols={4} />
+          </section>
+        </>
+      ) : null}
+      {variant === "detail" ? (
+        <>
+          <DetailPlaceholder />
+          <section className="panel">
+            <div className="panel-header">
+              <PlaceholderBar className="placeholder-bar-md" />
+            </div>
+            <TablePlaceholder rows={4} />
+          </section>
+        </>
+      ) : null}
+    </div>
+  );
 }
 
 export function EmptyState({ label = "No records found." }: { label?: string }) {

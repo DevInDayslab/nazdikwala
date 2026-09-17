@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vendor_app/features/onboarding/application/vendor_onboarding_provider.dart';
 import 'package:vendor_app/features/onboarding/data/device_location_service.dart';
 import 'package:vendor_app/core/storage/local_preferences.dart';
 import 'package:vendor_app/features/onboarding/presentation/business_category_screen.dart';
@@ -57,6 +58,21 @@ void main() {
     );
   }
 
+  test('onboarding item sends distinct selling price and MRP', () {
+    const item = OnboardingCatalogItem(
+      name: 'Amul Milk 500ml',
+      priceRupees: 25,
+      mrpRupees: 30,
+    );
+
+    expect(item.toProductCreateBody(), {
+      'name': 'Amul Milk 500ml',
+      'priceMinor': 2500,
+      'mrpMinor': 3000,
+      'isAvailable': true,
+    });
+  });
+
   testWidgets('retail catalog shows Billing Baba and master products',
       (WidgetTester tester) async {
     setPhoneSize(tester);
@@ -73,14 +89,51 @@ void main() {
     expect(find.text('Step 4 of 6'), findsOneWidget);
     expect(find.text('RETAIL & KIRANA'), findsOneWidget);
     expect(find.text('Set up your catalog'), findsOneWidget);
+    expect(
+      find.text(
+        'Add products to your catalog so you can start billing faster.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Billing Baba POS'), findsOneWidget);
-    expect(find.text('Search Amul Milk'), findsOneWidget);
+    expect(find.text('Search Amul Milk, Parle, Maggi...'), findsOneWidget);
     expect(find.text('Amul Milk 500ml'), findsOneWidget);
-    expect(find.text('MRP ₹30'), findsOneWidget);
+    expect(find.text('Selling Price'), findsWidgets);
+    expect(find.text('₹30'), findsNWidgets(2));
     expect(find.text("Can't find a product?"), findsOneWidget);
-    expect(find.text('Send a request to admin to add it'), findsOneWidget);
+    expect(find.text('Send a request to admin to add it.'), findsOneWidget);
     expect(find.byKey(const Key('missing_product_banner')), findsOneWidget);
     expect(find.text('Next'), findsOneWidget);
+  });
+
+  testWidgets('retail selling price defaults to MRP and can be lowered',
+      (WidgetTester tester) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      await wrap(
+        const CatalogSetupScreen(
+          vertical: BusinessCategory.retail,
+          categoryId: 'grocery-kirana',
+        ),
+      ),
+    );
+
+    expect(find.text('₹30'), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const Key('selling_minus_amul-milk-500')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('₹30'), findsOneWidget);
+    expect(find.text('₹29'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('selling_plus_amul-milk-500')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('selling_plus_amul-milk-500')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('₹30'), findsNWidgets(2));
+    expect(find.text('₹31'), findsNothing);
   });
 
   testWidgets('retail missing-product banner opens request form',
@@ -101,7 +154,7 @@ void main() {
 
     expect(find.text('Request a product'), findsOneWidget);
     expect(find.text('PRODUCT NAME'), findsOneWidget);
-    expect(find.text('MRP'), findsOneWidget);
+    expect(find.text('MRP'), findsWidgets);
     expect(find.text('DESCRIPTION'), findsOneWidget);
     expect(find.text('Optional'), findsOneWidget);
   });
@@ -123,12 +176,13 @@ void main() {
     expect(find.text('Billing Baba POS'), findsNothing);
     expect(find.text('Tap repair'), findsOneWidget);
     expect(find.text('Fixed price service'), findsWidgets);
-    expect(find.text('₹150'), findsOneWidget);
+    expect(find.text('Selling Price'), findsWidgets);
+    expect(find.text('₹150'), findsNWidgets(2));
     expect(find.text('SERVICE NAME'), findsOneWidget);
     expect(find.text('+ Add Another Service'), findsOneWidget);
   });
 
-  testWidgets('food catalog shows menu hack grid and booking toggle',
+  testWidgets('food catalog shows menu hack list and booking toggle',
       (WidgetTester tester) async {
     setPhoneSize(tester);
 
@@ -146,6 +200,8 @@ void main() {
     expect(find.text('Upload Menu Photo'), findsOneWidget);
     expect(find.text('Thali'), findsOneWidget);
     expect(find.text('Paneer'), findsOneWidget);
+    expect(find.text('Selling Price'), findsWidgets);
+    expect(find.text('+ Add menu item'), findsOneWidget);
     expect(find.text('Advance Table Booking'), findsOneWidget);
     expect(find.text('Billing Baba POS'), findsNothing);
   });

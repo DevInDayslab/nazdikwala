@@ -75,9 +75,9 @@ export default function UserDetailPage() {
       />
 
       {error ? <ErrorState message={error} /> : null}
-      {loading ? <LoadingState /> : null}
+      {loading ? <LoadingState variant="detail" /> : null}
 
-      {user ? (
+      {!loading && user ? (
         <Panel title="Profile">
           <dl className="detail-grid">
             <div className="detail-row">
@@ -114,7 +114,8 @@ export default function UserDetailPage() {
         </Panel>
       ) : null}
 
-      <Panel title="Recent orders">
+      {!loading ? (
+        <Panel title="Recent orders">
         {orders.length === 0 ? (
           <EmptyState label="No orders for this user." />
         ) : (
@@ -148,6 +149,7 @@ export default function UserDetailPage() {
           </div>
         )}
       </Panel>
+      ) : null}
     </>
   );
 }

@@ -38,9 +38,7 @@ Map<String, dynamic> buildVendorCreatePayload({
   );
 
   return {
-    'name': draft.shopName?.trim().isNotEmpty == true
-        ? draft.shopName!.trim()
-        : 'My Shop',
+    'name': draft.shopName!.trim(),
     if (location != null) ...{
       'latitude': location.latitude,
       'longitude': location.longitude,
@@ -182,6 +180,10 @@ Future<void> createOnboardingCatalogProducts(
 
 Future<Map<String, dynamic>> submitVendorOnboarding(WidgetRef ref) async {
   final draft = ref.read(vendorOnboardingDraftProvider);
+  final shopName = draft.shopName?.trim() ?? '';
+  if (shopName.isEmpty) {
+    throw StateError('Shop name is required before launch.');
+  }
   final location = ref.read(shopLocationProvider).location;
   if (location == null) {
     throw StateError('Shop location is required before launch.');

@@ -40,6 +40,7 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
   late final TextEditingController _searchController;
   late String _selectedFilter;
   final Set<String> _addedProductIds = {};
+  final Map<String, int> _sellingPrices = {};
   bool _billingBabaConnected = false;
 
   // Services
@@ -135,12 +136,41 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
     });
   }
 
+  int _sellingPriceFor(String id, int mrpRupees) {
+    return _sellingPrices[id] ?? (mrpRupees > 0 ? mrpRupees : 0);
+  }
+
+  void _setSellingPrice(String id, int mrpRupees, int value) {
+    final max = mrpRupees > 0 ? mrpRupees : 10000000;
+    final min = mrpRupees > 0 ? 1 : 0;
+    setState(() => _sellingPrices[id] = value.clamp(min, max));
+  }
+
+  OnboardingCatalogItem _itemFor(
+    CatalogProduct product, {
+    bool isService = false,
+  }) {
+    final selling = _sellingPriceFor(product.id, product.mrpRupees);
+    return OnboardingCatalogItem(
+      name: product.name,
+      priceRupees: selling,
+      mrpRupees: product.mrpRupees > 0 ? product.mrpRupees : selling,
+      isService: isService,
+    );
+  }
+
   void _addCustomService() {
     final name = _serviceNameController.text.trim();
     final price = int.tryParse(_servicePriceController.text.trim());
     if (name.isEmpty || price == null || price <= 0) return;
     setState(() {
-      _customServices.add(_CustomServiceEntry(name: name, priceRupees: price));
+      _customServices.add(
+        _CustomServiceEntry(
+          id: 'service-custom-${DateTime.now().microsecondsSinceEpoch}',
+          name: name,
+          mrpRupees: price,
+        ),
+      );
       _serviceNameController.clear();
       _servicePriceController.clear();
     });
@@ -150,8 +180,8 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
     setState(() {
       _customMenuItems.add(
         _CustomMenuEntry(
+          id: 'menu-custom-${DateTime.now().microsecondsSinceEpoch}',
           name: 'New item ${_customMenuItems.length + 1}',
-          priceRupees: 0,
         ),
       );
     });
@@ -162,39 +192,32 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
       case BusinessCategory.retail:
         return [
           for (final product in _catalog.products)
-            if (_addedProductIds.contains(product.id))
-              OnboardingCatalogItem(
-                name: product.name,
-                priceRupees: product.mrpRupees,
-              ),
+            if (_addedProductIds.contains(product.id)) _itemFor(product),
         ];
       case BusinessCategory.services:
         return [
           for (final product in _catalog.products)
-            OnboardingCatalogItem(
-              name: product.name,
-              priceRupees: product.mrpRupees,
-              isService: true,
-            ),
+            _itemFor(product, isService: true),
           for (final custom in _customServices)
-            OnboardingCatalogItem(
-              name: custom.name,
-              priceRupees: custom.priceRupees,
+            _itemFor(
+              CatalogProduct(
+                id: custom.id,
+                name: custom.name,
+                mrpRupees: custom.mrpRupees,
+                filterId: 'All',
+              ),
               isService: true,
             ),
         ];
       case BusinessCategory.food:
         return [
-          for (final product in _catalog.products)
-            OnboardingCatalogItem(
-              name: product.name,
-              priceRupees: product.mrpRupees,
-            ),
+          for (final product in _catalog.products) _itemFor(product),
           for (final item in _customMenuItems)
-            if (item.priceRupees > 0)
+            if (_sellingPriceFor(item.id, 0) > 0)
               OnboardingCatalogItem(
                 name: item.name,
-                priceRupees: item.priceRupees,
+                priceRupees: _sellingPriceFor(item.id, 0),
+                mrpRupees: _sellingPriceFor(item.id, 0),
               ),
         ];
     }
@@ -277,6 +300,16 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
                           letterSpacing: -0.4,
                         ),
                       ),
+                      VGapPx(8),
+                      Text(
+                        'Add products to your catalog so you can start billing faster.',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(14),
+                          fontWeight: FontWeight.w400,
+                          color: AppColors.textSecondary,
+                          height: 1.35,
+                        ),
+                      ),
                       VGapPx(20),
                       switch (widget.vertical) {
                         BusinessCategory.retail => _buildRetailBody(r),
@@ -352,6 +385,15 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
             if (i > 0) VGapPx(10),
             _RetailProductRow(
               product: products[i],
+              sellingPrice: _sellingPriceFor(
+                products[i].id,
+                products[i].mrpRupees,
+              ),
+              onSellingChanged: (value) => _setSellingPrice(
+                products[i].id,
+                products[i].mrpRupees,
+                value,
+              ),
               added: _addedProductIds.contains(products[i].id),
               onToggle: () => _toggleProduct(products[i].id),
             ),
@@ -366,16 +408,33 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
       children: [
         for (var i = 0; i < _catalog.products.length; i++) ...[
           if (i > 0) VGapPx(10),
-          _ServicePriceCard(product: _catalog.products[i]),
+          _ServicePriceCard(
+            product: _catalog.products[i],
+            sellingPrice: _sellingPriceFor(
+              _catalog.products[i].id,
+              _catalog.products[i].mrpRupees,
+            ),
+            onSellingChanged: (value) => _setSellingPrice(
+              _catalog.products[i].id,
+              _catalog.products[i].mrpRupees,
+              value,
+            ),
+          ),
         ],
         for (final custom in _customServices) ...[
           VGapPx(10),
           _ServicePriceCard(
             product: CatalogProduct(
-              id: 'custom-${custom.name}',
+              id: custom.id,
               name: custom.name,
-              mrpRupees: custom.priceRupees,
+              mrpRupees: custom.mrpRupees,
               filterId: 'All',
+            ),
+            sellingPrice: _sellingPriceFor(custom.id, custom.mrpRupees),
+            onSellingChanged: (value) => _setSellingPrice(
+              custom.id,
+              custom.mrpRupees,
+              value,
             ),
           ),
         ],
@@ -394,9 +453,9 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
       ..._catalog.products,
       for (final item in _customMenuItems)
         CatalogProduct(
-          id: 'menu-${item.name}',
+          id: item.id,
           name: item.name,
-          mrpRupees: item.priceRupees,
+          mrpRupees: 0,
           filterId: 'All',
         ),
     ];
@@ -409,10 +468,23 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
           onUpload: () => setState(() => _menuPhotoUploaded = true),
         ),
         VGapPx(18),
-        _MenuItemGrid(
-          items: menuItems,
-          onAddTap: _addMenuItemPlaceholder,
-        ),
+        for (var i = 0; i < menuItems.length; i++) ...[
+          if (i > 0) VGapPx(10),
+          _RetailProductRow(
+            product: menuItems[i],
+            sellingPrice: _sellingPriceFor(
+              menuItems[i].id,
+              menuItems[i].mrpRupees,
+            ),
+            onSellingChanged: (value) => _setSellingPrice(
+              menuItems[i].id,
+              menuItems[i].mrpRupees,
+              value,
+            ),
+          ),
+        ],
+        VGapPx(12),
+        _AddMenuRow(onTap: _addMenuItemPlaceholder),
         VGapPx(20),
         _AdvanceBookingToggle(
           enabled: _advanceTableBooking,
@@ -424,17 +496,22 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
 }
 
 class _CustomServiceEntry {
-  const _CustomServiceEntry({required this.name, required this.priceRupees});
+  const _CustomServiceEntry({
+    required this.id,
+    required this.name,
+    required this.mrpRupees,
+  });
 
+  final String id;
   final String name;
-  final int priceRupees;
+  final int mrpRupees;
 }
 
 class _CustomMenuEntry {
-  const _CustomMenuEntry({required this.name, required this.priceRupees});
+  const _CustomMenuEntry({required this.id, required this.name});
 
+  final String id;
   final String name;
-  final int priceRupees;
 }
 
 class _BackButton extends StatelessWidget {
@@ -743,13 +820,17 @@ class _FilterChip extends StatelessWidget {
 class _RetailProductRow extends StatelessWidget {
   const _RetailProductRow({
     required this.product,
-    required this.added,
-    required this.onToggle,
+    required this.sellingPrice,
+    required this.onSellingChanged,
+    this.added = false,
+    this.onToggle,
   });
 
   final CatalogProduct product;
+  final int sellingPrice;
+  final ValueChanged<int> onSellingChanged;
   final bool added;
-  final VoidCallback onToggle;
+  final VoidCallback? onToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -757,7 +838,10 @@ class _RetailProductRow extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: r.screenInsets(top: r.rh(12), bottom: r.rh(12)),
+      padding: EdgeInsets.symmetric(
+        horizontal: r.rw(12),
+        vertical: r.rh(12),
+      ),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(r.rw(14)),
@@ -791,21 +875,285 @@ class _RetailProductRow extends StatelessWidget {
                     color: AppColors.vendorDark,
                   ),
                 ),
-                VGapPx(4),
-                Text(
-                  'MRP ₹${product.mrpRupees}',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(12.5),
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.textSecondary,
-                  ),
+                VGapPx(8),
+                _MrpSellingBlock(
+                  productId: product.id,
+                  mrpRupees: product.mrpRupees,
+                  sellingPrice: sellingPrice,
+                  onSellingChanged: onSellingChanged,
                 ),
               ],
             ),
           ),
-          HGapPx(8),
-          _AddButton(added: added, onPressed: onToggle),
+          if (onToggle != null) ...[
+            HGapPx(8),
+            _AddButton(added: added, onPressed: onToggle!),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _MrpSellingBlock extends StatelessWidget {
+  const _MrpSellingBlock({
+    required this.productId,
+    required this.mrpRupees,
+    required this.sellingPrice,
+    required this.onSellingChanged,
+  });
+
+  final String productId;
+  final int mrpRupees;
+  final int sellingPrice;
+  final ValueChanged<int> onSellingChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final mrpLabel = mrpRupees > 0 ? '₹$mrpRupees' : '—';
+
+    return Row(
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'MRP',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(10),
+                fontWeight: FontWeight.w500,
+                color: AppColors.textMuted,
+              ),
+            ),
+            VGapPx(4),
+            Text(
+              mrpLabel,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(14),
+                fontWeight: FontWeight.w800,
+                color: AppColors.vendorDark,
+              ),
+            ),
+          ],
+        ),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: r.rw(10)),
+          child: Container(
+            width: 1,
+            height: r.rh(28),
+            color: AppColors.border,
+          ),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Selling Price',
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(10),
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textMuted,
+                ),
+              ),
+              VGapPx(4),
+              _SellingPriceStepper(
+                productId: productId,
+                value: sellingPrice,
+                max: mrpRupees,
+                onChanged: onSellingChanged,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SellingPriceStepper extends StatefulWidget {
+  const _SellingPriceStepper({
+    required this.productId,
+    required this.value,
+    required this.max,
+    required this.onChanged,
+  });
+
+  final String productId;
+  final int value;
+  final int max;
+  final ValueChanged<int> onChanged;
+
+  @override
+  State<_SellingPriceStepper> createState() => _SellingPriceStepperState();
+}
+
+class _SellingPriceStepperState extends State<_SellingPriceStepper> {
+  late final TextEditingController _controller;
+  late final FocusNode _focusNode;
+  bool _editing = false;
+
+  int get _max => widget.max > 0 ? widget.max : 10000000;
+  int get _min => widget.max > 0 ? 1 : 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: '${widget.value}');
+    _focusNode = FocusNode()..addListener(_onFocusChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant _SellingPriceStepper oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_editing && oldWidget.value != widget.value) {
+      _controller.text = '${widget.value}';
+    }
+  }
+
+  @override
+  void dispose() {
+    _focusNode
+      ..removeListener(_onFocusChange)
+      ..dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onFocusChange() {
+    if (!_focusNode.hasFocus && _editing) {
+      _commitTypedValue();
+      setState(() => _editing = false);
+    }
+  }
+
+  void _startEditing() {
+    _controller.text = '${widget.value}';
+    setState(() => _editing = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
+    });
+  }
+
+  void _commitTypedValue() {
+    final parsed = int.tryParse(_controller.text.trim());
+    final next = (parsed ?? widget.value).clamp(_min, _max);
+    _controller.text = '$next';
+    if (next != widget.value) widget.onChanged(next);
+  }
+
+  void _step(int delta) {
+    if (_editing) {
+      _commitTypedValue();
+      setState(() => _editing = false);
+      _focusNode.unfocus();
+    }
+    widget.onChanged((widget.value + delta).clamp(_min, _max));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final canDecrement = widget.value > _min;
+    final canIncrement = widget.value < _max;
+
+    return Container(
+      height: r.rh(32),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(r.rw(8)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _StepperIconButton(
+            key: Key('selling_minus_${widget.productId}'),
+            icon: Icons.remove,
+            enabled: canDecrement,
+            onPressed: () => _step(-1),
+          ),
+          ConstrainedBox(
+            constraints: BoxConstraints(minWidth: r.rw(40), maxWidth: r.rw(64)),
+            child: _editing
+                ? TextField(
+                    key: Key('selling_amount_${widget.productId}'),
+                    controller: _controller,
+                    focusNode: _focusNode,
+                    keyboardType: TextInputType.number,
+                    autofocus: true,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(8),
+                    ],
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(13),
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.vendorDark,
+                    ),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                      prefixText: '₹',
+                    ),
+                    onSubmitted: (_) => _focusNode.unfocus(),
+                  )
+                : GestureDetector(
+                    onTap: _startEditing,
+                    child: Text(
+                      '₹${widget.value}',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(13),
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.vendorDark,
+                      ),
+                    ),
+                  ),
+          ),
+          _StepperIconButton(
+            key: Key('selling_plus_${widget.productId}'),
+            icon: Icons.add,
+            enabled: canIncrement,
+            onPressed: () => _step(1),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepperIconButton extends StatelessWidget {
+  const _StepperIconButton({
+    super.key,
+    required this.icon,
+    required this.enabled,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final bool enabled;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return SizedBox(
+      width: r.rw(28),
+      height: r.rh(32),
+      child: IconButton(
+        onPressed: enabled ? onPressed : null,
+        padding: EdgeInsets.zero,
+        constraints: BoxConstraints.tightFor(width: r.rw(28), height: r.rh(32)),
+        visualDensity: VisualDensity.compact,
+        icon: Icon(
+          icon,
+          size: r.sp(16),
+          color: enabled ? AppColors.vendorDark : AppColors.textMuted,
+        ),
       ),
     );
   }
@@ -826,12 +1174,13 @@ class _AddButton extends StatelessWidget {
 
     return SizedBox(
       height: r.rh(36),
-      child: OutlinedButton(
+      child: ElevatedButton(
         onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: added ? Colors.white : AppColors.brandOrange,
-          backgroundColor: added ? AppColors.brandOrange : Colors.transparent,
-          side: const BorderSide(color: AppColors.brandOrange, width: 1.4),
+        style: ElevatedButton.styleFrom(
+          foregroundColor: Colors.white,
+          backgroundColor: AppColors.brandOrange,
+          elevation: 0,
+          shadowColor: Colors.transparent,
           padding: EdgeInsets.symmetric(horizontal: r.rw(16)),
           minimumSize: Size(r.rw(64), r.rh(36)),
           shape: RoundedRectangleBorder(
@@ -851,9 +1200,15 @@ class _AddButton extends StatelessWidget {
 }
 
 class _ServicePriceCard extends StatelessWidget {
-  const _ServicePriceCard({required this.product});
+  const _ServicePriceCard({
+    required this.product,
+    required this.sellingPrice,
+    required this.onSellingChanged,
+  });
 
   final CatalogProduct product;
+  final int sellingPrice;
+  final ValueChanged<int> onSellingChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -869,39 +1224,32 @@ class _ServicePriceCard extends StatelessWidget {
         color: AppColors.background,
         borderRadius: BorderRadius.circular(r.rw(14)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  product.name,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(15),
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.vendorDark,
-                  ),
-                ),
-                VGapPx(4),
-                Text(
-                  'Fixed price service',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(12.5),
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
           Text(
-            '₹${product.mrpRupees}',
+            product.name,
             style: GoogleFonts.inter(
-              fontSize: r.sp(16),
-              fontWeight: FontWeight.w800,
+              fontSize: r.sp(15),
+              fontWeight: FontWeight.w700,
               color: AppColors.vendorDark,
             ),
+          ),
+          VGapPx(4),
+          Text(
+            'Fixed price service',
+            style: GoogleFonts.inter(
+              fontSize: r.sp(12.5),
+              fontWeight: FontWeight.w400,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          VGapPx(10),
+          _MrpSellingBlock(
+            productId: product.id,
+            mrpRupees: product.mrpRupees,
+            sellingPrice: sellingPrice,
+            onSellingChanged: onSellingChanged,
           ),
         ],
       ),
@@ -1158,96 +1506,8 @@ class _MenuHackCard extends StatelessWidget {
   }
 }
 
-class _MenuItemGrid extends StatelessWidget {
-  const _MenuItemGrid({
-    required this.items,
-    required this.onAddTap,
-  });
-
-  final List<CatalogProduct> items;
-  final VoidCallback onAddTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    final tiles = <Widget>[
-      for (final item in items) _MenuItemTile(product: item),
-      _AddMenuTile(onTap: onAddTap),
-    ];
-
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: r.rh(12),
-      crossAxisSpacing: r.rw(12),
-      childAspectRatio: 0.78,
-      children: tiles,
-    );
-  }
-}
-
-class _MenuItemTile extends StatelessWidget {
-  const _MenuItemTile({required this.product});
-
-  final CatalogProduct product;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.rw(12)),
-        border: Border.all(color: AppColors.border),
-      ),
-      padding: EdgeInsets.all(r.rw(8)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.circular(r.rw(8)),
-              ),
-              child: Icon(
-                Icons.image_outlined,
-                size: r.sp(22),
-                color: AppColors.textMuted,
-              ),
-            ),
-          ),
-          VGapPx(8),
-          Text(
-            product.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(12.5),
-              fontWeight: FontWeight.w700,
-              color: AppColors.vendorDark,
-            ),
-          ),
-          VGapPx(2),
-          Text(
-            product.mrpRupees > 0 ? '₹${product.mrpRupees}' : '—',
-            style: GoogleFonts.inter(
-              fontSize: r.sp(12),
-              fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AddMenuTile extends StatelessWidget {
-  const _AddMenuTile({required this.onTap});
+class _AddMenuRow extends StatelessWidget {
+  const _AddMenuRow({required this.onTap});
 
   final VoidCallback onTap;
 
@@ -1263,15 +1523,16 @@ class _AddMenuTile extends StatelessWidget {
           radius: r.rw(12),
         ),
         child: Container(
-          decoration: BoxDecoration(
-            color: AppColors.background.withValues(alpha: 0.4),
-            borderRadius: BorderRadius.circular(r.rw(12)),
-          ),
+          width: double.infinity,
+          height: r.rh(52),
           alignment: Alignment.center,
-          child: Icon(
-            Icons.add_rounded,
-            size: r.sp(28),
-            color: AppColors.textMuted,
+          child: Text(
+            '+ Add menu item',
+            style: GoogleFonts.inter(
+              fontSize: r.sp(14),
+              fontWeight: FontWeight.w700,
+              color: AppColors.brandOrange,
+            ),
           ),
         ),
       ),
@@ -1383,7 +1644,7 @@ class _MissingProductBanner extends StatelessWidget {
                     ),
                     VGapPx(3),
                     Text(
-                      'Send a request to admin to add it',
+                      "Send a request to admin to add it.",
                       style: GoogleFonts.inter(
                         fontSize: r.sp(12.5),
                         fontWeight: FontWeight.w400,
@@ -1433,7 +1694,14 @@ class _NextButton extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-        child: const Text('Next'),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text('Next'),
+            HGapPx(4),
+            Icon(Icons.chevron_right_rounded, size: r.sp(22)),
+          ],
+        ),
       ),
     );
   }

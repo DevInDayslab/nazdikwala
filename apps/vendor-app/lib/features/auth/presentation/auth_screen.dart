@@ -269,7 +269,7 @@ class _PhoneInputRow extends StatelessWidget {
             child: TextField(
               controller: controller,
               focusNode: focusNode,
-              keyboardType: TextInputType.phone,
+              keyboardType: TextInputType.number,
               onChanged: (_) => onChanged?.call(),
               style: GoogleFonts.inter(
                 fontSize: r.sp(15),

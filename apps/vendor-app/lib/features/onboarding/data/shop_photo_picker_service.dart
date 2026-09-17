@@ -37,15 +37,24 @@ class ImagePickerShopPhotoService implements ShopPhotoPickerService {
 
   final ImagePicker _picker;
 
+  /// Longest edge after import. Gallery photos are often 12MP+; decoding those
+  /// twice on the banner screen blows memory and the raster cache then shows
+  /// a stale frame (looks like other onboarding/login widgets in the slot).
+  static const int maxImportSidePx = 1920;
+
   @override
   Future<String?> pickImage(ShopPhotoPickSource source) async {
     final file = await _picker.pickImage(
       source: source == ShopPhotoPickSource.camera
           ? ImageSource.camera
           : ImageSource.gallery,
-      imageQuality: 95,
+      // Skip native Bitmap recompress (`imageQuality` / maxWidth). On Android
+      // that path can reuse the activity snapshot taken when the gallery
+      // overlay opens, so the "photo" is a screenshot of this screen.
+      requestFullMetadata: false,
     );
-    return file?.path;
+    if (file == null) return null;
+    return importPickedImage(file.path);
   }
 
   @override
@@ -56,7 +65,7 @@ class ImagePickerShopPhotoService implements ShopPhotoPickerService {
       throw StateError('Could not decode shop photo');
     }
     final rotated = img.copyRotate(decoded, angle: 90);
-    return _writeTempJpeg(rotated);
+    return writeTempJpeg(rotated);
   }
 
   @override
@@ -122,18 +131,52 @@ class ImagePickerShopPhotoService implements ShopPhotoPickerService {
       interpolation: img.Interpolation.cubic,
     );
 
-    return _writeTempJpeg(exported);
+    return writeTempJpeg(exported);
   }
+}
 
-  Future<String> _writeTempJpeg(img.Image image) async {
-    final outBytes = Uint8List.fromList(img.encodeJpg(image, quality: 90));
-    final dir = await getTemporaryDirectory();
-    final out = File(
-      '${dir.path}/shop_photo_${DateTime.now().millisecondsSinceEpoch}.jpg',
-    );
-    await out.writeAsBytes(outBytes, flush: true);
-    return out.path;
+/// Reads [sourcePath], bakes EXIF, downscales, and writes a unique temp JPEG.
+///
+/// Android gallery picks often reuse a cache filename. [Image.file] caches by
+/// path, so the banner then shows the previous bitmap — frequently a Recents
+/// screenshot of this app, which looks like the UI "duplicated" itself.
+Future<String> importPickedImage(String sourcePath) async {
+  final bytes = await File(sourcePath).readAsBytes();
+  final decoded = img.decodeImage(bytes);
+  if (decoded == null) {
+    throw StateError('Could not decode shop photo');
   }
+  return writeTempJpeg(
+    limitMaxSide(decoded, ImagePickerShopPhotoService.maxImportSidePx),
+  );
+}
+
+img.Image limitMaxSide(img.Image image, int maxSide) {
+  final oriented = img.bakeOrientation(image);
+  final longest = math.max(oriented.width, oriented.height);
+  if (longest <= maxSide) return oriented;
+  if (oriented.width >= oriented.height) {
+    return img.copyResize(
+      oriented,
+      width: maxSide,
+      interpolation: img.Interpolation.linear,
+    );
+  }
+  return img.copyResize(
+    oriented,
+    height: maxSide,
+    interpolation: img.Interpolation.linear,
+  );
+}
+
+Future<String> writeTempJpeg(img.Image image) async {
+  final outBytes = Uint8List.fromList(img.encodeJpg(image, quality: 90));
+  final dir = await getTemporaryDirectory();
+  final out = File(
+    '${dir.path}/shop_photo_${DateTime.now().microsecondsSinceEpoch}.jpg',
+  );
+  await out.writeAsBytes(outBytes, flush: true);
+  return out.path;
 }
 
 /// BoxFit.cover layout of the image inside [viewportSize].

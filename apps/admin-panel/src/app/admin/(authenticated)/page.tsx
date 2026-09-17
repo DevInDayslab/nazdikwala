@@ -63,9 +63,9 @@ export default function AdminDashboardPage() {
       />
 
       {error ? <ErrorState message={error} /> : null}
-      {loading ? <LoadingState /> : null}
+      {loading ? <LoadingState variant="dashboard" /> : null}
 
-      {dashboard ? (
+      {!loading && dashboard ? (
         <section className="stat-grid">
           <StatCard label="Users" value={dashboard.userCount} />
           <StatCard label="Vendors" value={dashboard.vendorCount} />
@@ -90,60 +90,62 @@ export default function AdminDashboardPage() {
         </section>
       ) : null}
 
-      <Panel title="Pending vendor verification">
-        {pendingVendors.length === 0 ? (
-          <EmptyState label="No pending vendors." />
-        ) : (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Shop</th>
-                  <th>Phone</th>
-                  <th>Locality</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pendingVendors.map((vendor) => (
-                  <tr key={vendor.id}>
-                    <td>
-                      <Link className="detail-link" href={`/admin/vendors/${vendor.id}`}>
-                        {vendor.name}
-                      </Link>
-                    </td>
-                    <td>{vendor.phone ?? "—"}</td>
-                    <td>{vendor.locality ?? "—"}</td>
-                    <td className="actions-cell">
-                      <button
-                        className="primary-button small"
-                        onClick={() => void handleVerify(vendor.id, "VERIFIED")}
-                        type="button"
-                      >
-                        Verify
-                      </button>
-                      <button
-                        className="secondary-button small"
-                        onClick={() => void handleVerify(vendor.id, "REJECTED")}
-                        type="button"
-                      >
-                        Reject
-                      </button>
-                      <button
-                        className="secondary-button small"
-                        onClick={() => void handleVerify(vendor.id, "SUSPENDED")}
-                        type="button"
-                      >
-                        Suspend
-                      </button>
-                    </td>
+      {!loading ? (
+        <Panel title="Pending vendor verification">
+          {pendingVendors.length === 0 ? (
+            <EmptyState label="No pending vendors." />
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Shop</th>
+                    <th>Phone</th>
+                    <th>Locality</th>
+                    <th>Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
+                </thead>
+                <tbody>
+                  {pendingVendors.map((vendor) => (
+                    <tr key={vendor.id}>
+                      <td>
+                        <Link className="detail-link" href={`/admin/vendors/${vendor.id}`}>
+                          {vendor.name}
+                        </Link>
+                      </td>
+                      <td>{vendor.phone ?? "—"}</td>
+                      <td>{vendor.locality ?? "—"}</td>
+                      <td className="actions-cell">
+                        <button
+                          className="primary-button small"
+                          onClick={() => void handleVerify(vendor.id, "VERIFIED")}
+                          type="button"
+                        >
+                          Verify
+                        </button>
+                        <button
+                          className="secondary-button small"
+                          onClick={() => void handleVerify(vendor.id, "REJECTED")}
+                          type="button"
+                        >
+                          Reject
+                        </button>
+                        <button
+                          className="secondary-button small"
+                          onClick={() => void handleVerify(vendor.id, "SUSPENDED")}
+                          type="button"
+                        >
+                          Suspend
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+      ) : null}
     </>
   );
 }
