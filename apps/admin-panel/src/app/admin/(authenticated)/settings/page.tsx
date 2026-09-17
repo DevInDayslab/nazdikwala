@@ -50,9 +50,9 @@ export default function SettingsPage() {
       />
 
       {error ? <ErrorState message={error} /> : null}
-      {loading ? <LoadingState /> : null}
+      {loading ? <LoadingState variant="detail" /> : null}
 
-      {settings ? (
+      {!loading && settings ? (
         <>
           <Panel title="Environment">
             <dl className="detail-grid">

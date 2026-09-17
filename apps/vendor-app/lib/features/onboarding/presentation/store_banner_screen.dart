@@ -85,8 +85,7 @@ class _StoreBannerScreenState extends ConsumerState<StoreBannerScreen> {
           .pickImage(source);
       if (!mounted || picked == null) return;
 
-      final file = File(picked);
-      final bytes = await file.length();
+      final bytes = await File(picked).length();
       if (!mounted) return;
       if (bytes > StoreBannerImage.maxBytes) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -98,6 +97,11 @@ class _StoreBannerScreenState extends ConsumerState<StoreBannerScreen> {
       }
 
       setState(() => _bannerPath = picked);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Couldn’t use this photo. Try another.')),
+      );
     } finally {
       if (mounted) setState(() => _picking = false);
     }
@@ -119,6 +123,11 @@ class _StoreBannerScreenState extends ConsumerState<StoreBannerScreen> {
       );
       if (!mounted || cropped == null) return;
       setState(() => _profileImagePath = cropped);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Couldn’t use this photo. Try another.')),
+      );
     } finally {
       if (mounted) setState(() => _pickingProfile = false);
     }
@@ -578,7 +587,7 @@ class _BannerUploadSlot extends StatelessWidget {
                   ? Stack(
                       fit: StackFit.expand,
                       children: [
-                        Image.file(File(bannerPath!), fit: BoxFit.cover),
+                        _PickedPhoto(bannerPath!),
                         Positioned(
                           right: r.rw(12),
                           bottom: r.rh(12),
@@ -700,7 +709,7 @@ class _ProfilePhotoPicker extends StatelessWidget {
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: hasPhoto
-                    ? Image.file(File(photoPath!), fit: BoxFit.cover)
+                    ? _PickedPhoto(photoPath!, cachePx: 192)
                     : Center(
                         child: Text(
                           initials,
@@ -797,7 +806,7 @@ class _CustomerPreviewCard extends StatelessWidget {
           AspectRatio(
             aspectRatio: StoreBannerImage.aspectRatio,
             child: bannerPath != null
-                ? Image.file(File(bannerPath!), fit: BoxFit.cover)
+                ? _PickedPhoto(bannerPath!)
                 : ColoredBox(
                     color: const Color(0xFFE8EAEE),
                     child: Center(
@@ -831,7 +840,7 @@ class _CustomerPreviewCard extends StatelessWidget {
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: profileImagePath != null
-                      ? Image.file(File(profileImagePath!), fit: BoxFit.cover)
+                      ? _PickedPhoto(profileImagePath!, cachePx: 128)
                       : Text(
                           initials,
                           style: GoogleFonts.inter(
@@ -872,6 +881,32 @@ class _CustomerPreviewCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _PickedPhoto extends StatelessWidget {
+  const _PickedPhoto(this.path, {this.cachePx});
+
+  final String path;
+  final int? cachePx;
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cacheWidth =
+        cachePx ??
+        (MediaQuery.sizeOf(context).width * dpr).round().clamp(64, 2048);
+    return Image.file(
+      File(path),
+      key: ValueKey(path),
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      gaplessPlayback: false,
+      cacheWidth: cacheWidth,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFE8EAEE)),
     );
   }
 }

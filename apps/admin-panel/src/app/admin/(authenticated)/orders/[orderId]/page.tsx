@@ -56,9 +56,9 @@ export default function OrderDetailPage() {
       />
 
       {error ? <ErrorState message={error} /> : null}
-      {loading ? <LoadingState /> : null}
+      {loading ? <LoadingState variant="detail" /> : null}
 
-      {order ? (
+      {!loading && order ? (
         <Panel title="Summary">
           <dl className="detail-grid">
             <div className="detail-row">
@@ -109,6 +109,8 @@ export default function OrderDetailPage() {
         </Panel>
       ) : null}
 
+      {!loading ? (
+        <>
       <Panel title="Line items">
         <div className="table-wrap">
           <table className="data-table">
@@ -185,6 +187,8 @@ export default function OrderDetailPage() {
           </table>
         </div>
       </Panel>
+        </>
+      ) : null}
     </>
   );
 }

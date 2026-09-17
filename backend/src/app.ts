@@ -8,6 +8,7 @@ import * as schema from "./db/schema/index.js";
 import { createRepositories } from "./repositories/index.js";
 import { createServices } from "./services/index.js";
 import { registerV1Routes } from "./routes/v1.routes.js";
+import { registerMasterProductRequestRoutes } from "./routes/master-product-requests.routes.js";
 import {
   registerAdminRoutes,
   registerWebhookRoutes,
@@ -137,6 +138,7 @@ export function buildApp() {
 
   if (app.services) {
     void app.register(registerV1Routes, { prefix: "/v1" });
+    void app.register(registerMasterProductRequestRoutes, { prefix: "/v1" });
     void app.register(registerAdminRoutes, { prefix: "/v1" });
     void app.register(registerWebhookRoutes, { prefix: "/v1" });
   }

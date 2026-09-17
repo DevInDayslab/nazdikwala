@@ -62,7 +62,7 @@ abstract final class CatalogSetupMockData {
   static const _catalogs = <String, CategoryCatalog>{
     'grocery-kirana': CategoryCatalog(
       filters: ['All', 'Dairy', 'Snacks', 'Staples'],
-      searchHint: 'Search Amul Milk',
+      searchHint: 'Search Amul Milk, Parle, Maggi...',
       isService: false,
       products: [
         CatalogProduct(

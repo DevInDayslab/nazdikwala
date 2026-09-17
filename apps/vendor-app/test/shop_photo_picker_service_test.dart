@@ -62,6 +62,30 @@ void main() {
     expect(decoded.width / decoded.height, ShopPanelImage.aspectRatio);
   });
 
+  test('importPickedImage writes a unique JPEG and downscales huge gallery photos',
+      () async {
+    final source = img.Image(width: 4000, height: 1600);
+    img.fill(source, color: img.ColorRgb8(20, 80, 180));
+    final sourceFile = File('${tempDir.path}/gallery.png');
+    await sourceFile.writeAsBytes(img.encodePng(source));
+
+    final imported = await importPickedImage(sourceFile.path);
+    expect(imported, isNot(sourceFile.path));
+    expect(imported.endsWith('.jpg'), isTrue);
+
+    final decoded = img.decodeImage(await File(imported).readAsBytes());
+    expect(decoded, isNotNull);
+    expect(decoded!.width, ImagePickerShopPhotoService.maxImportSidePx);
+    expect(decoded.height, 768);
+  });
+
+  test('limitMaxSide leaves small images unscaled', () {
+    final source = img.Image(width: 800, height: 400);
+    final limited = limitMaxSide(source, 1920);
+    expect(limited.width, 800);
+    expect(limited.height, 400);
+  });
+
   test('coverFitSize covers square viewport like BoxFit.cover', () {
     final fitted = coverFitSize(
       imageWidth: 800,

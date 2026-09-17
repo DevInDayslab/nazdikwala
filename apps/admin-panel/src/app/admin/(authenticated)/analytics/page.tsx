@@ -49,9 +49,9 @@ export default function AnalyticsPage() {
       />
 
       {error ? <ErrorState message={error} /> : null}
-      {loading ? <LoadingState /> : null}
+      {loading ? <LoadingState variant="dashboard" /> : null}
 
-      {metrics ? (
+      {!loading && metrics ? (
         <section className="stat-grid">
           <StatCard label="Users" value={metrics.userCount as number} />
           <StatCard label="Vendors" value={metrics.vendorCount as number} />
@@ -71,7 +71,7 @@ export default function AnalyticsPage() {
         </section>
       ) : null}
 
-      {data ? (
+      {!loading && data ? (
         <>
           <Panel title="Orders by status">
             <div className="table-wrap">

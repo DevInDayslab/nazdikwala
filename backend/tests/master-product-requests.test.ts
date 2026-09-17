@@ -46,6 +46,21 @@ describe("master product requests", () => {
     await app.close();
   }, 15000);
 
+  it("registers POST /v1/master-product-requests", async () => {
+    if (!app.services) return;
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/master-product-requests",
+      payload: {
+        name: "Test product",
+        description: "Needed in catalogue",
+        mrpMinor: 100,
+      },
+    });
+    expect(response.statusCode).toBe(401);
+  });
+
   it("lets a vendor request a missing product and admin approve it", async () => {
     if (!hasDatabase) return;
 

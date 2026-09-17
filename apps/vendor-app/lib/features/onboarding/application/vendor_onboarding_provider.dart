@@ -9,19 +9,20 @@ class OnboardingCatalogItem {
   const OnboardingCatalogItem({
     required this.name,
     required this.priceRupees,
+    int? mrpRupees,
     this.isService = false,
-  });
+  }) : mrpRupees = mrpRupees ?? priceRupees;
 
   final String name;
   final int priceRupees;
+  final int mrpRupees;
   final bool isService;
 
   Map<String, dynamic> toProductCreateBody() {
-    final priceMinor = priceRupees * 100;
     return {
       'name': name,
-      'priceMinor': priceMinor,
-      'mrpMinor': priceMinor,
+      'priceMinor': priceRupees * 100,
+      'mrpMinor': mrpRupees * 100,
       'isAvailable': true,
     };
   }

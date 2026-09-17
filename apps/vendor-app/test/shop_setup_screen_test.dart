@@ -106,6 +106,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump();
 
+    await tester.enterText(
+      find.byKey(const Key('store_name_field')),
+      'Sharma General Store',
+    );
+    await tester.pump();
+
     await tester.tap(find.widgetWithText(ElevatedButton, 'Next'));
     await tester.pumpAndSettle();
 
@@ -153,10 +159,50 @@ void main() {
     expect(find.byKey(const Key('shop_location_map')), findsOneWidget);
     expect(find.text('Navigate'), findsOneWidget);
 
-    final next = tester.widget<ElevatedButton>(
+    var next = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Next'),
+    );
+    expect(next.onPressed, isNull);
+
+    await tester.enterText(
+      find.byKey(const Key('store_name_field')),
+      'Sharma General Store',
+    );
+    await tester.pump();
+
+    next = tester.widget<ElevatedButton>(
       find.widgetWithText(ElevatedButton, 'Next'),
     );
     expect(next.onPressed, isNotNull);
+  });
+
+  testWidgets('shop setup Next stays disabled without a store name', (
+    WidgetTester tester,
+  ) async {
+    setPhoneSize(tester);
+    final sharedPrefs = await prefs();
+
+    await tester.pumpWidget(
+      scoped(const MaterialApp(home: ShopSetupScreen()), sharedPrefs),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump();
+
+    expect(find.text('Location detected'), findsOneWidget);
+
+    var next = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Next'),
+    );
+    expect(next.onPressed, isNull);
+
+    await tester.enterText(find.byKey(const Key('store_name_field')), '   ');
+    await tester.pump();
+
+    next = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Next'),
+    );
+    expect(next.onPressed, isNull);
   });
 
   testWidgets(

@@ -99,9 +99,9 @@ export default function VendorDetailPage() {
       />
 
       {error ? <ErrorState message={error} /> : null}
-      {loading ? <LoadingState /> : null}
+      {loading ? <LoadingState variant="detail" /> : null}
 
-      {vendor ? (
+      {!loading && vendor ? (
         <Panel title="Profile">
           <dl className="detail-grid">
             <div className="detail-row">
@@ -136,7 +136,8 @@ export default function VendorDetailPage() {
         </Panel>
       ) : null}
 
-      <Panel title="Catalogue">
+      {!loading ? (
+        <Panel title="Catalogue">
         {products.length === 0 ? (
           <EmptyState label="No products listed." />
         ) : (
@@ -162,7 +163,9 @@ export default function VendorDetailPage() {
           </div>
         )}
       </Panel>
+      ) : null}
 
+      {!loading ? (
       <Panel title="Recent orders">
         {orders.length === 0 ? (
           <EmptyState label="No orders yet." />
@@ -195,6 +198,7 @@ export default function VendorDetailPage() {
           </div>
         )}
       </Panel>
+      ) : null}
     </>
   );
 }

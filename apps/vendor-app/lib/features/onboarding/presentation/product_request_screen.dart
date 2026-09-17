@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
@@ -13,11 +14,11 @@ import '../../../core/theme/app_responsive.dart';
 import '../data/master_product_request_repository.dart';
 import '../data/shop_photo_picker_service.dart';
 
+/// Matches `createMasterProductRequestBodySchema.description` max.
+const _descriptionMaxChars = 2000;
+
 class ProductRequestScreen extends ConsumerStatefulWidget {
-  const ProductRequestScreen({
-    super.key,
-    this.categorySlug,
-  });
+  const ProductRequestScreen({super.key, this.categorySlug});
 
   final String? categorySlug;
 
@@ -56,7 +57,10 @@ class _ProductRequestScreenState extends ConsumerState<ProductRequestScreen> {
     final title = _titleController.text.trim();
     final description = _descriptionController.text.trim();
     final mrp = int.tryParse(_mrpController.text.trim()) ?? 0;
-    return title.isNotEmpty && description.isNotEmpty && mrp > 0 && !_submitting;
+    return title.isNotEmpty &&
+        description.isNotEmpty &&
+        mrp > 0 &&
+        !_submitting;
   }
 
   Future<void> _pickPhoto(ShopPhotoPickSource source) async {
@@ -141,12 +145,13 @@ class _ProductRequestScreenState extends ConsumerState<ProductRequestScreen> {
         String? imageUrl;
         final photoPath = _photoPath;
         if (photoPath != null && photoPath.isNotEmpty) {
-          imageUrl = await ref.read(mediaUploadServiceProvider).uploadImageFile(
-                filePath: photoPath,
-                purpose: 'product_image',
-              );
+          imageUrl = await ref
+              .read(mediaUploadServiceProvider)
+              .uploadImageFile(filePath: photoPath, purpose: 'product_image');
         }
-        await ref.read(masterProductRequestRepositoryProvider).create(
+        await ref
+            .read(masterProductRequestRepositoryProvider)
+            .create(
               name: name,
               description: description,
               mrpMinor: mrpRupees * 100,
@@ -157,7 +162,7 @@ class _ProductRequestScreenState extends ConsumerState<ProductRequestScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Request sent to admin. We will add it to the list.'),
+          content: Text("Request sent. We'll add it to the list."),
         ),
       );
       if (Navigator.of(context).canPop()) {
@@ -165,9 +170,9 @@ class _ProductRequestScreenState extends ConsumerState<ProductRequestScreen> {
       }
     } on ApiException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -183,123 +188,112 @@ class _ProductRequestScreenState extends ConsumerState<ProductRequestScreen> {
     final r = context.r;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: SystemUiOverlayStyle.dark.copyWith(
+        statusBarColor: Colors.transparent,
+      ),
       child: Scaffold(
-        backgroundColor: AppColors.background,
-        body: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              VGapPx(16),
-              Padding(
-                padding: r.screenPadding,
-                child: const _BackButton(),
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: r.screenPadding,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      VGapPx(20),
-                      Text(
-                        'Request a product',
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(26),
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.vendorDark,
-                          height: 1.2,
-                          letterSpacing: -0.4,
-                        ),
+        backgroundColor: const Color(0xFFF6F7FB),
+        body: Stack(
+          children: [
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 220,
+              child: IgnorePointer(child: _BottomGlow()),
+            ),
+            SafeArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      r.rw(16),
+                      r.rh(8),
+                      r.rw(16),
+                      0,
+                    ),
+                    child: const _BackButton(),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.fromLTRB(
+                        r.rw(20),
+                        r.rh(2),
+                        r.rw(20),
+                        r.rh(16),
                       ),
-                      VGapPx(10),
-                      Text(
-                        'Tell admin what is missing from the list. '
-                        'They will add it to the catalogue.',
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(14),
-                          fontWeight: FontWeight.w400,
-                          color: AppColors.textSecondary,
-                          height: 1.45,
-                        ),
-                      ),
-                      VGapPx(24),
-                      _PhotoSlot(
-                        photoPath: _photoPath,
-                        picking: _picking,
-                        onTap: _openPhotoActions,
-                      ),
-                      VGapPx(20),
-                      _LabeledField(
-                        label: 'PRODUCT NAME',
-                        controller: _titleController,
-                        hintText: 'e.g. Amul Butter 100g',
-                      ),
-                      VGapPx(16),
-                      _LabeledField(
-                        label: 'MRP',
-                        controller: _mrpController,
-                        hintText: '30',
-                        prefixText: '₹ ',
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(6),
+                      child: Column(
+                        children: [
+                          const _HeroIllustration(),
+                          VGapPx(6),
+                          Text(
+                            'Request a product',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(26),
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.vendorDark,
+                              height: 1.15,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
+                          VGapPx(6),
+                          Text(
+                            "Tell admin what is missing from the list.\n"
+                            "They will add it to the catalogue.",
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(13.5),
+                              fontWeight: FontWeight.w400,
+                              color: AppColors.textSecondary,
+                              height: 1.45,
+                            ),
+                          ),
+                          VGapPx(16),
+                          _FormCard(
+                            photoPath: _photoPath,
+                            picking: _picking,
+                            onPhotoTap: _openPhotoActions,
+                            titleController: _titleController,
+                            mrpController: _mrpController,
+                            descriptionController: _descriptionController,
+                            canSubmit: _canSubmit,
+                            submitting: _submitting,
+                            onSubmit: _submit,
+                          ),
+                          VGapPx(16),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                LucideIcons.shieldCheck,
+                                size: r.sp(14),
+                                color: AppColors.textMuted,
+                              ),
+                              SizedBox(width: r.rw(6)),
+                              Flexible(
+                                child: Text(
+                                  'Your request will be reviewed by the admin',
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.inter(
+                                    fontSize: r.sp(12),
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          VGapPx(8),
                         ],
                       ),
-                      VGapPx(16),
-                      _LabeledField(
-                        label: 'DESCRIPTION',
-                        controller: _descriptionController,
-                        hintText: 'What it is, size, brand, or variant',
-                        maxLines: 4,
-                      ),
-                      VGapPx(24),
-                    ],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: r.screenPadding,
-                child: SizedBox(
-                  width: double.infinity,
-                  height: r.rh(54),
-                  child: ElevatedButton(
-                    key: const Key('product_request_submit'),
-                    onPressed: _canSubmit ? _submit : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.vendorDark,
-                      disabledBackgroundColor:
-                          AppColors.vendorDark.withValues(alpha: 0.45),
-                      foregroundColor: Colors.white,
-                      disabledForegroundColor:
-                          Colors.white.withValues(alpha: 0.6),
-                      elevation: 0,
-                      shadowColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(r.radiusMd),
-                      ),
-                      textStyle: GoogleFonts.inter(
-                        fontSize: r.sp(16),
-                        fontWeight: FontWeight.w700,
-                      ),
                     ),
-                    child: _submitting
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.4,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text('Send request'),
                   ),
-                ),
+                ],
               ),
-              VGapPx(24),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -307,6 +301,150 @@ class _ProductRequestScreenState extends ConsumerState<ProductRequestScreen> {
 }
 
 enum _PhotoAction { gallery, camera, remove }
+
+class _BottomGlow extends StatelessWidget {
+  const _BottomGlow();
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            const Color(0x00FFF1E8),
+            AppColors.pendingBg.withValues(alpha: 0.7),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FormCard extends StatelessWidget {
+  const _FormCard({
+    required this.photoPath,
+    required this.picking,
+    required this.onPhotoTap,
+    required this.titleController,
+    required this.mrpController,
+    required this.descriptionController,
+    required this.canSubmit,
+    required this.submitting,
+    required this.onSubmit,
+  });
+
+  final String? photoPath;
+  final bool picking;
+  final VoidCallback onPhotoTap;
+  final TextEditingController titleController;
+  final TextEditingController mrpController;
+  final TextEditingController descriptionController;
+  final bool canSubmit;
+  final bool submitting;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(14), r.rw(16), r.rh(14)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.rw(24)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: r.rw(24),
+            offset: Offset(0, r.rh(8)),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _PhotoSlot(photoPath: photoPath, picking: picking, onTap: onPhotoTap),
+          VGapPx(14),
+          _LabeledField(
+            label: 'PRODUCT NAME',
+            controller: titleController,
+            hintText: 'e.g. Amul Butter 100g',
+            icon: LucideIcons.package,
+            textCapitalization: TextCapitalization.words,
+          ),
+          VGapPx(12),
+          _LabeledField(
+            label: 'MRP',
+            controller: mrpController,
+            hintText: '30',
+            icon: LucideIcons.tag,
+            prefixText: '₹ ',
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(6),
+            ],
+          ),
+          VGapPx(12),
+          _LabeledField(
+            label: 'DESCRIPTION',
+            controller: descriptionController,
+            hintText: 'What it is, size, brand, or variant',
+            icon: LucideIcons.fileText,
+            maxLines: 3,
+            maxLength: _descriptionMaxChars,
+            textCapitalization: TextCapitalization.sentences,
+          ),
+          VGapPx(14),
+          SizedBox(
+            height: r.rh(50),
+            child: ElevatedButton(
+              key: const Key('product_request_submit'),
+              onPressed: canSubmit ? onSubmit : null,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.brandOrange,
+                disabledBackgroundColor: AppColors.brandOrange.withValues(
+                  alpha: 0.4,
+                ),
+                foregroundColor: Colors.white,
+                disabledForegroundColor: Colors.white.withValues(alpha: 0.7),
+                elevation: 0,
+                shadowColor: Colors.transparent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(r.rh(26)),
+                ),
+                textStyle: GoogleFonts.inter(
+                  fontSize: r.sp(16),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              child: submitting
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text('Send request'),
+                        SizedBox(width: r.rw(8)),
+                        Icon(LucideIcons.send, size: r.sp(16)),
+                      ],
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _PhotoSlot extends StatelessWidget {
   const _PhotoSlot({
@@ -323,66 +461,72 @@ class _PhotoSlot extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
     final hasPhoto = photoPath != null;
+    final radius = r.rw(16);
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         key: const Key('product_request_photo'),
         onTap: picking ? null : onTap,
-        borderRadius: BorderRadius.circular(r.rw(16)),
-        child: Ink(
-          height: r.rh(148),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF7F8FC),
-            borderRadius: BorderRadius.circular(r.rw(16)),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: hasPhoto
-              ? ClipRRect(
-                  borderRadius: BorderRadius.circular(r.rw(16)),
-                  child: Image.file(
-                    File(photoPath!),
-                    fit: BoxFit.cover,
-                    width: double.infinity,
-                    height: double.infinity,
-                  ),
-                )
-              : Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (picking)
-                      SizedBox(
-                        width: r.rw(24),
-                        height: r.rw(24),
-                        child: const CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    else
-                      Icon(
-                        Icons.add_a_photo_outlined,
-                        size: r.sp(26),
-                        color: AppColors.brandOrange,
-                      ),
-                    VGapPx(10),
-                    Text(
-                      'Add product photo',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(14),
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.vendorDark,
-                      ),
-                    ),
-                    VGapPx(4),
-                    Text(
-                      'Optional',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(12),
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
+        borderRadius: BorderRadius.circular(radius),
+        child: hasPhoto
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(radius),
+                child: SizedBox(
+                  height: r.rh(118),
+                  width: double.infinity,
+                  child: Image.file(File(photoPath!), fit: BoxFit.cover),
                 ),
-        ),
+              )
+            : CustomPaint(
+                painter: _DashedRRectPainter(
+                  color: const Color(0xFFFFC9A8),
+                  fillColor: const Color(0xFFFFF4EC),
+                  radius: radius,
+                ),
+                child: SizedBox(
+                  height: r.rh(118),
+                  width: double.infinity,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (picking)
+                        SizedBox(
+                          width: r.rw(24),
+                          height: r.rw(24),
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.brandOrange,
+                          ),
+                        )
+                      else
+                        Icon(
+                          Icons.add_a_photo_outlined,
+                          size: r.sp(28),
+                          color: AppColors.brandOrange,
+                        ),
+                      VGapPx(10),
+                      Text(
+                        'Add product photo',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(14),
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.vendorDark,
+                        ),
+                      ),
+                      VGapPx(2),
+                      Text(
+                        'Optional',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(12),
+                          fontWeight: FontWeight.w400,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
       ),
     );
   }
@@ -393,23 +537,34 @@ class _LabeledField extends StatelessWidget {
     required this.label,
     required this.controller,
     required this.hintText,
+    required this.icon,
     this.prefixText,
     this.maxLines = 1,
+    this.maxLength,
     this.keyboardType,
     this.inputFormatters,
+    this.textCapitalization = TextCapitalization.none,
   });
 
   final String label;
   final TextEditingController controller;
   final String hintText;
+  final IconData icon;
   final String? prefixText;
   final int maxLines;
+  final int? maxLength;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
+  final TextCapitalization textCapitalization;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final isMultiline = maxLines > 1;
+    final formatters = [
+      ...?inputFormatters,
+      if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -423,43 +578,76 @@ class _LabeledField extends StatelessWidget {
             letterSpacing: 1.2,
           ),
         ),
-        VGapPx(10),
-        TextField(
-          controller: controller,
-          maxLines: maxLines,
-          keyboardType: keyboardType,
-          inputFormatters: inputFormatters,
-          style: GoogleFonts.inter(
-            fontSize: r.sp(15),
-            fontWeight: FontWeight.w600,
-            color: AppColors.vendorDark,
-          ),
-          decoration: InputDecoration(
-            hintText: hintText,
-            prefixText: prefixText,
-            hintStyle: GoogleFonts.inter(
-              fontSize: r.sp(14),
-              fontWeight: FontWeight.w400,
-              color: AppColors.textMuted,
-            ),
-            filled: true,
-            fillColor: AppColors.surface,
-            contentPadding: EdgeInsets.symmetric(
-              horizontal: r.rw(14),
-              vertical: r.rh(14),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(r.rw(12)),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(r.rw(12)),
-              borderSide: const BorderSide(
+        VGapPx(8),
+        Stack(
+          children: [
+            TextField(
+              controller: controller,
+              maxLines: maxLines,
+              minLines: isMultiline ? maxLines : 1,
+              keyboardType: keyboardType,
+              inputFormatters: formatters,
+              textCapitalization: textCapitalization,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(15),
+                fontWeight: FontWeight.w600,
                 color: AppColors.vendorDark,
-                width: 1.4,
+              ),
+              decoration: InputDecoration(
+                hintText: hintText,
+                prefixText: prefixText,
+                hintStyle: GoogleFonts.inter(
+                  fontSize: r.sp(14),
+                  fontWeight: FontWeight.w400,
+                  color: AppColors.textMuted,
+                ),
+                prefixIcon: Padding(
+                  padding: EdgeInsets.only(
+                    left: r.rw(12),
+                    right: r.rw(6),
+                    top: isMultiline ? r.rh(12) : 0,
+                  ),
+                  child: Icon(icon, size: r.sp(18), color: AppColors.textMuted),
+                ),
+                prefixIconConstraints: BoxConstraints(
+                  minWidth: r.rw(40),
+                  minHeight: isMultiline ? 0 : r.rh(44),
+                ),
+                filled: true,
+                fillColor: AppColors.surface,
+                contentPadding: EdgeInsets.fromLTRB(
+                  r.rw(12),
+                  r.rh(12),
+                  r.rw(14),
+                  isMultiline ? r.rh(24) : r.rh(12),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(r.rw(14)),
+                  borderSide: const BorderSide(color: AppColors.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(r.rw(14)),
+                  borderSide: const BorderSide(
+                    color: AppColors.brandOrange,
+                    width: 1.4,
+                  ),
+                ),
               ),
             ),
-          ),
+            if (maxLength != null)
+              Positioned(
+                right: r.rw(12),
+                bottom: r.rh(8),
+                child: Text(
+                  '${controller.text.length}/$maxLength',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(11),
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ),
+          ],
         ),
       ],
     );
@@ -473,25 +661,192 @@ class _BackButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return GestureDetector(
-      onTap: () => Navigator.maybePop(context),
-      child: Tooltip(
-        message: 'Back',
-        child: Container(
-          width: r.rw(38),
-          height: r.rw(38),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(r.radiusSm),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Icon(
-            Icons.chevron_left_rounded,
-            size: r.sp(22),
-            color: AppColors.textPrimary,
+    return Material(
+      color: AppColors.surface,
+      shape: const CircleBorder(),
+      elevation: 0,
+      child: InkWell(
+        onTap: () => Navigator.maybePop(context),
+        customBorder: const CircleBorder(),
+        child: Tooltip(
+          message: 'Back',
+          child: Container(
+            width: r.rw(40),
+            height: r.rw(40),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.surface,
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Icon(
+              LucideIcons.chevronLeft,
+              size: r.sp(22),
+              color: AppColors.textPrimary,
+            ),
           ),
         ),
       ),
     );
+  }
+}
+
+class _HeroIllustration extends StatelessWidget {
+  const _HeroIllustration();
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return SizedBox(
+      height: r.rh(108),
+      width: r.rw(168),
+      child: const CustomPaint(painter: _HeroPainter()),
+    );
+  }
+}
+
+class _HeroPainter extends CustomPainter {
+  const _HeroPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final blob = Paint()..color = const Color(0xFFFFE8D6);
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(cx, size.height * 0.62),
+        width: size.width * 0.92,
+        height: size.height * 0.48,
+      ),
+      blob,
+    );
+
+    _spark(canvas, Offset(cx - size.width * 0.38, size.height * 0.22), 5);
+    _spark(canvas, Offset(cx + size.width * 0.4, size.height * 0.3), 4);
+    _spark(canvas, Offset(cx + size.width * 0.28, size.height * 0.12), 3.2);
+
+    final boxTop = size.height * 0.46;
+    final boxW = size.width * 0.5;
+    final boxH = size.height * 0.34;
+    final left = cx - boxW / 2;
+    final right = cx + boxW / 2;
+    final bottom = boxTop + boxH;
+
+    final flapPaint = Paint()..color = const Color(0xFFFFC49A);
+    final flapDark = Paint()..color = const Color(0xFFFFA56C);
+    final leftFlap = Path()
+      ..moveTo(left, boxTop)
+      ..lineTo(left - boxW * 0.18, boxTop - boxH * 0.28)
+      ..lineTo(cx - 4, boxTop - boxH * 0.08)
+      ..close();
+    final rightFlap = Path()
+      ..moveTo(right, boxTop)
+      ..lineTo(right + boxW * 0.18, boxTop - boxH * 0.28)
+      ..lineTo(cx + 4, boxTop - boxH * 0.08)
+      ..close();
+    canvas.drawPath(leftFlap, flapPaint);
+    canvas.drawPath(rightFlap, flapDark);
+
+    final bottleW = size.width * 0.16;
+    final bottleH = size.height * 0.42;
+    final bottleLeft = cx - bottleW / 2;
+    final bottleTop = size.height * 0.1;
+    final bottleR = RRect.fromRectAndRadius(
+      Rect.fromLTWH(
+        bottleLeft,
+        bottleTop + bottleH * 0.18,
+        bottleW,
+        bottleH * 0.82,
+      ),
+      Radius.circular(bottleW * 0.28),
+    );
+    canvas.drawRRect(bottleR, Paint()..color = const Color(0xFFFF7A3A));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(cx, bottleTop + bottleH * 0.16),
+          width: bottleW * 0.55,
+          height: bottleH * 0.22,
+        ),
+        Radius.circular(4),
+      ),
+      Paint()..color = const Color(0xFFE85D1C),
+    );
+    canvas.drawCircle(
+      Offset(cx + bottleW * 0.16, bottleTop + bottleH * 0.48),
+      bottleW * 0.12,
+      Paint()..color = Colors.white.withValues(alpha: 0.35),
+    );
+
+    final front = Path()
+      ..moveTo(left, boxTop)
+      ..lineTo(right, boxTop)
+      ..lineTo(right - boxW * 0.06, bottom)
+      ..lineTo(left + boxW * 0.06, bottom)
+      ..close();
+    canvas.drawPath(front, Paint()..color = const Color(0xFFFFB080));
+
+    final inner = Path()
+      ..moveTo(left + boxW * 0.08, boxTop)
+      ..lineTo(right - boxW * 0.08, boxTop)
+      ..lineTo(cx, boxTop + boxH * 0.22)
+      ..close();
+    canvas.drawPath(inner, Paint()..color = const Color(0xFFFFE0C8));
+  }
+
+  void _spark(Canvas canvas, Offset c, double s) {
+    final paint = Paint()
+      ..color = const Color(0xFFFFB080)
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(c.dx, c.dy - s), Offset(c.dx, c.dy + s), paint);
+    canvas.drawLine(Offset(c.dx - s, c.dy), Offset(c.dx + s, c.dy), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _DashedRRectPainter extends CustomPainter {
+  const _DashedRRectPainter({
+    required this.color,
+    required this.fillColor,
+    required this.radius,
+  });
+
+  final Color color;
+  final Color fillColor;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(radius),
+    );
+    canvas.drawRRect(rect, Paint()..color = fillColor);
+
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+
+    const dash = 6.0;
+    const gap = 4.0;
+    final path = Path()..addRRect(rect);
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final next = (distance + dash).clamp(0, metric.length).toDouble();
+        canvas.drawPath(metric.extractPath(distance, next), paint);
+        distance += dash + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRRectPainter oldDelegate) {
+    return oldDelegate.color != color ||
+        oldDelegate.fillColor != fillColor ||
+        oldDelegate.radius != radius;
   }
 }
