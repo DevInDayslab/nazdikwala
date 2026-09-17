@@ -95,8 +95,9 @@ class VendorOrderApiSummary {
           customerPhotoUrl ?? CustomerPreviewPhotos.forName(name),
       itemCount: itemCount > 0 ? itemCount : itemSummaries.length,
       totalLabel: VendorProduct.formatRupeeMinor(totalAmountMinor),
-      status: _listStatus(orderStatus),
+      status: statusFromApi(orderStatus),
       deliveryType: _deliveryType(fulfillmentType),
+      fulfillmentType: fulfillmentType,
       distanceLabel: distanceLabel,
       itemSummaries: itemSummaries,
       acceptWindow: _acceptWindow(),
@@ -113,12 +114,15 @@ class VendorOrderApiSummary {
     return remaining;
   }
 
-  static VendorListOrderStatus _listStatus(String status) {
+  static VendorListOrderStatus statusFromApi(String status) {
     return switch (status) {
       'PENDING_VENDOR_ACCEPTANCE' => VendorListOrderStatus.pending,
       'CONFIRMED' || 'PACKING' => VendorListOrderStatus.preparing,
       'OUT_FOR_DELIVERY' => VendorListOrderStatus.outForDelivery,
       'DELIVERED' || 'COMPLETED' => VendorListOrderStatus.delivered,
+      'EXPIRED' => VendorListOrderStatus.notAccepted,
+      'CANCELLED' => VendorListOrderStatus.cancelled,
+      'REJECTED' => VendorListOrderStatus.rejected,
       _ => VendorListOrderStatus.preparing,
     };
   }
@@ -274,21 +278,24 @@ class VendorOrderApiDetail {
         ? summary.customerName!.trim()
         : 'Customer';
     final phone = summary.customerPhone ?? '';
+    final isPickup = summary.fulfillmentType == 'SELF_PICKUP';
     return NewOrderRequest(
       customerName: name,
       customerInitials: _initialsFor(name),
       customerPhotoUrl:
           summary.customerPhotoUrl ?? CustomerPreviewPhotos.forName(name),
-      distanceLabel: summary.distanceLabel == null
-          ? 'Distance unavailable'
-          : '${summary.distanceLabel} away',
+      distanceLabel: isPickup
+          ? pickupCollectCopy
+          : summary.distanceLabel == null
+              ? 'Distance unavailable'
+              : '${summary.distanceLabel} away',
       shopDistanceLabel: summary.distanceLabel,
       phoneLabel: _formatPhoneLabel(phone),
       phoneE164: _normalizePhoneE164(phone),
       totalLabel: VendorProduct.formatRupeeMinor(summary.totalAmountMinor),
       deliveryFeeMinor: deliveryFeeMinor,
       totalAmountMinor: summary.totalAmountMinor,
-      isDelivery: summary.fulfillmentType != 'SELF_PICKUP',
+      fulfillmentType: summary.fulfillmentType,
       items: [
         for (final item in items)
           NewOrderLineItem(
@@ -298,7 +305,9 @@ class VendorOrderApiDetail {
           ),
       ],
       taxesLabel: VendorProduct.formatRupeeMinor(taxesMinor),
-      deliveryAddress: deliveryAddress ?? 'Address not available',
+      deliveryAddress: isPickup
+          ? pickupAddressCopy
+          : deliveryAddress ?? 'Address not available',
       acceptWindow: summary._acceptWindow() ??
           const Duration(minutes: 4, seconds: 30),
     );
@@ -328,7 +337,9 @@ class VendorOrderApiDetail {
       customerInitials: _initialsFor(name),
       customerPhotoUrl:
           summary.customerPhotoUrl ?? CustomerPreviewPhotos.forName(name),
-      distanceLabel: summary.distanceLabel ?? 'Nearby',
+      distanceLabel: summary.fulfillmentType == 'SELF_PICKUP'
+          ? pickupCollectCopy
+          : summary.distanceLabel ?? 'Nearby',
       phoneLabel: _formatPhoneLabel(phone),
       phoneE164: _normalizePhoneE164(phone),
       items: [
@@ -369,6 +380,7 @@ class VendorOrderApiDetail {
       'PACKING' => OrderFulfillmentStep.preparing,
       'OUT_FOR_DELIVERY' => OrderFulfillmentStep.outForDelivery,
       'DELIVERED' || 'COMPLETED' => OrderFulfillmentStep.delivered,
+      'EXPIRED' || 'CANCELLED' || 'REJECTED' => OrderFulfillmentStep.accepted,
       _ => OrderFulfillmentStep.preparing,
     };
   }

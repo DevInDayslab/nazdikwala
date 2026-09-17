@@ -67,6 +67,9 @@ export class VendorService {
   constructor(
     private readonly repos: Repositories,
     private readonly config: Pick<Env, "apiEnv">,
+    private readonly expirePendingForVendor?: (
+      vendorId: string,
+    ) => Promise<void>,
   ) {}
 
   private async requireOwnedVendor(userId: string) {
@@ -345,6 +348,7 @@ export class VendorService {
 
   async getDashboard(userId: string) {
     const vendor = await this.requireOwnedVendor(userId);
+    await this.expirePendingForVendor?.(vendor.id);
     const stats = await this.repos.vendor.getDashboardStats(vendor.id);
     const recentOrderRows = await this.repos.order.listForVendor(
       vendor.id,

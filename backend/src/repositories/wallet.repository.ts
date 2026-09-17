@@ -4,11 +4,11 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type * as schema from "../db/schema/index.js";
 import {
   adCampaigns,
-  ledgerEntries,
   walletTopUps,
   walletTransactions,
   wallets,
 } from "../db/schema/index.js";
+import { insertLedgerRows } from "./payment.repository.js";
 
 type WalletKey = {
   ownerType: "USER" | "VENDOR";
@@ -97,6 +97,17 @@ export class WalletRepository {
     return rows[0] ?? null;
   }
 
+  async listPendingTopUps(walletId: string, limit = 5) {
+    return this.db
+      .select()
+      .from(walletTopUps)
+      .where(
+        and(eq(walletTopUps.walletId, walletId), eq(walletTopUps.status, "PENDING")),
+      )
+      .orderBy(desc(walletTopUps.createdAt))
+      .limit(limit);
+  }
+
   async createTopUp(input: {
     walletId: string;
     userId: string;
@@ -109,6 +120,9 @@ export class WalletRepository {
 
   async creditTopUp(topUpId: string) {
     return this.db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select id from wallet_top_ups where id = ${topUpId} for update`,
+      );
       const topUpRows = await tx
         .select()
         .from(walletTopUps)
@@ -119,6 +133,9 @@ export class WalletRepository {
         return topUp ?? null;
       }
 
+      await tx.execute(
+        sql`select id from wallets where id = ${topUp.walletId} for update`,
+      );
       const walletRows = await tx
         .select()
         .from(wallets)
@@ -146,7 +163,7 @@ export class WalletRepository {
       });
 
       const isAdWallet = wallet.walletType === "AD";
-      await tx.insert(ledgerEntries).values([
+      await insertLedgerRows(tx, [
         {
           accountType: isAdWallet ? "VENDOR" : "CUSTOMER",
           accountId: isAdWallet ? wallet.ownerId : topUp.userId,
@@ -265,7 +282,7 @@ export class WalletRepository {
         referenceId: input.campaignId,
         description: "Ad click charge",
       });
-      await tx.insert(ledgerEntries).values([
+      await insertLedgerRows(tx, [
         {
           accountType: "VENDOR",
           accountId: input.vendorId,

@@ -1,6 +1,14 @@
 import '../../../core/constants/customer_preview_photos.dart';
+import '../../orders/domain/vendor_order.dart';
 
-enum VendorDashboardOrderStatus { pending, preparing, delivered }
+enum VendorDashboardOrderStatus {
+  pending,
+  preparing,
+  delivered,
+  notAccepted,
+  cancelled,
+  rejected,
+}
 
 class VendorDashboardRecentOrder {
   const VendorDashboardRecentOrder({
@@ -10,6 +18,7 @@ class VendorDashboardRecentOrder {
     required this.itemCount,
     required this.status,
     this.customerPhotoUrl,
+    this.fulfillmentType = 'VENDOR_DELIVERY',
   });
 
   final String orderId;
@@ -18,6 +27,9 @@ class VendorDashboardRecentOrder {
   final String orderNumber;
   final int itemCount;
   final VendorDashboardOrderStatus status;
+  final String fulfillmentType;
+
+  String get fulfillmentLabel => vendorFulfillmentLabel(fulfillmentType);
 
   factory VendorDashboardRecentOrder.fromJson(Map<String, dynamic> json) {
     final statusRaw = json['status'] as String? ??
@@ -30,6 +42,7 @@ class VendorDashboardRecentOrder {
       orderNumber: json['orderNumber'] as String? ?? '',
       itemCount: (json['itemCount'] as num?)?.toInt() ?? 1,
       status: _statusFromApi(statusRaw),
+      fulfillmentType: json['fulfillmentType'] as String? ?? 'VENDOR_DELIVERY',
     );
   }
 
@@ -39,6 +52,9 @@ class VendorDashboardRecentOrder {
         VendorDashboardOrderStatus.pending,
       'DELIVERED' || 'COMPLETED' || 'delivered' =>
         VendorDashboardOrderStatus.delivered,
+      'EXPIRED' => VendorDashboardOrderStatus.notAccepted,
+      'CANCELLED' => VendorDashboardOrderStatus.cancelled,
+      'REJECTED' => VendorDashboardOrderStatus.rejected,
       _ => VendorDashboardOrderStatus.preparing,
     };
   }

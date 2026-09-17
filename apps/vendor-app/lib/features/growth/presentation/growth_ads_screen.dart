@@ -435,13 +435,27 @@ class _AdWalletCardState extends ConsumerState<_AdWalletCard> {
         contact: vendor?.phone,
         customerName: vendor?.name,
       );
-      await ref.read(growthAdsRepositoryProvider).verifyTopUp(
-            razorpayOrderId: result.orderId.isEmpty
-                ? session.razorpayOrderId
-                : result.orderId,
-            razorpayPaymentId: result.paymentId,
-            razorpaySignature: result.signature,
+      Object? lastError;
+      for (var attempt = 0; attempt < 3; attempt++) {
+        try {
+          await ref.read(growthAdsRepositoryProvider).verifyTopUp(
+                razorpayOrderId: result.orderId.isEmpty
+                    ? session.razorpayOrderId
+                    : result.orderId,
+                razorpayPaymentId: result.paymentId,
+                razorpaySignature: result.signature,
+              );
+          lastError = null;
+          break;
+        } catch (error) {
+          lastError = error;
+          if (attempt == 2) break;
+          await Future<void>.delayed(
+            Duration(milliseconds: 400 * (attempt + 1)),
           );
+        }
+      }
+      if (lastError != null) throw lastError;
       ref.invalidate(adWalletProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

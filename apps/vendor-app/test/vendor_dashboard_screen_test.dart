@@ -40,6 +40,7 @@ void main() {
     expect(find.text('Add Product'), findsOneWidget);
     expect(find.text('Rahul Sharma'), findsOneWidget);
     expect(find.text('#1032'), findsOneWidget);
+    expect(find.text('Merchant delivery'), findsWidgets);
     expect(find.text('2 items'), findsOneWidget);
     expect(find.text('#1032 · 2 items'), findsNothing);
     expect(find.text('PENDING'), findsOneWidget);

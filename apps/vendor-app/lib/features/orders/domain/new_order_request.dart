@@ -1,4 +1,5 @@
 import '../../../core/constants/customer_preview_photos.dart';
+import 'vendor_order.dart';
 
 class NewOrderLineItem {
   const NewOrderLineItem({
@@ -31,7 +32,7 @@ class NewOrderRequest {
     this.shopDistanceLabel,
     this.deliveryFeeMinor = 0,
     this.totalAmountMinor = 0,
-    this.isDelivery = true,
+    this.fulfillmentType = 'VENDOR_DELIVERY',
   });
 
   final String customerName;
@@ -56,7 +57,16 @@ class NewOrderRequest {
   /// Order total in paise, including [deliveryFeeMinor].
   final int totalAmountMinor;
 
-  final bool isDelivery;
+  final String fulfillmentType;
+
+  bool get isDelivery => fulfillmentType != 'SELF_PICKUP';
+
+  bool get isPickup => fulfillmentType == 'SELF_PICKUP';
+
+  String get fulfillmentLabel => vendorFulfillmentLabel(fulfillmentType);
+
+  String get headerSubtitle =>
+      isPickup ? pickupCollectCopy : distanceLabel;
 
   String get shopDistanceCopy {
     final label = shopDistanceLabel?.trim();
@@ -94,6 +104,5 @@ class NewOrderRequest {
     chatThreadId: 'rahul',
     deliveryFeeMinor: 4000,
     totalAmountMinor: 49000,
-    isDelivery: true,
   );
 }

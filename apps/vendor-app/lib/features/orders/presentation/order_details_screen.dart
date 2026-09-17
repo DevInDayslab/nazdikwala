@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -27,9 +29,11 @@ class OrderDetailsScreen extends StatefulWidget {
     this.onDenyPayment,
     this.onAssignPlatformDelivery,
     this.onConfirmDirectUpiRefund,
+    this.detailsLoader,
   });
 
   final OrderDetails details;
+  final Future<OrderDetails> Function()? detailsLoader;
   final Future<void> Function(String phoneE164)? onCall;
   final Future<void> Function(String phoneE164)? onWhatsApp;
   final VoidCallback? onBack;
@@ -58,6 +62,19 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   void initState() {
     super.initState();
     _details = widget.details;
+    unawaited(_hydrate());
+  }
+
+  Future<void> _hydrate() async {
+    final loader = widget.detailsLoader;
+    if (loader == null) return;
+    try {
+      final next = await loader();
+      if (!mounted) return;
+      setState(() => _details = next);
+    } catch (_) {
+      // Keep the list shell if the detail fetch fails.
+    }
   }
 
   void _handleBack() {
@@ -364,9 +381,29 @@ class _CustomerCard extends StatelessWidget {
                     color: AppColors.textPrimary,
                   ),
                 ),
-                VGapPx(4),
+                VGapPx(6),
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: r.rw(10),
+                    vertical: r.rh(5),
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.pendingBg,
+                    borderRadius: BorderRadius.circular(r.rw(8)),
+                  ),
+                  child: Text(
+                    details.fulfillmentLabel,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(11),
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.2,
+                      color: AppColors.brandOrange,
+                    ),
+                  ),
+                ),
+                VGapPx(6),
                 Text(
-                  details.distanceLabel,
+                  details.customerSubtitle,
                   style: GoogleFonts.inter(
                     fontSize: r.sp(13),
                     fontWeight: FontWeight.w500,

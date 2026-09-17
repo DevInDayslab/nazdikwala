@@ -12,8 +12,8 @@ function vendorEarningsAmount(order: { totalAmount: string; platformFee?: string
   ).toFixed(2);
 }
 
-type LedgerWrite = {
-  accountType: "PLATFORM" | "VENDOR";
+export type LedgerWrite = {
+  accountType: "PLATFORM" | "VENDOR" | "CUSTOMER";
   accountId: string | null;
   entryType: "CREDIT" | "DEBIT";
   amount: string;
@@ -23,7 +23,7 @@ type LedgerWrite = {
 };
 
 // ponytail: omit settlement_id; older local DBs never got 0018's column. 0019 adds it.
-function insertLedgerRows(
+export function insertLedgerRows(
   tx: PostgresJsDatabase<typeof schema>,
   rows: LedgerWrite[],
 ) {

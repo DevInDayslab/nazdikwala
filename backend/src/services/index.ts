@@ -57,7 +57,9 @@ export function createServices(repos: Repositories, config: Env) {
   const coupon = new CouponService(repos);
   const notification = new NotificationService(repos);
   const media = new MediaService(repos, config);
-  const vendor = new VendorService(repos, config);
+  const vendor = new VendorService(repos, config, (vendorId) =>
+    order.expirePendingForVendor(vendorId),
+  );
   const vendorCatalog = new VendorCatalogService(repos, notificationDispatch);
   const messaging = new MessagingService(repos);
   const verticals = new VerticalsService(repos, notificationDispatch);

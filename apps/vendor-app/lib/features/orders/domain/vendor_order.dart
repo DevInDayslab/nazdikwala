@@ -1,8 +1,33 @@
 import '../../../core/constants/customer_preview_photos.dart';
 
-enum VendorListOrderStatus { pending, preparing, outForDelivery, delivered }
+enum VendorListOrderStatus {
+  pending,
+  preparing,
+  outForDelivery,
+  delivered,
+  notAccepted,
+  cancelled,
+  rejected,
+}
 
 enum VendorOrderDeliveryType { pickup, delivery }
+
+const pickupCollectCopy = 'Customer will collect from your shop';
+const pickupAddressCopy = 'Customer will pick up at your shop';
+
+String vendorFulfillmentLabel(String? fulfillmentType) {
+  return switch (fulfillmentType) {
+    'SELF_PICKUP' => 'Self-pickup',
+    'PARTNER_DELIVERY' => 'Nazdikwala delivery',
+    _ => 'Merchant delivery',
+  };
+}
+
+String vendorFulfillmentTypeFromDelivery(VendorOrderDeliveryType type) {
+  return type == VendorOrderDeliveryType.pickup
+      ? 'SELF_PICKUP'
+      : 'VENDOR_DELIVERY';
+}
 
 class VendorOrder {
   const VendorOrder({
@@ -13,6 +38,7 @@ class VendorOrder {
     required this.totalLabel,
     required this.status,
     required this.deliveryType,
+    this.fulfillmentType,
     this.customerPhotoUrl,
     this.distanceLabel,
     this.itemSummaries = const [],
@@ -31,6 +57,9 @@ class VendorOrder {
   final String totalLabel;
   final VendorListOrderStatus status;
   final VendorOrderDeliveryType deliveryType;
+
+  /// API `fulfillmentType`; inferred from [deliveryType] when omitted.
+  final String? fulfillmentType;
 
   /// Distance to customer when delivery; null for pickup or unknown.
   final String? distanceLabel;
@@ -55,7 +84,11 @@ class VendorOrder {
       status == VendorListOrderStatus.preparing ||
       status == VendorListOrderStatus.outForDelivery;
 
-  bool get isCompleted => status == VendorListOrderStatus.delivered;
+  bool get isCompleted =>
+      status == VendorListOrderStatus.delivered ||
+      status == VendorListOrderStatus.notAccepted ||
+      status == VendorListOrderStatus.cancelled ||
+      status == VendorListOrderStatus.rejected;
 
   bool get hasItemSummaries => itemSummaries.isNotEmpty;
 
@@ -63,12 +96,12 @@ class VendorOrder {
 
   String get titleLabel => '$orderNumber · $customerName';
 
-  String get deliveryTypeLabel => switch (deliveryType) {
-    VendorOrderDeliveryType.pickup => 'Pickup',
-    VendorOrderDeliveryType.delivery => 'Delivery',
-  };
+  String get fulfillmentTypeCode =>
+      fulfillmentType ?? vendorFulfillmentTypeFromDelivery(deliveryType);
 
-  /// Type plus distance when available, e.g. `Delivery · 1.2 km`.
+  String get deliveryTypeLabel => vendorFulfillmentLabel(fulfillmentTypeCode);
+
+  /// Type plus distance when available, e.g. `Merchant delivery · 1.2 km`.
   String get fulfillmentMetaLabel {
     final distance = distanceLabel?.trim();
     if (distance == null || distance.isEmpty) return deliveryTypeLabel;

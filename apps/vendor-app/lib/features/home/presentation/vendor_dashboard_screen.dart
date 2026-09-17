@@ -8,9 +8,17 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/customer_avatar.dart';
 import '../../dashboard/domain/vendor_dashboard.dart';
+import '../../orders/domain/vendor_order.dart';
 import '../../store/domain/store_preview_images.dart';
 
-enum VendorOrderStatus { pending, preparing, delivered }
+enum VendorOrderStatus {
+  pending,
+  preparing,
+  delivered,
+  notAccepted,
+  cancelled,
+  rejected,
+}
 
 class VendorRecentOrder {
   const VendorRecentOrder({
@@ -20,6 +28,7 @@ class VendorRecentOrder {
     required this.itemCount,
     required this.status,
     this.customerPhotoUrl,
+    this.fulfillmentType = 'VENDOR_DELIVERY',
   });
 
   final String orderId;
@@ -28,6 +37,9 @@ class VendorRecentOrder {
   final String orderNumber;
   final int itemCount;
   final VendorOrderStatus status;
+  final String fulfillmentType;
+
+  String get fulfillmentLabel => vendorFulfillmentLabel(fulfillmentType);
 
   String get customerInitials {
     final parts = customerName
@@ -85,6 +97,7 @@ class VendorDashboardScreen extends StatelessWidget {
       ),
     ],
     this.onReviewOrders,
+    this.onExpiryElapsed,
     this.onSeeAllOrders,
     this.onAddProduct,
     this.onBuyAd,
@@ -106,6 +119,7 @@ class VendorDashboardScreen extends StatelessWidget {
   final String adSpend;
   final List<VendorRecentOrder> recentOrders;
   final VoidCallback? onReviewOrders;
+  final VoidCallback? onExpiryElapsed;
   final VoidCallback? onSeeAllOrders;
   final VoidCallback? onAddProduct;
   final VoidCallback? onBuyAd;
@@ -161,6 +175,7 @@ class VendorDashboardScreen extends StatelessWidget {
                       nextExpiryLabel: nextExpiryLabel,
                       nextExpiryAt: nextExpiryAt,
                       onReviewOrders: onReviewOrders,
+                      onExpiryElapsed: onExpiryElapsed,
                     ),
                   if (pendingRequestCount > 0) VGapPx(16),
                   _MetricsGrid(
@@ -334,12 +349,14 @@ class _PendingRequestsBanner extends StatefulWidget {
     required this.nextExpiryLabel,
     this.nextExpiryAt,
     this.onReviewOrders,
+    this.onExpiryElapsed,
   });
 
   final int count;
   final String nextExpiryLabel;
   final DateTime? nextExpiryAt;
   final VoidCallback? onReviewOrders;
+  final VoidCallback? onExpiryElapsed;
 
   @override
   State<_PendingRequestsBanner> createState() => _PendingRequestsBannerState();
@@ -348,6 +365,7 @@ class _PendingRequestsBanner extends StatefulWidget {
 class _PendingRequestsBannerState extends State<_PendingRequestsBanner> {
   Timer? _timer;
   String _expiryLabel = '--';
+  var _notifiedExpiry = false;
 
   @override
   void initState() {
@@ -364,6 +382,7 @@ class _PendingRequestsBannerState extends State<_PendingRequestsBanner> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.nextExpiryAt != widget.nextExpiryAt ||
         oldWidget.nextExpiryLabel != widget.nextExpiryLabel) {
+      _notifiedExpiry = false;
       _syncExpiryLabel();
     }
   }
@@ -372,8 +391,17 @@ class _PendingRequestsBannerState extends State<_PendingRequestsBanner> {
     final label = widget.nextExpiryAt != null
         ? VendorDashboard.formatExpiryLabel(widget.nextExpiryAt)
         : widget.nextExpiryLabel;
+    if (label == 'Expired') {
+      _notifyExpiry();
+    }
     if (!mounted || label == _expiryLabel) return;
     setState(() => _expiryLabel = label);
+  }
+
+  void _notifyExpiry() {
+    if (_notifiedExpiry) return;
+    _notifiedExpiry = true;
+    widget.onExpiryElapsed?.call();
   }
 
   @override
@@ -779,6 +807,13 @@ class _RecentOrderTile extends StatelessWidget {
                     style: subtitleStyle,
                   ),
                   VGapPx(2),
+                  Text(
+                    order.fulfillmentLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: subtitleStyle,
+                  ),
+                  VGapPx(2),
                   Text(itemLabel, style: subtitleStyle),
                 ],
               ),
@@ -815,6 +850,21 @@ class _OrderStatusChip extends StatelessWidget {
         'DELIVERED',
         AppColors.delivered,
         AppColors.deliveredBg,
+      ),
+      VendorOrderStatus.notAccepted => (
+        'NOT ACCEPTED',
+        AppColors.textSecondary,
+        const Color(0xFFF3F4F6),
+      ),
+      VendorOrderStatus.cancelled => (
+        'CANCELLED',
+        AppColors.textSecondary,
+        const Color(0xFFF3F4F6),
+      ),
+      VendorOrderStatus.rejected => (
+        'REJECTED',
+        AppColors.textSecondary,
+        const Color(0xFFF3F4F6),
       ),
     };
 
