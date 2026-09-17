@@ -106,7 +106,7 @@ When `DATABASE_URL` is configured, it also performs `select 1` and returns `"dat
 | `POST /v1/orders` | customer | Create order/request from cart with fulfilment and payment choice. Idempotency required. |
 | `GET /v1/orders/{orderId}` | participant/admin | Read order, item, payment, fulfillment, and timeline state. |
 | `GET /v1/orders` | authenticated | Customer/vendor/delivery scoped order list. |
-| `POST /v1/orders/{orderId}/accept` | vendor member | Accept a request; unlock direct-UPI payment if applicable. |
+| `POST /v1/orders/{orderId}/accept` | vendor member | Accept a request; unlock direct-UPI payment if applicable. Optional body `{ deliveryFeeMinor?: number }` overrides the onboarding default for this order (vendor delivery only). Backend recalculates the total. Response includes `distance` / `distanceMeters` from shop to customer. |
 | `POST /v1/orders/{orderId}/cancel` | customer | Cancel while `PENDING_VENDOR_ACCEPTANCE` or `CONFIRMED`. Body `{ reason?: string }`. `409` otherwise. |
 | `POST /v1/orders/{orderId}/reject` | vendor member | Reject with reason; starts platform-flow refund if captured. |
 | `POST /v1/orders/{orderId}/status` | authorized participant | Valid state transition, e.g. packing/dispatch/delivered. |

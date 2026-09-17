@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../onboarding/domain/fulfillment_onboarding_config.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
 import '../../vendor/domain/vendor_profile.dart';
 
@@ -51,7 +52,7 @@ class _PaymentFulfillmentScreenState
     _supportsDelivery = profile.supportsDelivery;
     _supportsBooking = profile.supportsBooking;
     final feeRupees = (profile.deliveryFeeMinor / 100).round();
-    _feeController.text = feeRupees > 0 ? '$feeRupees' : '';
+    _feeController.text = '$feeRupees';
     _upiController.text = profile.paymentProfile?.upiId ?? '';
     _initialized = true;
   }
@@ -68,13 +69,18 @@ class _PaymentFulfillmentScreenState
         valid.hasMatch(parts[1]);
   }
 
-  bool get _canSave => _isValidUpi && !_saving;
+  bool get _isFeeValid =>
+      !_supportsDelivery || isValidVendorFeeRupees(_feeController.text);
+
+  bool get _canSave => _isValidUpi && _isFeeValid && !_saving;
 
   Future<void> _save() async {
     if (!_canSave) return;
     setState(() => _saving = true);
     try {
-      final fee = int.tryParse(_feeController.text.trim()) ?? 0;
+      final fee = _supportsDelivery
+          ? int.parse(_feeController.text.trim())
+          : 0;
       if (AppConfig.useApi) {
         await ref.read(vendorProfileProvider.notifier).savePaymentFulfillment(
               supportsDelivery: _supportsDelivery,
@@ -174,6 +180,17 @@ class _PaymentFulfillmentScreenState
                           if (_supportsDelivery) ...[
                             VGapPx(12),
                             _FeeField(controller: _feeController),
+                            VGapPx(8),
+                            Text(
+                              _feeController.text.trim().isEmpty
+                                  ? 'Required · enter 0 for free · max ₹$kMaxVendorFeeRupees'
+                                  : 'Max ₹$kMaxVendorFeeRupees',
+                              style: GoogleFonts.inter(
+                                fontSize: r.sp(12),
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
                           ],
                           VGapPx(12),
                           _ToggleCard(
@@ -404,10 +421,14 @@ class _FeeField extends StatelessWidget {
               textAlign: TextAlign.right,
               inputFormatters: [
                 FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(4),
+                LengthLimitingTextInputFormatter(
+                  kMaxVendorFeeRupees.toString().length,
+                ),
+                _MaxIntInputFormatter(kMaxVendorFeeRupees),
               ],
               decoration: const InputDecoration(
                 border: InputBorder.none,
+                hintText: '0',
                 prefixText: '₹',
               ),
             ),
@@ -415,5 +436,22 @@ class _FeeField extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _MaxIntInputFormatter extends TextInputFormatter {
+  const _MaxIntInputFormatter(this.max);
+
+  final int max;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (newValue.text.isEmpty) return newValue;
+    final parsed = int.tryParse(newValue.text);
+    if (parsed == null || parsed > max) return oldValue;
+    return newValue;
   }
 }

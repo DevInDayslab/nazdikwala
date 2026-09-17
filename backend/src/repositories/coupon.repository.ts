@@ -7,6 +7,15 @@ import { couponRedemptions, coupons } from "../db/schema/index.js";
 export class CouponRepository {
   constructor(private readonly db: PostgresJsDatabase<typeof schema>) {}
 
+  async findById(couponId: string) {
+    const rows = await this.db
+      .select()
+      .from(coupons)
+      .where(eq(coupons.id, couponId))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
   async findByCode(code: string) {
     const rows = await this.db
       .select()

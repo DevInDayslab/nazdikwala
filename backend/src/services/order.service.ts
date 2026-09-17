@@ -25,6 +25,7 @@ import { fromMinorUnits, parseNumeric, toMinorUnits } from "../utils/money.js";
 import {
   serializeOrderDetail,
   serializeOrderSummary,
+  serializeShopCustomerDistance,
   serializeVendorOrderListItem,
 } from "../utils/serializers.js";
 import { buildUpiPayDeepLink } from "../utils/upi.js";
@@ -169,9 +170,27 @@ export class OrderService {
     for (const order of refreshed) {
       const customer = await this.repos.user.getById(order.userId);
       const items = await this.repos.order.listItems(order.id);
-      result.push(serializeVendorOrderListItem(order, customer, items));
+      const distance = await this.shopCustomerDistance(order, vendor);
+      result.push(
+        serializeVendorOrderListItem(order, customer, items, {
+          distance: distance?.distance ?? null,
+          distanceMeters: distance?.distanceMeters ?? null,
+        }),
+      );
     }
     return result;
+  }
+
+  private async shopCustomerDistance(
+    order: NonNullable<Awaited<ReturnType<Repositories["order"]["findById"]>>>,
+    vendor: NonNullable<Awaited<ReturnType<Repositories["vendor"]["findById"]>>>,
+  ) {
+    if (!order.customerAddressId) return null;
+    const address = await this.repos.user.getAddress(
+      order.userId,
+      order.customerAddressId,
+    );
+    return serializeShopCustomerDistance(vendor, address);
   }
 
   private async serializeVendorOrderMutation(
@@ -240,6 +259,8 @@ export class OrderService {
       }
     }
 
+    const distance = await this.shopCustomerDistance(order, vendor);
+
     return serializeOrderDetail(order, items, vendor, {
       customer,
       timeline,
@@ -277,6 +298,7 @@ export class OrderService {
           createdAt: dispute.createdAt.toISOString(),
         }),
       ),
+      ...(distance ?? {}),
     });
   }
 
@@ -574,7 +596,12 @@ export class OrderService {
     return this.getOrder(userId, updated!.id);
   }
 
-  async acceptOrder(vendorId: string, orderId: string, userId?: string) {
+  async acceptOrder(
+    vendorId: string,
+    orderId: string,
+    userId?: string,
+    input?: { deliveryFeeMinor?: number },
+  ) {
     if (userId) {
       await this.assertVendorOwnership(userId, vendorId);
     }
@@ -594,9 +621,14 @@ export class OrderService {
       throw conflict("Order cannot be accepted in its current state");
     }
 
+    const billed =
+      input?.deliveryFeeMinor === undefined
+        ? order
+        : await this.applyAcceptDeliveryFee(order, input.deliveryFeeMinor);
+
     const updated = await this.repos.order.updateOrderStatus({
       orderId,
-      fromStatus: order.orderStatus,
+      fromStatus: billed.orderStatus,
       toStatus: "CONFIRMED",
       changedByUserId: userId,
       timestamps: { acceptedAt: new Date() },
@@ -633,6 +665,46 @@ export class OrderService {
       throw notFound("Order not found");
     }
     return this.serializeVendorOrderMutation(updated, userId);
+  }
+
+  private async applyAcceptDeliveryFee(
+    order: NonNullable<Awaited<ReturnType<Repositories["order"]["findById"]>>>,
+    deliveryFeeMinor: number,
+  ) {
+    if (order.paymentStatus !== "PENDING") {
+      throw conflict("Delivery charge cannot be changed after payment has started");
+    }
+    if (order.fulfillmentType === "SELF_PICKUP") {
+      if (deliveryFeeMinor !== 0) {
+        throw unprocessable("Pickup orders cannot include a delivery charge");
+      }
+      return order;
+    }
+
+    let discountMinor = toMinorUnits(parseNumeric(order.discountAmount));
+    if (order.couponId) {
+      const coupon = await this.repos.coupon.findById(order.couponId);
+      if (coupon?.discountType === "FREE_DELIVERY") {
+        discountMinor = deliveryFeeMinor;
+      }
+    }
+
+    const subtotalMinor = toMinorUnits(parseNumeric(order.subtotal));
+    const platformFeeMinor = toMinorUnits(parseNumeric(order.platformFee));
+    const taxMinor = toMinorUnits(parseNumeric(order.taxAmount));
+    const totalMinor =
+      subtotalMinor + deliveryFeeMinor + platformFeeMinor + taxMinor - discountMinor;
+    if (totalMinor <= 0) {
+      throw unprocessable("Order total must be positive");
+    }
+
+    const updated = await this.repos.order.updateOrderBill(order.id, {
+      deliveryFee: fromMinorUnits(deliveryFeeMinor),
+      discountAmount: fromMinorUnits(discountMinor),
+      totalAmount: fromMinorUnits(totalMinor),
+    });
+    if (!updated) throw notFound("Order not found");
+    return updated;
   }
 
   async rejectOrder(

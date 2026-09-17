@@ -96,6 +96,14 @@ void main() {
     expect(config.launchCtaLabel, 'Launch My Store');
   });
 
+  test('delivery fee allows 0 and caps at 500', () {
+    expect(isValidVendorFeeRupees(''), isFalse);
+    expect(isValidVendorFeeRupees('0'), isTrue);
+    expect(isValidVendorFeeRupees('20'), isTrue);
+    expect(isValidVendorFeeRupees('500'), isTrue);
+    expect(isValidVendorFeeRupees('501'), isFalse);
+  });
+
   testWidgets('plumber step 5 shows service location and continues with Next',
       (WidgetTester tester) async {
     setPhoneSize(tester);
@@ -116,7 +124,8 @@ void main() {
     expect(find.text('At my Workshop / Office'), findsOneWidget);
     expect(find.text('Visiting / Travel Charge (₹)'), findsOneWidget);
     expect(find.text('PAYMENT SETUP — 0% COMMISSION'), findsOneWidget);
-    expect(find.text('UPI verified'), findsOneWidget);
+    expect(find.text('UPI verified'), findsNothing);
+    expect(find.text('nazdikwala@upi.com'), findsOneWidget);
     expect(find.text('Next'), findsOneWidget);
     expect(find.text('DELIVERY MODE'), findsNothing);
     expect(find.text('Launch My Store'), findsNothing);
@@ -126,7 +135,8 @@ void main() {
       find.byKey(const Key('fulfillment_fee_field')),
     );
     expect(feeField.controller?.text, isEmpty);
-    expect(feeField.decoration?.hintText, '49');
+    expect(feeField.decoration?.hintText, '0');
+    expect(find.text('Required · enter 0 for free · max ₹500'), findsOneWidget);
   });
 
   testWidgets('grocery step 5 shows delivery charge and Next',
@@ -147,6 +157,7 @@ void main() {
     expect(find.text('Deliver via my staff'), findsOneWidget);
     expect(find.text('Self-Pickup Only'), findsOneWidget);
     expect(find.text('Delivery Charge per order (₹)'), findsOneWidget);
+    expect(find.text('Required · enter 0 for free · max ₹500'), findsOneWidget);
     expect(find.text('Next'), findsOneWidget);
     expect(find.text('Launch My Store'), findsNothing);
     expect(find.text('SERVICE LOCATION'), findsNothing);
@@ -236,11 +247,81 @@ void main() {
       ),
     );
 
+    await tester.enterText(
+      find.byKey(const Key('upi_id_field')),
+      'sharmastore@upi',
+    );
+    await tester.pump();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('When are you open?'), findsNothing);
+
+    await tester.enterText(
+      find.byKey(const Key('fulfillment_fee_field')),
+      '0',
+    );
+    await tester.pump();
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
 
     expect(find.text('When are you open?'), findsOneWidget);
     expect(find.text('Step 6 of 6'), findsOneWidget);
     expect(find.text('Launch My Store'), findsOneWidget);
+  });
+
+  testWidgets('delivery fee field rejects values above 500',
+      (WidgetTester tester) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      await wrap(
+        const FulfillmentPaymentScreen(
+          vertical: BusinessCategory.retail,
+          categoryId: 'grocery-kirana',
+        ),
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('fulfillment_fee_field')),
+      '501',
+    );
+    await tester.pump();
+
+    final feeField = tester.widget<TextField>(
+      find.byKey(const Key('fulfillment_fee_field')),
+    );
+    final text = feeField.controller!.text;
+    expect(text, isNot('501'));
+    if (text.isNotEmpty) {
+      expect(int.parse(text), lessThanOrEqualTo(kMaxVendorFeeRupees));
+    }
+  });
+
+  testWidgets('self-pickup continues without a delivery charge',
+      (WidgetTester tester) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      await wrap(
+        const FulfillmentPaymentScreen(
+          vertical: BusinessCategory.retail,
+          categoryId: 'grocery-kirana',
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('operating_mode_secondary')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('upi_id_field')),
+      'sharmastore@upi',
+    );
+    await tester.pump();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('When are you open?'), findsOneWidget);
   });
 }

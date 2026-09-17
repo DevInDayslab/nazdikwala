@@ -21,6 +21,7 @@ import {
   deliveries,
   jobs,
   localEvents,
+  masterProductRequests,
   masterProducts,
   notifications,
   orders,
@@ -103,6 +104,11 @@ export class AdminRepository {
       .from(coupons)
       .where(eq(coupons.isActive, true));
 
+    const [pendingProductRequestCount] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(masterProductRequests)
+      .where(eq(masterProductRequests.status, "PENDING"));
+
     return {
       userCount: userCount?.count ?? 0,
       vendorCount: vendorCount?.count ?? 0,
@@ -113,6 +119,7 @@ export class AdminRepository {
       deliveryFees: revenueRow?.deliveryFees ?? "0",
       pendingVendorCount: pendingVendorCount?.count ?? 0,
       pendingReportCount: pendingReportCount?.count ?? 0,
+      pendingProductRequestCount: pendingProductRequestCount?.count ?? 0,
       disputedOrderCount: disputedPaymentCount?.count ?? 0,
       activeAdCampaignCount: activeAdCount?.count ?? 0,
       deliveryPartnerCount: deliveryPartnerCount?.count ?? 0,

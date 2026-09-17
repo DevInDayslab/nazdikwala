@@ -50,6 +50,38 @@ export function serializeAddress(address: AddressRow) {
   };
 }
 
+function parseCoord(value: unknown): number | null {
+  if (value == null || value === "") return null;
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : null;
+}
+
+/** Haversine from shop coords to the customer's delivery address. */
+export function serializeShopCustomerDistance(
+  vendor: { latitude: unknown; longitude: unknown },
+  address?: { latitude?: unknown; longitude?: unknown } | null,
+): { distanceMeters: number; distance: string } | null {
+  const vendorLat = parseCoord(vendor.latitude);
+  const vendorLng = parseCoord(vendor.longitude);
+  const addressLat = parseCoord(address?.latitude);
+  const addressLng = parseCoord(address?.longitude);
+  if (
+    vendorLat == null ||
+    vendorLng == null ||
+    addressLat == null ||
+    addressLng == null
+  ) {
+    return null;
+  }
+  const distanceMeters = haversineDistanceMeters(
+    vendorLat,
+    vendorLng,
+    addressLat,
+    addressLng,
+  );
+  return { distanceMeters, distance: formatDistance(distanceMeters) };
+}
+
 export function serializeVendorSummary(
   vendor: VendorRow,
   options?: {
@@ -310,6 +342,10 @@ export function serializeVendorOrderListItem(
   order: OrderRow,
   customer?: OrderCustomer | null,
   items?: OrderItemRow[],
+  extras?: {
+    distance?: string | null;
+    distanceMeters?: number | null;
+  },
 ) {
   const itemSummaries =
     items?.map((item) => `${item.quantity}x ${item.productNameSnapshot}`) ?? [];
@@ -319,6 +355,8 @@ export function serializeVendorOrderListItem(
     ...serializeOrderCustomer(customer),
     itemCount: items?.length ?? 0,
     itemSummaries,
+    distance: extras?.distance ?? null,
+    distanceMeters: extras?.distanceMeters ?? null,
   };
 }
 
@@ -372,10 +410,14 @@ export function serializeOrderDetail(
       reason: string;
       createdAt: string;
     }>;
+    distance?: string | null;
+    distanceMeters?: number | null;
   },
 ) {
   return {
     ...serializeOrderSummary(order, vendor.name),
+    distance: extras?.distance ?? null,
+    distanceMeters: extras?.distanceMeters ?? null,
     ...serializeOrderCustomer(extras?.customer),
     shopId: vendor.id,
     shopName: vendor.name,

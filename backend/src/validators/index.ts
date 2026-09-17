@@ -14,6 +14,14 @@ function queryNumber(schema: z.ZodNumber = z.number()) {
   }, schema);
 }
 
+/** Vendor delivery / visit charge in rupees. 0 is free. */
+export const MAX_VENDOR_DELIVERY_FEE_RUPEES = 500;
+
+const vendorDeliveryFeeSchema = z.coerce
+  .number()
+  .min(0)
+  .max(MAX_VENDOR_DELIVERY_FEE_RUPEES);
+
 /** Absolute http(s) URLs or API-relative media paths (`/v1/media/...`). */
 const httpOrMediaPath = z
   .string()
@@ -89,7 +97,7 @@ export const createVendorBodySchema = z.object({
   coverImageUrl: httpOrMediaPath.optional(),
   imageUrl: httpOrMediaPath.optional(),
   supportsDelivery: z.boolean().optional(),
-  deliveryFee: z.coerce.number().min(0).optional(),
+  deliveryFee: vendorDeliveryFeeSchema.optional(),
   supportsBooking: z.boolean().optional(),
   upiId: z.string().trim().max(128).optional(),
   fssaiLicense: z.string().trim().max(32).optional(),
@@ -269,6 +277,21 @@ export const orderRejectBodySchema = z.object({
   reason: z.string().trim().max(500).optional(),
 });
 
+const MAX_VENDOR_DELIVERY_FEE_MINOR = MAX_VENDOR_DELIVERY_FEE_RUPEES * 100;
+
+/** Empty body keeps the onboarding default already stored on the order. */
+export const orderAcceptBodySchema = z.preprocess(
+  (value) => value ?? {},
+  z.object({
+    deliveryFeeMinor: z
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_VENDOR_DELIVERY_FEE_MINOR)
+      .optional(),
+  }),
+);
+
 export const orderStatusBodySchema = z.object({
   toStatus: z.enum([
     "PACKING",
@@ -333,7 +356,7 @@ export const updateVendorBodySchema = z.object({
   customCategoryLabel: z.string().trim().max(255).optional(),
   fssaiLicense: z.string().trim().max(32).optional(),
   supportsDelivery: z.boolean().optional(),
-  deliveryFee: z.coerce.number().min(0).optional(),
+  deliveryFee: vendorDeliveryFeeSchema.optional(),
   supportsBooking: z.boolean().optional(),
   isLateNight: z.boolean().optional(),
   openTime: z.string().trim().max(20).optional(),

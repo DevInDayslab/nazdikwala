@@ -521,6 +521,15 @@ h2 {
   padding: 20px;
 }
 
+a.stat-card {
+  display: block;
+  color: inherit;
+}
+
+a.stat-card:hover {
+  border-color: var(--primary);
+}
+
 .stat-value {
   font-size: 2rem;
   font-weight: 700;
@@ -528,6 +537,7 @@ h2 {
 
 .panel {
   padding: 24px;
+  margin-bottom: 24px;
 }
 
 .table-wrap {

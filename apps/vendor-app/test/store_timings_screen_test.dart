@@ -98,11 +98,123 @@ void main() {
 
     expect(find.text('Monday & Sunday marked closed'), findsOneWidget);
 
+    await tester.tap(find.byKey(const Key('store_timings_off_sunday')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Monday marked closed'), findsOneWidget);
+
     final config = container.read(operatingHoursProvider);
     expect(config.scheduleFor(Weekday.monday).isClosed, isTrue);
-    expect(config.scheduleFor(Weekday.sunday).isClosed, isTrue);
+    expect(config.scheduleFor(Weekday.sunday).isClosed, isFalse);
     expect(config.scheduleFor(Weekday.tuesday).isClosed, isFalse);
     expect(config.scheduleFor(Weekday.tuesday).openMinutes, 9 * 60);
     expect(config.scheduleFor(Weekday.tuesday).closeMinutes, 22 * 60 + 30);
+  });
+
+  testWidgets('tapping a selected weekly off unselects it even when most days are closed', (
+    WidgetTester tester,
+  ) async {
+    setPhoneSize(tester);
+
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+        child: const MaterialApp(
+          home: StoreTimingsScreen(
+            shopName: 'Sharma General Store',
+            launchCtaLabel: 'Launch My Store',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    for (final day in [
+      'monday',
+      'tuesday',
+      'wednesday',
+      'thursday',
+      'friday',
+    ]) {
+      await tester.tap(find.byKey(Key('store_timings_off_$day')));
+      await tester.pumpAndSettle();
+    }
+
+    expect(
+      find.text(
+        'Monday, Tuesday, Wednesday, Thursday, Friday & Sunday marked closed',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('store_timings_off_sunday')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Monday, Tuesday, Wednesday, Thursday & Friday marked closed',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('cannot mark every weekday as weekly off', (
+    WidgetTester tester,
+  ) async {
+    setPhoneSize(tester);
+
+    late ProviderContainer container;
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+        child: Builder(
+          builder: (context) {
+            container = ProviderScope.containerOf(context);
+            return const MaterialApp(
+              home: StoreTimingsScreen(
+                shopName: 'Sharma General Store',
+                launchCtaLabel: 'Launch My Store',
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    for (final day in [
+      'monday',
+      'tuesday',
+      'wednesday',
+      'thursday',
+      'friday',
+    ]) {
+      await tester.tap(find.byKey(Key('store_timings_off_$day')));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.byKey(const Key('store_timings_off_saturday')));
+    await tester.pump();
+
+    expect(find.text('Keep at least one day open'), findsOneWidget);
+    expect(
+      find.text(
+        'Monday, Tuesday, Wednesday, Thursday, Friday & Sunday marked closed',
+      ),
+      findsOneWidget,
+    );
+
+    final config = container.read(operatingHoursProvider);
+    expect(config.scheduleFor(Weekday.saturday).isClosed, isFalse);
   });
 }

@@ -73,6 +73,7 @@ export class AdminService {
       ...metrics,
       pendingVendorCount: metrics.pendingVendorCount,
       pendingReportCount: metrics.pendingReportCount,
+      pendingProductRequestCount: metrics.pendingProductRequestCount,
     };
   }
 

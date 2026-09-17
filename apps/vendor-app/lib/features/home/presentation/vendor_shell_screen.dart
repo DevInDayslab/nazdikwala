@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,13 +33,15 @@ import '../../orders/application/orders_provider.dart';
 import '../../orders/domain/order_details.dart';
 import '../../orders/domain/rider_assignment.dart';
 import '../../orders/domain/vendor_order.dart';
-import '../../orders/domain/vendor_order_api.dart';
 import '../../orders/presentation/new_order_request_screen.dart';
 import '../../orders/presentation/order_details_screen.dart';
 import '../../orders/presentation/orders_screen.dart';
 import '../../orders/presentation/payment_claimed_screen.dart';
 import '../../onboarding/application/vendor_onboarding_submit.dart';
+import '../../onboarding/data/shop_photo_picker_service.dart';
 import '../../onboarding/data/vendor_branding_local_store.dart';
+import '../../onboarding/domain/store_banner_image.dart';
+import '../../onboarding/presentation/shop_photo_crop_screen.dart';
 import '../../store/application/operating_hours_provider.dart';
 import '../../store/presentation/operating_hours_screen.dart';
 import '../../store/presentation/offers_happy_hour_screen.dart';
@@ -78,6 +81,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
   late VendorNavItem _selected;
   Timer? _liveDataTimer;
   String? _cycledStatus;
+  bool _updatingBranding = false;
 
   String _resolvedShopName() {
     final profile = ref.read(myVendorProvider).asData?.value;
@@ -115,8 +119,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
       }
       _selectTab(VendorNavItem.orders);
       try {
-        final detail =
-            await ref.read(ordersProvider.notifier).loadOrderDetail(orderId);
+        final detail = await ref
+            .read(ordersProvider.notifier)
+            .loadOrderDetail(orderId);
         if (!mounted) return;
         await _openOrder(detail.summary.toVendorOrder());
       } on Object {
@@ -246,9 +251,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
         await ref.read(vendorProfileProvider.notifier).setStatus(next);
       } catch (error) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString())),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.toString())));
       }
     }
   }
@@ -259,8 +264,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
       return;
     }
 
-    final existing =
-        ref.read(ordersProvider.notifier).findOrderByNumber(recentOrder.orderNumber);
+    final existing = ref
+        .read(ordersProvider.notifier)
+        .findOrderByNumber(recentOrder.orderNumber);
     if (existing != null) {
       await _openOrder(existing);
       return;
@@ -273,16 +279,16 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
       await _openOrder(detail.summary.toVendorOrder());
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
   Future<void> _openPostJob() async {
-    final posted = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const PostJobScreen()),
-    );
+    final posted = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const PostJobScreen()));
     if (!mounted || posted != true) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Job published for nearby customers')),
@@ -321,7 +327,8 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
 
   Future<void> _openStoreProfileQr() async {
     final profile = ref.read(myVendorProvider).asData?.value;
-    final shopId = profile?.nazdikwalaId ??
+    final shopId =
+        profile?.nazdikwalaId ??
         (AppConfig.useApi ? '' : ShopQrPreviewData.shopId);
     final shopName = profile != null && profile.name.trim().isNotEmpty
         ? profile.name.trim()
@@ -348,9 +355,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
             qrPayload: qrPayload,
           ),
           onShare: () async {
-            await Clipboard.setData(
-              ClipboardData(text: qrPayload),
-            );
+            await Clipboard.setData(ClipboardData(text: qrPayload));
             if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
@@ -425,6 +430,58 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     }
   }
 
+  Future<void> _editStoreBranding(VendorBrandingSlot slot) async {
+    if (_updatingBranding) return;
+    final source = await showStorePhotoSourceSheet(
+      context,
+      title: slot == VendorBrandingSlot.cover
+          ? 'Change store banner'
+          : 'Change profile photo',
+    );
+    if (!mounted || source == null) return;
+
+    setState(() => _updatingBranding = true);
+    try {
+      final picked = await ref
+          .read(shopPhotoPickerServiceProvider)
+          .pickImage(
+            source == StorePhotoSource.camera
+                ? ShopPhotoPickSource.camera
+                : ShopPhotoPickSource.gallery,
+          );
+      if (!mounted || picked == null) return;
+
+      var path = picked;
+      if (slot == VendorBrandingSlot.cover) {
+        final bytes = await File(picked).length();
+        if (!mounted) return;
+        if (bytes > StoreBannerImage.maxBytes) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Banner must be 5 MB or smaller.')),
+          );
+          return;
+        }
+      } else {
+        final cropped = await Navigator.of(context).push<String>(
+          MaterialPageRoute(
+            builder: (_) => ShopPhotoCropScreen(sourcePath: picked),
+          ),
+        );
+        if (!mounted || cropped == null) return;
+        path = cropped;
+      }
+
+      await saveVendorBrandingImage(ref, slot: slot, filePath: path);
+    } on Object catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (mounted) setState(() => _updatingBranding = false);
+    }
+  }
+
   Future<void> _openAddEditItem({CatalogItem? item}) async {
     final result = await Navigator.of(context).push<CatalogItem>(
       MaterialPageRoute(
@@ -450,9 +507,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
                     return null;
                   } on Object catch (error) {
                     if (!mounted) return null;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(error.toString())),
-                    );
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(SnackBar(content: Text(error.toString())));
                     return null;
                   }
                 }
@@ -467,9 +524,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
       _selectTab(VendorNavItem.catalog);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -478,10 +535,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     if (orderId == null || orderId.isEmpty) {
       throw StateError('Order id is required to confirm payment');
     }
-    return ref.read(ordersProvider.notifier).confirmPaymentForOrder(
-          orderId,
-          received: true,
-        );
+    return ref
+        .read(ordersProvider.notifier)
+        .confirmPaymentForOrder(orderId, received: true);
   }
 
   Future<OrderDetails> _denyPaymentForDetails(OrderDetails details) async {
@@ -489,10 +545,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     if (orderId == null || orderId.isEmpty) {
       throw StateError('Order id is required to deny payment');
     }
-    return ref.read(ordersProvider.notifier).confirmPaymentForOrder(
-          orderId,
-          received: false,
-        );
+    return ref
+        .read(ordersProvider.notifier)
+        .confirmPaymentForOrder(orderId, received: false);
   }
 
   Widget _buildOrderDetailsScreen({
@@ -501,15 +556,10 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
   }) {
     return OrderDetailsScreen(
       details: details,
-      onMarkReadyForPickup: (current) => _advanceOrderStatus(
-        order,
-        toStatus: current.markReadyApiStatus!,
-      ),
-      onMarkOutForDelivery: (current, rider) => _advanceOrderStatus(
-        order,
-        toStatus: 'DELIVERED',
-        rider: rider,
-      ),
+      onMarkReadyForPickup: (current) =>
+          _advanceOrderStatus(order, toStatus: current.markReadyApiStatus!),
+      onMarkOutForDelivery: (current, rider) =>
+          _advanceOrderStatus(order, toStatus: 'DELIVERED', rider: rider),
       onConfirmPaymentReceived: _confirmPaymentForDetails,
       onDenyPayment: _denyPaymentForDetails,
       onAssignPlatformDelivery: (current) {
@@ -517,108 +567,46 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
         if (orderId == null || orderId.isEmpty) {
           throw StateError('Order id is required');
         }
-        return ref.read(ordersProvider.notifier).assignPlatformDelivery(orderId);
+        return ref
+            .read(ordersProvider.notifier)
+            .assignPlatformDelivery(orderId);
       },
       onConfirmDirectUpiRefund: (current) {
         final orderId = current.orderId;
         if (orderId == null || orderId.isEmpty) {
           throw StateError('Order id is required');
         }
-        return ref.read(ordersProvider.notifier).confirmDirectUpiRefund(orderId);
+        return ref
+            .read(ordersProvider.notifier)
+            .confirmDirectUpiRefund(orderId);
       },
-    );
-  }
-
-  Future<void> _pushPaymentClaimedScreen(VendorOrderApiDetail accepted) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PaymentClaimedScreen(
-          claim: accepted.toPaymentClaim(),
-          onPaymentReceived: () async {
-            try {
-              await ref.read(ordersProvider.notifier).confirmPaymentForOrder(
-                    accepted.summary.id,
-                    received: true,
-                  );
-            } catch (error) {
-              if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(error.toString())),
-              );
-              return;
-            }
-            if (!mounted) return;
-            Navigator.of(context).pop();
-            _refreshDashboard();
-          },
-          onPaymentNotReceived: () async {
-            try {
-              await ref.read(ordersProvider.notifier).confirmPaymentForOrder(
-                    accepted.summary.id,
-                    received: false,
-                  );
-            } catch (error) {
-              if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(error.toString())),
-              );
-              return;
-            }
-            if (mounted) {
-              Navigator.of(context).pop();
-              _refreshDashboard();
-            }
-          },
-        ),
-      ),
-    );
-  }
-
-  Future<void> _navigateAfterAccept(
-    VendorOrder order,
-    VendorOrderApiDetail accepted,
-  ) async {
-    _refreshDashboard();
-    if (!mounted) return;
-
-    if (accepted.needsVendorPaymentConfirmation) {
-      await _pushPaymentClaimedScreen(accepted);
-      return;
-    }
-
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => _buildOrderDetailsScreen(
-          order: accepted.summary.toVendorOrder(),
-          details: accepted.toOrderDetails(),
-        ),
-      ),
     );
   }
 
   Future<void> _openOrder(VendorOrder order) async {
     if (order.status == VendorListOrderStatus.pending) {
       try {
-        final orderId =
-            await ref.read(ordersProvider.notifier).resolveOrderId(order);
-        final detail =
-            await ref.read(ordersProvider.notifier).loadOrderDetail(orderId);
+        final orderId = await ref
+            .read(ordersProvider.notifier)
+            .resolveOrderId(order);
+        final detail = await ref
+            .read(ordersProvider.notifier)
+            .loadOrderDetail(orderId);
         if (!mounted) return;
         await Navigator.of(context).push<void>(
           MaterialPageRoute<void>(
             builder: (routeContext) => NewOrderRequestScreen(
               request: detail.toNewOrderRequest(),
               onReject: () async {
-                await ref
-                    .read(ordersProvider.notifier)
-                    .rejectOrder(order);
+                await ref.read(ordersProvider.notifier).rejectOrder(order);
                 if (routeContext.mounted) {
                   Navigator.of(routeContext).pop();
                 }
               },
-              onAccept: () async {
-                final accepted =
-                    await ref.read(ordersProvider.notifier).acceptOrder(order);
+              onAccept: (deliveryFeeMinor) async {
+                final accepted = await ref
+                    .read(ordersProvider.notifier)
+                    .acceptOrder(order, deliveryFeeMinor: deliveryFeeMinor);
                 if (!routeContext.mounted) return;
                 if (accepted.needsVendorPaymentConfirmation) {
                   await Navigator.of(routeContext).pushReplacement(
@@ -690,30 +678,29 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
         );
       } catch (error) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString())),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.toString())));
       }
       return;
     }
 
     try {
-      final details =
-          await ref.read(ordersProvider.notifier).orderDetailsFor(order);
+      final details = await ref
+          .read(ordersProvider.notifier)
+          .orderDetailsFor(order);
       if (!mounted) return;
       Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => _buildOrderDetailsScreen(
-            order: order,
-            details: details,
-          ),
+          builder: (_) =>
+              _buildOrderDetailsScreen(order: order, details: details),
         ),
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -723,7 +710,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     RiderAssignment? rider,
   }) async {
     if (rider != null) {
-      await ref.read(ordersProvider.notifier).updateRider(
+      await ref
+          .read(ordersProvider.notifier)
+          .updateRider(
             order,
             riderName: rider.name,
             riderPhone: rider.contactNumber,
@@ -733,19 +722,6 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
         .read(ordersProvider.notifier)
         .updateOrderStatus(order, toStatus);
     return detail.toOrderDetails();
-  }
-
-  Future<void> _acceptOrder(VendorOrder order) async {
-    try {
-      final accepted =
-          await ref.read(ordersProvider.notifier).acceptOrder(order);
-      await _navigateAfterAccept(order, accepted);
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
-    }
   }
 
   @override
@@ -785,13 +761,15 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     final isOnline = AppConfig.useApi
         ? (profile?.isOpen ?? hours.isEffectivelyOnline())
         : hours.isEffectivelyOnline();
-    final operationalStatus = _cycledStatus ??
+    final operationalStatus =
+        _cycledStatus ??
         profile?.operationalStatus ??
         (isOnline ? 'OPEN' : 'CLOSED');
     final shopName = profile != null && profile.name.trim().isNotEmpty
         ? profile.name.trim()
         : _resolvedShopName();
-    final shopId = profile?.nazdikwalaId ??
+    final shopId =
+        profile?.nazdikwalaId ??
         (AppConfig.useApi ? '' : ShopQrPreviewData.shopId);
     final catalogAsync = _selected == VendorNavItem.catalog
         ? ref.watch(catalogProvider)
@@ -822,8 +800,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
                   Text(error.toString(), textAlign: TextAlign.center),
                   const SizedBox(height: 16),
                   FilledButton(
-                    onPressed: () =>
-                        ref.invalidate(dashboardProvider),
+                    onPressed: () => ref.invalidate(dashboardProvider),
                     child: const Text('Retry'),
                   ),
                 ],
@@ -884,7 +861,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
             activeOrders: orders.active,
             completedOrders: orders.completed,
             onOrderTap: _openOrder,
-            onAcceptOrder: _acceptOrder,
+            onAcceptOrder: _openOrder,
           ),
         );
       case VendorNavItem.catalog:
@@ -895,7 +872,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
             onAddTap: () => _openAddEditItem(),
             onItemTap: (item) => _openAddEditItem(item: item),
             onAvailabilityChanged: (id, isAvailable) {
-              ref.read(catalogProvider.notifier).setAvailability(id, isAvailable);
+              ref
+                  .read(catalogProvider.notifier)
+                  .setAvailability(id, isAvailable);
             },
           ),
           data: (items) => CatalogScreen(
@@ -903,20 +882,24 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
             onAddTap: () => _openAddEditItem(),
             onItemTap: (item) => _openAddEditItem(item: item),
             onAvailabilityChanged: (id, isAvailable) {
-              ref.read(catalogProvider.notifier).setAvailability(id, isAvailable);
+              ref
+                  .read(catalogProvider.notifier)
+                  .setAvailability(id, isAvailable);
             },
           ),
         );
       case VendorNavItem.messages:
-        return ref.watch(vendorMessagesProvider).when(
-          skipLoadingOnReload: true,
-          loading: () => const _MessagesTabSkeleton(),
-          error: (_, _) => MessagesScreen(onThreadTap: _openThread),
-          data: (state) => MessagesScreen(
-            threads: state.threads,
-            onThreadTap: _openThread,
-          ),
-        );
+        return ref
+            .watch(vendorMessagesProvider)
+            .when(
+              skipLoadingOnReload: true,
+              loading: () => const _MessagesTabSkeleton(),
+              error: (_, _) => MessagesScreen(onThreadTap: _openThread),
+              data: (state) => MessagesScreen(
+                threads: state.threads,
+                onThreadTap: _openThread,
+              ),
+            );
       case VendorNavItem.store:
         return StoreScreen(
           shopName: shopName,
@@ -927,6 +910,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
           bannerImage: bannerImage ?? '',
           ownerPhotoImage: ownerPhoto ?? '',
           onMenuItemTap: _onStoreMenuItemTap,
+          onEditBanner: () => _editStoreBranding(VendorBrandingSlot.cover),
+          onEditOwnerPhoto: () =>
+              _editStoreBranding(VendorBrandingSlot.profile),
         );
     }
   }
@@ -1056,9 +1042,7 @@ class _DashboardSkeleton extends StatelessWidget {
                     color: AppColors.vendorDarkCard,
                   ),
                   SizedBox(width: r.rw(12)),
-                  Expanded(
-                    child: _SkeletonBar(height: r.rh(15), radius: 4),
-                  ),
+                  Expanded(child: _SkeletonBar(height: r.rh(15), radius: 4)),
                   SizedBox(width: r.rw(8)),
                   DecoratedBox(
                     decoration: BoxDecoration(
@@ -1106,11 +1090,7 @@ class _DashboardSkeleton extends StatelessWidget {
                     ),
                     SizedBox(height: r.rh(22)),
                     // Recent orders section header + 3 rows
-                    _SkeletonBar(
-                      height: r.rh(16),
-                      width: r.rw(130),
-                      radius: 4,
-                    ),
+                    _SkeletonBar(height: r.rh(16), width: r.rw(130), radius: 4),
                     SizedBox(height: r.rh(12)),
                     _OrderRowShell(r: r),
                     SizedBox(height: r.rh(10)),
@@ -1245,24 +1225,15 @@ class _OrdersTabSkeleton extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: _SkeletonBar(
-                        height: r.rh(36),
-                        radius: r.radiusSm,
-                      ),
+                      child: _SkeletonBar(height: r.rh(36), radius: r.radiusSm),
                     ),
                     SizedBox(width: r.rw(8)),
                     Expanded(
-                      child: _SkeletonBar(
-                        height: r.rh(36),
-                        radius: r.radiusSm,
-                      ),
+                      child: _SkeletonBar(height: r.rh(36), radius: r.radiusSm),
                     ),
                     SizedBox(width: r.rw(8)),
                     Expanded(
-                      child: _SkeletonBar(
-                        height: r.rh(36),
-                        radius: r.radiusSm,
-                      ),
+                      child: _SkeletonBar(height: r.rh(36), radius: r.radiusSm),
                     ),
                   ],
                 ),
@@ -1438,10 +1409,7 @@ class _ThreadRowShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(12),
-        vertical: r.rh(14),
-      ),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(12), vertical: r.rh(14)),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(r.radiusMd),

@@ -9,6 +9,16 @@ import type { ApiError, AuthSession } from "./types";
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/v1";
 
+export function resolveMediaUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const origin = API_BASE.replace(/\/v1\/?$/, "");
+  if (trimmed.startsWith("/")) return `${origin}${trimmed}`;
+  return `${API_BASE}/${trimmed}`;
+}
+
 type RequestOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
   auth?: boolean;

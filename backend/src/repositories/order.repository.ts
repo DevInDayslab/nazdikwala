@@ -273,6 +273,27 @@ export class OrderRepository {
     return order;
   }
 
+  async updateOrderBill(
+    orderId: string,
+    input: {
+      deliveryFee: string;
+      discountAmount: string;
+      totalAmount: string;
+    },
+  ) {
+    const rows = await this.db
+      .update(orders)
+      .set({
+        deliveryFee: input.deliveryFee,
+        discountAmount: input.discountAmount,
+        totalAmount: input.totalAmount,
+        updatedAt: new Date(),
+      })
+      .where(eq(orders.id, orderId))
+      .returning();
+    return rows[0] ?? null;
+  }
+
   async completeIfDelivered(orderId: string, changedByUserId?: string) {
     const order = await this.findById(orderId);
     if (!order || autoCompleteAfter(order.orderStatus) !== "COMPLETED") {

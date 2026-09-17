@@ -90,6 +90,15 @@ void main() {
       ),
     );
 
+    await tester.enterText(
+      find.byKey(const Key('fulfillment_fee_field')),
+      '20',
+    );
+    await tester.enterText(
+      find.byKey(const Key('upi_id_field')),
+      'sharmastore@upi',
+    );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('launch_store_button')));
     await tester.pumpAndSettle();
 

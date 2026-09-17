@@ -44,10 +44,14 @@ class OrdersRepositoryImpl {
 
   Future<VendorOrderApiDetail> acceptOrder(
     String vendorId,
-    String orderId,
-  ) async {
+    String orderId, {
+    int? deliveryFeeMinor,
+  }) async {
     final body = await _apiClient.postJson(
       '/v1/vendors/$vendorId/orders/$orderId/accept',
+      body: {
+        if (deliveryFeeMinor != null) 'deliveryFeeMinor': deliveryFeeMinor,
+      },
     );
     return VendorOrderApiDetail.fromJson(body);
   }

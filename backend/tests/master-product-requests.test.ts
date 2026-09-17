@@ -119,6 +119,17 @@ describe("master product requests", () => {
     const listed = listResponse.json() as { data: Array<{ id: string }> };
     expect(listed.data.some((row) => row.id === created.id)).toBe(true);
 
+    const dashboardResponse = await app.inject({
+      method: "GET",
+      url: "/v1/admin/dashboard",
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(dashboardResponse.statusCode).toBe(200);
+    const dashboard = dashboardResponse.json() as {
+      pendingProductRequestCount: number;
+    };
+    expect(dashboard.pendingProductRequestCount).toBeGreaterThanOrEqual(1);
+
     const reviewResponse = await app.inject({
       method: "POST",
       url: `/v1/admin/master-product-requests/${created.id}/review`,

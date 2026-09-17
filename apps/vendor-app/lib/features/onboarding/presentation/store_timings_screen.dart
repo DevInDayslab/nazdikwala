@@ -51,6 +51,7 @@ class _StoreTimingsScreenState extends ConsumerState<StoreTimingsScreen> {
     _weeklyOff = closedDays.isEmpty
         ? {Weekday.sunday}
         : closedDays.toSet();
+    _weeklyOff = _withAtLeastOneOpenDay(_weeklyOff);
 
     final sample = openDays.isNotEmpty
         ? openDays.first
@@ -70,6 +71,7 @@ class _StoreTimingsScreenState extends ConsumerState<StoreTimingsScreen> {
   }
 
   OperatingHoursConfig _buildConfig() {
+    final weeklyOff = _withAtLeastOneOpenDay(_weeklyOff);
     return OperatingHoursConfig(
       autoAvailabilityEnabled: true,
       manualOnline: true,
@@ -77,11 +79,23 @@ class _StoreTimingsScreenState extends ConsumerState<StoreTimingsScreen> {
         for (final day in Weekday.values)
           DaySchedule(
             day: day,
-            isClosed: _weeklyOff.contains(day),
+            isClosed: weeklyOff.contains(day),
             openMinutes: _openMinutes,
             closeMinutes: _closeMinutes,
           ),
       ],
+    );
+  }
+
+  /// Weekly off can be empty (open every day) but never all 7 days closed.
+  Set<Weekday> _withAtLeastOneOpenDay(Set<Weekday> weeklyOff) {
+    if (weeklyOff.length < Weekday.values.length) return weeklyOff;
+    return {...weeklyOff}..remove(Weekday.monday);
+  }
+
+  void _showKeepOneDayOpenMessage() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Keep at least one day open')),
     );
   }
 
@@ -108,20 +122,25 @@ class _StoreTimingsScreenState extends ConsumerState<StoreTimingsScreen> {
   }
 
   Future<void> _toggleWeeklyOff(Weekday day) async {
-    setState(() {
-      if (_weeklyOff.contains(day)) {
-        // Keep at least one open day.
-        if (_weeklyOff.length >= Weekday.values.length - 1) return;
-        _weeklyOff = {..._weeklyOff}..remove(day);
-      } else {
-        _weeklyOff = {..._weeklyOff, day};
-      }
-    });
+    if (_weeklyOff.contains(day)) {
+      setState(() => _weeklyOff = {..._weeklyOff}..remove(day));
+      await _persist();
+      return;
+    }
+    if (_weeklyOff.length >= Weekday.values.length - 1) {
+      _showKeepOneDayOpenMessage();
+      return;
+    }
+    setState(() => _weeklyOff = {..._weeklyOff, day});
     await _persist();
   }
 
   Future<void> _onLaunch() async {
     if (_launching) return;
+    if (_weeklyOff.length >= Weekday.values.length) {
+      _showKeepOneDayOpenMessage();
+      return;
+    }
     setState(() => _launching = true);
     await _persist();
     final config = _buildConfig();

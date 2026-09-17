@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { LoadingState } from "@/components/admin/ui";
 import { useAuth } from "@/features/auth/auth-context";
 
 const NAV_ITEMS = [
@@ -16,6 +18,7 @@ const NAV_ITEMS = [
   { href: "/admin/ads", label: "Ads" },
   { href: "/admin/coupons", label: "Coupons" },
   { href: "/admin/catalogue", label: "Catalogue" },
+  { href: "/admin/catalogue?tab=requests", label: "Addition requests" },
   { href: "/admin/verticals", label: "Verticals" },
   { href: "/admin/reports", label: "Reports" },
   { href: "/admin/notifications", label: "Notifications" },
@@ -23,9 +26,41 @@ const NAV_ITEMS = [
   { href: "/admin/settings", label: "Settings" },
 ];
 
+function isNavActive(
+  item: { href: string; exact?: boolean },
+  pathname: string,
+  searchParams: { get: (key: string) => string | null },
+) {
+  const [path, query] = item.href.split("?");
+  if (item.exact) return pathname === path;
+  if (query) {
+    const params = new URLSearchParams(query);
+    if (pathname !== path) return false;
+    return [...params.entries()].every(
+      ([key, value]) => searchParams.get(key) === value,
+    );
+  }
+  if (path === "/admin/catalogue" && searchParams.get("tab") === "requests") {
+    return false;
+  }
+  return pathname.startsWith(path);
+}
+
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { user, logout } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { user, logout, isAuthenticated, isLoading } = useAuth();
+
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      router.replace("/admin/login");
+    }
+  }, [isAuthenticated, isLoading, router]);
+
+  if (!isLoading && !isAuthenticated) {
+    return null;
+  }
 
   return (
     <div className="admin-layout">
@@ -36,9 +71,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
         <nav className="sidebar-nav">
           {NAV_ITEMS.map((item) => {
-            const active = item.exact
-              ? pathname === item.href
-              : pathname.startsWith(item.href);
+            const active = isNavActive(item, pathname, searchParams);
             return (
               <Link
                 key={item.href}
@@ -63,7 +96,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
       </aside>
-      <div className="admin-content">{children}</div>
+      <div className="admin-content">
+        {isLoading ? <LoadingState variant="dashboard" /> : children}
+      </div>
     </div>
   );
 }

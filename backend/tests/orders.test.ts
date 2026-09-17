@@ -227,6 +227,133 @@ describe("orders API", () => {
     60000,
   );
 
+  it(
+    "lets the vendor set a per-order delivery fee and returns shop distance",
+    async () => {
+      if (!hasDatabase) return;
+
+      const token = await loginCustomer("43310");
+      const discovery = await app.inject({
+        method: "GET",
+        url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000`,
+      });
+      const shop = (
+        discovery.json() as {
+          vendors: Array<{
+            id: string;
+            name: string;
+            latitude: number;
+            longitude: number;
+          }>;
+        }
+      ).vendors.find((vendor) => vendor.name === "Punjabi Dhaba");
+      expect(shop).toBeTruthy();
+
+      const catalogue = await app.inject({
+        method: "GET",
+        url: `/v1/vendors/${shop!.id}/catalogue`,
+      });
+      const product = (
+        catalogue.json() as {
+          products: Array<{ id: string }>;
+        }
+      ).products[0];
+      expect(product).toBeTruthy();
+
+      const cartPut = await app.inject({
+        method: "PUT",
+        url: "/v1/cart",
+        headers: { authorization: `Bearer ${token}` },
+        payload: {
+          vendorId: shop!.id,
+          items: [{ productId: product!.id, quantity: 1 }],
+        },
+      });
+      expect(cartPut.statusCode).toBe(200);
+
+      const addressResponse = await app.inject({
+        method: "POST",
+        url: "/v1/me/addresses",
+        headers: { authorization: `Bearer ${token}` },
+        payload: {
+          label: "Home",
+          addressLine: "12 MP Nagar",
+          city: "Bhopal",
+          postalCode: "462011",
+          latitude: shop!.latitude + 0.009,
+          longitude: shop!.longitude,
+        },
+      });
+      expect(addressResponse.statusCode).toBe(200);
+      const addressId = (addressResponse.json() as { id: string }).id;
+
+      const createResponse = await app.inject({
+        method: "POST",
+        url: "/v1/orders",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "idempotency-key": `order-fee-${Date.now()}`,
+        },
+        payload: {
+          vendorId: shop!.id,
+          fulfillmentType: "VENDOR_DELIVERY",
+          paymentMode: "DIRECT_UPI",
+          customerAddressId: addressId,
+        },
+      });
+      expect(createResponse.statusCode).toBe(200);
+      const created = createResponse.json() as {
+        order: {
+          id: string;
+          distance: string | null;
+          distanceMeters: number | null;
+          bill: {
+            deliveryFeeMinor: number;
+            subtotalMinor: number;
+            totalAmountMinor: number;
+          };
+        };
+      };
+      expect(created.order.distanceMeters).toBeGreaterThan(900);
+      expect(created.order.distance).toBeTruthy();
+      const defaultFee = created.order.bill.deliveryFeeMinor;
+      expect(defaultFee).toBeGreaterThan(0);
+
+      const customFeeMinor = 9900;
+      const acceptResponse = await app.inject({
+        method: "POST",
+        url: `/v1/vendors/${shop!.id}/orders/${created.order.id}/accept`,
+        headers: { authorization: `Bearer ${token}` },
+        payload: { deliveryFeeMinor: customFeeMinor },
+      });
+      expect(acceptResponse.statusCode).toBe(200);
+      const accepted = acceptResponse.json() as {
+        orderStatus: string;
+        distance: string | null;
+        bill: {
+          deliveryFeeMinor: number;
+          subtotalMinor: number;
+          totalAmountMinor: number;
+        };
+      };
+      expect(accepted.orderStatus).toBe("CONFIRMED");
+      expect(accepted.bill.deliveryFeeMinor).toBe(customFeeMinor);
+      expect(accepted.bill.totalAmountMinor).toBe(
+        created.order.bill.totalAmountMinor - defaultFee + customFeeMinor,
+      );
+      expect(accepted.distance).toBeTruthy();
+
+      const overCap = await app.inject({
+        method: "POST",
+        url: `/v1/vendors/${shop!.id}/orders/${created.order.id}/accept`,
+        headers: { authorization: `Bearer ${token}` },
+        payload: { deliveryFeeMinor: 50001 },
+      });
+      expect(overCap.statusCode).toBe(400);
+    },
+    60000,
+  );
+
   it("rejects service provider orders", async () => {
     if (!hasDatabase) return;
 

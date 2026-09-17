@@ -97,6 +97,13 @@ void main() {
     expect(find.text('Restaurant & Food'), findsOneWidget);
     expect(find.text('Cafe & Beverages'), findsOneWidget);
     expect(find.text('FSSAI LICENSE NUMBER'), findsOneWidget);
+    expect(find.text('12345678901234'), findsOneWidget);
+
+    final fssaiField = tester.widget<TextField>(
+      find.byKey(const Key('fssai_license_field')),
+    );
+    expect(fssaiField.controller?.text, isEmpty);
+    expect(fssaiField.decoration?.hintText, '12345678901234');
 
     final check = tester.widget<Container>(
       find
@@ -108,6 +115,21 @@ void main() {
     );
     final decoration = check.decoration! as BoxDecoration;
     expect(decoration.color, AppColors.brandOrange);
+
+    await tester.tap(find.text('Cafe & Beverages'));
+    await tester.pumpAndSettle();
+
+    var next = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    expect(next.onPressed, isNull);
+
+    await tester.enterText(
+      find.byKey(const Key('fssai_license_field')),
+      '12345678901234',
+    );
+    await tester.pump();
+
+    next = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    expect(next.onPressed, isNotNull);
   });
 
   testWidgets('selecting retail shows shop subtypes and requires a type',
@@ -170,6 +192,15 @@ void main() {
     expect(next.onPressed, isNull);
 
     await tester.enterText(find.byType(TextField).first, 'Cloud kitchen');
+    await tester.pump();
+
+    next = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    expect(next.onPressed, isNull);
+
+    await tester.enterText(
+      find.byKey(const Key('fssai_license_field')),
+      '12345678901234',
+    );
     await tester.pump();
 
     next = tester.widget<ElevatedButton>(find.byType(ElevatedButton));

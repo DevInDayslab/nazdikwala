@@ -3,6 +3,17 @@ import 'vendor_business_category.dart';
 /// Primary operating choice on Step 5 (fulfillment / service location).
 enum OperatingModeOption { primary, secondary }
 
+/// Vendor delivery / visit charge in rupees. 0 is free.
+const int kMinVendorFeeRupees = 0;
+const int kMaxVendorFeeRupees = 500;
+
+bool isValidVendorFeeRupees(String value) {
+  final parsed = int.tryParse(value.trim());
+  return parsed != null &&
+      parsed >= kMinVendorFeeRupees &&
+      parsed <= kMaxVendorFeeRupees;
+}
+
 /// Category-aware copy and defaults for the fulfillment & payment step.
 class FulfillmentOnboardingConfig {
   const FulfillmentOnboardingConfig({
@@ -12,7 +23,6 @@ class FulfillmentOnboardingConfig {
     required this.secondaryModeLabel,
     required this.defaultMode,
     required this.feeLabel,
-    required this.defaultFeeRupees,
     required this.launchCtaLabel,
     required this.showsFeeForPrimaryMode,
     required this.showsFeeForSecondaryMode,
@@ -24,7 +34,6 @@ class FulfillmentOnboardingConfig {
   final String secondaryModeLabel;
   final OperatingModeOption defaultMode;
   final String feeLabel;
-  final int defaultFeeRupees;
   final String launchCtaLabel;
   final bool showsFeeForPrimaryMode;
   final bool showsFeeForSecondaryMode;
@@ -62,7 +71,6 @@ class FulfillmentOnboardingConfig {
             ? OperatingModeOption.secondary
             : OperatingModeOption.primary,
         feeLabel: 'Visiting / Travel Charge (₹)',
-        defaultFeeRupees: 49,
         launchCtaLabel: 'Start Accepting Bookings',
         showsFeeForPrimaryMode: true,
         showsFeeForSecondaryMode: false,
@@ -76,7 +84,6 @@ class FulfillmentOnboardingConfig {
       secondaryModeLabel: 'Self-Pickup Only',
       defaultMode: OperatingModeOption.primary,
       feeLabel: 'Delivery Charge per order (₹)',
-      defaultFeeRupees: 20,
       launchCtaLabel: 'Launch My Store',
       showsFeeForPrimaryMode: true,
       showsFeeForSecondaryMode: false,
