@@ -30,6 +30,7 @@ import '../../messages/application/messages_provider.dart';
 import '../../notifications/application/push_notifications_provider.dart';
 import '../../../core/notifications/vendor_push_navigation.dart';
 import '../../orders/application/orders_provider.dart';
+import '../../orders/application/vendor_ops_sync_provider.dart';
 import '../../orders/domain/order_details.dart';
 import '../../orders/domain/rider_assignment.dart';
 import '../../orders/domain/vendor_order.dart';
@@ -77,9 +78,9 @@ class VendorShellScreen extends ConsumerStatefulWidget {
   ConsumerState<VendorShellScreen> createState() => _VendorShellScreenState();
 }
 
-class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
+class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
+    with WidgetsBindingObserver {
   late VendorNavItem _selected;
-  Timer? _liveDataTimer;
   String? _cycledStatus;
   bool _updatingBranding = false;
 
@@ -99,12 +100,14 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
   void initState() {
     super.initState();
     _selected = widget.initialTab;
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!AppConfig.useApi) return;
       syncPendingVendorBranding(ref);
-      _startLiveRefresh();
       unawaited(ref.read(vendorMessagesProvider.notifier).startInboxWatch());
+      unawaited(ref.read(vendorOpsSyncProvider.notifier).start());
       VendorPushNavigation.onTap = _handlePushPayload;
+      VendorPushNavigation.onForeground = _handleForegroundPush;
       unawaited(initializeVendorPushNotifications(ref));
     });
   }
@@ -143,53 +146,42 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     }
   }
 
-  void _startLiveRefresh() {
-    _liveDataTimer?.cancel();
-    if (!AppConfig.useApi) return;
-    _liveDataTimer = Timer.periodic(const Duration(seconds: 20), (_) {
-      if (!mounted) return;
-      switch (_selected) {
-        case VendorNavItem.orders:
-          unawaited(ref.read(ordersProvider.notifier).refresh());
-        case VendorNavItem.dashboard:
-          ref.invalidate(dashboardProvider);
-        case VendorNavItem.catalog:
-          unawaited(ref.read(catalogProvider.notifier).refresh());
-        case VendorNavItem.messages:
-        case VendorNavItem.store:
-          break;
-      }
-    });
+  void _handleForegroundPush(Map<String, String> payload) {
+    final orderId = payload['orderId']?.trim();
+    if (orderId != null && orderId.isNotEmpty) {
+      unawaited(ref.read(ordersProvider.notifier).syncRemoteOrder(orderId));
+      return;
+    }
+    _refreshLive();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && AppConfig.useApi) {
+      _refreshLive();
+    }
   }
 
   @override
   void dispose() {
     VendorPushNavigation.onTap = null;
-    _liveDataTimer?.cancel();
+    VendorPushNavigation.onForeground = null;
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   void _selectTab(VendorNavItem item) {
     if (_selected == item) return;
     setState(() => _selected = item);
+  }
+
+  void _refreshLive() {
     if (!AppConfig.useApi) return;
-    if (item == VendorNavItem.messages) {
-      unawaited(ref.read(vendorMessagesProvider.notifier).refresh());
-      unawaited(ref.read(vendorMessagesProvider.notifier).startInboxWatch());
-    } else {
-      unawaited(ref.read(vendorMessagesProvider.notifier).stopInboxWatch());
-    }
-    if (item == VendorNavItem.dashboard) {
-      ref.invalidate(dashboardProvider);
-    } else if (item == VendorNavItem.orders) {
-      unawaited(ref.read(ordersProvider.notifier).refresh());
-    }
+    unawaited(ref.read(vendorOpsSyncProvider.notifier).refreshAll());
   }
 
   void _refreshDashboard() {
-    if (!AppConfig.useApi) return;
-    ref.invalidate(dashboardProvider);
-    ref.invalidate(ordersProvider);
+    _refreshLive();
   }
 
   Future<void> _openThread(MessageThread thread) async {
@@ -205,21 +197,10 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
 
     VendorConversation? conversation;
     if (AppConfig.useApi) {
-      try {
-        conversation = await ref
-            .read(vendorMessagesProvider.notifier)
-            .loadConversation(thread.id);
-        await ref.read(vendorMessagesProvider.notifier).markRead(thread.id);
-      } catch (error) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Could not open conversation: $error'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-        return;
-      }
+      conversation = ref
+          .read(vendorMessagesProvider)
+          .value
+          ?.conversationsById[thread.id];
     }
 
     if (!mounted) return;
@@ -256,6 +237,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
         await ref.read(vendorProfileProvider.notifier).setStatus(next);
       } catch (error) {
         if (!mounted) return;
+        setState(() => _cycledStatus = current);
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(error.toString())));
@@ -506,12 +488,14 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
                       filePath: path,
                       purpose: 'product_image',
                     );
-                    await uploader.enhanceImage(uploaded.assetId);
+                    final enhanced = await uploader.enhanceImage(
+                      uploaded.assetId,
+                    );
                     if (!mounted) return null;
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Photo enhanced')),
                     );
-                    return null;
+                    return enhanced.localPath;
                   } on Object catch (error) {
                     if (!mounted) return null;
                     ScaffoldMessenger.of(
@@ -567,8 +551,11 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
       detailsLoader: detailsLoader,
       onMarkReadyForPickup: (current) =>
           _advanceOrderStatus(order, toStatus: current.markReadyApiStatus!),
-      onMarkOutForDelivery: (current, rider) =>
-          _advanceOrderStatus(order, toStatus: 'DELIVERED', rider: rider),
+      onMarkOutForDelivery: (current, rider) => _advanceOrderStatus(
+        order,
+        toStatus: current.dispatchApiStatus,
+        rider: rider,
+      ),
       onConfirmPaymentReceived: _confirmPaymentForDetails,
       onDenyPayment: _denyPaymentForDetails,
       onAssignPlatformDelivery: (current) {
@@ -630,6 +617,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
               },
               onReject: () async {
                 await ref.read(ordersProvider.notifier).rejectOrder(order);
+                _refreshDashboard();
                 if (routeContext.mounted) {
                   Navigator.of(routeContext).pop();
                 }
@@ -638,6 +626,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
                 final accepted = await ref
                     .read(ordersProvider.notifier)
                     .acceptOrder(order, deliveryFeeMinor: deliveryFeeMinor);
+                _refreshDashboard();
                 if (!routeContext.mounted) return;
                 if (accepted.needsVendorPaymentConfirmation) {
                   await Navigator.of(routeContext).pushReplacement(
@@ -724,7 +713,8 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     final cached = orderId == null || orderId.isEmpty
         ? null
         : notifier.peekOrderDetail(orderId);
-    final initial = cached?.toOrderDetails() ?? OrderDetails.fromVendorOrder(order);
+    final initial =
+        cached?.toOrderDetails() ?? OrderDetails.fromVendorOrder(order);
     final hydrate = notifier.orderDetailsFor(order);
     if (!mounted) return;
     Navigator.of(context).push(
@@ -805,15 +795,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
     final shopId =
         profile?.nazdikwalaId ??
         (AppConfig.useApi ? '' : ShopQrPreviewData.shopId);
-    final catalogAsync = _selected == VendorNavItem.catalog
-        ? ref.watch(catalogProvider)
-        : const AsyncValue<List<CatalogItem>>.loading();
-    final ordersAsync = _selected == VendorNavItem.orders
-        ? ref.watch(ordersProvider)
-        : const AsyncValue<VendorOrdersState>.loading();
-    final dashboardAsync = _selected == VendorNavItem.dashboard
-        ? ref.watch(dashboardProvider)
-        : const AsyncValue<VendorDashboard>.loading();
+    final catalogAsync = ref.watch(catalogProvider);
+    final ordersAsync = ref.watch(ordersProvider);
+    final dashboardAsync = ref.watch(dashboardProvider);
 
     switch (_selected) {
       case VendorNavItem.dashboard:
@@ -834,7 +818,8 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
                   Text(error.toString(), textAlign: TextAlign.center),
                   const SizedBox(height: 16),
                   FilledButton(
-                    onPressed: () => ref.invalidate(dashboardProvider),
+                    onPressed: () =>
+                        ref.read(dashboardProvider.notifier).refresh(),
                     child: const Text('Retry'),
                   ),
                 ],
@@ -884,7 +869,8 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen> {
                   Text(error.toString(), textAlign: TextAlign.center),
                   const SizedBox(height: 16),
                   FilledButton(
-                    onPressed: () => ref.invalidate(ordersProvider),
+                    onPressed: () =>
+                        ref.read(ordersProvider.notifier).refresh(),
                     child: const Text('Retry'),
                   ),
                 ],

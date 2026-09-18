@@ -27,6 +27,7 @@ class NewOrderRequest {
     required this.taxesLabel,
     required this.deliveryAddress,
     required this.acceptWindow,
+    this.expiresAt,
     this.customerPhotoUrl,
     this.chatThreadId,
     this.shopDistanceLabel,
@@ -47,6 +48,7 @@ class NewOrderRequest {
   final String taxesLabel;
   final String deliveryAddress;
   final Duration acceptWindow;
+  final DateTime? expiresAt;
 
   /// Optional inbox thread id used to open in-app chat for this customer.
   final String? chatThreadId;

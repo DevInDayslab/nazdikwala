@@ -42,7 +42,12 @@ class _GatedCartRepository implements CartRepository {
     final gate = Completer<void>();
     putGates.add(gate);
     await gate.future;
-    stored = CartState.collapsed(items: items);
+    stored = CartState.collapsed(
+      items: [
+        ...stored.items.where((item) => item.sellerId != vendorId),
+        ...items,
+      ],
+    );
     return stored;
   }
 }
@@ -231,7 +236,7 @@ void main() {
     expect(cart.itemCountForSeller('missing-shop'), 0);
   });
 
-  test('addProduct ignores a product from a different vendor', () async {
+  test('addProduct keeps products from different vendors', () async {
     final container = await createCustomerTestContainer();
     addTearDown(container.dispose);
 
@@ -240,30 +245,28 @@ void main() {
     notifier.addProduct(ProductsMockData.detailFor('running-shoes'));
 
     final cart = container.read(cartProvider);
-    expect(cart.items.length, 1);
-    expect(cart.items.first.productId, 'iphone-15');
+    expect(cart.items.length, 2);
     expect(
-      notifier.conflictingSellerName(
-        ProductsMockData.detailFor('running-shoes').seller.shopId,
-      ),
-      'Shiv Electronics',
+      cart.items.map((item) => item.productId),
+      containsAll(['iphone-15', 'running-shoes']),
     );
+    expect(cart.sellerGroups.length, 2);
   });
 
-  test('replaceCartThenAdd clears the previous vendor then adds', () async {
+  test('removeSellerItems leaves other shops in the cart', () async {
     final container = await createCustomerTestContainer();
     addTearDown(container.dispose);
 
     final notifier = await cartOf(container);
     notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
-    await notifier.replaceCartThenAdd(
-      ProductsMockData.detailFor('running-shoes'),
-    );
+    notifier.addProduct(ProductsMockData.detailFor('running-shoes'));
+
+    notifier.removeSellerItems('shiv-electronics');
 
     final cart = container.read(cartProvider);
     expect(cart.items.length, 1);
-    expect(cart.items.first.productId, 'running-shoes');
-    expect(cart.items.first.sellerId, 'fresh-mart');
+    expect(cart.items.single.productId, 'running-shoes');
+    expect(cart.sellerGroups.single.sellerId, 'fresh-mart');
   });
 
   test('collapseCartLines keeps the last row per product', () {
@@ -358,6 +361,32 @@ void main() {
 
       expect(container.read(cartProvider).items.single.quantity, 3);
       expect(container.read(cartProvider).items, hasLength(1));
+      expect(repo.putCount, 2);
+    });
+
+    test('flush PUTs each seller separately and keeps both shops', () async {
+      final container = await apiCartContainer();
+      addTearDown(container.dispose);
+
+      final notifier = container.read(cartProvider.notifier);
+      await Future<void>.delayed(Duration.zero);
+      repo.completeNextGet();
+      await Future<void>.delayed(Duration.zero);
+
+      notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
+      notifier.addProduct(ProductsMockData.detailFor('running-shoes'));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(repo.putGates, hasLength(1));
+      repo.completeNextPut();
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.putGates, hasLength(1));
+      repo.completeNextPut();
+      await Future<void>.delayed(Duration.zero);
+
+      final cart = container.read(cartProvider);
+      expect(cart.items, hasLength(2));
+      expect(cart.sellerGroups, hasLength(2));
       expect(repo.putCount, 2);
     });
   });

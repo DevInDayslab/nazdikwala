@@ -83,6 +83,7 @@ final vendorProductsProvider =
 );
 
 const kDiscoveryPageLimit = 100;
+const kSearchPageLimit = 20;
 const kSearchRadiusMeters = 50000;
 
 final searchResultsProvider = FutureProvider.family<SearchResult, String>(
@@ -91,14 +92,13 @@ final searchResultsProvider = FutureProvider.family<SearchResult, String>(
     if (!AppConfig.useApi || trimmed.isEmpty) {
       return const SearchResult();
     }
-    await awaitResolvedCoordinates(ref);
     final coordinates = ref.watch(currentCoordinatesProvider);
     return ref.watch(discoveryRepositoryProvider).search(
           trimmed,
           lat: coordinates.latitude,
           lng: coordinates.longitude,
           radiusMeters: kSearchRadiusMeters,
-          limit: kDiscoveryPageLimit,
+          limit: kSearchPageLimit,
         );
   },
 );

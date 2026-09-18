@@ -76,16 +76,22 @@ class PremiumSubscriptionStatus {
     this.planName,
     this.status,
     this.expiresAt,
+    this.priceMinor = 9900,
   });
 
   factory PremiumSubscriptionStatus.fromJson(Map<String, dynamic> json) {
     final subscription = json['subscription'] as Map<String, dynamic>?;
     final plan = subscription?['plan'] as Map<String, dynamic>?;
+    final plans = json['plans'] as List<dynamic>? ?? [];
+    final listed = plans.isNotEmpty ? plans.first as Map<String, dynamic> : null;
     return PremiumSubscriptionStatus(
       isPremium: json['isPremium'] as bool? ?? false,
-      planName: plan?['name'] as String?,
+      planName: plan?['name'] as String? ?? listed?['name'] as String?,
       status: subscription?['status'] as String?,
       expiresAt: DateTime.tryParse(subscription?['expiresAt'] as String? ?? ''),
+      priceMinor: plan?['priceMinor'] as int? ??
+          listed?['priceMinor'] as int? ??
+          9900,
     );
   }
 
@@ -93,4 +99,5 @@ class PremiumSubscriptionStatus {
   final String? planName;
   final String? status;
   final DateTime? expiresAt;
+  final int priceMinor;
 }

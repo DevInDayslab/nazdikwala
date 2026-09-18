@@ -33,8 +33,9 @@ import {
 } from "./platform.service.js";
 
 export function createServices(repos: Repositories, config: Env) {
-  const auth = new AuthService(repos, config);
-  const discovery = new DiscoveryService(repos);
+  const subscription = new SubscriptionService(repos, config);
+  const auth = new AuthService(repos, config, subscription);
+  const discovery = new DiscoveryService(repos, subscription);
   const catalog = new CatalogService(repos);
   const profile = new ProfileService(repos);
   const product = new ProductService(repos);
@@ -47,7 +48,6 @@ export function createServices(repos: Repositories, config: Env) {
     whatsapp,
   );
   const wallet = new WalletService(repos, config);
-  const subscription = new SubscriptionService(repos, config);
   const payment = new PaymentService(repos, config, { wallet, subscription });
   const order = new OrderService(repos, config, {
     notify: notificationDispatch,
@@ -57,9 +57,7 @@ export function createServices(repos: Repositories, config: Env) {
   const coupon = new CouponService(repos);
   const notification = new NotificationService(repos);
   const media = new MediaService(repos, config);
-  const vendor = new VendorService(repos, config, (vendorId) =>
-    order.expirePendingForVendor(vendorId),
-  );
+  const vendor = new VendorService(repos, config);
   const vendorCatalog = new VendorCatalogService(repos, notificationDispatch);
   const messaging = new MessagingService(repos);
   const verticals = new VerticalsService(repos, notificationDispatch);

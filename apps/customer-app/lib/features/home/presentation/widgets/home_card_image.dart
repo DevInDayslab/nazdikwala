@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/network/api_url_resolver.dart';
 import '../../../../core/theme/app_responsive.dart';
 
 class HomeCardImage extends StatelessWidget {
@@ -50,7 +51,7 @@ class HomeCardImage extends StatelessWidget {
   }
 
   Widget _buildImage(BuildContext context) {
-    final url = imageUrl;
+    final url = ApiUrlResolver.resolve(imageUrl);
     if (url == null || url.isEmpty) {
       return _Placeholder(
         color: imageColor,
@@ -129,12 +130,13 @@ Widget cachedRemoteImage({
   BoxFit fit = BoxFit.cover,
   Widget? error,
 }) {
+  final resolved = ApiUrlResolver.resolve(url) ?? url;
   final pixelRatio = View.of(context).devicePixelRatio;
   final cacheWidth = cachePx(width, pixelRatio);
   final cacheHeight = cachePx(height, pixelRatio);
   if (_inWidgetTest) {
     return Image.network(
-      url,
+      resolved,
       width: width,
       height: height,
       fit: fit,
@@ -145,7 +147,7 @@ Widget cachedRemoteImage({
     );
   }
   return CachedNetworkImage(
-    imageUrl: url,
+    imageUrl: resolved,
     width: width,
     height: height,
     fit: fit,

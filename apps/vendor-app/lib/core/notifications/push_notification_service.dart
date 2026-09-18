@@ -25,14 +25,17 @@ class PushNotificationService {
   bool _initialized = false;
   String? _currentToken;
   void Function(Map<String, String> payload)? onNotificationTap;
+  void Function(Map<String, String> payload)? onForegroundMessage;
 
   String? get currentToken => _currentToken;
 
   Future<bool> initialize({
     required void Function(Map<String, String> payload) onTap,
+    void Function(Map<String, String> payload)? onForeground,
   }) async {
     if (_initialized) return _currentToken != null;
     onNotificationTap = onTap;
+    onForegroundMessage = onForeground;
 
     if (!DefaultFirebaseOptions.isConfigured) {
       return false;
@@ -113,12 +116,13 @@ class PushNotificationService {
   }
 
   Future<void> _showForegroundNotification(RemoteMessage message) async {
+    final payload = NotificationDeepLink.fromRemoteMessageData(message.data);
+    onForegroundMessage?.call(payload);
+
     final notification = message.notification;
     if (notification == null) return;
 
-    final payload = NotificationDeepLink.encodePayload(
-      NotificationDeepLink.fromRemoteMessageData(message.data),
-    );
+    final encodedPayload = NotificationDeepLink.encodePayload(payload);
 
     await _localNotifications.show(
       notification.hashCode,
@@ -134,7 +138,7 @@ class PushNotificationService {
         ),
         iOS: DarwinNotificationDetails(),
       ),
-      payload: payload,
+      payload: encodedPayload,
     );
   }
 }

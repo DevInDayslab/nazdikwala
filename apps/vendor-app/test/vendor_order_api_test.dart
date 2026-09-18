@@ -18,11 +18,7 @@ void main() {
         'imageUrl': null,
       },
       'items': [
-        {
-          'name': 'Apple 1kg',
-          'quantity': 1,
-          'lineTotalMinor': 18000,
-        },
+        {'name': 'Apple 1kg', 'quantity': 1, 'lineTotalMinor': 18000},
       ],
       'bill': {'taxAmountMinor': 0},
     });
@@ -35,6 +31,8 @@ void main() {
     expect(mapped.fulfillmentLabel, 'Self-pickup');
     expect(mapped.customerSubtitle, 'Customer will collect from your shop');
     expect(mapped.distanceLabel, 'Customer will collect from your shop');
+    expect(vendorFulfilledChipLabel(isPickup: true), 'PICKED UP');
+    expect(vendorFulfilledChipLabel(isPickup: false), 'DELIVERED');
   });
 
   test('maps delivery fee, total, and shop distance for accept', () {
@@ -65,30 +63,33 @@ void main() {
     expect(request.totalMinorFor(9900), 29900);
   });
 
-  test('pickup accept mapping uses collect copy instead of missing address', () {
-    final detail = VendorOrderApiDetail.fromJson({
-      'id': 'order-3',
-      'orderNumber': 'NW-3',
-      'orderStatus': 'PENDING_VENDOR_ACCEPTANCE',
-      'fulfillmentType': 'SELF_PICKUP',
-      'totalAmountMinor': 18000,
-      'paymentMode': 'COD',
-      'paymentStatus': 'PENDING',
-      'customer': {'name': 'Neha Gupta', 'phone': '9800000000'},
-      'items': [
-        {'name': 'Biryani', 'quantity': 1, 'lineTotalMinor': 18000},
-      ],
-      'bill': {'taxAmountMinor': 0},
-    });
+  test(
+    'pickup accept mapping uses collect copy instead of missing address',
+    () {
+      final detail = VendorOrderApiDetail.fromJson({
+        'id': 'order-3',
+        'orderNumber': 'NW-3',
+        'orderStatus': 'PENDING_VENDOR_ACCEPTANCE',
+        'fulfillmentType': 'SELF_PICKUP',
+        'totalAmountMinor': 18000,
+        'paymentMode': 'COD',
+        'paymentStatus': 'PENDING',
+        'customer': {'name': 'Neha Gupta', 'phone': '9800000000'},
+        'items': [
+          {'name': 'Biryani', 'quantity': 1, 'lineTotalMinor': 18000},
+        ],
+        'bill': {'taxAmountMinor': 0},
+      });
 
-    final request = detail.toNewOrderRequest();
-    expect(request.isDelivery, isFalse);
-    expect(request.isPickup, isTrue);
-    expect(request.fulfillmentLabel, 'Self-pickup');
-    expect(request.headerSubtitle, 'Customer will collect from your shop');
-    expect(request.distanceLabel, 'Customer will collect from your shop');
-    expect(request.deliveryAddress, 'Customer will pick up at your shop');
-  });
+      final request = detail.toNewOrderRequest();
+      expect(request.isDelivery, isFalse);
+      expect(request.isPickup, isTrue);
+      expect(request.fulfillmentLabel, 'Self-pickup');
+      expect(request.headerSubtitle, 'Customer will collect from your shop');
+      expect(request.distanceLabel, 'Customer will collect from your shop');
+      expect(request.deliveryAddress, 'Customer will pick up at your shop');
+    },
+  );
 
   test('EXPIRED CANCELLED and REJECTED do not map to preparing', () {
     VendorOrderApiSummary summary(String status) {
@@ -135,7 +136,36 @@ void main() {
 
     final mapped = detail.toOrderDetails();
     expect(mapped.isTerminal, isTrue);
+    expect(mapped.statusTimelineLabel, 'Not accepted');
     expect(mapped.canMarkReadyForPickup, isFalse);
     expect(mapped.canMarkOutForDelivery, isFalse);
+  });
+
+  test('pending accept window uses expiresAt and 5 minute fallback', () {
+    final withExpiry = VendorOrderApiSummary.fromJson({
+      'id': 'order-exp',
+      'orderNumber': 'NW-EXP',
+      'orderStatus': 'PENDING_VENDOR_ACCEPTANCE',
+      'fulfillmentType': 'SELF_PICKUP',
+      'totalAmountMinor': 100,
+      'expiresAt': DateTime.now()
+          .add(const Duration(minutes: 5))
+          .toUtc()
+          .toIso8601String(),
+      'needsPreparation': false,
+    });
+    final remaining = withExpiry.toVendorOrder().acceptWindow!;
+    expect(remaining.inSeconds, greaterThan(4 * 60 + 50));
+    expect(remaining.inSeconds, lessThanOrEqualTo(5 * 60));
+
+    final missing = VendorOrderApiSummary.fromJson({
+      'id': 'order-fallback',
+      'orderNumber': 'NW-FB',
+      'orderStatus': 'PENDING_VENDOR_ACCEPTANCE',
+      'fulfillmentType': 'SELF_PICKUP',
+      'totalAmountMinor': 100,
+    });
+    expect(missing.toVendorOrder().acceptWindow, const Duration(minutes: 5));
+    expect(missing.needsPreparation, isTrue);
   });
 }

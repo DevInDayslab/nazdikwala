@@ -12,6 +12,7 @@ import {
   isCustomerMarkedPaid,
   isTerminalStatus,
   isVendorPaymentConfirmed,
+  vendorNeedsPreparation,
 } from "../domain/order-state-machine.js";
 import {
   badRequest,
@@ -26,8 +27,9 @@ import {
   serializeOrderDetail,
   serializeOrderSummary,
   serializeShopCustomerDistance,
-  serializeVendorOrderListItem,
 } from "../utils/serializers.js";
+import { serializeVendorOrdersForList } from "./vendor-order-list.js";
+import { publishVendorOrderEvent } from "../realtime/vendor-ops-hub.js";
 import { buildUpiPayDeepLink } from "../utils/upi.js";
 import {
   createRazorpayProviderOrder,
@@ -98,6 +100,20 @@ export class OrderService {
     await this.repos.notification.create(input);
   }
 
+  private async needsPreparationForVendor(vendor: {
+    categoryId: string | null;
+  } | null) {
+    if (!vendor?.categoryId) return true;
+    const category = await this.repos.vendor.findCategoryById(vendor.categoryId);
+    return vendorNeedsPreparation(category?.slug);
+  }
+
+  private fireAndForget(task: Promise<unknown>, label: string, orderId: string) {
+    void task.catch((error) => {
+      console.error(label, { orderId, error });
+    });
+  }
+
   async listOrders(
     userId: string,
     status: "active" | "past" | "all",
@@ -108,7 +124,8 @@ export class OrderService {
     const result = [];
     for (const order of orders) {
       const vendor = await this.repos.vendor.findById(order.vendorId);
-      result.push(serializeOrderSummary(order, vendor?.name));
+      const needsPreparation = await this.needsPreparationForVendor(vendor);
+      result.push(serializeOrderSummary(order, vendor?.name, { needsPreparation }));
     }
     return result;
   }
@@ -167,39 +184,17 @@ export class OrderService {
       throw notFound("Vendor profile not found");
     }
 
-    await this.expirePendingForVendor(vendor.id);
+    const [orders, needsPreparation] = await Promise.all([
+      this.repos.order.listForVendor(vendor.id, status, limit),
+      this.needsPreparationForVendor(vendor),
+    ]);
 
-    const orders = await this.repos.order.listForVendor(
-      vendor.id,
-      status,
-      limit,
+    return serializeVendorOrdersForList(
+      this.repos,
+      vendor,
+      orders,
+      needsPreparation,
     );
-
-    for (const order of orders) {
-      if (order.orderStatus === "DELIVERED") {
-        await this.repos.order.completeIfDelivered(order.id);
-      }
-    }
-
-    const refreshed = await this.repos.order.listForVendor(
-      vendor.id,
-      status,
-      limit,
-    );
-
-    const result = [];
-    for (const order of refreshed) {
-      const customer = await this.repos.user.getById(order.userId);
-      const items = await this.repos.order.listItems(order.id);
-      const distance = await this.shopCustomerDistance(order, vendor);
-      result.push(
-        serializeVendorOrderListItem(order, customer, items, {
-          distance: distance?.distance ?? null,
-          distanceMeters: distance?.distanceMeters ?? null,
-        }),
-      );
-    }
-    return result;
   }
 
   private async shopCustomerDistance(
@@ -238,6 +233,7 @@ export class OrderService {
       riderPhone.trim(),
     );
     if (!updated) throw notFound("Order not found");
+    publishVendorOrderEvent("order.updated", updated);
 
     return this.serializeVendorOrderMutation(updated, userId);
   }
@@ -292,6 +288,8 @@ export class OrderService {
         }
       : null;
 
+    const needsPreparation = await this.needsPreparationForVendor(vendor);
+
     return serializeOrderDetail(order, items, vendor, {
       customer,
       timeline,
@@ -322,6 +320,7 @@ export class OrderService {
         createdAt: dispute.createdAt.toISOString(),
       })),
       ...(distance ?? {}),
+      needsPreparation,
     });
   }
 
@@ -355,8 +354,8 @@ export class OrderService {
       input.vendorId,
     );
 
-    const cart = await this.repos.cart.findActiveCart(userId);
-    if (!cart || cart.vendorId !== input.vendorId) {
+    const cart = await this.repos.cart.findActiveCart(userId, input.vendorId);
+    if (!cart) {
       throw badRequest("Cart is empty for this vendor");
     }
 
@@ -530,17 +529,23 @@ export class OrderService {
       });
     }
 
-    await this.notifyUser({
-      userId,
-      type: "ORDER_UPDATE",
-      title: "Order request sent",
-      body: `Your order ${order.orderNumber} is awaiting shop confirmation.`,
-      data: { orderId: order.id },
-    });
+    publishVendorOrderEvent("order.created", order);
+
+    this.fireAndForget(
+      this.notifyUser({
+        userId,
+        type: "ORDER_UPDATE",
+        title: "Order request sent",
+        body: `Your order ${order.orderNumber} is awaiting shop confirmation.`,
+        data: { orderId: order.id },
+      }),
+      "Customer FCM on createOrder failed",
+      order.id,
+    );
 
     if (vendor.ownerUserId) {
-      try {
-        await this.notifyUser({
+      this.fireAndForget(
+        this.notifyUser({
           userId: vendor.ownerUserId,
           type: "ORDER_UPDATE",
           title: "New Order Request",
@@ -550,33 +555,49 @@ export class OrderService {
             orderId: order.id,
             vendorId: vendor.id,
           },
-        });
-      } catch (error) {
-        console.error("Vendor FCM on createOrder failed", {
-          orderId: order.id,
-          error,
-        });
-      }
+        }),
+        "Vendor FCM on createOrder failed",
+        order.id,
+      );
     }
 
     if (this.deps?.whatsapp && vendor.whatsappNumber) {
       const itemSummary = orderLineItems
         .map((item) => `${item.quantity}x ${item.productNameSnapshot}`)
         .join(", ");
-      await this.deps.whatsapp.sendOrderRequestToVendor({
-        orderId: order.id,
-        orderNumber: order.orderNumber,
-        vendorId: vendor.id,
-        vendorWhatsapp: vendor.whatsappNumber,
-        totalMinor,
-        itemSummary,
-        fulfillmentLabel: vendorFulfillmentLabel(order.fulfillmentType),
-      });
+      this.fireAndForget(
+        this.deps.whatsapp.sendOrderRequestToVendor({
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          vendorId: vendor.id,
+          vendorWhatsapp: vendor.whatsappNumber,
+          totalMinor,
+          itemSummary,
+          fulfillmentLabel: vendorFulfillmentLabel(order.fulfillmentType),
+        }),
+        "WhatsApp on createOrder failed",
+        order.id,
+      );
     }
 
+    const needsPreparation = await this.needsPreparationForVendor(vendor);
+    const distance = await this.shopCustomerDistance(order, vendor);
+    const actions = this.buildActions(order, paymentProfile);
     const response = {
-      order: await this.getOrder(userId, order.id),
-      actions: this.buildActions(order, paymentProfile),
+      order: {
+        ...serializeOrderSummary(order, vendor.name, { needsPreparation }),
+        ...(distance ?? {}),
+        bill: {
+          subtotalMinor,
+          taxAmountMinor: taxMinor,
+          deliveryFeeMinor,
+          platformFeeMinor,
+          discountAmountMinor: discountMinor,
+          totalAmountMinor: totalMinor,
+        },
+        actions,
+      },
+      actions,
     };
 
     if (idempotencyKey) {
@@ -616,6 +637,7 @@ export class OrderService {
       body: `Order ${order.orderNumber} was cancelled.`,
       data: { orderId: order.id },
     });
+    if (updated) publishVendorOrderEvent("order.updated", updated);
 
     return this.getOrder(userId, updated!.id);
   }
@@ -665,6 +687,7 @@ export class OrderService {
       body: `Your order ${order.orderNumber} was accepted by the shop.`,
       data: { orderId: order.id },
     });
+    if (updated) publishVendorOrderEvent("order.updated", updated);
 
     if (this.deps?.whatsapp) {
       try {
@@ -778,6 +801,7 @@ export class OrderService {
       body: `Your order ${order.orderNumber} was rejected by the shop.`,
       data: { orderId: order.id },
     });
+    if (updated) publishVendorOrderEvent("order.updated", updated);
 
     if (!userId) {
       return updated;
@@ -818,8 +842,11 @@ export class OrderService {
       return this.serializeVendorOrderMutation(order, userId);
     }
 
+    const isFirstFulfillmentStep =
+      order.orderStatus === "CONFIRMED" &&
+      (toStatus === "PACKING" || toStatus === "OUT_FOR_DELIVERY");
     if (
-      toStatus === "PACKING" &&
+      isFirstFulfillmentStep &&
       !canStartFulfillment({
         orderStatus: order.orderStatus,
         paymentMode: order.paymentMode,
@@ -829,7 +856,14 @@ export class OrderService {
       throw conflict("Payment must be confirmed before fulfillment can begin");
     }
 
-    if (!canVendorTransition(order.orderStatus, toStatus)) {
+    const vendor = await this.repos.vendor.findById(vendorId);
+    const needsPreparation = await this.needsPreparationForVendor(vendor);
+    if (
+      !canVendorTransition(order.orderStatus, toStatus, {
+        fulfillmentType: order.fulfillmentType,
+        needsPreparation,
+      })
+    ) {
       throw conflict("Invalid order status transition");
     }
 
@@ -855,6 +889,7 @@ export class OrderService {
       body: `Your order ${order.orderNumber} is now ${toStatus.replaceAll("_", " ").toLowerCase()}.`,
       data: { orderId: order.id, status: toStatus },
     });
+    if (updated) publishVendorOrderEvent("order.updated", updated);
 
     if (this.deps?.whatsapp) {
       try {
@@ -882,8 +917,9 @@ export class OrderService {
     }
 
     if (
-      toStatus === "PACKING" &&
-      order.fulfillmentType === "PARTNER_DELIVERY"
+      order.fulfillmentType === "PARTNER_DELIVERY" &&
+      (toStatus === "PACKING" ||
+        (toStatus === "OUT_FOR_DELIVERY" && order.orderStatus === "CONFIRMED"))
     ) {
       await new DeliveryService(this.repos, this.config, this.deps?.notify).tryAutoAssign(
         orderId,
@@ -1009,6 +1045,10 @@ export class OrderService {
           },
         });
       }
+      publishVendorOrderEvent("order.updated", {
+        ...order,
+        paymentStatus: "CUSTOMER_MARKED_PAID",
+      });
 
       return {
         status: "CUSTOMER_MARKED_PAID",
@@ -1064,6 +1104,11 @@ export class OrderService {
       body: `Payment for order ${order.orderNumber} was confirmed by the shop.`,
       data: { orderId: order.id, event: "payment_confirmed" },
     });
+    publishVendorOrderEvent("order.updated", {
+      ...order,
+      orderStatus: "CONFIRMED",
+      paymentStatus: "VENDOR_PAYMENT_CONFIRMED",
+    });
 
     return {
       status: "VENDOR_PAYMENT_CONFIRMED",
@@ -1111,6 +1156,11 @@ export class OrderService {
       body: `The shop disputed payment for order ${order.orderNumber}.`,
       data: { orderId: order.id, event: "payment_disputed" },
     });
+    publishVendorOrderEvent("order.updated", {
+      ...order,
+      orderStatus: "DISPUTED",
+      paymentStatus: "DISPUTED",
+    });
 
     return {
       status: "DISPUTED",
@@ -1136,6 +1186,11 @@ export class OrderService {
       fromStatus: order.orderStatus,
       toStatus: "EXPIRED",
       reason: "Vendor did not respond within 5 minutes",
+    });
+
+    publishVendorOrderEvent("order.updated", {
+      ...order,
+      orderStatus: "EXPIRED",
     });
 
     await this.notifyUser({
@@ -1176,6 +1231,11 @@ export class OrderService {
         body: `Payment for order ${order.orderNumber} is disputed because the shop did not confirm in time.`,
         data: { orderId: order.id, event: "payment_disputed" },
       });
+      publishVendorOrderEvent("order.updated", {
+        ...order,
+        orderStatus: "DISPUTED",
+        paymentStatus: "DISPUTED",
+      });
       return;
     }
 
@@ -1198,6 +1258,11 @@ export class OrderService {
         title: "Order cancelled",
         body: `Order ${order.orderNumber} was cancelled after an unresolved payment dispute.`,
         data: { orderId: order.id, event: "dispute_cancelled" },
+      });
+      publishVendorOrderEvent("order.updated", {
+        ...order,
+        orderStatus: "CANCELLED",
+        paymentStatus: "DISPUTED",
       });
     }
   }
@@ -1450,6 +1515,11 @@ export class OrderService {
       title: "Payment dispute opened",
       body: `A dispute was opened for order ${order.orderNumber}.`,
       data: { orderId, event: "dispute_opened" },
+    });
+    publishVendorOrderEvent("order.updated", {
+      ...order,
+      orderStatus: order.orderStatus === "DISPUTED" ? order.orderStatus : "DISPUTED",
+      paymentStatus: "DISPUTED",
     });
 
     return {

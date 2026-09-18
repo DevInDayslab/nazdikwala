@@ -236,6 +236,24 @@ export class AdminService {
     };
   }
 
+  async updateVendorOperationalStatus(
+    vendorId: string,
+    operationalStatus: "OPEN" | "CLOSED" | "BUSY",
+  ) {
+    const vendor = await this.repos.vendor.findById(vendorId);
+    if (!vendor) {
+      throw notFound("Vendor not found");
+    }
+
+    const updated = await this.repos.vendor.updateVendor(vendorId, {
+      operationalStatus,
+    });
+    return {
+      id: updated!.id,
+      operationalStatus: updated!.operationalStatus,
+    };
+  }
+
   async listOrders(input: {
     orderStatus?: string;
     paymentStatus?: string;

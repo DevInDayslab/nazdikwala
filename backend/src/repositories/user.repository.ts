@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
-import { userAddresses, users } from "../db/schema/index.js";
+import { orders, userAddresses, users } from "../db/schema/index.js";
 
 export class UserRepository {
   constructor(private readonly db: PostgresJsDatabase<typeof schema>) {}
@@ -14,6 +14,19 @@ export class UserRepository {
       .where(eq(users.id, userId))
       .limit(1);
     return rows[0] ?? null;
+  }
+
+  async getByIds(userIds: string[]) {
+    if (userIds.length === 0) return [];
+    return this.db.select().from(users).where(inArray(users.id, userIds));
+  }
+
+  async getAddressesByIds(addressIds: string[]) {
+    if (addressIds.length === 0) return [];
+    return this.db
+      .select()
+      .from(userAddresses)
+      .where(inArray(userAddresses.id, addressIds));
   }
 
   async updateProfile(
@@ -120,9 +133,15 @@ export class UserRepository {
   async deleteAddress(userId: string, addressId: string) {
     const existing = await this.getAddress(userId, addressId);
     if (!existing) return false;
-    await this.db
-      .delete(userAddresses)
-      .where(eq(userAddresses.id, addressId));
+    // Orders keep deliveryAddressSnapshot; drop the live pointer so saved
+    // addresses can be removed after checkout.
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(orders)
+        .set({ customerAddressId: null, updatedAt: new Date() })
+        .where(eq(orders.customerAddressId, addressId));
+      await tx.delete(userAddresses).where(eq(userAddresses.id, addressId));
+    });
     return true;
   }
 

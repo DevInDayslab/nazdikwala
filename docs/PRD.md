@@ -19,7 +19,7 @@ The product serves a micro-radius as small as 50 metres. Its central promise is 
 - Nazdikwala is not a public marketing website; its product surfaces are the customer mobile app, vendor mobile app, vendor web dashboard, and admin panel.
 - The initial release does not attempt to launch all verticals simultaneously.
 - Direct UPI/QR payments are not platform escrow and must not be presented as such.
-- A buyer's cart is single-vendor unless a future checkout explicitly supports split fulfillment and settlement.
+- A buyer can hold items from multiple shops in the cart. Checkout creates one order per shop; this is not split fulfillment or combined settlement.
 
 ## 2. Users and product surfaces
 

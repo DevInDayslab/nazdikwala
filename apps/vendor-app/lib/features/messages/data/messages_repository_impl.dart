@@ -10,18 +10,18 @@ class VendorMessagesRepositoryImpl {
   Future<List<MessageThread>> listThreads() async {
     final body = await _apiClient.getJson('/v1/vendors/me/conversations');
     final data = body['data'] as List<dynamic>? ?? [];
-    return data
-        .map((item) => _toThread(item as Map<String, dynamic>))
-        .toList();
+    return data.map((item) => _toThread(item as Map<String, dynamic>)).toList();
   }
 
   Future<VendorConversation> loadConversation(String conversationId) async {
-    final detailBody = await _apiClient.getJson(
-      '/v1/vendors/me/conversations/$conversationId',
-    );
-    final messagesBody = await _apiClient.getJson(
-      '/v1/vendors/me/conversations/$conversationId/messages',
-    );
+    final results = await Future.wait([
+      _apiClient.getJson('/v1/vendors/me/conversations/$conversationId'),
+      _apiClient.getJson(
+        '/v1/vendors/me/conversations/$conversationId/messages',
+      ),
+    ]);
+    final detailBody = results[0];
+    final messagesBody = results[1];
     final messages = (messagesBody['data'] as List<dynamic>? ?? [])
         .map((item) => _toMessage(item as Map<String, dynamic>))
         .toList();

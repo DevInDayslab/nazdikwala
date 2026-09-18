@@ -16,6 +16,21 @@ void main() {
     expect(client.path, '/v1/me/subscription');
     expect(status.isPremium, isTrue);
     expect(status.planName, 'Nazdikwala Premium');
+    expect(status.priceMinor, 9900);
+  });
+
+  test('payPremiumWithWallet posts to pay-with-wallet', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final client = _RecordingApiClient(TokenStorage(prefs));
+    final repo = WalletRepository(client);
+
+    final status = await repo.payPremiumWithWallet();
+
+    expect(client.path, '/v1/me/subscriptions/pay-with-wallet');
+    expect(client.headers?['Idempotency-Key'], isNotEmpty);
+    expect(status.isPremium, isTrue);
+    expect(status.priceMinor, 9900);
   });
 
   test('startPremium and verifyPremium post checkout then confirm', () async {
@@ -50,6 +65,7 @@ class _RecordingApiClient extends ApiClient {
 
   String? path;
   Map<String, dynamic>? body;
+  Map<String, String>? headers;
 
   @override
   Future<Map<String, dynamic>> getJson(
@@ -62,9 +78,11 @@ class _RecordingApiClient extends ApiClient {
       'subscription': {
         'status': 'ACTIVE',
         'expiresAt': '2026-10-04T00:00:00.000Z',
-        'plan': {'name': 'Nazdikwala Premium'},
+        'plan': {'name': 'Nazdikwala Premium', 'priceMinor': 9900},
       },
-      'plans': <dynamic>[],
+      'plans': [
+        {'name': 'Nazdikwala Premium', 'priceMinor': 9900},
+      ],
     };
   }
 
@@ -77,13 +95,17 @@ class _RecordingApiClient extends ApiClient {
   }) async {
     this.path = path;
     this.body = body;
-    if (path.endsWith('/verify')) {
+    this.headers = headers;
+    if (path.endsWith('/pay-with-wallet') || path.endsWith('/verify')) {
       return {
         'isPremium': true,
         'subscription': {
           'status': 'ACTIVE',
-          'plan': {'name': 'Nazdikwala Premium'},
+          'plan': {'name': 'Nazdikwala Premium', 'priceMinor': 9900},
         },
+        'plans': [
+          {'name': 'Nazdikwala Premium', 'priceMinor': 9900},
+        ],
       };
     }
     return {

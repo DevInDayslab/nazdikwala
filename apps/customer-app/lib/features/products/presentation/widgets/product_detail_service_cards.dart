@@ -19,14 +19,10 @@ class ProductDetailServiceCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final selected =
-        product.optionFor(fulfillment) ?? product.fulfillmentOptions.first;
     final deliveryTitle = product.hasDelivery
         ? 'Seller delivery'
         : 'Pickup only';
-    final deliverySubtitle = fulfillment == ProductFulfillmentType.delivery
-        ? selected.subtitle
-        : product.seller.distance;
+    final deliverySubtitle = product.seller.distance;
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: r.screenPadding.left),

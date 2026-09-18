@@ -3,8 +3,10 @@ import { describe, expect, it } from "bun:test";
 import {
   autoCompleteAfter,
   canCustomerCancel,
+  canVendorTransition,
   VENDOR_ACTIVE_STATUSES,
   VENDOR_COMPLETED_STATUSES,
+  vendorNeedsPreparation,
 } from "../src/domain/order-state-machine.js";
 
 describe("customer cancel", () => {
@@ -32,5 +34,50 @@ describe("vendor order tabs", () => {
     expect(autoCompleteAfter("DELIVERED")).toBe("COMPLETED");
     expect(autoCompleteAfter("PACKING")).toBeNull();
     expect(autoCompleteAfter("OUT_FOR_DELIVERY")).toBeNull();
+  });
+});
+
+describe("fulfillment transitions", () => {
+  it("lets retail delivery skip packing", () => {
+    expect(
+      canVendorTransition("CONFIRMED", "OUT_FOR_DELIVERY", {
+        fulfillmentType: "VENDOR_DELIVERY",
+        needsPreparation: false,
+      }),
+    ).toBe(true);
+    expect(
+      canVendorTransition("CONFIRMED", "OUT_FOR_DELIVERY", {
+        fulfillmentType: "VENDOR_DELIVERY",
+        needsPreparation: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("blocks out for delivery on pickup", () => {
+    expect(
+      canVendorTransition("PACKING", "OUT_FOR_DELIVERY", {
+        fulfillmentType: "SELF_PICKUP",
+        needsPreparation: false,
+      }),
+    ).toBe(false);
+    expect(
+      canVendorTransition("PACKING", "DELIVERED", {
+        fulfillmentType: "SELF_PICKUP",
+        needsPreparation: false,
+      }),
+    ).toBe(true);
+  });
+
+  it("keeps food on packing first", () => {
+    expect(
+      canVendorTransition("CONFIRMED", "PACKING", {
+        fulfillmentType: "VENDOR_DELIVERY",
+        needsPreparation: true,
+      }),
+    ).toBe(true);
+    expect(vendorNeedsPreparation("grocery-kirana")).toBe(false);
+    expect(vendorNeedsPreparation("pharmacy-chemist")).toBe(false);
+    expect(vendorNeedsPreparation("cafe-beverages")).toBe(true);
+    expect(vendorNeedsPreparation("restaurant-food")).toBe(true);
   });
 });

@@ -4,4 +4,5 @@ class VendorPushNavigation {
   VendorPushNavigation._();
 
   static VendorPushTapHandler? onTap;
+  static VendorPushTapHandler? onForeground;
 }

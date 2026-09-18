@@ -83,7 +83,9 @@ export const products = pgTable("products", {
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
-});
+},
+(table) => [index("products_vendor_id_idx").on(table.vendorId)],
+);
 
 export const inventory = pgTable(
   "inventory",

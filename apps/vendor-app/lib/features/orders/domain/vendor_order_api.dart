@@ -23,6 +23,7 @@ class VendorOrderApiSummary {
     this.paymentStatus,
     this.paymentMode,
     this.createdAt,
+    this.needsPreparation = true,
   });
 
   final String id;
@@ -40,6 +41,7 @@ class VendorOrderApiSummary {
   final String? paymentStatus;
   final String? paymentMode;
   final DateTime? createdAt;
+  final bool needsPreparation;
 
   factory VendorOrderApiSummary.fromJson(Map<String, dynamic> json) {
     final customer = json['customer'];
@@ -78,6 +80,7 @@ class VendorOrderApiSummary {
       paymentStatus: json['paymentStatus'] as String?,
       paymentMode: json['paymentMode'] as String?,
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
+      needsPreparation: json['needsPreparation'] as bool? ?? true,
     );
   }
 
@@ -101,17 +104,16 @@ class VendorOrderApiSummary {
       distanceLabel: distanceLabel,
       itemSummaries: itemSummaries,
       acceptWindow: _acceptWindow(),
+      expiresAt: expiresAt,
       paymentStatus: paymentStatus,
       paymentMode: paymentMode,
+      needsPreparation: needsPreparation,
     );
   }
 
   Duration? _acceptWindow() {
     if (orderStatus != 'PENDING_VENDOR_ACCEPTANCE') return null;
-    if (expiresAt == null) return const Duration(minutes: 4, seconds: 30);
-    final remaining = expiresAt!.difference(DateTime.now());
-    if (remaining.isNegative) return Duration.zero;
-    return remaining;
+    return remainingAcceptWindow(expiresAt);
   }
 
   static VendorListOrderStatus statusFromApi(String status) {
@@ -308,8 +310,8 @@ class VendorOrderApiDetail {
       deliveryAddress: isPickup
           ? pickupAddressCopy
           : deliveryAddress ?? 'Address not available',
-      acceptWindow: summary._acceptWindow() ??
-          const Duration(minutes: 4, seconds: 30),
+      acceptWindow: remainingAcceptWindow(summary.expiresAt),
+      expiresAt: summary.expiresAt,
     );
   }
 
@@ -359,6 +361,7 @@ class VendorOrderApiDetail {
       platformDeliveryStatus: platformDeliveryStatus,
       platformPartnerName: platformPartnerName ?? riderName,
       pendingRefundId: pendingRefundId,
+      needsPreparation: summary.needsPreparation,
     );
   }
 

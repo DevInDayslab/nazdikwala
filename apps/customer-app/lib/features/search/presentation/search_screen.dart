@@ -337,8 +337,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         );
     }
 
-    if (awaitingDebounce ||
-        apiResults == null ||
+    if (apiResults == null ||
         (apiResults.isLoading && !apiResults.hasValue)) {
       return const Center(child: CircularProgressIndicator());
     }

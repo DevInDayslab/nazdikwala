@@ -1,3 +1,4 @@
+import '../../../core/network/api_url_resolver.dart';
 import '../domain/catalog_item.dart';
 
 class VendorProduct {
@@ -35,7 +36,7 @@ class VendorProduct {
       name: json['name'] as String? ?? json['title'] as String? ?? '',
       subtitle: json['subtitle'] as String?,
       description: json['description'] as String?,
-      imageUrl: json['imageUrl'] as String?,
+      imageUrl: ApiUrlResolver.resolve(json['imageUrl'] as String?),
       priceMinor: (json['priceMinor'] as num?)?.toInt() ?? 0,
       mrpMinor: (json['mrpMinor'] as num?)?.toInt(),
       isAvailable: json['isAvailable'] as bool? ?? true,
@@ -57,6 +58,7 @@ class VendorProduct {
     String? categoryId,
     String? sectionName,
     String? masterProductId,
+    String? imageUrl,
   }) {
     final resolvedMrp = mrpMinor ?? priceMinor;
     return {
@@ -70,6 +72,7 @@ class VendorProduct {
       if (sectionName != null && sectionName.isNotEmpty)
         'sectionName': sectionName,
       'masterProductId': ?masterProductId,
+      'imageUrl': ?imageUrl,
     };
   }
 

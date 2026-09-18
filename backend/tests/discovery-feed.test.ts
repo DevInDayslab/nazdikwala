@@ -1,6 +1,9 @@
 import { describe, expect, it } from "bun:test";
 
-import { assembleTenSellerFeed } from "../src/services/discovery.service.js";
+import {
+  assembleTenSellerFeed,
+  rankSearchVendors,
+} from "../src/services/discovery.service.js";
 
 function entry(
   id: string,
@@ -77,6 +80,27 @@ describe("assembleTenSellerFeed", () => {
       "seed-3",
       "owned-shop",
       "seed-4",
+    ]);
+  });
+});
+
+describe("rankSearchVendors", () => {
+  it("prefers exact then prefix then contains, then nearer shops", () => {
+    const ranked = rankSearchVendors(
+      [
+        { vendor: { name: "City Mart" }, distanceMeters: 80 },
+        { vendor: { name: "Fresh Mart Plus" }, distanceMeters: 40 },
+        { vendor: { name: "Fresh Mart" }, distanceMeters: 300 },
+        { vendor: { name: "Fresh Mart" }, distanceMeters: 90 },
+      ],
+      "fresh mart",
+    );
+
+    expect(ranked.map((row) => `${row.vendor.name}:${row.distanceMeters}`)).toEqual([
+      "Fresh Mart:90",
+      "Fresh Mart:300",
+      "Fresh Mart Plus:40",
+      "City Mart:80",
     ]);
   });
 });

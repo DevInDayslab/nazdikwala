@@ -60,6 +60,14 @@ export class OrderRepository {
       .where(eq(orderItems.orderId, orderId));
   }
 
+  async listItemsForOrderIds(orderIds: string[]) {
+    if (orderIds.length === 0) return [];
+    return this.db
+      .select()
+      .from(orderItems)
+      .where(inArray(orderItems.orderId, orderIds));
+  }
+
   async listStatusHistory(orderId: string) {
     return this.db
       .select()

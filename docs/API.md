@@ -102,7 +102,7 @@ When `DATABASE_URL` is configured, it also performs `select 1` and returns `"dat
 
 | Method and path | Auth | Purpose |
 |---|---|---|
-| `GET /v1/cart` / `PUT /v1/cart` | customer | Read/replace customer single-vendor cart. |
+| `GET /v1/cart` / `PUT /v1/cart` | customer | Read merged active carts (one ACTIVE cart per shop). PUT replaces one shop's items and leaves other shops untouched. Checkout remains one vendor per order. |
 | `POST /v1/orders` | customer | Create order/request from cart with fulfilment and payment choice. Idempotency required. |
 | `GET /v1/orders/{orderId}` | participant/admin | Read order, item, payment, fulfillment, and timeline state. |
 | `GET /v1/orders` | authenticated | Customer/vendor/delivery scoped order list. |
@@ -133,7 +133,8 @@ Customer checkout fulfillment is `VENDOR_DELIVERY` or `SELF_PICKUP` only.
 | `GET /v1/me/subscription` | customer | Current Premium plan and subscription status. |
 | `POST /v1/me/subscriptions` | customer | Start Razorpay Premium subscription checkout. Returns `{ subscriptionId, razorpaySubscriptionId, keyId, amountMinor, currency, alreadyActive }`. |
 | `POST /v1/me/subscriptions/verify` | customer | Confirm Premium after Razorpay checkout. Body `{ razorpaySubscriptionId, razorpayPaymentId, razorpaySignature }`. Activates the plan without waiting for the webhook. |
-| `POST /v1/me/subscriptions/cancel` | customer | Cancel the current Premium subscription. |
+| `POST /v1/me/subscriptions/pay-with-wallet` | customer | Pay one month of Premium from the customer wallet. No body; amount is the server plan price. Debits the wallet, activates Premium for one month, and returns the same payload as `GET /v1/me/subscription`. Insufficient balance → `422` (`INSUFFICIENT_WALLET`). Already active → `409`. Honor `Idempotency-Key` so a retry does not debit twice. |
+| `POST /v1/me/subscriptions/cancel` | customer | Cancel the current Premium subscription. Wallet-paid months are not refunded. |
 | `POST /v1/ads/campaigns` | vendor member | Create a sponsored vendor/product campaign. Body includes `name`, `adType` (`SPONSORED_VENDOR` \| `SPONSORED_PRODUCT`), `budgetMinor`, `bidAmountMinor`, `startsAt`, optional `productId` / `dailyBudgetMinor` / `endsAt` / `submit`. |
 | `GET /v1/ads/campaigns` | vendor member | List the vendor's campaigns. |
 | `GET /v1/ads/campaigns/{id}` | vendor member | Campaign detail and metrics. |
@@ -170,6 +171,7 @@ Provider callbacks are not client APIs:
 | `POST /v1/vendors/{vendorId}/reports` | customer | Report `fraud`, `fake_listing`, or another standardized reason. |
 | `POST /v1/orders/{orderId}/reviews` | customer | One verified post-completion rating/review. |
 | `POST /v1/media/upload-intents` | authenticated | Obtain scoped object storage upload intent. |
+| `POST /v1/vendors/me/media/enhance` | vendor | Enhance an uploaded product photo via Gemini 2.5 Flash Image. Body `{ assetId }`. Returns a new media asset `{ id, url, mimeType, ... }` (`url` is `/v1/media/{id}/content`). Original is kept. 422 if `GEMINI_API_KEY` is unset or Gemini returns no image. |
 | `POST /v1/admin/vendors/{vendorId}/verification` | admin | Approve/reject verification with audit record. |
 | `GET /v1/admin/reports` | admin | Moderation queue. |
 
@@ -185,6 +187,7 @@ Provider callbacks are not client APIs:
 | `DELETE /v1/me/devices` | customer/vendor | Deactivate a token. Body `{ fcmToken }`. |
 | `GET /v1/notifications` | customer | In-app notification inbox. Creating a notification also attempts FCM HTTP v1 when `FCM_*` env is set. |
 | `GET /v1/conversations` | customer/vendor | In-app SSE chat is the primary messaging channel; WhatsApp is for jobs/order ops. `POST .../messages` accepts `{ body?, mediaAssetId? }` (at least one required). Chat photos use the existing media upload intent, then `mediaAssetId`. |
+| `GET /v1/vendors/me/events` | vendor | Open-app order sync. SSE events `order.created` and `order.updated` with `{ type, vendorId, orderId, orderStatus, paymentStatus }`. Fetch `GET /v1/vendors/me/orders/{orderId}` to patch lists. FCM/WhatsApp remain the background/ops channels. |
 
 ## Error, retry, and compatibility rules
 

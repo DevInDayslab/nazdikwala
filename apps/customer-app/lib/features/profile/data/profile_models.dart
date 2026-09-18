@@ -354,6 +354,7 @@ class ProfileState {
     this.premiumPlanName,
     this.premiumStatus,
     this.premiumExpiresAt,
+    this.premiumPriceMinor = 9900,
     this.preferences = const ProfilePreferences(),
     this.addresses = const [],
     this.favorites = const [],
@@ -377,6 +378,7 @@ class ProfileState {
   final String? premiumPlanName;
   final String? premiumStatus;
   final DateTime? premiumExpiresAt;
+  final int premiumPriceMinor;
   final ProfilePreferences preferences;
   final List<SavedAddress> addresses;
   final List<FavoriteShop> favorites;
@@ -403,6 +405,7 @@ class ProfileState {
     String? premiumPlanName,
     String? premiumStatus,
     DateTime? premiumExpiresAt,
+    int? premiumPriceMinor,
     ProfilePreferences? preferences,
     List<SavedAddress>? addresses,
     List<FavoriteShop>? favorites,
@@ -426,6 +429,7 @@ class ProfileState {
       premiumPlanName: premiumPlanName ?? this.premiumPlanName,
       premiumStatus: premiumStatus ?? this.premiumStatus,
       premiumExpiresAt: premiumExpiresAt ?? this.premiumExpiresAt,
+      premiumPriceMinor: premiumPriceMinor ?? this.premiumPriceMinor,
       preferences: preferences ?? this.preferences,
       addresses: addresses ?? this.addresses,
       favorites: favorites ?? this.favorites,

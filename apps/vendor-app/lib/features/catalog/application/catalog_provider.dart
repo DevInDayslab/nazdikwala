@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/media_upload_service.dart';
 import '../data/catalog_repository_impl.dart';
 import '../domain/catalog_item.dart';
 import '../domain/vendor_product.dart';
@@ -62,6 +65,7 @@ class CatalogNotifier extends AsyncNotifier<List<CatalogItem>> {
     final repository = ref.read(catalogRepositoryProvider);
     final priceMinor = item.priceRupees * 100;
     final sectionName = _sectionNameForCategory(item.category);
+    final imageUrl = await _persistImageUrl(item.imageUrl);
     VendorProduct saved;
     final isNewItem = _isNewCatalogItem(item);
     if (!isNewItem && _currentItems.any((entry) => entry.id == item.id)) {
@@ -75,6 +79,7 @@ class CatalogNotifier extends AsyncNotifier<List<CatalogItem>> {
           'isAvailable': item.isAvailable,
           'sectionName': ?sectionName,
           'masterProductId': item.masterProductId,
+          'imageUrl': ?imageUrl,
         },
       );
     } else {
@@ -92,12 +97,13 @@ class CatalogNotifier extends AsyncNotifier<List<CatalogItem>> {
           available: item.isAvailable,
           sectionName: sectionName,
           masterProductId: item.masterProductId,
+          imageUrl: imageUrl,
         ),
       );
     }
 
     final catalogItem = saved.toCatalogItem().copyWith(
-          imageUrl: item.imageUrl ?? saved.imageUrl,
+          imageUrl: saved.imageUrl ?? imageUrl ?? item.imageUrl,
           masterProductName: item.masterProductName,
         );
     final items = _currentItems;
@@ -109,6 +115,25 @@ class CatalogNotifier extends AsyncNotifier<List<CatalogItem>> {
     }
     state = AsyncData(items);
     return catalogItem;
+  }
+
+  Future<String?> _persistImageUrl(String? imageUrl) async {
+    if (imageUrl == null || imageUrl.isEmpty) return null;
+    if (imageUrl.startsWith('assets/')) return null;
+    final mediaIndex = imageUrl.indexOf('/v1/');
+    if (mediaIndex >= 0) {
+      return imageUrl.substring(mediaIndex);
+    }
+    if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+      return imageUrl;
+    }
+    final file = File(imageUrl);
+    if (!await file.exists()) return null;
+    final uploaded = await ref.read(mediaUploadServiceProvider).uploadImage(
+          filePath: imageUrl,
+          purpose: 'product_image',
+        );
+    return uploaded.url;
   }
 
   Future<void> setAvailability(String id, bool isAvailable) async {

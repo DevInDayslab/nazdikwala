@@ -19,6 +19,7 @@ import '../../messages/presentation/messages_screen.dart';
 import '../../onboarding/domain/fulfillment_onboarding_config.dart';
 import '../domain/new_order_request.dart';
 import '../domain/payment_claim.dart';
+import '../domain/vendor_order.dart';
 import 'payment_claimed_screen.dart';
 
 class NewOrderRequestScreen extends StatefulWidget {
@@ -47,6 +48,7 @@ class NewOrderRequestScreen extends StatefulWidget {
 
 class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
   late Duration _remaining;
+  DateTime? _deadline;
   Timer? _timer;
   late final TextEditingController _feeController;
   var _notifiedExpired = false;
@@ -54,7 +56,10 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
   @override
   void initState() {
     super.initState();
-    _remaining = widget.request.acceptWindow;
+    _deadline = widget.request.expiresAt;
+    _remaining = _deadline != null
+        ? remainingAcceptWindow(_deadline)
+        : widget.request.acceptWindow;
     _feeController = TextEditingController(
       text: (widget.request.deliveryFeeMinor / 100).round().toString(),
     );
@@ -66,18 +71,16 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
     }
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      if (_remaining.inSeconds <= 0) {
+      final next = _deadline != null
+          ? remainingAcceptWindow(_deadline)
+          : _remaining - const Duration(seconds: 1);
+      if (next.inSeconds <= 0) {
         _timer?.cancel();
+        setState(() => _remaining = Duration.zero);
         _notifyExpired();
         return;
       }
-      setState(() {
-        _remaining -= const Duration(seconds: 1);
-      });
-      if (_remaining.inSeconds <= 0) {
-        _timer?.cancel();
-        _notifyExpired();
-      }
+      setState(() => _remaining = next);
     });
   }
 

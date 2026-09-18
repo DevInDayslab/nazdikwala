@@ -55,8 +55,16 @@ a {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
+}
+
+/* Windows native <select> popups stay light even with color-scheme: dark, so option
+   text must not inherit the page's light foreground. */
+select option {
+  background-color: #ffffff;
+  color: #111827;
 }
 
 .admin-shell,

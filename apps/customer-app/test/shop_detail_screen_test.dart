@@ -41,6 +41,7 @@ void main() {
     expect(find.text('Place Order'), findsNothing);
     expect(find.text('About Shiv Electronics'), findsOneWidget);
     expect(find.text('Report issue'), findsOneWidget);
+    expect(find.byKey(const Key('shop_logo')), findsNothing);
     expect(find.text('iPhone 15'), findsOneWidget);
     expect(find.text('Smartphone 128GB'), findsOneWidget);
     expect(find.text('Products'), findsOneWidget);

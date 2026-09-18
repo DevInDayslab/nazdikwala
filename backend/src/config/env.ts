@@ -44,7 +44,7 @@ export interface Env {
     apiUrl: string;
     apiKey: string;
   };
-  imageEnhance: {
+  gemini: {
     apiUrl: string;
     apiKey: string;
   };

@@ -5,7 +5,10 @@ import {
   orderAcceptBodySchema,
   updateVendorBodySchema,
 } from "../src/validators/index.js";
-import { serializeShopCustomerDistance } from "../src/utils/serializers.js";
+import {
+  deliveryFulfillmentSubtitle,
+  serializeShopCustomerDistance,
+} from "../src/utils/serializers.js";
 
 const baseCreate = {
   name: "Fee Shop",
@@ -46,6 +49,19 @@ describe("vendor delivery fee cap", () => {
     expect(
       orderAcceptBodySchema.safeParse({ deliveryFeeMinor: 50001 }).success,
     ).toBe(false);
+  });
+});
+
+describe("delivery fulfillment subtitle", () => {
+  it("shows free copy only when the vendor fee is zero", () => {
+    expect(deliveryFulfillmentSubtitle(0)).toBe("No delivery charges");
+  });
+
+  it("does not quote an amount when the vendor charges for delivery", () => {
+    expect(deliveryFulfillmentSubtitle(70)).toBe(
+      "Delivery charges will be applied according to the distance",
+    );
+    expect(deliveryFulfillmentSubtitle(70)).not.toContain("₹");
   });
 });
 

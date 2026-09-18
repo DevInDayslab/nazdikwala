@@ -1,4 +1,5 @@
 import type { Repositories } from "../repositories/index.js";
+import { publishVendorOrderEvent } from "../realtime/vendor-ops-hub.js";
 import type { NotificationDispatchService } from "./notification-dispatch.service.js";
 import {
   badRequest,
@@ -454,10 +455,14 @@ export class DeliveryService {
       }
       return;
     }
-    if (!canVendorTransition(order.orderStatus, toStatus)) {
+    if (!canVendorTransition(order.orderStatus, toStatus, {
+      fulfillmentType: order.fulfillmentType,
+    })) {
       if (toStatus === "OUT_FOR_DELIVERY" && order.orderStatus === "CONFIRMED") {
         if (
-          canVendorTransition(order.orderStatus, "PACKING")
+          canVendorTransition(order.orderStatus, "PACKING", {
+            fulfillmentType: order.fulfillmentType,
+          })
         ) {
           await this.repos.order.updateOrderStatus({
             orderId,
@@ -467,7 +472,9 @@ export class DeliveryService {
           });
         }
         const packing = await this.repos.order.findById(orderId);
-        if (packing && canVendorTransition(packing.orderStatus, toStatus)) {
+        if (packing && canVendorTransition(packing.orderStatus, toStatus, {
+          fulfillmentType: packing.fulfillmentType,
+        })) {
           await this.repos.order.updateOrderStatus({
             orderId,
             fromStatus: packing.orderStatus,
@@ -517,6 +524,7 @@ export class DeliveryService {
   ) {
     const order = await this.repos.order.findById(orderId);
     if (!order) return;
+    publishVendorOrderEvent("order.updated", order);
     await this.notify?.notify({
       userId: order.userId,
       type: "ORDER_UPDATE",

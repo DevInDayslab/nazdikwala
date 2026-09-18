@@ -1,4 +1,5 @@
 import type { Repositories } from "../repositories/index.js";
+import { publishVendorOrderEvent } from "../realtime/vendor-ops-hub.js";
 import type { NotificationDispatchService } from "./notification-dispatch.service.js";
 
 export class OrderSchedulerService {
@@ -34,6 +35,7 @@ export class OrderSchedulerService {
   private async expirePendingOrders() {
     const expired = await this.repos.order.expirePendingOrders();
     for (const order of expired) {
+      publishVendorOrderEvent("order.updated", order);
       await this.notify.notify({
         userId: order.userId,
         type: "ORDER_UPDATE",
@@ -65,6 +67,11 @@ export class OrderSchedulerService {
         title: "Order cancelled",
         body: `Order ${order.orderNumber} was cancelled after an unresolved payment dispute.`,
         data: { orderId: order.id, event: "dispute_cancelled" },
+      });
+      publishVendorOrderEvent("order.updated", {
+        ...order,
+        orderStatus: "CANCELLED",
+        paymentStatus: "DISPUTED",
       });
     }
   }

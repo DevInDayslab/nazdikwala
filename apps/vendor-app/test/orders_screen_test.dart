@@ -22,9 +22,7 @@ void main() {
   testWidgets('renders pending orders list content', (tester) async {
     setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const MaterialApp(home: OrdersScreen()),
-    );
+    await tester.pumpWidget(const MaterialApp(home: OrdersScreen()));
 
     expect(find.text('Orders'), findsOneWidget);
     expect(find.text('Pending'), findsOneWidget);
@@ -39,7 +37,10 @@ void main() {
     expect(find.text('₹450'), findsOneWidget);
     expect(find.text('Accept Order'), findsOneWidget);
     expect(find.textContaining('Expires in'), findsOneWidget);
-    expect(find.byKey(const Key('pending_order_accept_button')), findsOneWidget);
+    expect(
+      find.byKey(const Key('pending_order_accept_button')),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('pending_order_timer')), findsOneWidget);
     expect(find.text('PREPARING'), findsNothing);
     expect(find.text('OUT FOR DELIVERY'), findsNothing);
@@ -48,9 +49,7 @@ void main() {
   testWidgets('switches to active orders tab', (tester) async {
     setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const MaterialApp(home: OrdersScreen()),
-    );
+    await tester.pumpWidget(const MaterialApp(home: OrdersScreen()));
 
     await tester.tap(find.text('Active'));
     await tester.pumpAndSettle();
@@ -68,12 +67,53 @@ void main() {
     expect(find.byKey(const Key('pending_order_timer')), findsNothing);
   });
 
+  testWidgets('swiping orders page moves to next and previous tabs', (
+    tester,
+  ) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(const MaterialApp(home: OrdersScreen()));
+
+    expect(find.text('#1032 · Rahul Sharma'), findsOneWidget);
+
+    await tester.fling(
+      find.byKey(const Key('orders_page_view')),
+      const Offset(-400, 0),
+      1000,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('#1031 · Priya Nair'), findsOneWidget);
+    expect(find.text('PREPARING'), findsOneWidget);
+    expect(find.text('PENDING'), findsNothing);
+
+    await tester.fling(
+      find.byKey(const Key('orders_page_view')),
+      const Offset(-400, 0),
+      1000,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('#1028 · Neha Gupta'), findsOneWidget);
+    expect(find.text('DELIVERED'), findsOneWidget);
+    expect(find.text('PICKED UP'), findsOneWidget);
+    expect(find.text('PREPARING'), findsNothing);
+
+    await tester.fling(
+      find.byKey(const Key('orders_page_view')),
+      const Offset(400, 0),
+      1000,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('#1031 · Priya Nair'), findsOneWidget);
+    expect(find.text('PREPARING'), findsOneWidget);
+  });
+
   testWidgets('switches to completed orders tab', (tester) async {
     setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const MaterialApp(home: OrdersScreen()),
-    );
+    await tester.pumpWidget(const MaterialApp(home: OrdersScreen()));
 
     await tester.tap(find.text('Completed'));
     await tester.pumpAndSettle();
@@ -86,11 +126,43 @@ void main() {
     expect(find.text('1x Chicken Biryani'), findsNothing);
     expect(find.text('3 items'), findsNothing);
     expect(find.text('2 items'), findsNothing);
-    expect(find.text('DELIVERED'), findsWidgets);
+    expect(find.text('DELIVERED'), findsOneWidget);
+    expect(find.text('PICKED UP'), findsOneWidget);
     expect(find.text('PENDING'), findsNothing);
   });
 
-  testWidgets('completed tab shows not accepted for expired order', (tester) async {
+  testWidgets('completed pickup order shows picked up not delivered', (
+    tester,
+  ) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OrdersScreen(
+          completedOrders: const [
+            VendorOrder(
+              orderNumber: '#NW-1789731064566-8803',
+              customerName: 'Saksham Kochhar',
+              itemCount: 1,
+              totalLabel: '₹125',
+              status: VendorListOrderStatus.delivered,
+              deliveryType: VendorOrderDeliveryType.pickup,
+              fulfillmentType: 'SELF_PICKUP',
+            ),
+          ],
+          initialTab: OrdersTab.completed,
+        ),
+      ),
+    );
+
+    expect(find.text('PICKED UP'), findsOneWidget);
+    expect(find.text('DELIVERED'), findsNothing);
+    expect(find.text('Self-pickup'), findsOneWidget);
+  });
+
+  testWidgets('completed tab shows not accepted for expired order', (
+    tester,
+  ) async {
     setPhoneSize(tester);
 
     await tester.pumpWidget(
@@ -114,7 +186,10 @@ void main() {
 
     expect(find.text('NOT ACCEPTED'), findsOneWidget);
     expect(find.text('PREPARING'), findsNothing);
-    expect(find.text('#NW-1789669292121-4773 · Saksham Kochhar'), findsOneWidget);
+    expect(
+      find.text('#NW-1789669292121-4773 · Saksham Kochhar'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('shell orders tab shows orders screen', (tester) async {
@@ -170,29 +245,28 @@ void main() {
     expect(find.text('Accept Order'), findsOneWidget);
   });
 
-  testWidgets(
-    'accept order opens order details after customer payment claim',
-    (tester) async {
-      setPhoneSize(tester);
+  testWidgets('accept order opens order details after customer payment claim', (
+    tester,
+  ) async {
+    setPhoneSize(tester);
 
-      await pumpVendorShell(
-        tester,
-        home: VendorShellScreen(
-          shopName: 'Sharma General Store',
-          initialTab: VendorNavItem.orders,
-        ),
-      );
+    await pumpVendorShell(
+      tester,
+      home: VendorShellScreen(
+        shopName: 'Sharma General Store',
+        initialTab: VendorNavItem.orders,
+      ),
+    );
 
-      await tester.tap(find.text('Active'));
-      await tester.pumpAndSettle();
+    await tester.tap(find.text('Active'));
+    await tester.pumpAndSettle();
 
-      await tester.tap(find.text('#1031 · Priya Nair'));
-      await tester.pumpAndSettle();
+    await tester.tap(find.text('#1031 · Priya Nair'));
+    await tester.pumpAndSettle();
 
-      expect(find.byType(OrderDetailsScreen), findsOneWidget);
-      expect(find.text('Ready for Dispatch'), findsOneWidget);
-    },
-  );
+    expect(find.byType(OrderDetailsScreen), findsOneWidget);
+    expect(find.text('Ready for Dispatch'), findsOneWidget);
+  });
 
   testWidgets('preparing order opens order details', (tester) async {
     setPhoneSize(tester);

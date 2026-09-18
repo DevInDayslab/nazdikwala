@@ -79,7 +79,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
   }
 
   Future<void> _chooseLocality() async {
-    await showLocationPickerSheet(context, requireChoice: true);
+    await showLocationPickerSheet(context);
     await _continueIfChosen();
   }
 

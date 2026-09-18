@@ -1,8 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
-import '../../../core/config/device_config.dart';
-import '../../../core/location/location_provider.dart';
 import '../../../core/network/api_client.dart';
 import '../../discovery/application/discovery_provider.dart';
 import '../../onboarding/application/onboarding_provider.dart';
@@ -80,7 +78,6 @@ class ProfileNotifier extends Notifier<ProfileState> {
       profile = await _ensureProfileDetails(profile);
 
       var addresses = await _repository.listAddresses();
-      addresses = await _ensureDefaultAddress(addresses);
 
       var favorites = await _repository.listFavorites();
       favorites = await _ensureFavorites(favorites);
@@ -118,52 +115,14 @@ class ProfileNotifier extends Notifier<ProfileState> {
     return _repository.updateProfile(name: onboarding.fullName.trim());
   }
 
-  Future<List<SavedAddress>> _ensureDefaultAddress(
-    List<SavedAddress> addresses,
-  ) async {
-    if (addresses.isNotEmpty) {
-      return addresses;
+  Future<void> refreshAddresses() async {
+    if (!AppConfig.useApi) return;
+    try {
+      final addresses = await _repository.listAddresses();
+      state = state.copyWith(addresses: addresses);
+    } catch (error) {
+      state = state.copyWith(errorMessage: _errorMessage(error));
     }
-
-    final onboarding = ref.read(onboardingProvider);
-    final city = onboarding.city.trim().isNotEmpty
-        ? onboarding.city.trim()
-        : 'Nearby';
-    final street = onboarding.street.trim().isNotEmpty
-        ? onboarding.street.trim()
-        : 'Near you';
-    final houseNumber = onboarding.houseNumber.trim();
-    final pincode = onboarding.pincode.trim().isNotEmpty
-        ? onboarding.pincode.trim()
-        : '000000';
-    final label = onboarding.addressLabel.trim().isNotEmpty
-        ? onboarding.addressLabel.trim()
-        : 'Home';
-
-    final coords = DeviceConfig.hasDevFixedLocation
-        ? (
-            lat: DeviceConfig.devFixedLat!,
-            lng: DeviceConfig.devFixedLng!,
-          )
-        : (
-            lat: ref.read(currentCoordinatesProvider).latitude,
-            lng: ref.read(currentCoordinatesProvider).longitude,
-          );
-
-    final created = await _repository.createAddress(
-      SavedAddress(
-        id: '',
-        label: label,
-        houseNumber: houseNumber,
-        street: street,
-        city: city,
-        pincode: pincode,
-        isDefault: true,
-        latitude: coords.lat,
-        longitude: coords.lng,
-      ),
-    );
-    return [created];
   }
 
   Future<List<FavoriteShop>> _ensureFavorites(
@@ -268,24 +227,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
             .map((address) => address.id == updated.id ? updated : address)
             .toList(),
       );
-      return;
     }
-
-    final onboarding = ref.read(onboardingProvider);
-    final created = await _repository.createAddress(
-      SavedAddress(
-        id: '',
-        label: onboarding.addressLabel.isNotEmpty
-            ? onboarding.addressLabel
-            : 'Home',
-        houseNumber: onboarding.houseNumber,
-        street: onboarding.street.isNotEmpty ? onboarding.street : city,
-        city: city,
-        pincode: onboarding.pincode.isNotEmpty ? onboarding.pincode : '000000',
-        isDefault: true,
-      ),
-    );
-    state = state.copyWith(addresses: [created]);
   }
 
   String _errorMessage(Object error) {
@@ -522,12 +464,18 @@ class ProfileNotifier extends Notifier<ProfileState> {
       razorpayPaymentId: razorpayPaymentId,
       razorpaySignature: razorpaySignature,
     );
-    state = state.copyWith(
-      isPremium: status.isPremium,
-      premiumPlanName: status.planName,
-      premiumStatus: status.status,
-      premiumExpiresAt: status.expiresAt,
-    );
+    _applySubscription(status);
+    await loadProfile(force: true);
+  }
+
+  Future<void> payPremiumWithWallet() async {
+    if (!AppConfig.useApi) {
+      upgradeToPremium();
+      return;
+    }
+    final status = await _walletRepository.payPremiumWithWallet();
+    _applySubscription(status);
+    await refreshWallet();
     await loadProfile(force: true);
   }
 
@@ -540,11 +488,16 @@ class ProfileNotifier extends Notifier<ProfileState> {
       return;
     }
     final status = await _walletRepository.getSubscription();
+    _applySubscription(status);
+  }
+
+  void _applySubscription(PremiumSubscriptionStatus status) {
     state = state.copyWith(
       isPremium: status.isPremium,
       premiumPlanName: status.planName,
       premiumStatus: status.status,
       premiumExpiresAt: status.expiresAt,
+      premiumPriceMinor: status.priceMinor,
     );
   }
 

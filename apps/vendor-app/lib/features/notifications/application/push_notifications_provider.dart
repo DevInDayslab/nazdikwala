@@ -10,6 +10,7 @@ Future<void> initializeVendorPushNotifications(WidgetRef ref) async {
 
   final ready = await PushNotificationService.instance.initialize(
     onTap: (payload) => VendorPushNavigation.onTap?.call(payload),
+    onForeground: (payload) => VendorPushNavigation.onForeground?.call(payload),
   );
   if (!ready) return;
 

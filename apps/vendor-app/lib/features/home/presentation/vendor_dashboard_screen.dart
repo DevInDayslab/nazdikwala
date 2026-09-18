@@ -819,7 +819,10 @@ class _RecentOrderTile extends StatelessWidget {
               ),
             ),
             HGapPx(10),
-            _OrderStatusChip(status: order.status),
+            _OrderStatusChip(
+              status: order.status,
+              isPickup: vendorIsPickup(order.fulfillmentType),
+            ),
           ],
         ),
       ),
@@ -828,9 +831,10 @@ class _RecentOrderTile extends StatelessWidget {
 }
 
 class _OrderStatusChip extends StatelessWidget {
-  const _OrderStatusChip({required this.status});
+  const _OrderStatusChip({required this.status, required this.isPickup});
 
   final VendorOrderStatus status;
+  final bool isPickup;
 
   @override
   Widget build(BuildContext context) {
@@ -847,7 +851,7 @@ class _OrderStatusChip extends StatelessWidget {
         AppColors.preparingBg,
       ),
       VendorOrderStatus.delivered => (
-        'DELIVERED',
+        vendorFulfilledChipLabel(isPickup: isPickup),
         AppColors.delivered,
         AppColors.deliveredBg,
       ),

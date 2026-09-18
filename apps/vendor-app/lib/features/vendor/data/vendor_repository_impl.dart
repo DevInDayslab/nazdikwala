@@ -41,8 +41,9 @@ class VendorRepositoryImpl {
     final response = await _apiClient.putJson(
       '/v1/vendors/me/operating-hours',
       body: {
-        'operatingHours':
-            VendorProfile.fromOperatingHoursConfig(config).map((e) => e.toJson()),
+        'operatingHours': VendorProfile.fromOperatingHoursConfig(config)
+            .map((e) => e.toJson())
+            .toList(),
       },
     );
     return VendorProfile.fromJson(response);

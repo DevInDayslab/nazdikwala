@@ -13,6 +13,7 @@ import '../../auth/application/session_guard.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../orders/presentation/order_detail_navigation.dart';
 import '../../profile/application/profile_provider.dart';
+import '../../profile/data/profile_models.dart';
 import '../application/cart_provider.dart';
 import '../application/checkout_delivery_provider.dart';
 import '../application/checkout_order_repository_provider.dart';
@@ -38,6 +39,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   CheckoutPaymentMethod _paymentMethod = CheckoutPaymentMethod.upi;
   bool _isProceeding = false;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(profileProvider.notifier).refreshAddresses();
+    });
+  }
+
   CartSellerGroup? _sellerGroup(CartState cart) {
     for (final group in cart.sellerGroups) {
       if (group.sellerId == widget.sellerId) {
@@ -47,11 +56,19 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     return null;
   }
 
+  SavedAddress? _selectedAddress() {
+    return selectedCheckoutAddress(ref.read(profileProvider).addresses);
+  }
+
   String _formatAddress() {
     return checkoutDeliveryAddressLine(
       addresses: ref.read(profileProvider).addresses,
       onboarding: ref.read(onboardingProvider),
     );
+  }
+
+  Future<void> _openSavedAddresses() {
+    return context.push(AppRoutes.profileAddresses);
   }
 
   void _syncDeliverySelectionIfNeeded(
@@ -87,8 +104,41 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  CheckoutDeliverySelection _resolvedSelection(CartSellerGroup group) {
+    final deliverySelection =
+        ref.read(checkoutDeliveryProvider)[widget.sellerId] ??
+        const CheckoutDeliverySelection();
+    final deliveryConfig = checkoutDeliveryConfigFor(
+      group,
+      vendorFulfillment: ref
+          .read(checkoutVendorFulfillmentProvider(widget.sellerId))
+          .maybeWhen(data: (value) => value, orElse: () => null),
+    );
+    return resolveCheckoutDeliverySelection(
+      selection: deliverySelection,
+      config: deliveryConfig,
+    );
+  }
+
   Future<void> proceedToConfirmation() async {
     if (_isProceeding) return;
+
+    final group = _sellerGroup(ref.read(cartProvider));
+    if (group == null) {
+      _showMessage('No items found for this seller');
+      return;
+    }
+
+    var resolvedSelection = _resolvedSelection(group);
+    if (resolvedSelection.isDelivery) {
+      final addressId = _selectedAddress()?.id;
+      if (addressId == null || addressId.isEmpty) {
+        if (!mounted) return;
+        await _openSavedAddresses();
+        return;
+      }
+    }
+
     setState(() => _isProceeding = true);
     try {
       if (!AppConfig.useApi) {
@@ -103,47 +153,38 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       await ensureApiSession(ref);
 
       final cartNotifier = ref.read(cartProvider.notifier);
-      await cartNotifier.syncSellerCart(widget.sellerId);
+      if (cartNotifier.hasUnsyncedChanges) {
+        await cartNotifier.syncSellerCart(widget.sellerId);
+      }
 
-      final deliverySelection =
-          ref.read(checkoutDeliveryProvider)[widget.sellerId] ??
-          const CheckoutDeliverySelection();
-      final group = _sellerGroup(ref.read(cartProvider));
-      if (group == null) {
+      final syncedGroup = _sellerGroup(ref.read(cartProvider));
+      if (syncedGroup == null) {
         throw Exception('No items found for this seller');
       }
-      final deliveryConfig = checkoutDeliveryConfigFor(
-        group,
-        vendorFulfillment: ref
-            .read(checkoutVendorFulfillmentProvider(widget.sellerId))
-            .maybeWhen(data: (value) => value, orElse: () => null),
-      );
-      final resolvedSelection = resolveCheckoutDeliverySelection(
-        selection: deliverySelection,
-        config: deliveryConfig,
-      );
+      resolvedSelection = _resolvedSelection(syncedGroup);
 
       String? addressId;
       if (resolvedSelection.isDelivery) {
-        final addresses = ref.read(profileProvider).addresses;
-        final defaultAddress = addresses
-            .where((a) => a.isDefault)
-            .followedBy(addresses)
-            .firstOrNull;
-        addressId = defaultAddress?.id;
+        addressId = _selectedAddress()?.id;
         if (addressId == null || addressId.isEmpty) {
-          throw Exception('Add a delivery address before placing this order');
+          if (!mounted) return;
+          await _openSavedAddresses();
+          return;
         }
       }
 
       final cart = ref.read(cartProvider);
-      final couponCode = cart.appliedCoupon?.code;
+      final coupon = cart.appliedCoupon;
+      final couponCode =
+          coupon != null && coupon.vendorId == widget.sellerId
+              ? coupon.code
+              : null;
 
       final order = await ref
           .read(checkoutOrderRepositoryProvider)
           .createOrder(
             vendorId: widget.sellerId,
-            cartItems: group.items,
+            cartItems: syncedGroup.items,
             fulfillmentType: _fulfillmentType(resolvedSelection),
             paymentMode: _paymentMode(),
             customerAddressId: addressId,
@@ -343,7 +384,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     VGapPx(12),
                     CheckoutAddressCard(
                       addressLine: _formatAddress(),
-                      onChange: () => context.push(AppRoutes.profileAddresses),
+                      hasAddress: _selectedAddress() != null,
+                      onChange: _openSavedAddresses,
                     ),
                     if (deliveryConfig.supportsFastDelivery) ...[
                       VGapPx(12),

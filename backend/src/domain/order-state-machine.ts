@@ -11,6 +11,17 @@ type OrderStatus =
   | "DISPUTED"
   | "COMPLETED";
 
+export type FulfillmentType =
+  | "SELF_PICKUP"
+  | "VENDOR_DELIVERY"
+  | "PARTNER_DELIVERY";
+
+const PREPARATION_CATEGORY_SLUGS = new Set([
+  "restaurant-food",
+  "cafe-beverages",
+  "bakery-sweets",
+]);
+
 const VENDOR_TRANSITIONS: Partial<Record<OrderStatus, OrderStatus[]>> = {
   PENDING_VENDOR_ACCEPTANCE: ["CONFIRMED", "REJECTED", "EXPIRED", "CANCELLED"],
   CONFIRMED: ["PACKING", "CANCELLED"],
@@ -24,7 +35,30 @@ const CUSTOMER_CANCEL_FROM: OrderStatus[] = [
   "CONFIRMED",
 ];
 
-export function canVendorTransition(from: OrderStatus, to: OrderStatus): boolean {
+export function vendorNeedsPreparation(categorySlug?: string | null): boolean {
+  if (!categorySlug) return true;
+  return PREPARATION_CATEGORY_SLUGS.has(categorySlug);
+}
+
+export function canVendorTransition(
+  from: OrderStatus,
+  to: OrderStatus,
+  context?: {
+    fulfillmentType?: FulfillmentType;
+    needsPreparation?: boolean;
+  },
+): boolean {
+  if (to === "OUT_FOR_DELIVERY" && context?.fulfillmentType === "SELF_PICKUP") {
+    return false;
+  }
+  if (
+    from === "CONFIRMED" &&
+    to === "OUT_FOR_DELIVERY" &&
+    context?.needsPreparation === false &&
+    context.fulfillmentType !== "SELF_PICKUP"
+  ) {
+    return true;
+  }
   return VENDOR_TRANSITIONS[from]?.includes(to) ?? false;
 }
 
@@ -105,10 +139,14 @@ export const DIRECT_UPI_VENDOR_CONFIRM_WINDOW_MS = 15 * 60 * 1000;
 export const DIRECT_UPI_DISPUTE_RESOLUTION_WINDOW_MS = 15 * 60 * 1000;
 
 export function nextFulfillmentStatuses(
-  fulfillmentType: "SELF_PICKUP" | "VENDOR_DELIVERY" | "PARTNER_DELIVERY",
+  fulfillmentType: FulfillmentType,
+  needsPreparation = true,
 ): OrderStatus[] {
   if (fulfillmentType === "SELF_PICKUP") {
     return ["PACKING", "DELIVERED", "COMPLETED"];
+  }
+  if (!needsPreparation) {
+    return ["OUT_FOR_DELIVERY", "DELIVERED", "COMPLETED"];
   }
   return ["PACKING", "OUT_FOR_DELIVERY", "DELIVERED", "COMPLETED"];
 }

@@ -19,6 +19,11 @@ class _PreviewCatalogNotifier extends CatalogNotifier {
   Future<List<CatalogItem>> build() async => CatalogPreviewData.items;
 }
 
+class _PreviewDashboardNotifier extends DashboardNotifier {
+  @override
+  Future<VendorDashboard> build() async => VendorDashboard.preview;
+}
+
 class _PreviewOrdersNotifier extends OrdersNotifier {
   @override
   Future<VendorOrdersState> build() async {
@@ -52,9 +57,7 @@ void main() {
           ),
           catalogProvider.overrideWith(_PreviewCatalogNotifier.new),
           ordersProvider.overrideWith(_PreviewOrdersNotifier.new),
-          dashboardProvider.overrideWith(
-            (ref) async => VendorDashboard.preview,
-          ),
+          dashboardProvider.overrideWith(_PreviewDashboardNotifier.new),
         ],
         child: const VendorApp(),
       ),
@@ -90,9 +93,7 @@ void main() {
           ),
           catalogProvider.overrideWith(_PreviewCatalogNotifier.new),
           ordersProvider.overrideWith(_PreviewOrdersNotifier.new),
-          dashboardProvider.overrideWith(
-            (ref) async => VendorDashboard.preview,
-          ),
+          dashboardProvider.overrideWith(_PreviewDashboardNotifier.new),
         ],
         child: const VendorApp(),
       ),

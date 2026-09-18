@@ -39,13 +39,26 @@ function collapseReplaceItems(items: CartItemInput[]): CartItemInput[] {
 export class CartRepository {
   constructor(private readonly db: PostgresJsDatabase<typeof schema>) {}
 
-  async findActiveCart(userId: string) {
+  async findActiveCart(userId: string, vendorId: string) {
     const rows = await this.db
       .select()
       .from(carts)
-      .where(and(eq(carts.userId, userId), eq(carts.status, "ACTIVE")))
+      .where(
+        and(
+          eq(carts.userId, userId),
+          eq(carts.vendorId, vendorId),
+          eq(carts.status, "ACTIVE"),
+        ),
+      )
       .limit(1);
     return rows[0] ?? null;
+  }
+
+  async findActiveCarts(userId: string) {
+    return this.db
+      .select()
+      .from(carts)
+      .where(and(eq(carts.userId, userId), eq(carts.status, "ACTIVE")));
   }
 
   async findCartItems(cartId: string) {
@@ -67,20 +80,18 @@ export class CartRepository {
       const existingRows = await tx
         .select()
         .from(carts)
-        .where(and(eq(carts.userId, userId), eq(carts.status, "ACTIVE")))
+        .where(
+          and(
+            eq(carts.userId, userId),
+            eq(carts.vendorId, vendorId),
+            eq(carts.status, "ACTIVE"),
+          ),
+        )
         .for("update")
         .limit(1);
-      const existing = existingRows[0] ?? null;
+      let cart = existingRows[0] ?? null;
 
-      if (existing && existing.vendorId !== vendorId) {
-        await tx
-          .update(carts)
-          .set({ status: "ABANDONED", updatedAt: new Date() })
-          .where(eq(carts.id, existing.id));
-      }
-
-      let cart = existing;
-      if (!cart || cart.vendorId !== vendorId) {
+      if (!cart) {
         const rows = await tx
           .insert(carts)
           .values({ userId, vendorId, status: "ACTIVE" })
@@ -118,8 +129,8 @@ export class CartRepository {
   }
 
   async markActiveCartConverted(userId: string, vendorId: string) {
-    const cart = await this.findActiveCart(userId);
-    if (!cart || cart.vendorId !== vendorId) return;
+    const cart = await this.findActiveCart(userId, vendorId);
+    if (!cart) return;
     await this.markCartConverted(cart.id);
   }
 }

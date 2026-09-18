@@ -393,7 +393,7 @@ export const vendorProductCreateBodySchema = z.object({
   mrpMinor: z.number().int().min(0),
   description: z.string().trim().max(2000).optional(),
   subtitle: z.string().trim().max(255).optional(),
-  imageUrl: z.string().url().optional(),
+  imageUrl: httpOrMediaPath.optional(),
   quantityLabel: z.string().trim().max(64).optional(),
   catalogSectionId: z.string().uuid().optional(),
   sectionName: z.string().trim().max(255).optional(),

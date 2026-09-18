@@ -94,6 +94,16 @@ export function verifyVendor(
   });
 }
 
+export function updateVendorOperationalStatus(
+  vendorId: string,
+  operationalStatus: "OPEN" | "CLOSED" | "BUSY",
+) {
+  return apiRequest(`/admin/vendors/${vendorId}/status`, {
+    method: "PATCH",
+    body: { operationalStatus },
+  });
+}
+
 export function fetchOrders(params: ListParams = {}) {
   return apiRequest<PaginatedResponse<OrderSummary>>(
     `/admin/orders${buildQuery(params)}`,

@@ -836,7 +836,7 @@ Statuses:
 - `CONVERTED`
 - `ABANDONED`
 
-A cart belongs to one vendor.
+A cart belongs to one vendor. A customer may have one ACTIVE cart per vendor; checkout converts that shop's cart only.
 
 ---
 

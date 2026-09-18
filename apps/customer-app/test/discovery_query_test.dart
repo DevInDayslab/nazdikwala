@@ -21,5 +21,7 @@ void main() {
     expect(homeDiscoveryParams.radiusMeters, lessThan(exploreDiscoveryParams.radiusMeters));
     expect(kVendorProductsPreviewLimit, 10);
     expect(kSearchRadiusMeters, 50000);
+    expect(kSearchPageLimit, 20);
+    expect(kSearchPageLimit, lessThan(kDiscoveryPageLimit));
   });
 }

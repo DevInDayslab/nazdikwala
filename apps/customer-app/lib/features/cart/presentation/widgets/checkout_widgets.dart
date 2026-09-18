@@ -560,10 +560,12 @@ class CheckoutAddressCard extends StatelessWidget {
     super.key,
     required this.addressLine,
     required this.onChange,
+    this.hasAddress = true,
   });
 
   final String addressLine;
   final VoidCallback onChange;
+  final bool hasAddress;
 
   @override
   Widget build(BuildContext context) {
@@ -599,7 +601,7 @@ class CheckoutAddressCard extends StatelessWidget {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: Text(
-                  'Change',
+                  hasAddress ? 'Change' : 'Add',
                   style: GoogleFonts.inter(
                     fontSize: r.sp(13),
                     fontWeight: FontWeight.w700,
@@ -611,7 +613,7 @@ class CheckoutAddressCard extends StatelessWidget {
           ),
           VGapPx(8),
           Text(
-            addressLine,
+            hasAddress ? addressLine : 'Add a saved address for delivery',
             style: GoogleFonts.inter(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,

@@ -61,7 +61,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (ref.read(onboardingProvider).hasUserChosenLocation) {
       return;
     }
-    await showLocationPickerSheet(context, requireChoice: true);
+    await showLocationPickerSheet(context);
   }
 
   @override
@@ -439,8 +439,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               orElse: () => const <SearchResultItem>[],
                             ) ??
                             const <SearchResultItem>[],
-                        isLoading: awaitingDebounce ||
-                            (searchResults?.isLoading ?? false),
+                        isLoading: searchResults == null
+                            ? awaitingDebounce
+                            : searchResults.isLoading &&
+                                !searchResults.hasValue,
                         errorMessage: searchResults?.hasError == true
                             ? searchResults!.error.toString()
                             : null,

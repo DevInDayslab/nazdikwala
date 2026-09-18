@@ -31,14 +31,15 @@ class VendorMessagesState {
       conversationsById: conversationsById ?? this.conversationsById,
     );
   }
+
   int get totalUnread =>
       threads.fold(0, (sum, thread) => sum + thread.unreadCount);
 }
 
 final vendorMessagesProvider =
     AsyncNotifierProvider<VendorMessagesNotifier, VendorMessagesState>(
-  VendorMessagesNotifier.new,
-);
+      VendorMessagesNotifier.new,
+    );
 
 final vendorMessagesUnreadBadgeProvider = Provider<int>((ref) {
   return ref.watch(vendorMessagesProvider).value?.totalUnread ?? 0;
@@ -68,8 +69,9 @@ class VendorMessagesNotifier extends AsyncNotifier<VendorMessagesState> {
   }
 
   Future<VendorMessagesState> _loadThreads() async {
-    final threads =
-        await ref.read(vendorMessagesRepositoryProvider).listThreads();
+    final threads = await ref
+        .read(vendorMessagesRepositoryProvider)
+        .listThreads();
     return VendorMessagesState(threads: threads);
   }
 
@@ -110,16 +112,24 @@ class VendorMessagesNotifier extends AsyncNotifier<VendorMessagesState> {
     if (!AppConfig.useApi) return;
     await stopLiveChat();
     _watchingConversationId = conversationId;
-    await loadConversation(conversationId, forceRefresh: true);
+
+    final cached = state.value?.conversationsById[conversationId];
+    if (cached == null) {
+      await loadConversation(conversationId);
+    } else {
+      unawaited(loadConversation(conversationId, forceRefresh: true));
+    }
 
     final client = ChatSseClient(ref.read(tokenStorageProvider));
     _chatSse = client;
-    await client.connect(
-      path: '/v1/vendors/me/conversations/$conversationId/events',
-      onEvent: (event) {
-        if (_watchingConversationId != conversationId) return;
-        _handleRealtimeEvent(event, activeChatOnly: true);
-      },
+    unawaited(
+      client.connect(
+        path: '/v1/vendors/me/conversations/$conversationId/events',
+        onEvent: (event) {
+          if (_watchingConversationId != conversationId) return;
+          _handleRealtimeEvent(event, activeChatOnly: true);
+        },
+      ),
     );
   }
 
@@ -262,9 +272,7 @@ class VendorMessagesNotifier extends AsyncNotifier<VendorMessagesState> {
           )
           .toList(),
     );
-    state = AsyncData(
-      current.copyWith(conversationsById: conversationsById),
-    );
+    state = AsyncData(current.copyWith(conversationsById: conversationsById));
   }
 
   void ingestRemoteMessage({
@@ -320,17 +328,12 @@ class VendorMessagesNotifier extends AsyncNotifier<VendorMessagesState> {
       );
     } else {
       unawaited(refresh());
-      state = AsyncData(
-        current.copyWith(conversationsById: conversationsById),
-      );
+      state = AsyncData(current.copyWith(conversationsById: conversationsById));
       return;
     }
 
     state = AsyncData(
-      current.copyWith(
-        threads: threads,
-        conversationsById: conversationsById,
-      ),
+      current.copyWith(threads: threads, conversationsById: conversationsById),
     );
   }
 
@@ -357,38 +360,45 @@ class VendorMessagesNotifier extends AsyncNotifier<VendorMessagesState> {
     final conversation = await ref
         .read(vendorMessagesRepositoryProvider)
         .loadConversation(conversationId);
+    final latest = state.value ?? const VendorMessagesState();
     final conversationsById = Map<String, VendorConversation>.from(
-      current.conversationsById,
+      latest.conversationsById,
     );
     conversationsById[conversationId] = conversation;
-    state = AsyncData(current.copyWith(conversationsById: conversationsById));
+    state = AsyncData(latest.copyWith(conversationsById: conversationsById));
     return conversation;
   }
 
   Future<void> markRead(String conversationId) async {
-    if (!AppConfig.useApi) return;
-    await ref.read(vendorMessagesRepositoryProvider).markRead(conversationId);
     final current = state.value;
-    if (current == null) return;
-    final threads = current.threads.map((thread) {
-      if (thread.id != conversationId) return thread;
-      return MessageThread(
-        id: thread.id,
-        customerUserId: thread.customerUserId,
-        title: thread.title,
-        preview: thread.preview,
-        timeLabel: thread.timeLabel,
-        kind: thread.kind,
-        initials: thread.initials,
-        photoUrl: thread.photoUrl,
-        isUnread: false,
-        unreadCount: 0,
-        isOnline: thread.isOnline,
-        tag: thread.tag,
-        isArchived: thread.isArchived,
-      );
-    }).toList();
-    state = AsyncData(current.copyWith(threads: threads));
+    if (current != null) {
+      final threads = current.threads.map((thread) {
+        if (thread.id != conversationId) return thread;
+        return MessageThread(
+          id: thread.id,
+          customerUserId: thread.customerUserId,
+          title: thread.title,
+          preview: thread.preview,
+          timeLabel: thread.timeLabel,
+          kind: thread.kind,
+          initials: thread.initials,
+          photoUrl: thread.photoUrl,
+          isUnread: false,
+          unreadCount: 0,
+          isOnline: thread.isOnline,
+          tag: thread.tag,
+          isArchived: thread.isArchived,
+        );
+      }).toList();
+      state = AsyncData(current.copyWith(threads: threads));
+    }
+
+    if (!AppConfig.useApi) return;
+    try {
+      await ref.read(vendorMessagesRepositoryProvider).markRead(conversationId);
+    } catch (_) {
+      // Keep the optimistic read state; the next inbox refresh corrects it.
+    }
   }
 
   Future<VendorChatMessage> sendMessage(
@@ -403,7 +413,9 @@ class VendorMessagesNotifier extends AsyncNotifier<VendorMessagesState> {
     }
 
     final now = DateTime.now();
-    final hour = now.hour > 12 ? now.hour - 12 : (now.hour == 0 ? 12 : now.hour);
+    final hour = now.hour > 12
+        ? now.hour - 12
+        : (now.hour == 0 ? 12 : now.hour);
     final minute = now.minute.toString().padLeft(2, '0');
     final period = now.hour >= 12 ? 'PM' : 'AM';
     final optimistic = VendorChatMessage(
@@ -434,11 +446,7 @@ class VendorMessagesNotifier extends AsyncNotifier<VendorMessagesState> {
     try {
       final message = await ref
           .read(vendorMessagesRepositoryProvider)
-          .sendMessage(
-        conversationId,
-        trimmed,
-        mediaAssetId: mediaAssetId,
-      );
+          .sendMessage(conversationId, trimmed, mediaAssetId: mediaAssetId);
 
       final latest = state.value ?? const VendorMessagesState();
       final latestConversation = latest.conversationsById[conversationId];
@@ -447,8 +455,9 @@ class VendorMessagesNotifier extends AsyncNotifier<VendorMessagesState> {
           latest.conversationsById,
         );
         final messages = [...latestConversation.messages];
-        final optimisticIndex =
-            messages.indexWhere((entry) => entry.id == optimistic.id);
+        final optimisticIndex = messages.indexWhere(
+          (entry) => entry.id == optimistic.id,
+        );
         if (optimisticIndex >= 0) {
           messages[optimisticIndex] = message;
         } else if (!messages.any((entry) => entry.id == message.id)) {

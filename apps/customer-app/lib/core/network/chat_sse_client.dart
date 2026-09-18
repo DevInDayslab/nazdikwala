@@ -28,7 +28,7 @@ class ChatSseClient {
     _path = path;
     _onEvent = onEvent;
     _disposed = false;
-    await _open();
+    unawaited(_open());
   }
 
   Future<void> _open() async {
@@ -119,7 +119,7 @@ class ChatSseClient {
   }
 
   Future<void> _closeSocket() async {
-    await _subscription?.cancel();
+    final subscription = _subscription;
     _subscription = null;
     try {
       _request?.abort();
@@ -127,6 +127,9 @@ class ChatSseClient {
     _request = null;
     _httpClient?.close(force: true);
     _httpClient = null;
+    // HttpClient SSE cancel waits for the server to close; abort first and
+    // don't block chat open/close on that hang.
+    unawaited(subscription?.cancel());
   }
 
   Future<void> dispose() async {

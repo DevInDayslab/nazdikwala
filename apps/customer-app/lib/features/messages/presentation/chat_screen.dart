@@ -18,10 +18,7 @@ import 'widgets/chat_input_bar.dart';
 import 'widgets/chat_message_bubble.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
-  const ChatScreen({
-    super.key,
-    required this.conversationId,
-  });
+  const ChatScreen({super.key, required this.conversationId});
 
   final String conversationId;
 
@@ -31,7 +28,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   int _scrollToken = 0;
-  var _isLoadingThread = false;
+  var _isLoadingThread = true;
   MessagesNotifier? _notifier;
 
   @override
@@ -55,7 +52,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     setState(() => _isLoadingThread = true);
     try {
       await notifier.startLiveChat(widget.conversationId);
-      await notifier.markConversationRead(widget.conversationId);
+      unawaited(notifier.markConversationRead(widget.conversationId));
     } finally {
       if (mounted) {
         setState(() => _isLoadingThread = false);
@@ -94,11 +91,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             children: [
               Padding(
                 padding: context.r.headerPadding(),
-                child: Row(
-                  children: [
-                    const AppBackButton(),
-                  ],
-                ),
+                child: Row(children: [const AppBackButton()]),
               ),
               Expanded(
                 child: Center(
@@ -127,24 +120,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               onBack: () => popOrGoHome(context),
               onCall: conversation.shopId != null
                   ? () => launchPhoneCall(
-                        conversation.peerPhone,
-                        onError: (message) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(message)),
-                          );
-                        },
-                      )
+                      conversation.peerPhone,
+                      onError: (message) {
+                        ScaffoldMessenger.of(
+                          context,
+                        ).showSnackBar(SnackBar(content: Text(message)));
+                      },
+                    )
                   : null,
               onInfo: _headerInfoAction(context, conversation),
             ),
             Expanded(
               child: messages.isEmpty
-                  ? ChatEmptyThreadState(
-                      conversation: conversation,
-                      onQuickReply: conversation.allowsReply
-                          ? _sendMessage
-                          : null,
-                    )
+                  ? (_isLoadingThread
+                        ? const Center(child: CircularProgressIndicator())
+                        : ChatEmptyThreadState(
+                            conversation: conversation,
+                            onQuickReply: conversation.allowsReply
+                                ? _sendMessage
+                                : null,
+                          ))
                   : ChatMessageList(
                       messages: messages,
                       scrollToBottomToken: _scrollToken,
@@ -178,9 +173,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       return null;
     }
     return () {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Conversation details')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Conversation details')));
     };
   }
 
@@ -233,10 +228,7 @@ class ChatEmptyThreadState extends StatelessWidget {
             'What are your store timings?',
             'Can I get a better price?',
           ]
-        : const [
-            'I need help with my order',
-            'How do refunds work?',
-          ];
+        : const ['I need help with my order', 'How do refunds work?'];
 
     return Center(
       child: Padding(

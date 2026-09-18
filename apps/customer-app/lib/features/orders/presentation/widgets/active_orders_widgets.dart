@@ -91,7 +91,11 @@ class ActiveOrderTrackingCard extends StatelessWidget {
             OrderLineItemsBox(items: order.items),
           ],
           VGapPx(16),
-          OrderProgressTracker(currentStage: order.currentStage),
+          OrderProgressTracker(
+            currentStage: order.currentStage,
+            activityType: order.activityType,
+            needsPreparation: order.isFood,
+          ),
           if (order.trackingImageUrl != null && !_delivered) ...[
             VGapPx(14),
             ClipRRect(
@@ -209,24 +213,30 @@ class ActiveOrderSummaryCard extends StatelessWidget {
 }
 
 class OrderProgressTracker extends StatelessWidget {
-  const OrderProgressTracker({super.key, required this.currentStage});
+  const OrderProgressTracker({
+    super.key,
+    required this.currentStage,
+    this.activityType = OrderActivityType.delivery,
+    this.needsPreparation = true,
+  });
 
   final OrderStage currentStage;
+  final OrderActivityType activityType;
+  final bool needsPreparation;
 
-  static const _labels = [
-    'Initiated',
-    'Confirmed',
-    'Packing',
-    'Out for Delivery',
-    'Delivered',
-  ];
+  List<CustomerFulfillmentStep> get _steps => customerFulfillmentSteps(
+        activityType: activityType,
+        needsPreparation: needsPreparation,
+      );
 
-  int get _currentIndex => OrderStage.values.indexOf(currentStage);
+  int get _currentIndex =>
+      customerFulfillmentIndex(_steps, currentStage);
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final current = _currentIndex;
+    final labels = _steps.map((step) => step.label).toList();
 
     return Column(
       children: [
@@ -234,7 +244,7 @@ class OrderProgressTracker extends StatelessWidget {
           height: r.rw(24),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final stepWidth = constraints.maxWidth / (_labels.length - 1);
+              final stepWidth = constraints.maxWidth / (labels.length - 1);
 
               return Stack(
                 alignment: Alignment.centerLeft,
@@ -250,7 +260,7 @@ class OrderProgressTracker extends StatelessWidget {
                   ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: List.generate(_labels.length, (index) {
+                    children: List.generate(labels.length, (index) {
                       final isCompleted = index < current;
                       final isCurrent = index == current;
                       return _StageDot(
@@ -266,11 +276,11 @@ class OrderProgressTracker extends StatelessWidget {
         ),
         VGapPx(8),
         Row(
-          children: List.generate(_labels.length, (index) {
+          children: List.generate(labels.length, (index) {
             final isCurrent = index == current;
             return Expanded(
               child: Text(
-                _labels[index],
+                labels[index],
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,

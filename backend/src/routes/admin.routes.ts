@@ -30,6 +30,7 @@ import {
   adminUsersQuerySchema,
   adminVendorVerificationBodySchema,
   adminVendorsQuerySchema,
+  vendorStatusBodySchema,
   adCampaignIdParamsSchema,
   authLoginBodySchema,
   couponIdParamsSchema,
@@ -204,6 +205,27 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         vendorId,
         body.status,
         body.notes,
+      );
+    },
+  );
+
+  app.patch(
+    "/admin/vendors/:vendorId/status",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(vendorIdParamsSchema),
+        validateBody(vendorStatusBodySchema),
+      ],
+    },
+    async (request) => {
+      const { vendorId } = request.params as { vendorId: string };
+      const body = request.body as {
+        operationalStatus: "OPEN" | "CLOSED" | "BUSY";
+      };
+      return services.admin.updateVendorOperationalStatus(
+        vendorId,
+        body.operationalStatus,
       );
     },
   );

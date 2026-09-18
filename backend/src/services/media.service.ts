@@ -5,7 +5,8 @@ import { randomUUID } from "node:crypto";
 import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
 import { badRequest, forbidden, notFound, unprocessable } from "../utils/errors.js";
-import { objectStorageUrl, s3Fetch } from "../utils/s3.js";
+import { enhanceGroceryProductImage } from "../utils/gemini-image.js";
+import { s3Fetch } from "../utils/s3.js";
 
 const ALLOWED_MIME = new Set([
   "image/jpeg",
@@ -156,9 +157,9 @@ export class MediaService {
       await writeLocal();
     }
 
-    const publicUrl = usedObjectStorage
-      ? objectStorageUrl(this.config, asset.storageKey)
-      : `/v1/media/${asset.id}/content`;
+    // Serve through the API so private buckets and relative paths both work
+    // on customer devices. Bytes may still live on object storage.
+    const publicUrl = `/v1/media/${asset.id}/content`;
     const updated = await this.repos.media.markUploaded({
       assetId: asset.id,
       url: publicUrl,
@@ -173,7 +174,9 @@ export class MediaService {
     assetId: string,
     opts?: { vendorId?: string; role?: string },
   ) {
-    const asset = await this.repos.media.findById(assetId);
+    const asset =
+      (await this.repos.media.findById(assetId)) ??
+      (await this.repos.media.findByStorageFilename(assetId));
     if (!asset) throw notFound("Media asset not found");
 
     if (isPublicCatalogMedia(asset)) {
@@ -219,7 +222,7 @@ export class MediaService {
       throw badRequest("Media has not been uploaded yet");
     }
 
-    const row = await this.repos.media.findById(assetId);
+    const row = await this.repos.media.findById(asset.id);
     if (!row) {
       throw notFound("Media asset not found");
     }
@@ -276,13 +279,42 @@ export class MediaService {
     if (!asset) {
       throw notFound("Media asset not found");
     }
-    if (!this.config.imageEnhance.apiUrl || !this.config.imageEnhance.apiKey) {
+    if (!this.config.gemini.apiKey) {
       throw unprocessable(
-        "Image enhancement is not configured. Set IMAGE_ENHANCE_API_URL and IMAGE_ENHANCE_API_KEY.",
+        "Image enhancement is not configured. Set GEMINI_API_KEY.",
       );
     }
-    throw unprocessable(
-      "Image enhancement provider is configured but not yet connected.",
+    if (asset.status !== "UPLOADED") {
+      throw badRequest("Media has not been uploaded yet");
+    }
+
+    const original = await this.readContent(userId, assetId);
+    const enhanced = await enhanceGroceryProductImage({
+      apiUrl: this.config.gemini.apiUrl,
+      apiKey: this.config.gemini.apiKey,
+      bytes: original.bytes,
+      mimeType: original.mimeType,
+    });
+    const mimeType = ALLOWED_MIME.has(enhanced.mimeType)
+      ? enhanced.mimeType
+      : "image/png";
+    // ponytail: Gemini 1:1 catalog PNGs stay under 8MB. Fail rather than add a compressor.
+    if (enhanced.bytes.byteLength > MAX_BYTES) {
+      throw unprocessable(
+        "Enhanced photo is too large. Try a simpler product shot.",
+      );
+    }
+
+    const intent = await this.createUploadIntent(userId, {
+      purpose: "product_image",
+      contentType: mimeType,
+      byteSize: enhanced.bytes.byteLength,
+    });
+    return this.uploadContent(
+      userId,
+      intent.assetId,
+      enhanced.bytes,
+      mimeType,
     );
   }
 }

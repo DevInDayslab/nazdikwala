@@ -514,12 +514,14 @@ class PremiumUpgradeScreen extends ConsumerStatefulWidget {
 
 class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
   var _busy = false;
+  var _method = _PremiumPayMethod.razorpay;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(profileProvider.notifier).refreshSubscription();
+      ref.read(profileProvider.notifier).refreshWallet();
     });
   }
 
@@ -532,6 +534,51 @@ class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Premium cancelled')),
       );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_premiumError(error))),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _confirmUpgrade() async {
+    if (_busy) return;
+    final profile = ref.read(profileProvider);
+    final priceRupees = (profile.premiumPriceMinor / 100).round();
+    final canAffordWallet = profile.walletBalance >= priceRupees;
+    if (_method == _PremiumPayMethod.wallet && !canAffordWallet) {
+      context.push(AppRoutes.profileWallet);
+      return;
+    }
+    if (_method == _PremiumPayMethod.wallet) {
+      await _payWithWallet();
+      return;
+    }
+    await _upgradePremium();
+  }
+
+  Future<void> _payWithWallet() async {
+    if (_busy) return;
+    if (!AppConfig.useApi) {
+      ref.read(profileProvider.notifier).upgradeToPremium();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Welcome to Premium!')),
+      );
+      context.pop();
+      return;
+    }
+
+    setState(() => _busy = true);
+    try {
+      await ref.read(profileProvider.notifier).payPremiumWithWallet();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Welcome to Premium!')),
+      );
+      context.pop();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -608,6 +655,8 @@ class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
     final profile = ref.watch(profileProvider);
     final isPremium = profile.isPremium;
     final r = context.r;
+    final priceRupees = (profile.premiumPriceMinor / 100).round();
+    final canAffordWallet = profile.walletBalance >= priceRupees;
 
     if (isPremium) {
       final expiry = profile.premiumExpiresAt;
@@ -640,6 +689,16 @@ class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
       );
     }
 
+    final ctaLabel = _busy
+        ? (_method == _PremiumPayMethod.wallet
+            ? 'Paying…'
+            : 'Opening Razorpay…')
+        : _method == _PremiumPayMethod.wallet && !canAffordWallet
+            ? 'Add money'
+            : _method == _PremiumPayMethod.wallet
+                ? 'Pay ₹$priceRupees from wallet'
+                : 'Pay ₹$priceRupees with Razorpay';
+
     return ProfileSubScreenScaffold(
       title: 'Go Premium',
       child: ListView(
@@ -663,14 +722,50 @@ class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
             subtitle: 'Track price trends before you buy',
           ),
           VGapPx(20),
+          Text(
+            'Payment method',
+            style: GoogleFonts.inter(
+              fontSize: r.sp(14),
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          VGapPx(10),
+          _PremiumPayMethodCard(
+            selected: _method == _PremiumPayMethod.razorpay,
+            icon: LucideIcons.creditCard,
+            title: 'Pay with Razorpay',
+            subtitle: 'UPI, cards, or netbanking · auto-renews monthly',
+            onTap: _busy
+                ? null
+                : () => setState(() => _method = _PremiumPayMethod.razorpay),
+          ),
+          VGapPx(10),
+          _PremiumPayMethodCard(
+            selected: _method == _PremiumPayMethod.wallet,
+            enabled: canAffordWallet,
+            icon: LucideIcons.wallet,
+            title: 'Pay with Wallet',
+            subtitle: canAffordWallet
+                ? '₹${profile.walletBalance} available · ₹$priceRupees this month'
+                : 'Need ₹${priceRupees - profile.walletBalance} more · ₹${profile.walletBalance} available',
+            actionLabel: canAffordWallet ? null : 'Add money',
+            onAction: canAffordWallet
+                ? null
+                : () => context.push(AppRoutes.profileWallet),
+            onTap: _busy || !canAffordWallet
+                ? null
+                : () => setState(() => _method = _PremiumPayMethod.wallet),
+          ),
+          VGapPx(20),
           FilledButton(
-            onPressed: _busy ? null : _upgradePremium,
+            onPressed: _busy ? null : _confirmUpgrade,
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.brandOrange,
               minimumSize: Size(double.infinity, r.rh(48)),
             ),
             child: Text(
-              _busy ? 'Opening Razorpay…' : 'Upgrade for ₹99/month',
+              ctaLabel,
               style: GoogleFonts.inter(fontWeight: FontWeight.w700),
             ),
           ),
@@ -681,7 +776,130 @@ class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
 }
 
 String _premiumError(Object error) {
-  return error.toString().replaceFirst('Exception: ', '');
+  final message = error.toString().replaceFirst('Exception: ', '');
+  if (message.contains('INSUFFICIENT_WALLET')) {
+    return 'Wallet balance is too low for Premium';
+  }
+  return message;
+}
+
+enum _PremiumPayMethod { razorpay, wallet }
+
+class _PremiumPayMethodCard extends StatelessWidget {
+  const _PremiumPayMethodCard({
+    required this.selected,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.enabled = true,
+    this.actionLabel,
+    this.onAction,
+    this.onTap,
+  });
+
+  final bool selected;
+  final bool enabled;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final active = selected && enabled;
+
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      borderRadius: BorderRadius.circular(r.radiusLg),
+      child: Ink(
+        padding: EdgeInsets.all(r.rw(14)),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(r.radiusLg),
+          border: Border.all(
+            color: active ? AppColors.homeNavActive : AppColors.border,
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: r.rw(18),
+              height: r.rw(18),
+              margin: EdgeInsets.only(top: r.rh(2)),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: active ? AppColors.homeNavActive : AppColors.border,
+                  width: 2,
+                ),
+              ),
+              child: active
+                  ? Center(
+                      child: Container(
+                        width: r.rw(8),
+                        height: r.rw(8),
+                        decoration: const BoxDecoration(
+                          color: AppColors.homeNavActive,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    )
+                  : null,
+            ),
+            HGapPx(10),
+            Icon(
+              icon,
+              color: enabled ? AppColors.homeNavActive : AppColors.textMuted,
+              size: r.sp(18),
+            ),
+            HGapPx(10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(14),
+                      fontWeight: FontWeight.w700,
+                      color: enabled
+                          ? AppColors.textPrimary
+                          : AppColors.textMuted,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(11),
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  if (actionLabel != null && onAction != null) ...[
+                    VGapPx(6),
+                    GestureDetector(
+                      onTap: onAction,
+                      child: Text(
+                        actionLabel!,
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(12),
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.brandOrange,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 enum _AddressAction { edit, setDefault, delete }
