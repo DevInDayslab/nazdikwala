@@ -41,12 +41,12 @@ class VendorDashboardRecentOrder {
       customerPhotoUrl: json['customerPhotoUrl'] as String?,
       orderNumber: json['orderNumber'] as String? ?? '',
       itemCount: (json['itemCount'] as num?)?.toInt() ?? 1,
-      status: _statusFromApi(statusRaw),
+      status: VendorDashboardRecentOrder.statusFromApi(statusRaw),
       fulfillmentType: json['fulfillmentType'] as String? ?? 'VENDOR_DELIVERY',
     );
   }
 
-  static VendorDashboardOrderStatus _statusFromApi(String status) {
+  static VendorDashboardOrderStatus statusFromApi(String status) {
     return switch (status) {
       'PENDING_VENDOR_ACCEPTANCE' || 'pending' =>
         VendorDashboardOrderStatus.pending,
@@ -57,6 +57,26 @@ class VendorDashboardRecentOrder {
       'REJECTED' => VendorDashboardOrderStatus.rejected,
       _ => VendorDashboardOrderStatus.preparing,
     };
+  }
+
+  factory VendorDashboardRecentOrder.fromVendorOrder(VendorOrder order) {
+    return VendorDashboardRecentOrder(
+      orderId: order.id ?? '',
+      customerName: order.customerName,
+      customerPhotoUrl: order.customerPhotoUrl,
+      orderNumber: order.orderNumber,
+      itemCount: order.itemCount,
+      status: switch (order.status) {
+        VendorListOrderStatus.pending => VendorDashboardOrderStatus.pending,
+        VendorListOrderStatus.delivered => VendorDashboardOrderStatus.delivered,
+        VendorListOrderStatus.notAccepted =>
+          VendorDashboardOrderStatus.notAccepted,
+        VendorListOrderStatus.cancelled => VendorDashboardOrderStatus.cancelled,
+        VendorListOrderStatus.rejected => VendorDashboardOrderStatus.rejected,
+        _ => VendorDashboardOrderStatus.preparing,
+      },
+      fulfillmentType: order.fulfillmentType ?? 'VENDOR_DELIVERY',
+    );
   }
 }
 
@@ -82,6 +102,31 @@ class VendorDashboard {
   final String adSpend;
   final bool isOnline;
   final List<VendorDashboardRecentOrder> recentOrders;
+
+  VendorDashboard copyWith({
+    int? pendingRequestCount,
+    String? nextExpiryLabel,
+    DateTime? nextExpiryAt,
+    bool clearNextExpiryAt = false,
+    String? todaysSales,
+    String? ordersToday,
+    String? catalogViews,
+    String? adSpend,
+    bool? isOnline,
+    List<VendorDashboardRecentOrder>? recentOrders,
+  }) {
+    return VendorDashboard(
+      pendingRequestCount: pendingRequestCount ?? this.pendingRequestCount,
+      nextExpiryLabel: nextExpiryLabel ?? this.nextExpiryLabel,
+      nextExpiryAt: clearNextExpiryAt ? null : (nextExpiryAt ?? this.nextExpiryAt),
+      todaysSales: todaysSales ?? this.todaysSales,
+      ordersToday: ordersToday ?? this.ordersToday,
+      catalogViews: catalogViews ?? this.catalogViews,
+      adSpend: adSpend ?? this.adSpend,
+      isOnline: isOnline ?? this.isOnline,
+      recentOrders: recentOrders ?? this.recentOrders,
+    );
+  }
 
   factory VendorDashboard.fromJson(Map<String, dynamic> json) {
     final metrics = json['metrics'];

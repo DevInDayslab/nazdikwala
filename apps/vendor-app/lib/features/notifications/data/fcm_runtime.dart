@@ -8,6 +8,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../auth/data/device_registration.dart';
 import '../../orders/presentation/orders_screen.dart';
+import '../../../core/notifications/vendor_push_navigation.dart';
 import 'push_message_router.dart';
 import 'push_navigator.dart';
 
@@ -64,7 +65,10 @@ abstract final class FcmRuntime {
       _refreshSub = FirebaseMessaging.instance.onTokenRefresh.listen((_) {
         unawaited(registerDeviceIfSignedIn(ref));
       });
-      _foregroundSub = FirebaseMessaging.onMessage.listen((_) {});
+      _foregroundSub = FirebaseMessaging.onMessage.listen((message) {
+        final data = message.data.map((key, value) => MapEntry(key, '$value'));
+        VendorPushNavigation.onForeground?.call(data);
+      });
       _openedSub = FirebaseMessaging.onMessageOpenedApp.listen(_open);
       unawaited(
         FirebaseMessaging.instance.getInitialMessage().then((message) {

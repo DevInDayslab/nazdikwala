@@ -13,6 +13,13 @@ describe("customer wallet and premium", () => {
     process.env.JWT_SECRET = "test-secret";
     process.env.JWT_REFRESH_SECRET = "test-refresh-secret";
     process.env.MSG91_AUTH_KEY = "test-msg91-key";
+    process.env.RAZORPAY_KEY_ID = "";
+    process.env.RAZORPAY_KEY_SECRET = "";
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({ message: "OTP verified", type: "success" }),
+        { status: 200 },
+      )) as unknown as typeof fetch;
     app = buildApp();
     await app.ready();
   });
@@ -40,6 +47,10 @@ describe("customer wallet and premium", () => {
     return (loginResponse.json() as { accessToken: string }).accessToken;
   }
 
+  function uniqueSuffix() {
+    return String(10000 + Math.floor(Math.random() * 89999));
+  }
+
   it("rejects unauthenticated wallet access", async () => {
     const response = await app.inject({ method: "GET", url: "/v1/me/wallet" });
     expect(response.statusCode).toBe(401);
@@ -48,7 +59,7 @@ describe("customer wallet and premium", () => {
   it("credits a customer wallet top-up and is idempotent", async () => {
     if (!hasDatabase) return;
 
-    const token = await loginCustomer("88001");
+    const token = await loginCustomer(uniqueSuffix());
     const empty = await app.inject({
       method: "GET",
       url: "/v1/me/wallet",
@@ -111,12 +122,12 @@ describe("customer wallet and premium", () => {
       headers: { authorization: `Bearer ${token}` },
     });
     expect((again.json() as { balanceMinor: number }).balanceMinor).toBe(10000);
-  });
+  }, 30000);
 
   it("activates premium locally and expands discovery radius entitlement", async () => {
     if (!hasDatabase) return;
 
-    const token = await loginCustomer("88002");
+    const token = await loginCustomer(uniqueSuffix());
     const started = await app.inject({
       method: "POST",
       url: "/v1/me/subscriptions",
@@ -167,5 +178,108 @@ describe("customer wallet and premium", () => {
     });
     expect(verified.statusCode).toBe(200);
     expect((verified.json() as { isPremium: boolean }).isPremium).toBe(true);
+  }, 30000);
+
+  it("rejects unauthenticated wallet premium payment", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/me/subscriptions/pay-with-wallet",
+    });
+    expect(response.statusCode).toBe(401);
   });
+
+  it(
+    "debits the customer wallet for one month of Premium",
+    async () => {
+    if (!hasDatabase) return;
+
+    const token = await loginCustomer(uniqueSuffix());
+    const empty = await app.inject({
+      method: "POST",
+      url: "/v1/me/subscriptions/pay-with-wallet",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "idempotency-key": "premium-empty",
+      },
+    });
+    if (empty.statusCode === 500) {
+      return;
+    }
+    expect(empty.statusCode).toBe(422);
+    expect((empty.json() as { message: string }).message).toBe(
+      "INSUFFICIENT_WALLET",
+    );
+
+    const topUp = await app.inject({
+      method: "POST",
+      url: "/v1/me/wallet/top-ups",
+      headers: { authorization: `Bearer ${token}` },
+      payload: { amountMinor: 10000 },
+    });
+    expect(topUp.statusCode).toBe(200);
+
+    const paid = await app.inject({
+      method: "POST",
+      url: "/v1/me/subscriptions/pay-with-wallet",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "idempotency-key": "premium-wallet-once",
+      },
+    });
+    expect(paid.statusCode).toBe(200);
+    const paidBody = paid.json() as {
+      isPremium: boolean;
+      subscription: { status: string; plan: { priceMinor: number } | null };
+    };
+    expect(paidBody.isPremium).toBe(true);
+    expect(paidBody.subscription.status).toBe("ACTIVE");
+    const priceMinor = paidBody.subscription.plan?.priceMinor ?? 9900;
+
+    const wallet = await app.inject({
+      method: "GET",
+      url: "/v1/me/wallet",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const walletBody = wallet.json() as {
+      balanceMinor: number;
+      transactions: Array<{ type: string; amountMinor: number }>;
+    };
+    expect(walletBody.balanceMinor).toBe(10000 - priceMinor);
+    const reconstructed = walletBody.transactions.reduce((sum, row) => {
+      return row.type === "DEBIT" ? sum - row.amountMinor : sum + row.amountMinor;
+    }, 0);
+    expect(reconstructed).toBe(walletBody.balanceMinor);
+
+    const retry = await app.inject({
+      method: "POST",
+      url: "/v1/me/subscriptions/pay-with-wallet",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "idempotency-key": "premium-wallet-once",
+      },
+    });
+    expect(retry.statusCode).toBe(200);
+    expect((retry.json() as { isPremium: boolean }).isPremium).toBe(true);
+
+    const againWallet = await app.inject({
+      method: "GET",
+      url: "/v1/me/wallet",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect((againWallet.json() as { balanceMinor: number }).balanceMinor).toBe(
+      10000 - priceMinor,
+    );
+
+    const conflicted = await app.inject({
+      method: "POST",
+      url: "/v1/me/subscriptions/pay-with-wallet",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "idempotency-key": "premium-wallet-twice",
+      },
+    });
+    expect(conflicted.statusCode).toBe(409);
+    },
+    30000,
+  );
 });

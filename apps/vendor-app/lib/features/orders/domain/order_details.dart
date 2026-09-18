@@ -42,6 +42,7 @@ class OrderDetails {
     this.platformDeliveryStatus,
     this.platformPartnerName,
     this.pendingRefundId,
+    this.needsPreparation = true,
   });
 
   final String? orderId;
@@ -65,6 +66,7 @@ class OrderDetails {
   final String? platformDeliveryStatus;
   final String? platformPartnerName;
   final String? pendingRefundId;
+  final bool needsPreparation;
 
   String get titleLabel => 'Order $orderNumber';
 
@@ -107,36 +109,78 @@ class OrderDetails {
     return terminal.contains(orderStatus);
   }
 
-  bool get canMarkReadyForPickup =>
-      !isTerminal &&
-      !isPaymentBlockingFulfillment &&
-      (currentStep == OrderFulfillmentStep.accepted ||
-          currentStep == OrderFulfillmentStep.preparing);
-
-  bool get canMarkOutForDelivery =>
-      !isTerminal && currentStep == OrderFulfillmentStep.outForDelivery;
-
-  /// Backend status for the primary fulfillment action on the preparing step.
-  String? get markReadyApiStatus {
-    return switch (currentStep) {
-      OrderFulfillmentStep.accepted => 'PACKING',
-      OrderFulfillmentStep.preparing =>
-        deliveryType == VendorOrderDeliveryType.pickup
-            ? 'DELIVERED'
-            : 'OUT_FOR_DELIVERY',
-      _ => null,
+  /// First timeline row: never-accepted expiry must not read as Accepted.
+  String get statusTimelineLabel {
+    return switch (orderStatus) {
+      'EXPIRED' => 'Not accepted',
+      'CANCELLED' => 'Cancelled',
+      'REJECTED' => 'Rejected',
+      _ => 'Accepted',
     };
   }
 
+  bool get isPickup => resolvedFulfillmentType == 'SELF_PICKUP';
+
+  bool get showPreparingStep => needsPreparation || isPickup;
+
+  bool get showOutForDeliveryStep => !isPickup;
+
+  bool get canMarkReadyForPickup {
+    if (isTerminal || isPaymentBlockingFulfillment) return false;
+    if (isPickup) {
+      return currentStep == OrderFulfillmentStep.accepted;
+    }
+    if (!needsPreparation) return false;
+    return currentStep == OrderFulfillmentStep.accepted ||
+        currentStep == OrderFulfillmentStep.preparing;
+  }
+
+  bool get canMarkOutForDelivery {
+    if (isTerminal || isPaymentBlockingFulfillment) return false;
+    if (isPickup) {
+      return currentStep == OrderFulfillmentStep.preparing;
+    }
+    if (!needsPreparation && currentStep == OrderFulfillmentStep.accepted) {
+      return true;
+    }
+    return currentStep == OrderFulfillmentStep.outForDelivery;
+  }
+
+  /// Backend status for the primary fulfillment action on the preparing step.
+  String? get markReadyApiStatus {
+    if (currentStep == OrderFulfillmentStep.accepted) return 'PACKING';
+    if (currentStep == OrderFulfillmentStep.preparing && !isPickup) {
+      return 'OUT_FOR_DELIVERY';
+    }
+    return null;
+  }
+
   String get markReadyActionLabel {
-    return switch (currentStep) {
-      OrderFulfillmentStep.accepted => 'Start Preparing',
-      OrderFulfillmentStep.preparing =>
-        deliveryType == VendorOrderDeliveryType.pickup
-            ? 'Mark Ready for Pickup'
-            : 'Ready for Dispatch',
-      _ => 'Mark Ready for Pickup',
-    };
+    if (currentStep == OrderFulfillmentStep.accepted) {
+      return needsPreparation ? 'Start Preparing' : 'Ready for pickup';
+    }
+    if (currentStep == OrderFulfillmentStep.preparing && !isPickup) {
+      return 'Ready for Dispatch';
+    }
+    return needsPreparation ? 'Start Preparing' : 'Ready for pickup';
+  }
+
+  String get preparingStepLabel =>
+      needsPreparation ? 'Preparing order' : 'Ready for pickup';
+
+  String get deliveredStepLabel => isPickup ? 'Collected' : 'Delivered';
+
+  String get dispatchActionLabel {
+    if (isPickup) return 'Mark collected';
+    return 'Mark Out for Delivery';
+  }
+
+  String get dispatchApiStatus {
+    if (isPickup) return 'DELIVERED';
+    if (!needsPreparation && currentStep == OrderFulfillmentStep.accepted) {
+      return 'OUT_FOR_DELIVERY';
+    }
+    return 'DELIVERED';
   }
 
   /// Rider details are required before dispatch when the shop delivers.
@@ -170,6 +214,7 @@ class OrderDetails {
     String? fulfillmentTypeCode,
     RiderAssignment? rider,
     bool clearRider = false,
+    bool? needsPreparation,
   }) {
     return OrderDetails(
       orderId: orderId ?? this.orderId,
@@ -193,23 +238,33 @@ class OrderDetails {
       platformDeliveryStatus: platformDeliveryStatus,
       platformPartnerName: platformPartnerName,
       pendingRefundId: pendingRefundId,
+      needsPreparation: needsPreparation ?? this.needsPreparation,
     );
   }
 
   OrderDetails advanceStep({RiderAssignment? rider}) {
-    return switch (currentStep) {
-      OrderFulfillmentStep.accepted => copyWith(
-        currentStep: OrderFulfillmentStep.preparing,
-      ),
-      OrderFulfillmentStep.preparing => copyWith(
-        currentStep: OrderFulfillmentStep.outForDelivery,
-      ),
-      OrderFulfillmentStep.outForDelivery => copyWith(
+    if (currentStep == OrderFulfillmentStep.accepted) {
+      if (!needsPreparation && !isPickup) {
+        return copyWith(
+          currentStep: OrderFulfillmentStep.outForDelivery,
+          rider: rider,
+        );
+      }
+      return copyWith(currentStep: OrderFulfillmentStep.preparing);
+    }
+    if (currentStep == OrderFulfillmentStep.preparing) {
+      if (isPickup) {
+        return copyWith(currentStep: OrderFulfillmentStep.delivered);
+      }
+      return copyWith(currentStep: OrderFulfillmentStep.outForDelivery);
+    }
+    if (currentStep == OrderFulfillmentStep.outForDelivery) {
+      return copyWith(
         currentStep: OrderFulfillmentStep.delivered,
         rider: rider,
-      ),
-      OrderFulfillmentStep.delivered => this,
-    };
+      );
+    }
+    return this;
   }
 
   /// Sample preparing order matching the order-details mockup.
@@ -246,6 +301,7 @@ class OrderDetails {
         currentStep: _stepForListStatus(order.status),
         deliveryType: order.deliveryType,
         fulfillmentTypeCode: order.fulfillmentTypeCode,
+        needsPreparation: order.needsPreparation,
       );
     }
 
@@ -273,6 +329,7 @@ class OrderDetails {
       currentStep: _stepForListStatus(order.status),
       deliveryType: order.deliveryType,
       fulfillmentTypeCode: order.fulfillmentTypeCode,
+      needsPreparation: order.needsPreparation,
     );
   }
 
@@ -306,6 +363,7 @@ class OrderDetails {
       currentStep: _stepForListStatus(order.status),
       deliveryType: order.deliveryType,
       fulfillmentTypeCode: order.fulfillmentTypeCode,
+      needsPreparation: order.needsPreparation,
     );
   }
 

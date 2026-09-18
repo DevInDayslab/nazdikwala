@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vendor_app/features/home/presentation/vendor_dashboard_screen.dart';
 import 'package:vendor_app/features/home/presentation/vendor_shell_screen.dart';
 import 'package:vendor_app/features/home/presentation/widgets/vendor_bottom_nav.dart';
 
@@ -154,5 +155,41 @@ void main() {
 
     expect(find.text('Open'), findsOneWidget);
     expect(find.text('Closed'), findsNothing);
+  });
+
+  testWidgets('self-pickup fulfilled order shows picked up not delivered', (
+    tester,
+  ) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VendorDashboardScreen(
+            shopName: 'Saksham Store',
+            recentOrders: const [
+              VendorRecentOrder(
+                customerName: 'Saksham Kochhar',
+                orderNumber: 'NW-1789731064566-8803',
+                itemCount: 1,
+                status: VendorOrderStatus.delivered,
+                fulfillmentType: 'SELF_PICKUP',
+              ),
+              VendorRecentOrder(
+                customerName: 'Rahul Sharma',
+                orderNumber: 'NW-1789733650074-7198',
+                itemCount: 1,
+                status: VendorOrderStatus.delivered,
+                fulfillmentType: 'VENDOR_DELIVERY',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('PICKED UP'), findsOneWidget);
+    expect(find.text('DELIVERED'), findsOneWidget);
+    expect(find.text('Self-pickup'), findsOneWidget);
   });
 }

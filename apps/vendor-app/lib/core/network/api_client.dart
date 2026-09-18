@@ -157,12 +157,16 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? body,
     Map<String, String>? headers,
+    Duration? receiveTimeout,
   }) {
     return runApiRequest(() async {
       final response = await _dio.post<Map<String, dynamic>>(
         path,
         data: body ?? const <String, dynamic>{},
-        options: headers == null ? null : Options(headers: headers),
+        options: Options(
+          headers: headers,
+          receiveTimeout: receiveTimeout,
+        ),
       );
       return response.data ?? {};
     });

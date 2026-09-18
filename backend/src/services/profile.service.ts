@@ -3,7 +3,7 @@ import { badRequest, forbidden, notFound } from "../utils/errors.js";
 import { fromMinorUnits, parseNumeric, toMinorUnits } from "../utils/money.js";
 import {
   serializeAddress,
-  serializeCart,
+  serializeMergedCart,
   serializeProductDetail,
   serializeUser,
 } from "../utils/serializers.js";
@@ -158,26 +158,33 @@ export class CartService {
   constructor(private readonly repos: Repositories) {}
 
   async getCart(userId: string) {
-    const cart = await this.repos.cart.findActiveCart(userId);
-    if (!cart) return null;
+    const activeCarts = await this.repos.cart.findActiveCarts(userId);
+    if (activeCarts.length === 0) return null;
 
-    const vendor = await this.repos.vendor.findById(cart.vendorId);
-    if (!vendor) return null;
+    const groups = [];
+    for (const cart of activeCarts) {
+      const vendor = await this.repos.vendor.findById(cart.vendorId);
+      if (!vendor) continue;
 
-    const cartItems = await this.repos.cart.findCartItems(cart.id);
-    const enriched = [];
-    for (const item of cartItems) {
-      const product = await this.repos.product.findById(item.productId);
-      if (product) {
-        enriched.push({
-          product,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-        });
+      const cartItems = await this.repos.cart.findCartItems(cart.id);
+      const items = [];
+      for (const item of cartItems) {
+        const product = await this.repos.product.findById(item.productId);
+        if (product) {
+          items.push({
+            product,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+          });
+        }
+      }
+      if (items.length > 0) {
+        groups.push({ vendor, items });
       }
     }
 
-    return serializeCart(vendor, enriched);
+    if (groups.length === 0) return null;
+    return serializeMergedCart(groups);
   }
 
   async replaceCart(
@@ -191,12 +198,14 @@ export class CartService {
       throw forbidden("Only shop vendors support cart checkout");
     }
 
+    const emptyCart = { items: [], subtotalMinor: 0, itemCount: 0 };
+
     if (items.length === 0) {
-      const existing = await this.repos.cart.findActiveCart(userId);
+      const existing = await this.repos.cart.findActiveCart(userId, vendorId);
       if (existing) {
         await this.repos.cart.replaceCart(userId, vendorId, []);
       }
-      return { items: [], subtotalMinor: 0, itemCount: 0 };
+      return (await this.getCart(userId)) ?? emptyCart;
     }
 
     const resolvedItems = [];
@@ -216,6 +225,6 @@ export class CartService {
     }
 
     await this.repos.cart.replaceCart(userId, vendorId, resolvedItems);
-    return this.getCart(userId);
+    return (await this.getCart(userId)) ?? emptyCart;
   }
 }

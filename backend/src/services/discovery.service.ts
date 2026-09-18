@@ -3,7 +3,7 @@ import { boundingBox } from "../repositories/vendor.repository.js";
 import { haversineDistanceMeters } from "../utils/geo.js";
 import { notFound, forbidden } from "../utils/errors.js";
 import {
-  isVendorOpenNow,
+  isVendorOpenForCustomersNow,
   type OperatingHoursEntry,
 } from "../utils/operating-hours.js";
 import { isTestVendorName, vendorNameMatchesQuery } from "../utils/test-vendors.js";
@@ -12,6 +12,9 @@ import {
   serializeVendorDetail,
   serializeVendorSummary,
 } from "../utils/serializers.js";
+import type { SubscriptionService } from "./subscription.service.js";
+
+type DiscoverySurface = "home" | "search";
 
 type DiscoverInput = {
   lat: number;
@@ -24,16 +27,85 @@ type DiscoverInput = {
   lateNight?: boolean;
   minRating?: number;
   sortBy?: "nearby" | "topRated";
+  surface?: DiscoverySurface;
   limit: number;
   cursor?: string;
   userId?: string;
 };
 
 const PREMIUM_MIN_RADIUS_METERS = 25000;
+export const SEARCH_LOCALITY_RADIUS_METERS = 5000;
+export const SEARCH_FREE_SHOP_LIMIT = 10;
+
+export function resolveDiscoveryRadius(input: {
+  surface?: DiscoverySurface;
+  radiusMeters: number;
+  isPremium: boolean;
+}) {
+  if (input.surface === "search") {
+    return Math.min(input.radiusMeters, SEARCH_LOCALITY_RADIUS_METERS);
+  }
+  return input.isPremium
+    ? Math.max(input.radiusMeters, PREMIUM_MIN_RADIUS_METERS)
+    : input.radiusMeters;
+}
+
+export function pageSearchSurfaceVendors<T extends { distanceMeters: number }>(
+  entries: T[],
+  options: { isPremium: boolean; limit: number; cursor?: string },
+) {
+  const total = entries.length;
+  if (!options.isPremium) {
+    const nearest = [...entries].sort(
+      (a, b) => a.distanceMeters - b.distanceMeters,
+    );
+    return {
+      vendors: nearest.slice(0, SEARCH_FREE_SHOP_LIMIT),
+      total,
+      nextCursor: undefined as string | undefined,
+    };
+  }
+
+  const offset = options.cursor ? Number.parseInt(options.cursor, 10) || 0 : 0;
+  const page = entries.slice(offset, offset + options.limit);
+  const nextOffset = offset + page.length;
+  return {
+    vendors: page,
+    total,
+    nextCursor:
+      nextOffset < entries.length ? String(nextOffset) : undefined,
+  };
+}
 
 /** ponytail: rank in memory on a nearby pool; 500 covers a dense city tile without another DB round. */
 function discoveryCandidateLimit(pageLimit: number) {
   return Math.min(Math.max(pageLimit * 8, 200), 500);
+}
+
+/** Typed search is match-first, not a nearby scrape. 40 closest hits is enough for the dropdown. */
+function searchHitLimit(pageLimit: number) {
+  return Math.min(Math.max(pageLimit, 10), 40);
+}
+
+export function rankSearchVendors<
+  T extends { vendor: { name: string }; distanceMeters: number },
+>(entries: T[], query: string) {
+  const q = query.trim().toLowerCase();
+  const nameScore = (name: string) => {
+    const n = name.trim().toLowerCase();
+    if (n === q) return 0;
+    if (n.startsWith(q)) return 1;
+    if (n.includes(q)) return 2;
+    return 3;
+  };
+
+  return [...entries].sort((a, b) => {
+    const scoreDiff = nameScore(a.vendor.name) - nameScore(b.vendor.name);
+    if (scoreDiff !== 0) {
+      return scoreDiff;
+    }
+    return a.distanceMeters - b.distanceMeters;
+  });
 }
 
 type VendorWithDistance = {
@@ -44,7 +116,10 @@ type VendorWithDistance = {
 };
 
 export class DiscoveryService {
-  constructor(private readonly repos: Repositories) {}
+  constructor(
+    private readonly repos: Repositories,
+    private readonly subscription: SubscriptionService,
+  ) {}
 
   private async resolveCategoryId(category?: string) {
     if (!category) {
@@ -81,15 +156,11 @@ export class DiscoveryService {
     vendor: VendorWithDistance["vendor"],
     hoursByVendor: Map<string, OperatingHoursEntry[]>,
   ) {
-    if (vendor.operationalStatus === "CLOSED") {
-      return false;
-    }
-
-    const hours = hoursByVendor.get(vendor.id) ?? [];
-    return isVendorOpenNow(hours, {
-      openTime: vendor.openTime,
-      closeTime: vendor.closeTime,
-    });
+    return isVendorOpenForCustomersNow(
+      vendor.operationalStatus,
+      hoursByVendor.get(vendor.id) ?? [],
+      { openTime: vendor.openTime, closeTime: vendor.closeTime },
+    );
   }
 
   private rankVendors(
@@ -114,28 +185,18 @@ export class DiscoveryService {
     });
   }
 
-  private rankSearchVendors(entries: VendorWithDistance[], query: string) {
-    const q = query.trim().toLowerCase();
-    const nameScore = (name: string) => {
-      const n = name.trim().toLowerCase();
-      if (n === q) return 0;
-      if (n.startsWith(q)) return 1;
-      if (n.includes(q)) return 2;
-      return 3;
-    };
-
-    return [...entries].sort((a, b) => {
-      const scoreDiff = nameScore(a.vendor.name) - nameScore(b.vendor.name);
-      if (scoreDiff !== 0) {
-        return scoreDiff;
-      }
-      return a.distanceMeters - b.distanceMeters;
-    });
-  }
-
   async discover(input: DiscoverInput) {
+    const searchQuery = input.query?.trim();
+    if (searchQuery) {
+      return this.discoverByQuery(input, searchQuery);
+    }
+
     const [user, categoryId, categories, favoriteIds] = await Promise.all([
-      input.userId ? this.repos.user.getById(input.userId) : Promise.resolve(null),
+      input.userId
+        ? this.subscription.syncEntitlement(input.userId).then(() =>
+            this.repos.user.getById(input.userId!),
+          )
+        : Promise.resolve(null),
       this.resolveCategoryId(input.category),
       this.repos.vendor.listCategories(),
       input.userId
@@ -143,9 +204,12 @@ export class DiscoveryService {
         : Promise.resolve(new Set<string>()),
     ]);
     const isPremium = user?.isPremium === true;
-    const radiusMeters = isPremium
-      ? Math.max(input.radiusMeters, PREMIUM_MIN_RADIUS_METERS)
-      : input.radiusMeters;
+    const isSearchSurface = input.surface === "search";
+    const radiusMeters = resolveDiscoveryRadius({
+      surface: input.surface,
+      radiusMeters: input.radiusMeters,
+      isPremium,
+    });
     const bbox = boundingBox(input.lat, input.lng, radiusMeters);
     const categoryById = new Map(categories.map((c) => [c.id, c.name]));
 
@@ -158,7 +222,7 @@ export class DiscoveryService {
       vendorKind: input.vendorKind,
       lateNight: input.lateNight,
       minRating: input.minRating,
-      query: input.query,
+      query: undefined,
       excludeTestVendors: true,
     });
 
@@ -169,7 +233,7 @@ export class DiscoveryService {
         vendorKind: input.vendorKind,
         lateNight: input.lateNight,
         minRating: input.minRating,
-        query: input.query,
+        query: undefined,
       },
     );
 
@@ -195,8 +259,7 @@ export class DiscoveryService {
       .filter(
         (entry) =>
           entry.distanceMeters <= radiusMeters ||
-          this.keepOwnedVendorOutsideRadius(entry.vendor) ||
-          this.keepNamedMatchOutsideRadius(entry.vendor, input.query),
+          (!isSearchSurface && this.keepOwnedVendorOutsideRadius(entry.vendor)),
       )
       .map((entry) => ({
         ...entry,
@@ -204,6 +267,7 @@ export class DiscoveryService {
       }));
 
     if (
+      !isSearchSurface &&
       filtered.length === 0 &&
       process.env.API_ENV !== "production" &&
       process.env.ALLOW_OUTSIDE_RADIUS_FALLBACK === "true" &&
@@ -232,15 +296,30 @@ export class DiscoveryService {
       (entry) => !isTestVendorName(entry.vendor.name),
     );
 
-    const searchQuery = input.query?.trim();
     const sortBy = input.sortBy ?? "nearby";
-    filtered = searchQuery
-      ? this.rankSearchVendors(filtered, searchQuery)
-      : this.rankVendors(filtered, sortBy);
-    filtered = this.preferOwnedVendorsInLocalDiscovery(filtered);
+    if (isSearchSurface && !isPremium) {
+      filtered = [...filtered].sort(
+        (a, b) => a.distanceMeters - b.distanceMeters,
+      );
+    } else {
+      filtered = this.rankVendors(filtered, sortBy);
+      filtered = this.preferOwnedVendorsInLocalDiscovery(filtered);
+    }
 
-    const assembled = searchQuery
-      ? { vendors: filtered, sponsored: [] as VendorWithDistance[] }
+    const searchPage = isSearchSurface
+      ? pageSearchSurfaceVendors(filtered, {
+          isPremium,
+          limit: input.limit,
+          cursor: input.cursor,
+        })
+      : null;
+    const assembled = isSearchSurface
+      ? {
+          vendors: searchPage!.vendors,
+          sponsored: (isPremium ? filtered : searchPage!.vendors)
+            .filter((entry) => sponsoredVendorIds.has(entry.vendor.id))
+            .slice(0, isPremium ? 6 : 3),
+        }
       : assembleTenSellerFeed(
           filtered,
           input.limit,
@@ -248,48 +327,181 @@ export class DiscoveryService {
           sponsoredVendorIds,
         );
     const offset = input.cursor ? Number.parseInt(input.cursor, 10) || 0 : 0;
-    const page = assembled.vendors.slice(offset, offset + input.limit);
+    const page = searchPage
+      ? searchPage.vendors
+      : assembled.vendors.slice(offset, offset + input.limit);
     const nextOffset = offset + page.length;
-    const nextCursor =
-      nextOffset < assembled.vendors.length ? String(nextOffset) : undefined;
+    const nextCursor = searchPage
+      ? searchPage.nextCursor
+      : nextOffset < assembled.vendors.length
+        ? String(nextOffset)
+        : undefined;
 
-    const sponsored = assembled.sponsored.map((entry) =>
-      serializeVendorSummary(entry.vendor, {
-        lat: input.lat,
-        lng: input.lng,
-        categoryName: entry.vendor.categoryId
-          ? categoryById.get(entry.vendor.categoryId)
-          : undefined,
-        isOpenNow: entry.isOpenNow,
-        isFavorite: entry.isFavorite,
-      }),
-    );
-
-    const vendors = page.map((entry) =>
-      serializeVendorSummary(entry.vendor, {
-        lat: input.lat,
-        lng: input.lng,
-        categoryName: entry.vendor.categoryId
-          ? categoryById.get(entry.vendor.categoryId)
-          : undefined,
-        isOpenNow: entry.isOpenNow,
-        isFavorite: entry.isFavorite,
-      }),
-    );
+    const serializeOptions = (entry: VendorWithDistance) => ({
+      lat: input.lat,
+      lng: input.lng,
+      categoryName: entry.vendor.categoryId
+        ? categoryById.get(entry.vendor.categoryId)
+        : undefined,
+      isOpenNow: entry.isOpenNow,
+      isFavorite: entry.isFavorite,
+    });
 
     return {
-      sponsored,
-      vendors,
+      sponsored: assembled.sponsored.map((entry) =>
+        serializeVendorSummary(entry.vendor, serializeOptions(entry)),
+      ),
+      vendors: page.map((entry) =>
+        serializeVendorSummary(entry.vendor, serializeOptions(entry)),
+      ),
       nextCursor,
-      total: assembled.vendors.length,
+      total: searchPage ? searchPage.total : assembled.vendors.length,
     };
   }
 
-  private keepNamedMatchOutsideRadius(
-    vendor: VendorWithDistance["vendor"],
-    query?: string,
-  ) {
-    return Boolean(query && vendorNameMatchesQuery(vendor.name, query));
+  private async discoverByQuery(input: DiscoverInput, searchQuery: string) {
+    const isSearchSurface = input.surface === "search";
+    const categoryId = input.category
+      ? await this.resolveCategoryId(input.category)
+      : undefined;
+    const hitLimit = searchHitLimit(input.limit);
+    const geo = {
+      lat: input.lat,
+      lng: input.lng,
+      categoryId,
+      vendorKind: input.vendorKind,
+      lateNight: input.lateNight,
+      minRating: input.minRating,
+    };
+
+    const [user, categories, favoriteIds, vendorRows, productRows] =
+      await Promise.all([
+        input.userId
+          ? this.subscription.syncEntitlement(input.userId).then(() =>
+              this.repos.user.getById(input.userId!),
+            )
+          : Promise.resolve(null),
+        this.repos.vendor.listCategories(),
+        input.userId
+          ? this.repos.vendor.listFavoriteVendorIds(input.userId)
+          : Promise.resolve(new Set<string>()),
+        this.repos.vendor.searchVendors(searchQuery, hitLimit, geo),
+        this.repos.vendor.searchProducts(searchQuery, hitLimit, geo),
+      ]);
+    const isPremium = user?.isPremium === true;
+    const radiusMeters = resolveDiscoveryRadius({
+      surface: input.surface,
+      radiusMeters: input.radiusMeters,
+      isPremium,
+    });
+    const categoryById = new Map(categories.map((c) => [c.id, c.name]));
+
+    const toEntry = (
+      vendor: VendorWithDistance["vendor"],
+    ): VendorWithDistance => ({
+      vendor,
+      distanceMeters: haversineDistanceMeters(
+        input.lat,
+        input.lng,
+        Number(vendor.latitude),
+        Number(vendor.longitude),
+      ),
+      isFavorite: favoriteIds.has(vendor.id),
+      isOpenNow: false,
+    });
+
+    const byId = new Map<string, VendorWithDistance>();
+    for (const vendor of vendorRows) {
+      if (!isTestVendorName(vendor.name)) {
+        byId.set(vendor.id, toEntry(vendor));
+      }
+    }
+    for (const row of productRows) {
+      if (!isTestVendorName(row.vendor.name) && !byId.has(row.vendor.id)) {
+        byId.set(row.vendor.id, toEntry(row.vendor));
+      }
+    }
+
+    const hoursByVendor = this.groupOperatingHours(
+      await this.repos.vendor.listOperatingHours([...byId.keys()]),
+    );
+    for (const entry of byId.values()) {
+      entry.isOpenNow = this.isVendorOpen(entry.vendor, hoursByVendor);
+    }
+
+    let filtered = rankSearchVendors([...byId.values()], searchQuery);
+    if (isSearchSurface) {
+      filtered = filtered.filter(
+        (entry) => entry.distanceMeters <= radiusMeters,
+      );
+    }
+    if (input.openNow) {
+      filtered = filtered.filter((entry) => entry.isOpenNow);
+    }
+    if (!(isSearchSurface && !isPremium)) {
+      filtered = this.preferOwnedVendorsInLocalDiscovery(filtered);
+    }
+
+    const searchPage = isSearchSurface
+      ? pageSearchSurfaceVendors(filtered, {
+          isPremium,
+          limit: input.limit,
+          cursor: input.cursor,
+        })
+      : null;
+    const offset = input.cursor ? Number.parseInt(input.cursor, 10) || 0 : 0;
+    const page = searchPage
+      ? searchPage.vendors
+      : filtered.slice(offset, offset + input.limit);
+    const nextOffset = offset + page.length;
+    const nextCursor = searchPage
+      ? searchPage.nextCursor
+      : nextOffset < filtered.length
+        ? String(nextOffset)
+        : undefined;
+    const allowedVendorIds = new Set(page.map((entry) => entry.vendor.id));
+
+    const serializeOptions = (entry: VendorWithDistance) => ({
+      lat: input.lat,
+      lng: input.lng,
+      categoryName: entry.vendor.categoryId
+        ? categoryById.get(entry.vendor.categoryId)
+        : undefined,
+      isOpenNow: entry.isOpenNow,
+      isFavorite: entry.isFavorite,
+    });
+
+    return {
+      sponsored: [] as ReturnType<typeof serializeVendorSummary>[],
+      vendors: page.map((entry) =>
+        serializeVendorSummary(entry.vendor, serializeOptions(entry)),
+      ),
+      products: productRows
+        .filter((row) => !isTestVendorName(row.vendor.name))
+        .filter((row) => {
+          const entry = byId.get(row.vendor.id) ?? toEntry(row.vendor);
+          if (isSearchSurface && entry.distanceMeters > radiusMeters) {
+            return false;
+          }
+          if (isSearchSurface && !isPremium) {
+            return allowedVendorIds.has(row.vendor.id);
+          }
+          return true;
+        })
+        .slice(0, input.limit)
+        .map((row) => {
+          const entry = byId.get(row.vendor.id) ?? toEntry(row.vendor);
+          return {
+            product: serializeProductSummary(row.product),
+            vendor: serializeVendorSummary(
+              row.vendor,
+              serializeOptions(entry),
+            ),
+          };
+        }),
+      nextCursor,
+      total: searchPage ? searchPage.total : filtered.length,
+    };
   }
 
   private keepOwnedVendorOutsideRadius(vendor: VendorWithDistance["vendor"]) {
@@ -422,14 +634,20 @@ export class DiscoveryService {
 
   async search(
     query: string,
-    limit = 100,
+    limit = 20,
     lat?: number,
     lng?: number,
   ) {
-    const productRows = await this.repos.vendor.searchProducts(query, limit);
-    const vendorRows = await this.repos.vendor.searchVendors(query, limit);
+    const hitLimit = searchHitLimit(limit);
+    const geo =
+      lat != null && lng != null ? { lat, lng } : undefined;
 
-    const categories = await this.repos.vendor.listCategories();
+    const [productRows, vendorRows, categories] = await Promise.all([
+      this.repos.vendor.searchProducts(query, hitLimit, geo),
+      this.repos.vendor.searchVendors(query, hitLimit, geo),
+      this.repos.vendor.listCategories(),
+    ]);
+
     const categoryById = new Map(categories.map((c) => [c.id, c.name]));
 
     const products = productRows.map((row) => ({

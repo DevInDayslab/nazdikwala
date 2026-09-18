@@ -15,6 +15,7 @@ import { badRequest, notFound } from "../utils/errors.js";
 import { relocateSeedData } from "../db/relocate-vendors.js";
 import { messagingHub } from "../realtime/messaging-hub.js";
 import { presenceHub } from "../realtime/presence-hub.js";
+import { vendorOpsHub } from "../realtime/vendor-ops-hub.js";
 import { openSseStream } from "../realtime/sse.js";
 import {
   addressBodySchema,
@@ -357,6 +358,18 @@ export async function registerV1Routes(app: FastifyInstance) {
   );
 
   app.post(
+    "/me/subscriptions/pay-with-wallet",
+    { preHandler: authenticate },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const idempotencyKey = request.headers["idempotency-key"] as
+        | string
+        | undefined;
+      return services.subscription.payWithWallet(user.id, idempotencyKey);
+    },
+  );
+
+  app.post(
     "/me/subscriptions/cancel",
     { preHandler: authenticate },
     async (request) => {
@@ -458,6 +471,17 @@ export async function registerV1Routes(app: FastifyInstance) {
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       return services.vendor.getDashboard(user.id);
+    },
+  );
+
+  app.get(
+    "/vendors/me/events",
+    { preHandler: [authenticate, requireVendor] },
+    async (request, reply) => {
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      openSseStream(request, reply, {
+        onSubscribe: (send) => vendorOpsHub.subscribeVendor(vendor.id, send),
+      });
     },
   );
 
@@ -1569,10 +1593,7 @@ export async function registerV1Routes(app: FastifyInstance) {
     async (request, reply) => {
       const user = (request as AuthenticatedRequest).user;
       const { conversationId } = request.params as { conversationId: string };
-      await services.messaging.getConversationForCustomer(
-        user.id,
-        conversationId,
-      );
+      await services.messaging.assertCustomerAccess(user.id, conversationId);
       openSseStream(request, reply, {
         onSubscribe: (send) =>
           messagingHub.subscribeConversation(conversationId, send),
@@ -1694,10 +1715,7 @@ export async function registerV1Routes(app: FastifyInstance) {
     async (request, reply) => {
       const vendor = (request as VendorAuthenticatedRequest).vendor;
       const { conversationId } = request.params as { conversationId: string };
-      await services.messaging.getConversationForVendor(
-        vendor.id,
-        conversationId,
-      );
+      await services.messaging.assertVendorAccess(vendor.id, conversationId);
       openSseStream(request, reply, {
         onSubscribe: (send) =>
           messagingHub.subscribeConversation(conversationId, send),

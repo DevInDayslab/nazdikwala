@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/search_local_store.dart';
 
 const searchRecentLimit = 8;
-const searchDebounceDuration = Duration(milliseconds: 400);
+const searchDebounceDuration = Duration(milliseconds: 180);
 
 class SearchState {
   const SearchState({this.activeQuery = '', this.recentSearches = const []});

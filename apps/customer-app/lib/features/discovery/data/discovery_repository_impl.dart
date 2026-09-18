@@ -93,6 +93,7 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
     double? lat,
     double? lng,
     int radiusMeters = 50000,
+    String? surface,
   }) async {
     if (lat == null || lng == null) {
       throw ArgumentError(
@@ -107,6 +108,7 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
         radiusMeters: radiusMeters,
         query: query,
         limit: limit,
+        surface: surface,
       ),
     );
     return SearchResult.fromDiscovery(discovery);

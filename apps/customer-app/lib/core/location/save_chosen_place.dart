@@ -3,9 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/discovery/application/discovery_provider.dart';
 import '../../features/jobs/application/jobs_provider.dart';
 import '../../features/onboarding/application/onboarding_provider.dart';
-import '../../features/profile/application/profile_provider.dart';
-import '../../features/profile/data/profile_models.dart';
-import '../config/app_config.dart';
 import 'location_provider.dart';
 import 'place_geocoding_service.dart';
 import 'place_suggestion.dart';
@@ -23,37 +20,6 @@ void saveChosenPlace(WidgetRef ref, PlaceSuggestion suggestion) {
         longitude: suggestion.longitude,
       );
   invalidateLocationConsumers(ref);
-  _persistChosenPlace(ref, suggestion);
-}
-
-void _persistChosenPlace(WidgetRef ref, PlaceSuggestion suggestion) {
-  final onboarding = ref.read(onboardingProvider);
-  if (!AppConfig.useApi || !onboarding.isAuthenticated) {
-    return;
-  }
-
-  final city = suggestion.city.trim().isNotEmpty
-      ? suggestion.city.trim()
-      : suggestion.name;
-  final pincode =
-      suggestion.pincode.trim().isEmpty ? '000000' : suggestion.pincode.trim();
-
-  ref
-      .read(profileRepositoryProvider)
-      .createAddress(
-        SavedAddress(
-          id: '',
-          label: 'Home',
-          houseNumber: '',
-          street: suggestion.name,
-          city: city,
-          pincode: pincode,
-          isDefault: true,
-          latitude: suggestion.latitude,
-          longitude: suggestion.longitude,
-        ),
-      )
-      .ignore();
 }
 
 void invalidateLocationConsumers(WidgetRef ref) {
@@ -61,6 +27,7 @@ void invalidateLocationConsumers(WidgetRef ref) {
   ref.invalidate(discoveryResultProvider);
   ref.invalidate(discoveryCategoriesProvider);
   ref.invalidate(searchResultsProvider);
+  ref.invalidate(searchTabResultsProvider);
   ref.invalidate(jobsListProvider);
 }
 

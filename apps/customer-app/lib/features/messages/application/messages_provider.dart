@@ -49,10 +49,7 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     final repository = ref.read(messagesRepositoryProvider);
     final summaries = await repository.listConversations();
     final conversations = summaries.map(_mapConversation).toList();
-    return MessagesState(
-      conversations: conversations,
-      threads: const {},
-    );
+    return MessagesState(conversations: conversations, threads: const {});
   }
 
   Future<void> refresh() async {
@@ -61,9 +58,7 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     state = await AsyncValue.guard(_loadFromApi);
     final loaded = state.value;
     if (previous != null && loaded != null && previous.threads.isNotEmpty) {
-      state = AsyncData(
-        loaded.copyWith(threads: previous.threads),
-      );
+      state = AsyncData(loaded.copyWith(threads: previous.threads));
     }
   }
 
@@ -79,32 +74,46 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     state = AsyncData(current.copyWith(activeFilter: filter));
   }
 
-  Future<void> ensureConversationLoaded(String conversationId) async {
+  Future<void> ensureConversationLoaded(
+    String conversationId, {
+    bool forceRefresh = false,
+  }) async {
     if (!AppConfig.useApi) return;
     final current = state.value;
     if (current == null) return;
+    if (!forceRefresh && current.threads.containsKey(conversationId)) return;
 
     final repository = ref.read(messagesRepositoryProvider);
     final messages = await repository.listMessages(conversationId);
-    final threads = Map<String, List<ChatMessage>>.from(current.threads);
+    final latest = state.value;
+    if (latest == null) return;
+    final threads = Map<String, List<ChatMessage>>.from(latest.threads);
     threads[conversationId] = messages.map(_mapMessage).toList();
-    state = AsyncData(current.copyWith(threads: threads));
+    state = AsyncData(latest.copyWith(threads: threads));
   }
 
   Future<void> startLiveChat(String conversationId) async {
     if (!AppConfig.useApi) return;
     await stopLiveChat();
     _watchingConversationId = conversationId;
-    await ensureConversationLoaded(conversationId);
+
+    final hasThread = state.value?.threads.containsKey(conversationId) ?? false;
+    if (hasThread) {
+      unawaited(ensureConversationLoaded(conversationId, forceRefresh: true));
+    } else {
+      await ensureConversationLoaded(conversationId);
+    }
 
     final client = ChatSseClient(ref.read(tokenStorageProvider));
     _chatSse = client;
-    await client.connect(
-      path: '/v1/conversations/$conversationId/events',
-      onEvent: (event) {
-        if (_watchingConversationId != conversationId) return;
-        _handleRealtimeEvent(event);
-      },
+    unawaited(
+      client.connect(
+        path: '/v1/conversations/$conversationId/events',
+        onEvent: (event) {
+          if (_watchingConversationId != conversationId) return;
+          _handleRealtimeEvent(event);
+        },
+      ),
     );
   }
 
@@ -174,7 +183,7 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     final preview = event['preview'] as String? ?? message.text;
     final lastMessageAt =
         DateTime.tryParse(event['lastMessageAt'] as String? ?? '') ??
-            message.timestamp;
+        message.timestamp;
     final viewingThisChat = _watchingConversationId == conversationId;
     ingestRemoteMessage(
       conversationId: conversationId,
@@ -272,24 +281,13 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     }
 
     state = AsyncData(
-      current.copyWith(
-        conversations: conversations,
-        threads: threads,
-      ),
+      current.copyWith(conversations: conversations, threads: threads),
     );
   }
 
   Future<void> markConversationRead(String conversationId) async {
     final current = state.value;
     if (current == null) return;
-
-    if (AppConfig.useApi) {
-      try {
-        await ref.read(messagesRepositoryProvider).markRead(conversationId);
-      } catch (_) {
-        return;
-      }
-    }
 
     final conversations = current.conversations
         .map(
@@ -308,11 +306,15 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     }
 
     state = AsyncData(
-      current.copyWith(
-        conversations: conversations,
-        threads: threads,
-      ),
+      current.copyWith(conversations: conversations, threads: threads),
     );
+
+    if (!AppConfig.useApi) return;
+    try {
+      await ref.read(messagesRepositoryProvider).markRead(conversationId);
+    } catch (_) {
+      // Keep the optimistic read state; the next inbox refresh corrects it.
+    }
   }
 
   Future<void> sendMessage(String conversationId, String text) async {
@@ -355,10 +357,7 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
         .toList();
 
     state = AsyncData(
-      current.copyWith(
-        conversations: conversations,
-        threads: threads,
-      ),
+      current.copyWith(conversations: conversations, threads: threads),
     );
 
     if (!AppConfig.useApi) return;
@@ -400,10 +399,16 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       return conversationIdForShop(vendorId);
     }
 
+    final loaded = state.value ?? await future;
+    final existing = loaded.conversations
+        .where((conversation) => conversation.shopId == vendorId)
+        .firstOrNull;
+    if (existing != null) return existing.id;
+
     final detail = await ref
         .read(messagesRepositoryProvider)
         .getOrCreateConversation(vendorId: vendorId);
-    await refresh();
+    _ingestConversation(_mapDetail(detail));
     return detail.id;
   }
 
@@ -415,14 +420,49 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       return conversationIdForOrder(orderId ?? '');
     }
 
+    final loaded = state.value ?? await future;
+    if (orderId != null && orderId.isNotEmpty) {
+      final existing = loaded.conversations
+          .where((conversation) => conversation.orderId == orderId)
+          .firstOrNull;
+      if (existing != null) return existing.id;
+    }
+
     final detail = await ref
         .read(messagesRepositoryProvider)
-        .getOrCreateConversation(
-          vendorId: vendorId,
-          orderId: orderId,
-        );
-    await refresh();
+        .getOrCreateConversation(vendorId: vendorId, orderId: orderId);
+    _ingestConversation(_mapDetail(detail));
     return detail.id;
+  }
+
+  void _ingestConversation(Conversation conversation) {
+    final current =
+        state.value ?? const MessagesState(conversations: [], threads: {});
+    if (current.conversationById(conversation.id) != null) return;
+    state = AsyncData(
+      current.copyWith(conversations: [conversation, ...current.conversations]),
+    );
+  }
+
+  Conversation _mapDetail(ApiConversationDetail detail) {
+    return _mapConversation(
+      ApiConversationSummary(
+        id: detail.id,
+        vendorId: detail.vendorId,
+        vendorName: detail.vendorName,
+        vendorImageUrl: detail.vendorImageUrl,
+        orderId: detail.orderId,
+        orderNumber: detail.orderNumber,
+        lastMessagePreview: '',
+        timeLabel: '',
+        unreadCount: 0,
+        isRead: true,
+        kind: detail.kind,
+        peerIsOnline: detail.peerIsOnline,
+        shopIsOpen: detail.shopIsOpen,
+        vendorPhone: detail.vendorPhone,
+      ),
+    );
   }
 
   String conversationIdForShop(String shopId) {

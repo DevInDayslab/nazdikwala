@@ -78,6 +78,28 @@ describe("v1 API", () => {
     ).toBe(false);
   });
 
+  it("returns product and vendor hits for typed discovery search", async () => {
+    if (!hasDatabase) return;
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&query=Maggi&limit=20`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = response.json() as {
+      vendors: Array<{ id: string; name: string }>;
+      products: Array<{
+        product: { id: string; name: string };
+        vendor: { id: string; name: string };
+      }>;
+    };
+    expect(body.products.some((hit) => /maggi/i.test(hit.product.name))).toBe(
+      true,
+    );
+    expect(body.vendors.length).toBeGreaterThan(0);
+  });
+
   it("returns nearby trending search tags", async () => {
     if (!hasDatabase) return;
 

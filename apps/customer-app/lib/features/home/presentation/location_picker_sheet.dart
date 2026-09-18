@@ -17,30 +17,23 @@ import '../../../core/location/place_geocoding_service.dart';
 import '../../../core/location/place_suggestion.dart';
 import 'widgets/location_picker_widgets.dart';
 
-Future<void> showLocationPickerSheet(
-  BuildContext context, {
-  bool requireChoice = false,
-}) {
+Future<void> showLocationPickerSheet(BuildContext context) {
   final r = context.r;
 
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    isDismissible: !requireChoice,
-    enableDrag: !requireChoice,
     backgroundColor: AppColors.surface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(r.radiusXl)),
     ),
-    builder: (context) => LocationPickerSheet(requireChoice: requireChoice),
+    builder: (context) => const LocationPickerSheet(),
   );
 }
 
 class LocationPickerSheet extends ConsumerStatefulWidget {
-  const LocationPickerSheet({super.key, this.requireChoice = false});
-
-  final bool requireChoice;
+  const LocationPickerSheet({super.key});
 
   @override
   ConsumerState<LocationPickerSheet> createState() =>
@@ -70,13 +63,6 @@ class _LocationPickerSheetState extends ConsumerState<LocationPickerSheet> {
     _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
-  }
-
-  bool get _canDismiss {
-    if (!widget.requireChoice) {
-      return true;
-    }
-    return ref.read(onboardingProvider).hasUserChosenLocation;
   }
 
   void _onQueryChanged(String value) {
@@ -138,10 +124,8 @@ class _LocationPickerSheetState extends ConsumerState<LocationPickerSheet> {
     }
   }
 
-  void _closeIfAllowed() {
-    if (_canDismiss) {
-      Navigator.of(context).pop();
-    }
+  void _closeSheet() {
+    Navigator.of(context).pop();
   }
 
   void _applyAddress(SavedAddress address) {
@@ -230,80 +214,76 @@ class _LocationPickerSheetState extends ConsumerState<LocationPickerSheet> {
     );
     final maxHeight = MediaQuery.sizeOf(context).height * 0.92;
     final showSearchResults = _query.trim().length >= 2;
-    final canClose = !widget.requireChoice || location.hasUserChosenLocation;
 
-    return PopScope(
-      canPop: canClose,
-      child: SizedBox(
-        height: maxHeight,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            VGapPx(10),
-            Center(
-              child: Container(
-                width: r.rw(36),
-                height: r.rh(4),
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(r.rw(99)),
-                ),
+    return SizedBox(
+      height: maxHeight,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          VGapPx(10),
+          Center(
+            child: Container(
+              width: r.rw(36),
+              height: r.rh(4),
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(r.rw(99)),
               ),
             ),
-            VGapPx(10),
-            LocationPickerHeader(
-              title: locationPickerTitle(location),
-              subtitle: locationPickerSubtitle(location),
-              onClose: canClose ? _closeIfAllowed : null,
-            ),
-            LocationPickerSearchField(
-              controller: _searchController,
-              onChanged: _onQueryChanged,
-            ),
-            LocationPickerDetectButton(onTap: _autoDetect, isLoading: _detecting),
-            Expanded(
-              child: ListView(
-                physics: const BouncingScrollPhysics(),
-                padding: EdgeInsets.only(bottom: r.rh(24)),
-                children: [
-                  const LocationPickerSectionLabel(label: 'SAVED ADDRESSES'),
-                  if (addresses.isEmpty)
-                    const LocationPickerEmptyHint(
-                      message: 'No saved addresses match your search',
-                    )
-                  else
-                    ...addresses.map(
-                      (address) => LocationPickerAddressTile(
-                        address: address,
-                        distanceLabel: _distanceForAddress(address, origin),
-                        onTap: () => _applyAddress(address),
-                      ),
+          ),
+          VGapPx(10),
+          LocationPickerHeader(
+            title: locationPickerTitle(location),
+            subtitle: locationPickerSubtitle(location),
+            onClose: _closeSheet,
+          ),
+          LocationPickerSearchField(
+            controller: _searchController,
+            onChanged: _onQueryChanged,
+          ),
+          LocationPickerDetectButton(onTap: _autoDetect, isLoading: _detecting),
+          Expanded(
+            child: ListView(
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.only(bottom: r.rh(24)),
+              children: [
+                const LocationPickerSectionLabel(label: 'SAVED ADDRESSES'),
+                if (addresses.isEmpty)
+                  const LocationPickerEmptyHint(
+                    message: 'No saved addresses match your search',
+                  )
+                else
+                  ...addresses.map(
+                    (address) => LocationPickerAddressTile(
+                      address: address,
+                      distanceLabel: _distanceForAddress(address, origin),
+                      onTap: () => _applyAddress(address),
                     ),
-                  LocationPickerSectionLabel(
-                    label: showSearchResults ? 'SEARCH RESULTS' : 'FIND A PLACE',
                   ),
-                  if (!showSearchResults)
-                    const LocationPickerEmptyHint(
-                      message: 'Type an area, landmark, or city to search',
-                    )
-                  else if (_searching)
-                    const LocationPickerEmptyHint(message: 'Searching places...')
-                  else if (_suggestions.isEmpty)
-                    LocationPickerEmptyHint(
-                      message: _searchError ?? 'No places match your search',
-                    )
-                  else
-                    ..._suggestions.map(
-                      (suggestion) => LocationPickerLocalityTile(
-                        suggestion: suggestion,
-                        onTap: () => _applySuggestion(suggestion),
-                      ),
+                LocationPickerSectionLabel(
+                  label: showSearchResults ? 'SEARCH RESULTS' : 'FIND A PLACE',
+                ),
+                if (!showSearchResults)
+                  const LocationPickerEmptyHint(
+                    message: 'Type an area, landmark, or city to search',
+                  )
+                else if (_searching)
+                  const LocationPickerEmptyHint(message: 'Searching places...')
+                else if (_suggestions.isEmpty)
+                  LocationPickerEmptyHint(
+                    message: _searchError ?? 'No places match your search',
+                  )
+                else
+                  ..._suggestions.map(
+                    (suggestion) => LocationPickerLocalityTile(
+                      suggestion: suggestion,
+                      onTap: () => _applySuggestion(suggestion),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

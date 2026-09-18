@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   integer,
   numeric,
@@ -20,22 +21,30 @@ import {
   orderStatusEnum,
 } from "./enums.js";
 
-export const carts = pgTable("carts", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  vendorId: uuid("vendor_id")
-    .notNull()
-    .references(() => vendors.id, { onDelete: "cascade" }),
-  status: cartStatusEnum("status").notNull().default("ACTIVE"),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const carts = pgTable(
+  "carts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    vendorId: uuid("vendor_id")
+      .notNull()
+      .references(() => vendors.id, { onDelete: "cascade" }),
+    status: cartStatusEnum("status").notNull().default("ACTIVE"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("carts_user_vendor_active_uidx")
+      .on(table.userId, table.vendorId)
+      .where(sql`${table.status} = 'ACTIVE'`),
+  ],
+);
 
 export const cartItems = pgTable(
   "cart_items",
@@ -96,6 +105,7 @@ export const orders = pgTable("orders", {
   couponLabel: varchar("coupon_label", { length: 128 }),
   customerAddressId: uuid("customer_address_id").references(
     () => userAddresses.id,
+    { onDelete: "set null" },
   ),
   deliveryAddressSnapshot: text("delivery_address_snapshot"),
   customerNotes: text("customer_notes"),

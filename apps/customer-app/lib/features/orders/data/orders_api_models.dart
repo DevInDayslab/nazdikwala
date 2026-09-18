@@ -8,7 +8,12 @@ class OrdersApiMapper {
     final vendorId = json['vendorId'] as String? ?? '';
     final status = json['orderStatus'] as String? ?? 'INITIATED';
     final paymentStatus = json['paymentStatus'] as String?;
-    final statusLabel = _statusLabel(status, paymentStatus);
+    final statusLabel = _statusLabel(
+      status,
+      paymentStatus: paymentStatus,
+      fulfillmentType: json['fulfillmentType'] as String?,
+      needsPreparation: json['needsPreparation'] as bool? ?? true,
+    );
     return ActiveOrder(
       id: json['id'] as String,
       orderNumber: json['orderNumber'] as String? ?? '',
@@ -23,6 +28,7 @@ class OrdersApiMapper {
       statusLabel: statusLabel,
       showDetailedTracking: _isTrackable(status),
       shopId: vendorId.isEmpty ? null : vendorId,
+      isFood: json['needsPreparation'] as bool? ?? true,
     );
   }
 
@@ -67,17 +73,25 @@ class OrdersApiMapper {
     }.contains(status);
   }
 
-  static String _statusLabel(String status, [String? paymentStatus]) {
+  static String _statusLabel(
+    String status, {
+    String? paymentStatus,
+    String? fulfillmentType,
+    bool needsPreparation = true,
+  }) {
     if (status == 'CONFIRMED') {
       return paymentStatusLabel(paymentStatus);
     }
+    final pickup = fulfillmentType == 'SELF_PICKUP';
     return switch (status) {
       'PENDING_VENDOR_ACCEPTANCE' => 'Waiting for shop',
-      'PACKING' => 'Packing your order',
+      'PACKING' => pickup
+          ? (needsPreparation ? 'Preparing your order' : 'Ready for pickup')
+          : 'Packing your order',
       'READY_FOR_PICKUP' => 'Ready for pickup',
       'OUT_FOR_DELIVERY' => 'Out for delivery',
-      'DELIVERED' => 'Delivered',
-      'COMPLETED' => 'Completed',
+      'DELIVERED' => pickup ? 'Picked up' : 'Delivered',
+      'COMPLETED' => pickup ? 'Picked up' : 'Completed',
       'DISPUTED' => 'Payment disputed',
       'CANCELLED' => 'Cancelled',
       'REJECTED' => 'Shop declined',
@@ -235,6 +249,7 @@ class OrdersApiMapper {
       pastStatus: pastStatus,
       isVerified: true,
       rawOrderStatus: orderStatus,
+      isFood: json['needsPreparation'] as bool? ?? true,
       actions: (json['actions'] as List<dynamic>? ?? [])
           .map((e) => e.toString())
           .toList(),

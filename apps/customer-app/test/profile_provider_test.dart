@@ -102,6 +102,7 @@ void main() {
     expect(status.planName, 'Nazdikwala Premium');
     expect(status.status, 'ACTIVE');
     expect(status.expiresAt, DateTime.parse('2026-10-04T00:00:00.000Z'));
+    expect(status.priceMinor, 9900);
   });
 
   test('refreshSubscription loads GET /v1/me/subscription', () async {
@@ -175,6 +176,27 @@ void main() {
     expect(wallet.verifyCalls, 1);
     expect(container.read(profileProvider).isPremium, isTrue);
   });
+
+  test('payPremiumWithWallet activates premium and refreshes wallet', () async {
+    AppConfig.useApiOverride = true;
+    addTearDown(() => AppConfig.useApiOverride = false);
+
+    final wallet = _FakeWalletRepository(
+      subscription: const PremiumSubscriptionStatus(isPremium: false),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        walletRepositoryProvider.overrideWithValue(wallet),
+        profileRepositoryProvider.overrideWithValue(FakeProfileRepository()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(profileProvider.notifier).payPremiumWithWallet();
+    expect(wallet.walletPayCalls, 1);
+    expect(container.read(profileProvider).isPremium, isTrue);
+    expect(container.read(profileProvider).premiumPriceMinor, 9900);
+  });
 }
 
 class _FakeWalletRepository extends WalletRepository {
@@ -185,6 +207,7 @@ class _FakeWalletRepository extends WalletRepository {
   var getCalls = 0;
   var cancelCalls = 0;
   var verifyCalls = 0;
+  var walletPayCalls = 0;
 
   @override
   Future<CustomerWallet> getWallet() async {
@@ -216,6 +239,18 @@ class _FakeWalletRepository extends WalletRepository {
   Future<void> cancelPremium() async {
     cancelCalls++;
     subscription = const PremiumSubscriptionStatus(isPremium: false);
+  }
+
+  @override
+  Future<PremiumSubscriptionStatus> payPremiumWithWallet() async {
+    walletPayCalls++;
+    subscription = const PremiumSubscriptionStatus(
+      isPremium: true,
+      planName: 'Nazdikwala Premium',
+      status: 'ACTIVE',
+      priceMinor: 9900,
+    );
+    return subscription;
   }
 }
 

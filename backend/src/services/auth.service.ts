@@ -8,6 +8,7 @@ import { signAccessToken } from "../utils/jwt.js";
 import { verifyMsg91AccessToken } from "../utils/msg91.js";
 import { toStoredPhone } from "../utils/phone.js";
 import { serializeUser } from "../utils/serializers.js";
+import type { SubscriptionService } from "./subscription.service.js";
 
 type AppRole = "CUSTOMER" | "VENDOR" | "DELIVERY_PARTNER";
 
@@ -19,6 +20,7 @@ export class AuthService {
   constructor(
     private readonly repos: Repositories,
     private readonly config: Env,
+    private readonly subscription: SubscriptionService,
   ) {}
 
   async checkPhoneForRole(phone: string, role: AppRole) {
@@ -243,7 +245,9 @@ export class AuthService {
     if (!user) {
       throw unauthorized();
     }
-    return serializeUser(user);
+    await this.subscription.syncEntitlement(userId);
+    const fresh = await this.repos.auth.findUserById(userId);
+    return serializeUser(fresh ?? user);
   }
 
   private async assertPhoneAllowedForRole(phone: string, role: AppRole) {

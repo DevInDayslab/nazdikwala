@@ -6,6 +6,86 @@ enum OrderActivityType { delivery, pickup, booking }
 
 enum OrderStage { initiated, confirmed, packing, outForDelivery, delivered }
 
+class CustomerFulfillmentStep {
+  const CustomerFulfillmentStep({
+    required this.stage,
+    required this.label,
+    this.title,
+    this.subtitle = '',
+  });
+
+  final OrderStage stage;
+  final String label;
+  final String? title;
+  final String subtitle;
+
+  String get displayTitle => title ?? label;
+}
+
+List<CustomerFulfillmentStep> customerFulfillmentSteps({
+  required OrderActivityType activityType,
+  bool needsPreparation = true,
+}) {
+  final pickup = activityType == OrderActivityType.pickup;
+  return [
+    const CustomerFulfillmentStep(
+      stage: OrderStage.initiated,
+      label: 'Initiated',
+      title: 'Order placed',
+      subtitle: 'We received your order',
+    ),
+    const CustomerFulfillmentStep(
+      stage: OrderStage.confirmed,
+      label: 'Confirmed',
+      subtitle: 'Seller accepted the order',
+    ),
+    if (needsPreparation || pickup)
+      CustomerFulfillmentStep(
+        stage: OrderStage.packing,
+        label: pickup
+            ? (needsPreparation ? 'Preparing' : 'Ready for pickup')
+            : 'Packing',
+        title: pickup
+            ? (needsPreparation ? 'Preparing' : 'Ready for pickup')
+            : 'Packed',
+        subtitle: pickup
+            ? (needsPreparation
+                ? 'Shop is preparing your order'
+                : 'Items are ready for pickup')
+            : 'Items are being packed',
+      ),
+    if (!pickup)
+      const CustomerFulfillmentStep(
+        stage: OrderStage.outForDelivery,
+        label: 'Out for Delivery',
+        title: 'Out for delivery',
+        subtitle: 'Delivery partner is on the way',
+      ),
+    CustomerFulfillmentStep(
+      stage: OrderStage.delivered,
+      label: pickup ? 'Picked up' : 'Delivered',
+      subtitle: pickup
+          ? 'You collected the order'
+          : 'Order delivered successfully',
+    ),
+  ];
+}
+
+int customerFulfillmentIndex(
+  List<CustomerFulfillmentStep> steps,
+  OrderStage current,
+) {
+  final index = steps.indexWhere((step) => step.stage == current);
+  if (index >= 0) return index;
+  if (current == OrderStage.packing) {
+    final confirmed = steps.indexWhere(
+      (step) => step.stage == OrderStage.confirmed,
+    );
+    return confirmed >= 0 ? confirmed : 0;
+  }
+  return 0;
+}
+
 enum PastOrderStatus { delivered, cancelled, completed }
 
 class OrderLineItem {

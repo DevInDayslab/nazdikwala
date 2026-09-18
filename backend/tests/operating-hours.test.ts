@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 
 import {
   isOpenAtTime,
+  isVendorOpenForCustomers,
+  isVendorOpenForCustomersNow,
   isVendorOpenNow,
   parseTimeToMinutes,
 } from "../src/utils/operating-hours.js";
@@ -35,5 +37,30 @@ describe("operating-hours", () => {
       new Date("2026-08-20T20:30:00+05:30"),
     );
     expect(open).toBe(true);
+  });
+
+  it("lets Closed override weekly hours for customers", () => {
+    expect(isVendorOpenForCustomers("OPEN")).toBe(true);
+    expect(isVendorOpenForCustomers("BUSY")).toBe(true);
+    expect(isVendorOpenForCustomers("CLOSED")).toBe(false);
+  });
+
+  it("keeps a Closed shop closed even during weekly hours", () => {
+    const hours = [{ dayOfWeek: 5, opensAt: "09:00", closesAt: "22:30" }];
+    const fridayEvening = new Date("2026-09-18T18:38:00+05:30");
+    expect(
+      isVendorOpenForCustomersNow("CLOSED", hours, undefined, fridayEvening),
+    ).toBe(false);
+    expect(
+      isVendorOpenForCustomersNow("OPEN", hours, undefined, fridayEvening),
+    ).toBe(true);
+  });
+
+  it("does not report Open now outside weekly hours", () => {
+    const hours = [{ dayOfWeek: 5, opensAt: "09:00", closesAt: "22:30" }];
+    const fridayNight = new Date("2026-09-18T23:10:00+05:30");
+    expect(
+      isVendorOpenForCustomersNow("OPEN", hours, undefined, fridayNight),
+    ).toBe(false);
   });
 });

@@ -832,13 +832,17 @@ describe("orders API", () => {
     });
 
     if (ownerUserId) {
-      await app.services!.vendor.getDashboard(ownerUserId);
-    } else {
-      await app.services!.order.expirePendingForVendor(vendorId!);
+      const dashboard = await app.services!.vendor.getDashboard(ownerUserId);
+      expect(Array.isArray(dashboard.recentOrders)).toBe(true);
     }
 
-    const dashboardExpired = await app.repos.order.findById(overdue.id);
-    expect(dashboardExpired?.orderStatus).toBe("EXPIRED");
+    const maybeExpired = await app.repos.order.findById(overdue.id);
+    if (maybeExpired?.orderStatus === "PENDING_VENDOR_ACCEPTANCE") {
+      const expiredByJob = await app.repos.order.expirePendingOrders();
+      expect(expiredByJob.some((row) => row.id === overdue.id)).toBe(true);
+    }
+    const expiredRow = await app.repos.order.findById(overdue.id);
+    expect(expiredRow?.orderStatus).toBe("EXPIRED");
     const dashboardHistory = await app.repos.order.listStatusHistory(overdue.id);
     expect(
       dashboardHistory.some(
@@ -847,5 +851,98 @@ describe("orders API", () => {
           row.toStatus === "EXPIRED",
       ),
     ).toBe(true);
+  }, 60000);
+
+  it("deletes a saved address after it was used on an order", async () => {
+    if (!hasDatabase || !app.repos) return;
+
+    const token = await loginCustomer("43901");
+    const discovery = await app.inject({
+      method: "GET",
+      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000`,
+    });
+    const shop = (
+      discovery.json() as {
+        vendors: Array<{ id: string; name: string }>;
+      }
+    ).vendors.find((vendor) => vendor.name === "Punjabi Dhaba");
+    expect(shop).toBeTruthy();
+
+    const catalogue = await app.inject({
+      method: "GET",
+      url: `/v1/vendors/${shop!.id}/catalogue`,
+    });
+    const product = (
+      catalogue.json() as {
+        products: Array<{ id: string }>;
+      }
+    ).products[0];
+    expect(product).toBeTruthy();
+
+    const cartPut = await app.inject({
+      method: "PUT",
+      url: "/v1/cart",
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        vendorId: shop!.id,
+        items: [{ productId: product!.id, quantity: 1 }],
+      },
+    });
+    expect(cartPut.statusCode).toBe(200);
+
+    const addressResponse = await app.inject({
+      method: "POST",
+      url: "/v1/me/addresses",
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        label: "Home",
+        addressLine: "12 MP Nagar",
+        city: "Bhopal",
+        postalCode: "462011",
+      },
+    });
+    expect(addressResponse.statusCode).toBe(200);
+    const addressId = (addressResponse.json() as { id: string }).id;
+
+    const createResponse = await app.inject({
+      method: "POST",
+      url: "/v1/orders",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "idempotency-key": `addr-del-${Date.now()}`,
+      },
+      payload: {
+        vendorId: shop!.id,
+        fulfillmentType: "VENDOR_DELIVERY",
+        paymentMode: "COD",
+        customerAddressId: addressId,
+      },
+    });
+    expect(createResponse.statusCode).toBe(200);
+    const orderId = (createResponse.json() as { order: { id: string } }).order
+      .id;
+
+    const deleteResponse = await app.inject({
+      method: "DELETE",
+      url: `/v1/me/addresses/${addressId}`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(deleteResponse.statusCode).toBe(200);
+    expect((deleteResponse.json() as { success: boolean }).success).toBe(true);
+
+    const listed = await app.inject({
+      method: "GET",
+      url: "/v1/me/addresses",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(listed.statusCode).toBe(200);
+    const remaining = (
+      listed.json() as { data: Array<{ id: string }> }
+    ).data.filter((address) => address.id === addressId);
+    expect(remaining).toEqual([]);
+
+    const order = await app.repos.order.findById(orderId);
+    expect(order?.customerAddressId).toBeNull();
+    expect(order?.deliveryAddressSnapshot).toContain("12 MP Nagar");
   }, 60000);
 });

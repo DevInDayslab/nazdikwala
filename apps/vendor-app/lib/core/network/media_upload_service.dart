@@ -5,10 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'api_client.dart';
 
 class MediaUploadResult {
-  const MediaUploadResult({required this.url, required this.assetId});
+  const MediaUploadResult({
+    required this.url,
+    required this.assetId,
+    this.localPath,
+  });
 
   final String url;
   final String assetId;
+  final String? localPath;
 }
 
 class MediaUploadService {
@@ -64,10 +69,33 @@ class MediaUploadService {
     );
   }
 
-  Future<void> enhanceImage(String assetId) async {
-    await _apiClient.postJson(
+  Future<MediaUploadResult> enhanceImage(String assetId) async {
+    final enhanced = await _apiClient.postJson(
       '/v1/vendors/me/media/enhance',
       body: {'assetId': assetId},
+      receiveTimeout: const Duration(seconds: 90),
+    );
+    final nextAssetId = enhanced['id'] as String? ?? '';
+    final url = (enhanced['url'] as String? ?? '').trim();
+    if (url.isEmpty) {
+      throw StateError('Enhanced image URL missing');
+    }
+
+    final bytes = await _apiClient.getBytes(url);
+    final mime = enhanced['mimeType'] as String? ?? 'image/jpeg';
+    final ext = mime.contains('png')
+        ? 'png'
+        : mime.contains('webp')
+            ? 'webp'
+            : 'jpg';
+    final file = File(
+      '${Directory.systemTemp.path}${Platform.pathSeparator}nw_enhanced_$nextAssetId.$ext',
+    );
+    await file.writeAsBytes(bytes, flush: true);
+    return MediaUploadResult(
+      url: url,
+      assetId: nextAssetId,
+      localPath: file.path,
     );
   }
 }

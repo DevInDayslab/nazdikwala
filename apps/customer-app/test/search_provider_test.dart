@@ -170,4 +170,8 @@ void main() {
     expect(container.read(homeDebouncedSearchQueryProvider), 'home');
     expect(container.read(exploreDebouncedSearchQueryProvider), 'explore');
   });
+
+  test('live search debounce is short enough to feel snappy', () {
+    expect(searchDebounceDuration, const Duration(milliseconds: 180));
+  });
 }

@@ -1,7 +1,13 @@
 import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
-import { badRequest, conflict, notFound, unprocessable } from "../utils/errors.js";
-import { parseNumeric, toMinorUnits } from "../utils/money.js";
+import {
+  badRequest,
+  conflict,
+  isPgUniqueViolation,
+  notFound,
+  unprocessable,
+} from "../utils/errors.js";
+import { fromMinorUnits, parseNumeric, toMinorUnits } from "../utils/money.js";
 import {
   cancelRazorpaySubscription,
   createRazorpayPlan,
@@ -24,7 +30,20 @@ export class SubscriptionService {
     private readonly config: Env,
   ) {}
 
+  async syncEntitlement(userId: string) {
+    const current = await this.repos.subscription.findLatestForUser(userId);
+    if (
+      current?.status === "ACTIVE" &&
+      current.expiresAt &&
+      current.expiresAt.getTime() <= Date.now()
+    ) {
+      await this.repos.subscription.update(current.id, { status: "EXPIRED" });
+      await this.repos.user.setPremium(userId, false);
+    }
+  }
+
   async getMine(userId: string) {
+    await this.syncEntitlement(userId);
     const current = await this.repos.subscription.findLatestForUser(userId);
     const plans = await this.repos.subscription.listActivePlans();
     const plan = current
@@ -182,20 +201,79 @@ export class SubscriptionService {
     return this.getMine(userId);
   }
 
+  async payWithWallet(userId: string, idempotencyKey?: string) {
+    const storedKey = idempotencyKey?.trim()
+      ? `premium-wallet:${userId}:${idempotencyKey.trim()}`
+      : undefined;
+    if (storedKey) {
+      const existing = await this.repos.order.getIdempotency(storedKey);
+      if (existing) {
+        if (existing.userId !== userId) {
+          throw conflict("Idempotency key already used");
+        }
+        return this.getMine(userId);
+      }
+    }
+
+    await this.syncEntitlement(userId);
+    const current = await this.repos.subscription.findLatestForUser(userId);
+    if (current?.status === "ACTIVE") {
+      throw conflict("Premium is already active");
+    }
+
+    const plans = await this.repos.subscription.listActivePlans();
+    const plan = plans[0] ?? (await this.repos.subscription.ensurePremiumPlan());
+    if (!plan) {
+      throw unprocessable("No premium plan is available");
+    }
+
+    const now = new Date();
+    const result = await this.repos.wallet.debitCustomerForPremium({
+      userId,
+      planId: plan.id,
+      amount: fromMinorUnits(toMinorUnits(parseNumeric(plan.price))),
+      startsAt: now,
+      expiresAt: addMonths(now, 1),
+      providerSubscriptionId: `wal_${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}`,
+    });
+    if (!result.ok) {
+      throw unprocessable("INSUFFICIENT_WALLET");
+    }
+
+    if (storedKey) {
+      try {
+        await this.repos.order.saveIdempotency(
+          storedKey,
+          userId,
+          "PREMIUM_WALLET",
+          result.subscriptionId,
+          JSON.stringify({ subscriptionId: result.subscriptionId }),
+        );
+      } catch (error) {
+        if (!isPgUniqueViolation(error)) {
+          throw error;
+        }
+      }
+    }
+
+    return this.getMine(userId);
+  }
+
   async cancel(userId: string) {
     const current = await this.repos.subscription.findLatestForUser(userId);
     if (!current || (current.status !== "ACTIVE" && current.status !== "PENDING")) {
       throw notFound("No active subscription");
     }
 
-    if (
-      current.providerSubscriptionId &&
-      isRazorpayConfigured(this.config.razorpay) &&
-      !current.providerSubscriptionId.startsWith("sub_dev_")
-    ) {
+    const skipProviderCancel =
+      !current.providerSubscriptionId ||
+      current.provider === "WALLET" ||
+      current.providerSubscriptionId.startsWith("sub_dev_") ||
+      current.providerSubscriptionId.startsWith("wal_");
+    if (isRazorpayConfigured(this.config.razorpay) && !skipProviderCancel) {
       await cancelRazorpaySubscription(
         this.config.razorpay,
-        current.providerSubscriptionId,
+        current.providerSubscriptionId!,
       );
     }
 

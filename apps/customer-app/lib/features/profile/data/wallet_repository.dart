@@ -65,6 +65,16 @@ class WalletRepository {
     await _apiClient.postJson('/v1/me/subscriptions/cancel');
   }
 
+  Future<PremiumSubscriptionStatus> payPremiumWithWallet() async {
+    final idemKey =
+        'premium-wallet-${DateTime.now().microsecondsSinceEpoch.toRadixString(16)}';
+    final body = await _apiClient.postJson(
+      '/v1/me/subscriptions/pay-with-wallet',
+      headers: {'Idempotency-Key': idemKey},
+    );
+    return PremiumSubscriptionStatus.fromJson(body);
+  }
+
   Future<PremiumSubscriptionStatus> getSubscription() async {
     final body = await _apiClient.getJson('/v1/me/subscription');
     return PremiumSubscriptionStatus.fromJson(body);

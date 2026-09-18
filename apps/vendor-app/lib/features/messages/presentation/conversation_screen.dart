@@ -48,6 +48,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   var _canSend = false;
   String? _pendingMediaPath;
   var _sendingMedia = false;
+  var _loadingMessages = false;
   VendorMessagesNotifier? _notifier;
 
   @override
@@ -55,7 +56,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     super.initState();
     _conversation =
         widget.initialConversation ??
-        VendorConversationPreviewData.fromThread(widget.thread);
+        (AppConfig.useApi
+            ? VendorConversation.fromInboxThread(widget.thread)
+            : VendorConversationPreviewData.fromThread(widget.thread));
+    _loadingMessages = AppConfig.useApi && _conversation.messages.isEmpty;
     _composer = TextEditingController();
     _scrollController = ScrollController();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -63,15 +67,26 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       if (!AppConfig.useApi) return;
       final notifier = ref.read(vendorMessagesProvider.notifier);
       _notifier = notifier;
-      await notifier.startLiveChat(widget.thread.id);
-      await notifier.markRead(widget.thread.id);
-      final live = ref
-          .read(vendorMessagesProvider)
-          .value
-          ?.conversationsById[widget.thread.id];
-      if (live != null && mounted) {
-        setState(() => _conversation = live);
-        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+      try {
+        await notifier.startLiveChat(widget.thread.id);
+        unawaited(notifier.markRead(widget.thread.id));
+        final live = ref
+            .read(vendorMessagesProvider)
+            .value
+            ?.conversationsById[widget.thread.id];
+        if (live != null && mounted) {
+          setState(() => _conversation = live);
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _scrollToBottom(),
+          );
+        }
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open conversation: $error')),
+        );
+      } finally {
+        if (mounted) setState(() => _loadingMessages = false);
       }
     });
   }
@@ -112,19 +127,20 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       try {
         String? mediaAssetId;
         if (pendingPath != null) {
-          final uploaded = await ref.read(mediaUploadServiceProvider).uploadImage(
-            filePath: pendingPath,
-            purpose: 'generic',
-          );
+          final uploaded = await ref
+              .read(mediaUploadServiceProvider)
+              .uploadImage(filePath: pendingPath, purpose: 'generic');
           mediaAssetId = uploaded.assetId;
         }
         if (!mounted) return;
-        await ref.read(vendorMessagesProvider.notifier).sendMessage(
-          widget.thread.id,
-          text,
-          mediaAssetId: mediaAssetId,
-          localMediaPath: pendingPath,
-        );
+        await ref
+            .read(vendorMessagesProvider.notifier)
+            .sendMessage(
+              widget.thread.id,
+              text,
+              mediaAssetId: mediaAssetId,
+              localMediaPath: pendingPath,
+            );
         if (!mounted) return;
         setState(() {
           _pendingMediaPath = null;
@@ -247,8 +263,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         : (await ImagePicker().pickImage(
             source: source,
             imageQuality: 85,
-          ))
-            ?.path;
+          ))?.path;
     if (!mounted || path == null) return;
     setState(() {
       _pendingMediaPath = path;
@@ -260,9 +275,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     await launchPhoneCall(
       _conversation.phoneE164,
       onError: (message) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
       },
     );
   }
@@ -301,18 +316,20 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   @override
   Widget build(BuildContext context) {
     ref.listen(vendorMessagesProvider, (previous, next) {
-      final live =
-          next.value?.conversationsById[widget.thread.id];
+      final live = next.value?.conversationsById[widget.thread.id];
       if (live == null || !mounted) return;
-      final prevCount = previous
+      final prevCount =
+          previous
               ?.value
               ?.conversationsById[widget.thread.id]
               ?.messages
               .length ??
           _conversation.messages.length;
-      if (live.messages.length != _conversation.messages.length ||
-          live.messages.length != prevCount) {
-        setState(() => _conversation = live);
+      final shouldScroll =
+          live.messages.length != _conversation.messages.length ||
+          live.messages.length != prevCount;
+      setState(() => _conversation = live);
+      if (shouldScroll) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
       }
     });
@@ -320,7 +337,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     final r = context.r;
     final firstName = _conversation.firstName;
 
-    final liveThread = ref.watch(vendorMessagesProvider).value?.threads
+    final liveThread =
+        ref
+            .watch(vendorMessagesProvider)
+            .value
+            ?.threads
             .where((thread) => thread.id == widget.thread.id)
             .firstOrNull ??
         widget.thread;
@@ -351,21 +372,26 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                   ),
                 ),
               Expanded(
-                child: ListView(
-                  controller: _scrollController,
-                  padding: r.screenInsets(top: r.rh(16), bottom: r.rh(12)),
-                  children: [
-                    const _DayDivider(label: 'Today'),
-                    VGapPx(16),
-                    for (final message in _conversation.messages) ...[
-                      if (message.sender == VendorChatSender.system)
-                        _SystemNotice(text: message.text)
-                      else
-                        _ChatBubble(message: message),
-                      VGapPx(12),
-                    ],
-                  ],
-                ),
+                child: _loadingMessages && _conversation.messages.isEmpty
+                    ? const Center(child: CircularProgressIndicator())
+                    : ListView(
+                        controller: _scrollController,
+                        padding: r.screenInsets(
+                          top: r.rh(16),
+                          bottom: r.rh(12),
+                        ),
+                        children: [
+                          const _DayDivider(label: 'Today'),
+                          VGapPx(16),
+                          for (final message in _conversation.messages) ...[
+                            if (message.sender == VendorChatSender.system)
+                              _SystemNotice(text: message.text)
+                            else
+                              _ChatBubble(message: message),
+                            VGapPx(12),
+                          ],
+                        ],
+                      ),
               ),
               _QuickReplies(
                 replies: _conversation.quickReplies,
@@ -374,7 +400,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
               _ComposerBar(
                 controller: _composer,
                 focusNode: _focusNode,
-                canSend: (_canSend || _pendingMediaPath != null) && !_sendingMedia,
+                canSend:
+                    (_canSend || _pendingMediaPath != null) && !_sendingMedia,
                 pendingMediaPath: _pendingMediaPath,
                 sending: _sendingMedia,
                 placeholder: 'Message $firstName',
@@ -689,13 +716,20 @@ class _ChatBubble extends StatelessWidget {
                     Padding(
                       padding: message.mediaUrl == null
                           ? EdgeInsets.zero
-                          : EdgeInsets.fromLTRB(r.rw(8), r.rh(8), r.rw(8), r.rh(4)),
+                          : EdgeInsets.fromLTRB(
+                              r.rw(8),
+                              r.rh(8),
+                              r.rw(8),
+                              r.rh(4),
+                            ),
                       child: Text(
                         message.text,
                         style: GoogleFonts.inter(
                           fontSize: r.sp(14),
                           fontWeight: FontWeight.w500,
-                          color: isVendor ? Colors.white : AppColors.textPrimary,
+                          color: isVendor
+                              ? Colors.white
+                              : AppColors.textPrimary,
                           height: 1.4,
                         ),
                       ),
@@ -946,90 +980,90 @@ class _ComposerBar extends StatelessWidget {
               ),
             Row(
               children: [
-            Material(
-              color: const Color(0xFFF3F4F6),
-              shape: const CircleBorder(),
-              child: InkWell(
-                key: const Key('conversation_attach'),
-                customBorder: const CircleBorder(),
-                onTap: sending ? null : onAttach,
-                child: SizedBox(
-                  width: r.rw(40),
-                  height: r.rw(40),
-                  child: sending
-                      ? Padding(
-                          padding: EdgeInsets.all(r.rw(10)),
-                          child: const CircularProgressIndicator(
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : Icon(
-                          LucideIcons.plus,
-                          size: r.sp(20),
-                          color: AppColors.textSecondary,
-                        ),
-                ),
-              ),
-            ),
-            HGapPx(8),
-            Expanded(
-              child: TextField(
-                key: const Key('conversation_composer'),
-                controller: controller,
-                focusNode: focusNode,
-                minLines: 1,
-                maxLines: 4,
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: onChanged,
-                onSubmitted: (_) {
-                  if (canSend) onSend();
-                },
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(14),
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textPrimary,
-                ),
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: AppColors.background,
-                  hintText: placeholder,
-                  hintStyle: GoogleFonts.inter(
-                    fontSize: r.sp(14),
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.textMuted,
-                  ),
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: r.rw(14),
-                    vertical: r.rh(12),
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(r.rw(999)),
-                    borderSide: BorderSide.none,
+                Material(
+                  color: const Color(0xFFF3F4F6),
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    key: const Key('conversation_attach'),
+                    customBorder: const CircleBorder(),
+                    onTap: sending ? null : onAttach,
+                    child: SizedBox(
+                      width: r.rw(40),
+                      height: r.rw(40),
+                      child: sending
+                          ? Padding(
+                              padding: EdgeInsets.all(r.rw(10)),
+                              child: const CircularProgressIndicator(
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : Icon(
+                              LucideIcons.plus,
+                              size: r.sp(20),
+                              color: AppColors.textSecondary,
+                            ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            HGapPx(8),
-            Material(
-              color: canSend
-                  ? AppColors.brandOrange
-                  : AppColors.brandOrange.withValues(alpha: 0.45),
-              shape: const CircleBorder(),
-              child: InkWell(
-                key: const Key('conversation_send'),
-                customBorder: const CircleBorder(),
-                onTap: canSend ? onSend : null,
-                child: SizedBox(
-                  width: r.rw(44),
-                  height: r.rw(44),
-                  child: Icon(
-                    LucideIcons.arrowUp,
-                    size: r.sp(20),
-                    color: Colors.white,
+                HGapPx(8),
+                Expanded(
+                  child: TextField(
+                    key: const Key('conversation_composer'),
+                    controller: controller,
+                    focusNode: focusNode,
+                    minLines: 1,
+                    maxLines: 4,
+                    textCapitalization: TextCapitalization.sentences,
+                    onChanged: onChanged,
+                    onSubmitted: (_) {
+                      if (canSend) onSend();
+                    },
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(14),
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textPrimary,
+                    ),
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: AppColors.background,
+                      hintText: placeholder,
+                      hintStyle: GoogleFonts.inter(
+                        fontSize: r.sp(14),
+                        fontWeight: FontWeight.w400,
+                        color: AppColors.textMuted,
+                      ),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: r.rw(14),
+                        vertical: r.rh(12),
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(r.rw(999)),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
+                HGapPx(8),
+                Material(
+                  color: canSend
+                      ? AppColors.brandOrange
+                      : AppColors.brandOrange.withValues(alpha: 0.45),
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    key: const Key('conversation_send'),
+                    customBorder: const CircleBorder(),
+                    onTap: canSend ? onSend : null,
+                    child: SizedBox(
+                      width: r.rw(44),
+                      height: r.rw(44),
+                      child: Icon(
+                        LucideIcons.arrowUp,
+                        size: r.sp(20),
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ],

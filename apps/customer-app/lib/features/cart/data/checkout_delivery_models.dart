@@ -58,7 +58,7 @@ class CheckoutDeliveryConfig {
   String get deliverySubtitle =>
       deliveryOption?.subtitle ??
       (deliveryFee > 0
-          ? 'Delivery charges apply'
+          ? 'Delivery charges will be applied according to the distance'
           : 'No delivery charges');
 
   int deliveryFeeFor({
@@ -180,7 +180,7 @@ abstract final class CheckoutDeliveryResolver {
             type: ProductFulfillmentType.delivery,
             title: 'Delivery to Address',
             subtitle: deliveryFee > 0
-                ? 'Delivery charges ₹$deliveryFee'
+                ? 'Delivery charges will be applied according to the distance'
                 : 'No delivery charges',
           )
         : null;

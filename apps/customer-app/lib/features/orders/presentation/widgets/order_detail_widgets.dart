@@ -173,7 +173,11 @@ class OrderStatusCard extends StatelessWidget {
           ),
           if (order.isActive && order.currentStage != null) ...[
             VGapPx(16),
-            OrderProgressTracker(currentStage: order.currentStage!),
+            OrderProgressTracker(
+              currentStage: order.currentStage!,
+              activityType: order.activityType,
+              needsPreparation: order.isFood,
+            ),
           ],
           if (savings.isNotEmpty) ...[
             VGapPx(14),

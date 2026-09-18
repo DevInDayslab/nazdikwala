@@ -135,6 +135,7 @@ export const discoveryQuerySchema = paginationQuerySchema.extend({
   lateNight: z.coerce.boolean().optional(),
   minRating: queryNumber(z.number().min(0).max(5)).optional(),
   sortBy: z.enum(["nearby", "topRated"]).optional(),
+  surface: z.enum(["home", "search"]).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(100),
 });
 
@@ -393,7 +394,7 @@ export const vendorProductCreateBodySchema = z.object({
   mrpMinor: z.number().int().min(0),
   description: z.string().trim().max(2000).optional(),
   subtitle: z.string().trim().max(255).optional(),
-  imageUrl: z.string().url().optional(),
+  imageUrl: httpOrMediaPath.optional(),
   quantityLabel: z.string().trim().max(64).optional(),
   catalogSectionId: z.string().uuid().optional(),
   sectionName: z.string().trim().max(255).optional(),

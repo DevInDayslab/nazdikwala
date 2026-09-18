@@ -22,34 +22,5 @@ Future<void> addProductToCart(
   ProductDetail product, {
   int quantity = 1,
 }) async {
-  final notifier = ref.read(cartProvider.notifier);
-  final existingName = notifier.conflictingSellerName(product.seller.shopId);
-  if (existingName != null) {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Replace cart?'),
-          content: Text(
-            'Your cart has items from $existingName. '
-            'Adding from ${product.seller.name} will remove them.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Replace'),
-            ),
-          ],
-        );
-      },
-    );
-    if (confirmed != true) return;
-    await notifier.replaceCartThenAdd(product, quantity: quantity);
-    return;
-  }
-  notifier.addProduct(product, quantity: quantity);
+  ref.read(cartProvider.notifier).addProduct(product, quantity: quantity);
 }

@@ -79,12 +79,14 @@ class AppliedCoupon {
     required this.code,
     required this.label,
     required this.discountMinor,
+    required this.vendorId,
     this.discountType,
   });
 
   final String code;
   final String label;
   final int discountMinor;
+  final String vendorId;
   final String? discountType;
 
   int get discountRupees => (discountMinor / 100).round();

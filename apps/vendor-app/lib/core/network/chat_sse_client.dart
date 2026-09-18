@@ -7,7 +7,7 @@ import '../storage/token_storage.dart';
 
 typedef ChatSseEventHandler = void Function(Map<String, dynamic> event);
 
-/// Long-lived Server-Sent Events client for realtime chat updates.
+/// Long-lived Server-Sent Events client for realtime chat and vendor ops.
 class ChatSseClient {
   ChatSseClient(this._tokenStorage);
 
@@ -20,15 +20,18 @@ class ChatSseClient {
   var _disposed = false;
   String? _path;
   ChatSseEventHandler? _onEvent;
+  void Function(bool connected)? _onStatus;
 
   Future<void> connect({
     required String path,
     required ChatSseEventHandler onEvent,
+    void Function(bool connected)? onStatus,
   }) async {
     _path = path;
     _onEvent = onEvent;
+    _onStatus = onStatus;
     _disposed = false;
-    await _open();
+    unawaited(_open());
   }
 
   Future<void> _open() async {
@@ -58,6 +61,8 @@ class ChatSseClient {
         _scheduleReconnect();
         return;
       }
+
+      _onStatus?.call(true);
 
       final dataBuffer = StringBuffer();
 
@@ -100,6 +105,7 @@ class ChatSseClient {
 
   void _scheduleReconnect() {
     if (_disposed) return;
+    _onStatus?.call(false);
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(const Duration(seconds: 2), () {
       if (!_disposed) {
@@ -109,7 +115,7 @@ class ChatSseClient {
   }
 
   Future<void> _closeSocket() async {
-    await _subscription?.cancel();
+    final subscription = _subscription;
     _subscription = null;
     try {
       _request?.abort();
@@ -117,6 +123,9 @@ class ChatSseClient {
     _request = null;
     _httpClient?.close(force: true);
     _httpClient = null;
+    // HttpClient SSE cancel waits for the server to close; abort first and
+    // don't block chat open/close on that hang.
+    unawaited(subscription?.cancel());
   }
 
   Future<void> dispose() async {

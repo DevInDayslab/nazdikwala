@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, like } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -38,6 +38,15 @@ export class MediaRepository {
       .select()
       .from(mediaAssets)
       .where(eq(mediaAssets.id, assetId))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async findByStorageFilename(assetId: string) {
+    const rows = await this.db
+      .select()
+      .from(mediaAssets)
+      .where(like(mediaAssets.storageKey, `%/${assetId}.%`))
       .limit(1);
     return rows[0] ?? null;
   }

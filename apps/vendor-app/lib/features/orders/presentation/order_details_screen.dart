@@ -162,7 +162,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       if (!mounted) return;
       setState(() => _details = next);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Payment confirmed. You can start preparing.')),
+        const SnackBar(content: Text('Payment confirmed.')),
       );
     } catch (error) {
       if (!mounted) return;
@@ -608,7 +608,7 @@ class _PriceRow extends StatelessWidget {
   }
 }
 
-enum _StepVisualState { completed, active, upcoming }
+enum _StepVisualState { completed, active, upcoming, stopped }
 
 class _StatusTimelineCard extends StatelessWidget {
   const _StatusTimelineCard({
@@ -636,50 +636,82 @@ class _StatusTimelineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (details.isTerminal) {
+      return _SurfaceCard(
+        child: _TimelineStep(
+          label: details.statusTimelineLabel,
+          state: _StepVisualState.stopped,
+          showConnector: false,
+        ),
+      );
+    }
+
     final accepted = _stateFor(OrderFulfillmentStep.accepted);
     final preparing = _stateFor(OrderFulfillmentStep.preparing);
     final outForDelivery = _stateFor(OrderFulfillmentStep.outForDelivery);
     final delivered = _stateFor(OrderFulfillmentStep.delivered);
+    final children = <Widget>[
+      _TimelineStep(
+        label: details.statusTimelineLabel,
+        state: accepted,
+        showConnector: true,
+      ),
+    ];
+    if (details.showPreparingStep) {
+      final showPrepAction = !details.isPickup ||
+          details.currentStep == OrderFulfillmentStep.accepted;
+      children.add(
+        _TimelineStep(
+          label: details.preparingStepLabel,
+          state: preparing,
+          showConnector: true,
+          action: showPrepAction
+              ? _TimelineActionButton(
+                  key: const Key('mark_ready_for_pickup'),
+                  label: details.markReadyActionLabel,
+                  enabled: details.canMarkReadyForPickup,
+                  primary: details.canMarkReadyForPickup,
+                  onPressed: onMarkReady,
+                )
+              : null,
+        ),
+      );
+    }
+    if (details.showOutForDeliveryStep) {
+      children.add(
+        _TimelineStep(
+          label: 'Out for Delivery',
+          state: outForDelivery,
+          showConnector: true,
+          action: _TimelineActionButton(
+            key: const Key('mark_out_for_delivery'),
+            label: details.dispatchActionLabel,
+            enabled: details.canMarkOutForDelivery,
+            primary: details.canMarkOutForDelivery,
+            onPressed: onMarkOutForDelivery,
+          ),
+        ),
+      );
+    }
+    children.add(
+      _TimelineStep(
+        label: details.deliveredStepLabel,
+        state: delivered,
+        showConnector: false,
+        action: details.isPickup
+            ? _TimelineActionButton(
+                key: const Key('mark_out_for_delivery'),
+                label: details.dispatchActionLabel,
+                enabled: details.canMarkOutForDelivery,
+                primary: details.canMarkOutForDelivery,
+                onPressed: onMarkOutForDelivery,
+              )
+            : null,
+      ),
+    );
 
     return _SurfaceCard(
-      child: Column(
-        children: [
-          _TimelineStep(
-            label: 'Accepted',
-            state: accepted,
-            showConnector: true,
-          ),
-          _TimelineStep(
-            label: 'Preparing order',
-            state: preparing,
-            showConnector: true,
-            action: _TimelineActionButton(
-              key: const Key('mark_ready_for_pickup'),
-              label: details.markReadyActionLabel,
-              enabled: details.canMarkReadyForPickup,
-              primary: true,
-              onPressed: onMarkReady,
-            ),
-          ),
-          _TimelineStep(
-            label: 'Out for Delivery',
-            state: outForDelivery,
-            showConnector: true,
-            action: _TimelineActionButton(
-              key: const Key('mark_out_for_delivery'),
-              label: 'Mark Out for Delivery',
-              enabled: details.canMarkOutForDelivery,
-              primary: details.canMarkOutForDelivery,
-              onPressed: onMarkOutForDelivery,
-            ),
-          ),
-          _TimelineStep(
-            label: 'Delivered',
-            state: delivered,
-            showConnector: false,
-          ),
-        ],
-      ),
+      child: Column(children: children),
     );
   }
 }
@@ -702,6 +734,7 @@ class _TimelineStep extends StatelessWidget {
       _StepVisualState.completed => AppColors.success,
       _StepVisualState.active => AppColors.brandOrange,
       _StepVisualState.upcoming => AppColors.border,
+      _StepVisualState.stopped => AppColors.textSecondary,
     };
   }
 
@@ -710,6 +743,7 @@ class _TimelineStep extends StatelessWidget {
       _StepVisualState.completed => AppColors.textPrimary,
       _StepVisualState.active => AppColors.textPrimary,
       _StepVisualState.upcoming => AppColors.textMuted,
+      _StepVisualState.stopped => AppColors.textPrimary,
     };
   }
 
@@ -718,6 +752,7 @@ class _TimelineStep extends StatelessWidget {
       _StepVisualState.completed => AppColors.success,
       _StepVisualState.active => AppColors.brandOrange,
       _StepVisualState.upcoming => AppColors.border,
+      _StepVisualState.stopped => AppColors.textSecondary,
     };
   }
 

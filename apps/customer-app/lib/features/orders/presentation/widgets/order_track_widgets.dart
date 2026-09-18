@@ -207,47 +207,35 @@ class OrderTrackStatusBanner extends StatelessWidget {
 }
 
 class OrderTrackTimeline extends StatelessWidget {
-  const OrderTrackTimeline({super.key, required this.currentStage});
+  const OrderTrackTimeline({
+    super.key,
+    required this.currentStage,
+    this.activityType = OrderActivityType.delivery,
+    this.needsPreparation = true,
+  });
 
   final OrderStage currentStage;
+  final OrderActivityType activityType;
+  final bool needsPreparation;
 
-  static const _stages = [
-    (
-      stage: OrderStage.initiated,
-      title: 'Order placed',
-      subtitle: 'We received your order',
-      icon: LucideIcons.shoppingBag,
-    ),
-    (
-      stage: OrderStage.confirmed,
-      title: 'Confirmed',
-      subtitle: 'Seller accepted the order',
-      icon: LucideIcons.circleCheck,
-    ),
-    (
-      stage: OrderStage.packing,
-      title: 'Packed',
-      subtitle: 'Items are ready for pickup',
-      icon: LucideIcons.package,
-    ),
-    (
-      stage: OrderStage.outForDelivery,
-      title: 'Out for delivery',
-      subtitle: 'Delivery partner is on the way',
-      icon: LucideIcons.truck,
-    ),
-    (
-      stage: OrderStage.delivered,
-      title: 'Delivered',
-      subtitle: 'Order delivered successfully',
-      icon: LucideIcons.house,
-    ),
-  ];
+  static IconData _iconFor(OrderStage stage) {
+    return switch (stage) {
+      OrderStage.initiated => LucideIcons.shoppingBag,
+      OrderStage.confirmed => LucideIcons.circleCheck,
+      OrderStage.packing => LucideIcons.package,
+      OrderStage.outForDelivery => LucideIcons.truck,
+      OrderStage.delivered => LucideIcons.house,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final currentIndex = OrderStage.values.indexOf(currentStage);
+    final stages = customerFulfillmentSteps(
+      activityType: activityType,
+      needsPreparation: needsPreparation,
+    );
+    final currentIndex = customerFulfillmentIndex(stages, currentStage);
 
     return Container(
       margin: r.screenPadding.copyWith(top: 0, bottom: 0),
@@ -269,16 +257,16 @@ class OrderTrackTimeline extends StatelessWidget {
             ),
           ),
           VGapPx(14),
-          ...List.generate(_stages.length, (index) {
-            final item = _stages[index];
+          ...List.generate(stages.length, (index) {
+            final item = stages[index];
             final isCompleted = index < currentIndex;
             final isCurrent = index == currentIndex;
-            final isLast = index == _stages.length - 1;
+            final isLast = index == stages.length - 1;
 
             return _TimelineRow(
-              title: item.title,
+              title: item.displayTitle,
               subtitle: item.subtitle,
-              icon: item.icon,
+              icon: _iconFor(item.stage),
               isCompleted: isCompleted,
               isCurrent: isCurrent,
               isLast: isLast,

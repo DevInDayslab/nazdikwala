@@ -7,6 +7,7 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../data/search_mock_data.dart';
 import '../../data/search_models.dart';
 import 'explore_tile.dart';
+import 'search_premium_card.dart';
 
 class ExploreGrid extends StatelessWidget {
   const ExploreGrid({
@@ -19,6 +20,8 @@ class ExploreGrid extends StatelessWidget {
     this.onRetry,
     this.onRefresh,
     this.onTileTap,
+    this.showViewMore = false,
+    this.onViewMore,
   });
 
   final List<ExploreTile> tiles;
@@ -29,6 +32,8 @@ class ExploreGrid extends StatelessWidget {
   final VoidCallback? onRetry;
   final Future<void> Function()? onRefresh;
   final ValueChanged<ExploreTile>? onTileTap;
+  final bool showViewMore;
+  final VoidCallback? onViewMore;
 
   @override
   Widget build(BuildContext context) {
@@ -66,8 +71,16 @@ class ExploreGrid extends StatelessWidget {
                             parent: BouncingScrollPhysics(),
                           ),
                           padding: EdgeInsets.only(bottom: r.rh(12)),
-                          itemCount: tiles.length,
+                          itemCount: tiles.length + (showViewMore ? 1 : 0),
                           itemBuilder: (context, index) {
+                            if (index >= tiles.length) {
+                              return Padding(
+                                padding: EdgeInsets.only(top: r.rh(4)),
+                                child: SearchPremiumCard(
+                                  onUnlockPremium: onViewMore,
+                                ),
+                              );
+                            }
                             final tile = tiles[index];
                             return ExplorePostCard(
                               key: Key('explore-tile-${tile.id}'),

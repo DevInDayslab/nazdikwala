@@ -1,47 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
+import '../../dashboard/application/dashboard_provider.dart';
 import '../data/orders_repository_impl.dart';
 import '../domain/order_details.dart';
 import '../domain/payment_claim.dart';
 import '../domain/vendor_order.dart';
 import '../domain/vendor_order_api.dart';
+import 'vendor_order_sync.dart';
+
+export 'vendor_order_sync.dart';
 
 final ordersRepositoryProvider = Provider<OrdersRepositoryImpl>(
   (ref) => OrdersRepositoryImpl(ref.watch(apiClientProvider)),
 );
 
-class VendorOrdersState {
-  const VendorOrdersState({
-    this.pending = const [],
-    this.active = const [],
-    this.completed = const [],
-    this.orderDetailsById = const {},
-  });
-
-  final List<VendorOrder> pending;
-  final List<VendorOrder> active;
-  final List<VendorOrder> completed;
-  final Map<String, VendorOrderApiDetail> orderDetailsById;
-
-  VendorOrdersState copyWith({
-    List<VendorOrder>? pending,
-    List<VendorOrder>? active,
-    List<VendorOrder>? completed,
-    Map<String, VendorOrderApiDetail>? orderDetailsById,
-  }) {
-    return VendorOrdersState(
-      pending: pending ?? this.pending,
-      active: active ?? this.active,
-      completed: completed ?? this.completed,
-      orderDetailsById: orderDetailsById ?? this.orderDetailsById,
-    );
-  }
-}
-
 class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
+  Future<void>? _inFlightRefresh;
+
   @override
   Future<VendorOrdersState> build() async {
     if (!AppConfig.useApi) {
@@ -69,6 +49,22 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
   }
 
   Future<void> refresh() async {
+    if (_inFlightRefresh != null) {
+      await _inFlightRefresh;
+      return;
+    }
+    final pending = _doRefresh();
+    _inFlightRefresh = pending;
+    try {
+      await pending;
+    } finally {
+      if (identical(_inFlightRefresh, pending)) {
+        _inFlightRefresh = null;
+      }
+    }
+  }
+
+  Future<void> _doRefresh() async {
     state = await AsyncValue.guard(() async {
       if (!AppConfig.useApi) {
         return const VendorOrdersState(
@@ -81,6 +77,26 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
     });
   }
 
+  void _applyDetail(VendorOrderApiDetail detail) {
+    final current = state.asData?.value ?? const VendorOrdersState();
+    final next = applyVendorOrderToState(current, detail);
+    state = AsyncData(next);
+    ref.read(dashboardProvider.notifier).applyFromOrders(
+          next,
+          changed: detail,
+        );
+  }
+
+  Future<VendorOrderApiDetail?> syncRemoteOrder(String orderId) async {
+    if (orderId.isEmpty) return null;
+    try {
+      final detail = await loadOrderDetail(orderId);
+      return detail;
+    } on Object {
+      return null;
+    }
+  }
+
   VendorOrderApiDetail? peekOrderDetail(String orderId) {
     return state.asData?.value.orderDetailsById[orderId];
   }
@@ -88,28 +104,12 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
   Future<VendorOrderApiDetail> loadOrderDetail(String orderId) async {
     if (!AppConfig.useApi || orderId.startsWith('preview-')) {
       final detail = _previewDetailFor(orderId);
-      final current = state.asData?.value ?? const VendorOrdersState();
-      state = AsyncData(
-        current.copyWith(
-          orderDetailsById: {
-            ...current.orderDetailsById,
-            orderId: detail,
-          },
-        ),
-      );
+      _applyDetail(detail);
       return detail;
     }
 
     final detail = await ref.read(ordersRepositoryProvider).getOrder(orderId);
-    final current = state.asData?.value ?? const VendorOrdersState();
-    state = AsyncData(
-      current.copyWith(
-        orderDetailsById: {
-          ...current.orderDetailsById,
-          orderId: detail,
-        },
-      ),
-    );
+    _applyDetail(detail);
     return detail;
   }
 
@@ -154,15 +154,7 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
         orderId,
         afterAccept: true,
       );
-      final current = state.asData?.value ?? const VendorOrdersState();
-      state = AsyncData(
-        current.copyWith(
-          orderDetailsById: {
-            ...current.orderDetailsById,
-            orderId: detail,
-          },
-        ),
-      );
+      _applyDetail(detail);
       return detail;
     }
 
@@ -171,7 +163,7 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
           orderId,
           deliveryFeeMinor: deliveryFeeMinor,
         );
-    await refresh();
+    _applyDetail(detail);
     return detail;
   }
 
@@ -179,10 +171,10 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
     final vendorId = ref.read(vendorIdProvider);
     if (vendorId == null || !AppConfig.useApi) return;
     final orderId = await _resolveOrderId(order);
-    await ref
+    final detail = await ref
         .read(ordersRepositoryProvider)
         .rejectOrder(vendorId, orderId, reason: reason);
-    await refresh();
+    _applyDetail(detail);
   }
 
   Future<OrderDetails> confirmPaymentForOrder(
@@ -195,15 +187,7 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
         afterAccept: true,
         paymentStatus: received ? 'VENDOR_PAYMENT_CONFIRMED' : 'DISPUTED',
       );
-      final current = state.asData?.value ?? const VendorOrdersState();
-      state = AsyncData(
-        current.copyWith(
-          orderDetailsById: {
-            ...current.orderDetailsById,
-            orderId: detail,
-          },
-        ),
-      );
+      _applyDetail(detail);
       return detail.toOrderDetails();
     }
     final vendorId = ref.read(vendorIdProvider);
@@ -216,7 +200,6 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
           vendorId: vendorId,
         );
     final detail = await loadOrderDetail(orderId);
-    await refresh();
     return detail.toOrderDetails();
   }
 
@@ -232,7 +215,7 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
     final detail = await ref
         .read(ordersRepositoryProvider)
         .updateOrderStatus(vendorId, orderId, toStatus);
-    await refresh();
+    _applyDetail(detail);
     return detail;
   }
 
@@ -250,7 +233,7 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
           riderName: riderName,
           riderPhone: riderPhone,
         );
-    await refresh();
+    _applyDetail(detail);
     return detail;
   }
 
@@ -258,15 +241,13 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
     final detail = await ref
         .read(ordersRepositoryProvider)
         .assignPlatformDelivery(orderId);
-    await refresh();
+    _applyDetail(detail);
     return detail.toOrderDetails();
   }
 
   Future<OrderDetails> confirmDirectUpiRefund(String orderId) async {
     await ref.read(ordersRepositoryProvider).confirmDirectUpiRefund(orderId);
-    final detail = await ref.read(ordersRepositoryProvider).getOrder(orderId);
-    await refresh();
-    return detail.toOrderDetails();
+    return (await loadOrderDetail(orderId)).toOrderDetails();
   }
 
   Future<String> _resolveOrderId(VendorOrder order) async {
@@ -403,6 +384,7 @@ VendorOrderApiDetail _previewDetailFor(
       distanceLabel: listOrder?.distanceLabel ?? '1.0 km',
       paymentMode: 'DIRECT_UPI',
       paymentStatus: resolvedPaymentStatus,
+      needsPreparation: listOrder?.needsPreparation ?? true,
     ),
     items: const [
       VendorOrderApiLineItem(

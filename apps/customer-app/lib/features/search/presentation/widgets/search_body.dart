@@ -83,6 +83,7 @@ class SearchResultsBody extends StatelessWidget {
     this.lockedRegion,
     this.onResultTap,
     this.onUnlockPremium,
+    this.showPremiumUpsell = false,
   });
 
   final String query;
@@ -90,6 +91,7 @@ class SearchResultsBody extends StatelessWidget {
   final SearchLockedRegionData? lockedRegion;
   final ValueChanged<SearchResultItem>? onResultTap;
   final VoidCallback? onUnlockPremium;
+  final bool showPremiumUpsell;
 
   @override
   Widget build(BuildContext context) {
@@ -136,7 +138,7 @@ class SearchResultsBody extends StatelessWidget {
                   ),
           ),
         ),
-        SearchPremiumCard(onUnlockPremium: onUnlockPremium),
+        if (showPremiumUpsell) SearchPremiumCard(onUnlockPremium: onUnlockPremium),
         if (lockedRegion != null) ...[
           VGapPx(16),
           SearchLockedSection(data: lockedRegion!),

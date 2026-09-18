@@ -1,12 +1,10 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import type { MessagingRealtimeEvent } from "./messaging-hub.js";
-
-export function openSseStream(
+export function openSseStream<T extends { type: string }>(
   request: FastifyRequest,
   reply: FastifyReply,
   options: {
-    onSubscribe: (send: (event: MessagingRealtimeEvent) => void) => () => void;
+    onSubscribe: (send: (event: T) => void) => () => void;
     onConnect?: () => () => void;
   },
 ) {
@@ -19,7 +17,7 @@ export function openSseStream(
   });
   reply.raw.write(": connected\n\n");
 
-  const send = (event: MessagingRealtimeEvent) => {
+  const send = (event: T) => {
     reply.raw.write(`event: ${event.type}\n`);
     reply.raw.write(`data: ${JSON.stringify(event)}\n\n`);
   };

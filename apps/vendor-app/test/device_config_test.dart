@@ -31,6 +31,14 @@ void main() {
     );
     expect(
       DeviceConfig.allowsBackendOtp(
+        apiBaseUrl: 'http://192.168.1.41:8080',
+        msg91Configured: false,
+        useDevOtp: false,
+      ),
+      isTrue,
+    );
+    expect(
+      DeviceConfig.allowsBackendOtp(
         apiBaseUrl: 'https://backend-production-55e64.up.railway.app',
         msg91Configured: false,
         useDevOtp: true,

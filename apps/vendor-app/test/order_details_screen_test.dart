@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vendor_app/core/theme/app_colors.dart';
 import 'package:vendor_app/core/widgets/customer_avatar.dart';
 import 'package:vendor_app/features/home/presentation/vendor_shell_screen.dart';
 import 'package:vendor_app/features/home/presentation/widgets/vendor_bottom_nav.dart';
@@ -116,7 +117,7 @@ void main() {
   );
 
   testWidgets(
-    'pickup order skips rider sheet on mark out for delivery',
+    'pickup order has no out for delivery and skips rider on collect',
     (tester) async {
       setPhoneSize(tester);
 
@@ -131,14 +132,88 @@ void main() {
         ),
       );
 
-      await tester.tap(find.byKey(const Key('mark_ready_for_pickup')));
-      await tester.pumpAndSettle();
+      expect(find.text('Out for Delivery'), findsNothing);
+      expect(find.text('Mark Out for Delivery'), findsNothing);
+      expect(find.text('Collected'), findsOneWidget);
+      expect(find.text('Mark collected'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('mark_out_for_delivery')));
       await tester.pumpAndSettle();
 
       expect(find.byType(RiderAssignmentSheet), findsNothing);
       expect(find.text('Who is delivering this order?'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'grocery delivery at accepted does not mark out for delivery as current',
+    (tester) async {
+      setPhoneSize(tester);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: OrderDetailsScreen(
+            details: OrderDetails.preview.copyWith(
+              currentStep: OrderFulfillmentStep.accepted,
+              deliveryType: VendorOrderDeliveryType.delivery,
+              fulfillmentTypeCode: 'VENDOR_DELIVERY',
+              needsPreparation: false,
+              orderStatus: 'CONFIRMED',
+              paymentMode: 'DIRECT_UPI',
+              paymentStatus: 'PENDING',
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Preparing order'), findsNothing);
+      expect(find.text('Accepted'), findsOneWidget);
+      expect(find.text('Out for Delivery'), findsOneWidget);
+
+      final accepted = tester.widget<Text>(find.text('Accepted'));
+      final outForDelivery = tester.widget<Text>(find.text('Out for Delivery'));
+      expect(accepted.style?.color, AppColors.textPrimary);
+      expect(outForDelivery.style?.color, AppColors.textMuted);
+
+      final outButton = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Mark Out for Delivery'),
+      );
+      expect(outButton.onPressed, isNull);
+    },
+  );
+
+  testWidgets(
+    'grocery pickup shows ready then collect without preparing or delivery',
+    (tester) async {
+      setPhoneSize(tester);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: OrderDetailsScreen(
+            details: OrderDetails.preview.copyWith(
+              currentStep: OrderFulfillmentStep.accepted,
+              deliveryType: VendorOrderDeliveryType.pickup,
+              fulfillmentTypeCode: 'SELF_PICKUP',
+              needsPreparation: false,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Preparing order'), findsNothing);
+      expect(find.text('Start Preparing'), findsNothing);
+      expect(find.text('Out for Delivery'), findsNothing);
+      expect(find.text('Ready for pickup'), findsWidgets);
+      expect(find.text('Collected'), findsOneWidget);
+      expect(find.text('Mark collected'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('mark_ready_for_pickup')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mark collected'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('mark_out_for_delivery')));
+      await tester.pumpAndSettle();
+      expect(find.byType(RiderAssignmentSheet), findsNothing);
     },
   );
 
@@ -185,6 +260,37 @@ void main() {
     expect(find.text('PAYMENT CONFIRMATION REQUIRED'), findsOneWidget);
     expect(find.byKey(const Key('order_details_payment_received')), findsOneWidget);
     expect(find.byKey(const Key('order_details_payment_not_received')), findsOneWidget);
+  });
+
+  testWidgets('expired order shows not accepted instead of accepted', (
+    tester,
+  ) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OrderDetailsScreen(
+          details: OrderDetails.fromVendorOrder(
+            const VendorOrder(
+              id: 'expired-1',
+              orderNumber: 'NW-1789669292121-4773',
+              customerName: 'Saksham Kochhar',
+              itemCount: 3,
+              totalLabel: '₹293',
+              status: VendorListOrderStatus.notAccepted,
+              deliveryType: VendorOrderDeliveryType.pickup,
+              fulfillmentType: 'SELF_PICKUP',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Not accepted'), findsOneWidget);
+    expect(find.text('Accepted'), findsNothing);
+    expect(find.text('Start Preparing'), findsNothing);
+    expect(find.text('Mark Out for Delivery'), findsNothing);
+    expect(find.text('Preparing order'), findsNothing);
   });
 
   testWidgets('preparing order opens details from shell', (tester) async {

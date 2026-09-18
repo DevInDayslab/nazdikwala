@@ -54,6 +54,7 @@ void main() {
           vendor: const DiscoveryVendor(id: 'a', name: 'Alpha'),
         ),
       ],
+      total: 12,
     );
 
     final search = SearchResult.fromDiscovery(discovery);
@@ -61,6 +62,8 @@ void main() {
     expect(search.vendors.map((v) => v.id), ['a', 'b']);
     expect(search.products, hasLength(1));
     expect(search.products.first.product.name, 'Charger');
+    expect(search.total, 12);
+    expect(search.hasMoreShops, isTrue);
   });
 
   test('searchBadgeFromMatchLabel maps known labels only', () {

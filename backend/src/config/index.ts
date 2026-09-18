@@ -1,3 +1,4 @@
+import { GEMINI_IMAGE_URL } from "../utils/gemini-image.js";
 import type { Env } from "./env.js";
 
 const LOG_LEVELS = new Set(["debug", "info", "warn", "error"]);
@@ -99,9 +100,9 @@ export function getConfig(): Env {
       apiUrl: process.env.VISUAL_SEARCH_API_URL ?? "",
       apiKey: process.env.VISUAL_SEARCH_API_KEY ?? "",
     },
-    imageEnhance: {
-      apiUrl: process.env.IMAGE_ENHANCE_API_URL ?? "",
-      apiKey: process.env.IMAGE_ENHANCE_API_KEY ?? "",
+    gemini: {
+      apiUrl: process.env.GEMINI_API_URL?.trim() || GEMINI_IMAGE_URL,
+      apiKey: (process.env.GEMINI_API_KEY ?? "").trim(),
     },
     adminPhones: (process.env.ADMIN_PHONES ?? "")
       .split(",")

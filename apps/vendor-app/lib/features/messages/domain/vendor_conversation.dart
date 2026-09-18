@@ -85,6 +85,27 @@ class VendorConversation {
       quickReplies: quickReplies,
     );
   }
+
+  /// Header-only conversation for opening a thread before messages load.
+  static VendorConversation fromInboxThread(MessageThread thread) {
+    final tag = thread.tag;
+    return VendorConversation(
+      threadId: thread.id,
+      customerName: thread.title,
+      initials: thread.initials ?? '?',
+      photoUrl: thread.photoUrl,
+      headerSubtitle: tag?.label ?? 'Customer chat',
+      messages: const [],
+      order: tag == null || tag.kind != MessageThreadTagKind.order
+          ? null
+          : VendorConversationOrderContext(
+              orderNumber: tag.label.replaceFirst('Order ', ''),
+              itemCount: 1,
+              totalLabel: '',
+              statusLabel: '',
+            ),
+    );
+  }
 }
 
 /// Local preview conversations until messaging APIs are wired.

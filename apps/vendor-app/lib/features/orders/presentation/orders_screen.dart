@@ -35,19 +35,45 @@ class OrdersScreen extends StatefulWidget {
 }
 
 class _OrdersScreenState extends State<OrdersScreen> {
+  static const _pageDuration = Duration(milliseconds: 280);
+  static const _pageCurve = Curves.easeOutCubic;
+
+  late final PageController _pageController;
   late OrdersTab _tab;
 
   @override
   void initState() {
     super.initState();
     _tab = widget.initialTab;
+    _pageController = PageController(initialPage: widget.initialTab.index);
   }
 
-  List<VendorOrder> get _orders => switch (_tab) {
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  List<VendorOrder> _ordersFor(OrdersTab tab) => switch (tab) {
     OrdersTab.pending => widget.pendingOrders,
     OrdersTab.active => widget.activeOrders,
     OrdersTab.completed => widget.completedOrders,
   };
+
+  void _selectTab(OrdersTab tab) {
+    if (_tab == tab) return;
+    _pageController.animateToPage(
+      tab.index,
+      duration: _pageDuration,
+      curve: _pageCurve,
+    );
+  }
+
+  void _onPageChanged(int index) {
+    final tab = OrdersTab.values[index];
+    if (tab == _tab) return;
+    setState(() => _tab = tab);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -75,40 +101,67 @@ class _OrdersScreenState extends State<OrdersScreen> {
             VGapPx(18),
             Padding(
               padding: r.screenPadding,
-              child: _OrdersTabBar(
-                selected: _tab,
-                onChanged: (tab) {
-                  if (_tab == tab) return;
-                  setState(() => _tab = tab);
-                },
-              ),
+              child: _OrdersTabBar(selected: _tab, onChanged: _selectTab),
             ),
             VGapPx(18),
             Expanded(
-              child: _orders.isEmpty
-                  ? _EmptyOrders(tab: _tab)
-                  : ListView.separated(
-                      padding: r.screenInsets(bottom: r.rh(24)),
-                      itemCount: _orders.length,
-                      separatorBuilder: (_, _) => VGapPx(14),
-                      itemBuilder: (context, index) {
-                        final order = _orders[index];
-                        return _OrderCard(
-                          order: order,
-                          onTap: widget.onOrderTap == null
-                              ? null
-                              : () => widget.onOrderTap!(order),
-                          onAccept: order.isPending
-                              ? () => widget.onAcceptOrder?.call(order)
-                              : null,
-                          onAcceptWindowElapsed: widget.onAcceptWindowElapsed,
-                        );
-                      },
+              child: PageView(
+                key: const Key('orders_page_view'),
+                controller: _pageController,
+                onPageChanged: _onPageChanged,
+                children: [
+                  for (final tab in OrdersTab.values)
+                    _OrdersPage(
+                      tab: tab,
+                      orders: _ordersFor(tab),
+                      onOrderTap: widget.onOrderTap,
+                      onAcceptOrder: widget.onAcceptOrder,
+                      onAcceptWindowElapsed: widget.onAcceptWindowElapsed,
                     ),
+                ],
+              ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _OrdersPage extends StatelessWidget {
+  const _OrdersPage({
+    required this.tab,
+    required this.orders,
+    this.onOrderTap,
+    this.onAcceptOrder,
+    this.onAcceptWindowElapsed,
+  });
+
+  final OrdersTab tab;
+  final List<VendorOrder> orders;
+  final ValueChanged<VendorOrder>? onOrderTap;
+  final ValueChanged<VendorOrder>? onAcceptOrder;
+  final VoidCallback? onAcceptWindowElapsed;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    if (orders.isEmpty) return _EmptyOrders(tab: tab);
+
+    return ListView.separated(
+      key: PageStorageKey(tab),
+      padding: r.screenInsets(bottom: r.rh(24)),
+      itemCount: orders.length,
+      separatorBuilder: (_, _) => VGapPx(14),
+      itemBuilder: (context, index) {
+        final order = orders[index];
+        return _OrderCard(
+          order: order,
+          onTap: onOrderTap == null ? null : () => onOrderTap!(order),
+          onAccept: order.isPending ? () => onAcceptOrder?.call(order) : null,
+          onAcceptWindowElapsed: onAcceptWindowElapsed,
+        );
+      },
     );
   }
 }
@@ -223,7 +276,7 @@ class _OrderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final style = _statusStyle(order.status);
+    final style = _statusStyle(order);
     final showPendingActions = order.isPending;
 
     return Material(
@@ -386,8 +439,9 @@ class _OrderCard extends StatelessWidget {
                           if (showPendingActions) ...[
                             VGapPx(14),
                             _PendingOrderActions(
-                              acceptWindow: order.acceptWindow ??
-                                  const Duration(minutes: 3, seconds: 45),
+                              acceptWindow:
+                                  order.acceptWindow ?? acceptWindowFallback,
+                              expiresAt: order.expiresAt,
                               onAccept: onAccept,
                               onExpired: onAcceptWindowElapsed,
                             ),
@@ -409,11 +463,13 @@ class _OrderCard extends StatelessWidget {
 class _PendingOrderActions extends StatefulWidget {
   const _PendingOrderActions({
     required this.acceptWindow,
+    this.expiresAt,
     this.onAccept,
     this.onExpired,
   });
 
   final Duration acceptWindow;
+  final DateTime? expiresAt;
   final VoidCallback? onAccept;
   final VoidCallback? onExpired;
 
@@ -423,30 +479,32 @@ class _PendingOrderActions extends StatefulWidget {
 
 class _PendingOrderActionsState extends State<_PendingOrderActions> {
   late Duration _remaining;
+  DateTime? _deadline;
   Timer? _timer;
   var _notifiedExpired = false;
 
   @override
   void initState() {
     super.initState();
-    _remaining = widget.acceptWindow;
+    _deadline = widget.expiresAt;
+    _remaining = _deadline != null
+        ? remainingAcceptWindow(_deadline)
+        : widget.acceptWindow;
     if (_remaining.inSeconds <= 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _notifyExpired());
     }
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      if (_remaining.inSeconds <= 0) {
+      final next = _deadline != null
+          ? remainingAcceptWindow(_deadline)
+          : _remaining - const Duration(seconds: 1);
+      if (next.inSeconds <= 0) {
         _timer?.cancel();
+        setState(() => _remaining = Duration.zero);
         _notifyExpired();
         return;
       }
-      setState(() {
-        _remaining -= const Duration(seconds: 1);
-      });
-      if (_remaining.inSeconds <= 0) {
-        _timer?.cancel();
-        _notifyExpired();
-      }
+      setState(() => _remaining = next);
     });
   }
 
@@ -490,8 +548,9 @@ class _PendingOrderActionsState extends State<_PendingOrderActions> {
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.brandOrange,
               foregroundColor: Colors.white,
-              disabledBackgroundColor:
-                  AppColors.brandOrange.withValues(alpha: 0.45),
+              disabledBackgroundColor: AppColors.brandOrange.withValues(
+                alpha: 0.45,
+              ),
               disabledForegroundColor: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(
@@ -518,9 +577,7 @@ class _PendingOrderActionsState extends State<_PendingOrderActions> {
                 vertical: r.rh(6),
               ),
               decoration: BoxDecoration(
-                color: expired
-                    ? AppColors.errorBg
-                    : AppColors.pendingBg,
+                color: expired ? AppColors.errorBg : AppColors.pendingBg,
                 borderRadius: BorderRadius.circular(r.rw(999)),
               ),
               child: Text(
@@ -551,8 +608,8 @@ class _StatusStyle {
   final Color background;
 }
 
-_StatusStyle _statusStyle(VendorListOrderStatus status) {
-  return switch (status) {
+_StatusStyle _statusStyle(VendorOrder order) {
+  return switch (order.status) {
     VendorListOrderStatus.pending => const _StatusStyle(
       label: 'PENDING',
       accent: AppColors.pending,
@@ -568,8 +625,8 @@ _StatusStyle _statusStyle(VendorListOrderStatus status) {
       accent: AppColors.delivered,
       background: AppColors.deliveredBg,
     ),
-    VendorListOrderStatus.delivered => const _StatusStyle(
-      label: 'DELIVERED',
+    VendorListOrderStatus.delivered => _StatusStyle(
+      label: vendorFulfilledChipLabel(isPickup: order.isPickup),
       accent: AppColors.delivered,
       background: AppColors.deliveredBg,
     ),

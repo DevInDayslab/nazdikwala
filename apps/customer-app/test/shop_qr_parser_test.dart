@@ -137,6 +137,7 @@ class _FakeDiscoveryRepository implements DiscoveryRepository {
     double? lat,
     double? lng,
     int radiusMeters = 50000,
+    String? surface,
   }) {
     throw UnimplementedError();
   }

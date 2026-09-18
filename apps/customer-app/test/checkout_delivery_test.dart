@@ -69,6 +69,44 @@ void main() {
       );
     });
 
+    test('vendor fee above zero does not advertise free delivery', () {
+      final config = CheckoutDeliveryResolver.resolve(
+        group,
+        vendorFulfillment: const VendorCheckoutFulfillment(
+          supportsDelivery: true,
+          deliveryFeeMinor: 7000,
+        ),
+        shopSupportsFastDelivery: false,
+      );
+
+      expect(config.deliveryFee, 70);
+      expect(config.pickupSubtitle, 'No delivery charges');
+      expect(
+        config.deliverySubtitle,
+        'Delivery charges will be applied according to the distance',
+      );
+      expect(
+        config.deliveryFeeFor(
+          mode: CheckoutDeliveryMode.deliveryToAddress,
+          fastDeliveryEnabled: false,
+        ),
+        70,
+      );
+    });
+
+    test('vendor fee of zero shows free delivery', () {
+      final config = CheckoutDeliveryResolver.resolve(
+        group,
+        vendorFulfillment: const VendorCheckoutFulfillment(
+          supportsDelivery: true,
+        ),
+        shopSupportsFastDelivery: false,
+      );
+
+      expect(config.deliveryFee, 0);
+      expect(config.deliverySubtitle, 'No delivery charges');
+    });
+
     test('switching back to pickup removes delivery fee', () {
       final config = CheckoutDeliveryResolver.resolve(
         group,

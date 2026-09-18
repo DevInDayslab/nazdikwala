@@ -1,13 +1,15 @@
 import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
+import { vendorNeedsPreparation } from "../domain/order-state-machine.js";
 import { badRequest, conflict, notFound, unauthorized } from "../utils/errors.js";
+import { toPublicMediaUrl } from "../utils/media-url.js";
 import { parseNumeric, toMinorUnits } from "../utils/money.js";
+import { isVendorOpenForCustomersNow } from "../utils/operating-hours.js";
 import {
   serializeCoupon,
   serializeVendorDetail,
-  serializeShopCustomerDistance,
-  serializeVendorOrderListItem,
 } from "../utils/serializers.js";
+import { serializeVendorOrdersForList } from "./vendor-order-list.js";
 
 export type CreateVendorInput = {
   name: string;
@@ -67,9 +69,6 @@ export class VendorService {
   constructor(
     private readonly repos: Repositories,
     private readonly config: Pick<Env, "apiEnv">,
-    private readonly expirePendingForVendor?: (
-      vendorId: string,
-    ) => Promise<void>,
   ) {}
 
   private async requireOwnedVendor(userId: string) {
@@ -83,6 +82,15 @@ export class VendorService {
   async getMyVendor(userId: string) {
     let vendor = await this.requireOwnedVendor(userId);
 
+    const rewrittenImage = toPublicMediaUrl(vendor.imageUrl);
+    const rewrittenCover = toPublicMediaUrl(vendor.coverImageUrl);
+    const patch: { imageUrl?: string; coverImageUrl?: string } = {};
+    if (rewrittenImage && rewrittenImage !== vendor.imageUrl) {
+      patch.imageUrl = rewrittenImage;
+    }
+    if (rewrittenCover && rewrittenCover !== vendor.coverImageUrl) {
+      patch.coverImageUrl = rewrittenCover;
+    }
     if (!vendor.imageUrl || !vendor.coverImageUrl) {
       const [profileAsset, bannerAsset] = await Promise.all([
         vendor.imageUrl
@@ -92,17 +100,17 @@ export class VendorService {
           ? Promise.resolve(null)
           : this.repos.media.findLatestUploadedByOwner(userId, "vendor_banner"),
       ]);
-      const patch: { imageUrl?: string; coverImageUrl?: string } = {};
-      if (!vendor.imageUrl && profileAsset?.url) {
-        patch.imageUrl = profileAsset.url;
+      if (!vendor.imageUrl && !patch.imageUrl && profileAsset?.url) {
+        patch.imageUrl = toPublicMediaUrl(profileAsset.url) ?? profileAsset.url;
       }
-      if (!vendor.coverImageUrl && bannerAsset?.url) {
-        patch.coverImageUrl = bannerAsset.url;
+      if (!vendor.coverImageUrl && !patch.coverImageUrl && bannerAsset?.url) {
+        patch.coverImageUrl =
+          toPublicMediaUrl(bannerAsset.url) ?? bannerAsset.url;
       }
-      if (Object.keys(patch).length > 0) {
-        vendor =
-          (await this.repos.vendor.updateVendor(vendor.id, patch)) ?? vendor;
-      }
+    }
+    if (Object.keys(patch).length > 0) {
+      vendor =
+        (await this.repos.vendor.updateVendor(vendor.id, patch)) ?? vendor;
     }
 
     if (
@@ -123,15 +131,22 @@ export class VendorService {
       this.repos.vendor.getPaymentProfile(vendor.id),
     ]);
 
+    const operatingHours = hours.map((row) => ({
+      dayOfWeek: row.dayOfWeek,
+      opensAt: row.opensAt,
+      closesAt: row.closesAt,
+      isClosed: row.isClosed,
+    }));
+
     return {
       ...serializeVendorDetail(vendor, {
         categoryName: category?.name,
-        operatingHours: hours.map((row) => ({
-          dayOfWeek: row.dayOfWeek,
-          opensAt: row.opensAt,
-          closesAt: row.closesAt,
-          isClosed: row.isClosed,
-        })),
+        isOpenNow: isVendorOpenForCustomersNow(
+          vendor.operationalStatus,
+          operatingHours,
+          { openTime: vendor.openTime, closeTime: vendor.closeTime },
+        ),
+        operatingHours,
       }),
       verificationStatus: vendor.verificationStatus,
       fssaiLicenseNumber: vendor.fssaiLicenseNumber,
@@ -348,33 +363,23 @@ export class VendorService {
 
   async getDashboard(userId: string) {
     const vendor = await this.requireOwnedVendor(userId);
-    await this.expirePendingForVendor?.(vendor.id);
-    const stats = await this.repos.vendor.getDashboardStats(vendor.id);
-    const recentOrderRows = await this.repos.order.listForVendor(
-      vendor.id,
-      "all",
-      5,
+    const [stats, recentOrderRows, nextExpiryAt, catalogProductCount, category] =
+      await Promise.all([
+        this.repos.vendor.getDashboardStats(vendor.id),
+        this.repos.order.listForVendor(vendor.id, "all", 5),
+        this.repos.order.findEarliestPendingExpiry(vendor.id),
+        this.repos.catalog.countActiveProductsByVendor(vendor.id),
+        vendor.categoryId
+          ? this.repos.vendor.findCategoryById(vendor.categoryId)
+          : Promise.resolve(null),
+      ]);
+    const needsPreparation = vendorNeedsPreparation(category?.slug);
+    const recentOrders = await serializeVendorOrdersForList(
+      this.repos,
+      vendor,
+      recentOrderRows,
+      needsPreparation,
     );
-    const recentOrders = [];
-    for (const order of recentOrderRows) {
-      const customer = await this.repos.user.getById(order.userId);
-      const items = await this.repos.order.listItems(order.id);
-      const address = order.customerAddressId
-        ? await this.repos.user.getAddress(order.userId, order.customerAddressId)
-        : null;
-      const distance = serializeShopCustomerDistance(vendor, address);
-      recentOrders.push(
-        serializeVendorOrderListItem(order, customer, items, {
-          distance: distance?.distance ?? null,
-          distanceMeters: distance?.distanceMeters ?? null,
-        }),
-      );
-    }
-
-    const nextExpiryAt =
-      await this.repos.order.findEarliestPendingExpiry(vendor.id);
-    const catalogProductCount =
-      await this.repos.catalog.countActiveProductsByVendor(vendor.id);
     const todaySalesMinor = toMinorUnits(parseNumeric(stats.todaySales));
 
     return {

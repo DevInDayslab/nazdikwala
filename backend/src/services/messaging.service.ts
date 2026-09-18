@@ -143,6 +143,24 @@ export class MessagingService {
     return this.mapVendorConversationDetail(detail);
   }
 
+  async assertCustomerAccess(userId: string, conversationId: string) {
+    const conversation = await this.repos.messaging.findConversationById(
+      conversationId,
+    );
+    if (!conversation || conversation.customerUserId !== userId) {
+      throw notFound("Conversation not found");
+    }
+  }
+
+  async assertVendorAccess(vendorId: string, conversationId: string) {
+    const conversation = await this.repos.messaging.findConversationById(
+      conversationId,
+    );
+    if (!conversation || conversation.vendorId !== vendorId) {
+      throw notFound("Conversation not found");
+    }
+  }
+
   async listMessagesAsCustomer(userId: string, conversationId: string) {
     const conversation = await this.repos.messaging.findConversationById(
       conversationId,

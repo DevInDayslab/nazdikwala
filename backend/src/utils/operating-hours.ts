@@ -5,6 +5,23 @@ export type OperatingHoursEntry = {
   isClosed?: boolean;
 };
 
+/** Manual Closed always wins. Open/Busy still have to fall inside weekly hours. */
+export function isVendorOpenForCustomers(operationalStatus: string): boolean {
+  return operationalStatus !== "CLOSED";
+}
+
+export function isVendorOpenForCustomersNow(
+  operationalStatus: string,
+  hours: OperatingHoursEntry[] = [],
+  fallback?: { openTime?: string | null; closeTime?: string | null },
+  now?: Date,
+): boolean {
+  if (!isVendorOpenForCustomers(operationalStatus)) {
+    return false;
+  }
+  return isVendorOpenNow(hours, fallback, now);
+}
+
 const TIME_24H_PATTERN = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
 export function parseTimeToMinutes(time: string): number | null {

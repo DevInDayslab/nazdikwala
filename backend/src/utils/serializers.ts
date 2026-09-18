@@ -1,7 +1,9 @@
 import type { vendors, products, orders, orderItems, users, userAddresses, coupons } from "../db/schema/index.js";
 import type { catalogSections, inventory, productPriceHistory, services } from "../db/schema/index.js";
 import { formatDistance, haversineDistanceMeters } from "./geo.js";
+import { toPublicMediaUrl } from "./media-url.js";
 import { parseNumeric, toMinorUnits } from "./money.js";
+import { isVendorOpenForCustomersNow } from "./operating-hours.js";
 
 type VendorRow = typeof vendors.$inferSelect;
 type ProductRow = typeof products.$inferSelect;
@@ -118,7 +120,11 @@ export function serializeVendorSummary(
     distance: distanceLabel,
     distanceMeters,
     isOpen:
-      options?.isOpenNow ?? vendor.operationalStatus === "OPEN",
+      options?.isOpenNow ??
+      isVendorOpenForCustomersNow(vendor.operationalStatus, [], {
+        openTime: vendor.openTime,
+        closeTime: vendor.closeTime,
+      }),
     openTill: vendor.closeTime,
     opensAt: vendor.openTime,
     isLateNight: vendor.isLateNight,
@@ -130,8 +136,8 @@ export function serializeVendorSummary(
     supportsDelivery: vendor.supportsDelivery,
     supportsBooking: vendor.supportsBooking,
     completedOrdersCount: vendor.completedOrdersCount,
-    imageUrl: vendor.imageUrl,
-    coverImageUrl: vendor.coverImageUrl,
+    imageUrl: toPublicMediaUrl(vendor.imageUrl),
+    coverImageUrl: toPublicMediaUrl(vendor.coverImageUrl),
     latitude: vendorLat,
     longitude: vendorLng,
   };
@@ -196,7 +202,7 @@ export function serializeProductSummary(
     catalogSectionName: options?.sectionName ?? null,
     name: product.name,
     subtitle: product.subtitle,
-    imageUrl: product.imageUrl,
+    imageUrl: toPublicMediaUrl(product.imageUrl),
     priceMinor,
     mrpMinor,
     discountPercent,
@@ -247,6 +253,13 @@ export function serializeServiceSummary(service: ServiceRow) {
   };
 }
 
+/** Product/checkout option copy. Quote no rupee amount — fee depends on distance. */
+export function deliveryFulfillmentSubtitle(deliveryFee: number): string {
+  return deliveryFee > 0
+    ? "Delivery charges will be applied according to the distance"
+    : "No delivery charges";
+}
+
 export function serializeProductDetail(input: {
   product: ProductRow;
   inventory?: InventoryRow | null;
@@ -281,7 +294,7 @@ export function serializeProductDetail(input: {
       name: input.vendor.name,
       rating: Number(input.vendor.ratingAverage),
       locality: input.vendor.locality,
-      imageUrl: input.vendor.imageUrl,
+      imageUrl: toPublicMediaUrl(input.vendor.imageUrl),
       vendorKind: input.vendor.vendorKind,
     },
     fulfillmentOptions: [
@@ -293,16 +306,19 @@ export function serializeProductDetail(input: {
       input.product.supportsDelivery && {
         type: "delivery",
         title: "Delivery to Address",
-        subtitle:
-          parseNumeric(input.product.deliveryFee) > 0
-            ? `Delivery charges ₹${parseNumeric(input.product.deliveryFee)}`
-            : "No delivery charges",
+        subtitle: deliveryFulfillmentSubtitle(
+          parseNumeric(input.vendor.deliveryFee),
+        ),
       },
     ].filter(Boolean),
   };
 }
 
-export function serializeOrderSummary(order: OrderRow, vendorName?: string) {
+export function serializeOrderSummary(
+  order: OrderRow,
+  vendorName?: string,
+  extras?: { needsPreparation?: boolean },
+) {
   return {
     id: order.id,
     orderNumber: order.orderNumber,
@@ -318,6 +334,7 @@ export function serializeOrderSummary(order: OrderRow, vendorName?: string) {
     expiresAt: order.expiresAt?.toISOString() ?? null,
     riderName: order.riderName,
     riderPhone: order.riderPhone,
+    needsPreparation: extras?.needsPreparation ?? true,
   };
 }
 
@@ -345,13 +362,16 @@ export function serializeVendorOrderListItem(
   extras?: {
     distance?: string | null;
     distanceMeters?: number | null;
+    needsPreparation?: boolean;
   },
 ) {
   const itemSummaries =
     items?.map((item) => `${item.quantity}x ${item.productNameSnapshot}`) ?? [];
 
   return {
-    ...serializeOrderSummary(order),
+    ...serializeOrderSummary(order, undefined, {
+      needsPreparation: extras?.needsPreparation,
+    }),
     ...serializeOrderCustomer(customer),
     itemCount: items?.length ?? 0,
     itemSummaries,
@@ -412,10 +432,13 @@ export function serializeOrderDetail(
     }>;
     distance?: string | null;
     distanceMeters?: number | null;
+    needsPreparation?: boolean;
   },
 ) {
   return {
-    ...serializeOrderSummary(order, vendor.name),
+    ...serializeOrderSummary(order, vendor.name, {
+      needsPreparation: extras?.needsPreparation,
+    }),
     distance: extras?.distance ?? null,
     distanceMeters: extras?.distanceMeters ?? null,
     ...serializeOrderCustomer(extras?.customer),
@@ -424,7 +447,7 @@ export function serializeOrderDetail(
     nazdikwalaId: vendor.uniqueNazdikwalaId,
     shopPhone: vendor.phone,
     locality: vendor.locality,
-    imageUrl: vendor.imageUrl,
+    imageUrl: toPublicMediaUrl(vendor.imageUrl),
     bill: {
       subtotalMinor: toMinorUnits(parseNumeric(order.subtotal)),
       taxAmountMinor: toMinorUnits(parseNumeric(order.taxAmount)),
@@ -497,15 +520,14 @@ export function serializeCoupon(coupon: CouponRow) {
   };
 }
 
-export function serializeCart(
-  vendor: VendorRow,
-  items: Array<{
-    product: ProductRow;
-    quantity: number;
-    unitPrice: string;
-  }>,
-) {
-  const lines = items.map((item) => {
+type CartLineInput = {
+  product: ProductRow;
+  quantity: number;
+  unitPrice: string;
+};
+
+function serializeCartLines(vendor: VendorRow, items: CartLineInput[]) {
+  return items.map((item) => {
     const unitPriceMinor = toMinorUnits(parseNumeric(item.unitPrice));
     const mrpMinor = toMinorUnits(parseNumeric(item.product.mrp));
     return {
@@ -517,17 +539,37 @@ export function serializeCart(
       mrpMinor,
       quantity: item.quantity,
       lineTotalMinor: unitPriceMinor * item.quantity,
-      imageUrl: item.product.imageUrl,
+      imageUrl: toPublicMediaUrl(item.product.imageUrl),
     };
   });
+}
 
+function cartPayload(
+  lines: ReturnType<typeof serializeCartLines>,
+  vendor?: VendorRow,
+) {
   const subtotalMinor = lines.reduce((sum, line) => sum + line.lineTotalMinor, 0);
-
   return {
-    vendorId: vendor.id,
-    vendorName: vendor.name,
+    ...(vendor ? { vendorId: vendor.id, vendorName: vendor.name } : {}),
     items: lines,
     subtotalMinor,
     itemCount: lines.reduce((sum, line) => sum + line.quantity, 0),
   };
+}
+
+export function serializeCart(vendor: VendorRow, items: CartLineInput[]) {
+  return cartPayload(serializeCartLines(vendor, items), vendor);
+}
+
+export function serializeMergedCart(
+  groups: Array<{ vendor: VendorRow; items: CartLineInput[] }>,
+) {
+  if (groups.length === 1) {
+    const group = groups[0]!;
+    return serializeCart(group.vendor, group.items);
+  }
+  const lines = groups.flatMap((group) =>
+    serializeCartLines(group.vendor, group.items),
+  );
+  return cartPayload(lines);
 }

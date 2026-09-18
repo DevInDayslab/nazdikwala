@@ -31,6 +31,38 @@ export type DiscoverCandidatesInput = {
   excludeTestVendors?: boolean;
 };
 
+export type VendorTextSearchOptions = {
+  lat?: number;
+  lng?: number;
+  categoryId?: string;
+  vendorKind?: "SHOP" | "SERVICE_PROVIDER";
+  lateNight?: boolean;
+  minRating?: number;
+};
+
+function vendorDistanceSql(lat: number, lng: number) {
+  return sql`((${vendors.latitude})::float - ${lat}) * ((${vendors.latitude})::float - ${lat}) + ((${vendors.longitude})::float - ${lng}) * ((${vendors.longitude})::float - ${lng})`;
+}
+
+function vendorFilterConditions(options?: VendorTextSearchOptions) {
+  const conditions: Array<ReturnType<typeof eq> | ReturnType<typeof gte>> = [];
+  if (options?.categoryId) {
+    conditions.push(eq(vendors.categoryId, options.categoryId));
+  }
+  if (options?.vendorKind) {
+    conditions.push(eq(vendors.vendorKind, options.vendorKind));
+  }
+  if (options?.lateNight) {
+    conditions.push(eq(vendors.isLateNight, true));
+  }
+  if (options?.minRating != null) {
+    conditions.push(
+      gte(vendors.ratingAverage, String(options.minRating.toFixed(2))),
+    );
+  }
+  return conditions;
+}
+
 export class VendorRepository {
   constructor(private readonly db: PostgresJsDatabase<typeof schema>) {}
 
@@ -351,13 +383,6 @@ export class VendorRepository {
           ilike(vendors.name, pattern),
           ilike(vendors.locality, pattern),
           ilike(vendors.city, pattern),
-          sql`exists (
-            select 1 from ${products}
-            where ${products.vendorId} = ${vendors.id}
-              and ${products.isActive} = true
-              and ${products.isAvailable} = true
-              and ${products.name} ilike ${pattern}
-          )`,
         )!,
       );
     }
@@ -372,9 +397,7 @@ export class VendorRepository {
       .where(and(...conditions));
 
     if (input.lat != null && input.lng != null) {
-      const ordered = query.orderBy(
-        sql`((${vendors.latitude})::float - ${input.lat}) * ((${vendors.latitude})::float - ${input.lat}) + ((${vendors.longitude})::float - ${input.lng}) * ((${vendors.longitude})::float - ${input.lng})`,
-      );
+      const ordered = query.orderBy(vendorDistanceSql(input.lat, input.lng));
       return input.limit != null ? ordered.limit(input.limit) : ordered;
     }
 
@@ -505,22 +528,38 @@ export class VendorRepository {
       );
   }
 
-  async searchProducts(query: string, limit = 20) {
-    const pattern = `%${query}%`;
-    return this.db
+  async searchProducts(
+    query: string,
+    limit = 20,
+    options?: VendorTextSearchOptions,
+  ) {
+    const pattern = `%${query.trim()}%`;
+    if (!query.trim()) {
+      return [];
+    }
+
+    const filters = [
+      eq(products.isActive, true),
+      eq(products.isAvailable, true),
+      eq(vendors.verificationStatus, "VERIFIED"),
+      sql`${vendors.name} !~ ${TEST_VENDOR_NAME_SQL_REGEX}`,
+      ilike(products.name, pattern),
+      ...vendorFilterConditions(options),
+    ];
+
+    const rows = this.db
       .select({ product: products, vendor: vendors })
       .from(products)
       .innerJoin(vendors, eq(products.vendorId, vendors.id))
-      .where(
-        and(
-          eq(products.isActive, true),
-          eq(products.isAvailable, true),
-          eq(vendors.verificationStatus, "VERIFIED"),
-          sql`${vendors.name} !~ ${TEST_VENDOR_NAME_SQL_REGEX}`,
-          or(ilike(products.name, pattern), ilike(vendors.name, pattern)),
-        ),
-      )
-      .limit(limit);
+      .where(and(...filters));
+
+    if (options?.lat != null && options?.lng != null) {
+      return rows
+        .orderBy(vendorDistanceSql(options.lat, options.lng))
+        .limit(limit);
+    }
+
+    return rows.limit(limit);
   }
 
   async listProductTitlesByVendorIds(vendorIds: string[], limit = 16) {
@@ -546,23 +585,37 @@ export class VendorRepository {
       .limit(limit);
   }
 
-  async searchVendors(query: string, limit = 20) {
-    const pattern = `%${query}%`;
-    return this.db
-      .select()
-      .from(vendors)
-      .where(
-        and(
-          eq(vendors.verificationStatus, "VERIFIED"),
-          sql`${vendors.name} !~ ${TEST_VENDOR_NAME_SQL_REGEX}`,
-          or(
-            ilike(vendors.name, pattern),
-            ilike(vendors.locality, pattern),
-            ilike(vendors.uniqueNazdikwalaId, pattern),
-          ),
-        ),
-      )
-      .limit(limit);
+  async searchVendors(
+    query: string,
+    limit = 20,
+    options?: VendorTextSearchOptions,
+  ) {
+    const pattern = `%${query.trim()}%`;
+    if (!query.trim()) {
+      return [];
+    }
+
+    const filters = [
+      eq(vendors.verificationStatus, "VERIFIED"),
+      sql`${vendors.name} !~ ${TEST_VENDOR_NAME_SQL_REGEX}`,
+      or(
+        ilike(vendors.name, pattern),
+        ilike(vendors.locality, pattern),
+        ilike(vendors.city, pattern),
+        ilike(vendors.uniqueNazdikwalaId, pattern),
+      )!,
+      ...vendorFilterConditions(options),
+    ];
+
+    const rows = this.db.select().from(vendors).where(and(...filters));
+
+    if (options?.lat != null && options?.lng != null) {
+      return rows
+        .orderBy(vendorDistanceSql(options.lat, options.lng))
+        .limit(limit);
+    }
+
+    return rows.limit(limit);
   }
 
   async listCategories(vendorKind?: "SHOP" | "SERVICE_PROVIDER") {

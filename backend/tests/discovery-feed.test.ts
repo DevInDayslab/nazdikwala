@@ -1,6 +1,13 @@
 import { describe, expect, it } from "bun:test";
 
-import { assembleTenSellerFeed } from "../src/services/discovery.service.js";
+import {
+  assembleTenSellerFeed,
+  pageSearchSurfaceVendors,
+  rankSearchVendors,
+  resolveDiscoveryRadius,
+  SEARCH_FREE_SHOP_LIMIT,
+  SEARCH_LOCALITY_RADIUS_METERS,
+} from "../src/services/discovery.service.js";
 
 function entry(
   id: string,
@@ -78,5 +85,109 @@ describe("assembleTenSellerFeed", () => {
       "owned-shop",
       "seed-4",
     ]);
+  });
+});
+
+describe("rankSearchVendors", () => {
+  it("prefers exact then prefix then contains, then nearer shops", () => {
+    const ranked = rankSearchVendors(
+      [
+        { vendor: { name: "City Mart" }, distanceMeters: 80 },
+        { vendor: { name: "Fresh Mart Plus" }, distanceMeters: 40 },
+        { vendor: { name: "Fresh Mart" }, distanceMeters: 300 },
+        { vendor: { name: "Fresh Mart" }, distanceMeters: 90 },
+      ],
+      "fresh mart",
+    );
+
+    expect(ranked.map((row) => `${row.vendor.name}:${row.distanceMeters}`)).toEqual([
+      "Fresh Mart:90",
+      "Fresh Mart:300",
+      "Fresh Mart Plus:40",
+      "City Mart:80",
+    ]);
+  });
+});
+
+describe("resolveDiscoveryRadius", () => {
+  it("caps search surface at 5 km for free and premium", () => {
+    expect(
+      resolveDiscoveryRadius({
+        surface: "search",
+        radiusMeters: 50000,
+        isPremium: false,
+      }),
+    ).toBe(SEARCH_LOCALITY_RADIUS_METERS);
+    expect(
+      resolveDiscoveryRadius({
+        surface: "search",
+        radiusMeters: 50000,
+        isPremium: true,
+      }),
+    ).toBe(SEARCH_LOCALITY_RADIUS_METERS);
+  });
+
+  it("still expands home browse radius for premium", () => {
+    expect(
+      resolveDiscoveryRadius({
+        surface: "home",
+        radiusMeters: 5000,
+        isPremium: true,
+      }),
+    ).toBe(25000);
+    expect(
+      resolveDiscoveryRadius({
+        radiusMeters: 5000,
+        isPremium: false,
+      }),
+    ).toBe(5000);
+  });
+});
+
+describe("pageSearchSurfaceVendors", () => {
+  it("returns the 10 nearest shops for free users and omits the rest", () => {
+    const entries = Array.from({ length: 12 }, (_, index) => ({
+      id: `shop-${index}`,
+      distanceMeters: 4000 - index * 100,
+    }));
+
+    const paged = pageSearchSurfaceVendors(entries, {
+      isPremium: false,
+      limit: 100,
+      cursor: "10",
+    });
+
+    expect(paged.vendors).toHaveLength(SEARCH_FREE_SHOP_LIMIT);
+    expect(paged.vendors.map((row) => row.id)).toEqual([
+      "shop-11",
+      "shop-10",
+      "shop-9",
+      "shop-8",
+      "shop-7",
+      "shop-6",
+      "shop-5",
+      "shop-4",
+      "shop-3",
+      "shop-2",
+    ]);
+    expect(paged.vendors.some((row) => row.id === "shop-0")).toBe(false);
+    expect(paged.total).toBe(12);
+    expect(paged.nextCursor).toBeUndefined();
+  });
+
+  it("returns every in-radius shop for premium without a free cap", () => {
+    const entries = Array.from({ length: 12 }, (_, index) => ({
+      id: `shop-${index}`,
+      distanceMeters: 100 + index,
+    }));
+
+    const paged = pageSearchSurfaceVendors(entries, {
+      isPremium: true,
+      limit: 100,
+    });
+
+    expect(paged.vendors).toHaveLength(12);
+    expect(paged.total).toBe(12);
+    expect(paged.nextCursor).toBeUndefined();
   });
 });

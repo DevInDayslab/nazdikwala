@@ -56,7 +56,27 @@ abstract final class DeviceConfig {
 
   static bool isLocalDevApiUrl(String url) {
     final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
-    return host == 'localhost' || host == '127.0.0.1' || host == '10.0.2.2';
+    return host == 'localhost' ||
+        host == '127.0.0.1' ||
+        host == '10.0.2.2' ||
+        _isPrivateIpv4(host);
+  }
+
+  static bool _isPrivateIpv4(String host) {
+    final parts = host.split('.');
+    if (parts.length != 4) return false;
+    final nums = <int>[];
+    for (final part in parts) {
+      final n = int.tryParse(part);
+      if (n == null || n < 0 || n > 255) return false;
+      nums.add(n);
+    }
+    final a = nums[0];
+    final b = nums[1];
+    if (a == 10) return true;
+    if (a == 192 && b == 168) return true;
+    if (a == 172 && b >= 16 && b <= 31) return true;
+    return false;
   }
 
   static bool allowsBackendOtp({

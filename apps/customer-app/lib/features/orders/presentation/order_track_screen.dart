@@ -60,7 +60,11 @@ class OrderTrackScreen extends ConsumerWidget {
                     OrderTrackMapPreview(imageUrl: order.trackingImageUrl!),
                   ],
                   VGapPx(12),
-                  OrderTrackTimeline(currentStage: order.currentStage),
+                  OrderTrackTimeline(
+                    currentStage: order.currentStage,
+                    activityType: order.activityType,
+                    needsPreparation: order.isFood,
+                  ),
                   if (order.driver != null && !isDelivered) ...[
                     VGapPx(12),
                     Padding(

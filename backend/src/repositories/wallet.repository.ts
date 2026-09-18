@@ -4,6 +4,8 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type * as schema from "../db/schema/index.js";
 import {
   adCampaigns,
+  subscriptions,
+  users,
   walletTopUps,
   walletTransactions,
   wallets,
@@ -315,6 +317,110 @@ export class WalletRepository {
         spentMinor: campaign.spentMinor,
         budgetMinor: campaign.budgetMinor,
       };
+    });
+  }
+
+  async debitCustomerForPremium(input: {
+    userId: string;
+    planId: string;
+    amount: string;
+    startsAt: Date;
+    expiresAt: Date;
+    providerSubscriptionId: string;
+  }): Promise<
+    | { ok: true; subscriptionId: string }
+    | { ok: false; reason: "INSUFFICIENT_WALLET" }
+  > {
+    return this.db.transaction(async (tx) => {
+      const walletRows = await tx
+        .select()
+        .from(wallets)
+        .where(
+          and(
+            eq(wallets.ownerType, "USER"),
+            eq(wallets.ownerId, input.userId),
+            eq(wallets.walletType, "CUSTOMER"),
+          ),
+        )
+        .limit(1);
+      const wallet = walletRows[0];
+      if (!wallet) {
+        return { ok: false as const, reason: "INSUFFICIENT_WALLET" as const };
+      }
+
+      await tx.execute(
+        sql`select id from wallets where id = ${wallet.id} for update`,
+      );
+      const lockedRows = await tx
+        .select()
+        .from(wallets)
+        .where(eq(wallets.id, wallet.id))
+        .limit(1);
+      const locked = lockedRows[0]!;
+      const before = Number(locked.currentBalance);
+      const debitAmount = Number(input.amount);
+      if (before + 1e-9 < debitAmount) {
+        return { ok: false as const, reason: "INSUFFICIENT_WALLET" as const };
+      }
+      const after = before - debitAmount;
+
+      const subscriptionRows = await tx
+        .insert(subscriptions)
+        .values({
+          userId: input.userId,
+          planId: input.planId,
+          status: "ACTIVE",
+          provider: "WALLET",
+          providerSubscriptionId: input.providerSubscriptionId,
+          startsAt: input.startsAt,
+          expiresAt: input.expiresAt,
+        })
+        .returning();
+      const subscription = subscriptionRows[0]!;
+
+      await tx.insert(walletTransactions).values({
+        walletId: locked.id,
+        type: "DEBIT",
+        amount: input.amount,
+        balanceBefore: before.toFixed(2),
+        balanceAfter: after.toFixed(2),
+        referenceType: "PREMIUM_SUBSCRIPTION",
+        referenceId: subscription.id,
+        description: "Nazdikwala Premium",
+      });
+      await insertLedgerRows(tx, [
+        {
+          accountType: "CUSTOMER",
+          accountId: input.userId,
+          entryType: "DEBIT",
+          amount: input.amount,
+          referenceType: "PREMIUM_SUBSCRIPTION",
+          referenceId: subscription.id,
+          description: "Nazdikwala Premium",
+        },
+        {
+          accountType: "PLATFORM",
+          accountId: null,
+          entryType: "CREDIT",
+          amount: input.amount,
+          referenceType: "PREMIUM_SUBSCRIPTION",
+          referenceId: subscription.id,
+          description: "Customer Premium revenue",
+        },
+      ]);
+      await tx
+        .update(wallets)
+        .set({
+          currentBalance: after.toFixed(2),
+          updatedAt: new Date(),
+        })
+        .where(eq(wallets.id, locked.id));
+      await tx
+        .update(users)
+        .set({ isPremium: true, updatedAt: new Date() })
+        .where(eq(users.id, input.userId));
+
+      return { ok: true as const, subscriptionId: subscription.id };
     });
   }
 

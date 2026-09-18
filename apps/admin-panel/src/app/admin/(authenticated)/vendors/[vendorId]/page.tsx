@@ -8,6 +8,7 @@ import {
   fetchVendor,
   fetchVendorOrders,
   fetchVendorProducts,
+  updateVendorOperationalStatus,
   verifyVendor,
 } from "@/lib/admin-api";
 import { getApiErrorMessage } from "@/features/auth/auth-context";
@@ -57,6 +58,17 @@ export default function VendorDetailPage() {
 
   const vendor = detail?.vendor as Record<string, unknown> | undefined;
 
+  async function handleOperationalStatus(
+    operationalStatus: "OPEN" | "CLOSED",
+  ) {
+    try {
+      await updateVendorOperationalStatus(vendorId, operationalStatus);
+      await load();
+    } catch (err) {
+      setError(getApiErrorMessage(err));
+    }
+  }
+
   async function handleVerify(status: "VERIFIED" | "REJECTED" | "SUSPENDED") {
     try {
       await verifyVendor(vendorId, status);
@@ -93,6 +105,20 @@ export default function VendorDetailPage() {
               type="button"
             >
               Suspend
+            </button>
+            <button
+              className="secondary-button small"
+              onClick={() => void handleOperationalStatus("CLOSED")}
+              type="button"
+            >
+              Close shop
+            </button>
+            <button
+              className="secondary-button small"
+              onClick={() => void handleOperationalStatus("OPEN")}
+              type="button"
+            >
+              Open shop
             </button>
           </div>
         }

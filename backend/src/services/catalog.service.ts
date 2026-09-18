@@ -1,5 +1,6 @@
 import type { Repositories } from "../repositories/index.js";
 import { forbidden, notFound } from "../utils/errors.js";
+import { isVendorOpenForCustomersNow } from "../utils/operating-hours.js";
 import { parseNumeric, toMinorUnits } from "../utils/money.js";
 import {
   serializeCatalogSection,
@@ -52,17 +53,24 @@ export class CatalogService {
           )
         : false;
 
+    const operatingHours = hours.map((row) => ({
+      dayOfWeek: row.dayOfWeek,
+      opensAt: row.opensAt,
+      closesAt: row.closesAt,
+      isClosed: row.isClosed,
+    }));
+
     return {
       vendor: serializeVendorDetail(vendor, {
         lat,
         lng,
         categoryName,
-        operatingHours: hours.map((row) => ({
-          dayOfWeek: row.dayOfWeek,
-          opensAt: row.opensAt,
-          closesAt: row.closesAt,
-          isClosed: row.isClosed,
-        })),
+        isOpenNow: isVendorOpenForCustomersNow(
+          vendor.operationalStatus,
+          operatingHours,
+          { openTime: vendor.openTime, closeTime: vendor.closeTime },
+        ),
+        operatingHours,
       }),
       vendorKind: vendor.vendorKind,
       sections: sections.map(serializeCatalogSection),

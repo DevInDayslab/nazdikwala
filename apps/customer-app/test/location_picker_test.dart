@@ -231,7 +231,7 @@ void main() {
     expect(location.longitude, 77.4305);
   });
 
-  testWidgets('required picker hides close until a location is chosen', (
+  testWidgets('picker can be closed without choosing a location', (
     tester,
   ) async {
     await setPhoneSize(tester);
@@ -248,16 +248,34 @@ void main() {
         ],
         child: MaterialApp(
           theme: AppTheme.light,
-          home: const Scaffold(
-            body: LocationPickerSheet(requireChoice: true),
+          home: Builder(
+            builder: (context) {
+              return Scaffold(
+                body: TextButton(
+                  onPressed: () => showLocationPickerSheet(context),
+                  child: const Text('open-location-picker'),
+                ),
+              );
+            },
           ),
         ),
       ),
     );
     await tester.pump();
 
-    expect(find.byKey(const Key('location-picker-close')), findsNothing);
+    await tester.tap(find.text('open-location-picker'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.byKey(const Key('location-picker-close')), findsOneWidget);
     expect(find.text('Set your location'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('location-picker-close')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.text('Set your location'), findsNothing);
+    expect(find.text('open-location-picker'), findsOneWidget);
   });
 
   testWidgets('failed geocoding search shows an error instead of Bhopal mocks', (

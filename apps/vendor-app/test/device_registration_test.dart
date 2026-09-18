@@ -49,6 +49,7 @@ class _RecordingApiClient extends ApiClient {
     String path, {
     Map<String, dynamic>? body,
     Map<String, String>? headers,
+    Duration? receiveTimeout,
   }) async {
     this.path = path;
     this.body = body;

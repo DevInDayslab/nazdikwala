@@ -15,6 +15,9 @@ enum VendorOrderDeliveryType { pickup, delivery }
 const pickupCollectCopy = 'Customer will collect from your shop';
 const pickupAddressCopy = 'Customer will pick up at your shop';
 
+bool vendorIsPickup(String? fulfillmentType) =>
+    fulfillmentType == 'SELF_PICKUP';
+
 String vendorFulfillmentLabel(String? fulfillmentType) {
   return switch (fulfillmentType) {
     'SELF_PICKUP' => 'Self-pickup',
@@ -23,10 +26,23 @@ String vendorFulfillmentLabel(String? fulfillmentType) {
   };
 }
 
+/// Terminal fulfillment chip: pickup is collected at the shop, not delivered.
+String vendorFulfilledChipLabel({required bool isPickup}) =>
+    isPickup ? 'PICKED UP' : 'DELIVERED';
+
 String vendorFulfillmentTypeFromDelivery(VendorOrderDeliveryType type) {
   return type == VendorOrderDeliveryType.pickup
       ? 'SELF_PICKUP'
       : 'VENDOR_DELIVERY';
+}
+
+const acceptWindowFallback = Duration(minutes: 5);
+
+Duration remainingAcceptWindow(DateTime? expiresAt) {
+  if (expiresAt == null) return acceptWindowFallback;
+  final remaining = expiresAt.difference(DateTime.now());
+  if (remaining.isNegative) return Duration.zero;
+  return remaining;
 }
 
 class VendorOrder {
@@ -43,8 +59,10 @@ class VendorOrder {
     this.distanceLabel,
     this.itemSummaries = const [],
     this.acceptWindow,
+    this.expiresAt,
     this.paymentStatus,
     this.paymentMode,
+    this.needsPreparation = true,
   });
 
   /// Backend order UUID; preview orders use ids like `preview-1032`.
@@ -70,13 +88,16 @@ class VendorOrder {
   /// Remaining accept window for pending orders; null when not applicable.
   final Duration? acceptWindow;
 
+  /// Server expiry for the accept window; used to tick remaining time live.
+  final DateTime? expiresAt;
+
   final String? paymentStatus;
   final String? paymentMode;
+  final bool needsPreparation;
 
   bool get needsPaymentConfirmation =>
       paymentMode == 'DIRECT_UPI' &&
-      (paymentStatus == 'CUSTOMER_MARKED_PAID' ||
-          paymentStatus == 'DISPUTED');
+      (paymentStatus == 'CUSTOMER_MARKED_PAID' || paymentStatus == 'DISPUTED');
 
   bool get isPending => status == VendorListOrderStatus.pending;
 
@@ -98,6 +119,8 @@ class VendorOrder {
 
   String get fulfillmentTypeCode =>
       fulfillmentType ?? vendorFulfillmentTypeFromDelivery(deliveryType);
+
+  bool get isPickup => vendorIsPickup(fulfillmentTypeCode);
 
   String get deliveryTypeLabel => vendorFulfillmentLabel(fulfillmentTypeCode);
 
