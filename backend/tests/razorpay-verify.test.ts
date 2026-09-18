@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it } from "bun:test";
 
 import {
+  fetchRazorpayCapturedPaymentForOrder,
   fetchRazorpayPayment,
   razorpayRemotePaymentConfirmsOrder,
   razorpaySubscriptionConfirmsActivation,
@@ -52,6 +53,7 @@ describe("razorpay remote payment confirmation", () => {
           id: "pay_1",
           order_id: "order_1",
           status: "captured",
+          amount: 10000,
         }),
         { status: 200 },
       )) as unknown as typeof fetch;
@@ -61,6 +63,7 @@ describe("razorpay remote payment confirmation", () => {
       id: "pay_1",
       orderId: "order_1",
       status: "captured",
+      amountMinor: 10000,
     });
     expect(razorpayRemotePaymentConfirmsOrder(payment!, "order_1")).toBe(true);
   });
@@ -75,6 +78,41 @@ describe("razorpay remote payment confirmation", () => {
       null,
     );
     expect(await fetchRazorpayPayment(config, "  ")).toBe(null);
+  });
+
+  it("picks a captured payment for a Razorpay order", async () => {
+    const fetchImpl = (async () =>
+      new Response(
+        JSON.stringify({
+          items: [
+            {
+              id: "pay_failed",
+              order_id: "order_1",
+              status: "failed",
+              amount: 10000,
+            },
+            {
+              id: "pay_ok",
+              order_id: "order_1",
+              status: "captured",
+              amount: 10000,
+            },
+          ],
+        }),
+        { status: 200 },
+      )) as unknown as typeof fetch;
+
+    const payment = await fetchRazorpayCapturedPaymentForOrder(
+      config,
+      "order_1",
+      fetchImpl,
+    );
+    expect(payment).toEqual({
+      id: "pay_ok",
+      orderId: "order_1",
+      status: "captured",
+      amountMinor: 10000,
+    });
   });
 });
 

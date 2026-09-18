@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vendor_app/features/home/presentation/vendor_shell_screen.dart';
 import 'package:vendor_app/features/home/presentation/widgets/vendor_bottom_nav.dart';
+import 'package:vendor_app/features/orders/domain/vendor_order.dart';
 import 'package:vendor_app/features/orders/presentation/new_order_request_screen.dart';
 import 'package:vendor_app/features/orders/presentation/order_details_screen.dart';
 import 'package:vendor_app/features/orders/presentation/orders_screen.dart';
@@ -30,7 +31,7 @@ void main() {
     expect(find.text('Active'), findsOneWidget);
     expect(find.text('Completed'), findsOneWidget);
     expect(find.text('#1032 · Rahul Sharma'), findsOneWidget);
-    expect(find.text('Delivery · 1.2 km'), findsOneWidget);
+    expect(find.text('Merchant delivery · 1.2 km'), findsOneWidget);
     expect(find.text('PENDING'), findsOneWidget);
     expect(find.text('2x Paneer Butter Masala'), findsOneWidget);
     expect(find.text('4x Tandoori Roti'), findsOneWidget);
@@ -55,11 +56,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('#1031 · Priya Nair'), findsOneWidget);
-    expect(find.text('Delivery · 0.8 km'), findsOneWidget);
+    expect(find.text('Merchant delivery · 0.8 km'), findsOneWidget);
     expect(find.text('2x Paneer Butter Masala'), findsOneWidget);
     expect(find.text('PREPARING'), findsOneWidget);
     expect(find.text('#1029 · Aman Verma'), findsOneWidget);
-    expect(find.text('Delivery · 1.5 km'), findsOneWidget);
+    expect(find.text('Merchant delivery · 1.5 km'), findsOneWidget);
     expect(find.text('1x Cold Coffee'), findsOneWidget);
     expect(find.text('OUT FOR DELIVERY'), findsOneWidget);
     expect(find.text('PENDING'), findsNothing);
@@ -78,8 +79,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('#1028 · Neha Gupta'), findsOneWidget);
-    expect(find.text('Delivery · 0.6 km'), findsOneWidget);
-    expect(find.text('Pickup'), findsOneWidget);
+    expect(find.text('Merchant delivery · 0.6 km'), findsOneWidget);
+    expect(find.text('Self-pickup'), findsOneWidget);
     expect(find.text('₹510'), findsOneWidget);
     expect(find.text('1x Veg Thali'), findsNothing);
     expect(find.text('1x Chicken Biryani'), findsNothing);
@@ -87,6 +88,33 @@ void main() {
     expect(find.text('2 items'), findsNothing);
     expect(find.text('DELIVERED'), findsWidgets);
     expect(find.text('PENDING'), findsNothing);
+  });
+
+  testWidgets('completed tab shows not accepted for expired order', (tester) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OrdersScreen(
+          completedOrders: const [
+            VendorOrder(
+              orderNumber: '#NW-1789669292121-4773',
+              customerName: 'Saksham Kochhar',
+              itemCount: 3,
+              totalLabel: '₹293',
+              status: VendorListOrderStatus.notAccepted,
+              deliveryType: VendorOrderDeliveryType.pickup,
+              itemSummaries: ['9x Amul Milk 500ml'],
+            ),
+          ],
+          initialTab: OrdersTab.completed,
+        ),
+      ),
+    );
+
+    expect(find.text('NOT ACCEPTED'), findsOneWidget);
+    expect(find.text('PREPARING'), findsNothing);
+    expect(find.text('#NW-1789669292121-4773 · Saksham Kochhar'), findsOneWidget);
   });
 
   testWidgets('shell orders tab shows orders screen', (tester) async {

@@ -38,6 +38,7 @@ export async function createRazorpayProviderOrder(
       receipt: input.receipt,
       notes: input.notes,
     }),
+    signal: AbortSignal.timeout(8000),
   });
 
   const body = (await response.json()) as {
@@ -241,6 +242,7 @@ export type RazorpayRemotePayment = {
   id: string;
   orderId: string;
   status: string;
+  amountMinor?: number;
 };
 
 export function razorpayRemotePaymentConfirmsOrder(
@@ -318,6 +320,7 @@ export async function fetchRazorpayPayment(
       id?: string;
       order_id?: string;
       status?: string;
+      amount?: number;
     };
     if (!response.ok || !body.id || !body.order_id) {
       return null;
@@ -326,7 +329,61 @@ export async function fetchRazorpayPayment(
       id: body.id,
       orderId: body.order_id,
       status: body.status ?? "",
+      amountMinor:
+        typeof body.amount === "number" && Number.isFinite(body.amount)
+          ? body.amount
+          : undefined,
     };
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchRazorpayCapturedPaymentForOrder(
+  config: RazorpayConfig,
+  orderId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<RazorpayRemotePayment | null> {
+  if (!orderId.trim()) {
+    return null;
+  }
+  try {
+    const response = await fetchImpl(
+      `https://api.razorpay.com/v1/orders/${orderId}/payments`,
+      {
+        headers: { Authorization: basicAuthHeader(config) },
+        signal: AbortSignal.timeout(8000),
+      },
+    );
+    const body = (await response.json()) as {
+      items?: Array<{
+        id?: string;
+        order_id?: string;
+        status?: string;
+        amount?: number;
+      }>;
+    };
+    if (!response.ok || !Array.isArray(body.items)) {
+      return null;
+    }
+    for (const item of body.items) {
+      if (!item.id || !item.order_id) {
+        continue;
+      }
+      const payment: RazorpayRemotePayment = {
+        id: item.id,
+        orderId: item.order_id,
+        status: item.status ?? "",
+        amountMinor:
+          typeof item.amount === "number" && Number.isFinite(item.amount)
+            ? item.amount
+            : undefined,
+      };
+      if (razorpayRemotePaymentConfirmsOrder(payment, orderId)) {
+        return payment;
+      }
+    }
+    return null;
   } catch {
     return null;
   }

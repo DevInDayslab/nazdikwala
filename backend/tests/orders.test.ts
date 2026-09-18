@@ -799,5 +799,53 @@ describe("orders API", () => {
           row.toStatus === "EXPIRED",
       ),
     ).toBe(true);
+
+    const vendor = await app.repos.vendor.findById(vendorId!);
+    const ownerUserId = vendor?.ownerUserId;
+    const overdue = await app.repos.order.createOrder({
+      orderNumber: `EXP-DASH-${Date.now()}`,
+      userId,
+      vendorId: vendorId!,
+      paymentMode: "COD",
+      fulfillmentType: "SELF_PICKUP",
+      subtotal: "10.00",
+      taxAmount: "0.00",
+      deliveryFee: "0.00",
+      platformFee: "0.00",
+      discountAmount: "0.00",
+      totalAmount: "10.00",
+      expiresAt: new Date(Date.now() - 60_000),
+      orderStatus: "PENDING_VENDOR_ACCEPTANCE",
+      paymentStatus: "PENDING",
+      items: [
+        {
+          productId: product!.id,
+          productNameSnapshot: product!.name,
+          quantity: 1,
+          unitPrice: "10.00",
+          mrp: "10.00",
+          discountAmount: "0.00",
+          taxAmount: "0.00",
+          lineTotal: "10.00",
+        },
+      ],
+    });
+
+    if (ownerUserId) {
+      await app.services!.vendor.getDashboard(ownerUserId);
+    } else {
+      await app.services!.order.expirePendingForVendor(vendorId!);
+    }
+
+    const dashboardExpired = await app.repos.order.findById(overdue.id);
+    expect(dashboardExpired?.orderStatus).toBe("EXPIRED");
+    const dashboardHistory = await app.repos.order.listStatusHistory(overdue.id);
+    expect(
+      dashboardHistory.some(
+        (row) =>
+          row.fromStatus === "PENDING_VENDOR_ACCEPTANCE" &&
+          row.toStatus === "EXPIRED",
+      ),
+    ).toBe(true);
   }, 60000);
 });

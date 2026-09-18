@@ -19,6 +19,7 @@ class OrdersScreen extends StatefulWidget {
     this.initialTab = OrdersTab.pending,
     this.onOrderTap,
     this.onAcceptOrder,
+    this.onAcceptWindowElapsed,
   });
 
   final List<VendorOrder> pendingOrders;
@@ -27,6 +28,7 @@ class OrdersScreen extends StatefulWidget {
   final OrdersTab initialTab;
   final ValueChanged<VendorOrder>? onOrderTap;
   final ValueChanged<VendorOrder>? onAcceptOrder;
+  final VoidCallback? onAcceptWindowElapsed;
 
   @override
   State<OrdersScreen> createState() => _OrdersScreenState();
@@ -99,6 +101,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           onAccept: order.isPending
                               ? () => widget.onAcceptOrder?.call(order)
                               : null,
+                          onAcceptWindowElapsed: widget.onAcceptWindowElapsed,
                         );
                       },
                     ),
@@ -209,11 +212,13 @@ class _OrderCard extends StatelessWidget {
     required this.order,
     this.onTap,
     this.onAccept,
+    this.onAcceptWindowElapsed,
   });
 
   final VendorOrder order;
   final VoidCallback? onTap;
   final VoidCallback? onAccept;
+  final VoidCallback? onAcceptWindowElapsed;
 
   @override
   Widget build(BuildContext context) {
@@ -384,6 +389,7 @@ class _OrderCard extends StatelessWidget {
                               acceptWindow: order.acceptWindow ??
                                   const Duration(minutes: 3, seconds: 45),
                               onAccept: onAccept,
+                              onExpired: onAcceptWindowElapsed,
                             ),
                           ],
                         ],
@@ -404,10 +410,12 @@ class _PendingOrderActions extends StatefulWidget {
   const _PendingOrderActions({
     required this.acceptWindow,
     this.onAccept,
+    this.onExpired,
   });
 
   final Duration acceptWindow;
   final VoidCallback? onAccept;
+  final VoidCallback? onExpired;
 
   @override
   State<_PendingOrderActions> createState() => _PendingOrderActionsState();
@@ -416,21 +424,36 @@ class _PendingOrderActions extends StatefulWidget {
 class _PendingOrderActionsState extends State<_PendingOrderActions> {
   late Duration _remaining;
   Timer? _timer;
+  var _notifiedExpired = false;
 
   @override
   void initState() {
     super.initState();
     _remaining = widget.acceptWindow;
+    if (_remaining.inSeconds <= 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _notifyExpired());
+    }
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       if (_remaining.inSeconds <= 0) {
         _timer?.cancel();
+        _notifyExpired();
         return;
       }
       setState(() {
         _remaining -= const Duration(seconds: 1);
       });
+      if (_remaining.inSeconds <= 0) {
+        _timer?.cancel();
+        _notifyExpired();
+      }
     });
+  }
+
+  void _notifyExpired() {
+    if (_notifiedExpired) return;
+    _notifiedExpired = true;
+    widget.onExpired?.call();
   }
 
   @override
@@ -549,6 +572,21 @@ _StatusStyle _statusStyle(VendorListOrderStatus status) {
       label: 'DELIVERED',
       accent: AppColors.delivered,
       background: AppColors.deliveredBg,
+    ),
+    VendorListOrderStatus.notAccepted => const _StatusStyle(
+      label: 'NOT ACCEPTED',
+      accent: AppColors.textSecondary,
+      background: Color(0xFFF3F4F6),
+    ),
+    VendorListOrderStatus.cancelled => const _StatusStyle(
+      label: 'CANCELLED',
+      accent: AppColors.textSecondary,
+      background: Color(0xFFF3F4F6),
+    ),
+    VendorListOrderStatus.rejected => const _StatusStyle(
+      label: 'REJECTED',
+      accent: AppColors.textSecondary,
+      background: Color(0xFFF3F4F6),
     ),
   };
 }

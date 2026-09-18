@@ -19,6 +19,7 @@ void main() {
           'orderNumber': '#1032',
           'itemCount': 2,
           'orderStatus': 'PENDING_VENDOR_ACCEPTANCE',
+          'fulfillmentType': 'SELF_PICKUP',
         },
       ],
     });
@@ -30,6 +31,33 @@ void main() {
     expect(dashboard.adSpend, '₹0');
     expect(dashboard.recentOrders, hasLength(1));
     expect(dashboard.recentOrders.first.orderId, 'order-1');
+    expect(dashboard.recentOrders.first.fulfillmentLabel, 'Self-pickup');
     expect(dashboard.nextExpiryAt, isNotNull);
+  });
+
+  test('EXPIRED recent order maps to not accepted', () {
+    final dashboard = VendorDashboard.fromJson({
+      'todaySalesMinor': 29300,
+      'ordersCount': 1,
+      'pendingCount': 0,
+      'catalogProductCount': 3,
+      'adSpendMinor': 0,
+      'recentOrders': [
+        {
+          'id': 'order-expired',
+          'customerName': 'Saksham Kochhar',
+          'orderNumber': '#NW-1789669292121-4773',
+          'itemCount': 3,
+          'orderStatus': 'EXPIRED',
+          'fulfillmentType': 'SELF_PICKUP',
+        },
+      ],
+    });
+
+    expect(dashboard.pendingRequestCount, 0);
+    expect(
+      dashboard.recentOrders.first.status,
+      VendorDashboardOrderStatus.notAccepted,
+    );
   });
 }

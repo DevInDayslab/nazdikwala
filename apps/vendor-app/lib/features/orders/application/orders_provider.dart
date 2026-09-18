@@ -81,6 +81,10 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
     });
   }
 
+  VendorOrderApiDetail? peekOrderDetail(String orderId) {
+    return state.asData?.value.orderDetailsById[orderId];
+  }
+
   Future<VendorOrderApiDetail> loadOrderDetail(String orderId) async {
     if (!AppConfig.useApi || orderId.startsWith('preview-')) {
       final detail = _previewDetailFor(orderId);
@@ -370,6 +374,9 @@ VendorOrderApiDetail _previewDetailFor(
     VendorListOrderStatus.preparing => 'PACKING',
     VendorListOrderStatus.outForDelivery => 'OUT_FOR_DELIVERY',
     VendorListOrderStatus.delivered => 'DELIVERED',
+    VendorListOrderStatus.notAccepted => 'EXPIRED',
+    VendorListOrderStatus.cancelled => 'CANCELLED',
+    VendorListOrderStatus.rejected => 'REJECTED',
     null => afterAccept ? 'CONFIRMED' : 'PENDING_VENDOR_ACCEPTANCE',
   };
   final resolvedPaymentStatus = paymentStatus ??

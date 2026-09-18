@@ -68,6 +68,16 @@ class OrderDetails {
 
   String get titleLabel => 'Order $orderNumber';
 
+  String get resolvedFulfillmentType =>
+      fulfillmentTypeCode ?? vendorFulfillmentTypeFromDelivery(deliveryType);
+
+  String get fulfillmentLabel =>
+      vendorFulfillmentLabel(resolvedFulfillmentType);
+
+  String get customerSubtitle => resolvedFulfillmentType == 'SELF_PICKUP'
+      ? pickupCollectCopy
+      : distanceLabel;
+
   /// Shop is fulfilling delivery with its own staff (not pickup / platform).
   bool get isShopDelivery => deliveryType == VendorOrderDeliveryType.delivery;
 
@@ -92,13 +102,19 @@ class OrderDetails {
     return !isPaymentConfirmed;
   }
 
+  bool get isTerminal {
+    const terminal = {'EXPIRED', 'CANCELLED', 'REJECTED'};
+    return terminal.contains(orderStatus);
+  }
+
   bool get canMarkReadyForPickup =>
+      !isTerminal &&
       !isPaymentBlockingFulfillment &&
       (currentStep == OrderFulfillmentStep.accepted ||
           currentStep == OrderFulfillmentStep.preparing);
 
   bool get canMarkOutForDelivery =>
-      currentStep == OrderFulfillmentStep.outForDelivery;
+      !isTerminal && currentStep == OrderFulfillmentStep.outForDelivery;
 
   /// Backend status for the primary fulfillment action on the preparing step.
   String? get markReadyApiStatus {
@@ -129,7 +145,7 @@ class OrderDetails {
   bool get isPartnerFulfillment => fulfillmentTypeCode == 'PARTNER_DELIVERY';
 
   bool get canAssignPlatformDelivery {
-    if (!isPartnerFulfillment) return false;
+    if (isTerminal || !isPartnerFulfillment) return false;
     const ready = {'CONFIRMED', 'PACKING'};
     const open = {
       null,
@@ -151,6 +167,7 @@ class OrderDetails {
     String? paymentStatus,
     OrderFulfillmentStep? currentStep,
     VendorOrderDeliveryType? deliveryType,
+    String? fulfillmentTypeCode,
     RiderAssignment? rider,
     bool clearRider = false,
   }) {
@@ -172,7 +189,7 @@ class OrderDetails {
       currentStep: currentStep ?? this.currentStep,
       deliveryType: deliveryType ?? this.deliveryType,
       rider: clearRider ? null : (rider ?? this.rider),
-      fulfillmentTypeCode: fulfillmentTypeCode,
+      fulfillmentTypeCode: fulfillmentTypeCode ?? this.fulfillmentTypeCode,
       platformDeliveryStatus: platformDeliveryStatus,
       platformPartnerName: platformPartnerName,
       pendingRefundId: pendingRefundId,
@@ -220,6 +237,7 @@ class OrderDetails {
     totalLabel: '₹420',
     currentStep: OrderFulfillmentStep.preparing,
     deliveryType: VendorOrderDeliveryType.delivery,
+    fulfillmentTypeCode: 'VENDOR_DELIVERY',
   );
 
   static OrderDetails forListOrder(VendorOrder order) {
@@ -227,6 +245,7 @@ class OrderDetails {
       return preview.copyWith(
         currentStep: _stepForListStatus(order.status),
         deliveryType: order.deliveryType,
+        fulfillmentTypeCode: order.fulfillmentTypeCode,
       );
     }
 
@@ -253,6 +272,68 @@ class OrderDetails {
       totalLabel: order.totalLabel,
       currentStep: _stepForListStatus(order.status),
       deliveryType: order.deliveryType,
+      fulfillmentTypeCode: order.fulfillmentTypeCode,
+    );
+  }
+
+  static OrderDetails fromVendorOrder(VendorOrder order) {
+    final name = order.customerName.trim().isEmpty
+        ? 'Customer'
+        : order.customerName.trim();
+    return OrderDetails(
+      orderId: order.id,
+      orderNumber: order.orderNumber.startsWith('#')
+          ? order.orderNumber
+          : '#${order.orderNumber}',
+      orderStatus: _apiStatusForList(order.status),
+      paymentMode: order.paymentMode,
+      paymentStatus: order.paymentStatus,
+      customerName: name,
+      customerInitials: _initialsFor(name),
+      customerPhotoUrl:
+          order.customerPhotoUrl ?? CustomerPreviewPhotos.forName(name),
+      distanceLabel: order.fulfillmentTypeCode == 'SELF_PICKUP'
+          ? pickupCollectCopy
+          : order.distanceLabel ?? 'Nearby',
+      phoneLabel: '',
+      phoneE164: '',
+      items: [
+        for (final summary in order.itemSummaries)
+          _itemFromSummary(summary),
+      ],
+      taxesLabel: '—',
+      totalLabel: order.totalLabel,
+      currentStep: _stepForListStatus(order.status),
+      deliveryType: order.deliveryType,
+      fulfillmentTypeCode: order.fulfillmentTypeCode,
+    );
+  }
+
+  static String _apiStatusForList(VendorListOrderStatus status) {
+    return switch (status) {
+      VendorListOrderStatus.pending => 'PENDING_VENDOR_ACCEPTANCE',
+      VendorListOrderStatus.preparing => 'PACKING',
+      VendorListOrderStatus.outForDelivery => 'OUT_FOR_DELIVERY',
+      VendorListOrderStatus.delivered => 'DELIVERED',
+      VendorListOrderStatus.notAccepted => 'EXPIRED',
+      VendorListOrderStatus.cancelled => 'CANCELLED',
+      VendorListOrderStatus.rejected => 'REJECTED',
+    };
+  }
+
+  static OrderDetailsLineItem _itemFromSummary(String summary) {
+    final match = RegExp(r'^(\d+)x\s+(.+)$').firstMatch(summary.trim());
+    if (match == null) {
+      return OrderDetailsLineItem(
+        quantity: 1,
+        name: summary,
+        priceLabel: '',
+      );
+    }
+    return OrderDetailsLineItem(
+      quantity: int.parse(match.group(1)!),
+      name: match.group(2)!,
+      priceLabel: '',
     );
   }
 
@@ -263,6 +344,9 @@ class OrderDetails {
       VendorListOrderStatus.outForDelivery =>
         OrderFulfillmentStep.outForDelivery,
       VendorListOrderStatus.delivered => OrderFulfillmentStep.delivered,
+      VendorListOrderStatus.notAccepted ||
+      VendorListOrderStatus.cancelled ||
+      VendorListOrderStatus.rejected => OrderFulfillmentStep.accepted,
     };
   }
 

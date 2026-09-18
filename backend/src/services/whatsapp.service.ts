@@ -54,11 +54,13 @@ export class WhatsAppService {
     vendorWhatsapp: string;
     totalMinor: number;
     itemSummary: string;
+    fulfillmentLabel: string;
   }) {
     const to = this.normalizePhone(input.vendorWhatsapp);
     const amount = (input.totalMinor / 100).toFixed(2);
     const body =
       `New Nazdikwala order ${input.orderNumber}\n` +
+      `${input.fulfillmentLabel}\n` +
       `${input.itemSummary}\n` +
       `Total: ₹${amount}\n` +
       `Respond within 5 minutes.`;

@@ -41,6 +41,32 @@ import {
 
 const ACCEPTANCE_WINDOW_MS = 5 * 60 * 1000;
 
+function vendorFulfillmentLabel(
+  fulfillmentType: "SELF_PICKUP" | "VENDOR_DELIVERY" | "PARTNER_DELIVERY",
+) {
+  switch (fulfillmentType) {
+    case "SELF_PICKUP":
+      return "Self-pickup";
+    case "PARTNER_DELIVERY":
+      return "Nazdikwala delivery";
+    default:
+      return "Merchant delivery";
+  }
+}
+
+function vendorNewOrderPushBody(
+  fulfillmentType: "SELF_PICKUP" | "VENDOR_DELIVERY" | "PARTNER_DELIVERY",
+) {
+  switch (fulfillmentType) {
+    case "SELF_PICKUP":
+      return "New self-pickup order. Tap to review.";
+    case "PARTNER_DELIVERY":
+      return "New Nazdikwala delivery order. Tap to review.";
+    default:
+      return "New merchant delivery order. Tap to review.";
+  }
+}
+
 export class OrderService {
   constructor(
     private readonly repos: Repositories,
@@ -141,6 +167,8 @@ export class OrderService {
       throw notFound("Vendor profile not found");
     }
 
+    await this.expirePendingForVendor(vendor.id);
+
     const orders = await this.repos.order.listForVendor(
       vendor.id,
       status,
@@ -148,13 +176,6 @@ export class OrderService {
     );
 
     for (const order of orders) {
-      if (
-        order.orderStatus === "PENDING_VENDOR_ACCEPTANCE" &&
-        order.expiresAt &&
-        order.expiresAt.getTime() <= Date.now()
-      ) {
-        await this.expireOrderIfNeeded(order.id);
-      }
       if (order.orderStatus === "DELIVERED") {
         await this.repos.order.completeIfDelivered(order.id);
       }
@@ -227,39 +248,49 @@ export class OrderService {
     >,
     userId: string,
   ) {
-    const vendor = await this.repos.vendor.findById(order.vendorId);
+    const [
+      vendor,
+      items,
+      customer,
+      timeline,
+      paymentProfile,
+      payments,
+      delivery,
+      refunds,
+      disputes,
+    ] = await Promise.all([
+      this.repos.vendor.findById(order.vendorId),
+      this.repos.order.listItems(order.id),
+      this.repos.user.getById(order.userId),
+      this.repos.order.listStatusHistory(order.id),
+      this.repos.vendor.getPaymentProfile(order.vendorId),
+      this.repos.order.listPayments(order.id),
+      new DeliveryService(
+        this.repos,
+        this.config,
+        this.deps?.notify,
+      ).getOrderDelivery(order.id),
+      this.repos.payment.listRefundsForOrder(order.id),
+      this.repos.payment.listDisputesForOrder(order.id),
+    ]);
     if (!vendor) throw notFound("Vendor not found");
 
-    const items = await this.repos.order.listItems(order.id);
-    const customer = await this.repos.user.getById(order.userId);
-    const timeline = await this.repos.order.listStatusHistory(order.id);
-    const paymentProfile = await this.repos.vendor.getPaymentProfile(
-      order.vendorId,
-    );
-    const payments = await this.repos.order.listPayments(order.id);
     const latestDirectUpi = payments.find((p) => p.paymentMode === "DIRECT_UPI");
-    let screenshot: {
-      assetId: string;
-      url: string | null;
-      mimeType: string;
-      status: string;
-    } | null = null;
+    const [screenshotAsset, distance] = await Promise.all([
+      latestDirectUpi?.screenshotAssetId
+        ? this.repos.media.findById(latestDirectUpi.screenshotAssetId)
+        : Promise.resolve(null),
+      this.shopCustomerDistance(order, vendor),
+    ]);
 
-    if (latestDirectUpi?.screenshotAssetId) {
-      const asset = await this.repos.media.findById(
-        latestDirectUpi.screenshotAssetId,
-      );
-      if (asset) {
-        screenshot = {
-          assetId: asset.id,
-          url: asset.url,
-          mimeType: asset.mimeType,
-          status: asset.status,
-        };
-      }
-    }
-
-    const distance = await this.shopCustomerDistance(order, vendor);
+    const screenshot = screenshotAsset
+      ? {
+          assetId: screenshotAsset.id,
+          url: screenshotAsset.url,
+          mimeType: screenshotAsset.mimeType,
+          status: screenshotAsset.status,
+        }
+      : null;
 
     return serializeOrderDetail(order, items, vendor, {
       customer,
@@ -275,29 +306,21 @@ export class OrderService {
           }
         : null,
       viewerUserId: userId,
-      delivery: await new DeliveryService(
-        this.repos,
-        this.config,
-        this.deps?.notify,
-      ).getOrderDelivery(order.id),
-      refunds: (await this.repos.payment.listRefundsForOrder(order.id)).map(
-        (refund) => ({
-          id: refund.id,
-          amount: refund.amount,
-          status: refund.status,
-          provider: refund.provider,
-          reason: refund.reason,
-          createdAt: refund.createdAt.toISOString(),
-        }),
-      ),
-      disputes: (await this.repos.payment.listDisputesForOrder(order.id)).map(
-        (dispute) => ({
-          id: dispute.id,
-          status: dispute.status,
-          reason: dispute.reason,
-          createdAt: dispute.createdAt.toISOString(),
-        }),
-      ),
+      delivery,
+      refunds: refunds.map((refund) => ({
+        id: refund.id,
+        amount: refund.amount,
+        status: refund.status,
+        provider: refund.provider,
+        reason: refund.reason,
+        createdAt: refund.createdAt.toISOString(),
+      })),
+      disputes: disputes.map((dispute) => ({
+        id: dispute.id,
+        status: dispute.status,
+        reason: dispute.reason,
+        createdAt: dispute.createdAt.toISOString(),
+      })),
       ...(distance ?? {}),
     });
   }
@@ -521,7 +544,7 @@ export class OrderService {
           userId: vendor.ownerUserId,
           type: "ORDER_UPDATE",
           title: "New Order Request",
-          body: "You have a new order. Tap to review.",
+          body: vendorNewOrderPushBody(order.fulfillmentType),
           data: {
             type: "new_order",
             orderId: order.id,
@@ -547,6 +570,7 @@ export class OrderService {
         vendorWhatsapp: vendor.whatsappNumber,
         totalMinor,
         itemSummary,
+        fulfillmentLabel: vendorFulfillmentLabel(order.fulfillmentType),
       });
     }
 
@@ -1092,6 +1116,13 @@ export class OrderService {
       status: "DISPUTED",
       disputeDeadlineAt: disputeDeadline.toISOString(),
     };
+  }
+
+  async expirePendingForVendor(vendorId: string) {
+    const pending = await this.repos.order.listForVendor(vendorId, "pending", 50);
+    for (const order of pending) {
+      await this.expireOrderIfNeeded(order.id);
+    }
   }
 
   private async expireOrderIfNeeded(orderId: string) {
@@ -1879,10 +1910,7 @@ export class PaymentService {
     let paymentId: string | undefined;
 
     if (paymentEntity?.order_id && eventType === "payment.captured") {
-      const purpose = paymentEntity.notes?.purpose;
-      if (purpose === "CUSTOMER_WALLET_TOPUP" || purpose === "AD_WALLET_TOPUP") {
-        await this.finance?.wallet?.creditProviderOrder(paymentEntity.order_id);
-      }
+      await this.finance?.wallet?.creditProviderOrder(paymentEntity.order_id);
 
       const payment = await this.repos.payment.findPaymentByProviderOrderId(
         paymentEntity.order_id,

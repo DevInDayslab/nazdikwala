@@ -27,6 +27,7 @@ class NewOrderRequestScreen extends StatefulWidget {
     this.request = NewOrderRequest.preview,
     this.onReject,
     this.onAccept,
+    this.onExpired,
     this.onCall,
     this.onChat,
     this.onWhatsApp,
@@ -35,6 +36,7 @@ class NewOrderRequestScreen extends StatefulWidget {
   final NewOrderRequest request;
   final VoidCallback? onReject;
   final Future<void> Function(int deliveryFeeMinor)? onAccept;
+  final VoidCallback? onExpired;
   final Future<void> Function(String phoneE164)? onCall;
   final Future<void> Function(NewOrderRequest request)? onChat;
   final Future<void> Function(String phoneE164)? onWhatsApp;
@@ -47,6 +49,7 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
   late Duration _remaining;
   Timer? _timer;
   late final TextEditingController _feeController;
+  var _notifiedExpired = false;
 
   @override
   void initState() {
@@ -58,16 +61,31 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
     _feeController.addListener(() {
       if (mounted) setState(() {});
     });
+    if (_remaining.inSeconds <= 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _notifyExpired());
+    }
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       if (_remaining.inSeconds <= 0) {
         _timer?.cancel();
+        _notifyExpired();
         return;
       }
       setState(() {
         _remaining -= const Duration(seconds: 1);
       });
+      if (_remaining.inSeconds <= 0) {
+        _timer?.cancel();
+        _notifyExpired();
+      }
     });
+  }
+
+  void _notifyExpired() {
+    if (_notifiedExpired) return;
+    _notifiedExpired = true;
+    if (mounted) setState(() {});
+    widget.onExpired?.call();
   }
 
   @override
@@ -104,6 +122,7 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
   }
 
   void _handleAccept() {
+    if (_remaining.inSeconds <= 0) return;
     if (widget.request.isDelivery) {
       final rupees = int.tryParse(_feeController.text.trim()) ?? 0;
       if (rupees < kMinVendorFeeRupees || rupees > kMaxVendorFeeRupees) {
@@ -330,7 +349,9 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
                                 height: r.buttonHeight,
                                 child: ElevatedButton(
                                   key: const Key('accept_order_button'),
-                                  onPressed: _handleAccept,
+                                  onPressed: _remaining.inSeconds <= 0
+                                      ? null
+                                      : _handleAccept,
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: AppColors.brandOrange,
                                     foregroundColor: Colors.white,
@@ -342,7 +363,9 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
                                     ),
                                   ),
                                   child: Text(
-                                    'Accept Order',
+                                    _remaining.inSeconds <= 0
+                                        ? 'Request expired'
+                                        : 'Accept Order',
                                     style: GoogleFonts.inter(
                                       fontSize: r.sp(15),
                                       fontWeight: FontWeight.w700,
@@ -402,9 +425,11 @@ class _CustomerHeader extends StatelessWidget {
                   color: AppColors.vendorDark,
                 ),
               ),
-              VGapPx(4),
+              VGapPx(6),
+              _FulfillmentChip(label: request.fulfillmentLabel),
+              VGapPx(6),
               Text(
-                request.distanceLabel,
+                request.headerSubtitle,
                 style: GoogleFonts.inter(
                   fontSize: r.sp(13),
                   fontWeight: FontWeight.w500,
@@ -432,6 +457,34 @@ class _CustomerHeader extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _FulfillmentChip extends StatelessWidget {
+  const _FulfillmentChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: r.rw(10), vertical: r.rh(5)),
+      decoration: BoxDecoration(
+        color: AppColors.pendingBg,
+        borderRadius: BorderRadius.circular(r.rw(8)),
+      ),
+      child: Text(
+        label,
+        style: GoogleFonts.inter(
+          fontSize: r.sp(11),
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.2,
+          color: AppColors.brandOrange,
+        ),
+      ),
     );
   }
 }

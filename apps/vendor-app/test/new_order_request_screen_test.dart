@@ -25,6 +25,7 @@ void main() {
     expect(find.text('04:32'), findsOneWidget);
     expect(find.text('Rahul Sharma'), findsOneWidget);
     expect(find.byType(CustomerAvatar), findsOneWidget);
+    expect(find.text('Merchant delivery'), findsOneWidget);
     expect(find.text('1.2 km away'), findsOneWidget);
     expect(find.text('Customer is 1.2 km from your shop'), findsOneWidget);
     expect(find.byKey(const Key('accept_order_distance')), findsOneWidget);
@@ -120,9 +121,9 @@ void main() {
         ),
       ],
       taxesLabel: '₹0',
-      deliveryAddress: 'Pickup at shop',
+      deliveryAddress: 'Customer will pick up at your shop',
       acceptWindow: Duration(minutes: 4),
-      isDelivery: false,
+      fulfillmentType: 'SELF_PICKUP',
     );
 
     await tester.pumpWidget(
@@ -131,6 +132,11 @@ void main() {
 
     expect(find.text('DELIVERY CHARGE'), findsNothing);
     expect(find.byKey(const Key('accept_delivery_charge_field')), findsNothing);
+    expect(find.text('Self-pickup'), findsOneWidget);
+    expect(find.text('Customer will collect from your shop'), findsOneWidget);
+    expect(find.text('Customer will pick up at your shop'), findsOneWidget);
+    expect(find.text('Address not available'), findsNothing);
+    expect(find.text('Distance unavailable'), findsNothing);
   });
 
   testWidgets('call chat and whatsapp callbacks fire', (tester) async {

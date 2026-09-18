@@ -4,7 +4,10 @@ import { badRequest, notFound, unprocessable } from "../utils/errors.js";
 import { fromMinorUnits, parseNumeric, toMinorUnits } from "../utils/money.js";
 import {
   createRazorpayProviderOrder,
+  fetchRazorpayCapturedPaymentForOrder,
+  fetchRazorpayPayment,
   isRazorpayConfigured,
+  razorpayRemotePaymentConfirmsOrder,
   verifyRazorpayPaymentSignature,
 } from "../utils/razorpay.js";
 
@@ -37,7 +40,9 @@ export class WalletService {
   }
 
   async getWalletByKey(key: WalletKey, transactionLimit = 20) {
-    const wallet = await this.ensureWallet(key);
+    let wallet = await this.ensureWallet(key);
+    await this.settlePendingTopUps(wallet.id);
+    wallet = (await this.repos.wallet.findWallet(key)) ?? wallet;
     const transactions = await this.repos.wallet.listTransactions(
       wallet.id,
       transactionLimit,
@@ -83,15 +88,19 @@ export class WalletService {
     let providerOrderId: string;
 
     if (isRazorpayConfigured(this.config.razorpay)) {
-      providerOrderId = await createRazorpayProviderOrder(this.config.razorpay, {
-        amountMinor,
-        receipt: `${isAd ? "adw" : "wallet"}_${wallet.id.slice(0, 8)}`,
-        notes: {
-          purpose: isAd ? "AD_WALLET_TOPUP" : "CUSTOMER_WALLET_TOPUP",
-          walletId: wallet.id,
-          userId,
-        },
-      });
+      try {
+        providerOrderId = await createRazorpayProviderOrder(this.config.razorpay, {
+          amountMinor,
+          receipt: `${isAd ? "adw" : "wal"}_${crypto.randomUUID().replace(/-/g, "").slice(0, 18)}`,
+          notes: {
+            purpose: isAd ? "AD_WALLET_TOPUP" : "CUSTOMER_WALLET_TOPUP",
+            walletId: wallet.id,
+            userId,
+          },
+        });
+      } catch {
+        throw unprocessable("Could not start Razorpay payment");
+      }
     } else if (this.config.apiEnv !== "production") {
       providerOrderId = `order_${isAd ? "adw" : "wallet"}_${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}`;
     } else {
@@ -163,22 +172,68 @@ export class WalletService {
     },
     key: WalletKey,
   ) {
-    if (this.config.apiEnv === "production" || isRazorpayConfigured(this.config.razorpay)) {
-      const valid = verifyRazorpayPaymentSignature(this.config.razorpay, input);
-      if (!valid) {
-        throw badRequest("Invalid Razorpay payment signature");
+    const topUp = await this.repos.wallet.findTopUpByProviderOrderId(
+      input.razorpayOrderId,
+    );
+    const wallet = await this.ensureWallet(key);
+    if (!topUp || topUp.userId !== userId || topUp.walletId !== wallet.id) {
+      throw notFound("Wallet top-up not found");
+    }
+
+    if (topUp.status !== "CAPTURED") {
+      await this.assertTopUpPaid(input, topUp.amount);
+      const credited = await this.creditProviderOrder(input.razorpayOrderId);
+      if (!credited || credited.userId !== userId) {
+        throw notFound("Wallet top-up not found");
       }
     }
 
-    const credited = await this.creditProviderOrder(input.razorpayOrderId);
-    if (!credited) {
-      throw notFound("Wallet top-up not found");
-    }
-    if (credited.userId !== userId) {
-      throw notFound("Wallet top-up not found");
+    return this.getWalletByKey(key);
+  }
+
+  private async assertTopUpPaid(
+    input: {
+      razorpayOrderId: string;
+      razorpayPaymentId: string;
+      razorpaySignature: string;
+    },
+    topUpAmount: string,
+  ) {
+    const mustConfirm =
+      this.config.apiEnv === "production" ||
+      isRazorpayConfigured(this.config.razorpay);
+    if (!mustConfirm) {
+      return;
     }
 
-    return this.getWalletByKey(key);
+    const signature = input.razorpaySignature?.trim() ?? "";
+    if (
+      signature &&
+      verifyRazorpayPaymentSignature(this.config.razorpay, {
+        razorpayOrderId: input.razorpayOrderId,
+        razorpayPaymentId: input.razorpayPaymentId,
+        razorpaySignature: signature,
+      })
+    ) {
+      return;
+    }
+
+    const remote = await fetchRazorpayPayment(
+      this.config.razorpay,
+      input.razorpayPaymentId,
+    );
+    const expectedMinor = toMinorUnits(parseNumeric(topUpAmount));
+    const amountOk =
+      remote?.amountMinor == null || remote.amountMinor === expectedMinor;
+    if (
+      remote &&
+      razorpayRemotePaymentConfirmsOrder(remote, input.razorpayOrderId) &&
+      amountOk
+    ) {
+      return;
+    }
+
+    throw badRequest("Invalid Razorpay payment signature");
   }
 
   async creditProviderOrder(providerOrderId: string) {
@@ -189,6 +244,34 @@ export class WalletService {
       return null;
     }
     return this.repos.wallet.creditTopUp(topUp.id);
+  }
+
+  private async settlePendingTopUps(walletId: string) {
+    if (!isRazorpayConfigured(this.config.razorpay)) {
+      return;
+    }
+    const pending = await this.repos.wallet.listPendingTopUps(walletId, 2);
+    for (const topUp of pending) {
+      try {
+        const remote = await fetchRazorpayCapturedPaymentForOrder(
+          this.config.razorpay,
+          topUp.providerOrderId,
+        );
+        const expectedMinor = toMinorUnits(parseNumeric(topUp.amount));
+        const amountOk =
+          remote?.amountMinor == null || remote.amountMinor === expectedMinor;
+        if (
+          !remote ||
+          !razorpayRemotePaymentConfirmsOrder(remote, topUp.providerOrderId) ||
+          !amountOk
+        ) {
+          continue;
+        }
+        await this.repos.wallet.creditTopUp(topUp.id);
+      } catch {
+        // ponytail: wallet read must still succeed if Razorpay settlement lags
+      }
+    }
   }
 
   private async ensureWallet(key: WalletKey) {

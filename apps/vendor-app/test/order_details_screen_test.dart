@@ -30,6 +30,7 @@ void main() {
     expect(find.text('Order #1031'), findsOneWidget);
     expect(find.text('Priya Nair'), findsOneWidget);
     expect(find.byType(CustomerAvatar), findsOneWidget);
+    expect(find.text('Merchant delivery'), findsOneWidget);
     expect(find.text('0.8 km'), findsOneWidget);
     expect(find.text('+91 98123 44556'), findsOneWidget);
     expect(find.text('Call'), findsOneWidget);
@@ -124,6 +125,7 @@ void main() {
           home: OrderDetailsScreen(
             details: OrderDetails.preview.copyWith(
               deliveryType: VendorOrderDeliveryType.pickup,
+              fulfillmentTypeCode: 'SELF_PICKUP',
             ),
           ),
         ),

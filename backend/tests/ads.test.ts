@@ -269,7 +269,7 @@ describe("ads monetization API", () => {
     expect(empty.statusCode).toBe(200);
     expect((empty.json() as { balanceMinor: number }).balanceMinor).toBe(0);
 
-    await fundAdWallet(vendor.accessToken, 10_000);
+    const session = await fundAdWallet(vendor.accessToken, 10_000);
 
     const funded = await app.inject({
       method: "GET",
@@ -286,7 +286,24 @@ describe("ads monetization API", () => {
     expect(history.statusCode).toBe(200);
     const txns = (history.json() as { data: Array<{ type: string }> }).data;
     expect(txns.some((row) => row.type === "CREDIT")).toBe(true);
-  }, 30_000);
+
+    const replay = await app.inject({
+      method: "POST",
+      url: "/v1/ads/wallet/top-ups/verify",
+      headers: { authorization: `Bearer ${vendor.accessToken}` },
+      payload: {
+        razorpayOrderId: session.razorpayOrderId,
+        razorpayPaymentId: "pay_test",
+        razorpaySignature: process.env.RAZORPAY_KEY_SECRET
+          ? createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+              .update(`${session.razorpayOrderId}|pay_test`)
+              .digest("hex")
+          : "sig_test",
+      },
+    });
+    expect(replay.statusCode).toBe(200);
+    expect((replay.json() as { balanceMinor: number }).balanceMinor).toBe(10_000);
+  }, 90_000);
 
   it("debits the ad wallet on click and refuses when the balance is too low", async () => {
     if (!hasDatabase) return;
