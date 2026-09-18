@@ -27,6 +27,7 @@ void invalidateLocationConsumers(WidgetRef ref) {
   ref.invalidate(discoveryResultProvider);
   ref.invalidate(discoveryCategoriesProvider);
   ref.invalidate(searchResultsProvider);
+  ref.invalidate(searchTabResultsProvider);
   ref.invalidate(jobsListProvider);
 }
 

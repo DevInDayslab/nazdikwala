@@ -79,7 +79,7 @@ When `DATABASE_URL` is configured, it also performs `select 1` and returns `"dat
 
 | Method and path | Auth | Purpose |
 |---|---|---|
-| `GET /v1/discovery` | customer | Nearby search. Query: `lat`, `lng`, `radiusMeters`, `query`, `category`, `openNow`, `lateNight`, `minRating`, pagination. Enforces sponsored/result caps. Premium users receive expanded radius and uncapped organic results. |
+| `GET /v1/discovery` | customer | Nearby search. Query: `lat`, `lng`, `radiusMeters`, `query`, `category`, `openNow`, `lateNight`, `minRating`, `surface` (`home` \| `search`), pagination. Enforces sponsored/result caps. Home/browse: Premium users receive expanded radius and uncapped organic results. Search (`surface=search`): hard 5 km locality radius for everyone; free users receive the 10 nearest shops (`total` is the in-radius count, no `nextCursor`); Premium users receive all in-radius shops. |
 | `GET /v1/discovery/trending` | public/customer | Nearby trending queries derived from live catalog and categories. |
 | `GET /v1/vendors/{vendorId}` | public/customer | Public storefront and trust metrics. |
 | `GET /v1/vendors/by-code/{nazdikwalaId}` | public/customer | Resolve unique printed ID/QR payload. |

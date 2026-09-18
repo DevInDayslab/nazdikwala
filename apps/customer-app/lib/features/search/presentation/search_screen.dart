@@ -12,6 +12,7 @@ import '../../discovery/application/discovery_provider.dart';
 import '../../discovery/data/discovery_models.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
 import '../../home/data/home_feed_models.dart';
+import '../../profile/application/profile_provider.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../../visual_search/presentation/visual_search_camera_modal.dart';
@@ -230,10 +231,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final awaitingDebounce = _hasLiveQuery && debouncedQuery != _liveQuery;
     final apiResults = (!_hasLiveQuery || debouncedQuery.isEmpty)
         ? null
-        : ref.watch(searchResultsProvider(debouncedQuery));
+        : ref.watch(searchTabResultsProvider(debouncedQuery));
     final exploreParams = _exploreParamsFor(_selectedChip);
     final discovery = ref.watch(discoveryResultProvider(exploreParams));
     final exploring = !_hasLiveQuery && !_focusNode.hasFocus;
+    final isPremium = ref.watch(profileProvider).isPremium;
 
     final suggestedSellers = discovery.maybeWhen(
       data: (result) => result.vendors
@@ -280,8 +282,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     onClearRecents: _search.clearRecents,
                     onTrendingSelect: (tag) => _submit(tag.query),
                     onPopularSelect: _onPopularSelected,
-                    onSuggestedSeeAll: () =>
-                        context.go(AppRoutes.shopsNearYou),
+                    onSuggestedSeeAll: () {
+                      if (isPremium) {
+                        context.go(AppRoutes.shopsNearYou);
+                        return;
+                      }
+                      context.push(AppRoutes.profilePremium);
+                    },
                   )
                 : ExploreGrid(
                     tiles: discovery.maybeWhen(
@@ -312,6 +319,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       setState(() => _selectedChip = chip);
                     },
                     onTileTap: _onExploreTileTap,
+                    showViewMore: !isPremium &&
+                        discovery.maybeWhen(
+                          data: (result) => result.hasMoreShops,
+                          orElse: () => false,
+                        ),
+                    onViewMore: () => context.push(AppRoutes.profilePremium),
                   ),
           ),
         ],
@@ -334,6 +347,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           lockedRegion: null,
           onResultTap: _onResultTap,
           onUnlockPremium: () => context.push(AppRoutes.profilePremium),
+          showPremiumUpsell: true,
         );
     }
 
@@ -347,7 +361,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, _) => SearchErrorBody(
         message: error.toString(),
-        onRetry: () => ref.invalidate(searchResultsProvider(query)),
+        onRetry: () => ref.invalidate(searchTabResultsProvider(query)),
       ),
       data: (result) {
         final organic = [
@@ -369,12 +383,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           orElse: () => const <SearchResultItem>[],
         );
         final merged = _mergeSponsoredResults(organic, sponsored);
+        final isPremium = ref.watch(profileProvider).isPremium;
         return SearchResultsBody(
           query: query,
           results: merged,
           lockedRegion: null,
           onResultTap: _onResultTap,
           onUnlockPremium: () => context.push(AppRoutes.profilePremium),
+          showPremiumUpsell: !isPremium && result.hasMoreShops,
         );
       },
     );

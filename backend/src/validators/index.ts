@@ -135,6 +135,7 @@ export const discoveryQuerySchema = paginationQuerySchema.extend({
   lateNight: z.coerce.boolean().optional(),
   minRating: queryNumber(z.number().min(0).max(5)).optional(),
   sortBy: z.enum(["nearby", "topRated"]).optional(),
+  surface: z.enum(["home", "search"]).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(100),
 });
 

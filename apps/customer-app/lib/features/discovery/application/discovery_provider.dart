@@ -40,6 +40,7 @@ final discoveryQueryProvider =
       lateNight: params.lateNight,
       minRating: params.minRating,
       sortBy: params.sortBy,
+      surface: params.surface,
       limit: params.limit,
       cursor: params.cursor,
     );
@@ -85,6 +86,8 @@ final vendorProductsProvider =
 const kDiscoveryPageLimit = 100;
 const kSearchPageLimit = 20;
 const kSearchRadiusMeters = 50000;
+const kSearchTabRadiusMeters = 5000;
+const kSearchSurface = 'search';
 
 final searchResultsProvider = FutureProvider.family<SearchResult, String>(
   (ref, query) async {
@@ -103,6 +106,24 @@ final searchResultsProvider = FutureProvider.family<SearchResult, String>(
   },
 );
 
+final searchTabResultsProvider = FutureProvider.family<SearchResult, String>(
+  (ref, query) async {
+    final trimmed = query.trim();
+    if (!AppConfig.useApi || trimmed.isEmpty) {
+      return const SearchResult();
+    }
+    final coordinates = ref.watch(currentCoordinatesProvider);
+    return ref.watch(discoveryRepositoryProvider).search(
+          trimmed,
+          lat: coordinates.latitude,
+          lng: coordinates.longitude,
+          radiusMeters: kSearchTabRadiusMeters,
+          limit: kDiscoveryPageLimit,
+          surface: kSearchSurface,
+        );
+  },
+);
+
 class DiscoveryQueryParams {
   const DiscoveryQueryParams({
     this.radiusMeters = 5000,
@@ -113,6 +134,7 @@ class DiscoveryQueryParams {
     this.lateNight,
     this.minRating,
     this.sortBy,
+    this.surface,
     this.limit = kDiscoveryPageLimit,
     this.cursor,
   });
@@ -125,6 +147,7 @@ class DiscoveryQueryParams {
   final bool? lateNight;
   final double? minRating;
   final String? sortBy;
+  final String? surface;
   final int limit;
   final String? cursor;
 
@@ -137,6 +160,7 @@ class DiscoveryQueryParams {
     bool? lateNight,
     double? minRating,
     String? sortBy,
+    String? surface,
     int? limit,
     String? cursor,
   }) {
@@ -149,6 +173,7 @@ class DiscoveryQueryParams {
       lateNight: lateNight ?? this.lateNight,
       minRating: minRating ?? this.minRating,
       sortBy: sortBy ?? this.sortBy,
+      surface: surface ?? this.surface,
       limit: limit ?? this.limit,
       cursor: cursor ?? this.cursor,
     );
@@ -165,6 +190,7 @@ class DiscoveryQueryParams {
         other.lateNight == lateNight &&
         other.minRating == minRating &&
         other.sortBy == sortBy &&
+        other.surface == surface &&
         other.limit == limit &&
         other.cursor == cursor;
   }
@@ -179,6 +205,7 @@ class DiscoveryQueryParams {
     lateNight,
     minRating,
     sortBy,
+    surface,
     limit,
     cursor,
   );
@@ -202,13 +229,15 @@ Future<void> refreshDiscovery(
   ref.invalidate(vendorProductsProvider);
   ref.invalidate(discoveryCategoriesProvider);
   ref.invalidate(searchResultsProvider);
+  ref.invalidate(searchTabResultsProvider);
   ref.invalidate(searchTrendingProvider);
   return ref.read(discoveryResultProvider(params).future);
 }
 
 const exploreDiscoveryParams = DiscoveryQueryParams(
   limit: kDiscoveryPageLimit,
-  radiusMeters: 50000,
+  radiusMeters: kSearchTabRadiusMeters,
+  surface: kSearchSurface,
 );
 const shopsDiscoveryParams = DiscoveryQueryParams(
   vendorKind: 'SHOP',

@@ -230,12 +230,15 @@ class DiscoveryResult {
   final List<SearchProductHit> products;
   final String? nextCursor;
   final int total;
+
+  bool get hasMoreShops => total > vendors.length;
 }
 
 class SearchResult {
   const SearchResult({
     this.products = const [],
     this.vendors = const [],
+    this.total = 0,
   });
 
   factory SearchResult.fromJson(Map<String, dynamic> json) {
@@ -244,7 +247,11 @@ class SearchResult {
         .map((item) => DiscoveryVendor.fromJson(item as Map<String, dynamic>))
         .toList();
 
-    return SearchResult(products: products, vendors: vendors);
+    return SearchResult(
+      products: products,
+      vendors: vendors,
+      total: json['total'] as int? ?? vendors.length,
+    );
   }
 
   factory SearchResult.fromDiscovery(DiscoveryResult result) {
@@ -252,11 +259,15 @@ class SearchResult {
       products: result.products,
       // Preserve backend order; labels come from isSponsored/matchLabel.
       vendors: result.vendors,
+      total: result.total,
     );
   }
 
   final List<SearchProductHit> products;
   final List<DiscoveryVendor> vendors;
+  final int total;
+
+  bool get hasMoreShops => total > vendors.length;
 }
 
 List<SearchProductHit> _parseProductHits(dynamic raw) {
@@ -304,6 +315,7 @@ class DiscoveryQuery {
     this.lateNight,
     this.minRating,
     this.sortBy,
+    this.surface,
     this.limit = 100,
     this.cursor,
   });
@@ -318,6 +330,7 @@ class DiscoveryQuery {
   final bool? lateNight;
   final double? minRating;
   final String? sortBy;
+  final String? surface;
   final int limit;
   final String? cursor;
 
@@ -333,6 +346,7 @@ class DiscoveryQuery {
       if (lateNight == true) 'lateNight': true,
       if (minRating != null) 'minRating': minRating,
       if (sortBy != null) 'sortBy': sortBy,
+      if (surface != null && surface!.isNotEmpty) 'surface': surface,
       'limit': limit,
       if (cursor != null) 'cursor': cursor,
     };

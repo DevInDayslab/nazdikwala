@@ -28,6 +28,7 @@ abstract class DiscoveryRepository {
     double? lat,
     double? lng,
     int radiusMeters = 50000,
+    String? surface,
   });
 
   Future<List<DiscoveryTrendingTag>> trending({

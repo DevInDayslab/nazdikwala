@@ -65,7 +65,7 @@ class SearchPremiumCard extends StatelessWidget {
               ),
               VGapPx(6),
               Text(
-                'Filter by brand · results beyond 10 km · ad-free',
+                'See every shop in your 5 km area',
                 style: GoogleFonts.inter(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w400,
@@ -75,7 +75,7 @@ class SearchPremiumCard extends StatelessWidget {
               ),
               VGapPx(14),
               _PremiumButton(
-                label: 'Unlock Premium',
+                label: 'View more',
                 filled: true,
                 onPressed: onUnlockPremium,
               ),
