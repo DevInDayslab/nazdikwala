@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/media/picked_image.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../domain/catalog_item.dart';
@@ -16,16 +17,20 @@ class AddEditItemScreen extends StatefulWidget {
   const AddEditItemScreen({
     super.key,
     this.initialItem,
+    this.categories,
     this.onSave,
     this.onBack,
     this.onPickPhoto,
     this.onSearchMaster,
     this.onEnhancePhoto,
+    this.onAddCategory,
   });
 
   final CatalogItem? initialItem;
+  final List<String>? categories;
   final ValueChanged<CatalogItem>? onSave;
   final VoidCallback? onBack;
+  final Future<void> Function(String name)? onAddCategory;
 
   /// Test seam for photo picking. Defaults to [ImagePicker].
   final Future<String?> Function(ImageSource source)? onPickPhoto;
@@ -42,7 +47,8 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
   late final TextEditingController _titleController;
   late final TextEditingController _descriptionController;
   late final TextEditingController _priceController;
-  late CatalogItemCategory _category;
+  late final TextEditingController _mrpController;
+  late String _category;
   late bool _isActive;
   String? _photoPath;
   String? _masterProductId;
@@ -63,13 +69,24 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
     _priceController = TextEditingController(
       text: item == null || item.priceRupees == 0 ? '' : '${item.priceRupees}',
     );
-    _category = item?.category ?? CatalogItemCategory.dairy;
+    _mrpController = TextEditingController(
+      text: item == null || item.displayMrpRupees == 0
+          ? ''
+          : '${item.displayMrpRupees}',
+    );
+    _category = item?.category.trim().isNotEmpty == true
+        ? item!.category
+        : (mergeCatalogCategories(
+                widget.categories ?? CatalogPreviewData.categories,
+              ).firstOrNull ??
+              'Snacks');
     _isActive = item?.isAvailable ?? true;
     _masterProductId = item?.masterProductId;
     _masterProductName = item?.masterProductName;
     _masterSearchController = TextEditingController();
     _titleController.addListener(_onFormChanged);
     _priceController.addListener(_onFormChanged);
+    _mrpController.addListener(_onFormChanged);
   }
 
   void _onFormChanged() {
@@ -83,6 +100,9 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
       ..dispose();
     _descriptionController.dispose();
     _priceController
+      ..removeListener(_onFormChanged)
+      ..dispose();
+    _mrpController
       ..removeListener(_onFormChanged)
       ..dispose();
     _masterSearchController.dispose();
@@ -100,13 +120,18 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
   bool get _canSave {
     final title = _titleController.text.trim();
     final price = int.tryParse(_priceController.text.trim());
-    return title.isNotEmpty && price != null && price >= 0;
+    final mrp = int.tryParse(_mrpController.text.trim());
+    return title.isNotEmpty &&
+        price != null &&
+        price >= 0 &&
+        (mrp == null || mrp >= price);
   }
 
   void _save() {
     if (!_canSave) return;
 
     final price = int.parse(_priceController.text.trim());
+    final mrp = int.tryParse(_mrpController.text.trim()) ?? price;
     final existing = widget.initialItem;
     final item = CatalogItem(
       id: existing?.id ?? 'item-${DateTime.now().millisecondsSinceEpoch}',
@@ -118,6 +143,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
       imageUrl: _photoPath ?? existing?.imageUrl,
       masterProductId: _masterProductId,
       masterProductName: _masterProductName,
+      mrpRupees: mrp,
     );
 
     if (widget.onSave != null) {
@@ -211,17 +237,37 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
 
     final path = widget.onPickPhoto != null
         ? await widget.onPickPhoto!(source)
-        : (await ImagePicker().pickImage(
-            source: source,
-            imageQuality: 90,
-          ))?.path;
+        : await _pickAndImportPhoto(source);
 
     if (!mounted || path == null) return;
     setState(() => _photoPath = path);
   }
 
+  Future<String?> _pickAndImportPhoto(ImageSource source) async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        requestFullMetadata: false,
+      );
+      if (picked == null) return null;
+      return importPickedImage(picked.path);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+      return null;
+    }
+  }
+
+  List<String> get _availableCategories => mergeCatalogCategories(
+    widget.categories ?? CatalogPreviewData.categories,
+    [if (_category.trim().isNotEmpty) _category],
+  );
+
   Future<void> _openCategoryPicker() async {
-    final selected = await showModalBottomSheet<CatalogItemCategory>(
+    final selected = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(
@@ -231,6 +277,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
       ),
       builder: (context) {
         final r = context.r;
+        final categories = _availableCategories;
         return SafeArea(
           child: Padding(
             padding: EdgeInsets.fromLTRB(r.rw(8), r.rh(8), r.rw(8), r.rh(12)),
@@ -261,11 +308,11 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
                   ),
                 ),
                 VGapPx(8),
-                for (final category in CatalogItemCategory.values)
+                for (final category in categories)
                   ListTile(
-                    key: Key('item_category_${category.name}'),
+                    key: Key('item_category_$category'),
                     title: Text(
-                      category.label,
+                      category,
                       style: GoogleFonts.inter(
                         fontSize: r.sp(14),
                         fontWeight: FontWeight.w600,
@@ -281,6 +328,23 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
                         : null,
                     onTap: () => Navigator.pop(context, category),
                   ),
+                ListTile(
+                  key: const Key('item_category_add'),
+                  leading: Icon(
+                    LucideIcons.plus,
+                    size: r.sp(18),
+                    color: AppColors.brandOrange,
+                  ),
+                  title: Text(
+                    'Add category',
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(14),
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.brandOrange,
+                    ),
+                  ),
+                  onTap: () => Navigator.pop(context, '__add__'),
+                ),
               ],
             ),
           ),
@@ -289,7 +353,26 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
     );
 
     if (!mounted || selected == null) return;
+    if (selected == '__add__') {
+      await _addCategoryFromPicker();
+      return;
+    }
     setState(() => _category = selected);
+  }
+
+  Future<void> _addCategoryFromPicker() async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => const _ItemCategoryNameDialog(),
+    );
+    if (!mounted || name == null) return;
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    if (widget.onAddCategory != null) {
+      await widget.onAddCategory!(trimmed);
+      if (!mounted) return;
+    }
+    setState(() => _category = trimmed);
   }
 
   Future<void> _searchMaster() async {
@@ -307,9 +390,9 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _searchingMaster = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -321,9 +404,14 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
       if (_titleController.text.trim().isEmpty) {
         _titleController.text = hit.name;
       }
-      if (hit.suggestedMrpMinor != null &&
-          _priceController.text.trim().isEmpty) {
-        _priceController.text = '${(hit.suggestedMrpMinor! / 100).round()}';
+      if (hit.suggestedMrpMinor != null) {
+        final rupees = (hit.suggestedMrpMinor! / 100).round();
+        if (_priceController.text.trim().isEmpty) {
+          _priceController.text = '$rupees';
+        }
+        if (_mrpController.text.trim().isEmpty) {
+          _mrpController.text = '$rupees';
+        }
       }
     });
   }
@@ -341,9 +429,9 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
       }
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
     } finally {
       if (mounted) setState(() => _enhancing = false);
     }
@@ -398,8 +486,8 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
                         photoPath: _photoPath,
                         onTap: _openPhotoPicker,
                         enhancing: _enhancing,
-                        onEnhance: widget.onEnhancePhoto == null ||
-                                _photoPath == null
+                        onEnhance:
+                            widget.onEnhancePhoto == null || _photoPath == null
                             ? null
                             : _enhancePhoto,
                       ),
@@ -518,7 +606,18 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
                       VGapPx(10),
                       _SectionCard(
                         children: [
-                          _PriceRow(controller: _priceController),
+                          _PriceRow(
+                            label: 'Selling price (₹)',
+                            controller: _priceController,
+                            fieldKey: const Key('item_price_field'),
+                          ),
+                          VGapPx(4),
+                          const Divider(height: 1, color: AppColors.border),
+                          _PriceRow(
+                            label: 'MRP (₹)',
+                            controller: _mrpController,
+                            fieldKey: const Key('item_mrp_field'),
+                          ),
                           VGapPx(4),
                           const Divider(height: 1, color: AppColors.border),
                           _CategoryRow(
@@ -803,9 +902,15 @@ class _LabeledField extends StatelessWidget {
 }
 
 class _PriceRow extends StatelessWidget {
-  const _PriceRow({required this.controller});
+  const _PriceRow({
+    required this.controller,
+    required this.label,
+    required this.fieldKey,
+  });
 
   final TextEditingController controller;
+  final String label;
+  final Key fieldKey;
 
   @override
   Widget build(BuildContext context) {
@@ -817,7 +922,7 @@ class _PriceRow extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              'Price (₹)',
+              label,
               style: GoogleFonts.inter(
                 fontSize: r.sp(14),
                 fontWeight: FontWeight.w600,
@@ -828,7 +933,7 @@ class _PriceRow extends StatelessWidget {
           SizedBox(
             width: r.rw(88),
             child: TextField(
-              key: const Key('item_price_field'),
+              key: fieldKey,
               controller: controller,
               keyboardType: TextInputType.number,
               textAlign: TextAlign.right,
@@ -857,7 +962,7 @@ class _PriceRow extends StatelessWidget {
 class _CategoryRow extends StatelessWidget {
   const _CategoryRow({required this.category, required this.onTap});
 
-  final CatalogItemCategory category;
+  final String category;
   final VoidCallback onTap;
 
   @override
@@ -882,7 +987,7 @@ class _CategoryRow extends StatelessWidget {
               ),
             ),
             Text(
-              category.label,
+              category,
               style: GoogleFonts.inter(
                 fontSize: r.sp(14),
                 fontWeight: FontWeight.w600,
@@ -938,6 +1043,52 @@ class _ActiveRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ItemCategoryNameDialog extends StatefulWidget {
+  const _ItemCategoryNameDialog();
+
+  @override
+  State<_ItemCategoryNameDialog> createState() =>
+      _ItemCategoryNameDialogState();
+}
+
+class _ItemCategoryNameDialogState extends State<_ItemCategoryNameDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _controller.text.trim();
+    if (name.isEmpty) return;
+    Navigator.pop(context, name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('New category'),
+      content: TextField(
+        key: const Key('item_category_name_field'),
+        controller: _controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(hintText: 'e.g. Beverages'),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        TextButton(onPressed: _submit, child: const Text('Add')),
+      ],
     );
   }
 }

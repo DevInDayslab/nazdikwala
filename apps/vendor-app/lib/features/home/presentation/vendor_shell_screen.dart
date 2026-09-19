@@ -10,6 +10,7 @@ import '../../../core/cache/shop_image_memory_cache.dart';
 import '../../../core/network/media_upload_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../auth/application/auth_provider.dart';
 import '../../auth/presentation/auth_screen.dart';
 import '../../catalog/application/catalog_provider.dart';
@@ -32,6 +33,7 @@ import '../../../core/notifications/vendor_push_navigation.dart';
 import '../../orders/application/orders_provider.dart';
 import '../../orders/application/vendor_ops_sync_provider.dart';
 import '../../orders/domain/order_details.dart';
+import '../../orders/domain/new_order_request.dart';
 import '../../orders/domain/rider_assignment.dart';
 import '../../orders/domain/vendor_order.dart';
 import '../../orders/presentation/new_order_request_screen.dart';
@@ -122,11 +124,25 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
       }
       _selectTab(VendorNavItem.orders);
       try {
-        final detail = await ref
-            .read(ordersProvider.notifier)
-            .loadOrderDetail(orderId);
-        if (!mounted) return;
-        await _openOrder(detail.summary.toVendorOrder());
+        final notifier = ref.read(ordersProvider.notifier);
+        final cached = notifier.peekOrderDetail(orderId);
+        if (cached != null) {
+          await _openOrder(cached.summary.toVendorOrder());
+          return;
+        }
+        await _openOrder(
+          VendorOrder(
+            id: orderId,
+            orderNumber: payload['orderNumber']?.trim() ?? '',
+            customerName: 'Customer',
+            itemCount: 0,
+            totalLabel: '—',
+            status: type == 'new_order'
+                ? VendorListOrderStatus.pending
+                : VendorListOrderStatus.preparing,
+            deliveryType: VendorOrderDeliveryType.delivery,
+          ),
+        );
       } on Object {
         if (!mounted) return;
         _selectTab(VendorNavItem.orders);
@@ -476,6 +492,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
       MaterialPageRoute(
         builder: (_) => AddEditItemScreen(
           initialItem: item,
+          categories: ref.read(catalogProvider.notifier).categories,
+          onAddCategory: (name) =>
+              ref.read(catalogProvider.notifier).addCategory(name),
           onSearchMaster: AppConfig.useApi
               ? (query) =>
                     ref.read(catalogRepositoryProvider).searchMaster(query)
@@ -582,129 +601,107 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
   Future<void> _openOrder(VendorOrder order) async {
     if (order.status == VendorListOrderStatus.pending) {
       final notifier = ref.read(ordersProvider.notifier);
-      var showedLoading = false;
-      try {
-        final cachedId = order.id?.trim();
-        final cached = cachedId == null || cachedId.isEmpty
-            ? null
-            : notifier.peekOrderDetail(cachedId);
-        if (cached == null && AppConfig.useApi) {
-          showedLoading = true;
-          unawaited(
-            showDialog<void>(
-              context: context,
-              barrierDismissible: false,
-              builder: (_) => const Center(child: CircularProgressIndicator()),
-            ),
-          );
-        }
-        final orderId = await notifier.resolveOrderId(order);
-        final detail = cached ?? await notifier.loadOrderDetail(orderId);
-        if (showedLoading && mounted) {
-          Navigator.of(context, rootNavigator: true).pop();
-          showedLoading = false;
-        }
-        if (!mounted) return;
-        await Navigator.of(context).push<void>(
-          MaterialPageRoute<void>(
-            builder: (routeContext) => NewOrderRequestScreen(
-              request: detail.toNewOrderRequest(),
-              onExpired: () {
-                _refreshDashboard();
-                if (routeContext.mounted) {
-                  Navigator.of(routeContext).pop();
-                }
-              },
-              onReject: () async {
-                await ref.read(ordersProvider.notifier).rejectOrder(order);
-                _refreshDashboard();
-                if (routeContext.mounted) {
-                  Navigator.of(routeContext).pop();
-                }
-              },
-              onAccept: (deliveryFeeMinor) async {
-                final accepted = await ref
-                    .read(ordersProvider.notifier)
-                    .acceptOrder(order, deliveryFeeMinor: deliveryFeeMinor);
-                _refreshDashboard();
-                if (!routeContext.mounted) return;
-                if (accepted.needsVendorPaymentConfirmation) {
-                  await Navigator.of(routeContext).pushReplacement(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PaymentClaimedScreen(
-                        claim: accepted.toPaymentClaim(),
-                        onPaymentReceived: () async {
-                          try {
-                            await ref
-                                .read(ordersProvider.notifier)
-                                .confirmPaymentForOrder(
-                                  accepted.summary.id,
-                                  received: true,
-                                );
-                          } catch (error) {
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(error.toString())),
-                            );
-                            return;
-                          }
-                          if (!context.mounted) return;
-                          Navigator.of(context).pushAndRemoveUntil(
-                            MaterialPageRoute<void>(
-                              builder: (_) => VendorShellScreen(
-                                shopName: _resolvedShopName(),
-                                initialTab: VendorNavItem.dashboard,
-                              ),
-                            ),
-                            (_) => false,
-                          );
-                        },
-                        onPaymentNotReceived: () async {
-                          try {
-                            await ref
-                                .read(ordersProvider.notifier)
-                                .confirmPaymentForOrder(
-                                  accepted.summary.id,
-                                  received: false,
-                                );
-                          } catch (error) {
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(error.toString())),
-                            );
-                            return;
-                          }
-                          if (routeContext.mounted) {
-                            Navigator.of(routeContext).pop();
-                          }
-                        },
-                      ),
-                    ),
-                  );
-                  return;
-                }
-
+      final cachedId = order.id?.trim();
+      final cached = cachedId == null || cachedId.isEmpty
+          ? null
+          : notifier.peekOrderDetail(cachedId);
+      final initial =
+          cached?.toNewOrderRequest() ?? NewOrderRequest.fromVendorOrder(order);
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (routeContext) => NewOrderRequestScreen(
+            request: initial,
+            requestLoader: cached == null
+                ? () => notifier.newOrderRequestFor(order)
+                : null,
+            onExpired: () {
+              _refreshDashboard();
+              if (routeContext.mounted) {
+                Navigator.of(routeContext).pop();
+              }
+            },
+            onReject: () async {
+              await ref.read(ordersProvider.notifier).rejectOrder(order);
+              _refreshDashboard();
+              if (routeContext.mounted) {
+                Navigator.of(routeContext).pop();
+              }
+            },
+            onAccept: (deliveryFeeMinor) async {
+              final accepted = await ref
+                  .read(ordersProvider.notifier)
+                  .acceptOrder(order, deliveryFeeMinor: deliveryFeeMinor);
+              _refreshDashboard();
+              if (!routeContext.mounted) return;
+              if (accepted.needsVendorPaymentConfirmation) {
                 await Navigator.of(routeContext).pushReplacement(
                   MaterialPageRoute<void>(
-                    builder: (_) => _buildOrderDetailsScreen(
-                      order: accepted.summary.toVendorOrder(),
-                      details: accepted.toOrderDetails(),
+                    builder: (_) => PaymentClaimedScreen(
+                      claim: accepted.toPaymentClaim(),
+                      onPaymentReceived: () async {
+                        try {
+                          await ref
+                              .read(ordersProvider.notifier)
+                              .confirmPaymentForOrder(
+                                accepted.summary.id,
+                                received: true,
+                              );
+                        } catch (error) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(error.toString())),
+                          );
+                          return;
+                        }
+                        if (!context.mounted) return;
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute<void>(
+                            builder: (_) => VendorShellScreen(
+                              shopName: _resolvedShopName(),
+                              initialTab: VendorNavItem.dashboard,
+                            ),
+                          ),
+                          (_) => false,
+                        );
+                      },
+                      onPaymentNotReceived: () async {
+                        try {
+                          await ref
+                              .read(ordersProvider.notifier)
+                              .confirmPaymentForOrder(
+                                accepted.summary.id,
+                                received: false,
+                              );
+                        } catch (error) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(error.toString())),
+                          );
+                          return;
+                        }
+                        if (routeContext.mounted) {
+                          Navigator.of(routeContext).pop();
+                        }
+                      },
                     ),
                   ),
                 );
-              },
-            ),
+                return;
+              }
+
+              await Navigator.of(routeContext).pushReplacement(
+                MaterialPageRoute<void>(
+                  builder: (_) => _buildOrderDetailsScreen(
+                    order: accepted.summary.toVendorOrder(),
+                    details: accepted.toOrderDetails(),
+                  ),
+                ),
+              );
+            },
           ),
-        );
-      } catch (error) {
-        if (showedLoading && mounted) {
-          Navigator.of(context, rootNavigator: true).pop();
-        }
-        if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.toString())));
-      }
+        ),
+      );
       return;
     }
 
@@ -844,7 +841,6 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
             onOnlineToggle: _cycleOnlineStatus,
             onReviewOrders: () => _selectTab(VendorNavItem.orders),
             onExpiryElapsed: _refreshDashboard,
-            onSeeAllOrders: () => _selectTab(VendorNavItem.orders),
             onAddProduct: () => _openAddEditItem(),
             onBuyAd: _openGrowthAds,
             onTimings: _openOperatingHours,
@@ -898,9 +894,14 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
                   .read(catalogProvider.notifier)
                   .setAvailability(id, isAvailable);
             },
+            onAddCategory: (name) =>
+                ref.read(catalogProvider.notifier).addCategory(name),
+            onDeleteCategory: (name) =>
+                ref.read(catalogProvider.notifier).deleteCategory(name),
           ),
           data: (items) => CatalogScreen(
             items: items,
+            categories: ref.read(catalogProvider.notifier).categories,
             onAddTap: () => _openAddEditItem(),
             onItemTap: (item) => _openAddEditItem(item: item),
             onAvailabilityChanged: (id, isAvailable) {
@@ -908,6 +909,10 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
                   .read(catalogProvider.notifier)
                   .setAvailability(id, isAvailable);
             },
+            onAddCategory: (name) =>
+                ref.read(catalogProvider.notifier).addCategory(name),
+            onDeleteCategory: (name) =>
+                ref.read(catalogProvider.notifier).deleteCategory(name),
           ),
         );
       case VendorNavItem.messages:
@@ -970,85 +975,6 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
   }
 }
 
-// ── Skeleton Pulse (repeating fade animation, mirrors customer app _HomePulse) ─
-
-class _SkeletonPulse extends StatefulWidget {
-  const _SkeletonPulse({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_SkeletonPulse> createState() => _SkeletonPulseState();
-}
-
-class _SkeletonPulseState extends State<_SkeletonPulse>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: Tween<double>(begin: 0.45, end: 1).animate(_controller),
-      child: widget.child,
-    );
-  }
-}
-
-// ── Skeleton primitives ────────────────────────────────────────────────────────
-
-class _SkeletonBar extends StatelessWidget {
-  const _SkeletonBar({
-    required this.height,
-    this.width = double.infinity,
-    this.radius = 6,
-  });
-
-  final double height;
-  final double width;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.border,
-        borderRadius: BorderRadius.circular(radius),
-      ),
-      child: SizedBox(height: height, width: width),
-    );
-  }
-}
-
-class _SkeletonCircle extends StatelessWidget {
-  const _SkeletonCircle({required this.size, this.color = AppColors.border});
-
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      child: SizedBox(width: size, height: size),
-    );
-  }
-}
-
 // ── Dashboard skeleton ─────────────────────────────────────────────────────────
 
 class _DashboardSkeleton extends StatelessWidget {
@@ -1059,7 +985,7 @@ class _DashboardSkeleton extends StatelessWidget {
     final r = context.r;
     final topInset = MediaQuery.paddingOf(context).top;
 
-    return _SkeletonPulse(
+    return SkeletonPulse(
       child: ColoredBox(
         color: AppColors.background,
         child: Column(
@@ -1074,12 +1000,12 @@ class _DashboardSkeleton extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  _SkeletonCircle(
+                  SkeletonCircle(
                     size: r.rw(44),
                     color: AppColors.vendorDarkCard,
                   ),
                   SizedBox(width: r.rw(12)),
-                  Expanded(child: _SkeletonBar(height: r.rh(15), radius: 4)),
+                  Expanded(child: SkeletonBar(height: r.rh(15), radius: 4)),
                   SizedBox(width: r.rw(8)),
                   DecoratedBox(
                     decoration: BoxDecoration(
@@ -1127,7 +1053,7 @@ class _DashboardSkeleton extends StatelessWidget {
                     ),
                     SizedBox(height: r.rh(22)),
                     // Recent orders section header + 3 rows
-                    _SkeletonBar(height: r.rh(16), width: r.rw(130), radius: 4),
+                    SkeletonBar(height: r.rh(16), width: r.rw(130), radius: 4),
                     SizedBox(height: r.rh(12)),
                     _OrderRowShell(r: r),
                     SizedBox(height: r.rh(10)),
@@ -1161,9 +1087,9 @@ class _MetricTileShell extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _SkeletonBar(height: r.rh(11), width: r.rw(60), radius: 4),
+          SkeletonBar(height: r.rh(11), width: r.rw(60), radius: 4),
           SizedBox(height: r.rh(8)),
-          _SkeletonBar(height: r.rh(22), width: r.rw(80), radius: 4),
+          SkeletonBar(height: r.rh(22), width: r.rw(80), radius: 4),
         ],
       ),
     );
@@ -1185,10 +1111,10 @@ class _QuickActionShell extends StatelessWidget {
       ),
       child: Column(
         children: [
-          _SkeletonCircle(size: r.rw(28)),
+          SkeletonCircle(size: r.rw(28)),
           SizedBox(height: r.rh(6)),
           Center(
-            child: _SkeletonBar(height: r.rh(10), width: r.rw(48), radius: 4),
+            child: SkeletonBar(height: r.rh(10), width: r.rw(48), radius: 4),
           ),
         ],
       ),
@@ -1211,15 +1137,15 @@ class _OrderRowShell extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _SkeletonCircle(size: r.rw(36)),
+          SkeletonCircle(size: r.rw(36)),
           SizedBox(width: r.rw(10)),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _SkeletonBar(height: r.rh(13), width: r.rw(100), radius: 4),
+                SkeletonBar(height: r.rh(13), width: r.rw(100), radius: 4),
                 SizedBox(height: r.rh(6)),
-                _SkeletonBar(height: r.rh(10), width: r.rw(72), radius: 4),
+                SkeletonBar(height: r.rh(10), width: r.rw(72), radius: 4),
               ],
             ),
           ),
@@ -1246,7 +1172,7 @@ class _OrdersTabSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return _SkeletonPulse(
+    return SkeletonPulse(
       child: ColoredBox(
         color: AppColors.background,
         child: SafeArea(
@@ -1256,21 +1182,21 @@ class _OrdersTabSkeleton extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _SkeletonBar(height: r.rh(28), width: r.rw(100), radius: 6),
+                SkeletonBar(height: r.rh(28), width: r.rw(100), radius: 6),
                 SizedBox(height: r.rh(18)),
                 // Tab bar
                 Row(
                   children: [
                     Expanded(
-                      child: _SkeletonBar(height: r.rh(36), radius: r.radiusSm),
+                      child: SkeletonBar(height: r.rh(36), radius: r.radiusSm),
                     ),
                     SizedBox(width: r.rw(8)),
                     Expanded(
-                      child: _SkeletonBar(height: r.rh(36), radius: r.radiusSm),
+                      child: SkeletonBar(height: r.rh(36), radius: r.radiusSm),
                     ),
                     SizedBox(width: r.rw(8)),
                     Expanded(
-                      child: _SkeletonBar(height: r.rh(36), radius: r.radiusSm),
+                      child: SkeletonBar(height: r.rh(36), radius: r.radiusSm),
                     ),
                   ],
                 ),
@@ -1300,7 +1226,7 @@ class _CatalogTabSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return _SkeletonPulse(
+    return SkeletonPulse(
       child: ColoredBox(
         color: AppColors.background,
         child: SafeArea(
@@ -1310,7 +1236,7 @@ class _CatalogTabSkeleton extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _SkeletonBar(height: r.rh(28), width: r.rw(110), radius: 6),
+                SkeletonBar(height: r.rh(28), width: r.rw(110), radius: 6),
                 SizedBox(height: r.rh(16)),
                 // Filter chips row
                 Row(
@@ -1388,9 +1314,9 @@ class _CatalogTileShell extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _SkeletonBar(height: r.rh(12), radius: 4),
+                  SkeletonBar(height: r.rh(12), radius: 4),
                   SizedBox(height: r.rh(6)),
-                  _SkeletonBar(height: r.rh(10), width: r.rw(60), radius: 4),
+                  SkeletonBar(height: r.rh(10), width: r.rw(60), radius: 4),
                 ],
               ),
             ),
@@ -1410,7 +1336,7 @@ class _MessagesTabSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return _SkeletonPulse(
+    return SkeletonPulse(
       child: ColoredBox(
         color: AppColors.background,
         child: SafeArea(
@@ -1420,7 +1346,7 @@ class _MessagesTabSkeleton extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _SkeletonBar(height: r.rh(28), width: r.rw(130), radius: 6),
+                SkeletonBar(height: r.rh(28), width: r.rw(130), radius: 6),
                 SizedBox(height: r.rh(16)),
                 _ThreadRowShell(r: r),
                 SizedBox(height: r.rh(10)),
@@ -1453,20 +1379,20 @@ class _ThreadRowShell extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _SkeletonCircle(size: r.rw(42)),
+          SkeletonCircle(size: r.rw(42)),
           SizedBox(width: r.rw(12)),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _SkeletonBar(height: r.rh(13), width: r.rw(120), radius: 4),
+                SkeletonBar(height: r.rh(13), width: r.rw(120), radius: 4),
                 SizedBox(height: r.rh(6)),
-                _SkeletonBar(height: r.rh(10), radius: 4),
+                SkeletonBar(height: r.rh(10), radius: 4),
               ],
             ),
           ),
           SizedBox(width: r.rw(12)),
-          _SkeletonBar(height: r.rh(10), width: r.rw(32), radius: 4),
+          SkeletonBar(height: r.rh(10), width: r.rw(32), radius: 4),
         ],
       ),
     );

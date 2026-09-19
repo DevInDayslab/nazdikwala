@@ -48,6 +48,7 @@ export function createServices(repos: Repositories, config: Env) {
     whatsapp,
   );
   const wallet = new WalletService(repos, config);
+  const ads = new AdsService(repos, wallet);
   const payment = new PaymentService(repos, config, { wallet, subscription });
   const order = new OrderService(repos, config, {
     notify: notificationDispatch,
@@ -60,15 +61,14 @@ export function createServices(repos: Repositories, config: Env) {
   const vendor = new VendorService(repos, config);
   const vendorCatalog = new VendorCatalogService(repos, notificationDispatch);
   const messaging = new MessagingService(repos);
-  const verticals = new VerticalsService(repos, notificationDispatch);
-  const admin = new AdminService(repos, config, notificationDispatch);
+  const verticals = new VerticalsService(repos, notificationDispatch, ads);
+  const admin = new AdminService(repos, config, notificationDispatch, media);
   const orderScheduler = new OrderSchedulerService(repos, notificationDispatch);
   const device = new DeviceService(repos);
   const report = new ReportService(repos);
-  const ads = new AdsService(repos, wallet);
   const masterCatalog = new MasterCatalogService(repos);
   const billingBaba = new BillingBabaService(repos);
-  const visualSearch = new VisualSearchService(repos, config);
+  const visualSearch = new VisualSearchService(repos, config, media);
   const delivery = new DeliveryService(repos, config, notificationDispatch);
   const eventTickets = new EventTicketService(repos, config);
 

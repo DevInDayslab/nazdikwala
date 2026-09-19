@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vendor_app/features/orders/domain/new_order_request.dart';
 import 'package:vendor_app/features/orders/domain/vendor_order.dart';
 import 'package:vendor_app/features/orders/domain/vendor_order_api.dart';
 
@@ -167,5 +168,68 @@ void main() {
     });
     expect(missing.toVendorOrder().acceptWindow, const Duration(minutes: 5));
     expect(missing.needsPreparation, isTrue);
+  });
+
+  test('maps uploaded customer photo and keeps missing photos empty', () {
+    final withPhoto = VendorOrderApiDetail.fromJson({
+      'id': 'order-photo',
+      'orderNumber': 'NW-PHOTO',
+      'orderStatus': 'ACCEPTED',
+      'fulfillmentType': 'VENDOR_DELIVERY',
+      'totalAmountMinor': 10000,
+      'customer': {
+        'name': 'Rahul Sharma',
+        'phone': '9812344556',
+        'imageUrl': '/v1/media/avatar-1/content',
+      },
+      'items': [
+        {'name': 'Milk', 'quantity': 1, 'lineTotalMinor': 10000},
+      ],
+      'bill': {'taxAmountMinor': 0},
+    });
+    expect(
+      withPhoto.toOrderDetails().customerPhotoUrl,
+      '/v1/media/avatar-1/content',
+    );
+    expect(
+      withPhoto.toNewOrderRequest().customerPhotoUrl,
+      '/v1/media/avatar-1/content',
+    );
+    expect(
+      withPhoto.summary.toVendorOrder().customerPhotoUrl,
+      '/v1/media/avatar-1/content',
+    );
+
+    final withoutPhoto = VendorOrderApiSummary.fromJson({
+      'id': 'order-no-photo',
+      'orderNumber': 'NW-NP',
+      'orderStatus': 'ACCEPTED',
+      'fulfillmentType': 'VENDOR_DELIVERY',
+      'totalAmountMinor': 100,
+      'customer': {'name': 'Rahul Sharma', 'phone': '9812344556'},
+    });
+    expect(withoutPhoto.toVendorOrder().customerPhotoUrl, isNull);
+  });
+
+  test('list shell maps pending order without waiting on detail', () {
+    const order = VendorOrder(
+      id: 'order-pending',
+      orderNumber: '#1032',
+      customerName: 'Rahul Sharma',
+      itemCount: 2,
+      totalLabel: '₹450',
+      status: VendorListOrderStatus.pending,
+      deliveryType: VendorOrderDeliveryType.delivery,
+      distanceLabel: '1.2 km',
+      itemSummaries: ['2x Paneer Butter Masala', '4x Tandoori Roti'],
+    );
+
+    final request = NewOrderRequest.fromVendorOrder(order);
+    expect(request.customerName, 'Rahul Sharma');
+    expect(request.customerInitials, 'RS');
+    expect(request.items, hasLength(2));
+    expect(request.items.first.displayName, '2x Paneer Butter Masala');
+    expect(request.totalLabel, '₹450');
+    expect(request.phoneE164, isEmpty);
   });
 }

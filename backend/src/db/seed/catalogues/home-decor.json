@@ -1,0 +1,159 @@
+{
+  "categorySlug": "home-decor",
+  "kind": "product",
+  "filters": [
+    "Lighting",
+    "Decor",
+    "Kitchen",
+    "Storage"
+  ],
+  "items": [
+    {
+      "sku": "table-lamp",
+      "name": "Table Lamp",
+      "section": "Lighting",
+      "suggestedMrpRupees": 799,
+      "image": "lamp"
+    },
+    {
+      "sku": "led-strip",
+      "name": "LED Strip Light 5m",
+      "section": "Lighting",
+      "suggestedMrpRupees": 349,
+      "image": "led-strip"
+    },
+    {
+      "sku": "night-lamp",
+      "name": "Night Lamp",
+      "section": "Lighting",
+      "suggestedMrpRupees": 199,
+      "image": "lamp"
+    },
+    {
+      "sku": "ceiling-light",
+      "name": "Ceiling Light",
+      "section": "Lighting",
+      "suggestedMrpRupees": 899,
+      "image": "lamp"
+    },
+    {
+      "sku": "wall-frame",
+      "name": "Wall Photo Frame",
+      "section": "Decor",
+      "suggestedMrpRupees": 349,
+      "image": "frame"
+    },
+    {
+      "sku": "cushion-cover-set",
+      "name": "Cushion Cover Set of 4",
+      "section": "Decor",
+      "suggestedMrpRupees": 499,
+      "image": "cushion"
+    },
+    {
+      "sku": "door-mat",
+      "name": "Door Mat",
+      "section": "Decor",
+      "suggestedMrpRupees": 249,
+      "image": "mat"
+    },
+    {
+      "sku": "curtain-set",
+      "name": "Window Curtain Pair",
+      "section": "Decor",
+      "suggestedMrpRupees": 699,
+      "image": "curtain"
+    },
+    {
+      "sku": "artificial-plant",
+      "name": "Artificial Plant",
+      "section": "Decor",
+      "suggestedMrpRupees": 299,
+      "image": "plant"
+    },
+    {
+      "sku": "wall-clock",
+      "name": "Wall Clock",
+      "section": "Decor",
+      "suggestedMrpRupees": 449,
+      "image": "clock"
+    },
+    {
+      "sku": "steel-bottle",
+      "name": "Steel Water Bottle",
+      "section": "Kitchen",
+      "suggestedMrpRupees": 249,
+      "image": "bottle"
+    },
+    {
+      "sku": "lunch-box",
+      "name": "Steel Lunch Box",
+      "section": "Kitchen",
+      "suggestedMrpRupees": 349,
+      "image": "lunchbox"
+    },
+    {
+      "sku": "nonstick-tawa",
+      "name": "Non-stick Tawa",
+      "section": "Kitchen",
+      "suggestedMrpRupees": 499,
+      "image": "tawa"
+    },
+    {
+      "sku": "pressure-cooker-3l",
+      "name": "Pressure Cooker 3L",
+      "section": "Kitchen",
+      "suggestedMrpRupees": 1299,
+      "image": "cooker"
+    },
+    {
+      "sku": "storage-box",
+      "name": "Plastic Storage Box",
+      "section": "Storage",
+      "suggestedMrpRupees": 199,
+      "image": "box"
+    },
+    {
+      "sku": "hanger-pack",
+      "name": "Clothes Hangers Pack",
+      "section": "Storage",
+      "suggestedMrpRupees": 149,
+      "image": "hanger"
+    },
+    {
+      "sku": "bedside-lamp",
+      "name": "Bedside Lamp",
+      "section": "Lighting",
+      "suggestedMrpRupees": 599,
+      "image": "lamp"
+    },
+    {
+      "sku": "fairy-lights",
+      "name": "Fairy Lights",
+      "section": "Lighting",
+      "suggestedMrpRupees": 249,
+      "image": "led-strip"
+    },
+    {
+      "sku": "vase",
+      "name": "Ceramic Vase",
+      "section": "Decor",
+      "suggestedMrpRupees": 399,
+      "image": "vase"
+    },
+    {
+      "sku": "steel-kadai",
+      "name": "Steel Kadai",
+      "section": "Kitchen",
+      "suggestedMrpRupees": 699,
+      "image": "tawa"
+    },
+    {
+      "sku": "underbed-box",
+      "name": "Underbed Storage Box",
+      "section": "Storage",
+      "suggestedMrpRupees": 349,
+      "image": "box"
+    }
+  ]
+}

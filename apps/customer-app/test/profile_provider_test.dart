@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:customer_app/core/config/app_config.dart';
 import 'package:customer_app/core/network/api_client.dart';
 import 'package:customer_app/core/storage/token_storage.dart';
@@ -6,6 +8,7 @@ import 'package:customer_app/features/profile/application/profile_provider.dart'
 import 'package:customer_app/features/profile/data/profile_models.dart';
 import 'package:customer_app/features/profile/data/wallet_models.dart';
 import 'package:customer_app/features/profile/data/wallet_repository.dart';
+import 'package:customer_app/features/profile/repository/profile_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -58,7 +61,9 @@ void main() {
     addTearDown(container.dispose);
 
     final bornOn = DateTime(1998, 4, 12);
-    await container.read(profileProvider.notifier).saveProfileDetails(
+    await container
+        .read(profileProvider.notifier)
+        .saveProfileDetails(
           name: 'Rahul Sharma',
           email: 'rahul.sharma@email.com',
           gender: 'Male',
@@ -70,6 +75,83 @@ void main() {
     expect(profile.email, 'rahul.sharma@email.com');
     expect(profile.gender, 'Male');
     expect(profile.dateOfBirth, bornOn);
+  });
+
+  test('saveProfileDetails applies local name before the API returns', () async {
+    AppConfig.useApiOverride = true;
+    addTearDown(() => AppConfig.useApiOverride = null);
+
+    final slow = _SlowSaveRepo();
+    addTearDown(() {
+      if (!slow.gate.isCompleted) slow.gate.complete();
+    });
+    final container = ProviderContainer(
+      overrides: [profileRepositoryProvider.overrideWithValue(slow)],
+    );
+    addTearDown(container.dispose);
+
+    final pending = container.read(profileProvider.notifier).saveProfileDetails(
+          name: 'Asha Kumar',
+          email: 'asha@email.com',
+        );
+    expect(container.read(profileProvider).name, 'Asha Kumar');
+    expect(container.read(profileProvider).email, 'asha@email.com');
+    expect(slow.finished, isFalse);
+
+    slow.gate.complete();
+    await pending;
+    expect(slow.finished, isTrue);
+  });
+
+  test(
+    'updateProfileImage uploads then stores the returned media URL',
+    () async {
+      AppConfig.useApiOverride = true;
+      addTearDown(() => AppConfig.useApiOverride = false);
+
+      final fake = FakeProfileRepository();
+      final container = ProviderContainer(
+        overrides: [profileRepositoryProvider.overrideWithValue(fake)],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(profileProvider.notifier).updateProfileImage(const [
+        0xff,
+        0xd8,
+        0xff,
+        0xd9,
+      ]);
+
+      expect(fake.lastUploadedBytes, const [0xff, 0xd8, 0xff, 0xd9]);
+      expect(
+        container.read(profileProvider).profileImageUrl,
+        '/v1/media/fake-avatar/content',
+      );
+    },
+  );
+
+  test('name then profile photo both persist on the user', () async {
+    AppConfig.useApiOverride = true;
+    addTearDown(() => AppConfig.useApiOverride = false);
+
+    final fake = FakeProfileRepository();
+    final container = ProviderContainer(
+      overrides: [profileRepositoryProvider.overrideWithValue(fake)],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(profileProvider.notifier).updateName('Asha Verma');
+    await container.read(profileProvider.notifier).updateProfileImage(const [
+      0xff,
+      0xd8,
+      0xff,
+      0xd9,
+    ]);
+
+    final profile = container.read(profileProvider);
+    expect(profile.name, 'Asha Verma');
+    expect(profile.profileImageUrl, '/v1/media/fake-avatar/content');
+    expect(fake.lastUploadedBytes, const [0xff, 0xd8, 0xff, 0xd9]);
   });
 
   test('customer wallet JSON uses paise and credit signs', () {
@@ -94,6 +176,8 @@ void main() {
       'isPremium': true,
       'subscription': {
         'status': 'ACTIVE',
+        'provider': 'RAZORPAY',
+        'startsAt': '2026-09-19T00:00:00.000Z',
         'expiresAt': '2026-10-04T00:00:00.000Z',
         'plan': {'name': 'Nazdikwala Premium'},
       },
@@ -101,6 +185,9 @@ void main() {
     expect(status.isPremium, isTrue);
     expect(status.planName, 'Nazdikwala Premium');
     expect(status.status, 'ACTIVE');
+    expect(status.provider, 'RAZORPAY');
+    expect(status.isWallet, isFalse);
+    expect(status.startsAt, DateTime.parse('2026-09-19T00:00:00.000Z'));
     expect(status.expiresAt, DateTime.parse('2026-10-04T00:00:00.000Z'));
     expect(status.priceMinor, 9900);
   });
@@ -118,9 +205,7 @@ void main() {
       ),
     );
     final container = ProviderContainer(
-      overrides: [
-        walletRepositoryProvider.overrideWithValue(wallet),
-      ],
+      overrides: [walletRepositoryProvider.overrideWithValue(wallet)],
     );
     addTearDown(container.dispose);
 
@@ -130,6 +215,47 @@ void main() {
     final profile = container.read(profileProvider);
     expect(profile.isPremium, isTrue);
     expect(profile.premiumPlanName, 'Nazdikwala Premium');
+  });
+
+  test('UserProfile.fromJson reads stored ordersCount', () {
+    final profile = UserProfile.fromJson({
+      'id': 'user-1',
+      'phone': '+919876543210',
+      'ordersCount': 4,
+    });
+    expect(profile.ordersCount, 4);
+  });
+
+  test('recordPlacedOrder increments the profile order count', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final before = container.read(profileProvider).ordersCount;
+    container.read(profileProvider.notifier).recordPlacedOrder();
+    expect(container.read(profileProvider).ordersCount, before + 1);
+  });
+
+  test('refreshOrdersCount uses GET /v1/me ordersCount', () async {
+    AppConfig.useApiOverride = true;
+    addTearDown(() => AppConfig.useApiOverride = false);
+
+    final container = ProviderContainer(
+      overrides: [
+        profileRepositoryProvider.overrideWithValue(
+          FakeProfileRepository(
+            user: const UserProfile(
+              id: 'user-1',
+              phone: '+919876543210',
+              ordersCount: 4,
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(profileProvider.notifier).refreshOrdersCount();
+    expect(container.read(profileProvider).ordersCount, 4);
   });
 
   test('cancelPremiumSubscription refreshes status afterwards', () async {
@@ -153,29 +279,34 @@ void main() {
     expect(container.read(profileProvider).isPremium, isFalse);
   });
 
-  test('confirmPremiumCheckout verifies Razorpay then refreshes status', () async {
-    AppConfig.useApiOverride = true;
-    addTearDown(() => AppConfig.useApiOverride = false);
+  test(
+    'confirmPremiumCheckout verifies Razorpay then refreshes status',
+    () async {
+      AppConfig.useApiOverride = true;
+      addTearDown(() => AppConfig.useApiOverride = false);
 
-    final wallet = _FakeWalletRepository(
-      subscription: const PremiumSubscriptionStatus(isPremium: false),
-    );
-    final container = ProviderContainer(
-      overrides: [
-        walletRepositoryProvider.overrideWithValue(wallet),
-        profileRepositoryProvider.overrideWithValue(FakeProfileRepository()),
-      ],
-    );
-    addTearDown(container.dispose);
+      final wallet = _FakeWalletRepository(
+        subscription: const PremiumSubscriptionStatus(isPremium: false),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          walletRepositoryProvider.overrideWithValue(wallet),
+          profileRepositoryProvider.overrideWithValue(FakeProfileRepository()),
+        ],
+      );
+      addTearDown(container.dispose);
 
-    await container.read(profileProvider.notifier).confirmPremiumCheckout(
-          razorpaySubscriptionId: 'sub_test',
-          razorpayPaymentId: 'pay_test',
-          razorpaySignature: 'sig',
-        );
-    expect(wallet.verifyCalls, 1);
-    expect(container.read(profileProvider).isPremium, isTrue);
-  });
+      await container
+          .read(profileProvider.notifier)
+          .confirmPremiumCheckout(
+            razorpaySubscriptionId: 'sub_test',
+            razorpayPaymentId: 'pay_test',
+            razorpaySignature: 'sig',
+          );
+      expect(wallet.verifyCalls, 1);
+      expect(container.read(profileProvider).isPremium, isTrue);
+    },
+  );
 
   test('payPremiumWithWallet activates premium and refreshes wallet', () async {
     AppConfig.useApiOverride = true;
@@ -201,7 +332,7 @@ void main() {
 
 class _FakeWalletRepository extends WalletRepository {
   _FakeWalletRepository({required this.subscription})
-      : super(_UnusedApiClient());
+    : super(_UnusedApiClient());
 
   PremiumSubscriptionStatus subscription;
   var getCalls = 0;
@@ -261,4 +392,34 @@ class _UnusedApiClient extends ApiClient {
 class _ThrowingPrefs implements SharedPreferences {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _SlowSaveRepo extends FakeProfileRepository {
+  var finished = false;
+  final gate = Completer<void>();
+
+  @override
+  Future<UserProfile> updateProfile({
+    String? name,
+    String? email,
+    String? gender,
+    DateTime? dateOfBirth,
+    String? profileImageUrl,
+    bool? orderUpdatesEnabled,
+    bool? offersEnabled,
+    bool? smsAlertsEnabled,
+  }) async {
+    await gate.future;
+    finished = true;
+    return super.updateProfile(
+      name: name,
+      email: email,
+      gender: gender,
+      dateOfBirth: dateOfBirth,
+      profileImageUrl: profileImageUrl,
+      orderUpdatesEnabled: orderUpdatesEnabled,
+      offersEnabled: offersEnabled,
+      smsAlertsEnabled: smsAlertsEnabled,
+    );
+  }
 }

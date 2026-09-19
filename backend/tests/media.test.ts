@@ -129,6 +129,54 @@ describe("media content access", () => {
     expect(publicResponse.statusCode).toBe(403);
   }, 30000);
 
+  it("lets anyone read an uploaded UPI QR", async () => {
+    if (!hasDatabase || !app.services) return;
+
+    const phone = `98762${Date.now().toString().slice(-5)}`;
+    const verifyResponse = await app.inject({
+      method: "POST",
+      url: "/v1/auth/vendor/otp/verify",
+      payload: { phone, otp: "123456" },
+    });
+    expect(verifyResponse.statusCode).toBe(200);
+    const { accessToken } = verifyResponse.json() as { accessToken: string };
+
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+    const intentResponse = await app.inject({
+      method: "POST",
+      url: "/v1/media/upload-intents",
+      headers: { authorization: `Bearer ${accessToken}` },
+      payload: {
+        purpose: "upi_qr",
+        contentType: "image/jpeg",
+        byteSize: jpeg.byteLength,
+      },
+    });
+    expect(intentResponse.statusCode).toBe(200);
+    const intent = intentResponse.json() as {
+      assetId: string;
+      uploadUrl: string;
+    };
+
+    const uploadResponse = await app.inject({
+      method: "PUT",
+      url: intent.uploadUrl,
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        "content-type": "image/jpeg",
+      },
+      payload: jpeg,
+    });
+    expect(uploadResponse.statusCode).toBe(200);
+
+    const publicResponse = await app.inject({
+      method: "GET",
+      url: `/v1/media/${intent.assetId}/content`,
+    });
+    expect(publicResponse.statusCode).toBe(200);
+    expect(publicResponse.headers["content-type"]).toContain("image/jpeg");
+  }, 30000);
+
   it("rejects enhance when GEMINI_API_KEY is unset", async () => {
     if (!hasDatabase || !app.services) return;
     if (process.env.GEMINI_API_KEY?.trim()) return;
@@ -190,5 +238,57 @@ describe("media content access", () => {
     expect(enhanceResponse.statusCode).toBe(422);
     const body = enhanceResponse.json() as { message?: string };
     expect(body.message).toContain("GEMINI_API_KEY");
+  }, 30000);
+
+  it("lets the owner delete an unused uploaded image", async () => {
+    if (!hasDatabase || !app.services) return;
+
+    const phone = `98761${Date.now().toString().slice(-5)}`;
+    const verifyResponse = await app.inject({
+      method: "POST",
+      url: "/v1/auth/vendor/otp/verify",
+      payload: { phone, otp: "123456" },
+    });
+    expect(verifyResponse.statusCode).toBe(200);
+    const { accessToken } = verifyResponse.json() as { accessToken: string };
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+    const intentResponse = await app.inject({
+      method: "POST",
+      url: "/v1/media/upload-intents",
+      headers: { authorization: `Bearer ${accessToken}` },
+      payload: {
+        purpose: "product_image",
+        contentType: "image/jpeg",
+        byteSize: jpeg.byteLength,
+      },
+    });
+    expect(intentResponse.statusCode).toBe(200);
+    const intent = intentResponse.json() as {
+      assetId: string;
+      uploadUrl: string;
+    };
+    const uploadResponse = await app.inject({
+      method: "PUT",
+      url: intent.uploadUrl,
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        "content-type": "image/jpeg",
+      },
+      payload: jpeg,
+    });
+    expect(uploadResponse.statusCode).toBe(200);
+
+    const deleted = await app.inject({
+      method: "DELETE",
+      url: `/v1/media/${intent.assetId}`,
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    expect(deleted.statusCode).toBe(200);
+
+    const missing = await app.inject({
+      method: "GET",
+      url: `/v1/media/${intent.assetId}/content`,
+    });
+    expect(missing.statusCode).toBe(404);
   }, 30000);
 });

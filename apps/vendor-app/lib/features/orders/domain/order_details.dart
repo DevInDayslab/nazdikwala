@@ -91,13 +91,10 @@ class OrderDetails {
 
   bool get needsVendorPaymentConfirmation =>
       isDirectUpi &&
-      (paymentStatus == 'CUSTOMER_MARKED_PAID' ||
-          paymentStatus == 'DISPUTED');
+      (paymentStatus == 'CUSTOMER_MARKED_PAID' || paymentStatus == 'DISPUTED');
 
   bool get isAwaitingCustomerPayment =>
-      isDirectUpi &&
-      paymentStatus == 'PENDING' &&
-      orderStatus == 'CONFIRMED';
+      isDirectUpi && paymentStatus == 'PENDING' && orderStatus == 'CONFIRMED';
 
   bool get isPaymentBlockingFulfillment {
     if (!isDirectUpi) return false;
@@ -198,8 +195,7 @@ class OrderDetails {
       'REJECTED',
       'CANCELLED',
     };
-    return ready.contains(orderStatus) &&
-        open.contains(platformDeliveryStatus);
+    return ready.contains(orderStatus) && open.contains(platformDeliveryStatus);
   }
 
   bool get canConfirmDirectUpiRefund => pendingRefundId != null;
@@ -347,16 +343,14 @@ class OrderDetails {
       paymentStatus: order.paymentStatus,
       customerName: name,
       customerInitials: _initialsFor(name),
-      customerPhotoUrl:
-          order.customerPhotoUrl ?? CustomerPreviewPhotos.forName(name),
+      customerPhotoUrl: order.customerPhotoUrl,
       distanceLabel: order.fulfillmentTypeCode == 'SELF_PICKUP'
           ? pickupCollectCopy
           : order.distanceLabel ?? 'Nearby',
       phoneLabel: '',
       phoneE164: '',
       items: [
-        for (final summary in order.itemSummaries)
-          _itemFromSummary(summary),
+        for (final summary in order.itemSummaries) _itemFromSummary(summary),
       ],
       taxesLabel: '—',
       totalLabel: order.totalLabel,
@@ -382,11 +376,7 @@ class OrderDetails {
   static OrderDetailsLineItem _itemFromSummary(String summary) {
     final match = RegExp(r'^(\d+)x\s+(.+)$').firstMatch(summary.trim());
     if (match == null) {
-      return OrderDetailsLineItem(
-        quantity: 1,
-        name: summary,
-        priceLabel: '',
-      );
+      return OrderDetailsLineItem(quantity: 1, name: summary, priceLabel: '');
     }
     return OrderDetailsLineItem(
       quantity: int.parse(match.group(1)!),

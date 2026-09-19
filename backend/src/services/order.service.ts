@@ -19,9 +19,11 @@ import {
   conflict,
   forbidden,
   notFound,
+  isPgUniqueViolation,
   unprocessable,
 } from "../utils/errors.js";
 import { generateOrderNumber } from "../utils/crypto.js";
+import { toPublicMediaUrl } from "../utils/media-url.js";
 import { fromMinorUnits, parseNumeric, toMinorUnits } from "../utils/money.js";
 import {
   serializeOrderDetail,
@@ -42,6 +44,10 @@ import {
 } from "../utils/razorpay.js";
 
 const ACCEPTANCE_WINDOW_MS = 5 * 60 * 1000;
+
+function orderIdempotencyStorageKey(userId: string, key: string) {
+  return `order:${userId}:${key}`;
+}
 
 function vendorFulfillmentLabel(
   fulfillmentType: "SELF_PICKUP" | "VENDOR_DELIVERY" | "PARTNER_DELIVERY",
@@ -254,6 +260,7 @@ export class OrderService {
       delivery,
       refunds,
       disputes,
+      review,
     ] = await Promise.all([
       this.repos.vendor.findById(order.vendorId),
       this.repos.order.listItems(order.id),
@@ -268,6 +275,7 @@ export class OrderService {
       ).getOrderDelivery(order.id),
       this.repos.payment.listRefundsForOrder(order.id),
       this.repos.payment.listDisputesForOrder(order.id),
+      this.repos.order.findReviewForOrder(order.id),
     ]);
     if (!vendor) throw notFound("Vendor not found");
 
@@ -321,6 +329,7 @@ export class OrderService {
       })),
       ...(distance ?? {}),
       needsPreparation,
+      rating: review?.rating ?? null,
     });
   }
 
@@ -337,11 +346,15 @@ export class OrderService {
     },
     idempotencyKey?: string,
   ) {
-    if (idempotencyKey) {
-      const existing = await this.repos.order.getIdempotency(idempotencyKey);
-      if (existing?.responseBody) {
-        return JSON.parse(existing.responseBody);
-      }
+    const storedIdempotencyKey = idempotencyKey
+      ? orderIdempotencyStorageKey(userId, idempotencyKey)
+      : undefined;
+    if (storedIdempotencyKey) {
+      const cached = await this.readCreateOrderIdempotency(
+        userId,
+        storedIdempotencyKey,
+      );
+      if (cached) return cached;
     }
 
     const vendor = await this.repos.vendor.findVerifiedById(input.vendorId);
@@ -600,17 +613,55 @@ export class OrderService {
       actions,
     };
 
-    if (idempotencyKey) {
-      await this.repos.order.saveIdempotency(
-        idempotencyKey,
-        userId,
-        "order",
-        order.id,
-        JSON.stringify(response),
-      );
+    if (storedIdempotencyKey) {
+      try {
+        await this.repos.order.saveIdempotency(
+          storedIdempotencyKey,
+          userId,
+          "order",
+          order.id,
+          JSON.stringify(response),
+        );
+      } catch (error) {
+        if (!isPgUniqueViolation(error)) throw error;
+        const cached = await this.readCreateOrderIdempotency(
+          userId,
+          storedIdempotencyKey,
+        );
+        if (cached) return cached;
+      }
     }
 
     return response;
+  }
+
+  private async readCreateOrderIdempotency(userId: string, storedKey: string) {
+    const existing = await this.repos.order.getIdempotency(storedKey);
+    if (!existing?.responseBody || existing.userId !== userId) {
+      return null;
+    }
+
+    let cached: { order?: { id?: string } };
+    try {
+      cached = JSON.parse(existing.responseBody) as { order?: { id?: string } };
+    } catch {
+      await this.repos.order.deleteIdempotency(storedKey);
+      return null;
+    }
+
+    const orderId = existing.resourceId ?? cached.order?.id;
+    if (!orderId) {
+      await this.repos.order.deleteIdempotency(storedKey);
+      return null;
+    }
+
+    const stillThere = await this.repos.order.findByIdForUser(orderId, userId);
+    if (!stillThere) {
+      await this.repos.order.deleteIdempotency(storedKey);
+      return null;
+    }
+
+    return cached;
   }
 
   async cancelOrder(userId: string, orderId: string, reason?: string) {
@@ -2135,7 +2186,7 @@ export class PaymentService {
       orderNumber: order.orderNumber,
       vendorName: vendor?.name ?? null,
       upiId: profile.upiId,
-      upiQrUrl: profile.upiQrUrl,
+      upiQrUrl: toPublicMediaUrl(profile.upiQrUrl),
       amountMinor: toMinorUnits(parseNumeric(order.totalAmount)),
       amount: amountMajor,
       currency: "INR",

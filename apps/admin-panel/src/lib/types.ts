@@ -51,12 +51,22 @@ export type AdminUser = {
   phone: string;
   email: string | null;
   name: string | null;
+  shopName: string | null;
   role: UserRole;
   isActive: boolean;
   isPremium: boolean;
   isVerified: boolean;
   createdAt: string;
 };
+
+export function adminUserDisplayName(
+  user: Pick<AdminUser, "name" | "shopName" | "role">,
+) {
+  if (user.role === "VENDOR") {
+    return user.shopName?.trim() || user.name?.trim() || "—";
+  }
+  return user.name?.trim() || "—";
+}
 
 export type VendorSummary = {
   id: string;

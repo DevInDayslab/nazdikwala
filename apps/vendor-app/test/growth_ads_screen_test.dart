@@ -47,6 +47,8 @@ void main() {
     expect(find.text('LAUNCH NEW CAMPAIGN'), findsOneWidget);
     expect(find.text('Promote Shop'), findsOneWidget);
     expect(find.text('Promote Product'), findsOneWidget);
+    expect(find.text('Category Boost'), findsOneWidget);
+    expect(find.text('Job Boost'), findsOneWidget);
     expect(find.text('CAMPAIGN PERFORMANCE'), findsOneWidget);
     expect(find.text('Impressions'), findsOneWidget);
     expect(find.text('YOUR CAMPAIGNS'), findsOneWidget);

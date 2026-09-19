@@ -455,6 +455,7 @@ Central identity record for a person using Nazdikwala.
 | `role` | enum | `CUSTOMER`, `VENDOR`, `DELIVERY_PARTNER`, `ADMIN` |
 | `is_verified` | boolean | Verification status |
 | `is_active` | boolean | Account status |
+| `orders_count` | integer | Cached count of placed orders |
 | `created_at` | timestamptz | Required |
 | `updated_at` | timestamptz | Required |
 
@@ -634,24 +635,29 @@ Hierarchical platform categories.
 
 ## 9.2 `master_products`
 
-Global product catalogue.
+Global product / dish / service catalogue. Seeded from JSON files; insert-if-missing by `sku`. Admin writes win on later seeds.
 
 Examples:
 
 - Maggi
 - Amul Milk
-- Paracetamol
+- OTC pharmacy items
 
 | Field | Type |
 |---|---|
 | `id` | UUID |
+| `sku` | varchar unique |
 | `name` | varchar |
 | `brand` | varchar |
-| `category_id` | UUID |
+| `category_slug` | varchar |
+| `section` | varchar |
+| `quantity_label` | varchar |
+| `kind` | enum (`product` \| `dish` \| `service`) |
+| `barcode` | varchar |
+| `image_url` | text |
 | `description` | text |
-| `image_asset_id` | UUID |
-| `standard_mrp` | numeric(12,2) |
-| `metadata` | jsonb |
+| `suggested_mrp` | numeric(12,2) |
+| `is_veg` | boolean nullable |
 | `is_active` | boolean |
 | `created_at` | timestamptz |
 | `updated_at` | timestamptz |
@@ -699,14 +705,9 @@ Vendor-specific product catalogue entries.
 | `mrp` | numeric(12,2) |
 | `is_available` | boolean |
 | `is_active` | boolean |
+| `needs_review` | boolean |
 | `created_at` | timestamptz |
 | `updated_at` | timestamptz |
-
-Types:
-
-```text
-PRODUCT
-```
 
 Services are represented through the dedicated `services` table.
 
@@ -1470,8 +1471,9 @@ Vendor-provided local services.
 | `description` | text |
 | `price` | numeric(12,2) |
 | `duration_minutes` | integer |
-| `image_asset_id` | UUID |
+| `image_url` | text |
 | `is_available` | boolean |
+| `needs_review` | boolean |
 | `created_at` | timestamptz |
 | `updated_at` | timestamptz |
 
@@ -2225,6 +2227,8 @@ Development seed data may contain:
 - Advertisement products
 - Subscription plans
 - Development admin account
+
+Platform categories and `master_products` seed is bootstrap-only (`onConflictDoNothing`). Later seeds do not overwrite admin writes.
 
 Never store the following inside seed files:
 

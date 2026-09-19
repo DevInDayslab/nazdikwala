@@ -10,6 +10,7 @@ import '../domain/fulfillment_onboarding_config.dart';
 import '../domain/onboarding_steps.dart';
 import '../domain/vendor_business_category.dart';
 import 'store_timings_screen.dart';
+import 'widgets/upi_qr_upload_card.dart';
 
 class FulfillmentPaymentScreen extends ConsumerStatefulWidget {
   const FulfillmentPaymentScreen({
@@ -36,6 +37,7 @@ class _FulfillmentPaymentScreenState
   late OperatingModeOption _mode;
   late final TextEditingController _feeController;
   late final TextEditingController _upiController;
+  String? _upiQrPath;
 
   @override
   void initState() {
@@ -47,6 +49,7 @@ class _FulfillmentPaymentScreenState
     _mode = _config.defaultMode;
     _feeController = TextEditingController();
     _upiController = TextEditingController();
+    _upiQrPath = ref.read(vendorOnboardingDraftProvider).upiQrPath;
     _feeController.addListener(() => setState(() {}));
     _upiController.addListener(() => setState(() {}));
   }
@@ -95,6 +98,8 @@ class _FulfillmentPaymentScreenState
             supportsBooking: _config.isService,
             deliveryFee: fee,
             upiId: _upiController.text.trim(),
+            upiQrPath: _upiQrPath,
+            clearUpiQrPath: _upiQrPath == null,
           ),
         );
     Navigator.of(context).push(
@@ -217,6 +222,11 @@ class _FulfillmentPaymentScreenState
                           color: AppColors.error,
                           icon: Icons.error_outline_rounded,
                         ),
+                      VGapPx(16),
+                      UpiQrUploadCard(
+                        localPath: _upiQrPath,
+                        onChanged: (path) => setState(() => _upiQrPath = path),
+                      ),
                       VGapPx(24),
                     ],
                   ),

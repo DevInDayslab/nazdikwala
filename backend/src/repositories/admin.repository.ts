@@ -8,6 +8,7 @@ import {
   ne,
   or,
   sql,
+  type SQL,
 } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
@@ -151,6 +152,11 @@ export class AdminRepository {
           ilike(users.name, pattern),
           ilike(users.phone, pattern),
           ilike(users.email, pattern),
+          sql`exists (
+            select 1 from ${vendors}
+            where ${vendors.ownerUserId} = ${users.id}
+              and ${vendors.name} ilike ${pattern}
+          )`,
         )!,
       );
     }
@@ -179,7 +185,35 @@ export class AdminRepository {
       .limit(limit)
       .offset(offset);
 
-    return { rows, total: countRow?.count ?? 0 };
+    const vendorOwnerIds = rows
+      .filter((row) => row.role === "VENDOR")
+      .map((row) => row.id);
+    const shops =
+      vendorOwnerIds.length === 0
+        ? []
+        : await this.db
+            .select({
+              ownerUserId: vendors.ownerUserId,
+              shopName: vendors.name,
+            })
+            .from(vendors)
+            .where(inArray(vendors.ownerUserId, vendorOwnerIds))
+            .orderBy(desc(vendors.createdAt));
+
+    const shopNameByOwner = new Map<string, string>();
+    for (const shop of shops) {
+      if (shop.ownerUserId && !shopNameByOwner.has(shop.ownerUserId)) {
+        shopNameByOwner.set(shop.ownerUserId, shop.shopName);
+      }
+    }
+
+    return {
+      rows: rows.map((row) => ({
+        ...row,
+        shopName: shopNameByOwner.get(row.id) ?? null,
+      })),
+      total: countRow?.count ?? 0,
+    };
   }
 
   async getUserById(userId: string) {
@@ -502,10 +536,85 @@ export class AdminRepository {
       .orderBy(asc(categories.name));
   }
 
-  async listMasterProducts(input: ListPagination & { search?: string }) {
+  async createCategory(input: typeof categories.$inferInsert) {
+    const rows = await this.db.insert(categories).values(input).returning();
+    return rows[0];
+  }
+
+  async updateCategory(
+    categoryId: string,
+    patch: Partial<typeof categories.$inferInsert>,
+  ) {
+    const rows = await this.db
+      .update(categories)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(eq(categories.id, categoryId))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async findCategoryById(categoryId: string) {
+    const rows = await this.db
+      .select()
+      .from(categories)
+      .where(eq(categories.id, categoryId))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async findCategoryBySlug(slug: string) {
+    const rows = await this.db
+      .select()
+      .from(categories)
+      .where(eq(categories.slug, slug))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async categoryIsInUse(categoryId: string) {
+    const [vendorRow] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(vendors)
+      .where(eq(vendors.categoryId, categoryId));
+    if ((vendorRow?.count ?? 0) > 0) return true;
+
+    const [productRow] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(products)
+      .where(eq(products.categoryId, categoryId));
+    if ((productRow?.count ?? 0) > 0) return true;
+
+    const [serviceRow] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(services)
+      .where(eq(services.categoryId, categoryId));
+    if ((serviceRow?.count ?? 0) > 0) return true;
+
+    const [jobRow] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(jobs)
+      .where(eq(jobs.categoryId, categoryId));
+    return (jobRow?.count ?? 0) > 0;
+  }
+
+  async deleteCategory(categoryId: string) {
+    const rows = await this.db
+      .delete(categories)
+      .where(eq(categories.id, categoryId))
+      .returning({ id: categories.id });
+    return rows[0] ?? null;
+  }
+
+  async listMasterProducts(
+    input: ListPagination & { search?: string; categorySlug?: string },
+  ) {
     const limit = input.limit ?? 25;
     const offset = input.offset ?? 0;
-    const conditions = [eq(masterProducts.isActive, true)];
+    const conditions: SQL[] = [];
+
+    if (input.categorySlug) {
+      conditions.push(eq(masterProducts.categorySlug, input.categorySlug));
+    }
 
     if (input.search) {
       const pattern = `%${input.search.trim()}%`;
@@ -517,7 +626,7 @@ export class AdminRepository {
       );
     }
 
-    const where = and(...conditions);
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
     const [countRow] = await this.db
       .select({ count: sql<number>`count(*)::int` })
       .from(masterProducts)
@@ -728,5 +837,98 @@ export class AdminRepository {
       .from(orders)
       .where(eq(orders.vendorId, vendorId));
     return row?.count ?? 0;
+  }
+
+  async listCustomProductListings(input: ListPagination) {
+    const limit = input.limit ?? 25;
+    const offset = input.offset ?? 0;
+    const where = eq(products.needsReview, true);
+    const [countRow] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(products)
+      .where(where);
+    const rows = await this.db
+      .select({
+        product: products,
+        vendorName: vendors.name,
+      })
+      .from(products)
+      .innerJoin(vendors, eq(products.vendorId, vendors.id))
+      .where(where)
+      .orderBy(desc(products.createdAt))
+      .limit(limit)
+      .offset(offset);
+    return { rows, total: countRow?.count ?? 0 };
+  }
+
+  async listCustomServiceListings(input: ListPagination) {
+    const limit = input.limit ?? 25;
+    const offset = input.offset ?? 0;
+    const where = eq(services.needsReview, true);
+    const [countRow] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(services)
+      .where(where);
+    const rows = await this.db
+      .select({
+        service: services,
+        vendorName: vendors.name,
+      })
+      .from(services)
+      .innerJoin(vendors, eq(services.vendorId, vendors.id))
+      .where(where)
+      .orderBy(desc(services.createdAt))
+      .limit(limit)
+      .offset(offset);
+    return { rows, total: countRow?.count ?? 0 };
+  }
+
+  async findProductById(id: string) {
+    const rows = await this.db
+      .select()
+      .from(products)
+      .where(eq(products.id, id))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async findServiceById(id: string) {
+    const rows = await this.db
+      .select()
+      .from(services)
+      .where(eq(services.id, id))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async clearProductReview(id: string) {
+    const rows = await this.db
+      .update(products)
+      .set({ needsReview: false, updatedAt: new Date() })
+      .where(eq(products.id, id))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async clearServiceReview(id: string) {
+    const rows = await this.db
+      .update(services)
+      .set({ needsReview: false, updatedAt: new Date() })
+      .where(eq(services.id, id))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async attachMasterProduct(productId: string, masterProductId: string) {
+    const rows = await this.db
+      .update(products)
+      .set({
+        masterProductId,
+        needsReview: false,
+        updatedAt: new Date(),
+      })
+      .where(eq(products.id, productId))
+      .returning();
+    return rows[0] ?? null;
   }
 }

@@ -106,6 +106,49 @@ void main() {
 
     expect(find.text('No messages yet'), findsOneWidget);
     expect(find.text('Customer Chats & Alerts'), findsOneWidget);
+    expect(find.byKey(const Key('messages_filter_all')), findsOneWidget);
+    expect(find.byKey(const Key('messages_filter_unread')), findsOneWidget);
+  });
+
+  testWidgets('filter chips stay visible when a filter has no matches',
+      (tester) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: MessagesScreen(
+            threads: [
+              MessageThread(
+                id: 'read-chat',
+                title: 'Read Customer',
+                preview: 'Hello',
+                timeLabel: 'now',
+                kind: MessageThreadKind.customerChat,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Read Customer'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('messages_filter_unread')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Read Customer'), findsNothing);
+    expect(find.text('No messages yet'), findsOneWidget);
+    expect(find.byKey(const Key('messages_filter_all')), findsOneWidget);
+    expect(find.byKey(const Key('messages_filter_unread')), findsOneWidget);
+    expect(find.byKey(const Key('messages_filter_alerts')), findsOneWidget);
+    expect(find.byKey(const Key('messages_filter_orders')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('messages_filter_all')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Read Customer'), findsOneWidget);
+    expect(find.text('No messages yet'), findsNothing);
   });
 
   testWidgets('thread tap callback fires', (tester) async {

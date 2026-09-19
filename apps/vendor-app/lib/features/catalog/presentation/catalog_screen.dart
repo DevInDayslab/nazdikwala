@@ -1,34 +1,40 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../domain/catalog_item.dart';
 
-enum CatalogFilter { all, snacks, services }
-
 class CatalogScreen extends StatefulWidget {
   const CatalogScreen({
     super.key,
     this.items = CatalogPreviewData.items,
+    this.categories,
     this.onAddTap,
     this.onItemTap,
     this.onAvailabilityChanged,
+    this.onAddCategory,
+    this.onDeleteCategory,
   });
 
   final List<CatalogItem> items;
+  final List<String>? categories;
   final VoidCallback? onAddTap;
   final ValueChanged<CatalogItem>? onItemTap;
   final void Function(String id, bool isAvailable)? onAvailabilityChanged;
+  final Future<void> Function(String name)? onAddCategory;
+  final Future<void> Function(String name)? onDeleteCategory;
 
   @override
   State<CatalogScreen> createState() => _CatalogScreenState();
 }
 
 class _CatalogScreenState extends State<CatalogScreen> {
-  CatalogFilter _filter = CatalogFilter.all;
+  String? _selectedCategory;
   late List<CatalogItem> _items;
+  List<String> _extraCategories = const [];
 
   @override
   void initState() {
@@ -44,18 +50,20 @@ class _CatalogScreenState extends State<CatalogScreen> {
     }
   }
 
+  List<String> get _categories => mergeCatalogCategories([
+    ...?widget.categories,
+    ..._extraCategories,
+  ], _items.map((item) => item.category));
+
   List<CatalogItem> get _visibleItems {
-    return switch (_filter) {
-      CatalogFilter.all => _items,
-      CatalogFilter.snacks =>
-        _items
-            .where((item) => item.category == CatalogItemCategory.snacks)
-            .toList(),
-      CatalogFilter.services =>
-        _items
-            .where((item) => item.category == CatalogItemCategory.services)
-            .toList(),
-    };
+    final selected = _selectedCategory;
+    if (selected == null) return _items;
+    return _items
+        .where(
+          (item) =>
+              item.category.trim().toLowerCase() == selected.toLowerCase(),
+        )
+        .toList();
   }
 
   void _setAvailability(String id, bool isAvailable) {
@@ -68,6 +76,91 @@ class _CatalogScreenState extends State<CatalogScreen> {
         for (final item in _items)
           if (item.id == id) item.copyWith(isAvailable: isAvailable) else item,
       ];
+    });
+  }
+
+  Future<void> _addCategory() async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => const _CategoryNameDialog(),
+    );
+    if (!mounted || name == null) return;
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    final existing = _categories
+        .where((entry) => entry.toLowerCase() == trimmed.toLowerCase())
+        .firstOrNull;
+    if (existing != null) {
+      setState(() => _selectedCategory = existing);
+      return;
+    }
+    try {
+      if (widget.onAddCategory != null) {
+        await widget.onAddCategory!(trimmed);
+        if (!mounted) return;
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
+      return;
+    }
+    setState(() {
+      _extraCategories = mergeCatalogCategories(_extraCategories, [trimmed]);
+      _selectedCategory = trimmed;
+    });
+  }
+
+  Future<void> _deleteCategory(String name) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete $name?'),
+        content: const Text(
+          'Items stay in All. You can recategorize them later.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const Key('catalog_delete_category_confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    try {
+      if (widget.onDeleteCategory != null) {
+        await widget.onDeleteCategory!(name);
+        if (!mounted) return;
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
+      return;
+    }
+    setState(() {
+      _extraCategories = [
+        for (final entry in _extraCategories)
+          if (entry.toLowerCase() != name.toLowerCase()) entry,
+      ];
+      _items = [
+        for (final item in _items)
+          if (item.category.trim().toLowerCase() == name.toLowerCase())
+            item.copyWith(category: '', clearCatalogSection: true)
+          else
+            item,
+      ];
+      if (_selectedCategory?.toLowerCase() == name.toLowerCase()) {
+        _selectedCategory = null;
+      }
     });
   }
 
@@ -106,12 +199,19 @@ class _CatalogScreenState extends State<CatalogScreen> {
             Padding(
               padding: r.screenPadding,
               child: _CatalogTabBar(
-                selected: _filter,
+                selected: _selectedCategory,
                 allCount: _items.length,
-                onChanged: (filter) {
-                  if (_filter == filter) return;
-                  setState(() => _filter = filter);
+                categories: _categories,
+                onSelectAll: () {
+                  if (_selectedCategory == null) return;
+                  setState(() => _selectedCategory = null);
                 },
+                onSelectCategory: (name) {
+                  if (_selectedCategory == name) return;
+                  setState(() => _selectedCategory = name);
+                },
+                onAddCategory: _addCategory,
+                onDeleteCategory: _deleteCategory,
               ),
             ),
             VGapPx(18),
@@ -182,53 +282,61 @@ class _CatalogTabBar extends StatelessWidget {
   const _CatalogTabBar({
     required this.selected,
     required this.allCount,
-    required this.onChanged,
+    required this.categories,
+    required this.onSelectAll,
+    required this.onSelectCategory,
+    required this.onAddCategory,
+    required this.onDeleteCategory,
   });
 
-  final CatalogFilter selected;
+  final String? selected;
   final int allCount;
-  final ValueChanged<CatalogFilter> onChanged;
+  final List<String> categories;
+  final VoidCallback onSelectAll;
+  final ValueChanged<String> onSelectCategory;
+  final VoidCallback onAddCategory;
+  final ValueChanged<String> onDeleteCategory;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          _CatalogTab(
-            label: 'All ($allCount)',
-            isSelected: selected == CatalogFilter.all,
-            onTap: () => onChanged(CatalogFilter.all),
+    return Row(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _CatalogTab(
+                  key: const Key('catalog_tab_all'),
+                  label: 'All ($allCount)',
+                  isSelected: selected == null,
+                  onTap: onSelectAll,
+                ),
+                for (final category in categories) ...[
+                  SizedBox(width: r.rw(16)),
+                  _CatalogTab(
+                    key: Key('catalog_tab_$category'),
+                    label: category,
+                    isSelected: selected == category,
+                    onTap: () => onSelectCategory(category),
+                    onLongPress: () => onDeleteCategory(category),
+                  ),
+                ],
+              ],
+            ),
           ),
-          SizedBox(width: r.rw(24)),
-          _CatalogTab(
-            label: 'Snacks',
-            isSelected: selected == CatalogFilter.snacks,
-            onTap: () => onChanged(CatalogFilter.snacks),
-          ),
-          SizedBox(width: r.rw(24)),
-          _CatalogTab(
-            label: 'Services',
-            isSelected: selected == CatalogFilter.services,
-            onTap: () => onChanged(CatalogFilter.services),
-          ),
-        ],
-      ),
+        ),
+        _AddCategoryTab(onTap: onAddCategory),
+      ],
     );
   }
 }
 
-class _CatalogTab extends StatelessWidget {
-  const _CatalogTab({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
+class _AddCategoryTab extends StatelessWidget {
+  const _AddCategoryTab({required this.onTap});
 
-  final String label;
-  final bool isSelected;
   final VoidCallback onTap;
 
   @override
@@ -236,7 +344,91 @@ class _CatalogTab extends StatelessWidget {
     final r = context.r;
 
     return GestureDetector(
+      key: const Key('catalog_add_category_button'),
       onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(r.rw(4), r.rh(4), r.rw(8), r.rh(8)),
+        child: Icon(
+          LucideIcons.plus,
+          size: r.sp(18),
+          color: AppColors.brandOrange,
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryNameDialog extends StatefulWidget {
+  const _CategoryNameDialog();
+
+  @override
+  State<_CategoryNameDialog> createState() => _CategoryNameDialogState();
+}
+
+class _CategoryNameDialogState extends State<_CategoryNameDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _controller.text.trim();
+    if (name.isEmpty) return;
+    Navigator.pop(context, name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('New category'),
+      content: TextField(
+        key: const Key('catalog_category_name_field'),
+        controller: _controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(hintText: 'e.g. Beverages'),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          key: const Key('catalog_add_category_confirm'),
+          onPressed: _submit,
+          child: const Text('Add'),
+        ),
+      ],
+    );
+  }
+}
+
+class _CatalogTab extends StatelessWidget {
+  const _CatalogTab({
+    super.key,
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+    this.onLongPress,
+  });
+
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return GestureDetector(
+      onTap: onTap,
+      onLongPress: onLongPress,
       behavior: HitTestBehavior.opaque,
       child: Align(
         alignment: Alignment.centerLeft,
@@ -429,8 +621,7 @@ class _CatalogItemThumb extends StatelessWidget {
       memCacheHeight: cache,
       fadeInDuration: Duration.zero,
       fadeOutDuration: Duration.zero,
-      placeholder: (context, url) =>
-          const ColoredBox(color: Color(0xFFF0F1F5)),
+      placeholder: (context, url) => const ColoredBox(color: Color(0xFFF0F1F5)),
       errorWidget: (context, url, error) =>
           const ColoredBox(color: Color(0xFFF0F1F5)),
     );

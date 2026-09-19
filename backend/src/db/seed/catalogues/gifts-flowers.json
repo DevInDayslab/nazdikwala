@@ -1,0 +1,152 @@
+{
+  "categorySlug": "gifts-flowers",
+  "kind": "product",
+  "filters": [
+    "Flowers",
+    "Gifts",
+    "Chocolates",
+    "Cards"
+  ],
+  "items": [
+    {
+      "sku": "rose-bouquet",
+      "name": "Rose Bouquet",
+      "section": "Flowers",
+      "suggestedMrpRupees": 399,
+      "image": "bouquet"
+    },
+    {
+      "sku": "mixed-bouquet",
+      "name": "Mixed Flower Bouquet",
+      "section": "Flowers",
+      "suggestedMrpRupees": 449,
+      "image": "bouquet"
+    },
+    {
+      "sku": "garland",
+      "name": "Flower Garland",
+      "section": "Flowers",
+      "suggestedMrpRupees": 150,
+      "image": "garland"
+    },
+    {
+      "sku": "gift-hamper",
+      "name": "Gift Hamper",
+      "section": "Gifts",
+      "suggestedMrpRupees": 799,
+      "image": "hamper"
+    },
+    {
+      "sku": "teddy",
+      "name": "Soft Toy",
+      "section": "Gifts",
+      "suggestedMrpRupees": 349,
+      "image": "teddy"
+    },
+    {
+      "sku": "photo-frame-gift",
+      "name": "Photo Frame",
+      "section": "Gifts",
+      "suggestedMrpRupees": 249,
+      "image": "frame"
+    },
+    {
+      "sku": "mug-gift",
+      "name": "Printed Mug",
+      "section": "Gifts",
+      "suggestedMrpRupees": 199,
+      "image": "mug"
+    },
+    {
+      "sku": "dairy-milk-silk",
+      "name": "Cadbury Dairy Milk Silk",
+      "section": "Chocolates",
+      "suggestedMrpRupees": 90,
+      "image": "chocolate"
+    },
+    {
+      "sku": "ferrero-t16",
+      "name": "Ferrero Rocher 16",
+      "section": "Chocolates",
+      "suggestedMrpRupees": 549,
+      "image": "chocolate"
+    },
+    {
+      "sku": "greeting-card",
+      "name": "Greeting Card",
+      "section": "Cards",
+      "suggestedMrpRupees": 40,
+      "image": "card"
+    },
+    {
+      "sku": "gift-wrap",
+      "name": "Gift Wrap Sheet",
+      "section": "Cards",
+      "suggestedMrpRupees": 30,
+      "image": "wrap"
+    },
+    {
+      "sku": "orchid-bunch",
+      "name": "Orchid Bunch",
+      "section": "Flowers",
+      "suggestedMrpRupees": 349,
+      "image": "bouquet"
+    },
+    {
+      "sku": "money-plant",
+      "name": "Money Plant Gift",
+      "section": "Gifts",
+      "suggestedMrpRupees": 199,
+      "image": "plant"
+    },
+    {
+      "sku": "scented-candle",
+      "name": "Scented Candle",
+      "section": "Gifts",
+      "suggestedMrpRupees": 249,
+      "image": "candle"
+    },
+    {
+      "sku": "kitkat-pack",
+      "name": "KitKat Pack",
+      "section": "Chocolates",
+      "suggestedMrpRupees": 80,
+      "image": "chocolate"
+    },
+    {
+      "sku": "5star-pack",
+      "name": "5 Star Pack",
+      "section": "Chocolates",
+      "suggestedMrpRupees": 60,
+      "image": "chocolate"
+    },
+    {
+      "sku": "birthday-card",
+      "name": "Birthday Card",
+      "section": "Cards",
+      "suggestedMrpRupees": 50,
+      "image": "card"
+    },
+    {
+      "sku": "gift-bag",
+      "name": "Gift Bag",
+      "section": "Cards",
+      "suggestedMrpRupees": 40,
+      "image": "wrap"
+    },
+    {
+      "sku": "dry-fruit-box",
+      "name": "Dry Fruit Gift Box",
+      "section": "Gifts",
+      "suggestedMrpRupees": 599,
+      "image": "hamper"
+    },
+    {
+      "sku": "rakhi-set",
+      "name": "Rakhi Set",
+      "section": "Gifts",
+      "suggestedMrpRupees": 99,
+      "image": "card"
+    }
+  ]
+}

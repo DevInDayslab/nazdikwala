@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../application/platform_categories_provider.dart';
 import '../application/vendor_onboarding_provider.dart';
 import '../domain/onboarding_steps.dart';
 import '../domain/vendor_business_category.dart';
@@ -85,7 +86,9 @@ class _BusinessCategoryScreenState extends ConsumerState<BusinessCategoryScreen>
   Widget? _expandedContent(BusinessCategory category) {
     if (_selected != category) return null;
 
-    final options = VendorBusinessCategories.forVertical(category);
+    final categories = ref.watch(platformCategoriesProvider).asData?.value ??
+        const <VendorBusinessCategory>[];
+    final options = VendorBusinessCategories.forVertical(category, categories);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -136,6 +139,7 @@ class _BusinessCategoryScreenState extends ConsumerState<BusinessCategoryScreen>
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final categoriesAsync = ref.watch(platformCategoriesProvider);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
@@ -179,6 +183,32 @@ class _BusinessCategoryScreenState extends ConsumerState<BusinessCategoryScreen>
                         ),
                       ),
                       VGapPx(24),
+                      if (categoriesAsync.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 16),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else if (categoriesAsync.hasError)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Could not load categories. Retry to continue.',
+                                style: GoogleFonts.inter(
+                                  fontSize: r.sp(13),
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () =>
+                                    ref.invalidate(platformCategoriesProvider),
+                                child: const Text('Retry'),
+                              ),
+                            ],
+                          ),
+                        ),
                       _CategoryCard(
                         title: 'Retail & Kirana',
                         subtitle: 'Groceries, Medicines, Hardware',

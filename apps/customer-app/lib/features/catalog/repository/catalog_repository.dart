@@ -19,5 +19,10 @@ abstract class CatalogRepository {
     String? cursor,
   });
 
-  Future<ProductDetailResponse> getProduct(String productId);
+  Future<ProductDetailResponse> getProduct(
+    String productId, {
+    double? lat,
+    double? lng,
+    int? radiusMeters,
+  });
 }

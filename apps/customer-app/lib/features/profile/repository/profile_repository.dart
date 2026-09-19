@@ -12,6 +12,7 @@ class UserProfile {
     this.dateOfBirth,
     this.isVerified = false,
     this.isPremium = false,
+    this.ordersCount = 0,
     this.preferences = const ProfilePreferences(),
   });
 
@@ -29,6 +30,7 @@ class UserProfile {
       ),
       isVerified: json['isVerified'] as bool? ?? false,
       isPremium: json['isPremium'] as bool? ?? false,
+      ordersCount: (json['ordersCount'] as num?)?.toInt() ?? 0,
       preferences: ProfilePreferences(
         orderUpdates: prefs['orderUpdates'] as bool? ?? true,
         offersAndDeals: prefs['offersAndDeals'] as bool? ?? true,
@@ -46,6 +48,7 @@ class UserProfile {
   final DateTime? dateOfBirth;
   final bool isVerified;
   final bool isPremium;
+  final int ordersCount;
   final ProfilePreferences preferences;
 }
 
@@ -57,10 +60,13 @@ abstract class ProfileRepository {
     String? email,
     String? gender,
     DateTime? dateOfBirth,
+    String? profileImageUrl,
     bool? orderUpdatesEnabled,
     bool? offersEnabled,
     bool? smsAlertsEnabled,
   });
+
+  Future<String> uploadProfileImage(List<int> bytes);
 
   Future<List<SavedAddress>> listAddresses();
 

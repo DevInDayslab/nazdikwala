@@ -40,10 +40,6 @@ export interface Env {
     clientEmail: string;
     privateKey: string;
   };
-  visualSearch: {
-    apiUrl: string;
-    apiKey: string;
-  };
   gemini: {
     apiUrl: string;
     apiKey: string;

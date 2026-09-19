@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:customer_app/core/network/api_client.dart';
 import 'package:customer_app/features/discovery/data/discovery_models.dart';
 import 'package:customer_app/features/discovery/repository/discovery_repository.dart';
@@ -6,6 +8,13 @@ import 'package:customer_app/features/search/data/shop_qr_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('shop QR scanner has no fake 700ms success delay', () {
+    final source = File(
+      'lib/features/search/presentation/shop_qr_scanner_modal.dart',
+    ).readAsStringSync();
+    expect(source.contains('Duration(milliseconds: 700)'), isFalse);
+  });
+
   test('reads a plain shop id from a QR payload', () {
     expect(shopIdFromQrPayload('shiv-electronics'), 'shiv-electronics');
   });
@@ -136,7 +145,7 @@ class _FakeDiscoveryRepository implements DiscoveryRepository {
     int limit = 100,
     double? lat,
     double? lng,
-    int radiusMeters = 50000,
+    int radiusMeters = 5000,
     String? surface,
   }) {
     throw UnimplementedError();

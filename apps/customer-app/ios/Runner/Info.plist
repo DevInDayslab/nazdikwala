@@ -67,7 +67,9 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Camera access is needed to scan shop QR codes and identify products.</string>
+	<string>Camera access is needed to take a profile photo, scan shop QR codes, and identify products.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Photo library access is needed so you can choose a profile picture.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>We use your location to show nearby shops, delivery times, and local prices.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

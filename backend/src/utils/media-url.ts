@@ -1,7 +1,10 @@
 /** Turns private object-storage URLs into API-relative media paths. */
 
 const STORAGE_FILE_RE =
-  /\/(?:vendor_banner|profile_image|product_image|generic|visual_search|payment_screenshot)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[a-z0-9]+$/i;
+  /\/(?:vendor_banner|profile_image|product_image|generic|visual_search|payment_screenshot|upi_qr)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[a-z0-9]+$/i;
+
+const MEDIA_CONTENT_RE =
+  /^\/v1\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/content)?$/i;
 
 export function toPublicMediaUrl(url: string | null | undefined): string | null {
   if (url == null) return null;
@@ -20,4 +23,13 @@ export function toPublicMediaUrl(url: string | null | undefined): string | null 
   }
 
   return trimmed;
+}
+
+export function mediaAssetIdFromUrl(
+  url: string | null | undefined,
+): string | null {
+  const publicUrl = toPublicMediaUrl(url);
+  if (!publicUrl) return null;
+  const match = MEDIA_CONTENT_RE.exec(publicUrl);
+  return match?.[1] ?? null;
 }

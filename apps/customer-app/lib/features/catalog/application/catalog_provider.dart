@@ -4,6 +4,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/location/location_provider.dart';
 import '../../../core/network/api_client.dart';
 import '../../discovery/application/discovery_provider.dart';
+import '../../discovery/application/discovery_radius.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
 import '../../shops/data/shop_catalogue_mock_data.dart';
 import '../../shops/data/shop_catalogue_models.dart';
@@ -55,7 +56,14 @@ final vendorServicesCatalogueProvider =
 final productDetailProvider =
     FutureProvider.family<ProductDetailResponse, String>(
   (ref, productId) async {
-    return ref.watch(catalogRepositoryProvider).getProduct(productId);
+    await awaitResolvedCoordinates(ref);
+    final coordinates = ref.watch(currentCoordinatesProvider);
+    return ref.watch(catalogRepositoryProvider).getProduct(
+          productId,
+          lat: coordinates.latitude,
+          lng: coordinates.longitude,
+          radiusMeters: ref.watch(premiumRadiusMetersProvider),
+        );
   },
 );
 

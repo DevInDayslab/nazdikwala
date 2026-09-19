@@ -10,6 +10,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../messages/presentation/messages_navigation.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../profile/application/profile_provider.dart';
@@ -59,10 +60,10 @@ class _CheckoutConfirmationScreenState
     _lockedAt = formatClockTime(DateTime.now());
     if (_useApiOrder) {
       Future.microtask(_loadOrder);
-      _pollTimer = Timer.periodic(
-        const Duration(seconds: 5),
-        (_) => _loadOrder(silent: true),
-      );
+      _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+        if (ref.read(apiAvailabilityProvider).isUnreachable) return;
+        _loadOrder(silent: true);
+      });
     }
   }
 
@@ -130,8 +131,11 @@ class _CheckoutConfirmationScreenState
 
     if (_order == null && _loadError == null) {
       return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 24),
-        child: Center(child: CircularProgressIndicator()),
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: SizedBox(
+          height: 180,
+          child: SkeletonListBody(itemCount: 3, showAvatar: false),
+        ),
       );
     }
     if (_order == null) {

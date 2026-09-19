@@ -17,6 +17,7 @@ import 'order_detail_navigation.dart';
 import 'widgets/active_orders_widgets.dart';
 import 'widgets/orders_shared_widgets.dart';
 import 'widgets/past_orders_widgets.dart';
+import 'widgets/rate_order_widgets.dart';
 
 class OrdersScreen extends ConsumerStatefulWidget {
   const OrdersScreen({super.key});
@@ -119,7 +120,11 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                         ActiveOrdersSliver(
                           orders: activeOrders,
                           onHelp: (_) => context.push(AppRoutes.profileHelp),
-                          onRate: (order) => openOrderDetail(order.id),
+                          onRate: (order) => showRateOrderSheet(
+                            context,
+                            orderId: order.id,
+                            storeName: order.sellerName,
+                          ),
                           onReorder: (order) => _openShopAgain(order.shopId),
                           onOpen: (order) => openOrderDetail(order.id),
                         ),
@@ -133,7 +138,11 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                         PastOrdersList(
                           orders: pastOrders,
                           onReorder: (order) => _openShopAgain(order.shopId),
-                          onRate: (order) => openOrderDetail(order.id),
+                          onRate: (order) => showRateOrderSheet(
+                            context,
+                            orderId: order.id,
+                            storeName: order.storeName,
+                          ),
                           onOpen: (order) => openOrderDetail(order.id),
                         ),
                       ],

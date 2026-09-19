@@ -1,0 +1,159 @@
+{
+  "categorySlug": "stationery-books",
+  "kind": "product",
+  "filters": [
+    "Stationery",
+    "Books",
+    "Art",
+    "Office"
+  ],
+  "items": [
+    {
+      "sku": "notebook-a4",
+      "name": "A4 Notebook",
+      "section": "Stationery",
+      "suggestedMrpRupees": 60,
+      "image": "notebook"
+    },
+    {
+      "sku": "notebook-a5",
+      "name": "A5 Notebook",
+      "section": "Stationery",
+      "suggestedMrpRupees": 40,
+      "image": "notebook"
+    },
+    {
+      "sku": "pen-pack-10",
+      "name": "Ball Pen Pack (10)",
+      "section": "Stationery",
+      "suggestedMrpRupees": 50,
+      "image": "pen"
+    },
+    {
+      "sku": "pencil-pack",
+      "name": "HB Pencil Pack",
+      "section": "Stationery",
+      "suggestedMrpRupees": 30,
+      "image": "pencil"
+    },
+    {
+      "sku": "eraser-sharpener",
+      "name": "Eraser & Sharpener",
+      "section": "Stationery",
+      "suggestedMrpRupees": 20,
+      "image": "eraser"
+    },
+    {
+      "sku": "geometry-box",
+      "name": "Geometry Box",
+      "section": "Stationery",
+      "suggestedMrpRupees": 80,
+      "image": "geometry"
+    },
+    {
+      "sku": "long-notebook",
+      "name": "Long Register",
+      "section": "Stationery",
+      "suggestedMrpRupees": 70,
+      "image": "notebook"
+    },
+    {
+      "sku": "paperback-bestseller",
+      "name": "Paperback Bestseller",
+      "section": "Books",
+      "suggestedMrpRupees": 299,
+      "image": "book"
+    },
+    {
+      "sku": "exam-guide",
+      "name": "Board Exam Guide",
+      "section": "Books",
+      "suggestedMrpRupees": 349,
+      "image": "book"
+    },
+    {
+      "sku": "kids-story-book",
+      "name": "Kids Story Book",
+      "section": "Books",
+      "suggestedMrpRupees": 149,
+      "image": "book"
+    },
+    {
+      "sku": "sketch-book",
+      "name": "Sketch Book",
+      "section": "Art",
+      "suggestedMrpRupees": 80,
+      "image": "sketch"
+    },
+    {
+      "sku": "crayon-pack",
+      "name": "Crayon Pack",
+      "section": "Art",
+      "suggestedMrpRupees": 55,
+      "image": "crayon"
+    },
+    {
+      "sku": "colour-pencils",
+      "name": "Colour Pencil Set",
+      "section": "Art",
+      "suggestedMrpRupees": 90,
+      "image": "pencil"
+    },
+    {
+      "sku": "stapler",
+      "name": "Stapler + Pins",
+      "section": "Office",
+      "suggestedMrpRupees": 70,
+      "image": "stapler"
+    },
+    {
+      "sku": "file-folder",
+      "name": "Office File Folder",
+      "section": "Office",
+      "suggestedMrpRupees": 40,
+      "image": "file"
+    },
+    {
+      "sku": "a4-ream",
+      "name": "A4 Paper Ream",
+      "section": "Office",
+      "suggestedMrpRupees": 320,
+      "image": "paper"
+    },
+    {
+      "sku": "glue-stick",
+      "name": "Glue Stick",
+      "section": "Stationery",
+      "suggestedMrpRupees": 25,
+      "image": "glue"
+    },
+    {
+      "sku": "highlighter-pack",
+      "name": "Highlighter Pack",
+      "section": "Stationery",
+      "suggestedMrpRupees": 60,
+      "image": "pen"
+    },
+    {
+      "sku": "dictionary",
+      "name": "Pocket Dictionary",
+      "section": "Books",
+      "suggestedMrpRupees": 199,
+      "image": "book"
+    },
+    {
+      "sku": "watercolour-set",
+      "name": "Watercolour Set",
+      "section": "Art",
+      "suggestedMrpRupees": 149,
+      "image": "crayon"
+    },
+    {
+      "sku": "punching-machine",
+      "name": "Punching Machine",
+      "section": "Office",
+      "suggestedMrpRupees": 90,
+      "image": "stapler"
+    }
+  ]
+}

@@ -105,6 +105,10 @@ class ShopCatalogueProduct {
         imageUrl: shop.imageUrl,
         imageColor: shop.imageColor,
         placeholderIcon: shop.placeholderIcon,
+        latitude: shop.latitude,
+        longitude: shop.longitude,
+        address: shop.address,
+        locality: shop.locality,
       ),
       fulfillmentOptions: [
         const ProductFulfillmentOption(

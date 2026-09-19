@@ -17,6 +17,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/customer_avatar.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../orders/domain/order_details.dart';
 import '../../orders/domain/vendor_order.dart';
 import '../../orders/presentation/order_details_screen.dart';
@@ -373,7 +374,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                 ),
               Expanded(
                 child: _loadingMessages && _conversation.messages.isEmpty
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const SkeletonChatBody()
                     : ListView(
                         controller: _scrollController,
                         padding: r.screenInsets(
@@ -387,7 +388,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                             if (message.sender == VendorChatSender.system)
                               _SystemNotice(text: message.text)
                             else
-                              _ChatBubble(message: message),
+                              _ChatBubble(
+                                message: message,
+                                customerInitials: _conversation.initials,
+                                customerPhotoUrl: _conversation.photoUrl,
+                              ),
                             VGapPx(12),
                           ],
                         ],
@@ -666,90 +671,111 @@ class _DayDivider extends StatelessWidget {
 }
 
 class _ChatBubble extends StatelessWidget {
-  const _ChatBubble({required this.message});
+  const _ChatBubble({
+    required this.message,
+    required this.customerInitials,
+    this.customerPhotoUrl,
+  });
 
   final VendorChatMessage message;
+  final String customerInitials;
+  final String? customerPhotoUrl;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final isVendor = message.sender == VendorChatSender.vendor;
+    final bubble = ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: r.rw(248)),
+      child: Column(
+        crossAxisAlignment: isVendor
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: message.mediaUrl == null ? r.rw(14) : r.rw(6),
+              vertical: message.mediaUrl == null ? r.rh(12) : r.rh(6),
+            ),
+            decoration: BoxDecoration(
+              color: isVendor ? AppColors.vendorDark : AppColors.surface,
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(r.rw(16)),
+                topRight: Radius.circular(r.rw(16)),
+                bottomLeft: Radius.circular(isVendor ? r.rw(16) : r.rw(4)),
+                bottomRight: Radius.circular(isVendor ? r.rw(4) : r.rw(16)),
+              ),
+              border: isVendor ? null : Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (message.mediaUrl != null)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(r.rw(12)),
+                    child: SizedBox(
+                      width: r.rw(220),
+                      height: r.rh(160),
+                      child: _ChatMedia(source: message.mediaUrl!),
+                    ),
+                  ),
+                if (message.text.isNotEmpty &&
+                    !(message.mediaUrl != null && message.text == 'Photo'))
+                  Padding(
+                    padding: message.mediaUrl == null
+                        ? EdgeInsets.zero
+                        : EdgeInsets.fromLTRB(
+                            r.rw(8),
+                            r.rh(8),
+                            r.rw(8),
+                            r.rh(4),
+                          ),
+                    child: Text(
+                      message.text,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(14),
+                        fontWeight: FontWeight.w500,
+                        color: isVendor ? Colors.white : AppColors.textPrimary,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          VGapPx(4),
+          Text(
+            isVendor && message.isRead
+                ? '${message.timeLabel} · Read'
+                : message.timeLabel,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(11),
+              fontWeight: FontWeight.w500,
+              color: AppColors.textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (isVendor) {
+      return Align(alignment: Alignment.centerRight, child: bubble);
+    }
 
     return Align(
-      alignment: isVendor ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: r.rw(280)),
-        child: Column(
-          crossAxisAlignment: isVendor
-              ? CrossAxisAlignment.end
-              : CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: message.mediaUrl == null ? r.rw(14) : r.rw(6),
-                vertical: message.mediaUrl == null ? r.rh(12) : r.rh(6),
-              ),
-              decoration: BoxDecoration(
-                color: isVendor ? AppColors.vendorDark : AppColors.surface,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(r.rw(16)),
-                  topRight: Radius.circular(r.rw(16)),
-                  bottomLeft: Radius.circular(isVendor ? r.rw(16) : r.rw(4)),
-                  bottomRight: Radius.circular(isVendor ? r.rw(4) : r.rw(16)),
-                ),
-                border: isVendor ? null : Border.all(color: AppColors.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (message.mediaUrl != null)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(r.rw(12)),
-                      child: SizedBox(
-                        width: r.rw(220),
-                        height: r.rh(160),
-                        child: _ChatMedia(source: message.mediaUrl!),
-                      ),
-                    ),
-                  if (message.text.isNotEmpty &&
-                      !(message.mediaUrl != null && message.text == 'Photo'))
-                    Padding(
-                      padding: message.mediaUrl == null
-                          ? EdgeInsets.zero
-                          : EdgeInsets.fromLTRB(
-                              r.rw(8),
-                              r.rh(8),
-                              r.rw(8),
-                              r.rh(4),
-                            ),
-                      child: Text(
-                        message.text,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(14),
-                          fontWeight: FontWeight.w500,
-                          color: isVendor
-                              ? Colors.white
-                              : AppColors.textPrimary,
-                          height: 1.4,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            VGapPx(4),
-            Text(
-              isVendor && message.isRead
-                  ? '${message.timeLabel} · Read'
-                  : message.timeLabel,
-              style: GoogleFonts.inter(
-                fontSize: r.sp(11),
-                fontWeight: FontWeight.w500,
-                color: AppColors.textMuted,
-              ),
-            ),
-          ],
-        ),
+      alignment: Alignment.centerLeft,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          CustomerAvatar(
+            size: r.rw(28),
+            initials: customerInitials,
+            photoUrl: customerPhotoUrl,
+            fontSize: r.sp(10),
+          ),
+          HGapPx(8),
+          bubble,
+        ],
       ),
     );
   }

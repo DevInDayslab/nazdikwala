@@ -109,8 +109,6 @@ class _ShopQrScannerModalState extends ConsumerState<ShopQrScannerModal> {
       _errorMessage = null;
       _foundShop = shop;
     });
-    await Future<void>.delayed(const Duration(milliseconds: 700));
-    if (!mounted) return;
     Navigator.of(context).pop(shop.id);
   }
 

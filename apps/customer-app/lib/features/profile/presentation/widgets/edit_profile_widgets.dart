@@ -89,10 +89,12 @@ class EditProfileAvatar extends StatelessWidget {
     super.key,
     required this.avatarUrl,
     this.onChangeAvatar,
+    this.isUploading = false,
   });
 
   final String? avatarUrl;
   final VoidCallback? onChangeAvatar;
+  final bool isUploading;
 
   @override
   Widget build(BuildContext context) {
@@ -140,6 +142,28 @@ class EditProfileAvatar extends StatelessWidget {
                   ),
                 ),
               ),
+              if (isUploading)
+                Positioned(
+                  left: r.rw(4),
+                  top: r.rw(4),
+                  child: Container(
+                    width: size,
+                    height: size,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.35),
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: SizedBox(
+                      width: r.rw(22),
+                      height: r.rw(22),
+                      child: const CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
               Positioned(
                 right: 0,
                 bottom: r.rh(6),
@@ -148,7 +172,7 @@ class EditProfileAvatar extends StatelessWidget {
                     : Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    onTap: onChangeAvatar,
+                    onTap: isUploading ? null : onChangeAvatar,
                     customBorder: const CircleBorder(),
                     child: Ink(
                       width: cameraSize,
@@ -185,9 +209,9 @@ class EditProfileAvatar extends StatelessWidget {
         if (onChangeAvatar != null) ...[
           VGapPx(12),
           GestureDetector(
-            onTap: onChangeAvatar,
+            onTap: isUploading ? null : onChangeAvatar,
             child: Text(
-              'CHANGE AVATAR',
+              isUploading ? 'UPLOADING…' : 'CHANGE AVATAR',
               style: GoogleFonts.inter(
                 fontSize: r.sp(12),
                 fontWeight: FontWeight.w700,

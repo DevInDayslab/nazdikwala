@@ -13,6 +13,7 @@ void main() {
 
     expect(error.message, contains('Cannot reach the server'));
     expect(error.message, contains('internet connection'));
+    expect(error.isUnreachable, isTrue);
     expect(error.message, isNot(contains('Wi')));
   });
 
@@ -25,8 +26,24 @@ void main() {
     );
 
     expect(error.message, contains('Unable to reach the local API'));
-    expect(error.message, contains('adb reverse'));
+    expect(error.message, contains('Keep the backend running'));
+    expect(error.isUnreachable, isTrue);
     expect(error.message, isNot(contains('Wi')));
+  });
+
+  test('treats 504 as unreachable', () {
+    final error = apiExceptionFromDio(
+      DioException(
+        requestOptions: RequestOptions(path: '/v1/home'),
+        type: DioExceptionType.badResponse,
+        response: Response(
+          requestOptions: RequestOptions(path: '/v1/home'),
+          statusCode: 504,
+        ),
+      ),
+    );
+
+    expect(error.isUnreachable, isTrue);
   });
 
   test('hides raw SQL from failed query responses', () {

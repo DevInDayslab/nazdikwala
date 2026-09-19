@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "echo \"No tests yet\""
+    "test": "bun test test/vendor-home.test.ts"
   },
   "dependencies": {
     "next": "16.3.0",

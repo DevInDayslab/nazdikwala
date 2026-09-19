@@ -11,6 +11,7 @@ import '../../orders/presentation/order_track_navigation.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../application/messages_provider.dart';
 import '../data/messages_models.dart';
 import 'widgets/chat_header.dart';
@@ -94,14 +95,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 child: Row(children: [const AppBackButton()]),
               ),
               Expanded(
-                child: Center(
-                  child: _isLoadingThread || asyncState.isLoading
-                      ? const CircularProgressIndicator()
-                      : const Text(
+                child: _isLoadingThread || asyncState.isLoading
+                    ? const SkeletonChatBody()
+                    : const Center(
+                        child: Text(
                           'Conversation not found',
                           style: TextStyle(color: AppColors.textMuted),
                         ),
-                ),
+                      ),
               ),
             ],
           ),
@@ -133,7 +134,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             Expanded(
               child: messages.isEmpty
                   ? (_isLoadingThread
-                        ? const Center(child: CircularProgressIndicator())
+                        ? const SkeletonChatBody()
                         : ChatEmptyThreadState(
                             conversation: conversation,
                             onQuickReply: conversation.allowsReply

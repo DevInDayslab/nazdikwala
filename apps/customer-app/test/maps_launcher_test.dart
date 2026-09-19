@@ -19,4 +19,23 @@ void main() {
   test('returns null without coordinates or query', () {
     expect(mapsSearchUri(), isNull);
   });
+
+  test('builds a shop location query from name and address', () {
+    expect(
+      mapsLocationQuery(
+        name: 'Saksham Store',
+        address: '12 Market Road',
+        locality: 'Bhopal',
+      ),
+      'Saksham Store, 12 Market Road, Bhopal',
+    );
+  });
+
+  test('omits blank shop location parts', () {
+    expect(
+      mapsLocationQuery(name: 'Saksham Store', address: '  '),
+      'Saksham Store',
+    );
+    expect(mapsLocationQuery(), isNull);
+  });
 }

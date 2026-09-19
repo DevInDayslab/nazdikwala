@@ -1,0 +1,66 @@
+{
+  "categorySlug": "tailoring-alterations",
+  "kind": "service",
+  "filters": [
+    "Alter",
+    "Stitch"
+  ],
+  "items": [
+    {
+      "sku": "alteration",
+      "name": "Pant / shirt alteration",
+      "section": "Alter",
+      "suggestedMrpRupees": 120,
+      "image": "service"
+    },
+    {
+      "sku": "blouse-stitch",
+      "name": "Blouse stitching",
+      "section": "Stitch",
+      "suggestedMrpRupees": 450,
+      "image": "service"
+    },
+    {
+      "sku": "suit-stitch",
+      "name": "Salwar suit stitching",
+      "section": "Stitch",
+      "suggestedMrpRupees": 700,
+      "image": "service"
+    },
+    {
+      "sku": "fall-pico",
+      "name": "Saree fall & pico",
+      "section": "Alter",
+      "suggestedMrpRupees": 150,
+      "image": "service"
+    },
+    {
+      "sku": "zip-replace",
+      "name": "Zip replacement",
+      "section": "Alter",
+      "suggestedMrpRupees": 80,
+      "image": "service"
+    },
+    {
+      "sku": "button-fix",
+      "name": "Button stitching",
+      "section": "Alter",
+      "suggestedMrpRupees": 40,
+      "image": "service"
+    },
+    {
+      "sku": "hem-jeans",
+      "name": "Jeans hem",
+      "section": "Alter",
+      "suggestedMrpRupees": 100,
+      "image": "service"
+    },
+    {
+      "sku": "shirt-stitch",
+      "name": "Shirt stitching",
+      "section": "Stitch",
+      "suggestedMrpRupees": 500,
+      "image": "service"
+    }
+  ]
+}

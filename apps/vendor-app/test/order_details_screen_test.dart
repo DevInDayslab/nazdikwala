@@ -304,9 +304,6 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('Active'));
-    await tester.pumpAndSettle();
-
     await tester.tap(find.text('#1031 · Priya Nair'));
     await tester.pumpAndSettle();
 

@@ -15,6 +15,7 @@ import {
   orders,
   payments,
   reviews,
+  users,
   vendors,
 } from "../db/schema/index.js";
 
@@ -278,6 +279,16 @@ export class OrderRepository {
       reason: input.reason,
     });
 
+    if (input.toStatus === "COMPLETED" && input.fromStatus !== "COMPLETED") {
+      await this.db
+        .update(vendors)
+        .set({
+          completedOrdersCount: sql`${vendors.completedOrdersCount} + 1`,
+          updatedAt: new Date(),
+        })
+        .where(eq(vendors.id, order.vendorId));
+    }
+
     return order;
   }
 
@@ -459,6 +470,14 @@ export class OrderRepository {
       changedByUserId: input.userId,
     });
 
+    await this.db
+      .update(users)
+      .set({
+        ordersCount: sql`${users.ordersCount} + 1`,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, input.userId));
+
     return order;
   }
 
@@ -533,6 +552,10 @@ export class OrderRepository {
     });
   }
 
+  async deleteIdempotency(key: string) {
+    await this.db.delete(idempotencyKeys).where(eq(idempotencyKeys.key, key));
+  }
+
   async listDisputedOrders() {
     return this.db
       .select()
@@ -574,10 +597,12 @@ export class OrderRepository {
       .where(eq(reviews.vendorId, vendorId));
 
     const avg = Number(rows[0]?.avg ?? 0);
+    const count = Number(rows[0]?.count ?? 0);
     await this.db
       .update(vendors)
       .set({
         ratingAverage: avg.toFixed(2),
+        ratingCount: count,
         updatedAt: new Date(),
       })
       .where(eq(vendors.id, vendorId));

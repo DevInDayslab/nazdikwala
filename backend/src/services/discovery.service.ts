@@ -33,21 +33,43 @@ type DiscoverInput = {
   userId?: string;
 };
 
-const PREMIUM_MIN_RADIUS_METERS = 25000;
+export const PREMIUM_DEFAULT_RADIUS_METERS = 25000;
 export const SEARCH_LOCALITY_RADIUS_METERS = 5000;
 export const SEARCH_FREE_SHOP_LIMIT = 10;
+
+export function isSearchDiscovery(input: {
+  surface?: DiscoverySurface;
+  query?: string;
+}) {
+  return input.surface === "search" || Boolean(input.query?.trim());
+}
 
 export function resolveDiscoveryRadius(input: {
   surface?: DiscoverySurface;
   radiusMeters: number;
   isPremium: boolean;
+  query?: string;
 }) {
-  if (input.surface === "search") {
+  if (!input.isPremium) {
     return Math.min(input.radiusMeters, SEARCH_LOCALITY_RADIUS_METERS);
   }
-  return input.isPremium
-    ? Math.max(input.radiusMeters, PREMIUM_MIN_RADIUS_METERS)
-    : input.radiusMeters;
+  return input.radiusMeters;
+}
+
+export function isAllowedSearchProductShop(input: {
+  vendorId: string;
+  distanceMeters: number;
+  radiusMeters: number;
+  isPremium: boolean;
+  allowedVendorIds: Set<string>;
+}) {
+  if (input.distanceMeters > input.radiusMeters) {
+    return false;
+  }
+  if (!input.isPremium) {
+    return input.allowedVendorIds.has(input.vendorId);
+  }
+  return true;
 }
 
 export function pageSearchSurfaceVendors<T extends { distanceMeters: number }>(
@@ -204,11 +226,15 @@ export class DiscoveryService {
         : Promise.resolve(new Set<string>()),
     ]);
     const isPremium = user?.isPremium === true;
-    const isSearchSurface = input.surface === "search";
+    const isSearchSurface = isSearchDiscovery({
+      surface: input.surface,
+      query: input.query,
+    });
     const radiusMeters = resolveDiscoveryRadius({
       surface: input.surface,
       radiusMeters: input.radiusMeters,
       isPremium,
+      query: input.query,
     });
     const bbox = boundingBox(input.lat, input.lng, radiusMeters);
     const categoryById = new Map(categories.map((c) => [c.id, c.name]));
@@ -360,7 +386,10 @@ export class DiscoveryService {
   }
 
   private async discoverByQuery(input: DiscoverInput, searchQuery: string) {
-    const isSearchSurface = input.surface === "search";
+    const isSearchSurface = isSearchDiscovery({
+      surface: input.surface,
+      query: searchQuery,
+    });
     const categoryId = input.category
       ? await this.resolveCategoryId(input.category)
       : undefined;
@@ -393,6 +422,7 @@ export class DiscoveryService {
       surface: input.surface,
       radiusMeters: input.radiusMeters,
       isPremium,
+      query: searchQuery,
     });
     const categoryById = new Map(categories.map((c) => [c.id, c.name]));
 
@@ -429,12 +459,9 @@ export class DiscoveryService {
       entry.isOpenNow = this.isVendorOpen(entry.vendor, hoursByVendor);
     }
 
-    let filtered = rankSearchVendors([...byId.values()], searchQuery);
-    if (isSearchSurface) {
-      filtered = filtered.filter(
-        (entry) => entry.distanceMeters <= radiusMeters,
-      );
-    }
+    let filtered = rankSearchVendors([...byId.values()], searchQuery).filter(
+      (entry) => entry.distanceMeters <= radiusMeters,
+    );
     if (input.openNow) {
       filtered = filtered.filter((entry) => entry.isOpenNow);
     }
@@ -442,23 +469,12 @@ export class DiscoveryService {
       filtered = this.preferOwnedVendorsInLocalDiscovery(filtered);
     }
 
-    const searchPage = isSearchSurface
-      ? pageSearchSurfaceVendors(filtered, {
-          isPremium,
-          limit: input.limit,
-          cursor: input.cursor,
-        })
-      : null;
-    const offset = input.cursor ? Number.parseInt(input.cursor, 10) || 0 : 0;
-    const page = searchPage
-      ? searchPage.vendors
-      : filtered.slice(offset, offset + input.limit);
-    const nextOffset = offset + page.length;
-    const nextCursor = searchPage
-      ? searchPage.nextCursor
-      : nextOffset < filtered.length
-        ? String(nextOffset)
-        : undefined;
+    const searchPage = pageSearchSurfaceVendors(filtered, {
+      isPremium,
+      limit: input.limit,
+      cursor: input.cursor,
+    });
+    const page = searchPage.vendors;
     const allowedVendorIds = new Set(page.map((entry) => entry.vendor.id));
 
     const serializeOptions = (entry: VendorWithDistance) => ({
@@ -480,13 +496,13 @@ export class DiscoveryService {
         .filter((row) => !isTestVendorName(row.vendor.name))
         .filter((row) => {
           const entry = byId.get(row.vendor.id) ?? toEntry(row.vendor);
-          if (isSearchSurface && entry.distanceMeters > radiusMeters) {
-            return false;
-          }
-          if (isSearchSurface && !isPremium) {
-            return allowedVendorIds.has(row.vendor.id);
-          }
-          return true;
+          return isAllowedSearchProductShop({
+            vendorId: row.vendor.id,
+            distanceMeters: entry.distanceMeters,
+            radiusMeters,
+            isPremium,
+            allowedVendorIds,
+          });
         })
         .slice(0, input.limit)
         .map((row) => {
@@ -499,8 +515,8 @@ export class DiscoveryService {
             ),
           };
         }),
-      nextCursor,
-      total: searchPage ? searchPage.total : filtered.length,
+      nextCursor: searchPage.nextCursor,
+      total: searchPage.total,
     };
   }
 

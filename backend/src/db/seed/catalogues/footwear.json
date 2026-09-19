@@ -1,0 +1,152 @@
+{
+  "categorySlug": "footwear",
+  "kind": "product",
+  "filters": [
+    "Casual",
+    "Sports",
+    "Formal",
+    "Kids"
+  ],
+  "items": [
+    {
+      "sku": "sports-shoes",
+      "name": "Sports Shoes",
+      "section": "Sports",
+      "suggestedMrpRupees": 1499,
+      "image": "shoes"
+    },
+    {
+      "sku": "running-shoes",
+      "name": "Running Shoes",
+      "section": "Sports",
+      "suggestedMrpRupees": 1799,
+      "image": "shoes"
+    },
+    {
+      "sku": "sandals",
+      "name": "Everyday Sandals",
+      "section": "Casual",
+      "suggestedMrpRupees": 499,
+      "image": "sandals"
+    },
+    {
+      "sku": "slippers",
+      "name": "Rubber Slippers",
+      "section": "Casual",
+      "suggestedMrpRupees": 199,
+      "image": "slippers"
+    },
+    {
+      "sku": "crocs-style",
+      "name": "Clog Sandals",
+      "section": "Casual",
+      "suggestedMrpRupees": 799,
+      "image": "sandals"
+    },
+    {
+      "sku": "formal-leather",
+      "name": "Formal Leather Shoes",
+      "section": "Formal",
+      "suggestedMrpRupees": 1899,
+      "image": "formal-shoes"
+    },
+    {
+      "sku": "loafers",
+      "name": "Loafers",
+      "section": "Formal",
+      "suggestedMrpRupees": 1299,
+      "image": "formal-shoes"
+    },
+    {
+      "sku": "kolhapuri",
+      "name": "Kolhapuri Chappal",
+      "section": "Casual",
+      "suggestedMrpRupees": 699,
+      "image": "sandals"
+    },
+    {
+      "sku": "kids-school-shoes",
+      "name": "Kids School Shoes",
+      "section": "Kids",
+      "suggestedMrpRupees": 699,
+      "image": "shoes"
+    },
+    {
+      "sku": "kids-sandals",
+      "name": "Kids Sandals",
+      "section": "Kids",
+      "suggestedMrpRupees": 399,
+      "image": "sandals"
+    },
+    {
+      "sku": "women-heels",
+      "name": "Women's Heels",
+      "section": "Formal",
+      "suggestedMrpRupees": 999,
+      "image": "heels"
+    },
+    {
+      "sku": "women-flats",
+      "name": "Women's Flats",
+      "section": "Casual",
+      "suggestedMrpRupees": 499,
+      "image": "sandals"
+    },
+    {
+      "sku": "canvas-sneakers",
+      "name": "Canvas Sneakers",
+      "section": "Casual",
+      "suggestedMrpRupees": 899,
+      "image": "shoes"
+    },
+    {
+      "sku": "floaters",
+      "name": "Men's Floaters",
+      "section": "Casual",
+      "suggestedMrpRupees": 699,
+      "image": "sandals"
+    },
+    {
+      "sku": "sports-socks",
+      "name": "Sports Socks Pack of 3",
+      "section": "Sports",
+      "suggestedMrpRupees": 199,
+      "image": "socks"
+    },
+    {
+      "sku": "ankle-boots",
+      "name": "Ankle Boots",
+      "section": "Formal",
+      "suggestedMrpRupees": 1599,
+      "image": "formal-shoes"
+    },
+    {
+      "sku": "kids-sports",
+      "name": "Kids Sports Shoes",
+      "section": "Kids",
+      "suggestedMrpRupees": 799,
+      "image": "shoes"
+    },
+    {
+      "sku": "women-wedges",
+      "name": "Women's Wedges",
+      "section": "Formal",
+      "suggestedMrpRupees": 899,
+      "image": "heels"
+    },
+    {
+      "sku": "house-slippers",
+      "name": "House Slippers",
+      "section": "Casual",
+      "suggestedMrpRupees": 249,
+      "image": "slippers"
+    },
+    {
+      "sku": "school-socks",
+      "name": "Kids School Socks",
+      "section": "Kids",
+      "suggestedMrpRupees": 99,
+      "image": "socks"
+    }
+  ]
+}

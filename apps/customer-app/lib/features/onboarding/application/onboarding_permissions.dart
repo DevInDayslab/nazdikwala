@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -44,14 +46,16 @@ Future<void> completeOnboardingSession(
   WidgetRef ref, {
   required bool notificationsEnabled,
 }) async {
-  if (AppConfig.useApi) {
-    await ref.read(profileProvider.notifier).updateNotificationPreferences(
-          orderUpdates: true,
-          offersAndDeals: true,
-          smsAlerts: notificationsEnabled,
-        );
-  }
   await ref.read(onboardingProvider.notifier).completeOnboarding();
+  if (AppConfig.useApi) {
+    unawaited(
+      ref.read(profileProvider.notifier).updateNotificationPreferences(
+            orderUpdates: true,
+            offersAndDeals: true,
+            smsAlerts: notificationsEnabled,
+          ),
+    );
+  }
 }
 
 /// Skips location / notification prompts when OS permission is already granted.
@@ -60,8 +64,9 @@ Future<void> advanceOnboarding(
   WidgetRef ref, {
   bool pushNext = false,
 }) async {
-  final locationAllowed =
-      await ref.read(locationServiceProvider).hasUsablePermission();
+  final locationAllowed = await ref
+      .read(locationServiceProvider)
+      .hasUsablePermission();
   final notificationsAllowed = await notificationPermissionAllowed();
   if (!context.mounted) return;
 
@@ -80,9 +85,19 @@ Future<void> advanceOnboarding(
         locationAllowed: true,
         notificationsAllowed: notificationsAllowed,
       );
+    } on DeviceLocationException catch (error) {
+      if (!context.mounted) return;
+      _open(
+        context,
+        error.failure == DeviceLocationFailure.permissionDenied
+            ? AppRoutes.locationDenied
+            : AppRoutes.location,
+        pushNext: pushNext,
+      );
+      return;
     } on Object {
       if (!context.mounted) return;
-      _open(context, AppRoutes.locationDenied, pushNext: pushNext);
+      _open(context, AppRoutes.location, pushNext: pushNext);
       return;
     }
   }

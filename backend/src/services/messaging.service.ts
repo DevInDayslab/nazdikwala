@@ -7,6 +7,7 @@ import {
   encodeChatMedia,
 } from "../utils/chat-media.js";
 import { badRequest, forbidden, notFound } from "../utils/errors.js";
+import { toPublicMediaUrl } from "../utils/media-url.js";
 
 function formatRelativeTime(date: Date | null): string {
   if (!date) return "";
@@ -59,7 +60,7 @@ export class MessagingService {
       customerUserId: row.customerUserId,
       customerName: row.customerName ?? "Customer",
       customerPhone: row.customerPhone,
-      customerImageUrl: row.customerImageUrl,
+      customerImageUrl: toPublicMediaUrl(row.customerImageUrl),
       customerInitials: initialsFromName(row.customerName),
       orderId: row.orderId,
       orderNumber: row.orderNumber,
@@ -360,7 +361,7 @@ export class MessagingService {
       customerUserId: detail.customerUserId,
       customerName: detail.customerName ?? "Customer",
       customerPhone: detail.customerPhone,
-      customerImageUrl: detail.customerImageUrl,
+      customerImageUrl: toPublicMediaUrl(detail.customerImageUrl),
       customerInitials: initialsFromName(detail.customerName),
       orderId: detail.orderId,
       orderNumber: detail.orderNumber,

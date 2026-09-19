@@ -56,8 +56,20 @@ class CatalogRepositoryImpl implements CatalogRepository {
   }
 
   @override
-  Future<ProductDetailResponse> getProduct(String productId) async {
-    final body = await _apiClient.getJson('/v1/products/$productId');
+  Future<ProductDetailResponse> getProduct(
+    String productId, {
+    double? lat,
+    double? lng,
+    int? radiusMeters,
+  }) async {
+    final body = await _apiClient.getJson(
+      '/v1/products/$productId',
+      queryParameters: {
+        'lat': ?lat,
+        'lng': ?lng,
+        'radiusMeters': ?radiusMeters,
+      },
+    );
     return ProductDetailResponse.fromJson(body);
   }
 }

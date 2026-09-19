@@ -4,7 +4,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/widgets/skeleton.dart';
 import '../../../search/data/search_models.dart';
+import '../../../search/presentation/widgets/search_premium_card.dart';
 import 'home_card_image.dart';
 
 class HomeSearchResultsWindow extends StatelessWidget {
@@ -16,6 +18,8 @@ class HomeSearchResultsWindow extends StatelessWidget {
     this.errorMessage,
     this.onClose,
     this.onResultTap,
+    this.onUnlockPremium,
+    this.showPremiumUpsell = false,
   });
 
   final String query;
@@ -24,6 +28,8 @@ class HomeSearchResultsWindow extends StatelessWidget {
   final String? errorMessage;
   final VoidCallback? onClose;
   final ValueChanged<SearchResultItem>? onResultTap;
+  final VoidCallback? onUnlockPremium;
+  final bool showPremiumUpsell;
 
   @override
   Widget build(BuildContext context) {
@@ -89,9 +95,9 @@ class HomeSearchResultsWindow extends StatelessWidget {
             ),
             Divider(height: 1, color: AppColors.border.withValues(alpha: 0.8)),
             if (isLoading)
-              Padding(
-                padding: EdgeInsets.all(r.rh(24)),
-                child: const Center(child: CircularProgressIndicator()),
+              const SizedBox(
+                height: 220,
+                child: SkeletonListBody(itemCount: 3),
               )
             else if (errorMessage != null)
               Padding(
@@ -164,13 +170,31 @@ class HomeSearchResultsWindow extends StatelessWidget {
                 child: ListView.separated(
                   shrinkWrap: true,
                   padding: EdgeInsets.symmetric(vertical: r.rh(6)),
-                  itemCount: results.length,
-                  separatorBuilder: (_, _) => Divider(
-                    height: 1,
-                    indent: r.rw(70),
-                    color: AppColors.border.withValues(alpha: 0.7),
-                  ),
+                  itemCount: results.length + (showPremiumUpsell ? 1 : 0),
+                  separatorBuilder: (context, index) {
+                    if (showPremiumUpsell && index == results.length - 1) {
+                      return const SizedBox.shrink();
+                    }
+                    return Divider(
+                      height: 1,
+                      indent: r.rw(70),
+                      color: AppColors.border.withValues(alpha: 0.7),
+                    );
+                  },
                   itemBuilder: (context, index) {
+                    if (index >= results.length) {
+                      return Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          r.rw(12),
+                          r.rh(8),
+                          r.rw(12),
+                          r.rh(10),
+                        ),
+                        child: SearchPremiumCard(
+                          onUnlockPremium: onUnlockPremium,
+                        ),
+                      );
+                    }
                     final item = results[index];
                     return _ResultRow(
                       item: item,

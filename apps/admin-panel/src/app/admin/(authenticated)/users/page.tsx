@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { fetchUsers } from "@/lib/admin-api";
 import { getApiErrorMessage } from "@/features/auth/auth-context";
-import type { AdminUser } from "@/lib/types";
+import { adminUserDisplayName, type AdminUser } from "@/lib/types";
 import {
   EmptyState,
   ErrorState,
@@ -61,7 +61,7 @@ export default function UsersPage() {
       <Panel>
         <div className="filters-row">
           <input
-            placeholder="Search name, phone, email"
+            placeholder="Search name, shop, phone, email"
             value={search}
             onChange={(e) => {
               setOffset(0);
@@ -104,7 +104,7 @@ export default function UsersPage() {
                   <tr key={user.id}>
                     <td>
                       <Link className="detail-link" href={`/admin/users/${user.id}`}>
-                        {user.name ?? "—"}
+                        {adminUserDisplayName(user)}
                       </Link>
                     </td>
                     <td>{user.phone}</td>

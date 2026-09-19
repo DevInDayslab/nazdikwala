@@ -1,5 +1,8 @@
+import 'package:customer_app/features/orders/data/orders_mock_data.dart';
 import 'package:customer_app/features/orders/presentation/orders_screen.dart';
 import 'package:customer_app/features/orders/presentation/widgets/orders_shared_widgets.dart';
+import 'package:customer_app/features/orders/presentation/widgets/past_orders_widgets.dart';
+import 'package:customer_app/features/orders/presentation/widgets/rate_order_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -71,5 +74,88 @@ void main() {
     expect(find.text('service booking'), findsWidgets);
     expect(find.text('Fresh Mart'), findsNothing);
     expect(find.text('City Pharmacy'), findsNothing);
+  });
+
+  testWidgets('reviewed and cancelled orders hide Rate and center Order Again', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+    final reviewed = OrdersMockData.pastOrders.firstWhere(
+      (order) => order.id == 'past-shiv',
+    );
+    final cancelled = OrdersMockData.pastOrders.firstWhere(
+      (order) => order.id == 'past-spicy',
+    );
+
+    await pumpCustomerMaterialApp(
+      tester,
+      home: Scaffold(
+        body: CustomScrollView(
+          slivers: [PastOrdersList(orders: [reviewed, cancelled])],
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Rate Order'), findsNothing);
+    expect(find.text('Order Again'), findsNWidgets(2));
+    expect(
+      tester.getCenter(find.text('Order Again').first).dx,
+      closeTo(195, 24),
+    );
+  });
+
+  testWidgets('Rate Order opens a review sheet instead of details', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+    final order = OrdersMockData.pastOrders.firstWhere(
+      (item) => item.id == 'past-dhaba',
+    );
+
+    await pumpCustomerMaterialApp(
+      tester,
+      home: Builder(
+        builder: (context) {
+          return Scaffold(
+            body: CustomScrollView(
+              slivers: [
+                PastOrdersList(
+                  orders: [order],
+                  onRate: (selected) => showRateOrderSheet(
+                    context,
+                    orderId: selected.id,
+                    storeName: selected.storeName,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Rate Order'), findsOneWidget);
+    await tester.tap(find.text('Rate Order'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('rate-order-sheet')), findsOneWidget);
+    expect(find.text('Submit review'), findsOneWidget);
+    expect(find.text('Order Id: NZ48102'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('rate-order-sheet-star-5')));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const Key('rate-order-sheet-comment')),
+      'Nice pickup',
+    );
+    await tester.tap(find.byKey(const Key('rate-order-sheet-submit')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byKey(const Key('rate-order-sheet')), findsNothing);
+    expect(find.text('Rate Order'), findsNothing);
+    expect(find.text('Thank you for your review'), findsOneWidget);
   });
 }

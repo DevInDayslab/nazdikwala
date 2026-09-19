@@ -726,6 +726,109 @@ describe("orders API", () => {
     expect(rzpOrder.statusCode).toBe(422);
   }, 60000);
 
+  it("scopes create-order idempotency to the customer so Direct UPI GET does not 404", async () => {
+    if (!hasDatabase) return;
+
+    const discovery = await app.inject({
+      method: "GET",
+      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000`,
+    });
+    const shop = (
+      discovery.json() as {
+        vendors: Array<{ id: string; name: string }>;
+      }
+    ).vendors.find((vendor) => vendor.name === "Punjabi Dhaba");
+    expect(shop).toBeTruthy();
+
+    const catalogue = await app.inject({
+      method: "GET",
+      url: `/v1/vendors/${shop!.id}/catalogue`,
+    });
+    const product = (
+      catalogue.json() as {
+        products: Array<{ id: string }>;
+      }
+    ).products[0];
+    expect(product).toBeTruthy();
+
+    const sharedKey = `order-${shop!.id}-deadbeef`;
+
+    const placeDirectUpi = async (phoneSuffix: string) => {
+      const token = await loginCustomer(phoneSuffix);
+      const cartPut = await app.inject({
+        method: "PUT",
+        url: "/v1/cart",
+        headers: { authorization: `Bearer ${token}` },
+        payload: {
+          vendorId: shop!.id,
+          items: [{ productId: product!.id, quantity: 1 }],
+        },
+      });
+      expect(cartPut.statusCode).toBe(200);
+
+      const addressResponse = await app.inject({
+        method: "POST",
+        url: "/v1/me/addresses",
+        headers: { authorization: `Bearer ${token}` },
+        payload: {
+          label: "Home",
+          addressLine: "12 MP Nagar",
+          city: "Bhopal",
+          postalCode: "462011",
+        },
+      });
+      expect(addressResponse.statusCode).toBe(200);
+      const addressId = (addressResponse.json() as { id: string }).id;
+
+      const createResponse = await app.inject({
+        method: "POST",
+        url: "/v1/orders",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "idempotency-key": sharedKey,
+        },
+        payload: {
+          vendorId: shop!.id,
+          fulfillmentType: "VENDOR_DELIVERY",
+          paymentMode: "DIRECT_UPI",
+          customerAddressId: addressId,
+        },
+      });
+      expect(createResponse.statusCode).toBe(200);
+      const created = createResponse.json() as { order: { id: string } };
+
+      const getResponse = await app.inject({
+        method: "GET",
+        url: `/v1/orders/${created.order.id}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(getResponse.statusCode).toBe(200);
+      return { token, orderId: created.order.id };
+    };
+
+    const first = await placeDirectUpi("43230");
+    const second = await placeDirectUpi("43231");
+    expect(second.orderId).not.toBe(first.orderId);
+
+    const retry = await app.inject({
+      method: "POST",
+      url: "/v1/orders",
+      headers: {
+        authorization: `Bearer ${first.token}`,
+        "idempotency-key": sharedKey,
+      },
+      payload: {
+        vendorId: shop!.id,
+        fulfillmentType: "VENDOR_DELIVERY",
+        paymentMode: "DIRECT_UPI",
+      },
+    });
+    expect(retry.statusCode).toBe(200);
+    expect((retry.json() as { order: { id: string } }).order.id).toBe(
+      first.orderId,
+    );
+  }, 60000);
+
   it("writes order_status_history when pending orders expire", async () => {
     if (!hasDatabase || !app.repos) return;
 
@@ -944,5 +1047,77 @@ describe("orders API", () => {
     const order = await app.repos.order.findById(orderId);
     expect(order?.customerAddressId).toBeNull();
     expect(order?.deliveryAddressSnapshot).toContain("12 MP Nagar");
+  }, 60000);
+
+  it("stores ordersCount on the customer profile after placing an order", async () => {
+    if (!hasDatabase) return;
+
+    const token = await loginCustomer("43117");
+    const meBefore = await app.inject({
+      method: "GET",
+      url: "/v1/me",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(meBefore.statusCode).toBe(200);
+    const beforeCount =
+      (meBefore.json() as { ordersCount?: number }).ordersCount ?? 0;
+
+    const discovery = await app.inject({
+      method: "GET",
+      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000`,
+    });
+    const shop = (
+      discovery.json() as {
+        vendors: Array<{ id: string; name: string }>;
+      }
+    ).vendors.find((vendor) => vendor.name === "Punjabi Dhaba");
+    expect(shop).toBeTruthy();
+
+    const catalogue = await app.inject({
+      method: "GET",
+      url: `/v1/vendors/${shop!.id}/catalogue`,
+    });
+    const product = (
+      catalogue.json() as {
+        products: Array<{ id: string }>;
+      }
+    ).products[0];
+    expect(product).toBeTruthy();
+
+    const cartPut = await app.inject({
+      method: "PUT",
+      url: "/v1/cart",
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        vendorId: shop!.id,
+        items: [{ productId: product!.id, quantity: 1 }],
+      },
+    });
+    expect(cartPut.statusCode).toBe(200);
+
+    const createResponse = await app.inject({
+      method: "POST",
+      url: "/v1/orders",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "idempotency-key": `orders-count-${Date.now()}`,
+      },
+      payload: {
+        vendorId: shop!.id,
+        fulfillmentType: "SELF_PICKUP",
+        paymentMode: "COD",
+      },
+    });
+    expect(createResponse.statusCode).toBe(200);
+
+    const meAfter = await app.inject({
+      method: "GET",
+      url: "/v1/me",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(meAfter.statusCode).toBe(200);
+    expect((meAfter.json() as { ordersCount: number }).ordersCount).toBe(
+      beforeCount + 1,
+    );
   }, 60000);
 });

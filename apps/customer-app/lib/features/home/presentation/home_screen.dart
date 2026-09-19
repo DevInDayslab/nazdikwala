@@ -14,9 +14,11 @@ import '../../../core/location/location_provider.dart';
 import '../../ads/application/ad_provider.dart';
 import '../../ads/domain/ad_placement.dart';
 import '../../auth/data/device_registration.dart';
+import '../../profile/application/profile_provider.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../search/application/search_provider.dart';
 import '../../discovery/application/discovery_provider.dart';
+import '../../discovery/application/discovery_radius.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
 import '../../home/data/home_feed_models.dart';
 import '../../home/data/home_mock_data.dart';
@@ -146,7 +148,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final onboarding = ref.watch(onboardingProvider);
     final city = onboarding.city;
-    final discovery = ref.watch(discoveryResultProvider(homeDiscoveryParams));
+    final isPremium = ref.watch(profileProvider).isPremium;
+    final homeParams = homeDiscoveryParams.copyWith(
+      radiusMeters: clientDiscoveryRadius(
+        isPremium: isPremium,
+        premiumRadiusMeters: ref.watch(premiumRadiusMetersProvider),
+      ),
+    );
+    final discovery = ref.watch(discoveryResultProvider(homeParams));
     final debouncedQuery = ref.watch(homeDebouncedSearchQueryProvider);
     final awaitingDebounce =
         _showResults && debouncedQuery != _liveQuery && _liveQuery.isNotEmpty;
@@ -256,6 +265,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 adId: placement.id,
                 vendorId: placement.vendorId,
                 productId: placement.productId,
+                imageUrl: placement.imageUrl,
                 badgeLabel: placement.label,
                 headline: placement.title,
                 subtitle: placement.vendorLocality ?? placement.vendorName,
@@ -428,14 +438,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       child: HomeSearchResultsWindow(
                         query: _liveQuery,
                         results: searchResults?.maybeWhen(
-                              data: (result) => [
-                                ...result.products.map(
-                                  VendorUiMapper.toSearchResultFromProduct,
-                                ),
-                                ...result.vendors.map(
-                                  VendorUiMapper.toSearchResultFromVendor,
-                                ),
-                              ],
+                              data: (result) => mergeSearchShopResults(
+                                products: result.products
+                                    .map(
+                                      VendorUiMapper.toSearchResultFromProduct,
+                                    )
+                                    .toList(),
+                                vendors: result.vendors
+                                    .map(
+                                      VendorUiMapper.toSearchResultFromVendor,
+                                    )
+                                    .toList(),
+                                capUniqueShops: !isPremium,
+                              ),
                               orElse: () => const <SearchResultItem>[],
                             ) ??
                             const <SearchResultItem>[],
@@ -446,6 +461,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         errorMessage: searchResults?.hasError == true
                             ? searchResults!.error.toString()
                             : null,
+                        showPremiumUpsell: !isPremium &&
+                            (searchResults?.maybeWhen(
+                                  data: (result) => result.hasMoreShops,
+                                  orElse: () => false,
+                                ) ??
+                                false),
+                        onUnlockPremium: () =>
+                            context.push(AppRoutes.profilePremium),
                         onClose: _clearQuery,
                         onResultTap: _onResultTap,
                       ),

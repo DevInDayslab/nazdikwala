@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/skeleton.dart';
 import 'post_job_screen.dart';
 
 final vendorPostedJobsProvider =
@@ -57,7 +58,8 @@ class VendorPostedJobsScreen extends ConsumerWidget {
         ],
       ),
       body: jobsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        skipLoadingOnReload: true,
+        loading: () => const SkeletonListBody(),
         error: (error, _) => Center(child: Text(error.toString())),
         data: (jobs) {
           if (jobs.isEmpty) {
@@ -158,7 +160,8 @@ class _VendorJobApplicationsScreenState
         ),
       ),
       body: applicationsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        skipLoadingOnReload: true,
+        loading: () => const SkeletonListBody(),
         error: (error, _) => Center(child: Text(error.toString())),
         data: (applications) {
           if (applications.isEmpty) {

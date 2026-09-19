@@ -1,0 +1,66 @@
+{
+  "categorySlug": "movers-packers",
+  "kind": "service",
+  "filters": [
+    "Local",
+    "Pack"
+  ],
+  "items": [
+    {
+      "sku": "local-shift-1bhk",
+      "name": "1BHK local shifting",
+      "section": "Local",
+      "suggestedMrpRupees": 4500,
+      "image": "service"
+    },
+    {
+      "sku": "local-shift-2bhk",
+      "name": "2BHK local shifting",
+      "section": "Local",
+      "suggestedMrpRupees": 7000,
+      "image": "service"
+    },
+    {
+      "sku": "pack-only",
+      "name": "Packing only",
+      "section": "Pack",
+      "suggestedMrpRupees": 1500,
+      "image": "service"
+    },
+    {
+      "sku": "mini-truck",
+      "name": "Mini truck within city",
+      "section": "Local",
+      "suggestedMrpRupees": 1200,
+      "image": "service"
+    },
+    {
+      "sku": "loading-unloading",
+      "name": "Loading & unloading labour",
+      "section": "Local",
+      "suggestedMrpRupees": 800,
+      "image": "service"
+    },
+    {
+      "sku": "local-shift-3bhk",
+      "name": "3BHK local shifting",
+      "section": "Local",
+      "suggestedMrpRupees": 9500,
+      "image": "service"
+    },
+    {
+      "sku": "carton-pack",
+      "name": "Carton packing",
+      "section": "Pack",
+      "suggestedMrpRupees": 80,
+      "image": "service"
+    },
+    {
+      "sku": "fragile-pack",
+      "name": "Fragile item packing",
+      "section": "Pack",
+      "suggestedMrpRupees": 400,
+      "image": "service"
+    }
+  ]
+}

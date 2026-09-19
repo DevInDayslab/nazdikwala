@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../search/data/search_models.dart';
+import '../../shops/data/shops_models.dart';
 import '../domain/ad_placement.dart';
 
 abstract final class AdUiMapper {
@@ -32,6 +33,21 @@ abstract final class AdUiMapper {
       imageUrl: placement.imageUrl,
       productId: placement.productId,
       shopId: placement.vendorId,
+      adId: placement.id,
+    );
+  }
+
+  static ShopItem toShopItem(AdPlacement placement) {
+    return ShopItem(
+      id: placement.vendorId,
+      name: placement.vendorName ?? placement.title,
+      imageColor: const Color(0xFFE8ECF4),
+      placeholderIcon: LucideIcons.store,
+      imageUrl: placement.imageUrl,
+      coverImageUrl: placement.imageUrl,
+      category: placement.vendorLocality,
+      isSponsored: true,
+      locality: placement.vendorLocality,
       adId: placement.id,
     );
   }

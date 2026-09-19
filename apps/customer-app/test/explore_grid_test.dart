@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:customer_app/core/config/app_config.dart';
 import 'package:customer_app/core/storage/local_preferences.dart';
+import 'package:customer_app/features/discovery/application/discovery_provider.dart';
+import 'package:customer_app/features/discovery/data/discovery_models.dart';
 import 'package:customer_app/features/search/data/search_local_store.dart';
 import 'package:customer_app/features/search/data/search_mock_data.dart';
 import 'package:customer_app/features/search/data/search_models.dart';
@@ -151,6 +155,38 @@ void main() {
 
     expect(find.text('All'), findsOneWidget);
     expect(find.text('Shops'), findsOneWidget);
+    expect(find.byKey(const Key('explore-skeleton')), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('API search loading uses explore skeletons not a spinner', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+    AppConfig.useApiOverride = true;
+    addTearDown(() => AppConfig.useApiOverride = false);
+
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final gate = Completer<DiscoveryResult>();
+    addTearDown(() {
+      if (!gate.isCompleted) {
+        gate.complete(const DiscoveryResult());
+      }
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          discoveryResultProvider.overrideWith((ref, params) => gate.future),
+        ],
+        child: const MaterialApp(home: Scaffold(body: SearchScreen())),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(TextField), findsOneWidget);
     expect(find.byKey(const Key('explore-skeleton')), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });

@@ -11,18 +11,17 @@ class ProductDetailServiceCards extends StatelessWidget {
     super.key,
     required this.product,
     required this.fulfillment,
+    this.onOpenDirections,
   });
 
   final ProductDetail product;
   final ProductFulfillmentType fulfillment;
+  final VoidCallback? onOpenDirections;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final deliveryTitle = product.hasDelivery
-        ? 'Seller delivery'
-        : 'Pickup only';
-    final deliverySubtitle = product.seller.distance;
+    final isPickup = fulfillment == ProductFulfillmentType.pickup;
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: r.screenPadding.left),
@@ -36,13 +35,21 @@ class ProductDetailServiceCards extends StatelessWidget {
           ),
           HGapPx(10),
           Expanded(
-            child: _ServiceCard(
-              icon: fulfillment == ProductFulfillmentType.delivery
-                  ? LucideIcons.zap
-                  : LucideIcons.store,
-              title: deliveryTitle,
-              subtitle: deliverySubtitle,
-            ),
+            child: isPickup
+                ? _ServiceCard(
+                    key: const Key('product-detail-directions'),
+                    icon: LucideIcons.navigation,
+                    title: 'Directions',
+                    subtitle: product.seller.distance,
+                    onTap: onOpenDirections,
+                  )
+                : _ServiceCard(
+                    icon: LucideIcons.zap,
+                    title: product.hasDelivery
+                        ? 'Seller delivery'
+                        : 'Pickup only',
+                    subtitle: product.seller.distance,
+                  ),
           ),
         ],
       ),
@@ -51,17 +58,24 @@ class ProductDetailServiceCards extends StatelessWidget {
 }
 
 class _ServiceCard extends StatelessWidget {
-  const _ServiceCard({required this.icon, required this.title, this.subtitle});
+  const _ServiceCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.onTap,
+  });
 
   final IconData icon;
   final String title;
   final String? subtitle;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return Container(
+    final card = Container(
       padding: EdgeInsets.symmetric(horizontal: r.rw(12), vertical: r.rh(16)),
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -97,6 +111,17 @@ class _ServiceCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+
+    if (onTap == null) return card;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        child: card,
       ),
     );
   }

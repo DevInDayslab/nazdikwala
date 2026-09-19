@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../application/messages_provider.dart';
 import '../data/messages_models.dart';
 import 'messages_navigation.dart';
@@ -50,9 +51,35 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     final notifier = ref.read(messagesProvider.notifier);
 
     return asyncState.when(
+      skipLoadingOnReload: true,
       loading: () => Scaffold(
         backgroundColor: AppColors.homeBg,
-        body: const SafeArea(child: Center(child: CircularProgressIndicator())),
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: r.screenPadding.copyWith(top: r.rh(10), bottom: 0),
+                child: Row(
+                  children: [
+                    const AppBackButton(),
+                    SizedBox(width: r.headerBackGap),
+                    Text(
+                      'Messages',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(24),
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Expanded(child: SkeletonListBody()),
+            ],
+          ),
+        ),
       ),
       error: (error, _) => Scaffold(
         backgroundColor: AppColors.homeBg,

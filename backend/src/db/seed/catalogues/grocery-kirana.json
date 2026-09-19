@@ -1,0 +1,933 @@
+{
+  "categorySlug": "grocery-kirana",
+  "kind": "product",
+  "filters": [
+    "Dairy",
+    "Staples",
+    "Pulses",
+    "Oils",
+    "Spices",
+    "Snacks",
+    "Beverages",
+    "Personal care",
+    "Household"
+  ],
+  "items": [
+    {
+      "sku": "amul-taaza-500ml",
+      "name": "Amul Taaza Toned Milk",
+      "section": "Dairy",
+      "suggestedMrpRupees": 30,
+      "image": "dairy-milk",
+      "brand": "Amul",
+      "quantityLabel": "500 ml",
+      "isVeg": true
+    },
+    {
+      "sku": "amul-gold-500ml",
+      "name": "Amul Gold Full Cream Milk",
+      "section": "Dairy",
+      "suggestedMrpRupees": 34,
+      "image": "dairy-milk",
+      "brand": "Amul",
+      "quantityLabel": "500 ml",
+      "isVeg": true
+    },
+    {
+      "sku": "amul-curd-400g",
+      "name": "Amul Masti Dahi",
+      "section": "Dairy",
+      "suggestedMrpRupees": 30,
+      "image": "dairy-curd",
+      "brand": "Amul",
+      "quantityLabel": "400 g",
+      "isVeg": true
+    },
+    {
+      "sku": "amul-paneer-200g",
+      "name": "Amul Fresh Paneer",
+      "section": "Dairy",
+      "suggestedMrpRupees": 90,
+      "image": "dairy-paneer",
+      "brand": "Amul",
+      "quantityLabel": "200 g",
+      "isVeg": true
+    },
+    {
+      "sku": "amul-butter-100g",
+      "name": "Amul Butter",
+      "section": "Dairy",
+      "suggestedMrpRupees": 58,
+      "image": "dairy-butter",
+      "brand": "Amul",
+      "quantityLabel": "100 g",
+      "isVeg": true
+    },
+    {
+      "sku": "amul-cheese-200g",
+      "name": "Amul Cheese Slices",
+      "section": "Dairy",
+      "suggestedMrpRupees": 135,
+      "image": "dairy-cheese",
+      "brand": "Amul",
+      "quantityLabel": "200 g",
+      "isVeg": true
+    },
+    {
+      "sku": "amul-ghee-500ml",
+      "name": "Amul Ghee",
+      "section": "Dairy",
+      "suggestedMrpRupees": 325,
+      "image": "dairy-ghee",
+      "brand": "Amul",
+      "quantityLabel": "500 ml",
+      "isVeg": true
+    },
+    {
+      "sku": "mother-dairy-toned-500ml",
+      "name": "Mother Dairy Toned Milk",
+      "section": "Dairy",
+      "suggestedMrpRupees": 29,
+      "image": "dairy-milk",
+      "brand": "Mother Dairy",
+      "quantityLabel": "500 ml",
+      "isVeg": true
+    },
+    {
+      "sku": "amul-buttermilk-200ml",
+      "name": "Amul Chaas",
+      "section": "Dairy",
+      "suggestedMrpRupees": 15,
+      "image": "dairy-curd",
+      "brand": "Amul",
+      "quantityLabel": "200 ml",
+      "isVeg": true
+    },
+    {
+      "sku": "amul-lassi-200ml",
+      "name": "Amul Lassi",
+      "section": "Dairy",
+      "suggestedMrpRupees": 20,
+      "image": "dairy-curd",
+      "brand": "Amul",
+      "quantityLabel": "200 ml",
+      "isVeg": true
+    },
+    {
+      "sku": "nestle-everyday-400g",
+      "name": "Nestle Everyday Dairy Whitener",
+      "section": "Dairy",
+      "suggestedMrpRupees": 215,
+      "image": "dairy-milk",
+      "brand": "Nestle",
+      "quantityLabel": "400 g",
+      "isVeg": true
+    },
+    {
+      "sku": "aashirvaad-atta-5kg",
+      "name": "Aashirvaad Whole Wheat Atta",
+      "section": "Staples",
+      "suggestedMrpRupees": 270,
+      "image": "atta",
+      "brand": "Aashirvaad",
+      "quantityLabel": "5 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "aashirvaad-atta-10kg",
+      "name": "Aashirvaad Atta",
+      "section": "Staples",
+      "suggestedMrpRupees": 520,
+      "image": "atta",
+      "brand": "Aashirvaad",
+      "quantityLabel": "10 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "fortune-chakki-atta-5kg",
+      "name": "Fortune Chakki Fresh Atta",
+      "section": "Staples",
+      "suggestedMrpRupees": 255,
+      "image": "atta",
+      "brand": "Fortune",
+      "quantityLabel": "5 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "india-gate-basmati-1kg",
+      "name": "India Gate Mini Mogra Basmati",
+      "section": "Staples",
+      "suggestedMrpRupees": 95,
+      "image": "rice",
+      "brand": "India Gate",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "india-gate-regular-5kg",
+      "name": "India Gate Regular Basmati",
+      "section": "Staples",
+      "suggestedMrpRupees": 480,
+      "image": "rice",
+      "brand": "India Gate",
+      "quantityLabel": "5 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "daawat-rozana-5kg",
+      "name": "Daawat Rozana Super",
+      "section": "Staples",
+      "suggestedMrpRupees": 390,
+      "image": "rice",
+      "brand": "Daawat",
+      "quantityLabel": "5 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "sona-masoori-5kg",
+      "name": "Sona Masoori Rice",
+      "section": "Staples",
+      "suggestedMrpRupees": 340,
+      "image": "rice",
+      "quantityLabel": "5 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "poha-1kg",
+      "name": "Thick Poha",
+      "section": "Staples",
+      "suggestedMrpRupees": 70,
+      "image": "poha",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "suji-500g",
+      "name": "Suji / Rava",
+      "section": "Staples",
+      "suggestedMrpRupees": 40,
+      "image": "suji",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "maida-1kg",
+      "name": "Maida",
+      "section": "Staples",
+      "suggestedMrpRupees": 55,
+      "image": "atta",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "besan-500g",
+      "name": "Besan",
+      "section": "Staples",
+      "suggestedMrpRupees": 65,
+      "image": "dal",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "daliya-500g",
+      "name": "Daliya (Broken Wheat)",
+      "section": "Staples",
+      "suggestedMrpRupees": 45,
+      "image": "suji",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "sugar-1kg",
+      "name": "White Sugar",
+      "section": "Staples",
+      "suggestedMrpRupees": 48,
+      "image": "sugar",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "jaggery-500g",
+      "name": "Gur / Jaggery",
+      "section": "Staples",
+      "suggestedMrpRupees": 55,
+      "image": "sugar",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "toor-dal-1kg",
+      "name": "Toor Dal",
+      "section": "Pulses",
+      "suggestedMrpRupees": 160,
+      "image": "dal",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "moong-dal-1kg",
+      "name": "Moong Dal",
+      "section": "Pulses",
+      "suggestedMrpRupees": 150,
+      "image": "dal",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "chana-dal-1kg",
+      "name": "Chana Dal",
+      "section": "Pulses",
+      "suggestedMrpRupees": 120,
+      "image": "dal",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "masoor-dal-1kg",
+      "name": "Masoor Dal",
+      "section": "Pulses",
+      "suggestedMrpRupees": 130,
+      "image": "dal",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "urad-dal-1kg",
+      "name": "Urad Dal",
+      "section": "Pulses",
+      "suggestedMrpRupees": 165,
+      "image": "dal",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "rajma-500g",
+      "name": "Rajma",
+      "section": "Pulses",
+      "suggestedMrpRupees": 95,
+      "image": "dal",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "kabuli-chana-500g",
+      "name": "Kabuli Chana",
+      "section": "Pulses",
+      "suggestedMrpRupees": 90,
+      "image": "dal",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "kala-chana-500g",
+      "name": "Kala Chana",
+      "section": "Pulses",
+      "suggestedMrpRupees": 70,
+      "image": "dal",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "moong-whole-500g",
+      "name": "Whole Moong",
+      "section": "Pulses",
+      "suggestedMrpRupees": 85,
+      "image": "dal",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "fortune-sunflower-1l",
+      "name": "Fortune Sunflower Oil",
+      "section": "Oils",
+      "suggestedMrpRupees": 145,
+      "image": "oil",
+      "brand": "Fortune",
+      "quantityLabel": "1 L",
+      "isVeg": true
+    },
+    {
+      "sku": "fortune-mustard-1l",
+      "name": "Fortune Kachi Ghani Mustard Oil",
+      "section": "Oils",
+      "suggestedMrpRupees": 175,
+      "image": "oil",
+      "brand": "Fortune",
+      "quantityLabel": "1 L",
+      "isVeg": true
+    },
+    {
+      "sku": "saffola-gold-1l",
+      "name": "Saffola Gold Oil",
+      "section": "Oils",
+      "suggestedMrpRupees": 185,
+      "image": "oil",
+      "brand": "Saffola",
+      "quantityLabel": "1 L",
+      "isVeg": true
+    },
+    {
+      "sku": "groundnut-oil-1l",
+      "name": "Groundnut Oil",
+      "section": "Oils",
+      "suggestedMrpRupees": 190,
+      "image": "oil",
+      "quantityLabel": "1 L",
+      "isVeg": true
+    },
+    {
+      "sku": "soyabean-oil-1l",
+      "name": "Soyabean Oil",
+      "section": "Oils",
+      "suggestedMrpRupees": 130,
+      "image": "oil",
+      "quantityLabel": "1 L",
+      "isVeg": true
+    },
+    {
+      "sku": "tata-salt-1kg",
+      "name": "Tata Salt",
+      "section": "Spices",
+      "suggestedMrpRupees": 28,
+      "image": "salt",
+      "brand": "Tata",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "tata-salt-lite-1kg",
+      "name": "Tata Salt Lite",
+      "section": "Spices",
+      "suggestedMrpRupees": 40,
+      "image": "salt",
+      "brand": "Tata",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "haldi-200g",
+      "name": "Turmeric Powder",
+      "section": "Spices",
+      "suggestedMrpRupees": 55,
+      "image": "spice",
+      "quantityLabel": "200 g",
+      "isVeg": true
+    },
+    {
+      "sku": "lal-mirch-200g",
+      "name": "Red Chilli Powder",
+      "section": "Spices",
+      "suggestedMrpRupees": 70,
+      "image": "spice",
+      "quantityLabel": "200 g",
+      "isVeg": true
+    },
+    {
+      "sku": "dhania-200g",
+      "name": "Coriander Powder",
+      "section": "Spices",
+      "suggestedMrpRupees": 60,
+      "image": "spice",
+      "quantityLabel": "200 g",
+      "isVeg": true
+    },
+    {
+      "sku": "jeera-100g",
+      "name": "Jeera (Cumin)",
+      "section": "Spices",
+      "suggestedMrpRupees": 55,
+      "image": "spice",
+      "quantityLabel": "100 g",
+      "isVeg": true
+    },
+    {
+      "sku": "garam-masala-100g",
+      "name": "Garam Masala",
+      "section": "Spices",
+      "suggestedMrpRupees": 65,
+      "image": "spice",
+      "quantityLabel": "100 g",
+      "isVeg": true
+    },
+    {
+      "sku": "everest-tikka-50g",
+      "name": "Everest Tikka Masala",
+      "section": "Spices",
+      "suggestedMrpRupees": 45,
+      "image": "spice",
+      "brand": "Everest",
+      "quantityLabel": "50 g",
+      "isVeg": true
+    },
+    {
+      "sku": "mdh-kitchen-king-100g",
+      "name": "MDH Kitchen King",
+      "section": "Spices",
+      "suggestedMrpRupees": 72,
+      "image": "spice",
+      "brand": "MDH",
+      "quantityLabel": "100 g",
+      "isVeg": true
+    },
+    {
+      "sku": "hing-50g",
+      "name": "Hing (Asafoetida)",
+      "section": "Spices",
+      "suggestedMrpRupees": 80,
+      "image": "spice",
+      "quantityLabel": "50 g",
+      "isVeg": true
+    },
+    {
+      "sku": "mustard-seeds-100g",
+      "name": "Rai / Mustard Seeds",
+      "section": "Spices",
+      "suggestedMrpRupees": 30,
+      "image": "spice",
+      "quantityLabel": "100 g",
+      "isVeg": true
+    },
+    {
+      "sku": "parle-g-70g",
+      "name": "Parle-G Glucose Biscuits",
+      "section": "Snacks",
+      "suggestedMrpRupees": 10,
+      "image": "biscuit",
+      "brand": "Parle",
+      "quantityLabel": "70 g",
+      "isVeg": true
+    },
+    {
+      "sku": "parle-g-250g",
+      "name": "Parle-G Family Pack",
+      "section": "Snacks",
+      "suggestedMrpRupees": 35,
+      "image": "biscuit",
+      "brand": "Parle",
+      "quantityLabel": "250 g",
+      "isVeg": true
+    },
+    {
+      "sku": "marie-gold-250g",
+      "name": "Britannia Marie Gold",
+      "section": "Snacks",
+      "suggestedMrpRupees": 40,
+      "image": "biscuit",
+      "brand": "Britannia",
+      "quantityLabel": "250 g",
+      "isVeg": true
+    },
+    {
+      "sku": "good-day-200g",
+      "name": "Britannia Good Day Cashew",
+      "section": "Snacks",
+      "suggestedMrpRupees": 45,
+      "image": "biscuit",
+      "brand": "Britannia",
+      "quantityLabel": "200 g",
+      "isVeg": true
+    },
+    {
+      "sku": "hide-seek-120g",
+      "name": "Parle Hide & Seek",
+      "section": "Snacks",
+      "suggestedMrpRupees": 40,
+      "image": "biscuit",
+      "brand": "Parle",
+      "quantityLabel": "120 g",
+      "isVeg": true
+    },
+    {
+      "sku": "maggi-70g",
+      "name": "Maggi 2-Minute Noodles",
+      "section": "Snacks",
+      "suggestedMrpRupees": 14,
+      "image": "noodle",
+      "brand": "Maggi",
+      "quantityLabel": "70 g",
+      "isVeg": true
+    },
+    {
+      "sku": "maggi-pack-560g",
+      "name": "Maggi Noodles 8-Pack",
+      "section": "Snacks",
+      "suggestedMrpRupees": 108,
+      "image": "noodle",
+      "brand": "Maggi",
+      "quantityLabel": "560 g",
+      "isVeg": true
+    },
+    {
+      "sku": "top-ramen-70g",
+      "name": "Top Ramen Curry",
+      "section": "Snacks",
+      "suggestedMrpRupees": 14,
+      "image": "noodle",
+      "brand": "Nissin",
+      "quantityLabel": "70 g",
+      "isVeg": true
+    },
+    {
+      "sku": "lays-classic-52g",
+      "name": "Lay's Classic Salted",
+      "section": "Snacks",
+      "suggestedMrpRupees": 20,
+      "image": "chips",
+      "brand": "Lay's",
+      "quantityLabel": "52 g",
+      "isVeg": true
+    },
+    {
+      "sku": "kurkure-masala-90g",
+      "name": "Kurkure Masala Munch",
+      "section": "Snacks",
+      "suggestedMrpRupees": 20,
+      "image": "chips",
+      "brand": "Kurkure",
+      "quantityLabel": "90 g",
+      "isVeg": true
+    },
+    {
+      "sku": "haldiram-bhujia-200g",
+      "name": "Haldiram's Aloo Bhujia",
+      "section": "Snacks",
+      "suggestedMrpRupees": 55,
+      "image": "namkeen",
+      "brand": "Haldiram's",
+      "quantityLabel": "200 g",
+      "isVeg": true
+    },
+    {
+      "sku": "haldiram-mixture-200g",
+      "name": "Haldiram's Navratan Mixture",
+      "section": "Snacks",
+      "suggestedMrpRupees": 55,
+      "image": "namkeen",
+      "brand": "Haldiram's",
+      "quantityLabel": "200 g",
+      "isVeg": true
+    },
+    {
+      "sku": "uncle-chips-60g",
+      "name": "Uncle Chipps Spicy Treat",
+      "section": "Snacks",
+      "suggestedMrpRupees": 20,
+      "image": "chips",
+      "brand": "Uncle Chipps",
+      "quantityLabel": "60 g",
+      "isVeg": true
+    },
+    {
+      "sku": "tata-tea-250g",
+      "name": "Tata Tea Gold",
+      "section": "Beverages",
+      "suggestedMrpRupees": 145,
+      "image": "tea",
+      "brand": "Tata Tea",
+      "quantityLabel": "250 g",
+      "isVeg": true
+    },
+    {
+      "sku": "red-label-250g",
+      "name": "Brooke Bond Red Label",
+      "section": "Beverages",
+      "suggestedMrpRupees": 130,
+      "image": "tea",
+      "brand": "Brooke Bond",
+      "quantityLabel": "250 g",
+      "isVeg": true
+    },
+    {
+      "sku": "taj-mahal-250g",
+      "name": "Taj Mahal Tea",
+      "section": "Beverages",
+      "suggestedMrpRupees": 175,
+      "image": "tea",
+      "brand": "Taj Mahal",
+      "quantityLabel": "250 g",
+      "isVeg": true
+    },
+    {
+      "sku": "bru-instant-50g",
+      "name": "Bru Instant Coffee",
+      "section": "Beverages",
+      "suggestedMrpRupees": 95,
+      "image": "coffee",
+      "brand": "Bru",
+      "quantityLabel": "50 g",
+      "isVeg": true
+    },
+    {
+      "sku": "nescafe-classic-50g",
+      "name": "Nescafe Classic",
+      "section": "Beverages",
+      "suggestedMrpRupees": 145,
+      "image": "coffee",
+      "brand": "Nescafe",
+      "quantityLabel": "50 g",
+      "isVeg": true
+    },
+    {
+      "sku": "bournvita-500g",
+      "name": "Cadbury Bournvita",
+      "section": "Beverages",
+      "suggestedMrpRupees": 245,
+      "image": "health-drink",
+      "brand": "Cadbury",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "horlicks-500g",
+      "name": "Horlicks Classic Malt",
+      "section": "Beverages",
+      "suggestedMrpRupees": 255,
+      "image": "health-drink",
+      "brand": "Horlicks",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "thums-up-750ml",
+      "name": "Thums Up",
+      "section": "Beverages",
+      "suggestedMrpRupees": 40,
+      "image": "drink",
+      "brand": "Thums Up",
+      "quantityLabel": "750 ml",
+      "isVeg": true
+    },
+    {
+      "sku": "coca-cola-750ml",
+      "name": "Coca-Cola",
+      "section": "Beverages",
+      "suggestedMrpRupees": 40,
+      "image": "drink",
+      "brand": "Coca-Cola",
+      "quantityLabel": "750 ml",
+      "isVeg": true
+    },
+    {
+      "sku": "sprite-750ml",
+      "name": "Sprite",
+      "section": "Beverages",
+      "suggestedMrpRupees": 40,
+      "image": "drink",
+      "brand": "Sprite",
+      "quantityLabel": "750 ml",
+      "isVeg": true
+    },
+    {
+      "sku": "frooti-160ml",
+      "name": "Frooti Mango Drink",
+      "section": "Beverages",
+      "suggestedMrpRupees": 20,
+      "image": "drink",
+      "brand": "Frooti",
+      "quantityLabel": "160 ml",
+      "isVeg": true
+    },
+    {
+      "sku": "real-mixed-1l",
+      "name": "Real Mixed Fruit Juice",
+      "section": "Beverages",
+      "suggestedMrpRupees": 110,
+      "image": "drink",
+      "brand": "Real",
+      "quantityLabel": "1 L",
+      "isVeg": true
+    },
+    {
+      "sku": "bisleri-1l",
+      "name": "Bisleri Packaged Water",
+      "section": "Beverages",
+      "suggestedMrpRupees": 20,
+      "image": "water",
+      "brand": "Bisleri",
+      "quantityLabel": "1 L",
+      "isVeg": true
+    },
+    {
+      "sku": "lifebuoy-125g",
+      "name": "Lifebuoy Soap",
+      "section": "Personal care",
+      "suggestedMrpRupees": 32,
+      "image": "soap",
+      "brand": "Lifebuoy",
+      "quantityLabel": "125 g"
+    },
+    {
+      "sku": "dove-100g",
+      "name": "Dove Beauty Bar",
+      "section": "Personal care",
+      "suggestedMrpRupees": 55,
+      "image": "soap",
+      "brand": "Dove",
+      "quantityLabel": "100 g"
+    },
+    {
+      "sku": "dettol-soap-75g",
+      "name": "Dettol Soap",
+      "section": "Personal care",
+      "suggestedMrpRupees": 40,
+      "image": "soap",
+      "brand": "Dettol",
+      "quantityLabel": "75 g"
+    },
+    {
+      "sku": "clinic-plus-80ml",
+      "name": "Clinic Plus Shampoo",
+      "section": "Personal care",
+      "suggestedMrpRupees": 58,
+      "image": "shampoo",
+      "brand": "Clinic Plus",
+      "quantityLabel": "80 ml"
+    },
+    {
+      "sku": "head-shoulders-80ml",
+      "name": "Head & Shoulders",
+      "section": "Personal care",
+      "suggestedMrpRupees": 99,
+      "image": "shampoo",
+      "brand": "Head & Shoulders",
+      "quantityLabel": "80 ml"
+    },
+    {
+      "sku": "colgate-100g",
+      "name": "Colgate Strong Teeth",
+      "section": "Personal care",
+      "suggestedMrpRupees": 62,
+      "image": "toothpaste",
+      "brand": "Colgate",
+      "quantityLabel": "100 g"
+    },
+    {
+      "sku": "sensodyne-80g",
+      "name": "Sensodyne Repair & Protect",
+      "section": "Personal care",
+      "suggestedMrpRupees": 145,
+      "image": "toothpaste",
+      "brand": "Sensodyne",
+      "quantityLabel": "80 g"
+    },
+    {
+      "sku": "closeup-150g",
+      "name": "Closeup Red Hot",
+      "section": "Personal care",
+      "suggestedMrpRupees": 85,
+      "image": "toothpaste",
+      "brand": "Closeup",
+      "quantityLabel": "150 g"
+    },
+    {
+      "sku": "gillette-foam-196g",
+      "name": "Gillette Foam Regular",
+      "section": "Personal care",
+      "suggestedMrpRupees": 99,
+      "image": "personal",
+      "brand": "Gillette",
+      "quantityLabel": "196 g"
+    },
+    {
+      "sku": "surf-excel-1kg",
+      "name": "Surf Excel Easy Wash",
+      "section": "Household",
+      "suggestedMrpRupees": 135,
+      "image": "detergent",
+      "brand": "Surf Excel",
+      "quantityLabel": "1 kg"
+    },
+    {
+      "sku": "rin-1kg",
+      "name": "Rin Detergent Powder",
+      "section": "Household",
+      "suggestedMrpRupees": 85,
+      "image": "detergent",
+      "brand": "Rin",
+      "quantityLabel": "1 kg"
+    },
+    {
+      "sku": "tide-1kg",
+      "name": "Tide Plus",
+      "section": "Household",
+      "suggestedMrpRupees": 125,
+      "image": "detergent",
+      "brand": "Tide",
+      "quantityLabel": "1 kg"
+    },
+    {
+      "sku": "vim-bar-200g",
+      "name": "Vim Dishwash Bar",
+      "section": "Household",
+      "suggestedMrpRupees": 22,
+      "image": "dishwash",
+      "brand": "Vim",
+      "quantityLabel": "200 g"
+    },
+    {
+      "sku": "vim-liquid-250ml",
+      "name": "Vim Dishwash Liquid",
+      "section": "Household",
+      "suggestedMrpRupees": 55,
+      "image": "dishwash",
+      "brand": "Vim",
+      "quantityLabel": "250 ml"
+    },
+    {
+      "sku": "harpic-500ml",
+      "name": "Harpic Power Plus",
+      "section": "Household",
+      "suggestedMrpRupees": 99,
+      "image": "cleaner",
+      "brand": "Harpic",
+      "quantityLabel": "500 ml"
+    },
+    {
+      "sku": "lizol-500ml",
+      "name": "Lizol Disinfectant",
+      "section": "Household",
+      "suggestedMrpRupees": 105,
+      "image": "cleaner",
+      "brand": "Lizol",
+      "quantityLabel": "500 ml"
+    },
+    {
+      "sku": "phenyl-1l",
+      "name": "White Phenyl",
+      "section": "Household",
+      "suggestedMrpRupees": 70,
+      "image": "cleaner",
+      "quantityLabel": "1 L"
+    },
+    {
+      "sku": "agarbatti-pack",
+      "name": "Cycle Agarbatti",
+      "section": "Household",
+      "suggestedMrpRupees": 45,
+      "image": "agarbatti",
+      "brand": "Cycle"
+    },
+    {
+      "sku": "matches-pack",
+      "name": "Safety Matches Pack",
+      "section": "Household",
+      "suggestedMrpRupees": 10,
+      "image": "matches"
+    },
+    {
+      "sku": "garbage-bags-30",
+      "name": "Garbage Bags (30)",
+      "section": "Household",
+      "suggestedMrpRupees": 60,
+      "image": "bags",
+      "quantityLabel": "30 pcs"
+    },
+    {
+      "sku": "tissue-roll",
+      "name": "Toilet Tissue Roll",
+      "section": "Household",
+      "suggestedMrpRupees": 35,
+      "image": "tissue"
+    }
+  ]
+}

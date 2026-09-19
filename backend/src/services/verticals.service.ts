@@ -1,5 +1,6 @@
 import type { Repositories } from "../repositories/index.js";
 import type { NotificationDispatchService } from "./notification-dispatch.service.js";
+import type { AdsService } from "./ads.service.js";
 import { haversineDistanceMeters } from "../utils/geo.js";
 import {
   badRequest,
@@ -26,7 +27,7 @@ function serializeJob(
     expiresAt: Date | null;
     createdAt: Date;
   },
-  extras?: { vendorWhatsapp?: string | null },
+  extras?: { vendorWhatsapp?: string | null; adId?: string | null; isBoosted?: boolean },
 ) {
   return {
     id: job.id,
@@ -43,7 +44,9 @@ function serializeJob(
     location: job.location,
     latitude: job.latitude ? Number(job.latitude) : null,
     longitude: job.longitude ? Number(job.longitude) : null,
-    isBoosted: job.isBoosted,
+    isBoosted: extras?.isBoosted ?? job.isBoosted,
+    isSponsored: Boolean(extras?.adId) || extras?.isBoosted || job.isBoosted,
+    adId: extras?.adId ?? null,
     status: job.status,
     expiresAt: job.expiresAt?.toISOString() ?? null,
     createdAt: job.createdAt.toISOString(),
@@ -88,6 +91,7 @@ export class VerticalsService {
   constructor(
     private readonly repos: Repositories,
     private readonly notify?: NotificationDispatchService,
+    private readonly ads?: AdsService,
   ) {}
 
   private async assertVendorOwner(userId: string) {
@@ -138,7 +142,37 @@ export class VerticalsService {
       }
       result.push(serializeJob(job, { vendorWhatsapp }));
     }
-    return result;
+
+    if (!this.ads) {
+      return result;
+    }
+
+    const placements = await this.ads.getJobPlacements({
+      lat: input?.lat,
+      lng: input?.lng,
+      limit: 3,
+    });
+    const boostedByJobId = new Map<string, string>();
+    for (const placement of placements.data) {
+      if (placement.jobId && !boostedByJobId.has(placement.jobId)) {
+        boostedByJobId.set(placement.jobId, placement.id);
+      }
+    }
+    if (boostedByJobId.size === 0) {
+      return result;
+    }
+
+    const pinned = [];
+    const rest = [];
+    for (const item of result) {
+      const adId = boostedByJobId.get(item.id);
+      if (adId) {
+        pinned.push({ ...item, isBoosted: true, isSponsored: true, adId });
+      } else {
+        rest.push(item);
+      }
+    }
+    return [...pinned, ...rest];
   }
 
   async listVendorJobs(userId: string) {

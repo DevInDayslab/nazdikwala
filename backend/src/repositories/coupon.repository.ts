@@ -72,6 +72,23 @@ export class CouponRepository {
       .orderBy(desc(coupons.createdAt));
   }
 
+  async updateActive(couponId: string, vendorId: string, isActive: boolean) {
+    const rows = await this.db
+      .update(coupons)
+      .set({ isActive, updatedAt: new Date() })
+      .where(and(eq(coupons.id, couponId), eq(coupons.vendorId, vendorId)))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async deleteByVendor(couponId: string, vendorId: string) {
+    const rows = await this.db
+      .delete(coupons)
+      .where(and(eq(coupons.id, couponId), eq(coupons.vendorId, vendorId)))
+      .returning({ id: coupons.id });
+    return rows[0] ?? null;
+  }
+
   async createVendorCoupon(input: {
     vendorId: string;
     code: string;

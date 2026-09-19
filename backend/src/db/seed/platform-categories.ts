@@ -3,7 +3,6 @@ export type PlatformCategorySeed = {
   slug: string;
   vendorKind: "SHOP" | "SERVICE_PROVIDER";
   icon: string;
-  imageUrl?: string;
 };
 
 export const SHOP_CATEGORIES: PlatformCategorySeed[] = [
@@ -12,8 +11,6 @@ export const SHOP_CATEGORIES: PlatformCategorySeed[] = [
     slug: "grocery-kirana",
     vendorKind: "SHOP",
     icon: "shopping-basket",
-    imageUrl:
-      "https://images.unsplash.com/photo-1542838132-92c53300491e?w=400&q=80",
   },
   {
     name: "Fruits & Vegetables",
@@ -74,8 +71,6 @@ export const SHOP_CATEGORIES: PlatformCategorySeed[] = [
     slug: "restaurant-food",
     vendorKind: "SHOP",
     icon: "utensils",
-    imageUrl:
-      "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=400&q=80",
   },
   {
     name: "Cafe & Beverages",
@@ -100,8 +95,6 @@ export const SHOP_CATEGORIES: PlatformCategorySeed[] = [
     slug: "hotels-stays",
     vendorKind: "SHOP",
     icon: "building",
-    imageUrl:
-      "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=400&q=80",
   },
   {
     name: "PG & Rooms",
@@ -171,6 +164,12 @@ export const SERVICE_PROVIDER_CATEGORIES: PlatformCategorySeed[] = [
     slug: "movers-packers",
     vendorKind: "SERVICE_PROVIDER",
     icon: "truck",
+  },
+  {
+    name: "Maid & Labour",
+    slug: "maid-labour",
+    vendorKind: "SERVICE_PROVIDER",
+    icon: "users",
   },
 ];
 

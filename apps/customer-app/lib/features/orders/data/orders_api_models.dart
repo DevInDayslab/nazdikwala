@@ -35,6 +35,7 @@ class OrdersApiMapper {
   static PastOrder toPastOrder(Map<String, dynamic> json) {
     final vendorId = json['vendorId'] as String? ?? '';
     final status = json['orderStatus'] as String? ?? 'COMPLETED';
+    final fulfillmentType = json['fulfillmentType'] as String?;
     final createdAt = DateTime.tryParse(json['createdAt'] as String? ?? '') ??
         DateTime.now();
     return PastOrder(
@@ -46,9 +47,11 @@ class OrdersApiMapper {
       imageColor: _colorFor(vendorId),
       placeholderIcon: LucideIcons.package,
       status: _pastStatus(status),
-      activityType: _activityType(json['fulfillmentType'] as String?),
+      activityType: _activityType(fulfillmentType),
       locality: 'Near you',
       shopId: vendorId.isEmpty ? null : vendorId,
+      statusMessage: _statusLabel(status, fulfillmentType: fulfillmentType),
+      rating: (json['rating'] as num?)?.toInt(),
     );
   }
 
@@ -247,6 +250,7 @@ class OrdersApiMapper {
       driver: driver,
       currentStage: currentStage,
       pastStatus: pastStatus,
+      rating: (json['rating'] as num?)?.toInt(),
       isVerified: true,
       rawOrderStatus: orderStatus,
       isFood: json['needsPreparation'] as bool? ?? true,

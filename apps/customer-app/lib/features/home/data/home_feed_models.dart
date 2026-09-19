@@ -11,6 +11,7 @@ class HomeSponsoredBannerData {
     this.adId,
     this.vendorId,
     this.productId,
+    this.imageUrl,
     this.onTap,
     this.backgroundStart = const Color(0xFF1A1F3D),
     this.backgroundEnd = const Color(0xFF171A33),
@@ -26,6 +27,7 @@ class HomeSponsoredBannerData {
   final String? adId;
   final String? vendorId;
   final String? productId;
+  final String? imageUrl;
   final VoidCallback? onTap;
   final Color backgroundStart;
   final Color backgroundEnd;

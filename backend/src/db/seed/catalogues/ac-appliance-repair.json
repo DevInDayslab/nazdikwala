@@ -1,0 +1,66 @@
+{
+  "categorySlug": "ac-appliance-repair",
+  "kind": "service",
+  "filters": [
+    "AC",
+    "Appliance"
+  ],
+  "items": [
+    {
+      "sku": "ac-gas-fill",
+      "name": "AC Gas Fill",
+      "section": "AC",
+      "suggestedMrpRupees": 1800,
+      "image": "service"
+    },
+    {
+      "sku": "ac-service",
+      "name": "AC wet service",
+      "section": "AC",
+      "suggestedMrpRupees": 599,
+      "image": "service"
+    },
+    {
+      "sku": "ac-install",
+      "name": "AC installation",
+      "section": "AC",
+      "suggestedMrpRupees": 1500,
+      "image": "service"
+    },
+    {
+      "sku": "ac-uninstall",
+      "name": "AC uninstallation",
+      "section": "AC",
+      "suggestedMrpRupees": 700,
+      "image": "service"
+    },
+    {
+      "sku": "fridge-repair",
+      "name": "Fridge repair visit",
+      "section": "Appliance",
+      "suggestedMrpRupees": 399,
+      "image": "service"
+    },
+    {
+      "sku": "wm-repair",
+      "name": "Washing machine repair",
+      "section": "Appliance",
+      "suggestedMrpRupees": 399,
+      "image": "service"
+    },
+    {
+      "sku": "microwave-repair",
+      "name": "Microwave repair",
+      "section": "Appliance",
+      "suggestedMrpRupees": 349,
+      "image": "service"
+    },
+    {
+      "sku": "ac-filter-clean",
+      "name": "AC filter clean",
+      "section": "AC",
+      "suggestedMrpRupees": 299,
+      "image": "service"
+    }
+  ]
+}

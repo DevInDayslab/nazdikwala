@@ -100,9 +100,17 @@ describe("vendor catalog API", () => {
     });
     expect(listResponse.statusCode).toBe(200);
     const listBody = listResponse.json() as {
-      data: Array<{ id: string; name: string }>;
+      data: Array<{
+        id: string;
+        name: string;
+        catalogSectionName?: string | null;
+      }>;
+      sections: Array<{ id: string; name: string }>;
     };
-    expect(listBody.data.some((product) => product.id === created.id)).toBe(
+    const listed = listBody.data.find((product) => product.id === created.id);
+    expect(listed).toBeTruthy();
+    expect(listed?.catalogSectionName).toBe("Snacks");
+    expect(listBody.sections.some((section) => section.name === "Snacks")).toBe(
       true,
     );
   }, 20000);
@@ -157,5 +165,81 @@ describe("vendor catalog API", () => {
     expect(createResponse.statusCode).toBe(200);
     const created = createResponse.json() as { masterProductId?: string };
     expect(created.masterProductId).toBe(master.id);
+  }, 20000);
+
+  it("creates and deletes vendor catalog sections", async () => {
+    if (!hasDatabase) return;
+
+    const phone = `98762${Date.now().toString().slice(-5)}`;
+    const verifyResponse = await app.inject({
+      method: "POST",
+      url: "/v1/auth/vendor/otp/verify",
+      payload: { phone, otp: "123456" },
+    });
+    expect(verifyResponse.statusCode).toBe(200);
+    const { accessToken } = verifyResponse.json() as { accessToken: string };
+
+    await app.inject({
+      method: "POST",
+      url: "/v1/vendors",
+      headers: { authorization: `Bearer ${accessToken}` },
+      payload: {
+        name: "Section Test Shop",
+        latitude: 23.2599,
+        longitude: 77.4126,
+        locality: "Test Area",
+        vendorKind: "SHOP",
+      },
+    });
+
+    const createSection = await app.inject({
+      method: "POST",
+      url: "/v1/vendors/me/catalog-sections",
+      headers: { authorization: `Bearer ${accessToken}` },
+      payload: { name: "Beverages" },
+    });
+    expect(createSection.statusCode).toBe(200);
+    const section = createSection.json() as { id: string; name: string };
+    expect(section.id).toBeTruthy();
+    expect(section.name).toBe("Beverages");
+
+    const createProduct = await app.inject({
+      method: "POST",
+      url: "/v1/vendors/me/products",
+      headers: { authorization: `Bearer ${accessToken}` },
+      payload: {
+        name: "Limca",
+        priceMinor: 2000,
+        mrpMinor: 2000,
+        sectionName: "Beverages",
+        isAvailable: true,
+      },
+    });
+    expect(createProduct.statusCode).toBe(200);
+    const product = createProduct.json() as { id: string };
+
+    const deleteSection = await app.inject({
+      method: "DELETE",
+      url: `/v1/vendors/me/catalog-sections/${section.id}`,
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    expect(deleteSection.statusCode).toBe(200);
+
+    const listResponse = await app.inject({
+      method: "GET",
+      url: "/v1/vendors/me/products",
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    expect(listResponse.statusCode).toBe(200);
+    const listBody = listResponse.json() as {
+      data: Array<{ id: string; catalogSectionName?: string | null }>;
+      sections: Array<{ name: string }>;
+    };
+    expect(listBody.sections.some((entry) => entry.name === "Beverages")).toBe(
+      false,
+    );
+    const listed = listBody.data.find((entry) => entry.id === product.id);
+    expect(listed).toBeTruthy();
+    expect(listed?.catalogSectionName ?? null).toBeNull();
   }, 20000);
 });

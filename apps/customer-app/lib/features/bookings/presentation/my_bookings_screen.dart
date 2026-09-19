@@ -7,6 +7,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../application/bookings_provider.dart';
 import '../data/booking_models.dart';
 import '../data/service_booking_repository.dart';
@@ -203,7 +204,7 @@ class _BookingList<T> extends StatelessWidget {
 
     return asyncValue.when(
       skipLoadingOnReload: true,
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const SkeletonListBody(),
       error: (error, _) => Center(child: Text(error.toString())),
       data: (bookings) {
         if (bookings.isEmpty) {

@@ -6,14 +6,19 @@ class CatalogRepositoryImpl {
 
   final ApiClient _apiClient;
 
-  Future<List<VendorProduct>> listProducts() async {
+  Future<({List<VendorProduct> products, List<CatalogSection> sections})>
+  listProducts() async {
     final body = await _apiClient.getJson('/v1/vendors/me/products');
     final data = body['data'] as List<dynamic>? ?? [];
-    return data
-        .map(
-          (item) => VendorProduct.fromJson(item as Map<String, dynamic>),
-        )
-        .toList();
+    final sections = body['sections'] as List<dynamic>? ?? [];
+    return (
+      products: data
+          .map((item) => VendorProduct.fromJson(item as Map<String, dynamic>))
+          .toList(),
+      sections: sections
+          .map((item) => CatalogSection.fromJson(item as Map<String, dynamic>))
+          .toList(),
+    );
   }
 
   Future<VendorProduct> createProduct(Map<String, dynamic> body) async {
@@ -61,6 +66,18 @@ class CatalogRepositoryImpl {
     await _apiClient.deleteJson('/v1/vendors/me/products/$productId');
   }
 
+  Future<CatalogSection> createSection(String name) async {
+    final response = await _apiClient.postJson(
+      '/v1/vendors/me/catalog-sections',
+      body: {'name': name},
+    );
+    return CatalogSection.fromJson(response);
+  }
+
+  Future<void> deleteSection(String sectionId) async {
+    await _apiClient.deleteJson('/v1/vendors/me/catalog-sections/$sectionId');
+  }
+
   Future<List<MasterProductHit>> searchMaster(String query) async {
     final body = await _apiClient.getJson(
       '/v1/master-products/search',
@@ -70,5 +87,34 @@ class CatalogRepositoryImpl {
     return data
         .map((item) => MasterProductHit.fromJson(item as Map<String, dynamic>))
         .toList();
+  }
+
+  Future<({List<String> filters, List<MasterProductHit> items})> listMaster({
+    required String categorySlug,
+    String? q,
+  }) async {
+    final body = await _apiClient.getJson(
+      '/v1/master-products',
+      queryParameters: {
+        'categorySlug': categorySlug,
+        if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
+      },
+    );
+    final filters = (body['filters'] as List<dynamic>? ?? [])
+        .map((item) => item.toString())
+        .toList();
+    final data = body['data'] as List<dynamic>? ?? [];
+    return (
+      filters: filters,
+      items: data
+          .map(
+            (item) => MasterProductHit.fromJson(item as Map<String, dynamic>),
+          )
+          .toList(),
+    );
+  }
+
+  Future<Map<String, dynamic>> createService(Map<String, dynamic> body) {
+    return _apiClient.postJson('/v1/vendors/me/services', body: body);
   }
 }

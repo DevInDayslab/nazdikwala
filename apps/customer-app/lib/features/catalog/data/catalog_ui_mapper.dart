@@ -120,15 +120,7 @@ abstract final class CatalogUiMapper {
           : '',
       rating: product.rating,
       reviewCount: product.reviewCount,
-      seller: ProductSellerInfo(
-        shopId: shop.id,
-        name: shop.name,
-        rating: shop.rating ?? product.rating,
-        distance: shop.distance ?? '',
-        imageUrl: shop.imageUrl,
-        imageColor: shop.imageColor,
-        placeholderIcon: shop.placeholderIcon,
-      ),
+      seller: _sellerInfo(shop, rating: product.rating),
       fulfillmentOptions: [
         const ProductFulfillmentOption(
           type: ProductFulfillmentType.pickup,
@@ -199,15 +191,7 @@ abstract final class CatalogUiMapper {
           : '',
       rating: product.rating,
       reviewCount: product.reviewCount,
-      seller: ProductSellerInfo(
-        shopId: shop.id,
-        name: shop.name,
-        rating: shop.rating ?? product.rating,
-        distance: shop.distance ?? '',
-        imageUrl: shop.imageUrl,
-        imageColor: shop.imageColor,
-        placeholderIcon: shop.placeholderIcon,
-      ),
+      seller: _sellerInfo(shop, rating: product.rating),
       fulfillmentOptions: fulfillmentOptions.isNotEmpty
           ? fulfillmentOptions
           : [
@@ -225,7 +209,8 @@ abstract final class CatalogUiMapper {
             ],
       quantityLabel: product.quantityLabel,
       highlights: highlights,
-      information: product.information ??
+      information:
+          product.information ??
           product.description ??
           '${product.name} from ${shop.name}.',
       returnPolicyLabel:
@@ -238,9 +223,40 @@ abstract final class CatalogUiMapper {
               mrpMinor: entry.mrpMinor,
               effectiveFrom:
                   DateTime.tryParse(entry.effectiveFrom) ?? DateTime.now(),
+              effectiveTo: entry.effectiveTo == null
+                  ? null
+                  : DateTime.tryParse(entry.effectiveTo!),
             ),
           )
           .toList(),
+      nearbySellers: product.nearbySellers
+          .map(
+            (seller) => NearbySkuSeller(
+              productId: seller.productId,
+              vendorId: seller.vendorId,
+              vendorName: seller.vendorName,
+              priceMinor: seller.priceMinor,
+              mrpMinor: seller.mrpMinor,
+              distanceMeters: seller.distanceMeters,
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  static ProductSellerInfo _sellerInfo(ShopItem shop, {double? rating}) {
+    return ProductSellerInfo(
+      shopId: shop.id,
+      name: shop.name,
+      rating: shop.rating ?? rating ?? 4.4,
+      distance: shop.distance ?? '',
+      imageUrl: shop.imageUrl,
+      imageColor: shop.imageColor,
+      placeholderIcon: shop.placeholderIcon,
+      latitude: shop.latitude,
+      longitude: shop.longitude,
+      address: shop.address,
+      locality: shop.locality,
     );
   }
 

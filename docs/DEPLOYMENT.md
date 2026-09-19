@@ -54,7 +54,7 @@ Set secrets in Railway service/environment variables, never in Git, client bundl
 | `OBJECT_STORAGE_BUCKET`, `OBJECT_STORAGE_REGION` | when media enabled | Target bucket and region. |
 | `OBJECT_STORAGE_ACCESS_KEY`, `OBJECT_STORAGE_SECRET_KEY` | when media enabled | Scoped server-only object storage credentials. |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | when Razorpay enabled | Payment API and webhook verification. |
-| `VISUAL_SEARCH_API_URL`, `VISUAL_SEARCH_API_KEY` | when visual search enabled | External vision-label API. If either is unset, `POST /v1/visual-search/identify` returns empty matches (`providerAvailable: false`) instead of calling a provider. |
+| `GEMINI_API_KEY` | when visual search or photo enhance enabled | Same key for vendor product-photo enhancement and customer visual search. If unset, `POST /v1/visual-search/identify` returns empty matches (`providerAvailable: false`) and enhance returns 422. |
 | `WHATSAPP_API_URL`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID` | when WhatsApp enabled | WhatsApp Business integration. |
 | `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` | when FCM enabled | Firebase Admin / FCM HTTP v1 service-account fields. Preserve `\n` in the private key. Inbox rows are always written; FCM delivery is skipped until these are set. |
 

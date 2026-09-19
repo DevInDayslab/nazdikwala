@@ -9,6 +9,7 @@ import '../../../core/routing/app_router.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../auth/application/session_guard.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../orders/presentation/order_detail_navigation.dart';
@@ -191,6 +192,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             fastDelivery: resolvedSelection.fastDeliveryEnabled,
             couponCode: couponCode,
           );
+      ref.read(profileProvider.notifier).recordPlacedOrder();
 
       var razorpayCaptured = !order.isRazorpay;
       String? paymentMessage;
@@ -285,13 +287,23 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
 
     return fulfillmentAsync.when(
+      skipLoadingOnReload: true,
       loading: () => Scaffold(
         backgroundColor: AppColors.homeBg,
         body: SafeArea(
+          bottom: false,
           child: Column(
             children: [
               CheckoutHeader(onBack: () => popOrGoHome(context)),
-              const Expanded(child: Center(child: CircularProgressIndicator())),
+              VGapPx(12),
+              CheckoutOrderSummaryCard(group: group),
+              const Expanded(child: SkeletonListBody(showAvatar: false)),
+              CheckoutBottomBar(
+                totalPayable: group.itemTotal,
+                selectedMethod: _paymentMethod,
+                isLoading: true,
+                onProceed: () {},
+              ),
             ],
           ),
         ),

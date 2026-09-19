@@ -30,6 +30,7 @@ import '../../features/orders/presentation/orders_screen.dart';
 import '../../features/orders/presentation/rate_order_screen.dart';
 import '../../features/profile/presentation/edit_profile_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/profile/presentation/premium_upgrade_screen.dart';
 import '../../features/profile/presentation/profile_screens.dart';
 import '../../features/profile/presentation/wallet_screen.dart';
 import '../../features/search/presentation/search_screen.dart';

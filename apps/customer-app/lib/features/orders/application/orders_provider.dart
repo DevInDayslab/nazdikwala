@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/network/api_client.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../application/orders_repository_provider.dart';
 import '../data/orders_mock_data.dart';
@@ -19,17 +20,18 @@ final pastOrdersProvider = FutureProvider<List<PastOrder>>((ref) async {
   return ref.watch(ordersRepositoryProvider).listPastOrders();
 });
 
-final orderDetailProvider = FutureProvider.family<OrderDetail?, String>(
-  (ref, orderId) async {
-    if (!AppConfig.useApi) {
-      return OrdersMockData.detailFor(orderId);
-    }
-    if (!ref.watch(onboardingProvider).isAuthenticated) {
-      throw Exception('Please sign in to view this order');
-    }
-    return ref.read(ordersRepositoryProvider).getOrderDetail(orderId);
-  },
-);
+final orderDetailProvider = FutureProvider.family<OrderDetail?, String>((
+  ref,
+  orderId,
+) async {
+  if (!AppConfig.useApi) {
+    return OrdersMockData.detailFor(orderId);
+  }
+  if (!ref.watch(onboardingProvider).isAuthenticated) {
+    throw Exception('Please sign in to view this order');
+  }
+  return ref.read(ordersRepositoryProvider).getOrderDetail(orderId);
+});
 
 class OrdersState {
   const OrdersState({
@@ -77,7 +79,11 @@ class OrdersState {
           orderId: order.id,
           productName: order.productName,
           sellerName: order.sellerName,
-          deliveredLabel: order.deliveredLabel ?? 'Delivered today',
+          deliveredLabel:
+              order.deliveredLabel ??
+              (order.activityType == OrderActivityType.pickup
+                  ? 'Picked up today'
+                  : 'Delivered today'),
           imageColor: order.imageColor,
           placeholderIcon: order.placeholderIcon,
           imageUrl: order.imageUrl,
@@ -122,8 +128,9 @@ class OrdersNotifier extends Notifier<OrdersState> {
   Future<void> _loadFromApi() async {
     try {
       final previous = state.activeOrders;
-      final active =
-          await ref.read(ordersRepositoryProvider).listActiveOrders();
+      final active = await ref
+          .read(ordersRepositoryProvider)
+          .listActiveOrders();
       final pendingReviewOrderId = newlyDeliveredOrderId(
         previous: previous,
         next: active,
@@ -153,8 +160,8 @@ class OrdersNotifier extends Notifier<OrdersState> {
 
   void _syncPolling() {
     if (!AppConfig.useApi) return;
-    final shouldPoll = _foreground &&
-        (_ordersScreenVisible || state.activeOrders.isNotEmpty);
+    final shouldPoll =
+        _foreground && (_ordersScreenVisible || state.activeOrders.isNotEmpty);
     if (shouldPoll) {
       _startApiPolling();
     } else {
@@ -166,6 +173,7 @@ class OrdersNotifier extends Notifier<OrdersState> {
   void _startApiPolling() {
     if (_apiPollTimer != null) return;
     _apiPollTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (ref.read(apiAvailabilityProvider).isUnreachable) return;
       _loadFromApi();
     });
   }
@@ -194,9 +202,15 @@ class OrdersNotifier extends Notifier<OrdersState> {
       return order.copyWith(
         currentStage: nextStage,
         clearEta: delivered,
-        statusLabel: delivered ? 'Delivered' : order.statusLabel,
+        statusLabel: delivered
+            ? (order.activityType == OrderActivityType.pickup
+                  ? 'Picked up'
+                  : 'Delivered')
+            : order.statusLabel,
         clearDriver: delivered,
-        deliveredLabel: delivered ? _deliveredLabel() : order.deliveredLabel,
+        deliveredLabel: delivered
+            ? _fulfilledLabel(order.activityType)
+            : order.deliveredLabel,
       );
     }).toList();
 
@@ -226,7 +240,7 @@ class OrdersNotifier extends Notifier<OrdersState> {
     };
   }
 
-  String _deliveredLabel() {
+  String _fulfilledLabel(OrderActivityType activityType) {
     const months = [
       'Jan',
       'Feb',
@@ -242,7 +256,10 @@ class OrdersNotifier extends Notifier<OrdersState> {
       'Dec',
     ];
     final now = DateTime.now();
-    return 'Delivered ${now.day} ${months[now.month - 1]}';
+    final prefix = activityType == OrderActivityType.pickup
+        ? 'Picked up'
+        : 'Delivered';
+    return '$prefix ${now.day} ${months[now.month - 1]}';
   }
 
   void markOrderDelivered(String orderId) {
@@ -252,10 +269,12 @@ class OrdersNotifier extends Notifier<OrdersState> {
       }
       return order.copyWith(
         currentStage: OrderStage.delivered,
-        statusLabel: 'Delivered',
+        statusLabel: order.activityType == OrderActivityType.pickup
+            ? 'Picked up'
+            : 'Delivered',
         clearEta: true,
         clearDriver: true,
-        deliveredLabel: _deliveredLabel(),
+        deliveredLabel: _fulfilledLabel(order.activityType),
       );
     }).toList();
 
@@ -280,7 +299,9 @@ class OrdersNotifier extends Notifier<OrdersState> {
     final ratingValue = rating.clamp(1, 5);
 
     if (AppConfig.useApi && ref.read(onboardingProvider).isAuthenticated) {
-      await ref.read(ordersRepositoryProvider).submitReview(
+      await ref
+          .read(ordersRepositoryProvider)
+          .submitReview(
             orderId: orderId,
             rating: ratingValue,
             comment: trimmed.isEmpty ? null : trimmed,

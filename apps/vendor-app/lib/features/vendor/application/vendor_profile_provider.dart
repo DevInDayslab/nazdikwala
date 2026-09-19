@@ -81,6 +81,8 @@ class VendorProfileNotifier extends AsyncNotifier<VendorProfile?> {
     required bool supportsBooking,
     required int deliveryFeeRupees,
     required String upiId,
+    String? upiQrUrl,
+    bool clearUpiQr = false,
   }) async {
     if (!AppConfig.useApi) {
       return state.asData?.value ?? VendorProfile.preview();
@@ -93,6 +95,8 @@ class VendorProfileNotifier extends AsyncNotifier<VendorProfile?> {
     final updated = await ref.read(vendorRepositoryProvider).updatePaymentProfile({
       'paymentFlow': 'DIRECT_UPI',
       'upiId': upiId,
+      if (clearUpiQr) 'upiQrUrl': null,
+      if (!clearUpiQr && upiQrUrl != null) 'upiQrUrl': upiQrUrl,
     });
     state = AsyncData(updated);
     ref.invalidate(myVendorProvider);

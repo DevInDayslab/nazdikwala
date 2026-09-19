@@ -87,6 +87,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final phone = ProfileScreen.formatPhone(
       profile.phone.isNotEmpty ? profile.phone : onboarding.phoneNumber,
     );
+    final ordersLoading = AppConfig.useApi && !profile.isLoaded;
     final ordersCount = AppConfig.useApi
         ? profile.ordersCount
         : (OrdersMockData.activeOrders.length +
@@ -135,6 +136,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ordersCount: ordersCount,
               wishlistCount: savedCount,
               wishlistLabel: AppConfig.useApi ? 'Saved' : 'Wishlist',
+              ordersLoading: ordersLoading,
               onOrdersTap: () => context.push(AppRoutes.orders),
               onWishlistTap: () => context.push(AppRoutes.profileWishlist),
             ),
@@ -150,6 +152,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ProfileMenuItem(
                   label: 'My Orders',
                   subtitle: '$ordersCount orders',
+                  subtitleLoading: ordersLoading,
                   icon: LucideIcons.package,
                   onTap: () => context.push(AppRoutes.orders),
                 ),

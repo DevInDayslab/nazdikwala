@@ -7,10 +7,13 @@ import 'location_provider.dart';
 import 'place_geocoding_service.dart';
 import 'place_suggestion.dart';
 
-export 'location_service.dart' show DeviceLocationException;
+export 'location_service.dart'
+    show DeviceLocationException, DeviceLocationFailure;
 
 void saveChosenPlace(WidgetRef ref, PlaceSuggestion suggestion) {
-  ref.read(onboardingProvider.notifier).setAddress(
+  ref
+      .read(onboardingProvider.notifier)
+      .setAddress(
         houseNumber: '',
         street: suggestion.name,
         city: suggestion.city,
@@ -32,11 +35,9 @@ void invalidateLocationConsumers(WidgetRef ref) {
 }
 
 Future<PlaceSuggestion> captureDevicePlace(WidgetRef ref) async {
-  final position =
-      await ref.read(locationServiceProvider).readDevicePosition();
+  final position = await ref.read(locationServiceProvider).readDevicePosition();
 
-  return ref.read(placeGeocodingServiceProvider).reverse(
-        latitude: position.latitude,
-        longitude: position.longitude,
-      );
+  return ref
+      .read(placeGeocodingServiceProvider)
+      .reverse(latitude: position.latitude, longitude: position.longitude);
 }

@@ -1,3 +1,5 @@
+import '../../../core/network/api_url_resolver.dart';
+
 class CheckoutOrderLine {
   const CheckoutOrderLine({
     required this.name,
@@ -246,7 +248,7 @@ class DirectUpiInstructions {
       amountMinor: (json['amountMinor'] as num?)?.toInt() ?? 0,
       orderNumber: json['orderNumber'] as String?,
       vendorName: json['vendorName'] as String?,
-      upiQrUrl: json['upiQrUrl'] as String?,
+      upiQrUrl: ApiUrlResolver.resolve(json['upiQrUrl'] as String?),
       amount: json['amount'] as String?,
     );
   }

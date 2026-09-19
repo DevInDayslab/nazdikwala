@@ -11,12 +11,22 @@ class OnboardingCatalogItem {
     required this.priceRupees,
     int? mrpRupees,
     this.isService = false,
+    this.masterProductId,
+    this.sectionName,
+    this.imageUrl,
+    this.isVeg,
+    this.quantityLabel,
   }) : mrpRupees = mrpRupees ?? priceRupees;
 
   final String name;
   final int priceRupees;
   final int mrpRupees;
   final bool isService;
+  final String? masterProductId;
+  final String? sectionName;
+  final String? imageUrl;
+  final bool? isVeg;
+  final String? quantityLabel;
 
   Map<String, dynamic> toProductCreateBody() {
     return {
@@ -24,6 +34,25 @@ class OnboardingCatalogItem {
       'priceMinor': priceRupees * 100,
       'mrpMinor': mrpRupees * 100,
       'isAvailable': true,
+      'masterProductId': ?masterProductId,
+      if (sectionName != null && sectionName!.isNotEmpty)
+        'sectionName': sectionName,
+      'imageUrl': ?imageUrl,
+      'isVeg': ?isVeg,
+      if (quantityLabel != null && quantityLabel!.isNotEmpty)
+        'quantityLabel': quantityLabel,
+    };
+  }
+
+  Map<String, dynamic> toServiceCreateBody() {
+    return {
+      'name': name,
+      'priceMinor': priceRupees * 100,
+      'isAvailable': true,
+      'masterProductId': ?masterProductId,
+      if (sectionName != null && sectionName!.isNotEmpty)
+        'sectionName': sectionName,
+      'imageUrl': ?imageUrl,
     };
   }
 }
@@ -41,6 +70,7 @@ class VendorOnboardingDraft {
     this.deliveryFee = 0,
     this.supportsBooking = false,
     this.upiId,
+    this.upiQrPath,
     this.operatingHours,
     this.selectedCatalogItems = const [],
   });
@@ -56,6 +86,7 @@ class VendorOnboardingDraft {
   final double deliveryFee;
   final bool supportsBooking;
   final String? upiId;
+  final String? upiQrPath;
   final OperatingHoursConfig? operatingHours;
   final List<OnboardingCatalogItem> selectedCatalogItems;
 
@@ -71,6 +102,8 @@ class VendorOnboardingDraft {
     double? deliveryFee,
     bool? supportsBooking,
     String? upiId,
+    String? upiQrPath,
+    bool clearUpiQrPath = false,
     OperatingHoursConfig? operatingHours,
     List<OnboardingCatalogItem>? selectedCatalogItems,
   }) {
@@ -86,6 +119,7 @@ class VendorOnboardingDraft {
       deliveryFee: deliveryFee ?? this.deliveryFee,
       supportsBooking: supportsBooking ?? this.supportsBooking,
       upiId: upiId ?? this.upiId,
+      upiQrPath: clearUpiQrPath ? null : (upiQrPath ?? this.upiQrPath),
       operatingHours: operatingHours ?? this.operatingHours,
       selectedCatalogItems: selectedCatalogItems ?? this.selectedCatalogItems,
     );

@@ -92,7 +92,7 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
     int limit = 100,
     double? lat,
     double? lng,
-    int radiusMeters = 50000,
+    int radiusMeters = 5000,
     String? surface,
   }) async {
     if (lat == null || lng == null) {

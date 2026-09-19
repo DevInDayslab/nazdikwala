@@ -1,21 +1,90 @@
 import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
 import type { AuthUser } from "../types/auth.js";
-import { notFound, unauthorized, unprocessable } from "../utils/errors.js";
+import { notFound, unauthorized, unprocessable, conflict, isPgUniqueViolation } from "../utils/errors.js";
 import { serializeUser } from "../utils/serializers.js";
-import { toMinorUnits } from "../utils/money.js";
+import { fromMinorUnits, toMinorUnits } from "../utils/money.js";
 import { serializeMasterProductRequest } from "./platform.service.js";
 import { verifyMsg91AccessToken } from "../utils/msg91.js";
 import { signAccessToken } from "../utils/jwt.js";
 import { generateRefreshToken, hashValue } from "../utils/crypto.js";
 import { verifyPassword } from "../utils/password.js";
 import type { NotificationDispatchService } from "./notification-dispatch.service.js";
+import type { MediaService } from "./media.service.js";
+
+function slugifyName(value: string) {
+  const slug = value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 128);
+  return slug || `item-${Date.now().toString(36)}`;
+}
+
+function serializeAdminCategory(category: {
+  id: string;
+  parentId: string | null;
+  name: string;
+  slug: string;
+  description: string | null;
+  icon: string | null;
+  imageUrl: string | null;
+  vendorKind: "SHOP" | "SERVICE_PROVIDER";
+  isActive: boolean;
+}) {
+  return {
+    id: category.id,
+    parentId: category.parentId,
+    name: category.name,
+    slug: category.slug,
+    description: category.description,
+    icon: category.icon,
+    imageUrl: category.imageUrl,
+    vendorKind: category.vendorKind,
+    isActive: category.isActive,
+  };
+}
+
+function serializeAdminMasterProduct(product: {
+  id: string;
+  sku: string | null;
+  name: string;
+  brand: string | null;
+  categorySlug: string | null;
+  section: string | null;
+  quantityLabel: string | null;
+  kind: "product" | "dish" | "service";
+  imageUrl: string | null;
+  description: string | null;
+  suggestedMrp: string | null;
+  isVeg: boolean | null;
+  isActive: boolean;
+}) {
+  return {
+    id: product.id,
+    sku: product.sku,
+    name: product.name,
+    brand: product.brand,
+    categorySlug: product.categorySlug,
+    section: product.section,
+    quantityLabel: product.quantityLabel,
+    kind: product.kind,
+    imageUrl: product.imageUrl,
+    description: product.description,
+    suggestedMrpMinor:
+      product.suggestedMrp == null ? null : toMinorUnits(product.suggestedMrp),
+    isVeg: product.isVeg,
+    isActive: product.isActive,
+  };
+}
 
 export class AdminService {
   constructor(
     private readonly repos: Repositories,
     private readonly config: Env,
     private readonly notificationDispatch?: NotificationDispatchService,
+    private readonly media?: MediaService,
   ) {}
 
   async loginWithPassword(identifier: string, password: string) {
@@ -105,9 +174,13 @@ export class AdminService {
 
     const orderCount = await this.repos.admin.countOrdersForUser(userId);
     const orders = await this.repos.order.listForUser(userId, "all", 20);
+    const vendor = await this.repos.vendor.findByOwnerUserId(userId);
 
     return {
-      user: this.serializeAdminUser(user),
+      user: this.serializeAdminUser({
+        ...user,
+        shopName: vendor?.name ?? null,
+      }),
       orderCount,
       recentOrders: orders.map((order) => this.serializeOrderSummary(order)),
     };
@@ -616,6 +689,7 @@ export class AdminService {
         | "ACTIVE"
         | "PAUSED"
         | "COMPLETED"
+        | "REJECTED"
         | undefined,
       vendorId: input.vendorId,
       limit: input.limit,
@@ -678,12 +752,45 @@ export class AdminService {
         status: ad.status,
         title: ad.title,
         productId: ad.productId,
+        categoryId: ad.categoryId,
+        jobId: ad.jobId,
       })),
       analytics: {
         impressions: totalImpressions,
         clicks: totalClicks,
       },
     };
+  }
+
+  async reviewAdCampaign(
+    campaignId: string,
+    action: "APPROVE" | "REJECT",
+    reason?: string,
+  ) {
+    const campaign = await this.repos.ad.findCampaignById(campaignId);
+    if (!campaign) {
+      throw notFound("Ad campaign not found");
+    }
+    if (campaign.status !== "PENDING") {
+      throw unprocessable("Only pending campaigns can be reviewed");
+    }
+
+    if (action === "REJECT") {
+      const updated = await this.repos.ad.updateCampaign(campaignId, {
+        status: "REJECTED",
+      });
+      const adsList = await this.repos.ad.listAdsByCampaign(campaignId);
+      for (const ad of adsList) {
+        await this.repos.ad.updateAd(ad.id, { status: "INACTIVE" });
+      }
+      return this.getAdCampaign(updated!.id);
+    }
+
+    void reason;
+    const updated = await this.repos.ad.updateCampaign(campaignId, {
+      status: "ACTIVE",
+    });
+    return this.getAdCampaign(updated!.id);
   }
 
   async listCoupons(input: {
@@ -781,38 +888,310 @@ export class AdminService {
   async listCategories() {
     const categories = await this.repos.admin.listCategories();
     return {
-      data: categories.map((category) => ({
-        id: category.id,
-        parentId: category.parentId,
-        name: category.name,
-        slug: category.slug,
-        description: category.description,
-        icon: category.icon,
-        vendorKind: category.vendorKind,
-        isActive: category.isActive,
-      })),
+      data: categories.map(serializeAdminCategory),
     };
+  }
+
+  async createCategory(input: {
+    name: string;
+    vendorKind?: "SHOP" | "SERVICE_PROVIDER";
+    slug?: string;
+    icon?: string;
+    imageUrl?: string;
+  }) {
+    const slug = input.slug ?? slugifyName(input.name);
+    try {
+      const category = await this.repos.admin.createCategory({
+        name: input.name,
+        slug,
+        vendorKind: input.vendorKind ?? "SHOP",
+        icon: input.icon,
+        imageUrl: input.imageUrl,
+        isActive: true,
+      });
+      return serializeAdminCategory(category);
+    } catch (error) {
+      if (isPgUniqueViolation(error)) {
+        throw conflict("A category with this slug already exists");
+      }
+      throw error;
+    }
+  }
+
+  async updateCategory(
+    categoryId: string,
+    input: {
+      name?: string;
+      vendorKind?: "SHOP" | "SERVICE_PROVIDER";
+      icon?: string | null;
+      imageUrl?: string | null;
+      isActive?: boolean;
+    },
+  ) {
+    const existing = await this.repos.admin.findCategoryById(categoryId);
+    if (!existing) {
+      throw notFound("Category not found");
+    }
+    const updated = await this.repos.admin.updateCategory(categoryId, {
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.vendorKind !== undefined ? { vendorKind: input.vendorKind } : {}),
+      ...(input.icon !== undefined ? { icon: input.icon } : {}),
+      ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
+      ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+    });
+    if (!updated) {
+      throw notFound("Category not found");
+    }
+    await this.dropReplacedImage(existing.imageUrl, input.imageUrl);
+    return serializeAdminCategory(updated);
+  }
+
+  async deleteCategory(categoryId: string) {
+    const category = await this.repos.admin.findCategoryById(categoryId);
+    if (!category) {
+      throw notFound("Category not found");
+    }
+    if (await this.repos.admin.categoryIsInUse(categoryId)) {
+      throw conflict(
+        "Category is still used by vendors or listings and cannot be deleted",
+      );
+    }
+    await this.repos.masterCatalog.deleteByCategorySlug(category.slug);
+    const deleted = await this.repos.admin.deleteCategory(categoryId);
+    if (!deleted) {
+      throw notFound("Category not found");
+    }
+    return { id: deleted.id, deleted: true };
   }
 
   async listMasterProducts(input: {
     search?: string;
+    categorySlug?: string;
     limit?: number;
     offset?: number;
   }) {
     const result = await this.repos.admin.listMasterProducts(input);
     return {
-      data: result.rows.map((product) => ({
-        id: product.id,
-        name: product.name,
-        brand: product.brand,
-        categorySlug: product.categorySlug,
-        imageUrl: product.imageUrl,
-        isActive: product.isActive,
+      data: result.rows.map(serializeAdminMasterProduct),
+      total: result.total,
+      limit: input.limit ?? 25,
+      offset: input.offset ?? 0,
+    };
+  }
+
+  async createMasterProduct(input: {
+    name: string;
+    categorySlug: string;
+    brand?: string | null;
+    section?: string | null;
+    kind?: "product" | "dish" | "service";
+    suggestedMrpMinor?: number | null;
+    quantityLabel?: string | null;
+    isVeg?: boolean | null;
+    description?: string | null;
+    imageUrl?: string | null;
+    isActive?: boolean;
+  }) {
+    const category = await this.repos.admin.findCategoryBySlug(input.categorySlug);
+    if (!category) {
+      throw notFound("Category not found");
+    }
+    const kind =
+      input.kind ??
+      (category.vendorKind === "SERVICE_PROVIDER" ? "service" : "product");
+    const sku = `${slugifyName(input.name).slice(0, 100)}-${Date.now().toString(36)}`;
+    const product = await this.repos.masterCatalog.create({
+      sku,
+      name: input.name,
+      brand: input.brand || null,
+      categorySlug: category.slug,
+      section: input.section || null,
+      kind,
+      suggestedMrp:
+        input.suggestedMrpMinor == null
+          ? null
+          : fromMinorUnits(input.suggestedMrpMinor),
+      quantityLabel: input.quantityLabel || null,
+      isVeg: input.isVeg ?? null,
+      description: input.description || null,
+      imageUrl: input.imageUrl || null,
+      isActive: input.isActive ?? true,
+    });
+    return serializeAdminMasterProduct(product);
+  }
+
+  async updateMasterProduct(
+    productId: string,
+    input: {
+      name?: string;
+      categorySlug?: string;
+      brand?: string | null;
+      section?: string | null;
+      kind?: "product" | "dish" | "service";
+      suggestedMrpMinor?: number | null;
+      quantityLabel?: string | null;
+      isVeg?: boolean | null;
+      description?: string | null;
+      imageUrl?: string | null;
+      isActive?: boolean;
+    },
+  ) {
+    const existing = await this.repos.masterCatalog.findById(productId);
+    if (!existing) {
+      throw notFound("Master product not found");
+    }
+    let categorySlug = existing.categorySlug;
+    if (input.categorySlug !== undefined) {
+      const category = await this.repos.admin.findCategoryBySlug(
+        input.categorySlug,
+      );
+      if (!category) {
+        throw notFound("Category not found");
+      }
+      categorySlug = category.slug;
+    }
+    const updated = await this.repos.masterCatalog.updateById(productId, {
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.categorySlug !== undefined ? { categorySlug } : {}),
+      ...(input.brand !== undefined ? { brand: input.brand } : {}),
+      ...(input.section !== undefined ? { section: input.section } : {}),
+      ...(input.kind !== undefined ? { kind: input.kind } : {}),
+      ...(input.suggestedMrpMinor !== undefined
+        ? {
+            suggestedMrp:
+              input.suggestedMrpMinor == null
+                ? null
+                : fromMinorUnits(input.suggestedMrpMinor),
+          }
+        : {}),
+      ...(input.quantityLabel !== undefined
+        ? { quantityLabel: input.quantityLabel }
+        : {}),
+      ...(input.isVeg !== undefined ? { isVeg: input.isVeg } : {}),
+      ...(input.description !== undefined
+        ? { description: input.description }
+        : {}),
+      ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
+      ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+    });
+    if (!updated) {
+      throw notFound("Master product not found");
+    }
+    await this.dropReplacedImage(existing.imageUrl, input.imageUrl);
+    return serializeAdminMasterProduct(updated);
+  }
+
+  async deleteMasterProduct(productId: string) {
+    const existing = await this.repos.masterCatalog.findById(productId);
+    if (!existing) {
+      throw notFound("Master product not found");
+    }
+    const deleted = await this.repos.masterCatalog.deleteById(productId);
+    if (!deleted) {
+      throw notFound("Master product not found");
+    }
+    await this.dropReplacedImage(existing.imageUrl, null);
+    return { id: deleted.id, deleted: true };
+  }
+
+  private async dropReplacedImage(
+    previous: string | null | undefined,
+    next: string | null | undefined,
+  ) {
+    if (next === undefined) return;
+    if ((previous ?? "") === (next ?? "")) return;
+    try {
+      await this.media?.deleteUnusedByUrl(previous);
+    } catch {
+      // ponytail: leftover bytes if storage delete fails; retry is the upgrade.
+    }
+  }
+
+  async listCustomListings(input: {
+    kind: "product" | "service";
+    limit?: number;
+    offset?: number;
+  }) {
+    if (input.kind === "service") {
+      const result = await this.repos.admin.listCustomServiceListings(input);
+      return {
+        data: result.rows.map((row) => ({
+          id: row.service.id,
+          kind: "service" as const,
+          name: row.service.name,
+          vendorName: row.vendorName,
+          imageUrl: row.service.imageUrl,
+          priceMinor: toMinorUnits(row.service.price),
+          createdAt: row.service.createdAt.toISOString(),
+        })),
+        total: result.total,
+        limit: input.limit ?? 25,
+        offset: input.offset ?? 0,
+      };
+    }
+
+    const result = await this.repos.admin.listCustomProductListings(input);
+    return {
+      data: result.rows.map((row) => ({
+        id: row.product.id,
+        kind: "product" as const,
+        name: row.product.name,
+        vendorName: row.vendorName,
+        imageUrl: row.product.imageUrl,
+        mrpMinor: toMinorUnits(row.product.mrp),
+        priceMinor: toMinorUnits(row.product.price),
+        createdAt: row.product.createdAt.toISOString(),
       })),
       total: result.total,
       limit: input.limit ?? 25,
       offset: input.offset ?? 0,
     };
+  }
+
+  async reviewCustomListing(
+    listingId: string,
+    kind: "product" | "service",
+    action: "clear" | "add_to_master",
+  ) {
+    if (kind === "service") {
+      const service = await this.repos.admin.findServiceById(listingId);
+      if (!service || !service.needsReview) {
+        throw notFound("Custom listing not found");
+      }
+      if (action === "add_to_master") {
+        await this.repos.masterCatalog.upsertFromCustom({
+          sku: `custom-svc-${service.id.slice(0, 8)}`,
+          name: service.name,
+          imageUrl: service.imageUrl,
+          suggestedMrp: service.price,
+          kind: "service",
+        });
+      }
+      const updated = await this.repos.admin.clearServiceReview(listingId);
+      return { id: updated?.id, kind, needsReview: false };
+    }
+
+    const product = await this.repos.admin.findProductById(listingId);
+    if (!product || !product.needsReview) {
+      throw notFound("Custom listing not found");
+    }
+    if (action === "add_to_master") {
+      const master = await this.repos.masterCatalog.upsertFromCustom({
+        sku: `custom-${product.id.slice(0, 8)}`,
+        name: product.name,
+        quantityLabel: product.quantityLabel,
+        imageUrl: product.imageUrl,
+        suggestedMrp: product.mrp,
+        isVeg: product.isVeg,
+        kind: "product",
+      });
+      if (master) {
+        await this.repos.admin.attachMasterProduct(product.id, master.id);
+      }
+      return { id: product.id, kind, needsReview: false, masterProductId: master?.id };
+    }
+    await this.repos.admin.clearProductReview(listingId);
+    return { id: product.id, kind, needsReview: false };
   }
 
   async listMasterProductRequests(input: {
@@ -1095,6 +1474,7 @@ export class AdminService {
     phone: string;
     email: string | null;
     name: string | null;
+    shopName?: string | null;
     role: string;
     isActive: boolean;
     isPremium?: boolean;
@@ -1106,6 +1486,7 @@ export class AdminService {
       phone: user.phone,
       email: user.email,
       name: user.name,
+      shopName: user.shopName ?? null,
       role: user.role,
       isActive: user.isActive,
       isPremium: user.isPremium ?? false,

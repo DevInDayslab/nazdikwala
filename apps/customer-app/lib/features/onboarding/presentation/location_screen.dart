@@ -24,7 +24,6 @@ class LocationScreen extends ConsumerStatefulWidget {
 
 class _LocationScreenState extends ConsumerState<LocationScreen> {
   var _detecting = false;
-  var _ready = false;
 
   @override
   void initState() {
@@ -36,14 +35,13 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
 
   Future<void> _skipIfAlreadyAllowed() async {
     final alreadyChosen = ref.read(onboardingProvider).hasUserChosenLocation;
-    final allowed =
-        await ref.read(locationServiceProvider).hasUsablePermission();
+    final allowed = await ref
+        .read(locationServiceProvider)
+        .hasUsablePermission();
     if (!mounted) return;
     if (alreadyChosen || allowed) {
       await advanceOnboarding(context, ref);
-      return;
     }
-    setState(() => _ready = true);
   }
 
   Future<void> _continueIfChosen() async {
@@ -62,10 +60,12 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
       await advanceOnboarding(context, ref);
     } on DeviceLocationException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
-      context.push(AppRoutes.locationDenied);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
+      if (error.failure == DeviceLocationFailure.permissionDenied) {
+        context.push(AppRoutes.locationDenied);
+      }
     } on Exception {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -86,13 +86,6 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-
-    if (!_ready) {
-      return const Scaffold(
-        backgroundColor: AppColors.background,
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -153,10 +146,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
               child: Center(
                 child: TextButton(
                   onPressed: _detecting ? null : _chooseLocality,
-                  child: Text(
-                    'Choose locality',
-                    style: r.bodyMedium,
-                  ),
+                  child: Text('Choose locality', style: r.bodyMedium),
                 ),
               ),
             ),

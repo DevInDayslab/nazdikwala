@@ -46,6 +46,7 @@ class ShopItem {
     this.latitude,
     this.longitude,
     this.address,
+    this.adId,
   });
 
   final String id;
@@ -73,6 +74,7 @@ class ShopItem {
   final double? latitude;
   final double? longitude;
   final String? address;
+  final String? adId;
 
   bool get isRestaurant =>
       (category ?? '').toLowerCase().contains('restaurant') ||

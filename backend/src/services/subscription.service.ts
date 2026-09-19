@@ -56,6 +56,7 @@ export class SubscriptionService {
         ? {
             id: current.id,
             status: current.status,
+            provider: current.provider,
             startsAt: current.startsAt?.toISOString() ?? null,
             expiresAt: current.expiresAt?.toISOString() ?? null,
             plan: plan

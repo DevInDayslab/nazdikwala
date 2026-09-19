@@ -1,3 +1,4 @@
+import 'package:customer_app/core/config/app_config.dart';
 import 'package:customer_app/features/cart/data/checkout_order_models.dart';
 import 'package:customer_app/features/cart/data/direct_upi.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -170,5 +171,30 @@ void main() {
     expect(cod.isCod, isTrue);
     expect(cod.canPayRazorpay, isFalse);
     expect(cod.isPaymentUnlocked, isFalse);
+  });
+
+  test('resolves relative UPI QR media paths for Image.network', () {
+    final instructions = DirectUpiInstructions.fromJson({
+      'orderId': 'o1',
+      'upiId': 'shop@upi',
+      'deepLink': 'upi://pay',
+      'amountMinor': 10000,
+      'upiQrUrl': '/v1/media/abc/content',
+    });
+    expect(
+      instructions.upiQrUrl,
+      '${AppConfig.apiBaseUrl}/v1/media/abc/content',
+    );
+  });
+
+  test('keeps absolute UPI QR URLs unchanged', () {
+    final instructions = DirectUpiInstructions.fromJson({
+      'orderId': 'o1',
+      'upiId': 'shop@upi',
+      'deepLink': 'upi://pay',
+      'amountMinor': 10000,
+      'upiQrUrl': 'https://cdn.example.com/qr.png',
+    });
+    expect(instructions.upiQrUrl, 'https://cdn.example.com/qr.png');
   });
 }

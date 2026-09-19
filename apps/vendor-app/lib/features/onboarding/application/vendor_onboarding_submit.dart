@@ -30,6 +30,7 @@ Map<String, dynamic> buildVendorCreatePayload({
   required ShopLocation? location,
   String? coverImageUrl,
   String? imageUrl,
+  String? upiQrUrl,
 }) {
   final hours = draft.operatingHours;
   final openDay = hours?.days.firstWhere(
@@ -56,6 +57,7 @@ Map<String, dynamic> buildVendorCreatePayload({
     'deliveryFee': draft.deliveryFee,
     'supportsBooking': draft.supportsBooking,
     if (draft.upiId != null) 'upiId': draft.upiId,
+    'upiQrUrl': ?upiQrUrl,
     if (draft.fssaiLicense != null) 'fssaiLicense': draft.fssaiLicense,
     'coverImageUrl': ?coverImageUrl,
     'imageUrl': ?imageUrl,
@@ -90,17 +92,19 @@ Future<VendorBrandingPaths> persistOnboardingBrandingPaths(
       );
 }
 
-Future<({String? coverImageUrl, String? imageUrl})> uploadOnboardingBranding(
+Future<({String? coverImageUrl, String? imageUrl, String? upiQrUrl})>
+    uploadOnboardingBranding(
   WidgetRef ref,
   VendorOnboardingDraft draft,
 ) async {
   if (!AppConfig.useApi) {
-    return (coverImageUrl: null, imageUrl: null);
+    return (coverImageUrl: null, imageUrl: null, upiQrUrl: null);
   }
 
   final uploader = ref.read(mediaUploadServiceProvider);
   String? coverImageUrl;
   String? imageUrl;
+  String? upiQrUrl;
 
   final coverPath = draft.coverImagePath;
   if (coverPath != null &&
@@ -122,7 +126,15 @@ Future<({String? coverImageUrl, String? imageUrl})> uploadOnboardingBranding(
     );
   }
 
-  return (coverImageUrl: coverImageUrl, imageUrl: imageUrl);
+  final qrPath = draft.upiQrPath;
+  if (qrPath != null && qrPath.isNotEmpty && await File(qrPath).exists()) {
+    upiQrUrl = await uploader.uploadImageFile(
+      filePath: qrPath,
+      purpose: 'upi_qr',
+    );
+  }
+
+  return (coverImageUrl: coverImageUrl, imageUrl: imageUrl, upiQrUrl: upiQrUrl);
 }
 
 /// Uploads any locally saved branding files and patches the vendor profile.
@@ -215,9 +227,15 @@ Future<void> createOnboardingCatalogProducts(
   VendorOnboardingDraft draft,
 ) async {
   if (!AppConfig.useApi || draft.selectedCatalogItems.isEmpty) return;
-  if (draft.vertical == BusinessCategory.services) return;
 
   final repository = ref.read(catalogRepositoryProvider);
+  if (draft.vertical == BusinessCategory.services) {
+    for (final item in draft.selectedCatalogItems) {
+      await repository.createService(item.toServiceCreateBody());
+    }
+    return;
+  }
+
   for (final item in draft.selectedCatalogItems) {
     await repository.createProduct(item.toProductCreateBody());
   }
@@ -247,6 +265,7 @@ Future<Map<String, dynamic>> submitVendorOnboarding(WidgetRef ref) async {
     location: location,
     coverImageUrl: branding.coverImageUrl,
     imageUrl: branding.imageUrl,
+    upiQrUrl: branding.upiQrUrl,
   );
 
   if (!AppConfig.useApi) {

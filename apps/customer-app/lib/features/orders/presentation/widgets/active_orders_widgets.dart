@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -7,6 +8,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../messages/presentation/messages_navigation.dart';
+import '../../application/orders_provider.dart';
 import '../../data/orders_models.dart';
 import 'orders_shared_widgets.dart';
 
@@ -52,7 +54,7 @@ class ActiveOrdersSliver extends StatelessWidget {
   }
 }
 
-class ActiveOrderTrackingCard extends StatelessWidget {
+class ActiveOrderTrackingCard extends ConsumerWidget {
   const ActiveOrderTrackingCard({
     super.key,
     required this.order,
@@ -71,7 +73,10 @@ class ActiveOrderTrackingCard extends StatelessWidget {
   bool get _delivered => order.currentStage == OrderStage.delivered;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final alreadyReviewed = ref.watch(
+      ordersProvider.select((state) => state.isReviewed(order.id)),
+    );
     return OrdersCardChrome(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -125,7 +130,12 @@ class ActiveOrderTrackingCard extends StatelessWidget {
             statusMessage: _statusMessage(order),
           ),
           VGapPx(14),
-          if (_delivered)
+          if (_delivered && alreadyReviewed)
+            OrderCenteredAction(
+              label: 'Order Again',
+              onTap: onReorder ?? () {},
+            )
+          else if (_delivered)
             OrderCardActions(
               leftLabel: 'Rate Order',
               rightLabel: 'Order Again',
@@ -147,7 +157,13 @@ class ActiveOrderTrackingCard extends StatelessWidget {
   }
 
   static String _statusMessage(ActiveOrder order) {
+    if (order.statusLabel != null && order.statusLabel!.isNotEmpty) {
+      return order.statusLabel!;
+    }
     if (order.currentStage == OrderStage.delivered) {
+      if (order.activityType == OrderActivityType.pickup) {
+        return order.deliveredLabel ?? 'Picked up';
+      }
       return order.deliveredLabel ?? 'Delivered';
     }
     return switch (order.currentStage) {
@@ -155,7 +171,9 @@ class ActiveOrderTrackingCard extends StatelessWidget {
       OrderStage.confirmed => 'Confirmed',
       OrderStage.packing => 'Packing',
       OrderStage.outForDelivery => 'Out for delivery',
-      OrderStage.delivered => 'Delivered',
+      OrderStage.delivered => order.activityType == OrderActivityType.pickup
+          ? 'Picked up'
+          : 'Delivered',
     };
   }
 }

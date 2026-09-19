@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 
 import { fetchUser, updateUserStatus } from "@/lib/admin-api";
 import { getApiErrorMessage } from "@/features/auth/auth-context";
-import type { AdminUser, OrderSummary } from "@/lib/types";
+import { adminUserDisplayName, type AdminUser, type OrderSummary } from "@/lib/types";
 import {
   EmptyState,
   ErrorState,
@@ -59,7 +59,7 @@ export default function UserDetailPage() {
   return (
     <>
       <PageHeader
-        title={user?.name ?? "User details"}
+        title={user ? adminUserDisplayName(user) : "User details"}
         description="Profile, status and order history."
         action={
           user ? (
@@ -80,6 +80,16 @@ export default function UserDetailPage() {
       {!loading && user ? (
         <Panel title="Profile">
           <dl className="detail-grid">
+            <div className="detail-row">
+              <dt>Name</dt>
+              <dd>{user.name ?? "—"}</dd>
+            </div>
+            {user.role === "VENDOR" ? (
+              <div className="detail-row">
+                <dt>Shop</dt>
+                <dd>{user.shopName ?? "—"}</dd>
+              </div>
+            ) : null}
             <div className="detail-row">
               <dt>Phone</dt>
               <dd>{user.phone}</dd>

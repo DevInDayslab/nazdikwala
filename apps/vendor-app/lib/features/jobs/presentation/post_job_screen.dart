@@ -12,6 +12,15 @@ final vendorJobsRepositoryProvider = Provider<VendorJobsRepository>((ref) {
   return VendorJobsRepository(ref.watch(apiClientProvider));
 });
 
+const _employmentTypes = [
+  'Full-time',
+  'Part-time',
+  'Contract',
+  'Freelance',
+  'Internship',
+  'Temporary',
+];
+
 class PostJobScreen extends ConsumerStatefulWidget {
   const PostJobScreen({super.key});
 
@@ -22,17 +31,16 @@ class PostJobScreen extends ConsumerStatefulWidget {
 class _PostJobScreenState extends ConsumerState<PostJobScreen> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
-  final _employmentController = TextEditingController(text: 'Full-time');
   final _salaryMinController = TextEditingController();
   final _salaryMaxController = TextEditingController();
   final _locationController = TextEditingController();
+  String _employmentType = _employmentTypes.first;
   bool _submitting = false;
 
   @override
   void dispose() {
     _titleController.dispose();
     _descriptionController.dispose();
-    _employmentController.dispose();
     _salaryMinController.dispose();
     _salaryMaxController.dispose();
     _locationController.dispose();
@@ -53,9 +61,7 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
         description: _descriptionController.text.trim().isEmpty
             ? null
             : _descriptionController.text.trim(),
-        employmentType: _employmentController.text.trim().isEmpty
-            ? null
-            : _employmentController.text.trim(),
+        employmentType: _employmentType,
         salaryMinMinor: _parseSalaryMinor(_salaryMinController.text),
         salaryMaxMinor: _parseSalaryMinor(_salaryMaxController.text),
         location: _locationController.text.trim().isEmpty
@@ -120,10 +126,9 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
             maxLines: 4,
           ),
           VGapPx(14),
-          _Field(
-            label: 'Employment type',
-            controller: _employmentController,
-            hint: 'Full-time / Part-time',
+          _EmploymentTypeField(
+            value: _employmentType,
+            onChanged: (value) => _employmentType = value,
           ),
           VGapPx(14),
           _Field(
@@ -171,6 +176,56 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _EmploymentTypeField extends StatelessWidget {
+  const _EmploymentTypeField({
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Employment type',
+          style: GoogleFonts.inter(
+            fontSize: r.sp(13),
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        VGapPx(8),
+        DropdownButtonFormField<String>(
+          key: const Key('employment_type'),
+          initialValue: value,
+          isExpanded: true,
+          items: [
+            for (final type in _employmentTypes)
+              DropdownMenuItem(value: type, child: Text(type)),
+          ],
+          onChanged: (selected) {
+            if (selected != null) onChanged(selected);
+          },
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: AppColors.surface,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(r.radiusLg),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../application/growth_ads_provider.dart';
 
 class AdCampaignDetailScreen extends ConsumerWidget {
@@ -46,45 +47,71 @@ class AdCampaignDetailScreen extends ConsumerWidget {
                 value: '₹${(data.remainingBudgetMinor / 100).toStringAsFixed(0)}',
               ),
               VGapPx(24),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _runAction(
-                        context,
-                        ref,
-                        campaignId: campaignId,
-                        success: 'Campaign paused',
-                        action: () => ref
-                            .read(growthAdsRepositoryProvider)
-                            .pauseCampaign(campaignId),
+              if (data.status == 'ACTIVE')
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _runAction(
+                          context,
+                          ref,
+                          campaignId: campaignId,
+                          success: 'Campaign paused',
+                          action: () => ref
+                              .read(growthAdsRepositoryProvider)
+                              .pauseCampaign(campaignId),
+                        ),
+                        icon: Icon(LucideIcons.pause, size: r.sp(16)),
+                        label: const Text('Pause'),
                       ),
-                      icon: Icon(LucideIcons.pause, size: r.sp(16)),
-                      label: const Text('Pause'),
                     ),
-                  ),
-                  HGapPx(12),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () => _runAction(
-                        context,
-                        ref,
-                        campaignId: campaignId,
-                        success: 'Campaign resumed',
-                        action: () => ref
-                            .read(growthAdsRepositoryProvider)
-                            .resumeCampaign(campaignId),
+                    HGapPx(12),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () => _runAction(
+                          context,
+                          ref,
+                          campaignId: campaignId,
+                          success: 'Campaign resumed',
+                          action: () => ref
+                              .read(growthAdsRepositoryProvider)
+                              .resumeCampaign(campaignId),
+                        ),
+                        icon: Icon(LucideIcons.play, size: r.sp(16)),
+                        label: const Text('Resume'),
                       ),
-                      icon: Icon(LucideIcons.play, size: r.sp(16)),
-                      label: const Text('Resume'),
                     ),
+                  ],
+                )
+              else if (data.status == 'PAUSED')
+                FilledButton.icon(
+                  onPressed: () => _runAction(
+                    context,
+                    ref,
+                    campaignId: campaignId,
+                    success: 'Campaign resumed',
+                    action: () => ref
+                        .read(growthAdsRepositoryProvider)
+                        .resumeCampaign(campaignId),
                   ),
-                ],
-              ),
+                  icon: Icon(LucideIcons.play, size: r.sp(16)),
+                  label: const Text('Resume'),
+                )
+              else if (data.status == 'PENDING')
+                Text(
+                  'Waiting for admin approval before this campaign can run.',
+                  style: GoogleFonts.inter(color: AppColors.textSecondary),
+                )
+              else if (data.status == 'REJECTED')
+                Text(
+                  'This campaign was rejected and will not be served.',
+                  style: GoogleFonts.inter(color: AppColors.textSecondary),
+                ),
             ],
           ),
         ),
-        loading: () => const Center(child: CircularProgressIndicator()),
+        skipLoadingOnReload: true,
+        loading: () => const SkeletonListBody(showAvatar: false),
         error: (error, _) => Center(
           child: Padding(
             padding: r.screenInsets(),

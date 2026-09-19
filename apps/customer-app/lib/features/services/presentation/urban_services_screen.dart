@@ -8,6 +8,7 @@ import '../../../core/utils/phone_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../bookings/data/service_booking_repository.dart';
 import '../../catalog/data/catalog_models.dart';
 import '../../discovery/data/discovery_models.dart';
@@ -208,7 +209,13 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
             ),
             VGapPx(16),
             categoriesAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              skipLoadingOnReload: true,
+              loading: () => Padding(
+                padding: EdgeInsets.symmetric(horizontal: r.rw(16)),
+                child: const SkeletonPulse(
+                  child: SkeletonBar(height: 36, radius: 18),
+                ),
+              ),
               error: (_, _) => ServiceCategoryChips(
                 categories: ServicesMockData.categories,
                 selectedId: resolvedCategoryId,
@@ -229,11 +236,10 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
                 padding: EdgeInsets.only(bottom: r.rh(12)),
                 children: [
                   vendorsAsync.when(
-                    loading: () => const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: CircularProgressIndicator(),
-                      ),
+                    skipLoadingOnReload: true,
+                    loading: () => const SkeletonListBody(
+                      itemCount: 4,
+                      shrinkWrap: true,
                     ),
                     error: (_, _) => const Padding(
                       padding: EdgeInsets.all(24),

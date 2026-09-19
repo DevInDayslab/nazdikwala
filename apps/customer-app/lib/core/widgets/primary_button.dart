@@ -8,11 +8,15 @@ class PrimaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.isLoading = false,
+    this.trailingIcon,
+    this.pill = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool isLoading;
+  final IconData? trailingIcon;
+  final bool pill;
 
   @override
   Widget build(BuildContext context) {
@@ -24,9 +28,11 @@ class PrimaryButton extends StatelessWidget {
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(r.radiusMd),
-          ),
+          shape: pill
+              ? const StadiumBorder()
+              : RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(r.radiusMd),
+                ),
           textStyle: r.buttonText,
         ),
         child: isLoading
@@ -38,7 +44,17 @@ class PrimaryButton extends StatelessWidget {
                   color: Colors.white,
                 ),
               )
-            : Text(label),
+            : trailingIcon == null
+            ? Text(label)
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(label),
+                  SizedBox(width: r.rw(8)),
+                  Icon(trailingIcon, size: r.sp(18)),
+                ],
+              ),
       ),
     );
   }

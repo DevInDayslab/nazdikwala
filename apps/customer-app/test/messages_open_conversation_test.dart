@@ -1,18 +1,28 @@
+import 'dart:async';
+
 import 'package:customer_app/core/config/app_config.dart';
+import 'package:customer_app/core/network/api_availability.dart';
+import 'package:customer_app/core/network/api_client.dart';
+import 'package:customer_app/core/storage/local_preferences.dart';
 import 'package:customer_app/features/messages/application/messages_provider.dart';
 import 'package:customer_app/features/messages/application/messages_repository_provider.dart';
+import 'package:customer_app/features/messages/presentation/messages_screen.dart';
 import 'package:customer_app/features/messages/repository/messages_repository.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeMessagesRepository implements MessagesRepository {
   int listCalls = 0;
   int getOrCreateCalls = 0;
   List<ApiConversationSummary> summaries = const [];
+  Completer<void>? listConversationsGate;
 
   @override
   Future<List<ApiConversationSummary>> listConversations() async {
     listCalls += 1;
+    await listConversationsGate?.future;
     return summaries;
   }
 
@@ -111,5 +121,40 @@ void main() {
     expect(id, 'existing');
     expect(repo.getOrCreateCalls, 0);
     expect(repo.listCalls, 1);
+  });
+
+  testWidgets('messages loading keeps inbox chrome not a spinner', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = _FakeMessagesRepository();
+    final gate = Completer<void>();
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+    });
+    repo.listConversationsGate = gate;
+    final availability = ApiAvailability()..markUnreachable();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          messagesRepositoryProvider.overrideWithValue(repo),
+          apiAvailabilityProvider.overrideWithValue(availability),
+        ],
+        child: const MaterialApp(home: MessagesScreen()),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Messages'), findsOneWidget);
+    expect(find.byKey(const Key('skeleton-list')), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 }

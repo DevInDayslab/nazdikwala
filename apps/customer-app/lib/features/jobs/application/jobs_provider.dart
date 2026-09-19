@@ -74,6 +74,8 @@ JobListing _jobFromJson(
     applyAction:
         hasWhatsapp ? JobApplyAction.whatsApp : JobApplyAction.applyNow,
     whatsappNumber: hasWhatsapp ? vendorWhatsapp.trim() : null,
+    isSponsored: json['isSponsored'] as bool? ?? json['isBoosted'] as bool? ?? false,
+    adId: json['adId'] as String?,
   );
 }
 

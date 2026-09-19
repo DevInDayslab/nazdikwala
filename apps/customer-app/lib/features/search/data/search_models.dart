@@ -78,6 +78,93 @@ class SearchResultItem {
   final String? adId;
 }
 
+const kSearchFreeShopLimit = 10;
+
+List<SearchResultItem> mergeSearchShopResults({
+  required List<SearchResultItem> products,
+  required List<SearchResultItem> vendors,
+  List<SearchResultItem> sponsored = const [],
+  int maxUniqueShops = kSearchFreeShopLimit,
+  bool capUniqueShops = true,
+}) {
+  final organic = <SearchResultItem>[];
+  final seenShops = <String>{};
+
+  bool canAddShop(String? shopId) {
+    if (shopId == null || shopId.isEmpty) {
+      return true;
+    }
+    if (seenShops.contains(shopId) || !capUniqueShops) {
+      return true;
+    }
+    return seenShops.length < maxUniqueShops;
+  }
+
+  void remember(String? shopId) {
+    if (shopId != null && shopId.isNotEmpty) {
+      seenShops.add(shopId);
+    }
+  }
+
+  for (final item in products) {
+    if (!canAddShop(item.shopId)) {
+      continue;
+    }
+    organic.add(item);
+    remember(item.shopId);
+  }
+
+  for (final item in vendors) {
+    final shopId = item.shopId;
+    if (shopId != null && seenShops.contains(shopId)) {
+      continue;
+    }
+    if (!canAddShop(shopId)) {
+      continue;
+    }
+    organic.add(item);
+    remember(shopId);
+  }
+
+  if (sponsored.isEmpty) {
+    return organic;
+  }
+
+  final sponsoredIds = sponsored
+      .map((item) => item.productId ?? item.shopId)
+      .whereType<String>()
+      .toSet();
+  final filteredOrganic = organic.where((item) {
+    final id = item.productId ?? item.shopId;
+    return id == null || !sponsoredIds.contains(id);
+  }).toList();
+
+  seenShops
+    ..clear()
+    ..addAll(
+      filteredOrganic
+          .map((item) => item.shopId)
+          .whereType<String>()
+          .where((id) => id.isNotEmpty),
+    );
+
+  final merged = <SearchResultItem>[...filteredOrganic];
+  var insertIndex = 1;
+  for (final item in sponsored.take(2)) {
+    if (!canAddShop(item.shopId)) {
+      continue;
+    }
+    if (insertIndex > merged.length) {
+      merged.add(item);
+    } else {
+      merged.insert(insertIndex, item);
+      insertIndex += 4;
+    }
+    remember(item.shopId);
+  }
+  return merged;
+}
+
 class SearchLockedRegionData {
   const SearchLockedRegionData({
     required this.city,

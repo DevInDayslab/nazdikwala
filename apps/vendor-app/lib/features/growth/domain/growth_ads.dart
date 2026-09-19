@@ -6,7 +6,8 @@ enum AdCampaignStatus {
   pending,
   active,
   paused,
-  completed;
+  completed,
+  rejected;
 
   static AdCampaignStatus fromApi(String value) {
     switch (value.toUpperCase()) {
@@ -21,6 +22,8 @@ enum AdCampaignStatus {
       case 'COMPLETED':
       case 'ENDED':
         return AdCampaignStatus.completed;
+      case 'REJECTED':
+        return AdCampaignStatus.rejected;
       default:
         return AdCampaignStatus.draft;
     }
@@ -38,19 +41,43 @@ enum AdCampaignStatus {
         return 'Paused';
       case AdCampaignStatus.completed:
         return 'Completed';
+      case AdCampaignStatus.rejected:
+        return 'Rejected';
     }
   }
 }
 
 enum AdPromotionType {
   vendor,
-  product;
+  product,
+  category,
+  job;
 
-  String get apiValue =>
-      this == AdPromotionType.vendor ? 'SPONSORED_VENDOR' : 'SPONSORED_PRODUCT';
+  String get apiValue {
+    switch (this) {
+      case AdPromotionType.vendor:
+        return 'SPONSORED_VENDOR';
+      case AdPromotionType.product:
+        return 'SPONSORED_PRODUCT';
+      case AdPromotionType.category:
+        return 'CATEGORY_BOOST';
+      case AdPromotionType.job:
+        return 'JOB_BOOST';
+    }
+  }
 
-  String get title =>
-      this == AdPromotionType.vendor ? 'Promote Shop' : 'Promote Product';
+  String get title {
+    switch (this) {
+      case AdPromotionType.vendor:
+        return 'Promote Shop';
+      case AdPromotionType.product:
+        return 'Promote Product';
+      case AdPromotionType.category:
+        return 'Category Boost';
+      case AdPromotionType.job:
+        return 'Job Boost';
+    }
+  }
 }
 
 class CampaignPerformanceMetric {
@@ -71,6 +98,7 @@ class CampaignAnalytics {
     required this.spentMinor,
     required this.remainingBudgetMinor,
     required this.budgetMinor,
+    this.status,
   });
 
   final int impressions;
@@ -79,6 +107,7 @@ class CampaignAnalytics {
   final int spentMinor;
   final int remainingBudgetMinor;
   final int budgetMinor;
+  final String? status;
 
   factory CampaignAnalytics.fromJson(Map<String, dynamic> json) {
     return CampaignAnalytics(
@@ -88,6 +117,7 @@ class CampaignAnalytics {
       spentMinor: _asInt(json['spentMinor']),
       remainingBudgetMinor: _asInt(json['remainingBudgetMinor']),
       budgetMinor: _asInt(json['budgetMinor']),
+      status: json['status'] as String?,
     );
   }
 }
@@ -133,9 +163,13 @@ class AdCampaign {
     final adTypeRaw = ad?['adType'] as String?;
     final adType = adTypeRaw == 'SPONSORED_PRODUCT'
         ? AdPromotionType.product
-        : adTypeRaw == 'SPONSORED_VENDOR'
-            ? AdPromotionType.vendor
-            : null;
+        : adTypeRaw == 'CATEGORY_BOOST'
+            ? AdPromotionType.category
+            : adTypeRaw == 'JOB_BOOST'
+                ? AdPromotionType.job
+                : adTypeRaw == 'SPONSORED_VENDOR'
+                    ? AdPromotionType.vendor
+                    : null;
 
     return AdCampaign(
       id: json['id'] as String? ?? '',

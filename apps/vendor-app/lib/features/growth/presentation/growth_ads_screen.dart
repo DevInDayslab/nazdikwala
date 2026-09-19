@@ -8,6 +8,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/payments/razorpay_checkout.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
 import '../application/growth_ads_provider.dart';
 import '../domain/growth_ads.dart';
@@ -77,8 +78,9 @@ class GrowthAdsScreen extends ConsumerWidget {
               ),
               Expanded(
                 child: snapshot.when(
+                  skipLoadingOnReload: true,
                   data: (data) => _GrowthAdsBody(data: data),
-                  loading: () => const Center(child: CircularProgressIndicator()),
+                  loading: () => const SkeletonListBody(),
                   error: (error, _) => Center(
                     child: Padding(
                       padding: EdgeInsets.all(r.rw(24)),
@@ -162,6 +164,38 @@ class _GrowthAdsBody extends StatelessWidget {
                     MaterialPageRoute(
                       builder: (_) => const AdCampaignCreateScreen(
                         initialType: AdPromotionType.product,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          VGapPx(12),
+          Row(
+            children: [
+              Expanded(
+                child: _CreateCampaignCard(
+                  title: 'Category Boost',
+                  subtitle: 'Pin your shop in a category',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => const AdCampaignCreateScreen(
+                        initialType: AdPromotionType.category,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              HGapPx(12),
+              Expanded(
+                child: _CreateCampaignCard(
+                  title: 'Job Boost',
+                  subtitle: 'Pin a listing in Jobs Near You',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => const AdCampaignCreateScreen(
+                        initialType: AdPromotionType.job,
                       ),
                     ),
                   ),
@@ -485,7 +519,16 @@ class _AdWalletCardState extends ConsumerState<_AdWalletCard> {
         border: Border.all(color: AppColors.border),
       ),
       child: wallet.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => SkeletonPulse(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SkeletonBar(height: r.rh(11), width: r.rw(80), radius: 4),
+              SizedBox(height: r.rh(8)),
+              SkeletonBar(height: r.rh(28), width: r.rw(100), radius: 4),
+            ],
+          ),
+        ),
         error: (error, _) => Text('Could not load Ad Wallet: $error'),
         data: (data) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,

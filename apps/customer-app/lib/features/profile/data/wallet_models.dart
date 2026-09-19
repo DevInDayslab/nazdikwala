@@ -12,7 +12,9 @@ class CustomerWallet {
     return CustomerWallet(
       balanceRupees: (balanceMinor / 100).round(),
       transactions: rows
-          .map((item) => WalletTransaction.fromApi(item as Map<String, dynamic>))
+          .map(
+            (item) => WalletTransaction.fromApi(item as Map<String, dynamic>),
+          )
           .toList(),
     );
   }
@@ -75,6 +77,8 @@ class PremiumSubscriptionStatus {
     required this.isPremium,
     this.planName,
     this.status,
+    this.provider,
+    this.startsAt,
     this.expiresAt,
     this.priceMinor = 9900,
   });
@@ -83,21 +87,28 @@ class PremiumSubscriptionStatus {
     final subscription = json['subscription'] as Map<String, dynamic>?;
     final plan = subscription?['plan'] as Map<String, dynamic>?;
     final plans = json['plans'] as List<dynamic>? ?? [];
-    final listed = plans.isNotEmpty ? plans.first as Map<String, dynamic> : null;
+    final listed = plans.isNotEmpty
+        ? plans.first as Map<String, dynamic>
+        : null;
     return PremiumSubscriptionStatus(
       isPremium: json['isPremium'] as bool? ?? false,
       planName: plan?['name'] as String? ?? listed?['name'] as String?,
       status: subscription?['status'] as String?,
+      provider: subscription?['provider'] as String?,
+      startsAt: DateTime.tryParse(subscription?['startsAt'] as String? ?? ''),
       expiresAt: DateTime.tryParse(subscription?['expiresAt'] as String? ?? ''),
-      priceMinor: plan?['priceMinor'] as int? ??
-          listed?['priceMinor'] as int? ??
-          9900,
+      priceMinor:
+          plan?['priceMinor'] as int? ?? listed?['priceMinor'] as int? ?? 9900,
     );
   }
 
   final bool isPremium;
   final String? planName;
   final String? status;
+  final String? provider;
+  final DateTime? startsAt;
   final DateTime? expiresAt;
   final int priceMinor;
+
+  bool get isWallet => (provider ?? '').toUpperCase() == 'WALLET';
 }

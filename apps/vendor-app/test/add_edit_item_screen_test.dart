@@ -20,20 +20,18 @@ void main() {
   testWidgets('add item screen shows form sections and save', (tester) async {
     setPhoneSize(tester);
 
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: AddEditItemScreen(),
-      ),
-    );
+    await tester.pumpWidget(const MaterialApp(home: AddEditItemScreen()));
 
     expect(find.text('Add Item'), findsOneWidget);
     expect(find.text('Tap to upload product photo'), findsOneWidget);
     expect(find.text('AI Camera or Gallery'), findsOneWidget);
     expect(find.text('BASIC DETAILS'), findsOneWidget);
     expect(find.text('PRICING & INVENTORY'), findsOneWidget);
+    expect(find.text('Selling price (₹)'), findsOneWidget);
+    expect(find.text('MRP (₹)'), findsOneWidget);
     expect(find.text('Item is Active'), findsOneWidget);
     expect(find.text('Save Item'), findsOneWidget);
-    expect(find.text('Dairy'), findsOneWidget);
+    expect(find.text('Snacks'), findsOneWidget);
   });
 
   testWidgets('edit item prefills fields and saves updates', (tester) async {
@@ -52,7 +50,9 @@ void main() {
     expect(find.text('Edit Item'), findsOneWidget);
     expect(find.text('Amul Milk 500ml'), findsOneWidget);
     expect(find.text('Toned milk, 500ml pouch'), findsOneWidget);
-    expect(find.text('30'), findsOneWidget);
+    expect(find.text('Selling price (₹)'), findsOneWidget);
+    expect(find.text('MRP (₹)'), findsOneWidget);
+    expect(find.text('30'), findsNWidgets(2));
     expect(find.text('Dairy'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('item_price_field')), '28');
@@ -111,7 +111,10 @@ void main() {
     await tester.tap(find.byKey(const Key('catalog_add_button')));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byKey(const Key('item_title_field')), 'New Tea');
+    await tester.enterText(
+      find.byKey(const Key('item_title_field')),
+      'New Tea',
+    );
     await tester.enterText(find.byKey(const Key('item_price_field')), '15');
     await tester.pump();
 

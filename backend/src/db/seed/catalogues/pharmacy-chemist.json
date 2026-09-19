@@ -1,0 +1,238 @@
+{
+  "categorySlug": "pharmacy-chemist",
+  "kind": "product",
+  "filters": [
+    "Pain/fever OTC",
+    "First aid",
+    "Personal care",
+    "Baby"
+  ],
+  "items": [
+    {
+      "sku": "dolo-650-15",
+      "name": "Dolo 650",
+      "section": "Pain/fever OTC",
+      "suggestedMrpRupees": 30,
+      "image": "tablet",
+      "brand": "Dolo",
+      "quantityLabel": "15 tabs"
+    },
+    {
+      "sku": "crocin-650-15",
+      "name": "Crocin Advance 650",
+      "section": "Pain/fever OTC",
+      "suggestedMrpRupees": 32,
+      "image": "tablet",
+      "brand": "Crocin",
+      "quantityLabel": "15 tabs"
+    },
+    {
+      "sku": "calpol-500-15",
+      "name": "Calpol 500",
+      "section": "Pain/fever OTC",
+      "suggestedMrpRupees": 28,
+      "image": "tablet",
+      "brand": "Calpol",
+      "quantityLabel": "15 tabs"
+    },
+    {
+      "sku": "combiflam-20",
+      "name": "Combiflam",
+      "section": "Pain/fever OTC",
+      "suggestedMrpRupees": 45,
+      "image": "tablet",
+      "brand": "Combiflam",
+      "quantityLabel": "20 tabs"
+    },
+    {
+      "sku": "disprin-10",
+      "name": "Disprin",
+      "section": "Pain/fever OTC",
+      "suggestedMrpRupees": 15,
+      "image": "tablet",
+      "brand": "Disprin",
+      "quantityLabel": "10 tabs"
+    },
+    {
+      "sku": "vicks-action-500",
+      "name": "Vicks Action 500",
+      "section": "Pain/fever OTC",
+      "suggestedMrpRupees": 40,
+      "image": "tablet",
+      "brand": "Vicks",
+      "quantityLabel": "10 tabs"
+    },
+    {
+      "sku": "vicks-vaporub-25g",
+      "name": "Vicks VapoRub",
+      "section": "Pain/fever OTC",
+      "suggestedMrpRupees": 55,
+      "image": "balm",
+      "brand": "Vicks",
+      "quantityLabel": "25 g"
+    },
+    {
+      "sku": "zandu-balm-8ml",
+      "name": "Zandu Balm",
+      "section": "Pain/fever OTC",
+      "suggestedMrpRupees": 45,
+      "image": "balm",
+      "brand": "Zandu",
+      "quantityLabel": "8 ml"
+    },
+    {
+      "sku": "volini-spray-40g",
+      "name": "Volini Spray",
+      "section": "Pain/fever OTC",
+      "suggestedMrpRupees": 165,
+      "image": "spray",
+      "brand": "Volini",
+      "quantityLabel": "40 g"
+    },
+    {
+      "sku": "ors-sachet",
+      "name": "ORS Electral Sachet",
+      "section": "First aid",
+      "suggestedMrpRupees": 22,
+      "image": "sachet",
+      "brand": "Electral"
+    },
+    {
+      "sku": "band-aid-pack",
+      "name": "Band-Aid Regular",
+      "section": "First aid",
+      "suggestedMrpRupees": 35,
+      "image": "bandage",
+      "brand": "Band-Aid"
+    },
+    {
+      "sku": "cotton-roll-50g",
+      "name": "Surgical Cotton",
+      "section": "First aid",
+      "suggestedMrpRupees": 40,
+      "image": "cotton",
+      "quantityLabel": "50 g"
+    },
+    {
+      "sku": "betadine-50ml",
+      "name": "Betadine Solution",
+      "section": "First aid",
+      "suggestedMrpRupees": 85,
+      "image": "antiseptic",
+      "brand": "Betadine",
+      "quantityLabel": "50 ml"
+    },
+    {
+      "sku": "dettol-550ml",
+      "name": "Dettol Antiseptic",
+      "section": "First aid",
+      "suggestedMrpRupees": 110,
+      "image": "antiseptic",
+      "brand": "Dettol",
+      "quantityLabel": "550 ml"
+    },
+    {
+      "sku": "savlon-200ml",
+      "name": "Savlon Antiseptic",
+      "section": "First aid",
+      "suggestedMrpRupees": 85,
+      "image": "antiseptic",
+      "brand": "Savlon",
+      "quantityLabel": "200 ml"
+    },
+    {
+      "sku": "thermometer-digital",
+      "name": "Digital Thermometer",
+      "section": "First aid",
+      "suggestedMrpRupees": 149,
+      "image": "thermometer"
+    },
+    {
+      "sku": "nivea-soft-100ml",
+      "name": "Nivea Soft Cream",
+      "section": "Personal care",
+      "suggestedMrpRupees": 99,
+      "image": "cream",
+      "brand": "Nivea",
+      "quantityLabel": "100 ml"
+    },
+    {
+      "sku": "himalaya-face-wash",
+      "name": "Himalaya Neem Face Wash",
+      "section": "Personal care",
+      "suggestedMrpRupees": 135,
+      "image": "facewash",
+      "brand": "Himalaya",
+      "quantityLabel": "100 ml"
+    },
+    {
+      "sku": "hand-sanitizer-100ml",
+      "name": "Hand Sanitizer",
+      "section": "Personal care",
+      "suggestedMrpRupees": 50,
+      "image": "sanitizer",
+      "quantityLabel": "100 ml"
+    },
+    {
+      "sku": "whisper-regular",
+      "name": "Whisper Ultra",
+      "section": "Personal care",
+      "suggestedMrpRupees": 85,
+      "image": "personal",
+      "brand": "Whisper"
+    },
+    {
+      "sku": "stayfree-secure",
+      "name": "Stayfree Secure",
+      "section": "Personal care",
+      "suggestedMrpRupees": 78,
+      "image": "personal",
+      "brand": "Stayfree"
+    },
+    {
+      "sku": "pampers-pants-m",
+      "name": "Pampers Pants M",
+      "section": "Baby",
+      "suggestedMrpRupees": 399,
+      "image": "diaper",
+      "brand": "Pampers",
+      "quantityLabel": "24 pcs"
+    },
+    {
+      "sku": "huggies-pants-m",
+      "name": "Huggies Wonder Pants M",
+      "section": "Baby",
+      "suggestedMrpRupees": 379,
+      "image": "diaper",
+      "brand": "Huggies",
+      "quantityLabel": "24 pcs"
+    },
+    {
+      "sku": "johnson-baby-oil",
+      "name": "Johnson's Baby Oil",
+      "section": "Baby",
+      "suggestedMrpRupees": 145,
+      "image": "baby",
+      "brand": "Johnson's",
+      "quantityLabel": "100 ml"
+    },
+    {
+      "sku": "cerelac-wheat-300g",
+      "name": "Nestle Cerelac Wheat",
+      "section": "Baby",
+      "suggestedMrpRupees": 265,
+      "image": "baby-food",
+      "brand": "Cerelac",
+      "quantityLabel": "300 g"
+    },
+    {
+      "sku": "lactogen-1-400g",
+      "name": "Lactogen 1",
+      "section": "Baby",
+      "suggestedMrpRupees": 455,
+      "image": "baby-food",
+      "brand": "Lactogen",
+      "quantityLabel": "400 g"
+    }
+  ]
+}

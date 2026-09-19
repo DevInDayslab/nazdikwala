@@ -9,6 +9,7 @@ class VisualSearchMatch {
     required this.name,
     required this.confidence,
     this.imageUrl,
+    this.isSponsored = false,
   });
 
   final String productId;
@@ -16,6 +17,7 @@ class VisualSearchMatch {
   final String name;
   final double confidence;
   final String? imageUrl;
+  final bool isSponsored;
 
   factory VisualSearchMatch.fromJson(Map<String, dynamic> json) {
     return VisualSearchMatch(
@@ -24,6 +26,7 @@ class VisualSearchMatch {
       name: json['name'] as String,
       confidence: (json['confidence'] as num?)?.toDouble() ?? 0,
       imageUrl: json['imageUrl'] as String?,
+      isSponsored: json['isSponsored'] as bool? ?? false,
     );
   }
 }

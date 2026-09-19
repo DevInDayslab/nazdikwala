@@ -1,12 +1,92 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vendor_app/features/onboarding/application/platform_categories_provider.dart';
 import 'package:vendor_app/features/onboarding/application/vendor_onboarding_provider.dart';
 import 'package:vendor_app/features/onboarding/data/device_location_service.dart';
 import 'package:vendor_app/core/storage/local_preferences.dart';
+import 'package:vendor_app/features/onboarding/domain/catalog_product.dart';
+import 'package:vendor_app/features/onboarding/domain/vendor_business_category.dart';
 import 'package:vendor_app/features/onboarding/presentation/business_category_screen.dart';
 import 'package:vendor_app/features/onboarding/presentation/catalog_setup_screen.dart';
+
+const _groceryCatalog = CategoryCatalog(
+  filters: ['All', 'Dairy', 'Snacks', 'Staples'],
+  searchHint: 'Search your items',
+  isService: false,
+  products: [
+    CatalogProduct(
+      id: 'amul-milk-500',
+      name: 'Amul Milk 500ml',
+      mrpRupees: 30,
+      filterId: 'Dairy',
+    ),
+    CatalogProduct(
+      id: 'parle-g-100',
+      name: 'Parle-G 100g',
+      mrpRupees: 10,
+      filterId: 'Snacks',
+    ),
+    CatalogProduct(
+      id: 'maggi-2min',
+      name: 'Maggi 2-Min',
+      mrpRupees: 14,
+      filterId: 'Snacks',
+    ),
+    CatalogProduct(
+      id: 'tata-salt-1kg',
+      name: 'Tata Salt 1kg',
+      mrpRupees: 28,
+      filterId: 'Staples',
+    ),
+  ],
+);
+
+const _plumberCatalog = CategoryCatalog(
+  filters: ['All'],
+  searchHint: 'Search service',
+  isService: true,
+  products: [
+    CatalogProduct(
+      id: 'tap-repair',
+      name: 'Tap repair',
+      mrpRupees: 150,
+      filterId: 'All',
+    ),
+  ],
+);
+
+const _foodCatalog = CategoryCatalog(
+  filters: ['All'],
+  searchHint: 'Search menu item',
+  isService: false,
+  products: [
+    CatalogProduct(
+      id: 'thali',
+      name: 'Thali',
+      mrpRupees: 120,
+      filterId: 'All',
+    ),
+    CatalogProduct(
+      id: 'paneer',
+      name: 'Paneer',
+      mrpRupees: 160,
+      filterId: 'All',
+    ),
+  ],
+);
+
+const _testCategories = [
+  VendorBusinessCategory(
+    id: 'grocery-kirana',
+    label: 'Grocery & Kirana',
+    kind: VendorCategoryKind.shop,
+    vertical: BusinessCategory.retail,
+    placeholderIcon: LucideIcons.store,
+  ),
+];
 
 class _FakeDeviceLocationService implements DeviceLocationService {
   @override
@@ -44,6 +124,15 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
+  Future<void> reveal(WidgetTester tester, Finder finder) async {
+    await tester.scrollUntilVisible(
+      finder,
+      80,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+  }
+
   Future<Widget> wrap(Widget child) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -53,6 +142,7 @@ void main() {
         deviceLocationServiceProvider.overrideWithValue(
           _FakeDeviceLocationService(),
         ),
+        platformCategoriesProvider.overrideWith((ref) async => _testCategories),
       ],
       child: MaterialApp(home: child),
     );
@@ -73,6 +163,45 @@ void main() {
     });
   });
 
+  test('onboarding master pick includes masterProductId', () {
+    const item = OnboardingCatalogItem(
+      name: 'Amul Milk 500ml',
+      priceRupees: 25,
+      mrpRupees: 30,
+      masterProductId: 'master-1',
+      sectionName: 'Dairy',
+      quantityLabel: '500 ml',
+    );
+
+    expect(item.toProductCreateBody(), {
+      'name': 'Amul Milk 500ml',
+      'priceMinor': 2500,
+      'mrpMinor': 3000,
+      'isAvailable': true,
+      'masterProductId': 'master-1',
+      'sectionName': 'Dairy',
+      'quantityLabel': '500 ml',
+    });
+  });
+
+  test('onboarding service body omits MRP', () {
+    const item = OnboardingCatalogItem(
+      name: 'Tap repair',
+      priceRupees: 150,
+      isService: true,
+      masterProductId: 'master-svc',
+      sectionName: 'Plumbing',
+    );
+
+    expect(item.toServiceCreateBody(), {
+      'name': 'Tap repair',
+      'priceMinor': 15000,
+      'isAvailable': true,
+      'masterProductId': 'master-svc',
+      'sectionName': 'Plumbing',
+    });
+  });
+
   testWidgets('retail catalog shows Billing Baba and master products',
       (WidgetTester tester) async {
     setPhoneSize(tester);
@@ -82,6 +211,7 @@ void main() {
         const CatalogSetupScreen(
           vertical: BusinessCategory.retail,
           categoryId: 'grocery-kirana',
+          initialCatalog: _groceryCatalog,
         ),
       ),
     );
@@ -96,12 +226,15 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Billing Baba POS'), findsOneWidget);
-    expect(find.text('Search Amul Milk, Parle, Maggi...'), findsOneWidget);
+    expect(find.text('Search your items'), findsOneWidget);
     expect(find.text('Amul Milk 500ml'), findsOneWidget);
     expect(find.text('Selling Price'), findsWidgets);
     expect(find.text('₹30'), findsNWidgets(2));
     expect(find.text("Can't find a product?"), findsOneWidget);
-    expect(find.text('Send a request to admin to add it.'), findsOneWidget);
+    expect(
+      find.text('Add it with a photo, MRP, and selling price.'),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('missing_product_banner')), findsOneWidget);
     expect(find.text('Next'), findsOneWidget);
   });
@@ -115,12 +248,14 @@ void main() {
         const CatalogSetupScreen(
           vertical: BusinessCategory.retail,
           categoryId: 'grocery-kirana',
+          initialCatalog: _groceryCatalog,
         ),
       ),
     );
 
     expect(find.text('₹30'), findsNWidgets(2));
 
+    await reveal(tester, find.byKey(const Key('selling_minus_amul-milk-500')));
     await tester.tap(find.byKey(const Key('selling_minus_amul-milk-500')));
     await tester.pumpAndSettle();
 
@@ -145,6 +280,7 @@ void main() {
         const CatalogSetupScreen(
           vertical: BusinessCategory.retail,
           categoryId: 'grocery-kirana',
+          initialCatalog: _groceryCatalog,
         ),
       ),
     );
@@ -152,9 +288,10 @@ void main() {
     await tester.tap(find.byKey(const Key('missing_product_banner')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Request a product'), findsOneWidget);
+    expect(find.text('Add a product'), findsOneWidget);
     expect(find.text('PRODUCT NAME'), findsOneWidget);
     expect(find.text('MRP'), findsWidgets);
+    expect(find.text('SELLING PRICE'), findsWidgets);
     expect(find.text('DESCRIPTION'), findsOneWidget);
     expect(find.text('Optional'), findsOneWidget);
   });
@@ -168,6 +305,7 @@ void main() {
         const CatalogSetupScreen(
           vertical: BusinessCategory.services,
           categoryId: 'plumbers',
+          initialCatalog: _plumberCatalog,
         ),
       ),
     );
@@ -191,6 +329,7 @@ void main() {
         const CatalogSetupScreen(
           vertical: BusinessCategory.food,
           categoryId: 'restaurant-food',
+          initialCatalog: _foodCatalog,
         ),
       ),
     );
@@ -201,7 +340,7 @@ void main() {
     expect(find.text('Thali'), findsOneWidget);
     expect(find.text('Paneer'), findsOneWidget);
     expect(find.text('Selling Price'), findsWidgets);
-    expect(find.text('+ Add menu item'), findsOneWidget);
+    expect(find.text('Add item'), findsWidgets);
     expect(find.text('Advance Table Booking'), findsOneWidget);
     expect(find.text('Billing Baba POS'), findsNothing);
   });
@@ -215,6 +354,7 @@ void main() {
         const CatalogSetupScreen(
           vertical: BusinessCategory.retail,
           categoryId: 'grocery-kirana',
+          initialCatalog: _groceryCatalog,
         ),
       ),
     );
@@ -244,6 +384,7 @@ void main() {
         const CatalogSetupScreen(
           vertical: BusinessCategory.retail,
           categoryId: 'grocery-kirana',
+          initialCatalog: _groceryCatalog,
         ),
       ),
     );
@@ -251,6 +392,7 @@ void main() {
     expect(find.text('Add'), findsNWidgets(4));
     expect(find.text('Added'), findsNothing);
 
+    await reveal(tester, find.text('Add').first);
     await tester.tap(find.text('Add').first);
     await tester.pumpAndSettle();
 
@@ -274,7 +416,6 @@ void main() {
 
     expect(find.text('Set up your catalog'), findsOneWidget);
     expect(find.text('RETAIL & KIRANA'), findsOneWidget);
-    expect(find.text('Amul Milk 500ml'), findsOneWidget);
     expect(find.text('What do you sell?'), findsNothing);
 
     await tester.tap(find.byTooltip('Back'));
@@ -282,5 +423,36 @@ void main() {
 
     expect(find.text('What do you sell?'), findsOneWidget);
     expect(find.text('Set up your catalog'), findsNothing);
+  });
+
+  testWidgets('add category dialog survives pop animation', (
+    WidgetTester tester,
+  ) async {
+    setPhoneSize(tester);
+
+    await tester.pumpWidget(
+      await wrap(
+        const CatalogSetupScreen(
+          vertical: BusinessCategory.retail,
+          categoryId: 'grocery-kirana',
+          initialCatalog: _groceryCatalog,
+        ),
+      ),
+    );
+
+    await reveal(tester, find.widgetWithText(OutlinedButton, 'Add category'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Add category'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('catalog_setup_category_name_field')),
+      'Breakfast',
+    );
+    await tester.tap(find.widgetWithText(TextButton, 'Add'));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Breakfast'), findsOneWidget);
   });
 }

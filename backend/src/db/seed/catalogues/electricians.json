@@ -1,0 +1,66 @@
+{
+  "categorySlug": "electricians",
+  "kind": "service",
+  "filters": [
+    "Repairs",
+    "Install"
+  ],
+  "items": [
+    {
+      "sku": "fan-light",
+      "name": "Fan / light repair",
+      "section": "Repairs",
+      "suggestedMrpRupees": 180,
+      "image": "service"
+    },
+    {
+      "sku": "switchboard",
+      "name": "Switchboard fix",
+      "section": "Repairs",
+      "suggestedMrpRupees": 250,
+      "image": "service"
+    },
+    {
+      "sku": "mcb-replace",
+      "name": "MCB replacement",
+      "section": "Repairs",
+      "suggestedMrpRupees": 300,
+      "image": "service"
+    },
+    {
+      "sku": "inverter-check",
+      "name": "Inverter check",
+      "section": "Repairs",
+      "suggestedMrpRupees": 350,
+      "image": "service"
+    },
+    {
+      "sku": "fan-install",
+      "name": "Ceiling fan installation",
+      "section": "Install",
+      "suggestedMrpRupees": 250,
+      "image": "service"
+    },
+    {
+      "sku": "tube-install",
+      "name": "Tube light installation",
+      "section": "Install",
+      "suggestedMrpRupees": 150,
+      "image": "service"
+    },
+    {
+      "sku": "wiring-point",
+      "name": "New electrical point",
+      "section": "Install",
+      "suggestedMrpRupees": 400,
+      "image": "service"
+    },
+    {
+      "sku": "doorbell-fix",
+      "name": "Doorbell repair",
+      "section": "Repairs",
+      "suggestedMrpRupees": 150,
+      "image": "service"
+    }
+  ]
+}

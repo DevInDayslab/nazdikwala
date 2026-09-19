@@ -217,6 +217,20 @@ export class VendorRepository {
     upiId?: string | null;
     upiQrUrl?: string | null;
   }) {
+    const set: {
+      paymentFlow: "RAZORPAY" | "DIRECT_UPI" | "COD";
+      upiId: string | null;
+      updatedAt: Date;
+      upiQrUrl?: string | null;
+    } = {
+      paymentFlow: input.paymentFlow,
+      upiId: input.upiId ?? null,
+      updatedAt: new Date(),
+    };
+    if (input.upiQrUrl !== undefined) {
+      set.upiQrUrl = input.upiQrUrl;
+    }
+
     const rows = await this.db
       .insert(vendorPaymentProfiles)
       .values({
@@ -227,12 +241,7 @@ export class VendorRepository {
       })
       .onConflictDoUpdate({
         target: vendorPaymentProfiles.vendorId,
-        set: {
-          paymentFlow: input.paymentFlow,
-          upiId: input.upiId ?? null,
-          upiQrUrl: input.upiQrUrl ?? null,
-          updatedAt: new Date(),
-        },
+        set,
       })
       .returning();
     return rows[0];
@@ -296,6 +305,7 @@ export class VendorRepository {
     vendorId: string;
     paymentFlow: "RAZORPAY" | "DIRECT_UPI" | "COD";
     upiId: string;
+    upiQrUrl?: string | null;
   }) {
     const rows = await this.db
       .insert(vendorPaymentProfiles)
@@ -303,6 +313,7 @@ export class VendorRepository {
         vendorId: input.vendorId,
         paymentFlow: input.paymentFlow,
         upiId: input.upiId,
+        upiQrUrl: input.upiQrUrl ?? null,
       })
       .returning();
     return rows[0];

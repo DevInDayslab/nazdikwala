@@ -12,6 +12,7 @@ import 'core/network/api_client.dart';
 import 'core/storage/local_preferences.dart';
 import 'core/storage/token_storage.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/api_offline_banner.dart';
 import 'features/auth/data/device_registration.dart';
 import 'features/auth/services/otp_service.dart';
 import 'features/notifications/data/fcm_runtime.dart';
@@ -70,6 +71,9 @@ class _CustomerAppState extends ConsumerState<CustomerApp> {
       theme: AppTheme.light,
       scaffoldMessengerKey: scaffoldMessengerKey,
       routerConfig: widget._router,
+      builder: (context, child) {
+        return ApiOfflineBannerHost(child: child ?? const SizedBox.shrink());
+      },
     );
   }
 }

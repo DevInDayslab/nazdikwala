@@ -20,6 +20,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
     String? email,
     String? gender,
     DateTime? dateOfBirth,
+    String? profileImageUrl,
     bool? orderUpdatesEnabled,
     bool? offersEnabled,
     bool? smsAlertsEnabled,
@@ -31,6 +32,9 @@ class ProfileRepositoryImpl implements ProfileRepository {
     if (dateOfBirth != null) {
       payload['dateOfBirth'] = ProfileDateUtils.toApiDateOfBirth(dateOfBirth);
     }
+    if (profileImageUrl != null && profileImageUrl.isNotEmpty) {
+      payload['profileImageUrl'] = profileImageUrl;
+    }
     if (orderUpdatesEnabled != null) {
       payload['orderUpdatesEnabled'] = orderUpdatesEnabled;
     }
@@ -41,6 +45,33 @@ class ProfileRepositoryImpl implements ProfileRepository {
 
     final body = await _apiClient.patchJson('/v1/me', body: payload);
     return UserProfile.fromJson(body);
+  }
+
+  @override
+  Future<String> uploadProfileImage(List<int> bytes) async {
+    final contentType = _sniffImageMime(bytes);
+    final intent = await _apiClient.postJson(
+      '/v1/media/upload-intents',
+      body: {
+        'purpose': 'profile_image',
+        'contentType': contentType,
+        'byteSize': bytes.length,
+      },
+    );
+    final uploadUrl = intent['uploadUrl'] as String? ?? '';
+    if (uploadUrl.isEmpty) {
+      throw StateError('Upload URL missing from media intent');
+    }
+    final uploaded = await _apiClient.putBytes(
+      uploadUrl,
+      bytes: bytes,
+      contentType: contentType,
+    );
+    final url = (uploaded['url'] as String? ?? uploadUrl).trim();
+    if (url.isEmpty) {
+      throw StateError('Profile image URL missing');
+    }
+    return url;
   }
 
   @override
@@ -93,4 +124,30 @@ class ProfileRepositoryImpl implements ProfileRepository {
   Future<void> removeFavorite(String vendorId) async {
     await _apiClient.deleteJson('/v1/me/favorites/$vendorId');
   }
+}
+
+String _sniffImageMime(List<int> bytes) {
+  if (bytes.length >= 3 &&
+      bytes[0] == 0xff &&
+      bytes[1] == 0xd8 &&
+      bytes[2] == 0xff) {
+    return 'image/jpeg';
+  }
+  if (bytes.length >= 8 &&
+      bytes[0] == 0x89 &&
+      bytes[1] == 0x50 &&
+      bytes[2] == 0x4e &&
+      bytes[3] == 0x47) {
+    return 'image/png';
+  }
+  if (bytes.length >= 12 &&
+      String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
+      String.fromCharCodes(bytes.sublist(8, 12)) == 'WEBP') {
+    return 'image/webp';
+  }
+  if (bytes.length >= 12 &&
+      String.fromCharCodes(bytes.sublist(4, 8)) == 'ftyp') {
+    return 'image/heic';
+  }
+  return 'image/jpeg';
 }

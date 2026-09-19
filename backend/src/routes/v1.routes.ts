@@ -43,12 +43,15 @@ import {
   mediaUploadIntentBodySchema,
   mediaAssetParamsSchema,
   productIdParamsSchema,
+  productDetailQuerySchema,
   profileUpdateBodySchema,
   refreshBodySchema,
   reviewBodySchema,
   searchQuerySchema,
   vendorCatalogueQuerySchema,
   vendorCouponCreateBodySchema,
+  vendorCouponStatusBodySchema,
+  couponIdParamsSchema,
   vendorIdParamsSchema,
   vendorOperatingHoursBodySchema,
   vendorOrdersListQuerySchema,
@@ -60,6 +63,8 @@ import {
   vendorProductInventoryBodySchema,
   vendorProductParamsSchema,
   vendorProductUpdateBodySchema,
+  vendorCatalogSectionBodySchema,
+  vendorCatalogSectionParamsSchema,
   vendorProductsQuerySchema,
   vendorRiderBodySchema,
   vendorServicesQuerySchema,
@@ -85,6 +90,7 @@ import {
   adCampaignUpdateBodySchema,
   adCampaignIdParamsSchema,
   adPlacementQuerySchema,
+  adTrackingQuerySchema,
   razorpayVerifyBodySchema,
   subscriptionVerifyBodySchema,
   walletTopUpBodySchema,
@@ -101,6 +107,11 @@ import {
   orderDisputeBodySchema,
   orderRefundConfirmBodySchema,
   imageEnhanceBodySchema,
+  masterProductsListQuerySchema,
+  masterProductsSearchQuerySchema,
+  vendorServiceCreateBodySchema,
+  vendorServiceUpdateBodySchema,
+  vendorServiceParamsSchema,
   eventIdParamsSchema,
   eventTicketCreateBodySchema,
   ticketIdParamsSchema,
@@ -512,12 +523,138 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
   );
 
+  app.patch(
+    "/vendors/me/coupons/:couponId",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(couponIdParamsSchema),
+        validateBody(vendorCouponStatusBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { couponId } = request.params as { couponId: string };
+      const body = request.body as { isActive: boolean };
+      return services.vendor.updateMyCouponStatus(
+        user.id,
+        couponId,
+        body.isActive,
+      );
+    },
+  );
+
+  app.delete(
+    "/vendors/me/coupons/:couponId",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(couponIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { couponId } = request.params as { couponId: string };
+      return services.vendor.deleteMyCoupon(user.id, couponId);
+    },
+  );
+
   app.get(
     "/vendors/me/products",
     { preHandler: [authenticate, requireVendor] },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       return services.vendorCatalog.listProducts(user.id);
+    },
+  );
+
+  app.get(
+    "/vendors/me/catalog-sections",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.vendorCatalog.listCatalogSections(user.id);
+    },
+  );
+
+  app.post(
+    "/vendors/me/catalog-sections",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(vendorCatalogSectionBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as { name: string };
+      return services.vendorCatalog.createCatalogSection(user.id, body.name);
+    },
+  );
+
+  app.delete(
+    "/vendors/me/catalog-sections/:sectionId",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(vendorCatalogSectionParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { sectionId } = request.params as { sectionId: string };
+      return services.vendorCatalog.deleteCatalogSection(user.id, sectionId);
+    },
+  );
+
+  app.get(
+    "/vendors/me/services",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.vendorCatalog.listServices(user.id);
+    },
+  );
+
+  app.post(
+    "/vendors/me/services",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(vendorServiceCreateBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as Parameters<
+        typeof services.vendorCatalog.createService
+      >[1];
+      return services.vendorCatalog.createService(user.id, body);
+    },
+  );
+
+  app.patch(
+    "/vendors/me/services/:serviceId",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(vendorServiceParamsSchema),
+        validateBody(vendorServiceUpdateBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { serviceId } = request.params as { serviceId: string };
+      const body = request.body as Parameters<
+        typeof services.vendorCatalog.updateService
+      >[2];
+      return services.vendorCatalog.updateService(user.id, serviceId, body);
     },
   );
 
@@ -948,10 +1085,27 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   app.get(
     "/products/:productId",
-    { preHandler: validateParams(productIdParamsSchema) },
+    {
+      preHandler: [
+        optionalAuthenticate,
+        validateParams(productIdParamsSchema),
+        validateQuery(productDetailQuerySchema),
+      ],
+    },
     async (request) => {
       const { productId } = request.params as { productId: string };
-      return services.product.getProduct(productId);
+      const query = request.query as {
+        lat?: number;
+        lng?: number;
+        radiusMeters?: number;
+      };
+      const user = (request as AuthenticatedRequest).user;
+      return services.product.getProduct(productId, {
+        userId: user?.id,
+        lat: query.lat,
+        lng: query.lng,
+        radiusMeters: query.radiusMeters,
+      });
     },
   );
 
@@ -1217,6 +1371,8 @@ export async function registerV1Routes(app: FastifyInstance) {
           | "product_image"
           | "profile_image"
           | "vendor_banner"
+          | "visual_search"
+          | "upi_qr"
           | "generic";
         contentType: string;
         byteSize?: number;
@@ -1305,6 +1461,18 @@ export async function registerV1Routes(app: FastifyInstance) {
         .header("Content-Type", content.mimeType)
         .header("Cache-Control", "private, max-age=300")
         .send(content.bytes);
+    },
+  );
+
+  app.delete(
+    "/media/:assetId",
+    {
+      preHandler: [authenticate, validateParams(mediaAssetParamsSchema)],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { assetId } = request.params as { assetId: string };
+      return services.media.deleteAsset(user.id, assetId, user.role);
     },
   );
 
@@ -2106,13 +2274,33 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
   );
 
-  app.get("/master-products/search", async (request) => {
-    const q = String((request.query as { q?: string }).q ?? "").trim();
-    if (!q) {
-      return { data: [] };
-    }
-    return { data: await services.masterCatalog.search(q) };
-  });
+  app.get(
+    "/master-products",
+    { preHandler: [validateQuery(masterProductsListQuerySchema)] },
+    async (request) => {
+      const query = request.query as {
+        categorySlug?: string;
+        q?: string;
+        kind?: "product" | "dish" | "service";
+      };
+      return services.masterCatalog.list(query);
+    },
+  );
+
+  app.get(
+    "/master-products/search",
+    { preHandler: [validateQuery(masterProductsSearchQuerySchema)] },
+    async (request) => {
+      const query = request.query as { q?: string; categorySlug?: string };
+      const q = String(query.q ?? "").trim();
+      if (!q) {
+        return { data: [] };
+      }
+      return {
+        data: await services.masterCatalog.search(q, query.categorySlug),
+      };
+    },
+  );
 
   app.post(
     "/vendors/me/integrations/billing-baba/connect",
@@ -2355,23 +2543,81 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
   );
 
+  app.get(
+    "/ads/placements/category",
+    {
+      preHandler: [optionalAuthenticate, validateQuery(adPlacementQuerySchema)],
+    },
+    async (request) => {
+      const query = request.query as {
+        lat?: number;
+        lng?: number;
+        categoryId?: string;
+        category?: string;
+        limit?: number;
+      };
+      return services.ads.getCategoryPlacements(query);
+    },
+  );
+
+  app.get(
+    "/ads/placements/jobs",
+    {
+      preHandler: [optionalAuthenticate, validateQuery(adPlacementQuerySchema)],
+    },
+    async (request) => {
+      const query = request.query as {
+        lat?: number;
+        lng?: number;
+        limit?: number;
+      };
+      return services.ads.getJobPlacements(query);
+    },
+  );
+
   app.post(
     "/ads/:id/impression",
-    { preHandler: [optionalAuthenticate, validateParams(adIdParamsSchema)] },
+    {
+      preHandler: [
+        optionalAuthenticate,
+        validateParams(adIdParamsSchema),
+        validateQuery(adTrackingQuerySchema),
+      ],
+    },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       const { id } = request.params as { id: string };
-      return services.ads.recordImpression(id, user?.id);
+      const query = request.query as {
+        placement?: "home" | "search" | "category" | "jobs";
+        categoryId?: string;
+        lat?: number;
+        lng?: number;
+        query?: string;
+      };
+      return services.ads.recordImpression(id, user?.id, query);
     },
   );
 
   app.post(
     "/ads/:id/click",
-    { preHandler: [optionalAuthenticate, validateParams(adIdParamsSchema)] },
+    {
+      preHandler: [
+        optionalAuthenticate,
+        validateParams(adIdParamsSchema),
+        validateQuery(adTrackingQuerySchema),
+      ],
+    },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       const { id } = request.params as { id: string };
-      return services.ads.recordClick(id, user?.id);
+      const query = request.query as {
+        placement?: "home" | "search" | "category" | "jobs";
+        categoryId?: string;
+        lat?: number;
+        lng?: number;
+        query?: string;
+      };
+      return services.ads.recordClick(id, user?.id, query);
     },
   );
 
@@ -2379,29 +2625,29 @@ export async function registerV1Routes(app: FastifyInstance) {
     "/visual-search/identify",
     { preHandler: [authenticate, validateBody(visualSearchBodySchema)] },
     async (request) => {
+      const user = (request as AuthenticatedRequest).user;
       const body = request.body as {
         imageAssetId: string;
         lat: number;
         lng: number;
         radiusMeters: number;
       };
-      return services.visualSearch.identify(body);
+      return services.visualSearch.identify(user.id, body);
     },
   );
 
   app.post(
     "/vendors/me/media/enhance",
     {
-      preHandler: [
-        authenticate,
-        requireVendor,
-        validateBody(imageEnhanceBodySchema),
-      ],
+      preHandler: [authenticate, validateBody(imageEnhanceBodySchema)],
     },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
-      const body = request.body as { assetId: string };
-      return services.media.enhanceImage(user.id, body.assetId);
+      const body = request.body as {
+        assetId: string;
+        kind?: "product" | "dish" | "service";
+      };
+      return services.media.enhanceImage(user.id, body.assetId, body.kind);
     },
   );
 

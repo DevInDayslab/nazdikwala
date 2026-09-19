@@ -1,0 +1,609 @@
+{
+  "categorySlug": "restaurant-food",
+  "kind": "dish",
+  "filters": [
+    "Starters",
+    "Breads & rice",
+    "Veg mains",
+    "Non-veg mains",
+    "Chinese",
+    "South Indian",
+    "Thalis",
+    "Desserts",
+    "Drinks"
+  ],
+  "items": [
+    {
+      "sku": "paneer-tikka",
+      "name": "Paneer Tikka",
+      "section": "Starters",
+      "suggestedMrpRupees": 220,
+      "image": "dish-veg",
+      "isVeg": true
+    },
+    {
+      "sku": "veg-spring-roll",
+      "name": "Veg Spring Roll",
+      "section": "Starters",
+      "suggestedMrpRupees": 140,
+      "image": "spring-roll",
+      "isVeg": true
+    },
+    {
+      "sku": "tomato-soup",
+      "name": "Tomato Soup",
+      "section": "Starters",
+      "suggestedMrpRupees": 90,
+      "image": "soup",
+      "isVeg": true
+    },
+    {
+      "sku": "sweet-corn-soup",
+      "name": "Sweet Corn Soup",
+      "section": "Starters",
+      "suggestedMrpRupees": 100,
+      "image": "soup",
+      "isVeg": true
+    },
+    {
+      "sku": "papad",
+      "name": "Roasted Papad",
+      "section": "Starters",
+      "suggestedMrpRupees": 20,
+      "image": "papad",
+      "isVeg": true
+    },
+    {
+      "sku": "hara-bhara-kabab",
+      "name": "Hara Bhara Kabab",
+      "section": "Starters",
+      "suggestedMrpRupees": 160,
+      "image": "dish-veg",
+      "isVeg": true
+    },
+    {
+      "sku": "chicken-tikka",
+      "name": "Chicken Tikka",
+      "section": "Starters",
+      "suggestedMrpRupees": 260,
+      "image": "dish-nonveg",
+      "isVeg": false
+    },
+    {
+      "sku": "tandoori-chicken",
+      "name": "Tandoori Chicken",
+      "section": "Starters",
+      "suggestedMrpRupees": 320,
+      "image": "dish-nonveg",
+      "isVeg": false
+    },
+    {
+      "sku": "roti",
+      "name": "Tandoori Roti",
+      "section": "Breads & rice",
+      "suggestedMrpRupees": 15,
+      "image": "roti",
+      "isVeg": true
+    },
+    {
+      "sku": "butter-roti",
+      "name": "Butter Roti",
+      "section": "Breads & rice",
+      "suggestedMrpRupees": 20,
+      "image": "roti",
+      "isVeg": true
+    },
+    {
+      "sku": "naan",
+      "name": "Plain Naan",
+      "section": "Breads & rice",
+      "suggestedMrpRupees": 30,
+      "image": "naan",
+      "isVeg": true
+    },
+    {
+      "sku": "butter-naan",
+      "name": "Butter Naan",
+      "section": "Breads & rice",
+      "suggestedMrpRupees": 40,
+      "image": "naan",
+      "isVeg": true
+    },
+    {
+      "sku": "garlic-naan",
+      "name": "Garlic Naan",
+      "section": "Breads & rice",
+      "suggestedMrpRupees": 50,
+      "image": "naan",
+      "isVeg": true
+    },
+    {
+      "sku": "laccha-paratha",
+      "name": "Laccha Paratha",
+      "section": "Breads & rice",
+      "suggestedMrpRupees": 45,
+      "image": "paratha",
+      "isVeg": true
+    },
+    {
+      "sku": "aloo-paratha",
+      "name": "Aloo Paratha",
+      "section": "Breads & rice",
+      "suggestedMrpRupees": 60,
+      "image": "paratha",
+      "isVeg": true
+    },
+    {
+      "sku": "steamed-rice",
+      "name": "Steamed Rice",
+      "section": "Breads & rice",
+      "suggestedMrpRupees": 70,
+      "image": "rice-plate",
+      "isVeg": true
+    },
+    {
+      "sku": "jeera-rice",
+      "name": "Jeera Rice",
+      "section": "Breads & rice",
+      "suggestedMrpRupees": 90,
+      "image": "rice-plate",
+      "isVeg": true
+    },
+    {
+      "sku": "veg-pulao",
+      "name": "Veg Pulao",
+      "section": "Breads & rice",
+      "suggestedMrpRupees": 120,
+      "image": "rice-plate",
+      "isVeg": true
+    },
+    {
+      "sku": "dal-tadka",
+      "name": "Dal Tadka",
+      "section": "Veg mains",
+      "suggestedMrpRupees": 140,
+      "image": "dal-dish",
+      "isVeg": true
+    },
+    {
+      "sku": "dal-makhani",
+      "name": "Dal Makhani",
+      "section": "Veg mains",
+      "suggestedMrpRupees": 180,
+      "image": "dal-dish",
+      "isVeg": true
+    },
+    {
+      "sku": "paneer-butter-masala",
+      "name": "Paneer Butter Masala",
+      "section": "Veg mains",
+      "suggestedMrpRupees": 220,
+      "image": "dish-veg",
+      "isVeg": true
+    },
+    {
+      "sku": "palak-paneer",
+      "name": "Palak Paneer",
+      "section": "Veg mains",
+      "suggestedMrpRupees": 200,
+      "image": "dish-veg",
+      "isVeg": true
+    },
+    {
+      "sku": "kadai-paneer",
+      "name": "Kadai Paneer",
+      "section": "Veg mains",
+      "suggestedMrpRupees": 220,
+      "image": "dish-veg",
+      "isVeg": true
+    },
+    {
+      "sku": "mix-veg",
+      "name": "Mix Veg",
+      "section": "Veg mains",
+      "suggestedMrpRupees": 160,
+      "image": "dish-veg",
+      "isVeg": true
+    },
+    {
+      "sku": "aloo-gobi",
+      "name": "Aloo Gobi",
+      "section": "Veg mains",
+      "suggestedMrpRupees": 150,
+      "image": "dish-veg",
+      "isVeg": true
+    },
+    {
+      "sku": "chole",
+      "name": "Chole",
+      "section": "Veg mains",
+      "suggestedMrpRupees": 140,
+      "image": "dish-veg",
+      "isVeg": true
+    },
+    {
+      "sku": "rajma",
+      "name": "Rajma",
+      "section": "Veg mains",
+      "suggestedMrpRupees": 150,
+      "image": "dish-veg",
+      "isVeg": true
+    },
+    {
+      "sku": "malai-kofta",
+      "name": "Malai Kofta",
+      "section": "Veg mains",
+      "suggestedMrpRupees": 210,
+      "image": "dish-veg",
+      "isVeg": true
+    },
+    {
+      "sku": "butter-chicken",
+      "name": "Butter Chicken",
+      "section": "Non-veg mains",
+      "suggestedMrpRupees": 280,
+      "image": "dish-nonveg",
+      "isVeg": false
+    },
+    {
+      "sku": "chicken-curry",
+      "name": "Chicken Curry",
+      "section": "Non-veg mains",
+      "suggestedMrpRupees": 240,
+      "image": "dish-nonveg",
+      "isVeg": false
+    },
+    {
+      "sku": "kadai-chicken",
+      "name": "Kadai Chicken",
+      "section": "Non-veg mains",
+      "suggestedMrpRupees": 260,
+      "image": "dish-nonveg",
+      "isVeg": false
+    },
+    {
+      "sku": "egg-curry",
+      "name": "Egg Curry",
+      "section": "Non-veg mains",
+      "suggestedMrpRupees": 160,
+      "image": "dish-egg",
+      "isVeg": false
+    },
+    {
+      "sku": "mutton-curry",
+      "name": "Mutton Curry",
+      "section": "Non-veg mains",
+      "suggestedMrpRupees": 360,
+      "image": "dish-nonveg",
+      "isVeg": false
+    },
+    {
+      "sku": "fish-curry",
+      "name": "Fish Curry",
+      "section": "Non-veg mains",
+      "suggestedMrpRupees": 280,
+      "image": "dish-nonveg",
+      "isVeg": false
+    },
+    {
+      "sku": "chicken-biryani",
+      "name": "Chicken Biryani",
+      "section": "Non-veg mains",
+      "suggestedMrpRupees": 220,
+      "image": "biryani",
+      "isVeg": false
+    },
+    {
+      "sku": "mutton-biryani",
+      "name": "Mutton Biryani",
+      "section": "Non-veg mains",
+      "suggestedMrpRupees": 280,
+      "image": "biryani",
+      "isVeg": false
+    },
+    {
+      "sku": "veg-biryani",
+      "name": "Veg Biryani",
+      "section": "Veg mains",
+      "suggestedMrpRupees": 180,
+      "image": "biryani",
+      "isVeg": true
+    },
+    {
+      "sku": "veg-fried-rice",
+      "name": "Veg Fried Rice",
+      "section": "Chinese",
+      "suggestedMrpRupees": 140,
+      "image": "fried-rice",
+      "isVeg": true
+    },
+    {
+      "sku": "chicken-fried-rice",
+      "name": "Chicken Fried Rice",
+      "section": "Chinese",
+      "suggestedMrpRupees": 170,
+      "image": "fried-rice",
+      "isVeg": false
+    },
+    {
+      "sku": "veg-hakka-noodles",
+      "name": "Veg Hakka Noodles",
+      "section": "Chinese",
+      "suggestedMrpRupees": 140,
+      "image": "noodles",
+      "isVeg": true
+    },
+    {
+      "sku": "chilli-paneer",
+      "name": "Chilli Paneer",
+      "section": "Chinese",
+      "suggestedMrpRupees": 200,
+      "image": "dish-veg",
+      "isVeg": true
+    },
+    {
+      "sku": "veg-manchurian",
+      "name": "Veg Manchurian",
+      "section": "Chinese",
+      "suggestedMrpRupees": 180,
+      "image": "manchurian",
+      "isVeg": true
+    },
+    {
+      "sku": "chilli-chicken",
+      "name": "Chilli Chicken",
+      "section": "Chinese",
+      "suggestedMrpRupees": 240,
+      "image": "dish-nonveg",
+      "isVeg": false
+    },
+    {
+      "sku": "idli-sambar",
+      "name": "Idli Sambar",
+      "section": "South Indian",
+      "suggestedMrpRupees": 60,
+      "image": "idli",
+      "isVeg": true
+    },
+    {
+      "sku": "medu-vada",
+      "name": "Medu Vada",
+      "section": "South Indian",
+      "suggestedMrpRupees": 50,
+      "image": "vada",
+      "isVeg": true
+    },
+    {
+      "sku": "masala-dosa",
+      "name": "Masala Dosa",
+      "section": "South Indian",
+      "suggestedMrpRupees": 90,
+      "image": "dosa",
+      "isVeg": true
+    },
+    {
+      "sku": "plain-dosa",
+      "name": "Plain Dosa",
+      "section": "South Indian",
+      "suggestedMrpRupees": 70,
+      "image": "dosa",
+      "isVeg": true
+    },
+    {
+      "sku": "rava-dosa",
+      "name": "Rava Dosa",
+      "section": "South Indian",
+      "suggestedMrpRupees": 95,
+      "image": "dosa",
+      "isVeg": true
+    },
+    {
+      "sku": "uttapam",
+      "name": "Onion Uttapam",
+      "section": "South Indian",
+      "suggestedMrpRupees": 90,
+      "image": "uttapam",
+      "isVeg": true
+    },
+    {
+      "sku": "veg-thali",
+      "name": "Veg Thali",
+      "section": "Thalis",
+      "suggestedMrpRupees": 150,
+      "image": "thali",
+      "isVeg": true
+    },
+    {
+      "sku": "special-thali",
+      "name": "Special Veg Thali",
+      "section": "Thalis",
+      "suggestedMrpRupees": 220,
+      "image": "thali",
+      "isVeg": true
+    },
+    {
+      "sku": "nonveg-thali",
+      "name": "Non-veg Thali",
+      "section": "Thalis",
+      "suggestedMrpRupees": 250,
+      "image": "thali-nonveg",
+      "isVeg": false
+    },
+    {
+      "sku": "executive-thali",
+      "name": "Executive Thali",
+      "section": "Thalis",
+      "suggestedMrpRupees": 280,
+      "image": "thali",
+      "isVeg": true
+    },
+    {
+      "sku": "gulab-jamun-2pc",
+      "name": "Gulab Jamun (2 pcs)",
+      "section": "Desserts",
+      "suggestedMrpRupees": 50,
+      "image": "sweet",
+      "isVeg": true
+    },
+    {
+      "sku": "rasgulla-2pc",
+      "name": "Rasgulla (2 pcs)",
+      "section": "Desserts",
+      "suggestedMrpRupees": 50,
+      "image": "sweet",
+      "isVeg": true
+    },
+    {
+      "sku": "kheer",
+      "name": "Rice Kheer",
+      "section": "Desserts",
+      "suggestedMrpRupees": 70,
+      "image": "kheer",
+      "isVeg": true
+    },
+    {
+      "sku": "ice-cream-cup",
+      "name": "Ice Cream Cup",
+      "section": "Desserts",
+      "suggestedMrpRupees": 60,
+      "image": "icecream",
+      "isVeg": true
+    },
+    {
+      "sku": "masala-chai",
+      "name": "Masala Chai",
+      "section": "Drinks",
+      "suggestedMrpRupees": 20,
+      "image": "chai",
+      "isVeg": true
+    },
+    {
+      "sku": "filter-coffee",
+      "name": "Filter Coffee",
+      "section": "Drinks",
+      "suggestedMrpRupees": 30,
+      "image": "coffee-cup",
+      "isVeg": true
+    },
+    {
+      "sku": "lassi",
+      "name": "Sweet Lassi",
+      "section": "Drinks",
+      "suggestedMrpRupees": 50,
+      "image": "lassi",
+      "isVeg": true
+    },
+    {
+      "sku": "chaas",
+      "name": "Chaas",
+      "section": "Drinks",
+      "suggestedMrpRupees": 30,
+      "image": "lassi",
+      "isVeg": true
+    },
+    {
+      "sku": "fresh-lime-soda",
+      "name": "Fresh Lime Soda",
+      "section": "Drinks",
+      "suggestedMrpRupees": 40,
+      "image": "lime",
+      "isVeg": true
+    },
+    {
+      "sku": "cold-drink-can",
+      "name": "Cold Drink Can",
+      "section": "Drinks",
+      "suggestedMrpRupees": 40,
+      "image": "drink",
+      "isVeg": true
+    },
+    {
+      "sku": "buttermilk",
+      "name": "Masala Chaas",
+      "section": "Drinks",
+      "suggestedMrpRupees": 35,
+      "image": "lassi",
+      "isVeg": true
+    },
+    {
+      "sku": "jaljeera",
+      "name": "Jaljeera",
+      "section": "Drinks",
+      "suggestedMrpRupees": 30,
+      "image": "lime",
+      "isVeg": true
+    },
+    {
+      "sku": "veg-seekh",
+      "name": "Veg Seekh Kabab",
+      "section": "Starters",
+      "suggestedMrpRupees": 180,
+      "image": "dish-veg",
+      "isVeg": true
+    },
+    {
+      "sku": "stuffed-kulcha",
+      "name": "Amritsari Kulcha",
+      "section": "Breads & rice",
+      "suggestedMrpRupees": 70,
+      "image": "naan",
+      "isVeg": true
+    },
+    {
+      "sku": "baingan-bharta",
+      "name": "Baingan Bharta",
+      "section": "Veg mains",
+      "suggestedMrpRupees": 160,
+      "image": "dish-veg",
+      "isVeg": true
+    },
+    {
+      "sku": "chicken-do-pyaza",
+      "name": "Chicken Do Pyaza",
+      "section": "Non-veg mains",
+      "suggestedMrpRupees": 260,
+      "image": "dish-nonveg",
+      "isVeg": false
+    },
+    {
+      "sku": "schezwan-fried-rice",
+      "name": "Schezwan Fried Rice",
+      "section": "Chinese",
+      "suggestedMrpRupees": 160,
+      "image": "fried-rice",
+      "isVeg": true
+    },
+    {
+      "sku": "mysore-masala-dosa",
+      "name": "Mysore Masala Dosa",
+      "section": "South Indian",
+      "suggestedMrpRupees": 110,
+      "image": "dosa",
+      "isVeg": true
+    },
+    {
+      "sku": "mini-thali",
+      "name": "Mini Veg Thali",
+      "section": "Thalis",
+      "suggestedMrpRupees": 120,
+      "image": "thali",
+      "isVeg": true
+    },
+    {
+      "sku": "gajar-halwa",
+      "name": "Gajar Halwa",
+      "section": "Desserts",
+      "suggestedMrpRupees": 80,
+      "image": "sweet",
+      "isVeg": true
+    },
+    {
+      "sku": "nimbu-pani",
+      "name": "Nimbu Pani",
+      "section": "Drinks",
+      "suggestedMrpRupees": 30,
+      "image": "lime",
+      "isVeg": true
+    }
+  ]
+}

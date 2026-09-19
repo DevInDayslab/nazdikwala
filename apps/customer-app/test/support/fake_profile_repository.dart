@@ -28,6 +28,8 @@ class FakeProfileRepository implements ProfileRepository {
   UserProfile user;
   List<SavedAddress> addresses;
   List<FavoriteShop> favorites = [];
+  String uploadedImageUrl = '/v1/media/fake-avatar/content';
+  List<int>? lastUploadedBytes;
 
   @override
   Future<UserProfile> getMe() async => user;
@@ -38,6 +40,7 @@ class FakeProfileRepository implements ProfileRepository {
     String? email,
     String? gender,
     DateTime? dateOfBirth,
+    String? profileImageUrl,
     bool? orderUpdatesEnabled,
     bool? offersEnabled,
     bool? smsAlertsEnabled,
@@ -47,10 +50,12 @@ class FakeProfileRepository implements ProfileRepository {
       phone: user.phone,
       name: name ?? user.name,
       email: email ?? user.email,
+      profileImageUrl: profileImageUrl ?? user.profileImageUrl,
       gender: gender ?? user.gender,
       dateOfBirth: dateOfBirth ?? user.dateOfBirth,
       isVerified: user.isVerified,
       isPremium: user.isPremium,
+      ordersCount: user.ordersCount,
       preferences: ProfilePreferences(
         orderUpdates: orderUpdatesEnabled ?? user.preferences.orderUpdates,
         offersAndDeals: offersEnabled ?? user.preferences.offersAndDeals,
@@ -58,6 +63,12 @@ class FakeProfileRepository implements ProfileRepository {
       ),
     );
     return user;
+  }
+
+  @override
+  Future<String> uploadProfileImage(List<int> bytes) async {
+    lastUploadedBytes = bytes;
+    return uploadedImageUrl;
   }
 
   @override

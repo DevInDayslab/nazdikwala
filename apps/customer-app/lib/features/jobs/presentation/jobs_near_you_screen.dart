@@ -8,6 +8,8 @@ import '../../../core/location/location_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../../core/widgets/skeleton.dart';
+import '../../ads/application/ad_provider.dart';
 import '../application/jobs_provider.dart';
 import '../data/jobs_models.dart';
 import '../data/jobs_repository.dart';
@@ -63,7 +65,7 @@ class _JobsNearYouScreenState extends ConsumerState<JobsNearYouScreen> {
             Expanded(
               child: jobsAsync.when(
                 skipLoadingOnReload: true,
-                loading: () => const Center(child: CircularProgressIndicator()),
+                loading: () => const SkeletonListBody(),
                 error: (error, _) => Center(child: Text(error.toString())),
                 data: (jobs) {
                   if (jobs.isEmpty) {
@@ -85,7 +87,7 @@ class _JobsNearYouScreenState extends ConsumerState<JobsNearYouScreen> {
                     separatorBuilder: (_, _) => VGapPx(12),
                     itemBuilder: (context, index) {
                       final job = jobs[index];
-                      return JobListingCard(
+                      return _TrackedJobCard(
                         job: job,
                         onApply: () => _onApply(context, job),
                       );
@@ -101,6 +103,10 @@ class _JobsNearYouScreenState extends ConsumerState<JobsNearYouScreen> {
   }
 
   void _onApply(BuildContext context, JobListing job) {
+    final adId = job.adId;
+    if (adId != null) {
+      ref.read(adTrackingProvider).trackClick(adId);
+    }
     if (!AppConfig.useApi) {
       final message = job.applyAction == JobApplyAction.applyNow
           ? 'Application submitted for ${job.title}'
@@ -153,5 +159,33 @@ class _JobsNearYouScreenState extends ConsumerState<JobsNearYouScreen> {
         const SnackBar(content: Text('Could not open WhatsApp')),
       );
     }
+  }
+}
+
+class _TrackedJobCard extends ConsumerStatefulWidget {
+  const _TrackedJobCard({required this.job, required this.onApply});
+
+  final JobListing job;
+  final VoidCallback onApply;
+
+  @override
+  ConsumerState<_TrackedJobCard> createState() => _TrackedJobCardState();
+}
+
+class _TrackedJobCardState extends ConsumerState<_TrackedJobCard> {
+  @override
+  void initState() {
+    super.initState();
+    final adId = widget.job.adId;
+    if (adId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref.read(adTrackingProvider).trackImpression(adId);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return JobListingCard(job: widget.job, onApply: widget.onApply);
   }
 }

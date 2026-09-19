@@ -56,10 +56,10 @@ class _DirectUpiPaymentSectionState
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     Future.microtask(_loadOrder);
-    _pollTimer = Timer.periodic(
-      const Duration(seconds: 5),
-      (_) => _refreshOrder(silent: true),
-    );
+    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (ref.read(apiAvailabilityProvider).isUnreachable) return;
+      _refreshOrder(silent: true);
+    });
   }
 
   @override
@@ -80,8 +80,9 @@ class _DirectUpiPaymentSectionState
 
   Future<void> _loadOrder() async {
     try {
-      final order =
-          await ref.read(checkoutOrderRepositoryProvider).getOrder(widget.orderId);
+      final order = await ref
+          .read(checkoutOrderRepositoryProvider)
+          .getOrder(widget.orderId);
       if (!mounted) return;
       _applyOrder(order);
       if (order.isPaymentUnlocked) {
@@ -96,8 +97,9 @@ class _DirectUpiPaymentSectionState
   Future<void> _refreshOrder({bool silent = false}) async {
     if (!AppConfig.useApi) return;
     try {
-      final order =
-          await ref.read(checkoutOrderRepositoryProvider).getOrder(widget.orderId);
+      final order = await ref
+          .read(checkoutOrderRepositoryProvider)
+          .getOrder(widget.orderId);
       if (!mounted) return;
       final wasLocked = _order?.isPaymentUnlocked ?? false;
       _applyOrder(order);
@@ -149,8 +151,8 @@ class _DirectUpiPaymentSectionState
     return buildUpiPayUri(
       vendorUpiId: upiId,
       vendorName: instructions?.vendorName ?? order.vendorName,
-      amountMajor: instructions?.amount ??
-          amountMajorFromMinor(order.totalAmountMinor),
+      amountMajor:
+          instructions?.amount ?? amountMajorFromMinor(order.totalAmountMinor),
       orderNumber: instructions?.orderNumber ?? order.orderNumber,
     );
   }
@@ -165,7 +167,8 @@ class _DirectUpiPaymentSectionState
 
     try {
       final canLaunch = await canLaunchUrl(uri);
-      final launched = canLaunch &&
+      final launched =
+          canLaunch &&
           await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!mounted) return;
       setState(() {
@@ -174,7 +177,9 @@ class _DirectUpiPaymentSectionState
         if (launched) _returnedFromUpi = false;
       });
       if (!launched) {
-        _showSnack('Could not open a UPI app. Copy the UPI ID and pay manually.');
+        _showSnack(
+          'Could not open a UPI app. Copy the UPI ID and pay manually.',
+        );
       }
     } on PlatformException {
       if (!mounted) return;
@@ -219,18 +224,17 @@ class _DirectUpiPaymentSectionState
         final contentType = lower.endsWith('.png')
             ? 'image/png'
             : lower.endsWith('.webp')
-                ? 'image/webp'
-                : 'image/jpeg';
+            ? 'image/webp'
+            : 'image/jpeg';
         assetId = await ref
             .read(checkoutOrderRepositoryProvider)
-            .uploadPaymentScreenshot(
-              bytes: bytes,
-              contentType: contentType,
-            );
+            .uploadPaymentScreenshot(bytes: bytes, contentType: contentType);
         _screenshotAssetId = assetId;
       }
 
-      await ref.read(checkoutOrderRepositoryProvider).confirmCustomerPayment(
+      await ref
+          .read(checkoutOrderRepositoryProvider)
+          .confirmCustomerPayment(
             orderId: widget.orderId,
             screenshotAssetId: assetId,
           );
@@ -257,9 +261,9 @@ class _DirectUpiPaymentSectionState
   }
 
   void _showSnack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _copyUpi(String upiId) {
@@ -279,14 +283,17 @@ class _DirectUpiPaymentSectionState
     if (order == null) {
       return Padding(
         padding: const EdgeInsets.all(24),
-        child: Text(_error ?? 'Unable to load payment details',
-            textAlign: TextAlign.center),
+        child: Text(
+          _error ?? 'Unable to load payment details',
+          textAlign: TextAlign.center,
+        ),
       );
     }
 
     final awaitingAcceptance = order.isAwaitingAcceptance;
     final paymentUnlocked = order.isPaymentUnlocked;
-    final verificationPending = order.isPaymentVerificationPending ||
+    final verificationPending =
+        order.isPaymentVerificationPending ||
         (_hasMarkedPaid && !order.isVendorPaymentConfirmed);
     final showPayUi = paymentUnlocked && !_hasMarkedPaid;
     final showScreenshotPrompt =
@@ -304,7 +311,10 @@ class _DirectUpiPaymentSectionState
             padding: EdgeInsets.symmetric(horizontal: context.r.rw(16)),
             child: Text(
               _error!,
-              style: TextStyle(color: AppColors.error, fontSize: context.r.sp(12)),
+              style: TextStyle(
+                color: AppColors.error,
+                fontSize: context.r.sp(12),
+              ),
             ),
           ),
           VGapPx(8),
@@ -327,7 +337,8 @@ class _DirectUpiPaymentSectionState
           const ConfirmationWaitingCard(
             timestamp: '',
             hideTimestamp: true,
-            message: 'Request expired because the shop did not respond in time.',
+            message:
+                'Request expired because the shop did not respond in time.',
           )
         else if (order.isCancelled && !order.isRejected && !order.isExpired)
           const ConfirmationWaitingCard(
@@ -480,10 +491,7 @@ class _ScreenshotPromptCard extends StatelessWidget {
         children: [
           Text(
             'Optional: attach UPI payment screenshot',
-            style: TextStyle(
-              fontSize: r.sp(14),
-              fontWeight: FontWeight.w700,
-            ),
+            style: TextStyle(fontSize: r.sp(14), fontWeight: FontWeight.w700),
           ),
           VGapPx(8),
           Text(

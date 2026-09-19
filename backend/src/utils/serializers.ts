@@ -23,12 +23,13 @@ export function serializeUser(user: UserRow) {
     phone: user.phone,
     email: user.email,
     name: user.name,
-    profileImageUrl: user.profileImageUrl,
+    profileImageUrl: toPublicMediaUrl(user.profileImageUrl),
     role: user.role,
     gender: user.gender,
     dateOfBirth: user.dateOfBirth?.toISOString() ?? null,
     isVerified: user.isVerified,
     isPremium: user.isPremium,
+    ordersCount: user.ordersCount ?? 0,
     preferences: {
       orderUpdates: user.orderUpdatesEnabled,
       offersAndDeals: user.offersEnabled,
@@ -217,6 +218,7 @@ export function serializeProductSummary(
     stockQuantity,
     stockLeft: stockQuantity,
     masterProductId: product.masterProductId,
+    needsReview: product.needsReview,
   };
 }
 
@@ -249,6 +251,7 @@ export function serializeServiceSummary(service: ServiceRow) {
     durationMinutes: service.durationMinutes,
     imageUrl: service.imageUrl,
     isAvailable: service.isAvailable,
+    needsReview: service.needsReview,
     sortOrder: service.sortOrder,
   };
 }
@@ -266,6 +269,14 @@ export function serializeProductDetail(input: {
   vendor: VendorRow;
   highlights: Array<{ label: string; value: string }>;
   priceHistory: PriceHistoryRow[];
+  nearbySellers?: Array<{
+    productId: string;
+    vendorId: string;
+    vendorName: string;
+    priceMinor: number;
+    mrpMinor: number;
+    distanceMeters: number;
+  }>;
   sectionName?: string | null;
 }) {
   const summary = serializeProductSummary(input.product, {
@@ -288,6 +299,14 @@ export function serializeProductDetail(input: {
       mrpMinor: toMinorUnits(parseNumeric(entry.mrp)),
       effectiveFrom: entry.effectiveFrom.toISOString(),
       effectiveTo: entry.effectiveTo?.toISOString() ?? null,
+    })),
+    nearbySellers: (input.nearbySellers ?? []).map((seller) => ({
+      productId: seller.productId,
+      vendorId: seller.vendorId,
+      vendorName: seller.vendorName,
+      priceMinor: seller.priceMinor,
+      mrpMinor: seller.mrpMinor,
+      distanceMeters: Math.round(seller.distanceMeters),
     })),
     seller: {
       shopId: input.vendor.id,
@@ -341,17 +360,18 @@ export function serializeOrderSummary(
 type OrderCustomer = Pick<UserRow, "name" | "phone" | "profileImageUrl">;
 
 function serializeOrderCustomer(customer?: OrderCustomer | null) {
+  const imageUrl = toPublicMediaUrl(customer?.profileImageUrl);
   return {
     customer: customer
       ? {
           name: customer.name,
           phone: customer.phone,
-          imageUrl: customer.profileImageUrl,
+          imageUrl,
         }
       : null,
     customerName: customer?.name ?? null,
     customerPhone: customer?.phone ?? null,
-    customerPhotoUrl: customer?.profileImageUrl ?? null,
+    customerPhotoUrl: imageUrl,
   };
 }
 
@@ -433,6 +453,7 @@ export function serializeOrderDetail(
     distance?: string | null;
     distanceMeters?: number | null;
     needsPreparation?: boolean;
+    rating?: number | null;
   },
 ) {
   return {
@@ -493,6 +514,7 @@ export function serializeOrderDetail(
         createdAt: entry.createdAt.toISOString(),
       })) ?? [],
     actions: extras?.actions ?? [],
+    rating: extras?.rating ?? null,
   };
 }
 

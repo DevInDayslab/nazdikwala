@@ -1,5 +1,8 @@
 import type { Repositories } from "../repositories/index.js";
-import { badRequest, forbidden, notFound } from "../utils/errors.js";
+import { boundingBox } from "../repositories/vendor.repository.js";
+import { badRequest, conflict, forbidden, notFound, isPgUniqueViolation } from "../utils/errors.js";
+import { haversineDistanceMeters } from "../utils/geo.js";
+import { mediaAssetIdFromUrl, toPublicMediaUrl } from "../utils/media-url.js";
 import { fromMinorUnits, parseNumeric, toMinorUnits } from "../utils/money.js";
 import {
   serializeAddress,
@@ -7,6 +10,7 @@ import {
   serializeProductDetail,
   serializeUser,
 } from "../utils/serializers.js";
+import { PREMIUM_DEFAULT_RADIUS_METERS } from "./discovery.service.js";
 
 export class ProfileService {
   constructor(private readonly repos: Repositories) {}
@@ -18,25 +22,61 @@ export class ProfileService {
       email?: string;
       gender?: string;
       dateOfBirth?: string | Date;
+      profileImageUrl?: string;
       orderUpdatesEnabled?: boolean;
       offersEnabled?: boolean;
       smsAlertsEnabled?: boolean;
     },
   ) {
-    const user = await this.repos.user.updateProfile(userId, {
-      name: input.name,
-      email: input.email,
-      gender: input.gender,
-      dateOfBirth: input.dateOfBirth
-        ? input.dateOfBirth instanceof Date
-          ? input.dateOfBirth
-          : new Date(input.dateOfBirth)
-        : undefined,
-      orderUpdatesEnabled: input.orderUpdatesEnabled,
-      offersEnabled: input.offersEnabled,
-      smsAlertsEnabled: input.smsAlertsEnabled,
-    });
-    return serializeUser(user!);
+    const profileImageUrl = input.profileImageUrl
+      ? await this.requireOwnedProfileImage(userId, input.profileImageUrl)
+      : undefined;
+    try {
+      const user = await this.repos.user.updateProfile(userId, {
+        name: input.name,
+        email: input.email,
+        gender: input.gender,
+        dateOfBirth: input.dateOfBirth
+          ? input.dateOfBirth instanceof Date
+            ? input.dateOfBirth
+            : new Date(input.dateOfBirth)
+          : undefined,
+        profileImageUrl,
+        orderUpdatesEnabled: input.orderUpdatesEnabled,
+        offersEnabled: input.offersEnabled,
+        smsAlertsEnabled: input.smsAlertsEnabled,
+      });
+      return serializeUser(user!);
+    } catch (error) {
+      if (isPgUniqueViolation(error)) {
+        throw conflict("This email is already in use");
+      }
+      throw error;
+    }
+  }
+
+  private async requireOwnedProfileImage(userId: string, rawUrl: string) {
+    const nextUrl = toPublicMediaUrl(rawUrl.trim()) ?? rawUrl.trim();
+    const current = await this.repos.user.getById(userId);
+    const currentUrl =
+      toPublicMediaUrl(current?.profileImageUrl) ??
+      current?.profileImageUrl?.trim();
+    if (currentUrl && nextUrl === currentUrl) {
+      return nextUrl;
+    }
+    const assetId = mediaAssetIdFromUrl(rawUrl);
+    if (!assetId) {
+      throw badRequest("Profile image must be an uploaded media asset");
+    }
+    const asset = await this.repos.media.findOwnedByUser(assetId, userId);
+    if (
+      !asset ||
+      asset.status !== "UPLOADED" ||
+      asset.purpose !== "profile_image"
+    ) {
+      throw badRequest("Profile image must be an uploaded media asset");
+    }
+    return toPublicMediaUrl(asset.url) ?? `/v1/media/${asset.id}/content`;
   }
 
   async listAddresses(userId: string) {
@@ -124,7 +164,15 @@ export class ProfileService {
 export class ProductService {
   constructor(private readonly repos: Repositories) {}
 
-  async getProduct(productId: string) {
+  async getProduct(
+    productId: string,
+    options: {
+      userId?: string;
+      lat?: number;
+      lng?: number;
+      radiusMeters?: number;
+    } = {},
+  ) {
     const row = await this.repos.catalog.findProductWithInventory(productId);
     if (!row || !row.product.isActive) {
       throw notFound("Product not found");
@@ -138,9 +186,22 @@ export class ProductService {
       throw forbidden("This vendor does not offer products");
     }
 
-    const highlights = await this.repos.product.listHighlights(productId);
-    const priceHistory = await this.repos.catalog.listPriceHistory(productId);
-    const sections = await this.repos.catalog.listSectionsByVendor(vendor.id);
+    const user = options.userId
+      ? await this.repos.user.getById(options.userId)
+      : null;
+    const isPremium = user?.isPremium === true;
+
+    const [highlights, priceHistory, sections, nearbySellers] =
+      await Promise.all([
+        this.repos.product.listHighlights(productId),
+        isPremium
+          ? this.repos.catalog.listPriceHistory(productId)
+          : Promise.resolve([]),
+        this.repos.catalog.listSectionsByVendor(vendor.id),
+        isPremium
+          ? this.listNearbySameSku(row.product, options)
+          : Promise.resolve([]),
+      ]);
     const section = sections.find((s) => s.id === row.product.catalogSectionId);
 
     return serializeProductDetail({
@@ -149,8 +210,41 @@ export class ProductService {
       vendor,
       highlights,
       priceHistory,
+      nearbySellers,
       sectionName: section?.name,
     });
+  }
+
+  private async listNearbySameSku(
+    product: { id: string; masterProductId: string | null },
+    options: { lat?: number; lng?: number; radiusMeters?: number },
+  ) {
+    if (!product.masterProductId || options.lat == null || options.lng == null) {
+      return [];
+    }
+    const radiusMeters = options.radiusMeters ?? PREMIUM_DEFAULT_RADIUS_METERS;
+    const box = boundingBox(options.lat, options.lng, radiusMeters);
+    const rows = await this.repos.catalog.listNearbySameSku({
+      masterProductId: product.masterProductId,
+      excludeProductId: product.id,
+      ...box,
+    });
+    return rows
+      .map((row) => ({
+        productId: row.product.id,
+        vendorId: row.vendor.id,
+        vendorName: row.vendor.name,
+        priceMinor: toMinorUnits(parseNumeric(row.product.price)),
+        mrpMinor: toMinorUnits(parseNumeric(row.product.mrp)),
+        distanceMeters: haversineDistanceMeters(
+          options.lat!,
+          options.lng!,
+          Number(row.vendor.latitude),
+          Number(row.vendor.longitude),
+        ),
+      }))
+      .filter((row) => row.distanceMeters <= radiusMeters)
+      .sort((a, b) => a.distanceMeters - b.distanceMeters);
   }
 }
 
