@@ -13,6 +13,7 @@ import '../application/auth_provider.dart';
 import '../../vendor/application/vendor_home.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
 import '../../vendor/data/vendor_profile_local_store.dart';
+import '../../vendor/domain/vendor_profile.dart';
 
 class OtpScreen extends ConsumerStatefulWidget {
   const OtpScreen({
@@ -168,12 +169,27 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   }
 
   Future<void> _goToPostAuthHome() async {
-    var vendor = ref.read(vendorProfileLocalStoreProvider).loadProfile();
-    try {
-      vendor = await ref.read(myVendorProvider.future) ?? vendor;
-    } on Object {
-      // Login already succeeded; fall back to cache or shop setup.
+    final cached = ref.read(vendorProfileLocalStoreProvider).loadProfile();
+    if (cached != null) {
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          builder: (_) => vendorHomeOrSetup(cached),
+        ),
+        (_) => false,
+      );
+      unawaited(() async {
+        try {
+          await ref.read(myVendorProvider.future);
+        } catch (_) {}
+      }());
+      return;
     }
+
+    VendorProfile? vendor;
+    try {
+      vendor = await ref.read(myVendorProvider.future);
+    } catch (_) {}
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(

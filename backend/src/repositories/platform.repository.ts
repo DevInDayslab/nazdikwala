@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, or, sql, asc } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -393,12 +393,13 @@ export class AdRepository {
 
   async listEligibleAds(input?: {
     adType?: (typeof ads.$inferSelect)["adType"];
+    adTypes?: Array<(typeof ads.$inferSelect)["adType"]>;
     vendorIds?: string[];
     productIds?: string[];
+    categoryId?: string;
+    jobId?: string;
   }) {
     const now = new Date();
-    const startOfDay = new Date(now);
-    startOfDay.setHours(0, 0, 0, 0);
 
     const conditions = [
       eq(adCampaigns.status, "ACTIVE"),
@@ -408,7 +409,9 @@ export class AdRepository {
       sql`${adCampaigns.spentMinor} < ${adCampaigns.budgetMinor}`,
     ];
 
-    if (input?.adType) {
+    if (input?.adTypes?.length) {
+      conditions.push(inArray(ads.adType, input.adTypes));
+    } else if (input?.adType) {
       conditions.push(eq(ads.adType, input.adType));
     }
     if (input?.vendorIds?.length) {
@@ -416,6 +419,12 @@ export class AdRepository {
     }
     if (input?.productIds?.length) {
       conditions.push(inArray(ads.productId, input.productIds));
+    }
+    if (input?.categoryId) {
+      conditions.push(eq(ads.categoryId, input.categoryId));
+    }
+    if (input?.jobId) {
+      conditions.push(eq(ads.jobId, input.jobId));
     }
 
     return this.db
@@ -432,8 +441,7 @@ export class AdRepository {
   async getDailySpendMinor(campaignId: string, since: Date) {
     const rows = await this.db
       .select({
-        clicks: sql<number>`count(*)::int`,
-        bid: adCampaigns.bidAmountMinor,
+        spent: sql<number>`coalesce(sum(coalesce(${adEvents.clearingPriceMinor}, ${adCampaigns.bidAmountMinor})), 0)::int`,
       })
       .from(adEvents)
       .innerJoin(ads, eq(adEvents.adId, ads.id))
@@ -444,10 +452,30 @@ export class AdRepository {
           eq(adEvents.eventType, "CLICK"),
           gte(adEvents.createdAt, since),
         ),
-      )
-      .groupBy(adCampaigns.bidAmountMinor);
-    const row = rows[0];
-    return (row?.clicks ?? 0) * (row?.bid ?? 0);
+      );
+    return rows[0]?.spent ?? 0;
+  }
+
+  async findLatestImpressionClearingPrice(input: {
+    adId: string;
+    userId?: string;
+    since: Date;
+  }) {
+    const conditions = [
+      eq(adEvents.adId, input.adId),
+      eq(adEvents.eventType, "IMPRESSION"),
+      gte(adEvents.createdAt, input.since),
+    ];
+    if (input.userId) {
+      conditions.push(eq(adEvents.userId, input.userId));
+    }
+    const rows = await this.db
+      .select({ clearingPriceMinor: adEvents.clearingPriceMinor })
+      .from(adEvents)
+      .where(and(...conditions))
+      .orderBy(desc(adEvents.createdAt))
+      .limit(1);
+    return rows[0]?.clearingPriceMinor ?? null;
   }
 
   async recordEvent(input: typeof adEvents.$inferInsert) {
@@ -522,18 +550,101 @@ export class AdRepository {
 export class MasterCatalogRepository {
   constructor(private readonly db: PostgresJsDatabase<typeof schema>) {}
 
-  async search(query: string, limit = 20) {
+  async search(query: string, limit = 20, categorySlug?: string) {
     const pattern = `%${query.trim()}%`;
+    const conditions = [
+      eq(masterProducts.isActive, true),
+      sql`(${masterProducts.name} ILIKE ${pattern} OR ${masterProducts.brand} ILIKE ${pattern})`,
+    ];
+    if (categorySlug) {
+      conditions.push(eq(masterProducts.categorySlug, categorySlug));
+    }
     return this.db
       .select()
       .from(masterProducts)
-      .where(
-        and(
-          eq(masterProducts.isActive, true),
-          sql`(${masterProducts.name} ILIKE ${pattern} OR ${masterProducts.brand} ILIKE ${pattern})`,
-        ),
-      )
+      .where(and(...conditions))
       .limit(limit);
+  }
+
+  async listByCategory(input: {
+    categorySlug?: string;
+    query?: string;
+    kind?: "product" | "dish" | "service";
+    limit?: number;
+  }) {
+    const limit = Math.min(input.limit ?? 250, 300);
+    const conditions = [eq(masterProducts.isActive, true)];
+    if (input.categorySlug) {
+      conditions.push(eq(masterProducts.categorySlug, input.categorySlug));
+    }
+    if (input.kind) {
+      conditions.push(eq(masterProducts.kind, input.kind));
+    }
+    if (input.query?.trim()) {
+      const pattern = `%${input.query.trim()}%`;
+      conditions.push(
+        sql`(${masterProducts.name} ILIKE ${pattern} OR ${masterProducts.brand} ILIKE ${pattern} OR ${masterProducts.section} ILIKE ${pattern})`,
+      );
+    }
+    return this.db
+      .select()
+      .from(masterProducts)
+      .where(and(...conditions))
+      .orderBy(asc(masterProducts.section), asc(masterProducts.name))
+      .limit(limit);
+  }
+
+  async findBySku(sku: string) {
+    const rows = await this.db
+      .select()
+      .from(masterProducts)
+      .where(eq(masterProducts.sku, sku))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async upsertFromCustom(input: {
+    sku: string;
+    name: string;
+    categorySlug?: string | null;
+    section?: string | null;
+    quantityLabel?: string | null;
+    imageUrl?: string | null;
+    suggestedMrp?: string;
+    isVeg?: boolean | null;
+    kind?: "product" | "dish" | "service";
+  }) {
+    const existing = await this.findBySku(input.sku);
+    if (existing) {
+      const rows = await this.db
+        .update(masterProducts)
+        .set({
+          name: input.name,
+          categorySlug: input.categorySlug ?? existing.categorySlug,
+          section: input.section ?? existing.section,
+          quantityLabel: input.quantityLabel ?? existing.quantityLabel,
+          imageUrl: input.imageUrl ?? existing.imageUrl,
+          suggestedMrp: input.suggestedMrp ?? existing.suggestedMrp,
+          isVeg: input.isVeg ?? existing.isVeg,
+          isActive: true,
+          updatedAt: new Date(),
+        })
+        .where(eq(masterProducts.id, existing.id))
+        .returning();
+      return rows[0];
+    }
+    return this.create({
+      sku: input.sku,
+      name: input.name,
+      categorySlug: input.categorySlug,
+      section: input.section,
+      quantityLabel: input.quantityLabel,
+      imageUrl: input.imageUrl,
+      suggestedMrp: input.suggestedMrp,
+      isVeg: input.isVeg,
+      kind: input.kind ?? "product",
+      isActive: true,
+    });
   }
 
   async findById(id: string) {
@@ -548,6 +659,32 @@ export class MasterCatalogRepository {
   async create(input: typeof masterProducts.$inferInsert) {
     const rows = await this.db.insert(masterProducts).values(input).returning();
     return rows[0];
+  }
+
+  async updateById(
+    id: string,
+    patch: Partial<typeof masterProducts.$inferInsert>,
+  ) {
+    const rows = await this.db
+      .update(masterProducts)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(eq(masterProducts.id, id))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async deleteById(id: string) {
+    const rows = await this.db
+      .delete(masterProducts)
+      .where(eq(masterProducts.id, id))
+      .returning({ id: masterProducts.id });
+    return rows[0] ?? null;
+  }
+
+  async deleteByCategorySlug(categorySlug: string) {
+    await this.db
+      .delete(masterProducts)
+      .where(eq(masterProducts.categorySlug, categorySlug));
   }
 
   async createRequest(input: typeof masterProductRequests.$inferInsert) {

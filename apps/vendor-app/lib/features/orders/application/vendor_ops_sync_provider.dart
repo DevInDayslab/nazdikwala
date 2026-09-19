@@ -25,7 +25,10 @@ class VendorOpsSyncNotifier extends Notifier<bool> {
     if (!AppConfig.useApi) return;
     await _sse?.dispose();
     _setFallback(true);
-    final client = ChatSseClient(ref.read(tokenStorageProvider));
+    final client = ChatSseClient(
+      ref.read(tokenStorageProvider),
+      availability: ref.read(apiAvailabilityProvider),
+    );
     _sse = client;
     await client.connect(
       path: '/v1/vendors/me/events',
@@ -49,6 +52,7 @@ class VendorOpsSyncNotifier extends Notifier<bool> {
     _fallback = null;
     if (!enabled) return;
     _fallback = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (ref.read(apiAvailabilityProvider).isUnreachable) return;
       unawaited(refreshAll());
     });
   }
@@ -66,5 +70,6 @@ class VendorOpsSyncNotifier extends Notifier<bool> {
   }
 }
 
-final vendorOpsSyncProvider =
-    NotifierProvider<VendorOpsSyncNotifier, bool>(VendorOpsSyncNotifier.new);
+final vendorOpsSyncProvider = NotifierProvider<VendorOpsSyncNotifier, bool>(
+  VendorOpsSyncNotifier.new,
+);

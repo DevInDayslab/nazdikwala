@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:customer_app/core/config/app_config.dart';
 import 'package:customer_app/features/orders/application/orders_provider.dart';
 import 'package:customer_app/features/orders/data/orders_mock_data.dart';
+import 'package:customer_app/features/orders/data/orders_models.dart';
 import 'package:customer_app/features/orders/presentation/order_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -73,7 +76,9 @@ void main() {
     expect(find.text('Order not found'), findsOneWidget);
   });
 
-  testWidgets('order rating stays on the detail page', (tester) async {
+  testWidgets('order rating stays on the detail page until submitted', (
+    tester,
+  ) async {
     await setPhoneSize(tester);
     final container = await createCustomerTestContainer();
     addTearDown(container.dispose);
@@ -105,15 +110,31 @@ void main() {
     await tester.tap(find.byKey(const Key('order-rate-submit')));
     await tester.pump();
 
-    expect(find.text('Thanks for rating'), findsOneWidget);
-    expect(find.text('Rate Your Order'), findsNothing);
+    expect(find.text('Tap to rate this order'), findsNothing);
     expect(find.byKey(const Key('order-rate-submit')), findsNothing);
+    expect(find.byKey(const Key('order-rate-star-5')), findsNothing);
 
     final review = container.read(ordersProvider).reviewFor('past-dhaba');
     expect(review?.rating, 5);
     expect(review?.comment, 'Great food');
 
     container.dispose();
+  });
+
+  testWidgets('already rated order hides rating on the detail page', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const OrderDetailScreen(orderId: 'past-shiv'),
+    );
+    await tester.pump();
+
+    expect(find.text('Tap to rate this order'), findsNothing);
+    expect(find.byKey(const Key('order-rate-star-1')), findsNothing);
+    expect(find.byKey(const Key('order-rate-submit')), findsNothing);
   });
 
   testWidgets('cancellable order enables Cancel and asks for confirmation', (
@@ -209,5 +230,32 @@ void main() {
 
     expect(find.byKey(const Key('order-pay-now-button')), findsNothing);
     expect(find.text('Pay with UPI app'), findsNothing);
+  });
+
+  testWidgets('order detail loading keeps back chrome not a spinner', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+    AppConfig.useApiOverride = true;
+    addTearDown(() => AppConfig.useApiOverride = null);
+
+    final gate = Completer<OrderDetail?>();
+    addTearDown(() {
+      if (!gate.isCompleted) {
+        gate.complete(null);
+      }
+    });
+
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const OrderDetailScreen(orderId: 'pending-order'),
+      overrides: [
+        orderDetailProvider.overrideWith((ref, orderId) => gate.future),
+      ],
+    );
+    await tester.pump();
+
+    expect(find.byKey(const Key('skeleton-list')), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 }

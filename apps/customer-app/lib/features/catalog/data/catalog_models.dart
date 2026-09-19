@@ -288,6 +288,35 @@ class VendorServiceCatalogue {
   }
 }
 
+class NearbySkuSellerEntry {
+  const NearbySkuSellerEntry({
+    required this.productId,
+    required this.vendorId,
+    required this.vendorName,
+    required this.priceMinor,
+    required this.distanceMeters,
+    this.mrpMinor,
+  });
+
+  factory NearbySkuSellerEntry.fromJson(Map<String, dynamic> json) {
+    return NearbySkuSellerEntry(
+      productId: json['productId'] as String? ?? '',
+      vendorId: json['vendorId'] as String? ?? '',
+      vendorName: json['vendorName'] as String? ?? '',
+      priceMinor: json['priceMinor'] as int? ?? 0,
+      mrpMinor: json['mrpMinor'] as int?,
+      distanceMeters: json['distanceMeters'] as int? ?? 0,
+    );
+  }
+
+  final String productId;
+  final String vendorId;
+  final String vendorName;
+  final int priceMinor;
+  final int? mrpMinor;
+  final int distanceMeters;
+}
+
 class ProductPriceHistoryEntry {
   const ProductPriceHistoryEntry({
     required this.priceMinor,
@@ -339,6 +368,7 @@ class ProductDetailResponse extends CatalogProduct {
     this.information,
     this.highlights = const [],
     this.priceHistory = const [],
+    this.nearbySellers = const [],
     this.seller,
     this.fulfillmentOptions = const [],
   });
@@ -386,6 +416,14 @@ class ProductDetailResponse extends CatalogProduct {
             ),
           )
           .toList(),
+      nearbySellers: (json['nearbySellers'] as List<dynamic>? ?? [])
+          .whereType<Map>()
+          .map(
+            (item) => NearbySkuSellerEntry.fromJson(
+              Map<String, dynamic>.from(item),
+            ),
+          )
+          .toList(),
       seller: json['seller'] as Map<String, dynamic>?,
       fulfillmentOptions: (json['fulfillmentOptions'] as List<dynamic>? ?? [])
           .cast<Map<String, dynamic>>(),
@@ -398,6 +436,7 @@ class ProductDetailResponse extends CatalogProduct {
   final String? information;
   final List<MapEntry<String, String>> highlights;
   final List<ProductPriceHistoryEntry> priceHistory;
+  final List<NearbySkuSellerEntry> nearbySellers;
   final Map<String, dynamic>? seller;
   final List<Map<String, dynamic>> fulfillmentOptions;
 }

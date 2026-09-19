@@ -1,6 +1,10 @@
 import Fastify, { type FastifyError } from "fastify";
 import cors from "@fastify/cors";
 import { sql } from "drizzle-orm";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { getConfig, validateProductionConfig } from "./config/index.js";
 import { getDb } from "./db/index.js";
@@ -112,6 +116,31 @@ export function buildApp() {
   void app.register(cors, {
     origin: config.corsOrigins.length > 0 ? config.corsOrigins : true,
     credentials: true,
+  });
+
+  const staticRoot = resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    "../static",
+  );
+
+  app.get("/static/:folder/:file", async (request, reply) => {
+    const folder = String((request.params as { folder?: string }).folder ?? "");
+    const file = String((request.params as { file?: string }).file ?? "");
+    if (folder !== "master-catalog" && folder !== "categories") {
+      return reply.status(404).send({ statusCode: 404, message: "Not found" });
+    }
+    if (!/^[a-z0-9.-]+\.png$/i.test(file)) {
+      return reply.status(404).send({ statusCode: 404, message: "Not found" });
+    }
+    const fullPath = join(staticRoot, folder, file);
+    if (!existsSync(fullPath)) {
+      return reply.status(404).send({ statusCode: 404, message: "Not found" });
+    }
+    const bytes = await readFile(fullPath);
+    return reply
+      .header("cache-control", "public, max-age=86400")
+      .type("image/png")
+      .send(bytes);
   });
 
   app.get("/health", async () => {

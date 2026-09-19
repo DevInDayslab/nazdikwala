@@ -292,6 +292,167 @@ describe("v1 API", () => {
     expect(updated.gender).toBe("Male");
   });
 
+  it(
+    "returns 409 when PATCH /v1/me uses another account's email",
+    async () => {
+    if (!hasDatabase) return;
+
+    const suffix = Date.now().toString().slice(-6);
+    const ownerLogin = await app.inject({
+      method: "POST",
+      url: "/v1/auth/otp/verify",
+      payload: {
+        phone: `98120${suffix.slice(0, 5)}`,
+        otp: "123456",
+        name: "Email Owner",
+      },
+    });
+    expect(ownerLogin.statusCode).toBe(200);
+    const ownerToken = (ownerLogin.json() as { accessToken: string }).accessToken;
+    const takenEmail = `taken-${suffix}@example.com`;
+    const ownerUpdate = await app.inject({
+      method: "PATCH",
+      url: "/v1/me",
+      headers: { authorization: `Bearer ${ownerToken}` },
+      payload: { email: takenEmail },
+    });
+    expect(ownerUpdate.statusCode).toBe(200);
+
+    const otherLogin = await app.inject({
+      method: "POST",
+      url: "/v1/auth/otp/verify",
+      payload: {
+        phone: `98121${suffix.slice(0, 5)}`,
+        otp: "123456",
+        name: "Email Other",
+      },
+    });
+    expect(otherLogin.statusCode).toBe(200);
+    const otherToken = (otherLogin.json() as { accessToken: string }).accessToken;
+    const conflictResponse = await app.inject({
+      method: "PATCH",
+      url: "/v1/me",
+      headers: { authorization: `Bearer ${otherToken}` },
+      payload: {
+        name: "Email Other",
+        email: takenEmail,
+        gender: "Male",
+        dateOfBirth: "2004-01-24T00:00:00.000Z",
+      },
+    });
+    expect(conflictResponse.statusCode).toBe(409);
+    expect(conflictResponse.json()).toMatchObject({
+      message: "This email is already in use",
+    });
+    },
+    30000,
+  );
+
+  it(
+    "keeps an existing Google profile photo on PATCH /v1/me",
+    async () => {
+    if (!hasDatabase || !app.repos) return;
+
+    const phone = `98122${Date.now().toString().slice(-5)}`;
+    const loginResponse = await app.inject({
+      method: "POST",
+      url: "/v1/auth/otp/verify",
+      payload: { phone, otp: "123456", name: "Google Photo" },
+    });
+    expect(loginResponse.statusCode).toBe(200);
+    const { accessToken, user } = loginResponse.json() as {
+      accessToken: string;
+      user: { id: string };
+    };
+    const googleUrl =
+      "https://lh3.googleusercontent.com/a/ACg8oc-profile-keep-test=s96-c";
+    await app.repos.user.updateProfile(user.id, { profileImageUrl: googleUrl });
+
+    const updateResponse = await app.inject({
+      method: "PATCH",
+      url: "/v1/me",
+      headers: { authorization: `Bearer ${accessToken}` },
+      payload: {
+        name: "Google Photo",
+        email: `google-photo-${phone}@example.com`,
+        gender: "Male",
+        dateOfBirth: "2004-01-24T00:00:00.000Z",
+        profileImageUrl: googleUrl,
+      },
+    });
+    expect(updateResponse.statusCode).toBe(200);
+    expect(updateResponse.json()).toMatchObject({
+      profileImageUrl: googleUrl,
+      gender: "Male",
+    });
+    },
+    30000,
+  );
+
+  it(
+    "saves an uploaded customer profile photo on PATCH /v1/me",
+    async () => {
+    if (!hasDatabase) return;
+
+    const phone = `98111${Date.now().toString().slice(-5)}`;
+    const loginResponse = await app.inject({
+      method: "POST",
+      url: "/v1/auth/otp/verify",
+      payload: { phone, otp: "123456", name: "Photo Customer" },
+    });
+    expect(loginResponse.statusCode).toBe(200);
+    const { accessToken } = loginResponse.json() as { accessToken: string };
+
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+    const intentResponse = await app.inject({
+      method: "POST",
+      url: "/v1/media/upload-intents",
+      headers: { authorization: `Bearer ${accessToken}` },
+      payload: {
+        purpose: "profile_image",
+        contentType: "image/jpeg",
+        byteSize: jpeg.byteLength,
+      },
+    });
+    expect(intentResponse.statusCode).toBe(200);
+    const intent = intentResponse.json() as {
+      assetId: string;
+      uploadUrl: string;
+    };
+
+    const uploadResponse = await app.inject({
+      method: "PUT",
+      url: intent.uploadUrl,
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        "content-type": "image/jpeg",
+      },
+      payload: jpeg,
+    });
+    expect(uploadResponse.statusCode).toBe(200);
+    const uploaded = uploadResponse.json() as { url: string };
+
+    const updateResponse = await app.inject({
+      method: "PATCH",
+      url: "/v1/me",
+      headers: { authorization: `Bearer ${accessToken}` },
+      payload: { profileImageUrl: uploaded.url },
+    });
+    expect(updateResponse.statusCode).toBe(200);
+    const updated = updateResponse.json() as { profileImageUrl: string | null };
+    expect(updated.profileImageUrl).toBe(`/v1/media/${intent.assetId}/content`);
+
+    const rejected = await app.inject({
+      method: "PATCH",
+      url: "/v1/me",
+      headers: { authorization: `Bearer ${accessToken}` },
+      payload: { profileImageUrl: "https://example.com/not-ours.jpg" },
+    });
+    expect(rejected.statusCode).toBe(400);
+    },
+    30000,
+  );
+
   it("returns unauthorized for /v1/me without token", async () => {
     if (!hasDatabase) return;
 

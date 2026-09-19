@@ -1,5 +1,8 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 
 import {
@@ -9,7 +12,6 @@ import {
   inventory,
   jobs,
   localEvents,
-  masterProducts,
   productHighlights,
   productPriceHistory,
   products,
@@ -21,6 +23,7 @@ import {
   vendors,
 } from "./schema/index.js";
 import { PLATFORM_CATEGORIES } from "./seed/platform-categories.js";
+import { seedMasterCatalogues } from "./seed/seed-master-catalogues.js";
 import { hashPassword } from "../utils/password.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -34,6 +37,17 @@ const db = drizzle(client);
 
 const BHOPAL_LAT = Number.parseFloat(process.env.SEED_LAT ?? "23.2599");
 const BHOPAL_LNG = Number.parseFloat(process.env.SEED_LNG ?? "77.4126");
+
+const CATEGORY_IMAGE_DIR = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../static/categories",
+);
+
+function bundledCategoryImageUrl(slug: string) {
+  return existsSync(join(CATEGORY_IMAGE_DIR, `${slug}.png`))
+    ? `/static/categories/${slug}.png`
+    : undefined;
+}
 
 function defaultWeekHours(opensAt: string, closesAt: string) {
   return Array.from({ length: 7 }, (_, dayOfWeek) => ({
@@ -114,12 +128,21 @@ async function seed() {
         slug: category.slug,
         vendorKind: category.vendorKind,
         icon: category.icon,
-        imageUrl: category.imageUrl,
+        imageUrl: bundledCategoryImageUrl(category.slug),
       })),
     )
     .onConflictDoNothing();
 
   const allCategories = await db.select().from(categories);
+  for (const row of allCategories) {
+    const imageUrl = bundledCategoryImageUrl(row.slug);
+    if (!imageUrl || row.imageUrl === imageUrl) continue;
+    if (row.imageUrl?.startsWith("/v1/media/")) continue;
+    await db
+      .update(categories)
+      .set({ imageUrl, updatedAt: new Date() })
+      .where(eq(categories.id, row.id));
+  }
   const categoryBySlug = Object.fromEntries(
     allCategories.map((category) => [category.slug, category.id]),
   );
@@ -754,35 +777,8 @@ async function seed() {
     styleStudioId,
   });
 
-  const existingMaster = await db.select().from(masterProducts).limit(1);
-  if (existingMaster.length === 0) {
-    await db.insert(masterProducts).values([
-      {
-        name: "Amul Taaza Toned Milk 500ml",
-        brand: "Amul",
-        categorySlug: "grocery-kirana",
-        barcode: "8901262100016",
-        suggestedMrp: "28.00",
-        description: "Toned milk pouch",
-      },
-      {
-        name: "Parle-G Glucose Biscuits 70g",
-        brand: "Parle",
-        categorySlug: "grocery-kirana",
-        barcode: "8901030865237",
-        suggestedMrp: "10.00",
-        description: "Glucose biscuits pack",
-      },
-      {
-        name: "Maggi 2-Minute Noodles 70g",
-        brand: "Maggi",
-        categorySlug: "grocery-kirana",
-        barcode: "8901058899100",
-        suggestedMrp: "14.00",
-        description: "Instant noodles",
-      },
-    ]);
-  }
+  const masterCount = await seedMasterCatalogues(db);
+  console.log(`Seeded ${masterCount} master catalogue items`);
 
   const existingEvents = await db.select().from(localEvents).limit(1);
   if (existingEvents.length === 0) {

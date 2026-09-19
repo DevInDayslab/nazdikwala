@@ -10,6 +10,9 @@ import '../../../core/routing/app_back.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/utils/maps_launcher.dart';
+import '../../../core/widgets/skeleton.dart';
+import '../../catalog/data/catalog_models.dart';
 import '../../cart/presentation/cart_navigation.dart';
 import '../../home/presentation/widgets/home_card_image.dart';
 import '../../profile/application/profile_provider.dart';
@@ -43,10 +46,7 @@ class ProductDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final r = context.r;
-    final resolved = localProductForRoute(
-      productId: productId,
-      extra: product,
-    );
+    final resolved = localProductForRoute(productId: productId, extra: product);
 
     if (resolved != null) {
       return _ProductDetailBody(product: resolved);
@@ -58,31 +58,23 @@ class ProductDetailScreen extends ConsumerWidget {
 
     final detailAsync = ref.watch(productDetailProvider(productId));
     return detailAsync.when(
-      loading: () => const Scaffold(
-        backgroundColor: AppColors.homeBg,
-        body: Center(child: CircularProgressIndicator()),
-      ),
+      skipLoadingOnReload: true,
+      loading: () => const SkeletonDetailChrome(),
       error: (_, _) => _notFoundScaffold(r),
       data: (response) {
         final vendorAsync = ref.watch(vendorDetailProvider(response.vendorId));
-        return vendorAsync.when(
-          loading: () => const Scaffold(
-            backgroundColor: AppColors.homeBg,
-            body: Center(child: CircularProgressIndicator()),
-          ),
-          error: (_, _) => _notFoundScaffold(r),
-          data: (vendor) {
-            final shop = VendorUiMapper.toShopItem(vendor);
-            final mapped = CatalogUiMapper.toProductDetail(
-              product: response,
-              shop: shop,
-            );
-            return _ProductDetailBody(
-              product: mapped,
-              vendorId: response.vendorId,
-              shop: shop,
-            );
-          },
+        final vendor = vendorAsync.asData?.value;
+        final shop = vendor != null
+            ? VendorUiMapper.toShopItem(vendor)
+            : _stubShopForProduct(response);
+        final mapped = CatalogUiMapper.toProductDetail(
+          product: response,
+          shop: shop,
+        );
+        return _ProductDetailBody(
+          product: mapped,
+          vendorId: response.vendorId,
+          shop: shop,
         );
       },
     );
@@ -106,12 +98,21 @@ class ProductDetailScreen extends ConsumerWidget {
   }
 }
 
+ShopItem _stubShopForProduct(ProductDetailResponse product) {
+  final seller = product.seller;
+  final name = (seller?['name'] as String?)?.trim();
+  return ShopItem(
+    id: product.vendorId,
+    name: name != null && name.isNotEmpty ? name : 'Shop',
+    imageColor: AppColors.border,
+    placeholderIcon: LucideIcons.store,
+    imageUrl: seller?['imageUrl'] as String?,
+    supportsDelivery: product.supportsDelivery,
+  );
+}
+
 class _ProductDetailBody extends ConsumerStatefulWidget {
-  const _ProductDetailBody({
-    required this.product,
-    this.vendorId,
-    this.shop,
-  });
+  const _ProductDetailBody({required this.product, this.vendorId, this.shop});
 
   final ProductDetail product;
   final String? vendorId;
@@ -160,6 +161,29 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
   Future<void> _share() async {
     final text = '${product.name} from ${product.seller.name} on Nazdikwala';
     await SharePlus.instance.share(ShareParams(text: text));
+  }
+
+  Future<void> _openShopDirections() async {
+    final seller = product.seller;
+    final shop = widget.shop;
+    await launchMapsDirections(
+      latitude: shop?.latitude ?? seller.latitude,
+      longitude: shop?.longitude ?? seller.longitude,
+      query: mapsLocationQuery(
+        name: seller.name,
+        address: shop?.address ?? seller.address,
+        locality: shop?.locality ?? seller.locality,
+      ),
+      onError: _showMessage,
+    );
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
   }
 
   void _openSearch() {
@@ -397,7 +421,8 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
     final catalogueAsync = widget.vendorId == null || widget.shop == null
         ? null
         : ref.watch(vendorCatalogueProvider(widget.vendorId!));
-    final relatedProducts = catalogueAsync?.maybeWhen(
+    final relatedProducts =
+        catalogueAsync?.maybeWhen(
           data: (catalogue) => catalogue.allProducts
               .where((item) => item.id != product.id)
               .map(
@@ -413,13 +438,13 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
     final similar = relatedProducts.isNotEmpty
         ? relatedProducts.take(6).toList()
         : (AppConfig.useApi
-            ? const <ProductDetail>[]
-            : ProductsMockData.similarTo(product.id));
+              ? const <ProductDetail>[]
+              : ProductsMockData.similarTo(product.id));
     final alsoLike = relatedProducts.length > 1
         ? relatedProducts.skip(1).take(6).toList()
         : (AppConfig.useApi
-            ? const <ProductDetail>[]
-            : ProductsMockData.youMightAlsoLike(product.id));
+              ? const <ProductDetail>[]
+              : ProductsMockData.youMightAlsoLike(product.id));
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -453,9 +478,12 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
                           VGapPx(12),
                           ProductDetailPriceHistory(
                             entries: product.priceHistory,
+                            nearbySellers: product.nearbySellers,
                             isPremium: ref.watch(profileProvider).isPremium,
                             onUpgrade: () =>
                                 context.push(AppRoutes.profilePremium),
+                            onOpenSeller: (seller) =>
+                                openProductDetail(context, seller.productId),
                           ),
                           VGapPx(12),
                           ProductDetailFulfillmentSection(
@@ -469,6 +497,7 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
                           ProductDetailServiceCards(
                             product: product,
                             fulfillment: _fulfillment,
+                            onOpenDirections: _openShopDirections,
                           ),
                           VGapPx(8),
                           ProductDetailAccordions(product: product),
@@ -478,7 +507,8 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
                             products: similar,
                             wishlistedIds: wishlistedIds,
                             onOpen: _openProduct,
-                            onAdd: (item) => addProductToCart(context, ref, item),
+                            onAdd: (item) =>
+                                addProductToCart(context, ref, item),
                             onToggleWishlist: _toggleWishlist,
                           ),
                           ProductDetailProductRail(
@@ -486,7 +516,8 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
                             products: alsoLike,
                             wishlistedIds: wishlistedIds,
                             onOpen: _openProduct,
-                            onAdd: (item) => addProductToCart(context, ref, item),
+                            onAdd: (item) =>
+                                addProductToCart(context, ref, item),
                             onToggleWishlist: _toggleWishlist,
                           ),
                           VGapPx(36),

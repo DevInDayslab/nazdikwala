@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,9 +7,11 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_url_resolver.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../catalog/data/vendor_integrations_repository.dart';
+import '../../catalog/application/catalog_provider.dart';
 import '../application/vendor_onboarding_provider.dart';
 import '../domain/catalog_product.dart';
 import '../domain/onboarding_steps.dart';
@@ -22,19 +26,23 @@ class CatalogSetupScreen extends ConsumerStatefulWidget {
     required this.categoryId,
     this.shopName = 'Sharma General Store',
     this.customTypeLabel,
+    this.initialCatalog,
   });
 
   final BusinessCategory vertical;
   final String categoryId;
   final String shopName;
   final String? customTypeLabel;
+  final CategoryCatalog? initialCatalog;
 
   @override
   ConsumerState<CatalogSetupScreen> createState() => _CatalogSetupScreenState();
 }
 
 class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
-  late final CategoryCatalog _catalog;
+  late CategoryCatalog _catalog;
+  final List<CatalogProduct> _customProducts = [];
+  final Map<String, OnboardingCatalogItem> _customPayloads = {};
 
   // Retail
   late final TextEditingController _searchController;
@@ -51,17 +59,79 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
   // Food
   bool _advanceTableBooking = true;
   bool _menuPhotoUploaded = false;
-  final List<_CustomMenuEntry> _customMenuItems = [];
+  bool _loadingMaster = false;
+  String? _masterError;
+
+  String get _defaultSearchHint => switch (widget.vertical) {
+        BusinessCategory.retail => 'Search your items',
+        BusinessCategory.food => 'Search menu item',
+        BusinessCategory.services => 'Search service',
+      };
 
   @override
   void initState() {
     super.initState();
-    _catalog = CatalogSetupMockData.forCategoryId(widget.categoryId);
+    _catalog = widget.initialCatalog ??
+        CategoryCatalog.empty(
+          isService: widget.vertical == BusinessCategory.services,
+          searchHint: _defaultSearchHint,
+        );
     _selectedFilter = _catalog.filters.first;
     _searchController = TextEditingController();
     _searchController.addListener(() => setState(() {}));
     _serviceNameController = TextEditingController();
     _servicePriceController = TextEditingController();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_loadMasterCatalog());
+    });
+  }
+
+  Future<void> _loadMasterCatalog() async {
+    if (!AppConfig.useApi) return;
+    setState(() {
+      _loadingMaster = true;
+      _masterError = null;
+    });
+    try {
+      final result = await ref.read(catalogRepositoryProvider).listMaster(
+            categorySlug: widget.categoryId,
+          );
+      if (!mounted) return;
+      final filters = [
+        'All',
+        ...result.filters.where((filter) => filter != 'All'),
+      ];
+      setState(() {
+        _loadingMaster = false;
+        _catalog = CategoryCatalog(
+          filters: filters.isEmpty ? const ['All'] : filters,
+          searchHint: _defaultSearchHint,
+          isService: widget.vertical == BusinessCategory.services,
+          products: [
+            for (final hit in result.items)
+              CatalogProduct(
+                id: hit.id,
+                name: hit.name,
+                mrpRupees: ((hit.suggestedMrpMinor ?? 0) / 100).round(),
+                filterId: hit.section ?? 'All',
+                masterProductId: hit.id,
+                imageUrl: hit.imageUrl,
+                quantityLabel: hit.quantityLabel,
+                isVeg: hit.isVeg,
+              ),
+          ],
+        );
+        _selectedFilter = _catalog.filters.first;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadingMaster = false;
+        _masterError = error is ApiException
+            ? error.message
+            : 'Could not load master catalogue.';
+      });
+    }
   }
 
   @override
@@ -115,9 +185,14 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
   String get _categoryEyebrow =>
       VendorBusinessCategories.verticalEyebrow(widget.vertical);
 
+  List<CatalogProduct> get _allProducts => [
+        ..._catalog.products,
+        ..._customProducts,
+      ];
+
   List<CatalogProduct> get _filteredRetailProducts {
     final query = _searchController.text.trim().toLowerCase();
-    return _catalog.products.where((product) {
+    return _allProducts.where((product) {
       final matchesCategory =
           _selectedFilter == 'All' || product.filterId == _selectedFilter;
       final matchesQuery =
@@ -156,6 +231,11 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
       priceRupees: selling,
       mrpRupees: product.mrpRupees > 0 ? product.mrpRupees : selling,
       isService: isService,
+      masterProductId: product.masterProductId,
+      sectionName: product.filterId == 'All' ? null : product.filterId,
+      imageUrl: product.imageUrl,
+      isVeg: product.isVeg,
+      quantityLabel: product.quantityLabel,
     );
   }
 
@@ -176,14 +256,65 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
     });
   }
 
-  void _addMenuItemPlaceholder() {
+  Future<void> _openCustomItem() async {
+    final item = await Navigator.of(context).push<OnboardingCatalogItem>(
+      MaterialPageRoute(
+        builder: (_) => ProductRequestScreen(
+          categorySlug: widget.categoryId,
+          isDish: widget.vertical == BusinessCategory.food,
+          defaultSection: _selectedFilter == 'All' ? null : _selectedFilter,
+        ),
+      ),
+    );
+    if (!mounted || item == null) return;
+    final id = 'custom-${DateTime.now().microsecondsSinceEpoch}';
+    final section = item.sectionName ??
+        (_selectedFilter == 'All' ? 'Custom' : _selectedFilter);
     setState(() {
-      _customMenuItems.add(
-        _CustomMenuEntry(
-          id: 'menu-custom-${DateTime.now().microsecondsSinceEpoch}',
-          name: 'New item ${_customMenuItems.length + 1}',
+      if (!_catalog.filters.contains(section) && section != 'All') {
+        _catalog = CategoryCatalog(
+          filters: [..._catalog.filters, section],
+          products: _catalog.products,
+          searchHint: _catalog.searchHint,
+          isService: _catalog.isService,
+        );
+      }
+      _customProducts.add(
+        CatalogProduct(
+          id: id,
+          name: item.name,
+          mrpRupees: item.mrpRupees,
+          filterId: section,
+          imageUrl: item.imageUrl,
+          isVeg: item.isVeg,
+          quantityLabel: item.quantityLabel,
+          isCustom: true,
         ),
       );
+      _customPayloads[id] = item;
+      _addedProductIds.add(id);
+      _sellingPrices[id] = item.priceRupees;
+    });
+  }
+
+  Future<void> _addCategory() async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => const _CategoryNameDialog(),
+    );
+    if (!mounted || name == null || name.isEmpty) return;
+    if (_catalog.filters.contains(name)) {
+      setState(() => _selectedFilter = name);
+      return;
+    }
+    setState(() {
+      _catalog = CategoryCatalog(
+        filters: [..._catalog.filters, name],
+        products: _catalog.products,
+        searchHint: _catalog.searchHint,
+        isService: _catalog.isService,
+      );
+      _selectedFilter = name;
     });
   }
 
@@ -191,8 +322,9 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
     switch (widget.vertical) {
       case BusinessCategory.retail:
         return [
-          for (final product in _catalog.products)
-            if (_addedProductIds.contains(product.id)) _itemFor(product),
+          for (final product in _allProducts)
+            if (_addedProductIds.contains(product.id))
+              _customPayloads[product.id] ?? _itemFor(product),
         ];
       case BusinessCategory.services:
         return [
@@ -211,14 +343,9 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
         ];
       case BusinessCategory.food:
         return [
-          for (final product in _catalog.products) _itemFor(product),
-          for (final item in _customMenuItems)
-            if (_sellingPriceFor(item.id, 0) > 0)
-              OnboardingCatalogItem(
-                name: item.name,
-                priceRupees: _sellingPriceFor(item.id, 0),
-                mrpRupees: _sellingPriceFor(item.id, 0),
-              ),
+          for (final product in _allProducts)
+            if (_addedProductIds.contains(product.id))
+              _customPayloads[product.id] ?? _itemFor(product),
         ];
     }
   }
@@ -311,6 +438,31 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
                         ),
                       ),
                       VGapPx(20),
+                      if (_loadingMaster)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 24),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else if (_masterError != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _masterError!,
+                                style: GoogleFonts.inter(
+                                  fontSize: r.sp(13),
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () => unawaited(_loadMasterCatalog()),
+                                child: const Text('Retry'),
+                              ),
+                            ],
+                          ),
+                        ),
                       switch (widget.vertical) {
                         BusinessCategory.retail => _buildRetailBody(r),
                         BusinessCategory.services => _buildServicesBody(r),
@@ -356,14 +508,26 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
         VGapPx(16),
         _MissingProductBanner(
           onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => ProductRequestScreen(
-                  categorySlug: widget.categoryId,
-                ),
-              ),
-            );
+            unawaited(_openCustomItem());
           },
+        ),
+        VGapPx(10),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _addCategory,
+                child: const Text('Add category'),
+              ),
+            ),
+            HGapPx(10),
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => unawaited(_openCustomItem()),
+                child: const Text('Add item'),
+              ),
+            ),
+          ],
         ),
         VGapPx(16),
         if (products.isEmpty)
@@ -449,16 +613,7 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
   }
 
   Widget _buildFoodBody(AppResponsive r) {
-    final menuItems = [
-      ..._catalog.products,
-      for (final item in _customMenuItems)
-        CatalogProduct(
-          id: item.id,
-          name: item.name,
-          mrpRupees: 0,
-          filterId: 'All',
-        ),
-    ];
+    final menuItems = _filteredRetailProducts;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -467,7 +622,40 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
           uploaded: _menuPhotoUploaded,
           onUpload: () => setState(() => _menuPhotoUploaded = true),
         ),
-        VGapPx(18),
+        VGapPx(16),
+        _SearchField(
+          controller: _searchController,
+          hintText: _catalog.searchHint,
+        ),
+        VGapPx(14),
+        _CategoryFilters(
+          categories: _catalog.filters,
+          selected: _selectedFilter,
+          onSelected: (value) => setState(() => _selectedFilter = value),
+        ),
+        VGapPx(16),
+        _MissingProductBanner(
+          onTap: () => unawaited(_openCustomItem()),
+        ),
+        VGapPx(10),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _addCategory,
+                child: const Text('Add category'),
+              ),
+            ),
+            HGapPx(10),
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => unawaited(_openCustomItem()),
+                child: const Text('Add item'),
+              ),
+            ),
+          ],
+        ),
+        VGapPx(16),
         for (var i = 0; i < menuItems.length; i++) ...[
           if (i > 0) VGapPx(10),
           _RetailProductRow(
@@ -481,14 +669,59 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
               menuItems[i].mrpRupees,
               value,
             ),
+            added: _addedProductIds.contains(menuItems[i].id),
+            onToggle: () => _toggleProduct(menuItems[i].id),
           ),
         ],
-        VGapPx(12),
-        _AddMenuRow(onTap: _addMenuItemPlaceholder),
         VGapPx(20),
         _AdvanceBookingToggle(
           enabled: _advanceTableBooking,
           onChanged: (value) => setState(() => _advanceTableBooking = value),
+        ),
+      ],
+    );
+  }
+}
+
+class _CategoryNameDialog extends StatefulWidget {
+  const _CategoryNameDialog();
+
+  @override
+  State<_CategoryNameDialog> createState() => _CategoryNameDialogState();
+}
+
+class _CategoryNameDialogState extends State<_CategoryNameDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    Navigator.pop(context, _controller.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add category'),
+      content: TextField(
+        key: const Key('catalog_setup_category_name_field'),
+        controller: _controller,
+        autofocus: true,
+        decoration: const InputDecoration(hintText: 'e.g. Breakfast'),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: _submit,
+          child: const Text('Add'),
         ),
       ],
     );
@@ -505,13 +738,6 @@ class _CustomServiceEntry {
   final String id;
   final String name;
   final int mrpRupees;
-}
-
-class _CustomMenuEntry {
-  const _CustomMenuEntry({required this.id, required this.name});
-
-  final String id;
-  final String name;
 }
 
 class _BackButton extends StatelessWidget {
@@ -817,6 +1043,37 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
+class _CatalogThumb extends StatelessWidget {
+  const _CatalogThumb({this.imageUrl});
+
+  final String? imageUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final resolved = ApiUrlResolver.resolve(imageUrl);
+    if (resolved == null) {
+      return Icon(
+        Icons.image_outlined,
+        size: r.sp(22),
+        color: AppColors.textMuted,
+      );
+    }
+    if (resolved.startsWith('assets/')) {
+      return Image.asset(resolved, fit: BoxFit.cover);
+    }
+    return Image.network(
+      resolved,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => Icon(
+        Icons.image_outlined,
+        size: r.sp(22),
+        color: AppColors.textMuted,
+      ),
+    );
+  }
+}
+
 class _RetailProductRow extends StatelessWidget {
   const _RetailProductRow({
     required this.product,
@@ -856,11 +1113,8 @@ class _RetailProductRow extends StatelessWidget {
               color: AppColors.background,
               borderRadius: BorderRadius.circular(r.rw(10)),
             ),
-            child: Icon(
-              Icons.image_outlined,
-              size: r.sp(22),
-              color: AppColors.textMuted,
-            ),
+            clipBehavior: Clip.antiAlias,
+            child: _CatalogThumb(imageUrl: product.imageUrl),
           ),
           HGapPx(12),
           Expanded(
@@ -1506,40 +1760,6 @@ class _MenuHackCard extends StatelessWidget {
   }
 }
 
-class _AddMenuRow extends StatelessWidget {
-  const _AddMenuRow({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: CustomPaint(
-        painter: _DashedBorderPainter(
-          color: AppColors.border,
-          radius: r.rw(12),
-        ),
-        child: Container(
-          width: double.infinity,
-          height: r.rh(52),
-          alignment: Alignment.center,
-          child: Text(
-            '+ Add menu item',
-            style: GoogleFonts.inter(
-              fontSize: r.sp(14),
-              fontWeight: FontWeight.w700,
-              color: AppColors.brandOrange,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _AdvanceBookingToggle extends StatelessWidget {
   const _AdvanceBookingToggle({
     required this.enabled,
@@ -1644,7 +1864,7 @@ class _MissingProductBanner extends StatelessWidget {
                     ),
                     VGapPx(3),
                     Text(
-                      "Send a request to admin to add it.",
+                      'Add it with a photo, MRP, and selling price.',
                       style: GoogleFonts.inter(
                         fontSize: r.sp(12.5),
                         fontWeight: FontWeight.w400,

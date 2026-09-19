@@ -77,7 +77,9 @@ class DashboardNotifier extends AsyncNotifier<VendorDashboard> {
       if (mapped.orderId.isNotEmpty) {
         recent = [
           mapped,
-          ...current.recentOrders.where((order) => order.orderId != mapped.orderId),
+          ...current.recentOrders.where(
+            (order) => order.orderId != mapped.orderId,
+          ),
         ].take(5).toList(growable: false);
       }
     }
@@ -96,8 +98,8 @@ class DashboardNotifier extends AsyncNotifier<VendorDashboard> {
 
 final dashboardProvider =
     AsyncNotifierProvider<DashboardNotifier, VendorDashboard>(
-  DashboardNotifier.new,
-);
+      DashboardNotifier.new,
+    );
 
 final vendorCouponsProvider = FutureProvider<List<VendorCoupon>>((ref) async {
   if (!AppConfig.useApi) {
@@ -119,10 +121,39 @@ Future<VendorCoupon> createVendorCoupon(
       minOrderMinor: minOrderMinor,
     );
   }
-  final coupon = await ref.read(dashboardRepositoryProvider).createCoupon(
+  final coupon = await ref
+      .read(dashboardRepositoryProvider)
+      .createCoupon(
         discountPercent: discountPercent,
         minOrderMinor: minOrderMinor,
       );
   ref.invalidate(vendorCouponsProvider);
   return coupon;
+}
+
+Future<VendorCoupon> setVendorCouponActive(
+  WidgetRef ref, {
+  required String couponId,
+  required bool isActive,
+}) async {
+  if (!AppConfig.useApi) {
+    return VendorCoupon(
+      id: couponId,
+      code: '',
+      discountPercent: 0,
+      minOrderMinor: 0,
+      isActive: isActive,
+    );
+  }
+  final coupon = await ref
+      .read(dashboardRepositoryProvider)
+      .updateCouponActive(couponId: couponId, isActive: isActive);
+  ref.invalidate(vendorCouponsProvider);
+  return coupon;
+}
+
+Future<void> deleteVendorCoupon(WidgetRef ref, String couponId) async {
+  if (!AppConfig.useApi) return;
+  await ref.read(dashboardRepositoryProvider).deleteCoupon(couponId);
+  ref.invalidate(vendorCouponsProvider);
 }

@@ -11,6 +11,10 @@ class ProductSellerInfo {
     this.imageUrl,
     required this.imageColor,
     required this.placeholderIcon,
+    this.latitude,
+    this.longitude,
+    this.address,
+    this.locality,
   });
 
   final String shopId;
@@ -20,6 +24,10 @@ class ProductSellerInfo {
   final String? imageUrl;
   final Color imageColor;
   final IconData placeholderIcon;
+  final double? latitude;
+  final double? longitude;
+  final String? address;
+  final String? locality;
 }
 
 class ProductFulfillmentOption {
@@ -46,13 +54,46 @@ class ProductPriceHistoryPoint {
     required this.priceMinor,
     required this.effectiveFrom,
     this.mrpMinor,
+    this.effectiveTo,
   });
 
   final int priceMinor;
   final int? mrpMinor;
   final DateTime effectiveFrom;
+  final DateTime? effectiveTo;
 
   String get priceLabel => '₹${(priceMinor / 100).round()}';
+
+  String get mrpLabel {
+    final mrp = mrpMinor;
+    if (mrp == null || mrp <= 0) return '';
+    return '₹${(mrp / 100).round()}';
+  }
+}
+
+class NearbySkuSeller {
+  const NearbySkuSeller({
+    required this.productId,
+    required this.vendorId,
+    required this.vendorName,
+    required this.priceMinor,
+    required this.distanceMeters,
+    this.mrpMinor,
+  });
+
+  final String productId;
+  final String vendorId;
+  final String vendorName;
+  final int priceMinor;
+  final int distanceMeters;
+  final int? mrpMinor;
+
+  String get priceLabel => '₹${(priceMinor / 100).round()}';
+
+  String get distanceLabel {
+    if (distanceMeters < 1000) return '$distanceMeters m';
+    return '${(distanceMeters / 1000).toStringAsFixed(1)} km';
+  }
 }
 
 class ProductDetail {
@@ -82,6 +123,7 @@ class ProductDetail {
     this.returnPolicyLabel = '7-day replacement',
     this.isAvailable = true,
     this.priceHistory = const [],
+    this.nearbySellers = const [],
   });
 
   final String id;
@@ -109,6 +151,7 @@ class ProductDetail {
   final String returnPolicyLabel;
   final bool isAvailable;
   final List<ProductPriceHistoryPoint> priceHistory;
+  final List<NearbySkuSeller> nearbySellers;
 
   List<String> get galleryImages {
     if (galleryImageUrls.isNotEmpty) return galleryImageUrls;

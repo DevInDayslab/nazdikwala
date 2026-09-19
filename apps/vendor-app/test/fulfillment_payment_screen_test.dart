@@ -124,6 +124,8 @@ void main() {
     expect(find.text('At my Workshop / Office'), findsOneWidget);
     expect(find.text('Visiting / Travel Charge (₹)'), findsOneWidget);
     expect(find.text('PAYMENT SETUP — 0% COMMISSION'), findsOneWidget);
+    expect(find.text('UPI QR (optional)'), findsOneWidget);
+    expect(find.text('Upload your UPI QR'), findsOneWidget);
     expect(find.text('UPI verified'), findsNothing);
     expect(find.text('nazdikwala@upi.com'), findsOneWidget);
     expect(find.text('Next'), findsOneWidget);

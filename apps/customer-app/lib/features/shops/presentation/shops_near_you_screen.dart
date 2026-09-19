@@ -11,14 +11,20 @@ import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../../core/widgets/skeleton.dart';
+import '../../ads/application/ad_provider.dart';
+import '../../ads/data/ad_ui_mapper.dart';
 import '../../discovery/application/discovery_provider.dart';
+import '../../discovery/application/discovery_radius.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
+import '../../discovery/presentation/premium_radius_chips.dart';
 import '../../profile/application/profile_provider.dart';
 import '../data/shops_mock_data.dart';
 import '../data/shops_models.dart';
 import 'widgets/shops_cards.dart';
 import 'widgets/shops_filter_chips.dart';
 import 'widgets/shops_header_widgets.dart';
+import 'shop_navigation.dart';
 
 class ShopsNearYouScreen extends ConsumerStatefulWidget {
   const ShopsNearYouScreen({
@@ -81,8 +87,13 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
   }
 
   DiscoveryQueryParams get _queryParams {
+    final isPremium = ref.watch(profileProvider).isPremium;
     var params = shopsDiscoveryParams.copyWith(
       category: widget.initialCategorySlug,
+      radiusMeters: clientDiscoveryRadius(
+        isPremium: isPremium,
+        premiumRadiusMeters: ref.watch(premiumRadiusMetersProvider),
+      ),
     );
 
     switch (_selectedFilter) {
@@ -185,7 +196,8 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
                 itemCount: sponsored.length,
                 separatorBuilder: (_, _) => HGapPx(12),
                 itemBuilder: (context, index) {
-                  return SponsoredShopCard(shop: sponsored[index]);
+                  final shop = sponsored[index];
+                  return _TrackedSponsoredShopCard(shop: shop);
                 },
               ),
             ),
@@ -272,11 +284,20 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
               selected: _selectedFilter,
               onSelected: (value) => setState(() => _selectedFilter = value),
             ),
+            if (ref.watch(profileProvider).isPremium) ...[
+              VGapPx(10),
+              PremiumRadiusChips(
+                selectedMeters: ref.watch(premiumRadiusMetersProvider),
+                onSelected: (meters) => ref
+                    .read(premiumRadiusMetersProvider.notifier)
+                    .setRadiusMeters(meters),
+              ),
+            ],
             VGapPx(12),
             Expanded(
               child: discovery.when(
                 skipLoadingOnReload: true,
-                loading: () => const Center(child: CircularProgressIndicator()),
+                loading: () => const SkeletonListBody(),
                 error: (error, _) {
                   if (!_didAutoRetry) {
                     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -284,7 +305,7 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
                       setState(() => _didAutoRetry = true);
                       ref.invalidate(discoveryResultProvider(_queryParams));
                     });
-                    return const Center(child: CircularProgressIndicator());
+                    return const SkeletonListBody();
                   }
                   return _ErrorState(
                     message: error.toString(),
@@ -331,6 +352,31 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
                   final sponsored = result.sponsored
                       .map(VendorUiMapper.toShopItem)
                       .toList();
+                  final categorySlug = widget.initialCategorySlug;
+                  if (AppConfig.useApi &&
+                      categorySlug != null &&
+                      categorySlug.isNotEmpty) {
+                    final coords = ref.watch(currentCoordinatesProvider);
+                    final categoryAds = ref.watch(
+                      categoryAdPlacementsProvider((
+                        lat: coords.latitude,
+                        lng: coords.longitude,
+                        categoryId: null,
+                        category: categorySlug,
+                      )),
+                    );
+                    final boosted = categoryAds.maybeWhen(
+                      data: (placements) =>
+                          placements.map(AdUiMapper.toShopItem).toList(),
+                      orElse: () => const <ShopItem>[],
+                    );
+                    if (boosted.isNotEmpty) {
+                      final boostedIds = boosted.map((shop) => shop.id).toSet();
+                      sponsored
+                        ..removeWhere((shop) => boostedIds.contains(shop.id))
+                        ..insertAll(0, boosted);
+                    }
+                  }
                   final topRated = [...vendors]
                     ..sort((a, b) => b.rating.compareTo(a.rating));
                   final topRatedShops = topRated
@@ -454,6 +500,44 @@ class _ErrorState extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _TrackedSponsoredShopCard extends ConsumerStatefulWidget {
+  const _TrackedSponsoredShopCard({required this.shop});
+
+  final ShopItem shop;
+
+  @override
+  ConsumerState<_TrackedSponsoredShopCard> createState() =>
+      _TrackedSponsoredShopCardState();
+}
+
+class _TrackedSponsoredShopCardState
+    extends ConsumerState<_TrackedSponsoredShopCard> {
+  @override
+  void initState() {
+    super.initState();
+    final adId = widget.shop.adId;
+    if (adId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref.read(adTrackingProvider).trackImpression(adId);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SponsoredShopCard(
+      shop: widget.shop,
+      onTap: () {
+        final adId = widget.shop.adId;
+        if (adId != null) {
+          ref.read(adTrackingProvider).trackClick(adId);
+        }
+        openShopDetail(context, widget.shop.id);
+      },
     );
   }
 }

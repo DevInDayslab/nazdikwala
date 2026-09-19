@@ -1,4 +1,3 @@
-import '../../../core/constants/customer_preview_photos.dart';
 import '../domain/new_order_request.dart';
 import '../domain/order_details.dart';
 import '../domain/payment_claim.dart';
@@ -66,16 +65,17 @@ class VendorOrderApiSummary {
       orderStatus: json['orderStatus'] as String? ?? 'INITIATED',
       fulfillmentType: json['fulfillmentType'] as String? ?? 'VENDOR_DELIVERY',
       totalAmountMinor: (json['totalAmountMinor'] as num?)?.toInt() ?? 0,
-      customerName: customerMap?['name'] as String? ??
-          json['customerName'] as String?,
-      customerPhone: customerMap?['phone'] as String? ??
-          json['customerPhone'] as String?,
-      customerPhotoUrl: customerMap?['imageUrl'] as String? ??
+      customerName:
+          customerMap?['name'] as String? ?? json['customerName'] as String?,
+      customerPhone:
+          customerMap?['phone'] as String? ?? json['customerPhone'] as String?,
+      customerPhotoUrl:
+          customerMap?['imageUrl'] as String? ??
           json['customerPhotoUrl'] as String?,
-      itemCount: (json['itemCount'] as num?)?.toInt() ??
-          summaries.length,
+      itemCount: (json['itemCount'] as num?)?.toInt() ?? summaries.length,
       itemSummaries: summaries,
-      distanceLabel: json['distance'] as String? ?? json['distanceLabel'] as String?,
+      distanceLabel:
+          json['distance'] as String? ?? json['distanceLabel'] as String?,
       expiresAt: DateTime.tryParse(json['expiresAt'] as String? ?? ''),
       paymentStatus: json['paymentStatus'] as String?,
       paymentMode: json['paymentMode'] as String?,
@@ -90,12 +90,9 @@ class VendorOrderApiSummary {
         : 'Customer';
     return VendorOrder(
       id: id,
-      orderNumber: orderNumber.startsWith('#')
-          ? orderNumber
-          : '#$orderNumber',
+      orderNumber: orderNumber.startsWith('#') ? orderNumber : '#$orderNumber',
       customerName: name,
-      customerPhotoUrl:
-          customerPhotoUrl ?? CustomerPreviewPhotos.forName(name),
+      customerPhotoUrl: customerPhotoUrl,
       itemCount: itemCount > 0 ? itemCount : itemSummaries.length,
       totalLabel: VendorProduct.formatRupeeMinor(totalAmountMinor),
       status: statusFromApi(orderStatus),
@@ -209,12 +206,12 @@ class VendorOrderApiDetail {
     if (deliveryAddress is String) {
       addressLabel = deliveryAddress;
     } else if (deliveryAddress is Map<String, dynamic>) {
-      addressLabel = deliveryAddress['addressLine'] as String? ??
+      addressLabel =
+          deliveryAddress['addressLine'] as String? ??
           deliveryAddress['label'] as String?;
     } else if (deliveryAddress is Map) {
       final map = Map<String, dynamic>.from(deliveryAddress);
-      addressLabel =
-          map['addressLine'] as String? ?? map['label'] as String?;
+      addressLabel = map['addressLine'] as String? ?? map['label'] as String?;
     }
 
     final rawActions = json['actions'];
@@ -254,9 +251,11 @@ class VendorOrderApiDetail {
       deliveryFeeMinor: (billMap?['deliveryFeeMinor'] as num?)?.toInt() ?? 0,
       deliveryAddress: addressLabel,
       customerNotes: json['customerNotes'] as String?,
-      riderName: json['riderName'] as String? ??
+      riderName:
+          json['riderName'] as String? ??
           deliveryMap?['partnerName'] as String?,
-      riderPhone: json['riderPhone'] as String? ??
+      riderPhone:
+          json['riderPhone'] as String? ??
           deliveryMap?['partnerPhone'] as String?,
       paymentMethodLabel: summaryPaymentLabel(json['paymentMode'] as String?),
       actions: actions,
@@ -284,13 +283,12 @@ class VendorOrderApiDetail {
     return NewOrderRequest(
       customerName: name,
       customerInitials: _initialsFor(name),
-      customerPhotoUrl:
-          summary.customerPhotoUrl ?? CustomerPreviewPhotos.forName(name),
+      customerPhotoUrl: summary.customerPhotoUrl,
       distanceLabel: isPickup
           ? pickupCollectCopy
           : summary.distanceLabel == null
-              ? 'Distance unavailable'
-              : '${summary.distanceLabel} away',
+          ? 'Distance unavailable'
+          : '${summary.distanceLabel} away',
       shopDistanceLabel: summary.distanceLabel,
       phoneLabel: _formatPhoneLabel(phone),
       phoneE164: _normalizePhoneE164(phone),
@@ -337,8 +335,7 @@ class VendorOrderApiDetail {
       paymentStatus: summary.paymentStatus,
       customerName: name,
       customerInitials: _initialsFor(name),
-      customerPhotoUrl:
-          summary.customerPhotoUrl ?? CustomerPreviewPhotos.forName(name),
+      customerPhotoUrl: summary.customerPhotoUrl,
       distanceLabel: summary.fulfillmentType == 'SELF_PICKUP'
           ? pickupCollectCopy
           : summary.distanceLabel ?? 'Nearby',
@@ -355,7 +352,9 @@ class VendorOrderApiDetail {
       taxesLabel: VendorProduct.formatRupeeMinor(taxesMinor),
       totalLabel: VendorProduct.formatRupeeMinor(summary.totalAmountMinor),
       currentStep: _stepForStatus(summary.orderStatus),
-      deliveryType: VendorOrderApiSummary._deliveryType(summary.fulfillmentType),
+      deliveryType: VendorOrderApiSummary._deliveryType(
+        summary.fulfillmentType,
+      ),
       rider: rider,
       fulfillmentTypeCode: summary.fulfillmentType,
       platformDeliveryStatus: platformDeliveryStatus,
@@ -406,8 +405,8 @@ class VendorOrderApiLineItem {
     return VendorOrderApiLineItem(
       name: json['name'] as String? ?? 'Item',
       quantity: quantity,
-      lineTotalMinor: (json['lineTotalMinor'] as num?)?.toInt() ??
-          unitPrice * quantity,
+      lineTotalMinor:
+          (json['lineTotalMinor'] as num?)?.toInt() ?? unitPrice * quantity,
     );
   }
 }

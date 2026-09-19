@@ -156,11 +156,14 @@ export const adCampaignStatusEnum = pgEnum("ad_campaign_status", [
   "ACTIVE",
   "PAUSED",
   "COMPLETED",
+  "REJECTED",
 ]);
 
 export const adTypeEnum = pgEnum("ad_type", [
   "SPONSORED_VENDOR",
   "SPONSORED_PRODUCT",
+  "CATEGORY_BOOST",
+  "JOB_BOOST",
 ]);
 
 export const adStatusEnum = pgEnum("ad_status", [
@@ -284,3 +287,9 @@ export const masterProductRequestStatusEnum = pgEnum(
   "master_product_request_status",
   ["PENDING", "APPROVED", "REJECTED"],
 );
+
+export const masterProductKindEnum = pgEnum("master_product_kind", [
+  "product",
+  "dish",
+  "service",
+]);

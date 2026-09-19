@@ -1,9 +1,17 @@
 import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
+import type { MediaService } from "./media.service.js";
 import { masterProductRequests } from "../db/schema/platform.js";
 import { boundingBox } from "../repositories/vendor.repository.js";
-import { conflict, notFound, unprocessable } from "../utils/errors.js";
+import { AppError, conflict, notFound, unprocessable } from "../utils/errors.js";
+import { classifyVisualSearch } from "../utils/gemini-visual-search.js";
+import { haversineDistanceMeters } from "../utils/geo.js";
 import { fromMinorUnits, toMinorUnits } from "../utils/money.js";
+import {
+  productMatchKind,
+  rankVisualSearchHits,
+  type VisualSearchHit,
+} from "../utils/visual-search-match.js";
 
 export class ReportService {
   constructor(private readonly repos: Repositories) {}
@@ -74,18 +82,66 @@ export class DeviceService {
 export class MasterCatalogService {
   constructor(private readonly repos: Repositories) {}
 
-  async search(query: string) {
-    const products = await this.repos.masterCatalog.search(query);
-    return products.map((product) => ({
+  serialize(product: {
+    id: string;
+    sku: string | null;
+    name: string;
+    brand: string | null;
+    categorySlug: string | null;
+    section: string | null;
+    quantityLabel: string | null;
+    kind: "product" | "dish" | "service";
+    imageUrl: string | null;
+    suggestedMrp: string | null;
+    isVeg: boolean | null;
+  }) {
+    return {
       id: product.id,
+      sku: product.sku,
       name: product.name,
       brand: product.brand,
       categorySlug: product.categorySlug,
+      section: product.section,
+      quantityLabel: product.quantityLabel,
+      kind: product.kind,
       imageUrl: product.imageUrl,
+      isVeg: product.isVeg,
       suggestedMrpMinor: product.suggestedMrp
         ? Math.round(Number(product.suggestedMrp) * 100)
         : null,
-    }));
+    };
+  }
+
+  async search(query: string, categorySlug?: string) {
+    const products = await this.repos.masterCatalog.search(
+      query,
+      20,
+      categorySlug,
+    );
+    return products.map((product) => this.serialize(product));
+  }
+
+  async list(input: {
+    categorySlug?: string;
+    q?: string;
+    kind?: "product" | "dish" | "service";
+  }) {
+    const products = await this.repos.masterCatalog.listByCategory({
+      categorySlug: input.categorySlug,
+      query: input.q,
+      kind: input.kind,
+    });
+    const filters = [
+      ...new Set(
+        products
+          .map((product) => product.section)
+          .filter((section): section is string => Boolean(section)),
+      ),
+    ];
+    return {
+      filters,
+      data: products.map((product) => this.serialize(product)),
+    };
   }
 
   async createRequest(
@@ -197,30 +253,74 @@ export class VisualSearchService {
   constructor(
     private readonly repos: Repositories,
     private readonly config: Env,
+    private readonly media: MediaService,
   ) {}
 
-  async identify(input: {
-    imageAssetId: string;
-    lat: number;
-    lng: number;
-    radiusMeters: number;
-  }) {
-    const asset = await this.repos.media.findById(input.imageAssetId);
-    if (!asset) {
-      throw notFound("Image asset not found");
-    }
-
-    const labels = await this.identifyLabels(asset.url);
-    if (labels === null) {
+  async identify(
+    userId: string,
+    input: {
+      imageAssetId: string;
+      lat: number;
+      lng: number;
+      radiusMeters: number;
+    },
+  ) {
+    if (!this.config.gemini.apiKey) {
       return {
         matches: [],
         providerAvailable: false,
         message:
-          "Visual identification is not configured. Set VISUAL_SEARCH_API_URL and VISUAL_SEARCH_API_KEY to enable nearby in-stock matches.",
+          "Visual identification is not configured. Set GEMINI_API_KEY to enable nearby in-stock matches.",
       };
     }
 
-    if (labels.length === 0) {
+    const categories = await this.repos.vendor.listCategories();
+    if (categories.length === 0) {
+      return {
+        matches: [],
+        providerAvailable: true,
+        message: "No products could be identified in this photo.",
+      };
+    }
+
+    let classification;
+    try {
+      const original = await this.media.readContent(userId, input.imageAssetId);
+      classification = await classifyVisualSearch({
+        apiKey: this.config.gemini.apiKey,
+        bytes: original.bytes,
+        mimeType: original.mimeType,
+        categories: categories.map((category) => ({
+          slug: category.slug,
+          name: category.name,
+        })),
+      });
+    } catch (error) {
+      if (error instanceof AppError && error.statusCode === 422) {
+        return {
+          matches: [],
+          providerAvailable: true,
+          message: error.message,
+        };
+      }
+      throw error;
+    }
+
+    if (
+      !classification ||
+      (!classification.query && classification.labels.length === 0)
+    ) {
+      return {
+        matches: [],
+        providerAvailable: true,
+        message: "No products could be identified in this photo.",
+      };
+    }
+
+    const category = await this.repos.vendor.findCategoryBySlug(
+      classification.categorySlug,
+    );
+    if (!category) {
       return {
         matches: [],
         providerAvailable: true,
@@ -236,77 +336,76 @@ export class VisualSearchService {
       maxLng: box.maxLng,
       lat: input.lat,
       lng: input.lng,
+      categoryId: category.id,
       limit: 40,
     });
-
-    const matches: Array<{
-      productId: string;
-      vendorId: string;
-      name: string;
-      confidence: number;
-      imageUrl?: string | null;
-    }> = [];
-    const needles = labels.map((label) => label.toLowerCase());
-
-    for (const vendor of vendors) {
-      const products = await this.repos.catalog.listAvailableProductsByVendor(
-        vendor.id,
+    const nearby = vendors.filter((vendor) => {
+      const distance = haversineDistanceMeters(
+        input.lat,
+        input.lng,
+        Number(vendor.latitude),
+        Number(vendor.longitude),
       );
-      for (const row of products) {
-        const haystack = `${row.product.name} ${row.product.subtitle ?? ""}`.toLowerCase();
-        const hit = needles.find((needle) => haystack.includes(needle));
-        if (!hit) continue;
-        matches.push({
-          productId: row.product.id,
-          vendorId: vendor.id,
-          name: row.product.name,
-          confidence: 0.8,
-          imageUrl: row.product.imageUrl,
-        });
-        if (matches.length >= 12) break;
-      }
-      if (matches.length >= 12) break;
+      return distance <= input.radiusMeters;
+    });
+
+    if (nearby.length === 0) {
+      return {
+        matches: [],
+        providerAvailable: true,
+        message: "No nearby in-stock products matched the identified item.",
+      };
     }
 
+    const vendorIds = nearby.map((vendor) => vendor.id);
+    const [products, sponsoredVendorIds] = await Promise.all([
+      this.repos.catalog.listAvailableProductsByVendorIds(vendorIds),
+      this.repos.vendor.listActiveSponsoredVendorIds(vendorIds),
+    ]);
+    const vendorById = new Map(nearby.map((vendor) => [vendor.id, vendor]));
+
+    const hits: VisualSearchHit[] = [];
+    for (const row of products) {
+      const kind = productMatchKind(
+        row.product.name,
+        row.product.subtitle,
+        classification.query,
+        classification.labels,
+      );
+      if (!kind) continue;
+      const vendor = vendorById.get(row.product.vendorId);
+      if (!vendor) continue;
+      hits.push({
+        productId: row.product.id,
+        vendorId: vendor.id,
+        name: row.product.name,
+        imageUrl: row.product.imageUrl,
+        isSponsored: sponsoredVendorIds.has(vendor.id) || vendor.isSponsored,
+        exact: kind === "exact",
+        distanceMeters: haversineDistanceMeters(
+          input.lat,
+          input.lng,
+          Number(vendor.latitude),
+          Number(vendor.longitude),
+        ),
+      });
+    }
+
+    const ranked = rankVisualSearchHits(hits);
     return {
-      matches,
+      matches: ranked.map((hit) => ({
+        productId: hit.productId,
+        vendorId: hit.vendorId,
+        name: hit.name,
+        confidence: hit.exact ? 0.95 : 0.7,
+        imageUrl: hit.imageUrl,
+        isSponsored: hit.isSponsored,
+      })),
       providerAvailable: true,
       message:
-        matches.length > 0
+        ranked.length > 0
           ? "Nearby in-stock products matching this photo."
           : "No nearby in-stock products matched the identified item.",
     };
-  }
-
-  private async identifyLabels(imageUrl: string | null): Promise<string[] | null> {
-    if (!this.config.visualSearch.apiUrl || !this.config.visualSearch.apiKey) {
-      return null;
-    }
-    if (!imageUrl) {
-      throw unprocessable("Uploaded image is not available for identification");
-    }
-
-    const response = await fetch(this.config.visualSearch.apiUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${this.config.visualSearch.apiKey}`,
-      },
-      body: JSON.stringify({ imageUrl }),
-    });
-    if (!response.ok) {
-      throw unprocessable("Visual identification provider failed");
-    }
-    const payload = (await response.json()) as {
-      labels?: string[];
-      name?: string;
-    };
-    const labels = [
-      ...(payload.labels ?? []),
-      ...(payload.name ? [payload.name] : []),
-    ]
-      .map((label) => label.trim())
-      .filter(Boolean);
-    return labels;
   }
 }

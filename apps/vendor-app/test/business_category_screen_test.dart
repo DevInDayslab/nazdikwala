@@ -1,13 +1,88 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vendor_app/core/theme/app_colors.dart';
+import 'package:vendor_app/features/onboarding/application/platform_categories_provider.dart';
 import 'package:vendor_app/features/onboarding/data/device_location_service.dart';
 import 'package:vendor_app/core/storage/local_preferences.dart';
 import 'package:vendor_app/features/onboarding/domain/vendor_business_category.dart';
 import 'package:vendor_app/features/onboarding/presentation/business_category_screen.dart';
 import 'package:vendor_app/features/onboarding/presentation/shop_setup_screen.dart';
+
+const _testCategories = [
+  VendorBusinessCategory(
+    id: 'grocery-kirana',
+    label: 'Grocery & Kirana',
+    kind: VendorCategoryKind.shop,
+    vertical: BusinessCategory.retail,
+    placeholderIcon: LucideIcons.store,
+  ),
+  VendorBusinessCategory(
+    id: 'pharmacy-chemist',
+    label: 'Pharmacy & Chemist',
+    kind: VendorCategoryKind.shop,
+    vertical: BusinessCategory.retail,
+    placeholderIcon: LucideIcons.store,
+  ),
+  VendorBusinessCategory(
+    id: 'electronics-mobiles',
+    label: 'Electronics & Mobiles',
+    kind: VendorCategoryKind.shop,
+    vertical: BusinessCategory.retail,
+    placeholderIcon: LucideIcons.store,
+  ),
+  VendorBusinessCategory(
+    id: 'bakery-sweets',
+    label: 'Bakery & Sweets',
+    kind: VendorCategoryKind.shop,
+    vertical: BusinessCategory.food,
+    placeholderIcon: LucideIcons.store,
+  ),
+  VendorBusinessCategory(
+    id: 'restaurant-food',
+    label: 'Restaurant & Food',
+    kind: VendorCategoryKind.shop,
+    vertical: BusinessCategory.food,
+    placeholderIcon: LucideIcons.store,
+  ),
+  VendorBusinessCategory(
+    id: 'cafe-beverages',
+    label: 'Cafe & Beverages',
+    kind: VendorCategoryKind.shop,
+    vertical: BusinessCategory.food,
+    placeholderIcon: LucideIcons.store,
+  ),
+  VendorBusinessCategory(
+    id: 'plumbers',
+    label: 'Plumbers',
+    kind: VendorCategoryKind.serviceProvider,
+    vertical: BusinessCategory.services,
+    placeholderIcon: LucideIcons.store,
+  ),
+  VendorBusinessCategory(
+    id: 'electricians',
+    label: 'Electricians',
+    kind: VendorCategoryKind.serviceProvider,
+    vertical: BusinessCategory.services,
+    placeholderIcon: LucideIcons.store,
+  ),
+  VendorBusinessCategory(
+    id: 'salons-grooming',
+    label: 'Salons & Grooming',
+    kind: VendorCategoryKind.serviceProvider,
+    vertical: BusinessCategory.services,
+    placeholderIcon: LucideIcons.store,
+  ),
+  VendorBusinessCategory(
+    id: 'maid-labour',
+    label: 'Maid & Labour',
+    kind: VendorCategoryKind.serviceProvider,
+    vertical: BusinessCategory.services,
+    placeholderIcon: LucideIcons.store,
+  ),
+];
 
 class _FakeDeviceLocationService implements DeviceLocationService {
   @override
@@ -45,7 +120,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
-  Future<Widget> wrap(Widget child) async {
+  Future<Widget> wrap(
+    Widget child, {
+    bool withCategories = true,
+  }) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     return ProviderScope(
@@ -54,15 +132,37 @@ void main() {
         deviceLocationServiceProvider.overrideWithValue(
           _FakeDeviceLocationService(),
         ),
+        if (withCategories)
+          platformCategoriesProvider.overrideWith(
+            (ref) async => _testCategories,
+          ),
       ],
       child: MaterialApp(home: child),
     );
   }
 
-  test('official taxonomy has 14 shop and 11 service categories', () {
-    expect(VendorBusinessCategories.shop, hasLength(14));
-    expect(VendorBusinessCategories.serviceProviders, hasLength(11));
-    expect(VendorBusinessCategories.all, hasLength(25));
+  test('groups food and service slugs for onboarding cards', () {
+    expect(
+      VendorBusinessCategories.verticalFor(
+        slug: 'bakery-sweets',
+        kind: VendorCategoryKind.shop,
+      ),
+      BusinessCategory.food,
+    );
+    expect(
+      VendorBusinessCategories.verticalFor(
+        slug: 'grocery-kirana',
+        kind: VendorCategoryKind.shop,
+      ),
+      BusinessCategory.retail,
+    );
+    expect(
+      VendorBusinessCategories.verticalFor(
+        slug: 'maid-labour',
+        kind: VendorCategoryKind.serviceProvider,
+      ),
+      BusinessCategory.services,
+    );
   });
 
   testWidgets('category screen starts with nothing selected',
@@ -211,9 +311,15 @@ void main() {
       (WidgetTester tester) async {
     setPhoneSize(tester);
 
-    await tester.pumpWidget(await wrap(const ShopSetupScreen()));
+    await tester.pumpWidget(await wrap(const ShopSetupScreen(), withCategories: false));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump();
+
+    await tester.enterText(
+      find.byKey(const Key('store_name_field')),
+      'Sharma General Store',
+    );
     await tester.pump();
 
     await tester.tap(find.text('Next'));

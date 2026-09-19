@@ -1,0 +1,265 @@
+{
+  "categorySlug": "bakery-sweets",
+  "kind": "dish",
+  "filters": [
+    "Breads",
+    "Cakes",
+    "Indian sweets",
+    "Namkeen"
+  ],
+  "items": [
+    {
+      "sku": "bread-loaf",
+      "name": "White Bread Loaf",
+      "section": "Breads",
+      "suggestedMrpRupees": 40,
+      "image": "bread",
+      "isVeg": true
+    },
+    {
+      "sku": "brown-bread",
+      "name": "Brown Bread",
+      "section": "Breads",
+      "suggestedMrpRupees": 50,
+      "image": "bread",
+      "isVeg": true
+    },
+    {
+      "sku": "pav-pack",
+      "name": "Pav Pack",
+      "section": "Breads",
+      "suggestedMrpRupees": 30,
+      "image": "pav",
+      "isVeg": true
+    },
+    {
+      "sku": "bun",
+      "name": "Sweet Bun",
+      "section": "Breads",
+      "suggestedMrpRupees": 15,
+      "image": "bun",
+      "isVeg": true
+    },
+    {
+      "sku": "croissant",
+      "name": "Butter Croissant",
+      "section": "Breads",
+      "suggestedMrpRupees": 45,
+      "image": "croissant",
+      "isVeg": true
+    },
+    {
+      "sku": "black-forest",
+      "name": "Black Forest Slice",
+      "section": "Cakes",
+      "suggestedMrpRupees": 80,
+      "image": "cake",
+      "isVeg": true
+    },
+    {
+      "sku": "chocolate-pastry",
+      "name": "Chocolate Pastry",
+      "section": "Cakes",
+      "suggestedMrpRupees": 70,
+      "image": "cake",
+      "isVeg": true
+    },
+    {
+      "sku": "pineapple-cake-500g",
+      "name": "Pineapple Cake",
+      "section": "Cakes",
+      "suggestedMrpRupees": 350,
+      "image": "cake",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "cupcake",
+      "name": "Cupcake",
+      "section": "Cakes",
+      "suggestedMrpRupees": 40,
+      "image": "cupcake",
+      "isVeg": true
+    },
+    {
+      "sku": "gulab-jamun",
+      "name": "Gulab Jamun",
+      "section": "Indian sweets",
+      "suggestedMrpRupees": 180,
+      "image": "sweet",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "rasgulla",
+      "name": "Rasgulla",
+      "section": "Indian sweets",
+      "suggestedMrpRupees": 160,
+      "image": "sweet",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "jalebi",
+      "name": "Jalebi",
+      "section": "Indian sweets",
+      "suggestedMrpRupees": 140,
+      "image": "sweet",
+      "quantityLabel": "250 g",
+      "isVeg": true
+    },
+    {
+      "sku": "laddu",
+      "name": "Besan Laddu",
+      "section": "Indian sweets",
+      "suggestedMrpRupees": 200,
+      "image": "laddu",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "barfi",
+      "name": "Kaju Barfi",
+      "section": "Indian sweets",
+      "suggestedMrpRupees": 450,
+      "image": "barfi",
+      "quantityLabel": "250 g",
+      "isVeg": true
+    },
+    {
+      "sku": "peda",
+      "name": "Mathura Peda",
+      "section": "Indian sweets",
+      "suggestedMrpRupees": 220,
+      "image": "peda",
+      "quantityLabel": "250 g",
+      "isVeg": true
+    },
+    {
+      "sku": "samosa",
+      "name": "Samosa",
+      "section": "Namkeen",
+      "suggestedMrpRupees": 20,
+      "image": "samosa",
+      "isVeg": true
+    },
+    {
+      "sku": "kachori",
+      "name": "Kachori",
+      "section": "Namkeen",
+      "suggestedMrpRupees": 25,
+      "image": "samosa",
+      "isVeg": true
+    },
+    {
+      "sku": "mixture-250g",
+      "name": "Namkeen Mixture",
+      "section": "Namkeen",
+      "suggestedMrpRupees": 80,
+      "image": "namkeen",
+      "quantityLabel": "250 g",
+      "isVeg": true
+    },
+    {
+      "sku": "khari",
+      "name": "Khari Biscuit",
+      "section": "Namkeen",
+      "suggestedMrpRupees": 60,
+      "image": "biscuit",
+      "isVeg": true
+    },
+    {
+      "sku": "nankhatai",
+      "name": "Nankhatai",
+      "section": "Namkeen",
+      "suggestedMrpRupees": 90,
+      "image": "biscuit",
+      "isVeg": true
+    },
+    {
+      "sku": "multigrain-bread",
+      "name": "Multigrain Bread",
+      "section": "Breads",
+      "suggestedMrpRupees": 60,
+      "image": "bread",
+      "isVeg": true
+    },
+    {
+      "sku": "kulcha",
+      "name": "Kulcha Pack",
+      "section": "Breads",
+      "suggestedMrpRupees": 40,
+      "image": "pav",
+      "isVeg": true
+    },
+    {
+      "sku": "fruit-cake",
+      "name": "Fruit Cake Slice",
+      "section": "Cakes",
+      "suggestedMrpRupees": 70,
+      "image": "cake",
+      "isVeg": true
+    },
+    {
+      "sku": "red-velvet",
+      "name": "Red Velvet Slice",
+      "section": "Cakes",
+      "suggestedMrpRupees": 90,
+      "image": "cake",
+      "isVeg": true
+    },
+    {
+      "sku": "muffin-choc",
+      "name": "Chocolate Muffin",
+      "section": "Cakes",
+      "suggestedMrpRupees": 50,
+      "image": "cupcake",
+      "isVeg": true
+    },
+    {
+      "sku": "rasmalai",
+      "name": "Rasmalai",
+      "section": "Indian sweets",
+      "suggestedMrpRupees": 240,
+      "image": "sweet",
+      "quantityLabel": "4 pcs",
+      "isVeg": true
+    },
+    {
+      "sku": "soan-papdi",
+      "name": "Soan Papdi",
+      "section": "Indian sweets",
+      "suggestedMrpRupees": 120,
+      "image": "sweet",
+      "quantityLabel": "250 g",
+      "isVeg": true
+    },
+    {
+      "sku": "kalakand",
+      "name": "Kalakand",
+      "section": "Indian sweets",
+      "suggestedMrpRupees": 200,
+      "image": "barfi",
+      "quantityLabel": "250 g",
+      "isVeg": true
+    },
+    {
+      "sku": "bhujia-250g",
+      "name": "Bikaneri Bhujia",
+      "section": "Namkeen",
+      "suggestedMrpRupees": 70,
+      "image": "namkeen",
+      "quantityLabel": "250 g",
+      "isVeg": true
+    },
+    {
+      "sku": "mathri",
+      "name": "Mathri",
+      "section": "Namkeen",
+      "suggestedMrpRupees": 80,
+      "image": "namkeen",
+      "quantityLabel": "250 g",
+      "isVeg": true
+    }
+  ]
+}

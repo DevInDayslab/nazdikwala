@@ -1,0 +1,74 @@
+{
+  "categorySlug": "salons-grooming",
+  "kind": "service",
+  "filters": [
+    "Hair",
+    "Beard",
+    "Women"
+  ],
+  "items": [
+    {
+      "sku": "haircut",
+      "name": "Haircut",
+      "section": "Hair",
+      "suggestedMrpRupees": 250,
+      "image": "service"
+    },
+    {
+      "sku": "hair-spa",
+      "name": "Hair spa",
+      "section": "Hair",
+      "suggestedMrpRupees": 700,
+      "image": "service"
+    },
+    {
+      "sku": "hair-color",
+      "name": "Hair colour",
+      "section": "Hair",
+      "suggestedMrpRupees": 900,
+      "image": "service"
+    },
+    {
+      "sku": "beard-trim",
+      "name": "Beard trim",
+      "section": "Beard",
+      "suggestedMrpRupees": 150,
+      "image": "service"
+    },
+    {
+      "sku": "shave",
+      "name": "Shave",
+      "section": "Beard",
+      "suggestedMrpRupees": 120,
+      "image": "service"
+    },
+    {
+      "sku": "cleanup",
+      "name": "Face cleanup",
+      "section": "Women",
+      "suggestedMrpRupees": 500,
+      "image": "service"
+    },
+    {
+      "sku": "threading",
+      "name": "Threading",
+      "section": "Women",
+      "suggestedMrpRupees": 40,
+      "image": "service"
+    },
+    {
+      "sku": "waxing-arms",
+      "name": "Arms waxing",
+      "section": "Women",
+      "suggestedMrpRupees": 250,
+      "image": "service"
+    },
+    {
+      "sku": "bridal-makeup",
+      "name": "Party makeup",
+      "section": "Women",
+      "suggestedMrpRupees": 1500,
+      "image": "service"
+    }
+  ]
+}

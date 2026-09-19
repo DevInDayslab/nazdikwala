@@ -34,17 +34,15 @@ const _devFixed = GeoCoordinates(
 
 LocationService _service({
   PermissionStatus permission = PermissionStatus.granted,
-  bool serviceEnabled = true,
   Position? lastKnown,
   Future<Position> Function(LocationSettings settings)? currentPosition,
   GeoCoordinates? Function()? devFixedLocation,
 }) {
   return LocationService(
     requestPermission: () async => permission,
-    isServiceEnabled: () async => serviceEnabled,
     lastKnownPosition: () async => lastKnown,
-    currentPosition: currentPosition ??
-        (_) async => _position(timestamp: DateTime.now()),
+    currentPosition:
+        currentPosition ?? (_) async => _position(timestamp: DateTime.now()),
     devFixedLocation: devFixedLocation,
   );
 }
@@ -102,7 +100,13 @@ void main() {
 
     expect(
       service.readDevicePosition(),
-      throwsA(isA<DeviceLocationException>()),
+      throwsA(
+        isA<DeviceLocationException>().having(
+          (error) => error.failure,
+          'failure',
+          DeviceLocationFailure.permissionDenied,
+        ),
+      ),
     );
   });
 
@@ -180,7 +184,6 @@ void main() {
         return PermissionStatus.denied;
       },
       checkPermission: () async => PermissionStatus.granted,
-      isServiceEnabled: () async => true,
       lastKnownPosition: () async => null,
       currentPosition: (_) async => throw Exception('unused'),
     );
@@ -189,7 +192,7 @@ void main() {
     expect(requested, isFalse);
   });
 
-  test('GPS request uses a 5 second timeLimit', () async {
+  test('GPS request uses a 20 second timeLimit', () async {
     Duration? timeLimit;
     final service = _service(
       lastKnown: null,
@@ -201,6 +204,25 @@ void main() {
 
     await service.readDevicePosition();
 
-    expect(timeLimit, const Duration(seconds: 5));
+    expect(timeLimit, const Duration(seconds: 20));
+  });
+
+  test('maps disabled GPS to a service-disabled failure', () async {
+    final service = _service(
+      lastKnown: null,
+      currentPosition: (_) async =>
+          throw const LocationServiceDisabledException(),
+    );
+
+    expect(
+      service.readDevicePosition(),
+      throwsA(
+        isA<DeviceLocationException>().having(
+          (error) => error.failure,
+          'failure',
+          DeviceLocationFailure.serviceDisabled,
+        ),
+      ),
+    );
   });
 }

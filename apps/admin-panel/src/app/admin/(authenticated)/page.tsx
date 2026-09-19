@@ -14,21 +14,20 @@ import {
   StatCard,
 } from "@/components/admin/ui";
 import {
+  fetchCustomListings,
   fetchDashboard,
-  fetchMasterProductRequests,
   fetchPendingVendors,
-  reviewMasterProductRequest,
+  reviewCustomListing,
   verifyVendor,
 } from "@/lib/admin-api";
 import { getApiErrorMessage } from "@/features/auth/auth-context";
 import { resolveMediaUrl } from "@/lib/api-client";
 import type {
   DashboardStats,
-  MasterProductRequest,
   VendorSummary,
 } from "@/lib/types";
 
-const PENDING_REQUESTS_HREF = "/admin/catalogue?tab=requests";
+const PENDING_LISTINGS_HREF = "/admin/catalogue?tab=listings";
 
 function formatRupees(mrpMinor: number) {
   return `₹${(mrpMinor / 100).toFixed(mrpMinor % 100 === 0 ? 0 : 2)}`;
@@ -37,9 +36,9 @@ function formatRupees(mrpMinor: number) {
 export default function AdminDashboardPage() {
   const [dashboard, setDashboard] = useState<DashboardStats | null>(null);
   const [pendingVendors, setPendingVendors] = useState<VendorSummary[]>([]);
-  const [pendingRequests, setPendingRequests] = useState<MasterProductRequest[]>(
-    [],
-  );
+  const [pendingListings, setPendingListings] = useState<
+    Array<Record<string, unknown>>
+  >([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
@@ -48,14 +47,14 @@ export default function AdminDashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const [stats, pending, requests] = await Promise.all([
+      const [stats, pending, listings] = await Promise.all([
         fetchDashboard(),
         fetchPendingVendors(),
-        fetchMasterProductRequests({ status: "PENDING", limit: 25, offset: 0 }),
+        fetchCustomListings({ kind: "product", limit: 25, offset: 0 }),
       ]);
       setDashboard(stats);
       setPendingVendors(pending.data ?? []);
-      setPendingRequests(requests.data ?? []);
+      setPendingListings(listings.data ?? []);
     } catch (err) {
       setError(getApiErrorMessage(err));
     } finally {
@@ -80,13 +79,13 @@ export default function AdminDashboardPage() {
   }
 
   async function handleReview(
-    requestId: string,
-    status: "APPROVED" | "REJECTED",
+    listingId: string,
+    action: "clear" | "add_to_master",
   ) {
-    setBusyRequestId(requestId);
+    setBusyRequestId(listingId);
     setError(null);
     try {
-      await reviewMasterProductRequest(requestId, status);
+      await reviewCustomListing(listingId, action, "product");
       await load();
     } catch (err) {
       setError(getApiErrorMessage(err));
@@ -121,9 +120,9 @@ export default function AdminDashboardPage() {
           <StatCard label="Pending vendors" value={dashboard.pendingVendorCount} />
           <StatCard label="Pending reports" value={dashboard.pendingReportCount} />
           <StatCard
-            href={PENDING_REQUESTS_HREF}
-            label="Addition requests"
-            value={dashboard.pendingProductRequestCount ?? pendingRequests.length}
+            href={PENDING_LISTINGS_HREF}
+            label="Custom listings"
+            value={pendingListings.length}
           />
           <StatCard label="Disputed orders" value={dashboard.disputedOrderCount} />
           <StatCard label="Active ads" value={dashboard.activeAdCampaignCount} />
@@ -138,35 +137,43 @@ export default function AdminDashboardPage() {
       {!loading ? (
         <Panel
           action={
-            <Link className="detail-link" href={PENDING_REQUESTS_HREF}>
+            <Link className="detail-link" href={PENDING_LISTINGS_HREF}>
               View all
             </Link>
           }
-          title="Pending product addition requests"
+          title="Custom listings to review"
         >
-          {pendingRequests.length === 0 ? (
-            <EmptyState label="No pending addition requests." />
+          {pendingListings.length === 0 ? (
+            <EmptyState label="No custom listings waiting for review." />
           ) : (
             <div className="table-wrap">
               <table className="data-table">
                 <thead>
                   <tr>
                     <th>Photo</th>
-                    <th>Product</th>
-                    <th>MRP</th>
-                    <th>Requested</th>
+                    <th>Item</th>
+                    <th>Price</th>
+                    <th>Created</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {pendingRequests.map((request) => (
-                    <tr key={request.id}>
+                  {pendingListings.map((listing) => {
+                    const id = listing.id as string;
+                    const imageUrl = resolveMediaUrl(
+                      listing.imageUrl as string | null,
+                    );
+                    const priceMinor = Number(
+                      listing.priceMinor ?? listing.mrpMinor ?? 0,
+                    );
+                    return (
+                    <tr key={id}>
                       <td>
-                        {resolveMediaUrl(request.imageUrl) ? (
+                        {imageUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             alt=""
-                            src={resolveMediaUrl(request.imageUrl)!}
+                            src={imageUrl}
                             style={{
                               width: 40,
                               height: 40,
@@ -179,31 +186,31 @@ export default function AdminDashboardPage() {
                         )}
                       </td>
                       <td>
-                        <strong>{request.name}</strong>
-                        <p className="muted small">{request.description}</p>
+                        <strong>{listing.name as string}</strong>
                       </td>
-                      <td>{formatRupees(request.mrpMinor)}</td>
-                      <td>{formatDate(request.createdAt)}</td>
+                      <td>{formatRupees(priceMinor)}</td>
+                      <td>{formatDate(listing.createdAt as string)}</td>
                       <td className="actions-cell">
                         <button
-                          className="primary-button small"
-                          disabled={busyRequestId === request.id}
-                          onClick={() => void handleReview(request.id, "APPROVED")}
+                          className="secondary-button small"
+                          disabled={busyRequestId === id}
+                          onClick={() => void handleReview(id, "clear")}
                           type="button"
                         >
-                          Approve
+                          Mark reviewed
                         </button>
                         <button
-                          className="secondary-button small"
-                          disabled={busyRequestId === request.id}
-                          onClick={() => void handleReview(request.id, "REJECTED")}
+                          className="primary-button small"
+                          disabled={busyRequestId === id}
+                          onClick={() => void handleReview(id, "add_to_master")}
                           type="button"
                         >
-                          Deny
+                          Add to master
                         </button>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

@@ -9,8 +9,10 @@ import '../../../core/theme/app_responsive.dart';
 import '../../ads/application/ad_provider.dart';
 import '../../ads/data/ad_ui_mapper.dart';
 import '../../discovery/application/discovery_provider.dart';
+import '../../discovery/application/discovery_radius.dart';
 import '../../discovery/data/discovery_models.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
+import '../../discovery/presentation/premium_radius_chips.dart';
 import '../../home/data/home_feed_models.dart';
 import '../../profile/application/profile_provider.dart';
 import '../../products/presentation/product_navigation.dart';
@@ -141,7 +143,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   DiscoveryQueryParams _exploreParamsFor(ExploreChipId chip) {
+    final isPremium = ref.watch(profileProvider).isPremium;
     return exploreDiscoveryParams.copyWith(
+      radiusMeters: clientDiscoveryRadius(
+        isPremium: isPremium,
+        premiumRadiusMeters: ref.watch(premiumRadiusMetersProvider),
+      ),
       vendorKind: _chipVendorKind(chip),
       category: chip == ExploreChipId.food ? 'restaurant-food' : null,
     );
@@ -258,6 +265,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             onCameraTap: () => VisualSearchCameraModal.show(context),
             onQrTap: () => ShopQrScannerModal.show(context),
           ),
+          if (isPremium) ...[
+            VGapPx(10),
+            PremiumRadiusChips(
+              selectedMeters: ref.watch(premiumRadiusMetersProvider),
+              onSelected: (meters) => ref
+                  .read(premiumRadiusMetersProvider.notifier)
+                  .setRadiusMeters(meters),
+            ),
+          ],
           VGapPx(exploring ? 4 : 18),
           Expanded(
             child: _hasLiveQuery
@@ -339,7 +355,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }) {
     if (!AppConfig.useApi) {
       if (awaitingDebounce) {
-        return const Center(child: CircularProgressIndicator());
+        return const ExploreSkeletonList();
       }
         return SearchResultsBody(
           query: query,
@@ -353,21 +369,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
     if (apiResults == null ||
         (apiResults.isLoading && !apiResults.hasValue)) {
-      return const Center(child: CircularProgressIndicator());
+      return const ExploreSkeletonList();
     }
 
     return apiResults.when(
       skipLoadingOnReload: true,
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const ExploreSkeletonList(),
       error: (error, _) => SearchErrorBody(
         message: error.toString(),
         onRetry: () => ref.invalidate(searchTabResultsProvider(query)),
       ),
       data: (result) {
-        final organic = [
-          ...result.products.map(VendorUiMapper.toSearchResultFromProduct),
-          ...result.vendors.map(VendorUiMapper.toSearchResultFromVendor),
-        ];
         final coordinates = ref.watch(currentCoordinatesProvider);
         final ads = ref.watch(
           searchAdPlacementsProvider((
@@ -382,8 +394,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               placements.map(AdUiMapper.toSearchResult).toList(),
           orElse: () => const <SearchResultItem>[],
         );
-        final merged = _mergeSponsoredResults(organic, sponsored);
         final isPremium = ref.watch(profileProvider).isPremium;
+        final merged = mergeSearchShopResults(
+          products: result.products
+              .map(VendorUiMapper.toSearchResultFromProduct)
+              .toList(),
+          vendors: result.vendors
+              .map(VendorUiMapper.toSearchResultFromVendor)
+              .toList(),
+          sponsored: sponsored,
+          capUniqueShops: !isPremium,
+        );
         return SearchResultsBody(
           query: query,
           results: merged,
@@ -407,32 +428,5 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       case ExploreChipId.all:
         return null;
     }
-  }
-
-  List<SearchResultItem> _mergeSponsoredResults(
-    List<SearchResultItem> organic,
-    List<SearchResultItem> sponsored,
-  ) {
-    if (sponsored.isEmpty) return organic;
-    final sponsoredIds = sponsored
-        .map((item) => item.productId ?? item.shopId)
-        .whereType<String>()
-        .toSet();
-    final filteredOrganic = organic.where((item) {
-      final id = item.productId ?? item.shopId;
-      return id == null || !sponsoredIds.contains(id);
-    }).toList();
-
-    final merged = <SearchResultItem>[...filteredOrganic];
-    var insertIndex = 1;
-    for (final item in sponsored.take(2)) {
-      if (insertIndex > merged.length) {
-        merged.add(item);
-      } else {
-        merged.insert(insertIndex, item);
-        insertIndex += 4;
-      }
-    }
-    return merged;
   }
 }

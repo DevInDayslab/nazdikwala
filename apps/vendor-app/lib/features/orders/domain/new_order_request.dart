@@ -82,6 +82,37 @@ class NewOrderRequest {
           : totalAmountMinor - deliveryFeeMinor) +
       feeMinor;
 
+  factory NewOrderRequest.fromVendorOrder(VendorOrder order) {
+    final name = order.customerName.trim().isEmpty
+        ? 'Customer'
+        : order.customerName.trim();
+    final isPickup = order.isPickup;
+    return NewOrderRequest(
+      customerName: name,
+      customerInitials: _initialsFor(name),
+      customerPhotoUrl: order.customerPhotoUrl,
+      distanceLabel: isPickup
+          ? pickupCollectCopy
+          : order.distanceLabel == null
+          ? 'Distance unavailable'
+          : '${order.distanceLabel} away',
+      shopDistanceLabel: order.distanceLabel,
+      phoneLabel: '',
+      phoneE164: '',
+      totalLabel: order.totalLabel,
+      items: [
+        for (final summary in order.itemSummaries)
+          _lineItemFromSummary(summary),
+      ],
+      taxesLabel: '—',
+      deliveryAddress: isPickup ? pickupAddressCopy : 'Address not available',
+      acceptWindow: order.acceptWindow ?? remainingAcceptWindow(order.expiresAt),
+      expiresAt: order.expiresAt,
+      deliveryFeeMinor: 0,
+      fulfillmentType: order.fulfillmentTypeCode,
+    );
+  }
+
   /// Sample request used for UI preview until order APIs are wired.
   static const preview = NewOrderRequest(
     customerName: 'Rahul Sharma',
@@ -106,5 +137,31 @@ class NewOrderRequest {
     chatThreadId: 'rahul',
     deliveryFeeMinor: 4000,
     totalAmountMinor: 49000,
+  );
+}
+
+String _initialsFor(String name) {
+  final parts = name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((part) => part.isNotEmpty)
+      .toList();
+  if (parts.isEmpty) return 'NA';
+  if (parts.length == 1) {
+    final word = parts.first;
+    return word.substring(0, word.length >= 2 ? 2 : 1).toUpperCase();
+  }
+  return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+}
+
+NewOrderLineItem _lineItemFromSummary(String summary) {
+  final match = RegExp(r'^(\d+)x\s+(.+)$').firstMatch(summary.trim());
+  if (match == null) {
+    return NewOrderLineItem(quantity: 1, name: summary, priceLabel: '');
+  }
+  return NewOrderLineItem(
+    quantity: int.parse(match.group(1)!),
+    name: match.group(2)!,
+    priceLabel: '',
   );
 }

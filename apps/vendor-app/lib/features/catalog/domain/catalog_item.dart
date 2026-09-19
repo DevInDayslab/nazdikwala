@@ -13,37 +13,48 @@ class CatalogItem {
     this.imageUrl,
     this.masterProductId,
     this.masterProductName,
+    this.mrpRupees,
+    this.catalogSectionId,
   });
 
   final String id;
   final String name;
   final String description;
   final String priceLabel;
-  final CatalogItemCategory category;
+
+  /// Vendor-defined section label (e.g. Snacks, Services).
+  final String category;
   final bool isAvailable;
 
   /// Optional local asset path or remote URL for the list thumbnail.
   final String? imageUrl;
   final String? masterProductId;
   final String? masterProductName;
+  final int? mrpRupees;
+  final String? catalogSectionId;
 
-  /// Numeric rupees parsed from [priceLabel] for edit forms (display helper).
+  /// Selling price in rupees parsed from [priceLabel].
   int get priceRupees {
     final digits = priceLabel.replaceAll(RegExp(r'[^\d]'), '');
     return int.tryParse(digits) ?? 0;
   }
+
+  int get displayMrpRupees => mrpRupees ?? priceRupees;
 
   CatalogItem copyWith({
     String? id,
     String? name,
     String? description,
     String? priceLabel,
-    CatalogItemCategory? category,
+    String? category,
     bool? isAvailable,
     String? imageUrl,
     String? masterProductId,
     String? masterProductName,
+    int? mrpRupees,
+    String? catalogSectionId,
     bool clearMasterProduct = false,
+    bool clearCatalogSection = false,
   }) {
     return CatalogItem(
       id: id ?? this.id,
@@ -53,24 +64,32 @@ class CatalogItem {
       category: category ?? this.category,
       isAvailable: isAvailable ?? this.isAvailable,
       imageUrl: imageUrl ?? this.imageUrl,
-      masterProductId:
-          clearMasterProduct ? null : masterProductId ?? this.masterProductId,
+      masterProductId: clearMasterProduct
+          ? null
+          : masterProductId ?? this.masterProductId,
       masterProductName: clearMasterProduct
           ? null
           : masterProductName ?? this.masterProductName,
+      mrpRupees: mrpRupees ?? this.mrpRupees,
+      catalogSectionId: clearCatalogSection
+          ? null
+          : catalogSectionId ?? this.catalogSectionId,
     );
   }
 }
 
-enum CatalogItemCategory { snacks, dairy, services, other }
-
-extension CatalogItemCategoryX on CatalogItemCategory {
-  String get label => switch (this) {
-    CatalogItemCategory.snacks => 'Snacks',
-    CatalogItemCategory.dairy => 'Dairy',
-    CatalogItemCategory.services => 'Services',
-    CatalogItemCategory.other => 'Other',
-  };
+List<String> mergeCatalogCategories(
+  Iterable<String> preferred, [
+  Iterable<String> fromItems = const [],
+]) {
+  final seen = <String>{};
+  final out = <String>[];
+  for (final raw in [...preferred, ...fromItems]) {
+    final name = raw.trim();
+    if (name.isEmpty) continue;
+    if (seen.add(name.toLowerCase())) out.add(name);
+  }
+  return out;
 }
 
 /// Preview catalogue matching the Catalog Manager design mock.
@@ -81,36 +100,43 @@ abstract final class CatalogPreviewData {
       name: 'Parle-G Biscuits',
       description: 'Glucose biscuits pack',
       priceLabel: '₹10',
-      category: CatalogItemCategory.snacks,
+      category: 'Snacks',
       isAvailable: true,
       imageUrl: 'assets/images/catalog/parle_g.jpg',
+      catalogSectionId: 'preview-snacks',
     ),
     CatalogItem(
       id: 'maggi',
       name: 'Maggi 2-Minute',
       description: 'Instant noodles 70g',
       priceLabel: '₹14',
-      category: CatalogItemCategory.snacks,
+      category: 'Snacks',
       isAvailable: false,
       imageUrl: 'assets/images/catalog/maggi.jpg',
+      catalogSectionId: 'preview-snacks',
     ),
     CatalogItem(
       id: 'amul-milk',
       name: 'Amul Milk 500ml',
       description: 'Toned milk, 500ml pouch',
       priceLabel: '₹30',
-      category: CatalogItemCategory.dairy,
+      category: 'Dairy',
       isAvailable: true,
       imageUrl: 'assets/images/catalog/amul_milk.jpg',
+      catalogSectionId: 'preview-dairy',
     ),
     CatalogItem(
       id: 'ac-gas',
       name: 'AC Gas Refill',
       description: 'Home AC gas refill service',
       priceLabel: '₹800',
-      category: CatalogItemCategory.services,
+      category: 'Services',
       isAvailable: true,
       imageUrl: 'assets/images/catalog/ac_gas.jpg',
+      catalogSectionId: 'preview-services',
     ),
   ];
+
+  static List<String> get categories =>
+      mergeCatalogCategories(const [], items.map((item) => item.category));
 }

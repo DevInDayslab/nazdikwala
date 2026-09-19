@@ -1,4 +1,5 @@
 import 'package:customer_app/features/discovery/application/discovery_provider.dart';
+import 'package:customer_app/features/discovery/application/discovery_radius.dart';
 import 'package:customer_app/features/discovery/data/discovery_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -19,12 +20,26 @@ void main() {
     expect(exploreDiscoveryParams.limit, kDiscoveryPageLimit);
     expect(homeDiscoveryParams.limit, kDiscoveryPageLimit);
     expect(shopsDiscoveryParams.limit, kDiscoveryPageLimit);
+    expect(shopsDiscoveryParams.radiusMeters, kPremiumDefaultRadiusMeters);
     expect(exploreDiscoveryParams.radiusMeters, homeDiscoveryParams.radiusMeters);
     expect(kVendorProductsPreviewLimit, 10);
-    expect(kSearchRadiusMeters, 50000);
     expect(kSearchTabRadiusMeters, 5000);
-    expect(kSearchPageLimit, 20);
-    expect(kSearchPageLimit, lessThan(kDiscoveryPageLimit));
+  });
+
+  test('home typed search uses the same 5 km search contract', () {
+    const query = DiscoveryQuery(
+      lat: 23.25,
+      lng: 77.41,
+      radiusMeters: kSearchTabRadiusMeters,
+      query: 'atta',
+      surface: kSearchSurface,
+      limit: kDiscoveryPageLimit,
+    );
+
+    expect(query.toQueryParameters()['surface'], 'search');
+    expect(query.toQueryParameters()['radiusMeters'], 5000);
+    expect(query.toQueryParameters()['query'], 'atta');
+    expect(identical(searchResultsProvider, searchTabResultsProvider), isTrue);
   });
 
   test('search tab discovery query sends surface=search', () {

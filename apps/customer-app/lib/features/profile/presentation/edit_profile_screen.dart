@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +12,7 @@ import '../../../core/theme/app_responsive.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../application/profile_provider.dart';
 import '../data/profile_models.dart';
+import 'profile_photo_picker.dart';
 import 'profile_screen.dart';
 import 'widgets/edit_profile_widgets.dart';
 
@@ -29,6 +32,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   var _initialized = false;
   var _hydratedFromApi = false;
   var _isSaving = false;
+  var _isUploadingAvatar = false;
 
   @override
   void initState() {
@@ -59,10 +63,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         : onboarding.fullName;
     _emailController.text = profile.email;
     _cityController.text = profile.addresses.isNotEmpty
-        ? profile.addresses.firstWhere(
-            (address) => address.isDefault,
-            orElse: () => profile.addresses.first,
-          ).city
+        ? profile.addresses
+              .firstWhere(
+                (address) => address.isDefault,
+                orElse: () => profile.addresses.first,
+              )
+              .city
         : onboarding.city;
     _dateOfBirth = profile.dateOfBirth;
     _gender = profile.gender;
@@ -178,6 +184,37 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     setState(() => _gender = selected);
   }
 
+  Future<void> _changeAvatar() async {
+    final picked = await pickProfilePhoto(context);
+    if (!mounted || picked == null) return;
+
+    setState(() => _isUploadingAvatar = true);
+    try {
+      final bytes = await picked.readAsBytes();
+      await ref.read(profileProvider.notifier).updateProfileImage(bytes);
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Profile photo updated')));
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isUploadingAvatar = false);
+      }
+    }
+  }
+
   bool _isValidEmail(String email) {
     return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email);
   }
@@ -186,9 +223,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final name = _nameController.text.trim();
     final email = _emailController.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Name is required')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Name is required')));
       return;
     }
     if (email.isNotEmpty && !_isValidEmail(email)) {
@@ -198,43 +235,34 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       return;
     }
 
-    setState(() => _isSaving = true);
-    try {
-      ref.read(onboardingProvider.notifier).setFullName(name);
-      ref
-          .read(onboardingProvider.notifier)
-          .setAddress(city: _cityController.text.trim());
-      await ref.read(profileProvider.notifier).saveProfileDetails(
-            name: name,
-            email: email.isEmpty ? null : email,
-            gender: _gender.isEmpty ? null : _gender,
-            dateOfBirth: _dateOfBirth,
-            city: _cityController.text.trim(),
-          );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profile updated')),
-      );
-      context.pop();
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            error.toString().replaceFirst('Exception: ', ''),
+    final messenger = ScaffoldMessenger.of(context);
+    ref.read(onboardingProvider.notifier).setFullName(name);
+    ref
+        .read(onboardingProvider.notifier)
+        .setAddress(city: _cityController.text.trim());
+    context.pop();
+    unawaited(() async {
+      try {
+        await ref.read(profileProvider.notifier).saveProfileDetails(
+              name: name,
+              email: email.isEmpty ? null : email,
+              gender: _gender.isEmpty ? null : _gender,
+              dateOfBirth: _dateOfBirth,
+              city: _cityController.text.trim(),
+            );
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Profile updated')),
+        );
+      } on ApiException catch (error) {
+        messenger.showSnackBar(SnackBar(content: Text(error.message)));
+      } catch (error) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(error.toString().replaceFirst('Exception: ', '')),
           ),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isSaving = false);
+        );
       }
-    }
+    }());
   }
 
   void _discard() {
@@ -260,21 +288,19 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     );
     final avatarUrl = profile.profileImageUrl;
 
-    if (profile.isLoading && !profile.isLoaded) {
+    if (profile.errorMessage != null && !profile.isLoaded) {
       return Scaffold(
         backgroundColor: AppColors.homeBg,
         body: SafeArea(
           child: Center(
-            child: profile.errorMessage == null
-                ? const CircularProgressIndicator()
-                : Padding(
-                    padding: r.screenPadding,
-                    child: Text(
-                      profile.errorMessage!,
-                      textAlign: TextAlign.center,
-                      style: r.bodyMedium.copyWith(color: AppColors.error),
-                    ),
-                  ),
+            child: Padding(
+              padding: r.screenPadding,
+              child: Text(
+                profile.errorMessage!,
+                textAlign: TextAlign.center,
+                style: r.bodyMedium.copyWith(color: AppColors.error),
+              ),
+            ),
           ),
         ),
       );
@@ -300,6 +326,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   VGapPx(24),
                   EditProfileAvatar(
                     avatarUrl: avatarUrl,
+                    onChangeAvatar: _changeAvatar,
+                    isUploading: _isUploadingAvatar,
                   ),
                   VGapPx(28),
                   EditProfileField(

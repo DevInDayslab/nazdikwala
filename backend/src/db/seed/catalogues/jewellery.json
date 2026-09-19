@@ -1,0 +1,152 @@
+{
+  "categorySlug": "jewellery",
+  "kind": "product",
+  "filters": [
+    "Earrings",
+    "Necklaces",
+    "Bangles",
+    "Rings"
+  ],
+  "items": [
+    {
+      "sku": "gold-plated-earrings",
+      "name": "Gold Plated Earrings",
+      "section": "Earrings",
+      "suggestedMrpRupees": 1299,
+      "image": "earrings"
+    },
+    {
+      "sku": "jhumka",
+      "name": "Jhumka Earrings",
+      "section": "Earrings",
+      "suggestedMrpRupees": 499,
+      "image": "earrings"
+    },
+    {
+      "sku": "studs",
+      "name": "Stone Studs",
+      "section": "Earrings",
+      "suggestedMrpRupees": 299,
+      "image": "earrings"
+    },
+    {
+      "sku": "silver-chain",
+      "name": "Silver Chain",
+      "section": "Necklaces",
+      "suggestedMrpRupees": 899,
+      "image": "necklace"
+    },
+    {
+      "sku": "mangalsutra-fashion",
+      "name": "Fashion Mangalsutra",
+      "section": "Necklaces",
+      "suggestedMrpRupees": 699,
+      "image": "necklace"
+    },
+    {
+      "sku": "pendant-set",
+      "name": "Pendant Set",
+      "section": "Necklaces",
+      "suggestedMrpRupees": 799,
+      "image": "necklace"
+    },
+    {
+      "sku": "bangle-set",
+      "name": "Bangle Set",
+      "section": "Bangles",
+      "suggestedMrpRupees": 499,
+      "image": "bangles"
+    },
+    {
+      "sku": "kada",
+      "name": "Kada",
+      "section": "Bangles",
+      "suggestedMrpRupees": 399,
+      "image": "bangles"
+    },
+    {
+      "sku": "bracelet",
+      "name": "Bracelet",
+      "section": "Bangles",
+      "suggestedMrpRupees": 349,
+      "image": "bracelet"
+    },
+    {
+      "sku": "ring-adjustable",
+      "name": "Adjustable Ring",
+      "section": "Rings",
+      "suggestedMrpRupees": 199,
+      "image": "ring"
+    },
+    {
+      "sku": "toe-rings",
+      "name": "Toe Rings Pair",
+      "section": "Rings",
+      "suggestedMrpRupees": 149,
+      "image": "ring"
+    },
+    {
+      "sku": "nose-pin",
+      "name": "Nose Pin",
+      "section": "Rings",
+      "suggestedMrpRupees": 99,
+      "image": "nosepin"
+    },
+    {
+      "sku": "chandbali",
+      "name": "Chandbali Earrings",
+      "section": "Earrings",
+      "suggestedMrpRupees": 599,
+      "image": "earrings"
+    },
+    {
+      "sku": "oxidised-necklace",
+      "name": "Oxidised Necklace",
+      "section": "Necklaces",
+      "suggestedMrpRupees": 449,
+      "image": "necklace"
+    },
+    {
+      "sku": "meenakari-bangles",
+      "name": "Meenakari Bangles",
+      "section": "Bangles",
+      "suggestedMrpRupees": 399,
+      "image": "bangles"
+    },
+    {
+      "sku": "couple-rings",
+      "name": "Couple Rings",
+      "section": "Rings",
+      "suggestedMrpRupees": 349,
+      "image": "ring"
+    },
+    {
+      "sku": "anklet",
+      "name": "Silver Anklet Pair",
+      "section": "Bangles",
+      "suggestedMrpRupees": 299,
+      "image": "bracelet"
+    },
+    {
+      "sku": "maang-tikka",
+      "name": "Maang Tikka",
+      "section": "Necklaces",
+      "suggestedMrpRupees": 249,
+      "image": "necklace"
+    },
+    {
+      "sku": "pearl-studs",
+      "name": "Pearl Studs",
+      "section": "Earrings",
+      "suggestedMrpRupees": 199,
+      "image": "earrings"
+    },
+    {
+      "sku": "statement-ring",
+      "name": "Statement Ring",
+      "section": "Rings",
+      "suggestedMrpRupees": 249,
+      "image": "ring"
+    }
+  ]
+}

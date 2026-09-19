@@ -39,4 +39,14 @@ describe("health endpoint", () => {
       expect(body.database).toBe("connected");
     }
   });
+
+  it("serves bundled category images", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/static/categories/grocery-kirana.png",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(String(response.headers["content-type"])).toContain("image/png");
+    expect(response.rawPayload.length).toBeGreaterThan(1000);
+  });
 });

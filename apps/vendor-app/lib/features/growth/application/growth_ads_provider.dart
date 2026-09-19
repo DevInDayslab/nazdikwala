@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../jobs/presentation/post_job_screen.dart';
 import '../data/growth_ads_repository_impl.dart';
 import '../domain/growth_ads.dart';
 
@@ -33,6 +34,9 @@ Future<void> createAdCampaign(
   required String name,
   required AdPromotionType adType,
   String? productId,
+  String? categoryId,
+  String? jobId,
+  String? imageUrl,
   required int budgetRupees,
   int? dailyBudgetRupees,
   required int bidRupees,
@@ -44,6 +48,9 @@ Future<void> createAdCampaign(
     name: name,
     adType: adType,
     productId: productId,
+    categoryId: categoryId,
+    jobId: jobId,
+    imageUrl: imageUrl,
     budgetMinor: budgetRupees * 100,
     dailyBudgetMinor: dailyBudgetRupees != null ? dailyBudgetRupees * 100 : null,
     bidAmountMinor: bidRupees * 100,
@@ -52,3 +59,29 @@ Future<void> createAdCampaign(
   );
   ref.invalidate(growthAdsProvider);
 }
+
+class AdCategoryOption {
+  const AdCategoryOption({required this.id, required this.name});
+
+  final String id;
+  final String name;
+}
+
+final adCategoriesProvider = FutureProvider<List<AdCategoryOption>>((ref) async {
+  if (!AppConfig.useApi) return const [];
+  final body = await ref.watch(apiClientProvider).getJson('/v1/categories');
+  final rows = body['data'] as List<dynamic>? ?? [];
+  return [
+    for (final row in rows)
+      AdCategoryOption(
+        id: (row as Map<String, dynamic>)['id'] as String? ?? '',
+        name: row['name'] as String? ?? 'Category',
+      ),
+  ].where((item) => item.id.isNotEmpty).toList();
+});
+
+final vendorJobsListProvider =
+    FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  if (!AppConfig.useApi) return const [];
+  return ref.watch(vendorJobsRepositoryProvider).listJobs();
+});

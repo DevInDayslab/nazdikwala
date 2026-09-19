@@ -134,4 +134,77 @@ describe("coupon validation API", () => {
   },
   20000,
 );
+
+  it(
+    "lets a vendor inactivate and delete an unused coupon",
+    async () => {
+      if (!hasDatabase) return;
+
+      const vendorPhone = `98761${Date.now().toString().slice(-5)}`;
+      const vendorVerify = await app.inject({
+        method: "POST",
+        url: "/v1/auth/vendor/otp/verify",
+        payload: { phone: vendorPhone, otp: "123456" },
+      });
+      expect(vendorVerify.statusCode).toBe(200);
+      const vendorToken = (vendorVerify.json() as { accessToken: string })
+        .accessToken;
+
+      const vendorResponse = await app.inject({
+        method: "POST",
+        url: "/v1/vendors",
+        headers: { authorization: `Bearer ${vendorToken}` },
+        payload: {
+          name: `Offer Shop ${Date.now()}`,
+          latitude: 23.2599,
+          longitude: 77.4126,
+          locality: "Test Area",
+          vendorKind: "SHOP",
+        },
+      });
+      expect(vendorResponse.statusCode).toBe(200);
+
+      const code = `SAVE${Date.now().toString().slice(-6)}`;
+      const created = await app.inject({
+        method: "POST",
+        url: "/v1/vendors/me/coupons",
+        headers: { authorization: `Bearer ${vendorToken}` },
+        payload: {
+          code,
+          discountType: "PERCENTAGE",
+          discountValue: 15,
+          minimumOrderValue: 200,
+        },
+      });
+      expect(created.statusCode).toBe(200);
+      const coupon = created.json() as { id: string; isActive: boolean };
+      expect(coupon.isActive).toBe(true);
+
+      const inactivated = await app.inject({
+        method: "PATCH",
+        url: `/v1/vendors/me/coupons/${coupon.id}`,
+        headers: { authorization: `Bearer ${vendorToken}` },
+        payload: { isActive: false },
+      });
+      expect(inactivated.statusCode).toBe(200);
+      expect((inactivated.json() as { isActive: boolean }).isActive).toBe(false);
+
+      const deleted = await app.inject({
+        method: "DELETE",
+        url: `/v1/vendors/me/coupons/${coupon.id}`,
+        headers: { authorization: `Bearer ${vendorToken}` },
+      });
+      expect(deleted.statusCode).toBe(200);
+
+      const listed = await app.inject({
+        method: "GET",
+        url: "/v1/vendors/me/coupons",
+        headers: { authorization: `Bearer ${vendorToken}` },
+      });
+      expect(listed.statusCode).toBe(200);
+      const data = (listed.json() as { data: Array<{ id: string }> }).data;
+      expect(data.some((item) => item.id === coupon.id)).toBe(false);
+    },
+    20000,
+  );
 });

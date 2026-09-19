@@ -21,7 +21,6 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 }
 
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
-  var _ready = false;
   var _finishing = false;
 
   @override
@@ -35,9 +34,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   Future<void> _skipIfAlreadyAllowed() async {
     if (await notificationPermissionAllowed()) {
       await _complete(notificationsEnabled: true);
-      return;
     }
-    if (mounted) setState(() => _ready = true);
   }
 
   Future<void> _allow() async {
@@ -65,13 +62,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   Widget build(BuildContext context) {
     final r = context.r;
     final badgeSize = r.rw(28);
-
-    if (!_ready) {
-      return const Scaffold(
-        backgroundColor: AppColors.background,
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
 
     return Scaffold(
       backgroundColor: AppColors.background,

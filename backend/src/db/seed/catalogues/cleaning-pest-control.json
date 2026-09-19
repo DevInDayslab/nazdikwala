@@ -1,0 +1,66 @@
+{
+  "categorySlug": "cleaning-pest-control",
+  "kind": "service",
+  "filters": [
+    "Clean",
+    "Pest"
+  ],
+  "items": [
+    {
+      "sku": "home-deep-clean",
+      "name": "Home deep clean",
+      "section": "Clean",
+      "suggestedMrpRupees": 1499,
+      "image": "service"
+    },
+    {
+      "sku": "bathroom-clean",
+      "name": "Bathroom deep clean",
+      "section": "Clean",
+      "suggestedMrpRupees": 499,
+      "image": "service"
+    },
+    {
+      "sku": "kitchen-clean",
+      "name": "Kitchen deep clean",
+      "section": "Clean",
+      "suggestedMrpRupees": 699,
+      "image": "service"
+    },
+    {
+      "sku": "sofa-clean",
+      "name": "Sofa shampooing",
+      "section": "Clean",
+      "suggestedMrpRupees": 799,
+      "image": "service"
+    },
+    {
+      "sku": "pest-control",
+      "name": "General pest control",
+      "section": "Pest",
+      "suggestedMrpRupees": 999,
+      "image": "service"
+    },
+    {
+      "sku": "termite-control",
+      "name": "Termite treatment",
+      "section": "Pest",
+      "suggestedMrpRupees": 2499,
+      "image": "service"
+    },
+    {
+      "sku": "carpet-clean",
+      "name": "Carpet shampooing",
+      "section": "Clean",
+      "suggestedMrpRupees": 699,
+      "image": "service"
+    },
+    {
+      "sku": "cockroach-control",
+      "name": "Cockroach treatment",
+      "section": "Pest",
+      "suggestedMrpRupees": 799,
+      "image": "service"
+    }
+  ]
+}

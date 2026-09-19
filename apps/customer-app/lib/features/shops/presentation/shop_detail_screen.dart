@@ -117,16 +117,14 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
   }
 
   Future<void> _openDirections(ShopItem shop) async {
-    final query = [
-      shop.name,
-      if (shop.address != null && shop.address!.trim().isNotEmpty) shop.address,
-      if (shop.locality != null && shop.locality!.trim().isNotEmpty)
-        shop.locality,
-    ].join(', ');
     await launchMapsDirections(
       latitude: shop.latitude,
       longitude: shop.longitude,
-      query: query,
+      query: mapsLocationQuery(
+        name: shop.name,
+        address: shop.address,
+        locality: shop.locality,
+      ),
       onError: _showMessage,
     );
   }
@@ -338,9 +336,9 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                           onPressed: selectedReason == null
                               ? null
                               : () => _submitReport(
-                                    selectedReason!,
-                                    details: detailsController.text,
-                                  ),
+                                  selectedReason!,
+                                  details: detailsController.text,
+                                ),
                           child: const Text('Submit'),
                         ),
                       ),
@@ -355,10 +353,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
     ).whenComplete(detailsController.dispose);
   }
 
-  Future<void> _submitReport(
-    ShopReportReason reason, {
-    String? details,
-  }) async {
+  Future<void> _submitReport(ShopReportReason reason, {String? details}) async {
     Navigator.pop(context);
     final trimmed = details?.trim();
     if (!AppConfig.useApi) {
@@ -367,7 +362,9 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
     }
 
     try {
-      await ref.read(reportRepositoryProvider).createReport(
+      await ref
+          .read(reportRepositoryProvider)
+          .createReport(
             reason: _toReportReasonApi(reason),
             vendorId: widget.shopId,
             details: trimmed,
@@ -417,7 +414,8 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
 
     return vendorAsync.when(
       skipLoadingOnReload: true,
-      loading: () => _ShopDetailLoadingScaffold(onBack: () => popOrGoHome(context)),
+      loading: () =>
+          _ShopDetailLoadingScaffold(onBack: () => popOrGoHome(context)),
       error: (error, _) {
         return _ShopDetailErrorScaffold(
           message: error.toString(),
@@ -477,10 +475,8 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                       child: ShopDetailInfoCard(
                         shop: shop,
                         onInfo: () => _showShopInfo(detail),
-                        onCall: () => launchPhoneCall(
-                          shop.phone,
-                          onError: _showMessage,
-                        ),
+                        onCall: () =>
+                            launchPhoneCall(shop.phone, onError: _showMessage),
                         onChat: () => openShopChat(context, shop.id),
                         onDirections: () => _openDirections(shop),
                         onBook: shop.supportsBooking
@@ -621,8 +617,7 @@ class _ShopDetailLoadedView extends ConsumerWidget {
       data: (catalogue) => catalogue.allServices,
       orElse: () => const <CatalogServiceItem>[],
     );
-    final productsLoading =
-        !isServiceProvider && productsAsync.isLoading;
+    final productsLoading = !isServiceProvider && productsAsync.isLoading;
     final servicesLoading = isServiceProvider && servicesAsync.isLoading;
     final detail = VendorUiMapper.toShopDetail(vendor, products);
     final cataloguePreviews = isServiceProvider

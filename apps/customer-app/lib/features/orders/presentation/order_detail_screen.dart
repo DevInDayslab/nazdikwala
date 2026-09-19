@@ -10,6 +10,7 @@ import '../../../core/utils/phone_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../messages/presentation/messages_navigation.dart';
 import '../../shops/presentation/shop_catalogue_navigation.dart';
 import '../application/orders_provider.dart';
@@ -152,7 +153,19 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
       body: SafeArea(
         bottom: false,
         child: detailAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          skipLoadingOnReload: true,
+          loading: () => Column(
+            children: [
+              Padding(
+                padding: context.r.headerPadding(),
+                child: const Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppBackButton(),
+                ),
+              ),
+              const Expanded(child: SkeletonListBody()),
+            ],
+          ),
           error: (error, _) => Column(
             children: [
               Padding(

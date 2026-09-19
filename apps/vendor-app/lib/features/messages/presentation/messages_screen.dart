@@ -121,6 +121,19 @@ class _MessagesScreenState extends State<MessagesScreen> {
               ),
             ),
             VGapPx(14),
+            Padding(
+              padding: r.screenPadding,
+              child: _FilterChips(
+                filter: _filter,
+                allCount: _allCount,
+                unreadCount: _unreadCount,
+                alertsCount: _alertsCount,
+                onChanged: (filter) {
+                  setState(() => _filter = filter);
+                },
+              ),
+            ),
+            VGapPx(8),
             Expanded(
               child: isEmpty
                   ? const _EmptyMessages()
@@ -135,18 +148,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
                                 : () =>
                                       widget.onThreadTap!(_systemAlerts.first),
                           ),
-                          VGapPx(16),
+                          VGapPx(8),
                         ],
-                        _FilterChips(
-                          filter: _filter,
-                          allCount: _allCount,
-                          unreadCount: _unreadCount,
-                          alertsCount: _alertsCount,
-                          onChanged: (filter) {
-                            setState(() => _filter = filter);
-                          },
-                        ),
-                        VGapPx(8),
                         for (final thread in chats) ...[
                           VGapPx(6),
                           _CustomerChatRow(

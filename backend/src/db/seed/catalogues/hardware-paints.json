@@ -1,0 +1,435 @@
+{
+  "categorySlug": "hardware-paints",
+  "kind": "product",
+  "filters": [
+    "Hand tools",
+    "Fasteners",
+    "Electrical",
+    "Plumbing",
+    "Paints",
+    "Adhesives"
+  ],
+  "items": [
+    {
+      "sku": "claw-hammer",
+      "name": "Claw Hammer",
+      "section": "Hand tools",
+      "suggestedMrpRupees": 250,
+      "image": "hammer"
+    },
+    {
+      "sku": "screwdriver-set",
+      "name": "Screwdriver Set",
+      "section": "Hand tools",
+      "suggestedMrpRupees": 199,
+      "image": "screwdriver",
+      "quantityLabel": "6 pcs"
+    },
+    {
+      "sku": "pliers",
+      "name": "Combination Pliers",
+      "section": "Hand tools",
+      "suggestedMrpRupees": 180,
+      "image": "pliers"
+    },
+    {
+      "sku": "tape-measure-5m",
+      "name": "Measuring Tape 5m",
+      "section": "Hand tools",
+      "suggestedMrpRupees": 90,
+      "image": "tape",
+      "quantityLabel": "5 m"
+    },
+    {
+      "sku": "spanner-set",
+      "name": "Spanner Set",
+      "section": "Hand tools",
+      "suggestedMrpRupees": 349,
+      "image": "spanner",
+      "quantityLabel": "8 pcs"
+    },
+    {
+      "sku": "hacksaw",
+      "name": "Hacksaw Frame + Blade",
+      "section": "Hand tools",
+      "suggestedMrpRupees": 160,
+      "image": "saw"
+    },
+    {
+      "sku": "utility-knife",
+      "name": "Utility Knife",
+      "section": "Hand tools",
+      "suggestedMrpRupees": 80,
+      "image": "knife"
+    },
+    {
+      "sku": "allen-key-set",
+      "name": "Allen Key Set",
+      "section": "Hand tools",
+      "suggestedMrpRupees": 120,
+      "image": "allen"
+    },
+    {
+      "sku": "nails-1inch",
+      "name": "Iron Nails 1 inch",
+      "section": "Fasteners",
+      "suggestedMrpRupees": 40,
+      "image": "nails",
+      "quantityLabel": "100 g"
+    },
+    {
+      "sku": "screws-pack",
+      "name": "Wood Screws Assortment",
+      "section": "Fasteners",
+      "suggestedMrpRupees": 120,
+      "image": "screws"
+    },
+    {
+      "sku": "wall-plugs",
+      "name": "Wall Plugs (Gitti)",
+      "section": "Fasteners",
+      "suggestedMrpRupees": 50,
+      "image": "screws",
+      "quantityLabel": "50 pcs"
+    },
+    {
+      "sku": "nut-bolt-pack",
+      "name": "Nut Bolt Pack",
+      "section": "Fasteners",
+      "suggestedMrpRupees": 90,
+      "image": "screws"
+    },
+    {
+      "sku": "hinges-4inch",
+      "name": "Door Hinges 4 inch",
+      "section": "Fasteners",
+      "suggestedMrpRupees": 80,
+      "image": "hinge",
+      "quantityLabel": "1 pair"
+    },
+    {
+      "sku": "tower-bolt",
+      "name": "Tower Bolt",
+      "section": "Fasteners",
+      "suggestedMrpRupees": 60,
+      "image": "lock"
+    },
+    {
+      "sku": "padlock",
+      "name": "Padlock",
+      "section": "Fasteners",
+      "suggestedMrpRupees": 149,
+      "image": "lock"
+    },
+    {
+      "sku": "door-lock",
+      "name": "Mortise Door Lock",
+      "section": "Fasteners",
+      "suggestedMrpRupees": 399,
+      "image": "lock"
+    },
+    {
+      "sku": "house-wire-1mm",
+      "name": "House Wire 1.0 sq mm",
+      "section": "Electrical",
+      "suggestedMrpRupees": 45,
+      "image": "wire",
+      "quantityLabel": "10 m"
+    },
+    {
+      "sku": "switch-6a",
+      "name": "6A Switch",
+      "section": "Electrical",
+      "suggestedMrpRupees": 35,
+      "image": "switch"
+    },
+    {
+      "sku": "socket-6a",
+      "name": "6A Socket",
+      "section": "Electrical",
+      "suggestedMrpRupees": 55,
+      "image": "socket"
+    },
+    {
+      "sku": "mcb-16a",
+      "name": "16A MCB",
+      "section": "Electrical",
+      "suggestedMrpRupees": 180,
+      "image": "mcb"
+    },
+    {
+      "sku": "led-bulb-9w",
+      "name": "LED Bulb 9W",
+      "section": "Electrical",
+      "suggestedMrpRupees": 70,
+      "image": "bulb"
+    },
+    {
+      "sku": "led-bulb-12w",
+      "name": "LED Bulb 12W",
+      "section": "Electrical",
+      "suggestedMrpRupees": 90,
+      "image": "bulb"
+    },
+    {
+      "sku": "tube-light-20w",
+      "name": "LED Tube Light 20W",
+      "section": "Electrical",
+      "suggestedMrpRupees": 180,
+      "image": "tube"
+    },
+    {
+      "sku": "extension-board",
+      "name": "4-Socket Extension Board",
+      "section": "Electrical",
+      "suggestedMrpRupees": 249,
+      "image": "extension"
+    },
+    {
+      "sku": "holder",
+      "name": "Bulb Holder",
+      "section": "Electrical",
+      "suggestedMrpRupees": 25,
+      "image": "holder"
+    },
+    {
+      "sku": "pvc-pipe-20mm",
+      "name": "PVC Pipe 20mm",
+      "section": "Plumbing",
+      "suggestedMrpRupees": 60,
+      "image": "pipe",
+      "quantityLabel": "3 m"
+    },
+    {
+      "sku": "pvc-elbow",
+      "name": "PVC Elbow 20mm",
+      "section": "Plumbing",
+      "suggestedMrpRupees": 15,
+      "image": "pipe-fitting"
+    },
+    {
+      "sku": "ptfe-tape",
+      "name": "Teflon Tape",
+      "section": "Plumbing",
+      "suggestedMrpRupees": 20,
+      "image": "tape"
+    },
+    {
+      "sku": "tap-pillar",
+      "name": "Pillar Cock Tap",
+      "section": "Plumbing",
+      "suggestedMrpRupees": 220,
+      "image": "tap"
+    },
+    {
+      "sku": "angle-cock",
+      "name": "Angle Cock",
+      "section": "Plumbing",
+      "suggestedMrpRupees": 180,
+      "image": "tap"
+    },
+    {
+      "sku": "health-faucet",
+      "name": "Health Faucet",
+      "section": "Plumbing",
+      "suggestedMrpRupees": 349,
+      "image": "tap"
+    },
+    {
+      "sku": "emulsion-1l",
+      "name": "Interior Emulsion Paint 1L",
+      "section": "Paints",
+      "suggestedMrpRupees": 450,
+      "image": "paint",
+      "quantityLabel": "1 L"
+    },
+    {
+      "sku": "distemper-1kg",
+      "name": "Distemper 1kg",
+      "section": "Paints",
+      "suggestedMrpRupees": 180,
+      "image": "paint",
+      "quantityLabel": "1 kg"
+    },
+    {
+      "sku": "primer-1l",
+      "name": "Wall Primer 1L",
+      "section": "Paints",
+      "suggestedMrpRupees": 220,
+      "image": "paint",
+      "quantityLabel": "1 L"
+    },
+    {
+      "sku": "enamel-500ml",
+      "name": "Enamel Paint 500ml",
+      "section": "Paints",
+      "suggestedMrpRupees": 160,
+      "image": "paint",
+      "quantityLabel": "500 ml"
+    },
+    {
+      "sku": "paint-brush-2inch",
+      "name": "Paint Brush 2 inch",
+      "section": "Paints",
+      "suggestedMrpRupees": 40,
+      "image": "brush"
+    },
+    {
+      "sku": "paint-roller",
+      "name": "Paint Roller Set",
+      "section": "Paints",
+      "suggestedMrpRupees": 120,
+      "image": "roller"
+    },
+    {
+      "sku": "wall-putty-1kg",
+      "name": "Wall Putty 1kg",
+      "section": "Paints",
+      "suggestedMrpRupees": 55,
+      "image": "putty",
+      "quantityLabel": "1 kg"
+    },
+    {
+      "sku": "sandpaper-pack",
+      "name": "Sandpaper Pack",
+      "section": "Paints",
+      "suggestedMrpRupees": 40,
+      "image": "sandpaper"
+    },
+    {
+      "sku": "fevicol-500g",
+      "name": "Fevicol SH",
+      "section": "Adhesives",
+      "suggestedMrpRupees": 95,
+      "image": "glue",
+      "brand": "Fevicol",
+      "quantityLabel": "500 g"
+    },
+    {
+      "sku": "fevikwik",
+      "name": "Fevikwik",
+      "section": "Adhesives",
+      "suggestedMrpRupees": 10,
+      "image": "glue",
+      "brand": "Fevikwik"
+    },
+    {
+      "sku": "m-seal",
+      "name": "M-Seal",
+      "section": "Adhesives",
+      "suggestedMrpRupees": 40,
+      "image": "putty",
+      "brand": "M-Seal"
+    },
+    {
+      "sku": "wd40-small",
+      "name": "WD-40",
+      "section": "Adhesives",
+      "suggestedMrpRupees": 149,
+      "image": "spray",
+      "brand": "WD-40"
+    },
+    {
+      "sku": "electrical-tape",
+      "name": "Insulation Tape",
+      "section": "Adhesives",
+      "suggestedMrpRupees": 20,
+      "image": "tape"
+    },
+    {
+      "sku": "spirit-level",
+      "name": "Spirit Level",
+      "section": "Hand tools",
+      "suggestedMrpRupees": 160,
+      "image": "level"
+    },
+    {
+      "sku": "try-square",
+      "name": "Try Square",
+      "section": "Hand tools",
+      "suggestedMrpRupees": 90,
+      "image": "square"
+    },
+    {
+      "sku": "chisel-set",
+      "name": "Wood Chisel Set",
+      "section": "Hand tools",
+      "suggestedMrpRupees": 220,
+      "image": "chisel"
+    },
+    {
+      "sku": "wire-cutter",
+      "name": "Wire Cutter",
+      "section": "Hand tools",
+      "suggestedMrpRupees": 140,
+      "image": "pliers"
+    },
+    {
+      "sku": "rawl-plugs",
+      "name": "Rawl Plug Pack",
+      "section": "Fasteners",
+      "suggestedMrpRupees": 60,
+      "image": "screws",
+      "quantityLabel": "50 pcs"
+    },
+    {
+      "sku": "hasp-staple",
+      "name": "Hasp & Staple",
+      "section": "Fasteners",
+      "suggestedMrpRupees": 70,
+      "image": "lock"
+    },
+    {
+      "sku": "switch-16a",
+      "name": "16A Switch",
+      "section": "Electrical",
+      "suggestedMrpRupees": 55,
+      "image": "switch"
+    },
+    {
+      "sku": "socket-16a",
+      "name": "16A Socket",
+      "section": "Electrical",
+      "suggestedMrpRupees": 75,
+      "image": "socket"
+    },
+    {
+      "sku": "led-downlight",
+      "name": "LED Downlight 7W",
+      "section": "Electrical",
+      "suggestedMrpRupees": 120,
+      "image": "bulb"
+    },
+    {
+      "sku": "ball-valve",
+      "name": "Ball Valve 1/2 inch",
+      "section": "Plumbing",
+      "suggestedMrpRupees": 160,
+      "image": "tap"
+    },
+    {
+      "sku": "sink-waste",
+      "name": "Sink Waste Coupling",
+      "section": "Plumbing",
+      "suggestedMrpRupees": 90,
+      "image": "pipe-fitting"
+    },
+    {
+      "sku": "exterior-emulsion-1l",
+      "name": "Exterior Emulsion 1L",
+      "section": "Paints",
+      "suggestedMrpRupees": 520,
+      "image": "paint",
+      "quantityLabel": "1 L"
+    },
+    {
+      "sku": "fevicol-sh-1kg",
+      "name": "Fevicol SH 1kg",
+      "section": "Adhesives",
+      "suggestedMrpRupees": 180,
+      "image": "glue",
+      "brand": "Fevicol",
+      "quantityLabel": "1 kg"
+    }
+  ]
+}

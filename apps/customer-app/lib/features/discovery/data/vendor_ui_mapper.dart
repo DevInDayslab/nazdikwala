@@ -233,7 +233,7 @@ abstract final class VendorUiMapper {
       label: category.name,
       backgroundColor: _colorFor(category.slug).withValues(alpha: 0.12),
       placeholderIcon: _iconFor(category.name, vendorKind: category.vendorKind),
-      imageUrl: _shopCategoryImages[category.slug] ?? category.imageUrl,
+      imageUrl: category.imageUrl ?? _shopCategoryImages[category.slug],
       route: null,
       comingSoon: null,
       categorySlug: category.slug,

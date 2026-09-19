@@ -104,7 +104,10 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       await ensureConversationLoaded(conversationId);
     }
 
-    final client = ChatSseClient(ref.read(tokenStorageProvider));
+    final client = ChatSseClient(
+      ref.read(tokenStorageProvider),
+      availability: ref.read(apiAvailabilityProvider),
+    );
     _chatSse = client;
     unawaited(
       client.connect(
@@ -128,7 +131,10 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     if (!AppConfig.useApi || _inboxWatchActive) return;
     _inboxWatchActive = true;
 
-    final client = ChatSseClient(ref.read(tokenStorageProvider));
+    final client = ChatSseClient(
+      ref.read(tokenStorageProvider),
+      availability: ref.read(apiAvailabilityProvider),
+    );
     _inboxSse = client;
     await client.connect(
       path: '/v1/conversations/events',

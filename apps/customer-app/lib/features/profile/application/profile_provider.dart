@@ -4,8 +4,6 @@ import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../discovery/application/discovery_provider.dart';
 import '../../onboarding/application/onboarding_provider.dart';
-import '../../orders/application/orders_provider.dart';
-import '../../orders/application/orders_repository_provider.dart';
 import '../../orders/data/orders_mock_data.dart';
 import '../data/profile_mock_data.dart';
 import '../data/profile_models.dart';
@@ -62,6 +60,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
       dateOfBirth: profile.dateOfBirth,
       isPremium: profile.isPremium,
       preferences: profile.preferences,
+      ordersCount: profile.ordersCount,
       isLoaded: true,
       isLoading: false,
       errorMessage: null,
@@ -82,14 +81,12 @@ class ProfileNotifier extends Notifier<ProfileState> {
       var favorites = await _repository.listFavorites();
       favorites = await _ensureFavorites(favorites);
 
-      final ordersCount = await _loadOrdersCount();
       final wallet = await _loadWallet();
 
       _applyUserProfile(profile);
       state = state.copyWith(
         addresses: addresses,
         favorites: favorites,
-        ordersCount: ordersCount,
         walletBalance: wallet.balanceRupees,
         transactions: wallet.transactions,
       );
@@ -150,19 +147,17 @@ class ProfileNotifier extends Notifier<ProfileState> {
     }
   }
 
-  Future<int> _loadOrdersCount() async {
-    final onboarding = ref.read(onboardingProvider);
-    if (!onboarding.isAuthenticated) {
-      return 0;
-    }
+  void recordPlacedOrder() {
+    state = state.copyWith(ordersCount: state.ordersCount + 1);
+  }
 
+  Future<void> refreshOrdersCount() async {
+    if (!AppConfig.useApi) return;
     try {
-      await ref.read(ordersProvider.notifier).refresh();
-      final active = ref.read(ordersProvider).activeOrders.length;
-      final past = await ref.read(ordersRepositoryProvider).listPastOrders();
-      return active + past.length;
+      final profile = await _repository.getMe();
+      state = state.copyWith(ordersCount: profile.ordersCount);
     } on Object {
-      return 0;
+      // Keep the last known count if /v1/me is unavailable.
     }
   }
 
@@ -176,6 +171,19 @@ class ProfileNotifier extends Notifier<ProfileState> {
     _applyUserProfile(profile);
   }
 
+  Future<void> updateProfileImage(List<int> bytes) async {
+    if (bytes.isEmpty) {
+      throw StateError('Choose a photo first');
+    }
+    if (!AppConfig.useApi) {
+      state = state.copyWith(profileImageUrl: 'local-preview');
+      return;
+    }
+    final url = await _repository.uploadProfileImage(bytes);
+    final profile = await _repository.updateProfile(profileImageUrl: url);
+    _applyUserProfile(profile);
+  }
+
   Future<void> saveProfileDetails({
     required String name,
     String? email,
@@ -183,13 +191,13 @@ class ProfileNotifier extends Notifier<ProfileState> {
     DateTime? dateOfBirth,
     String? city,
   }) async {
+    state = state.copyWith(
+      name: name.trim(),
+      email: email?.trim() ?? state.email,
+      gender: gender ?? state.gender,
+      dateOfBirth: dateOfBirth ?? state.dateOfBirth,
+    );
     if (!AppConfig.useApi) {
-      state = state.copyWith(
-        name: name.trim(),
-        email: email?.trim() ?? state.email,
-        gender: gender ?? state.gender,
-        dateOfBirth: dateOfBirth ?? state.dateOfBirth,
-      );
       return;
     }
 
@@ -214,8 +222,9 @@ class ProfileNotifier extends Notifier<ProfileState> {
         break;
       }
     }
-    defaultAddress ??=
-        state.addresses.isNotEmpty ? state.addresses.first : null;
+    defaultAddress ??= state.addresses.isNotEmpty
+        ? state.addresses.first
+        : null;
 
     if (defaultAddress != null) {
       if (defaultAddress.city == city) return;
@@ -470,7 +479,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
 
   Future<void> payPremiumWithWallet() async {
     if (!AppConfig.useApi) {
-      upgradeToPremium();
+      upgradeToPremium(provider: 'WALLET');
       return;
     }
     final status = await _walletRepository.payPremiumWithWallet();
@@ -496,6 +505,8 @@ class ProfileNotifier extends Notifier<ProfileState> {
       isPremium: status.isPremium,
       premiumPlanName: status.planName,
       premiumStatus: status.status,
+      premiumProvider: status.provider,
+      premiumStartsAt: status.startsAt,
       premiumExpiresAt: status.expiresAt,
       premiumPriceMinor: status.priceMinor,
     );
@@ -525,11 +536,20 @@ class ProfileNotifier extends Notifier<ProfileState> {
     );
   }
 
-  void upgradeToPremium() {
+  void upgradeToPremium({String provider = 'RAZORPAY'}) {
     if (AppConfig.useApi) {
       return;
     }
-    state = state.copyWith(isPremium: true);
+    final now = DateTime.now();
+    state = state.copyWith(
+      isPremium: true,
+      premiumPlanName: 'Nazdikwala Premium',
+      premiumStatus: 'ACTIVE',
+      premiumProvider: provider,
+      premiumStartsAt: now,
+      premiumExpiresAt: DateTime(now.year, now.month + 1, now.day),
+      premiumPriceMinor: 9900,
+    );
   }
 
   void removeWishlistItem(String itemId) {
@@ -592,8 +612,9 @@ class ProfileNotifier extends Notifier<ProfileState> {
   }
 
   void _deleteAddressLocally(String addressId) {
-    final addresses =
-        state.addresses.where((item) => item.id != addressId).toList();
+    final addresses = state.addresses
+        .where((item) => item.id != addressId)
+        .toList();
     if (addresses.isEmpty) {
       state = state.copyWith(addresses: addresses);
       return;

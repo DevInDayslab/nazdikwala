@@ -12,6 +12,7 @@ import '../../notifications/application/push_notifications_provider.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../orders/application/orders_provider.dart';
 import '../../orders/presentation/order_detail_navigation.dart';
+import '../../profile/application/profile_provider.dart';
 
 class CustomerShell extends ConsumerStatefulWidget {
   const CustomerShell({super.key, required this.navigationShell});
@@ -97,6 +98,9 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
               index,
               initialLocation: index == widget.navigationShell.currentIndex,
             );
+            if (item == HomeNavItem.profile) {
+              unawaited(ref.read(profileProvider.notifier).refreshOrdersCount());
+            }
           },
         ),
       ),

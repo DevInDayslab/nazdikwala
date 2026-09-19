@@ -294,7 +294,8 @@ class WalletTransaction {
     return WalletTransaction(
       id: json['id'] as String? ?? '',
       title: json['description'] as String? ?? 'Wallet',
-      date: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+      date:
+          DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.now(),
       amount: type == 'DEBIT' ? -rupees : rupees,
     );
@@ -353,6 +354,8 @@ class ProfileState {
     this.isPremium = false,
     this.premiumPlanName,
     this.premiumStatus,
+    this.premiumProvider,
+    this.premiumStartsAt,
     this.premiumExpiresAt,
     this.premiumPriceMinor = 9900,
     this.preferences = const ProfilePreferences(),
@@ -377,6 +380,8 @@ class ProfileState {
   final bool isPremium;
   final String? premiumPlanName;
   final String? premiumStatus;
+  final String? premiumProvider;
+  final DateTime? premiumStartsAt;
   final DateTime? premiumExpiresAt;
   final int premiumPriceMinor;
   final ProfilePreferences preferences;
@@ -389,6 +394,12 @@ class ProfileState {
   final bool isLoading;
   final bool isLoaded;
   final String? errorMessage;
+
+  int get premiumPriceRupees => (premiumPriceMinor / 100).round();
+
+  bool get premiumIsWallet => (premiumProvider ?? '').toUpperCase() == 'WALLET';
+
+  bool get premiumAutoRenews => isPremium && !premiumIsWallet;
 
   int get savedItemsCount =>
       favorites.isNotEmpty ? favorites.length : wishlist.length;
@@ -404,6 +415,8 @@ class ProfileState {
     bool? isPremium,
     String? premiumPlanName,
     String? premiumStatus,
+    String? premiumProvider,
+    DateTime? premiumStartsAt,
     DateTime? premiumExpiresAt,
     int? premiumPriceMinor,
     ProfilePreferences? preferences,
@@ -428,6 +441,8 @@ class ProfileState {
       isPremium: isPremium ?? this.isPremium,
       premiumPlanName: premiumPlanName ?? this.premiumPlanName,
       premiumStatus: premiumStatus ?? this.premiumStatus,
+      premiumProvider: premiumProvider ?? this.premiumProvider,
+      premiumStartsAt: premiumStartsAt ?? this.premiumStartsAt,
       premiumExpiresAt: premiumExpiresAt ?? this.premiumExpiresAt,
       premiumPriceMinor: premiumPriceMinor ?? this.premiumPriceMinor,
       preferences: preferences ?? this.preferences,

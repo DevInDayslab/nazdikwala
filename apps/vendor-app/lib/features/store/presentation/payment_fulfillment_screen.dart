@@ -5,9 +5,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/network/media_upload_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../onboarding/domain/fulfillment_onboarding_config.dart';
+import '../../onboarding/presentation/widgets/upi_qr_upload_card.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
 import '../../vendor/domain/vendor_profile.dart';
 
@@ -28,6 +31,9 @@ class _PaymentFulfillmentScreenState
   late bool _supportsBooking;
   bool _saving = false;
   bool _initialized = false;
+  String? _upiQrLocalPath;
+  String? _upiQrRemoteUrl;
+  bool _upiQrRemoved = false;
 
   @override
   void initState() {
@@ -54,6 +60,7 @@ class _PaymentFulfillmentScreenState
     final feeRupees = (profile.deliveryFeeMinor / 100).round();
     _feeController.text = '$feeRupees';
     _upiController.text = profile.paymentProfile?.upiId ?? '';
+    _upiQrRemoteUrl = profile.paymentProfile?.upiQrUrl;
     _initialized = true;
   }
 
@@ -82,11 +89,21 @@ class _PaymentFulfillmentScreenState
           ? int.parse(_feeController.text.trim())
           : 0;
       if (AppConfig.useApi) {
+        String? uploadedQr;
+        final localQr = _upiQrLocalPath;
+        if (localQr != null && localQr.isNotEmpty) {
+          uploadedQr = await ref.read(mediaUploadServiceProvider).uploadImageFile(
+                filePath: localQr,
+                purpose: 'upi_qr',
+              );
+        }
         await ref.read(vendorProfileProvider.notifier).savePaymentFulfillment(
               supportsDelivery: _supportsDelivery,
               supportsBooking: _supportsBooking,
               deliveryFeeRupees: fee,
               upiId: _upiController.text.trim(),
+              upiQrUrl: uploadedQr,
+              clearUpiQr: uploadedQr == null && _upiQrRemoved,
             );
       }
       if (!mounted) return;
@@ -113,8 +130,36 @@ class _PaymentFulfillmentScreenState
     final profileAsync = ref.watch(myVendorProvider);
 
     return profileAsync.when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+      skipLoadingOnReload: true,
+      loading: () => Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: r.screenInsets(top: r.rh(8), bottom: r.rh(12)),
+                child: Row(
+                  children: [
+                    IconButton(
+                      onPressed: () => Navigator.maybePop(context),
+                      icon: const Icon(Icons.arrow_back),
+                    ),
+                    Expanded(
+                      child: Text(
+                        'Payment & Fulfillment',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(20),
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Expanded(child: SkeletonListBody(showAvatar: false)),
+            ],
+          ),
+        ),
       ),
       error: (error, _) => Scaffold(
         body: Center(child: Text(error.toString())),
@@ -244,6 +289,15 @@ class _PaymentFulfillmentScreenState
                                   ? AppColors.success
                                   : AppColors.textSecondary,
                             ),
+                          ),
+                          VGapPx(16),
+                          UpiQrUploadCard(
+                            localPath: _upiQrLocalPath,
+                            remoteUrl: _upiQrRemoved ? null : _upiQrRemoteUrl,
+                            onChanged: (path) => setState(() {
+                              _upiQrLocalPath = path;
+                              _upiQrRemoved = path == null;
+                            }),
                           ),
                         ],
                       ),

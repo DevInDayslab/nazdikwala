@@ -167,6 +167,7 @@ class ProfileQuickStats extends StatelessWidget {
     required this.onOrdersTap,
     required this.onWishlistTap,
     this.wishlistLabel = 'Wishlist',
+    this.ordersLoading = false,
   });
 
   final int ordersCount;
@@ -174,6 +175,7 @@ class ProfileQuickStats extends StatelessWidget {
   final VoidCallback onOrdersTap;
   final VoidCallback onWishlistTap;
   final String wishlistLabel;
+  final bool ordersLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -192,6 +194,7 @@ class ProfileQuickStats extends StatelessWidget {
             child: _StatCell(
               label: 'Orders',
               value: '$ordersCount',
+              isLoading: ordersLoading,
               onTap: onOrdersTap,
             ),
           ),
@@ -214,11 +217,13 @@ class _StatCell extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onTap,
+    this.isLoading = false,
   });
 
   final String label;
   final String value;
   final VoidCallback onTap;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -232,16 +237,23 @@ class _StatCell extends StatelessWidget {
           padding: EdgeInsets.symmetric(vertical: r.rh(14)),
           child: Column(
             children: [
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(15),
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
+              if (isLoading)
+                _ProfileSkeletonBar(
+                  key: const Key('profile-orders-skeleton'),
+                  width: r.rw(22),
+                  height: r.sp(16),
+                )
+              else
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(15),
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-              ),
               VGapPx(4),
               Text(
                 label,
@@ -256,6 +268,54 @@ class _StatCell extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ProfileSkeletonBar extends StatefulWidget {
+  const _ProfileSkeletonBar({
+    super.key,
+    required this.width,
+    required this.height,
+  });
+
+  final double width;
+  final double height;
+
+  @override
+  State<_ProfileSkeletonBar> createState() => _ProfileSkeletonBarState();
+}
+
+class _ProfileSkeletonBarState extends State<_ProfileSkeletonBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0.45, end: 1).animate(_controller),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.border,
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: SizedBox(width: widget.width, height: widget.height),
       ),
     );
   }
@@ -415,6 +475,7 @@ class ProfileMenuItem {
     this.isDestructive = false,
     this.showChevron = true,
     this.trailing,
+    this.subtitleLoading = false,
   });
 
   final String label;
@@ -424,6 +485,7 @@ class ProfileMenuItem {
   final bool isDestructive;
   final bool showChevron;
   final Widget? trailing;
+  final bool subtitleLoading;
 }
 
 class ProfileMenuTile extends StatelessWidget {
@@ -470,7 +532,10 @@ class ProfileMenuTile extends StatelessWidget {
                         color: color,
                       ),
                     ),
-                    if (item.subtitle != null) ...[
+                    if (item.subtitleLoading) ...[
+                      VGapPx(4),
+                      _ProfileSkeletonBar(width: r.rw(56), height: r.rh(11)),
+                    ] else if (item.subtitle != null) ...[
                       VGapPx(2),
                       Text(
                         item.subtitle!,

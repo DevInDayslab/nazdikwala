@@ -36,6 +36,7 @@ export class UserRepository {
       email: string;
       gender: string;
       dateOfBirth: Date;
+      profileImageUrl: string;
       orderUpdatesEnabled: boolean;
       offersEnabled: boolean;
       smsAlertsEnabled: boolean;

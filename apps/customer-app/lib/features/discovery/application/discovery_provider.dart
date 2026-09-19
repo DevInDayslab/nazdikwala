@@ -8,6 +8,7 @@ import '../../search/data/search_models.dart';
 import '../data/discovery_models.dart';
 import '../data/discovery_repository_impl.dart';
 import '../repository/discovery_repository.dart';
+import 'discovery_radius.dart';
 
 final discoveryRepositoryProvider = Provider<DiscoveryRepository>((ref) {
   return DiscoveryRepositoryImpl(ref.watch(apiClientProvider));
@@ -84,27 +85,8 @@ final vendorProductsProvider =
 );
 
 const kDiscoveryPageLimit = 100;
-const kSearchPageLimit = 20;
-const kSearchRadiusMeters = 50000;
-const kSearchTabRadiusMeters = 5000;
+const kSearchTabRadiusMeters = kFreeDiscoveryRadiusMeters;
 const kSearchSurface = 'search';
-
-final searchResultsProvider = FutureProvider.family<SearchResult, String>(
-  (ref, query) async {
-    final trimmed = query.trim();
-    if (!AppConfig.useApi || trimmed.isEmpty) {
-      return const SearchResult();
-    }
-    final coordinates = ref.watch(currentCoordinatesProvider);
-    return ref.watch(discoveryRepositoryProvider).search(
-          trimmed,
-          lat: coordinates.latitude,
-          lng: coordinates.longitude,
-          radiusMeters: kSearchRadiusMeters,
-          limit: kSearchPageLimit,
-        );
-  },
-);
 
 final searchTabResultsProvider = FutureProvider.family<SearchResult, String>(
   (ref, query) async {
@@ -117,12 +99,14 @@ final searchTabResultsProvider = FutureProvider.family<SearchResult, String>(
           trimmed,
           lat: coordinates.latitude,
           lng: coordinates.longitude,
-          radiusMeters: kSearchTabRadiusMeters,
+          radiusMeters: ref.watch(premiumRadiusMetersProvider),
           limit: kDiscoveryPageLimit,
           surface: kSearchSurface,
         );
   },
 );
+
+final searchResultsProvider = searchTabResultsProvider;
 
 class DiscoveryQueryParams {
   const DiscoveryQueryParams({
@@ -241,7 +225,7 @@ const exploreDiscoveryParams = DiscoveryQueryParams(
 );
 const shopsDiscoveryParams = DiscoveryQueryParams(
   vendorKind: 'SHOP',
-  radiusMeters: 50000,
+  radiusMeters: kPremiumDefaultRadiusMeters,
   limit: kDiscoveryPageLimit,
 );
 const topRatedDiscoveryParams = DiscoveryQueryParams(
@@ -258,7 +242,7 @@ final searchTrendingProvider = FutureProvider<List<SearchTrendingTag>>((ref) asy
   final tags = await ref.watch(discoveryRepositoryProvider).trending(
         lat: coordinates.latitude,
         lng: coordinates.longitude,
-        radiusMeters: shopsDiscoveryParams.radiusMeters,
+        radiusMeters: ref.watch(premiumRadiusMetersProvider),
       );
   return tags
       .map((tag) => SearchTrendingTag(label: tag.label, query: tag.query))

@@ -26,6 +26,7 @@ export type CreateVendorInput = {
   deliveryFee?: number;
   supportsBooking?: boolean;
   upiId?: string;
+  upiQrUrl?: string;
   fssaiLicense?: string;
   openTime?: string;
   closeTime?: string;
@@ -155,7 +156,7 @@ export class VendorService {
         ? {
             paymentFlow: paymentProfile.paymentFlow,
             upiId: paymentProfile.upiId,
-            upiQrUrl: paymentProfile.upiQrUrl,
+            upiQrUrl: toPublicMediaUrl(paymentProfile.upiQrUrl),
             isVerified: paymentProfile.isVerified,
           }
         : null,
@@ -226,6 +227,7 @@ export class VendorService {
         vendorId: vendor.id,
         paymentFlow: "DIRECT_UPI",
         upiId: input.upiId.trim(),
+        upiQrUrl: input.upiQrUrl ?? null,
       });
     }
 
@@ -341,7 +343,7 @@ export class VendorService {
     input: {
       paymentFlow: "RAZORPAY" | "DIRECT_UPI" | "COD";
       upiId?: string;
-      upiQrUrl?: string;
+      upiQrUrl?: string | null;
     },
   ) {
     const vendor = await this.requireOwnedVendor(userId);
@@ -350,14 +352,15 @@ export class VendorService {
       throw badRequest("upiId is required for DIRECT_UPI payment flow");
     }
 
-    const profile = await this.repos.vendor.upsertPaymentProfile({
+    await this.repos.vendor.upsertPaymentProfile({
       vendorId: vendor.id,
       paymentFlow: input.paymentFlow,
       upiId: input.upiId?.trim() ?? null,
-      upiQrUrl: input.upiQrUrl ?? null,
+      ...(input.upiQrUrl !== undefined
+        ? { upiQrUrl: input.upiQrUrl?.trim() || null }
+        : {}),
     });
 
-    void profile;
     return this.getMyVendor(userId);
   }
 
@@ -448,5 +451,43 @@ export class VendorService {
     });
 
     return serializeCoupon(coupon);
+  }
+
+  async updateMyCouponStatus(
+    userId: string,
+    couponId: string,
+    isActive: boolean,
+  ) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const updated = await this.repos.coupon.updateActive(
+      couponId,
+      vendor.id,
+      isActive,
+    );
+    if (!updated) {
+      throw notFound("Coupon not found");
+    }
+    return serializeCoupon(updated);
+  }
+
+  async deleteMyCoupon(userId: string, couponId: string) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const coupon = await this.repos.coupon.findById(couponId);
+    if (!coupon || coupon.vendorId !== vendor.id) {
+      throw notFound("Coupon not found");
+    }
+
+    const redemptions = await this.repos.coupon.countTotalRedemptions(couponId);
+    if (redemptions > 0) {
+      throw conflict(
+        "This coupon has been used. Make it inactive instead of deleting.",
+      );
+    }
+
+    const deleted = await this.repos.coupon.deleteByVendor(couponId, vendor.id);
+    if (!deleted) {
+      throw notFound("Coupon not found");
+    }
+    return { success: true };
   }
 }

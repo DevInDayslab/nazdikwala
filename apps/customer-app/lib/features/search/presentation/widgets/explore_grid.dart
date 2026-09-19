@@ -47,7 +47,7 @@ class ExploreGrid extends StatelessWidget {
         ),
         Expanded(
           child: isLoading
-              ? const _ExploreSkeletonList()
+              ? const ExploreSkeletonList()
               : errorMessage != null
               ? _ExploreError(message: errorMessage!, onRetry: onRetry)
               : RefreshIndicator(
@@ -151,8 +151,8 @@ class _ExploreChips extends StatelessWidget {
   }
 }
 
-class _ExploreSkeletonList extends StatelessWidget {
-  const _ExploreSkeletonList();
+class ExploreSkeletonList extends StatelessWidget {
+  const ExploreSkeletonList({super.key});
 
   @override
   Widget build(BuildContext context) {

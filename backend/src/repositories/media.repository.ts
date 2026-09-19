@@ -1,8 +1,15 @@
-import { and, desc, eq, like } from "drizzle-orm";
+import { and, desc, eq, inArray, like } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
-import { mediaAssets } from "../db/schema/index.js";
+import {
+  catalogSections,
+  categories,
+  masterProducts,
+  mediaAssets,
+  products,
+  services,
+} from "../db/schema/index.js";
 
 export class MediaRepository {
   constructor(private readonly db: PostgresJsDatabase<typeof schema>) {}
@@ -94,5 +101,46 @@ export class MediaRepository {
       .where(eq(mediaAssets.id, input.assetId))
       .returning();
     return rows[0] ?? null;
+  }
+
+  async deleteById(assetId: string) {
+    const rows = await this.db
+      .delete(mediaAssets)
+      .where(eq(mediaAssets.id, assetId))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async isImageUrlInUse(urls: string[]) {
+    const unique = [...new Set(urls.filter(Boolean))];
+    if (unique.length === 0) return false;
+    const hits = await Promise.all([
+      this.db
+        .select({ id: masterProducts.id })
+        .from(masterProducts)
+        .where(inArray(masterProducts.imageUrl, unique))
+        .limit(1),
+      this.db
+        .select({ id: categories.id })
+        .from(categories)
+        .where(inArray(categories.imageUrl, unique))
+        .limit(1),
+      this.db
+        .select({ id: products.id })
+        .from(products)
+        .where(inArray(products.imageUrl, unique))
+        .limit(1),
+      this.db
+        .select({ id: services.id })
+        .from(services)
+        .where(inArray(services.imageUrl, unique))
+        .limit(1),
+      this.db
+        .select({ id: catalogSections.id })
+        .from(catalogSections)
+        .where(inArray(catalogSections.imageUrl, unique))
+        .limit(1),
+    ]);
+    return hits.some((rows) => rows.length > 0);
   }
 }

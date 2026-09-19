@@ -100,6 +100,7 @@ export const createVendorBodySchema = z.object({
   deliveryFee: vendorDeliveryFeeSchema.optional(),
   supportsBooking: z.boolean().optional(),
   upiId: z.string().trim().max(128).optional(),
+  upiQrUrl: httpOrMediaPath.optional(),
   fssaiLicense: z.string().trim().max(32).optional(),
   openTime: z.string().trim().max(20).optional(),
   closeTime: z.string().trim().max(20).optional(),
@@ -151,6 +152,12 @@ export const productIdParamsSchema = z.object({
   productId: z.string().uuid(),
 });
 
+export const productDetailQuerySchema = z.object({
+  lat: queryNumber(z.number().min(-90).max(90)).optional(),
+  lng: queryNumber(z.number().min(-180).max(180)).optional(),
+  radiusMeters: z.coerce.number().int().min(50).max(50000).optional(),
+});
+
 export const orderIdParamsSchema = z.object({
   orderId: z.string().uuid(),
 });
@@ -185,9 +192,10 @@ export const addressBodySchema = z.object({
 
 export const profileUpdateBodySchema = z.object({
   name: z.string().trim().min(1).max(255).optional(),
-  email: z.string().email().optional(),
+  email: z.string().trim().email().optional(),
   gender: z.string().trim().max(50).optional(),
   dateOfBirth: z.coerce.date().optional(),
+  profileImageUrl: httpOrMediaPath.optional(),
   orderUpdatesEnabled: z.boolean().optional(),
   offersEnabled: z.boolean().optional(),
   smsAlertsEnabled: z.boolean().optional(),
@@ -322,6 +330,7 @@ export const mediaUploadIntentBodySchema = z.object({
       "profile_image",
       "vendor_banner",
       "visual_search",
+      "upi_qr",
       "generic",
     ])
     .default("generic"),
@@ -340,6 +349,14 @@ export const vendorOrderParamsSchema = z.object({
 
 export const vendorProductParamsSchema = z.object({
   productId: z.string().uuid(),
+});
+
+export const vendorCatalogSectionBodySchema = z.object({
+  name: z.string().trim().min(1).max(255),
+});
+
+export const vendorCatalogSectionParamsSchema = z.object({
+  sectionId: z.string().uuid(),
 });
 
 export const updateVendorBodySchema = z.object({
@@ -385,7 +402,7 @@ export const vendorOperatingHoursBodySchema = z.object({
 export const vendorPaymentProfileBodySchema = z.object({
   paymentFlow: z.enum(["RAZORPAY", "DIRECT_UPI", "COD"]),
   upiId: z.string().trim().max(128).optional(),
-  upiQrUrl: z.string().url().optional(),
+  upiQrUrl: httpOrMediaPath.nullable().optional(),
 });
 
 export const vendorProductCreateBodySchema = z.object({
@@ -444,6 +461,10 @@ export const vendorCouponCreateBodySchema = z.object({
   startsAt: z.coerce.date().optional(),
   expiresAt: z.coerce.date().optional(),
   label: z.string().trim().max(128).optional(),
+});
+
+export const vendorCouponStatusBodySchema = z.object({
+  isActive: z.boolean(),
 });
 
 export const conversationIdParamsSchema = z.object({
@@ -573,10 +594,17 @@ export const tableBookingStatusBodySchema = z.object({
 
 export const adCampaignCreateBodySchema = z.object({
   name: z.string().trim().min(3).max(255),
-  adType: z.enum(["SPONSORED_VENDOR", "SPONSORED_PRODUCT"]),
+  adType: z.enum([
+    "SPONSORED_VENDOR",
+    "SPONSORED_PRODUCT",
+    "CATEGORY_BOOST",
+    "JOB_BOOST",
+  ]),
   productId: z.string().uuid().optional(),
+  categoryId: z.string().uuid().optional(),
+  jobId: z.string().uuid().optional(),
   title: z.string().trim().min(1).max(255).optional(),
-  imageUrl: z.string().url().optional(),
+  imageUrl: httpOrMediaPath.optional(),
   budgetMinor: z.number().int().min(100),
   dailyBudgetMinor: z.number().int().min(100).optional(),
   bidAmountMinor: z.number().int().min(100),
@@ -593,7 +621,7 @@ export const adCampaignUpdateBodySchema = z.object({
   startsAt: z.string().datetime().optional(),
   endsAt: z.string().datetime().nullable().optional(),
   title: z.string().trim().min(1).max(255).optional(),
-  imageUrl: z.string().url().nullable().optional(),
+  imageUrl: httpOrMediaPath.nullable().optional(),
 });
 
 export const adCampaignIdParamsSchema = z.object({
@@ -605,7 +633,21 @@ export const adPlacementQuerySchema = z.object({
   lng: queryNumber().optional(),
   query: z.string().trim().max(120).optional(),
   categoryId: z.string().uuid().optional(),
+  category: z.string().trim().max(128).optional(),
   limit: queryNumber(z.number().int().min(1).max(10)).optional(),
+});
+
+export const adTrackingQuerySchema = z.object({
+  placement: z.enum(["home", "search", "category", "jobs"]).optional(),
+  categoryId: z.string().uuid().optional(),
+  lat: queryNumber().optional(),
+  lng: queryNumber().optional(),
+  query: z.string().trim().max(120).optional(),
+});
+
+export const adminAdCampaignReviewBodySchema = z.object({
+  action: z.enum(["APPROVE", "REJECT"]),
+  reason: z.string().trim().max(500).optional(),
 });
 
 export const adIdParamsSchema = z.object({
@@ -660,6 +702,41 @@ export const orderRefundConfirmBodySchema = z.object({
 
 export const imageEnhanceBodySchema = z.object({
   assetId: z.string().uuid(),
+  kind: z.enum(["product", "dish", "service"]).optional(),
+});
+
+export const masterProductsListQuerySchema = z.object({
+  categorySlug: z.string().trim().max(128).optional(),
+  q: z.string().trim().max(120).optional(),
+  kind: z.enum(["product", "dish", "service"]).optional(),
+});
+
+export const masterProductsSearchQuerySchema = z.object({
+  q: z.string().trim().max(120).optional(),
+  categorySlug: z.string().trim().max(128).optional(),
+});
+
+export const vendorServiceCreateBodySchema = z.object({
+  name: z.string().trim().min(1).max(255),
+  priceMinor: z.number().int().min(0),
+  description: z.string().trim().max(2000).optional(),
+  imageUrl: httpOrMediaPath.optional(),
+  durationMinutes: z.number().int().min(1).max(24 * 60).optional(),
+  catalogSectionId: z.string().uuid().optional(),
+  sectionName: z.string().trim().max(255).optional(),
+  isAvailable: z.boolean().optional(),
+  masterProductId: z.string().uuid().optional(),
+});
+
+export const vendorServiceUpdateBodySchema = vendorServiceCreateBodySchema
+  .partial()
+  .extend({
+    catalogSectionId: z.string().uuid().nullable().optional(),
+    durationMinutes: z.number().int().min(1).max(24 * 60).nullable().optional(),
+  });
+
+export const vendorServiceParamsSchema = z.object({
+  serviceId: z.string().uuid(),
 });
 
 export const eventTicketCreateBodySchema = z.object({
@@ -693,6 +770,19 @@ export const couponIdParamsSchema = z.object({
 export const adminPaginationQuerySchema = z.object({
   limit: queryNumber(z.number().int().min(1).max(100)).optional(),
   offset: queryNumber(z.number().int().min(0)).optional(),
+});
+
+export const adminCustomListingsQuerySchema = adminPaginationQuerySchema.extend({
+  kind: z.enum(["product", "service"]).default("product"),
+});
+
+export const adminCustomListingReviewBodySchema = z.object({
+  action: z.enum(["clear", "add_to_master"]),
+  kind: z.enum(["product", "service"]).optional().default("product"),
+});
+
+export const customListingIdParamsSchema = z.object({
+  listingId: z.string().uuid(),
 });
 
 export const adminUsersQuerySchema = adminPaginationQuerySchema.extend({
@@ -734,7 +824,9 @@ export const adminDeliveryPartnersQuerySchema = adminPaginationQuerySchema.exten
 });
 
 export const adminAdCampaignsQuerySchema = adminPaginationQuerySchema.extend({
-  status: z.string().trim().max(64).optional(),
+  status: z
+    .enum(["DRAFT", "PENDING", "ACTIVE", "PAUSED", "COMPLETED", "REJECTED"])
+    .optional(),
   vendorId: z.string().uuid().optional(),
 });
 
@@ -749,6 +841,76 @@ export const adminCouponsQuerySchema = adminPaginationQuerySchema.extend({
 
 export const adminMasterProductsQuerySchema = adminPaginationQuerySchema.extend({
   search: z.string().trim().max(120).optional(),
+  categorySlug: z.string().trim().max(128).optional(),
+});
+
+export const adminCategoryBodySchema = z.object({
+  name: z.string().trim().min(1).max(255),
+  vendorKind: z.enum(["SHOP", "SERVICE_PROVIDER"]).optional().default("SHOP"),
+  slug: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    .optional(),
+  icon: z.string().trim().max(128).optional(),
+  imageUrl: httpOrMediaPath.optional(),
+});
+
+export const adminCategoryPatchBodySchema = z
+  .object({
+    name: z.string().trim().min(1).max(255).optional(),
+    vendorKind: z.enum(["SHOP", "SERVICE_PROVIDER"]).optional(),
+    icon: z.string().trim().max(128).nullable().optional(),
+    imageUrl: httpOrMediaPath.nullable().optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine(
+    (value) =>
+      value.name !== undefined ||
+      value.vendorKind !== undefined ||
+      value.icon !== undefined ||
+      value.imageUrl !== undefined ||
+      value.isActive !== undefined,
+    { message: "At least one field is required" },
+  );
+
+export const categoryIdParamsSchema = z.object({
+  categoryId: z.string().uuid(),
+});
+
+const adminMasterProductFields = {
+  brand: z.string().trim().max(128).nullable().optional(),
+  section: z.string().trim().max(128).nullable().optional(),
+  kind: z.enum(["product", "dish", "service"]).optional(),
+  suggestedMrpMinor: z.number().int().min(0).max(10_000_000).nullable().optional(),
+  quantityLabel: z.string().trim().max(64).nullable().optional(),
+  isVeg: z.boolean().nullable().optional(),
+  description: z.string().trim().max(2000).nullable().optional(),
+  imageUrl: httpOrMediaPath.nullable().optional(),
+  isActive: z.boolean().optional(),
+};
+
+export const adminMasterProductBodySchema = z.object({
+  name: z.string().trim().min(1).max(255),
+  categorySlug: z.string().trim().min(1).max(128),
+  ...adminMasterProductFields,
+});
+
+export const adminMasterProductPatchBodySchema = z
+  .object({
+    name: z.string().trim().min(1).max(255).optional(),
+    categorySlug: z.string().trim().min(1).max(128).optional(),
+    ...adminMasterProductFields,
+  })
+  .refine(
+    (value) => Object.values(value).some((field) => field !== undefined),
+    { message: "At least one field is required" },
+  );
+
+export const masterProductIdParamsSchema = z.object({
+  productId: z.string().uuid(),
 });
 
 export const createMasterProductRequestBodySchema = z.object({

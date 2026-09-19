@@ -9,6 +9,7 @@ import '../../dashboard/application/dashboard_provider.dart';
 import '../data/orders_repository_impl.dart';
 import '../domain/order_details.dart';
 import '../domain/payment_claim.dart';
+import '../domain/new_order_request.dart';
 import '../domain/vendor_order.dart';
 import '../domain/vendor_order_api.dart';
 import 'vendor_order_sync.dart';
@@ -308,6 +309,12 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
   }
 
   Future<String> resolveOrderId(VendorOrder order) => _resolveOrderId(order);
+
+  Future<NewOrderRequest> newOrderRequestFor(VendorOrder order) async {
+    final orderId = await _resolveOrderId(order);
+    final detail = await loadOrderDetail(orderId);
+    return detail.toNewOrderRequest();
+  }
 
   Future<OrderDetails> orderDetailsFor(VendorOrder order) async {
     final orderId = await _resolveOrderId(order);

@@ -12,11 +12,15 @@ class ProductDetailPriceHistory extends StatelessWidget {
     required this.entries,
     required this.isPremium,
     required this.onUpgrade,
+    this.nearbySellers = const [],
+    this.onOpenSeller,
   });
 
   final List<ProductPriceHistoryPoint> entries;
+  final List<NearbySkuSeller> nearbySellers;
   final bool isPremium;
   final VoidCallback onUpgrade;
+  final ValueChanged<NearbySkuSeller>? onOpenSeller;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +51,11 @@ class ProductDetailPriceHistory extends StatelessWidget {
                 onTap: onUpgrade,
                 child: Row(
                   children: [
-                    Icon(LucideIcons.lock, size: r.sp(16), color: AppColors.homeNavActive),
+                    Icon(
+                      LucideIcons.lock,
+                      size: r.sp(16),
+                      color: AppColors.homeNavActive,
+                    ),
                     HGapPx(8),
                     Expanded(
                       child: Text(
@@ -70,33 +78,153 @@ class ProductDetailPriceHistory extends StatelessWidget {
                 ),
               )
             else
-              for (final entry in entries)
+              ..._premiumHistory(r),
+            if (isPremium && nearbySellers.isNotEmpty) ...[
+              VGapPx(14),
+              Text(
+                'Nearby sellers',
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(14),
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              VGapPx(8),
+              for (final seller in nearbySellers)
                 Padding(
-                  padding: EdgeInsets.only(bottom: r.rh(6)),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${entry.effectiveFrom.toLocal().year}-${entry.effectiveFrom.toLocal().month.toString().padLeft(2, '0')}-${entry.effectiveFrom.toLocal().day.toString().padLeft(2, '0')}',
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(13),
-                            color: AppColors.textSecondary,
-                          ),
+                  padding: EdgeInsets.only(bottom: r.rh(8)),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: onOpenSeller == null
+                          ? null
+                          : () => onOpenSeller!(seller),
+                      borderRadius: BorderRadius.circular(r.radiusMd),
+                      child: Ink(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: r.rw(10),
+                          vertical: r.rh(8),
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.homeBg,
+                          borderRadius: BorderRadius.circular(r.radiusMd),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    seller.vendorName,
+                                    style: GoogleFonts.inter(
+                                      fontSize: r.sp(13),
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  VGapPx(2),
+                                  Text(
+                                    seller.distanceLabel,
+                                    style: GoogleFonts.inter(
+                                      fontSize: r.sp(12),
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              seller.priceLabel,
+                              style: GoogleFonts.inter(
+                                fontSize: r.sp(13),
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      Text(
-                        entry.priceLabel,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(13),
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  List<Widget> _premiumHistory(AppResponsive r) {
+    final chronological = [...entries]
+      ..sort((a, b) => a.effectiveFrom.compareTo(b.effectiveFrom));
+    final prices = chronological.map((entry) => entry.priceMinor).toList();
+    final high = prices.reduce((a, b) => a > b ? a : b);
+    final low = prices.reduce((a, b) => a < b ? a : b);
+    final current = chronological.last;
+    final previous = chronological.length > 1
+        ? chronological[chronological.length - 2]
+        : null;
+
+    return [
+      Text(
+        'High ${_rupee(high)}  ·  Low ${_rupee(low)}',
+        style: GoogleFonts.inter(
+          fontSize: r.sp(12),
+          color: AppColors.textSecondary,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      if (previous != null) ...[
+        VGapPx(4),
+        Text(
+          'Now ${current.priceLabel}  ·  was ${previous.priceLabel}',
+          style: GoogleFonts.inter(
+            fontSize: r.sp(12),
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
+      VGapPx(10),
+      for (final entry in chronological)
+        Padding(
+          padding: EdgeInsets.only(bottom: r.rh(6)),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _dateLabel(entry.effectiveFrom),
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(13),
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              Text(
+                entry.priceLabel,
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(13),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (entry.mrpLabel.isNotEmpty) ...[
+                HGapPx(8),
+                Text(
+                  'MRP ${entry.mrpLabel}',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(12),
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+    ];
+  }
+
+  static String _rupee(int minor) => '₹${(minor / 100).round()}';
+
+  static String _dateLabel(DateTime value) {
+    final local = value.toLocal();
+    return '${local.year}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')}';
   }
 }

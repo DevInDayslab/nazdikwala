@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../dashboard/application/dashboard_provider.dart';
 import '../../dashboard/domain/vendor_dashboard.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
@@ -21,6 +22,8 @@ class OffersHappyHourScreen extends ConsumerStatefulWidget {
     this.onBack,
     this.onCreateCoupon,
     this.onLateNightClearanceChanged,
+    this.onSetCouponActive,
+    this.onDeleteCoupon,
   });
 
   final int initialDiscountPercent;
@@ -29,6 +32,8 @@ class OffersHappyHourScreen extends ConsumerStatefulWidget {
   final VoidCallback? onBack;
   final void Function(int discountPercent, int minOrderRupees)? onCreateCoupon;
   final ValueChanged<bool>? onLateNightClearanceChanged;
+  final void Function(String couponId, bool isActive)? onSetCouponActive;
+  final void Function(String couponId)? onDeleteCoupon;
 
   @override
   ConsumerState<OffersHappyHourScreen> createState() =>
@@ -148,8 +153,131 @@ class _OffersHappyHourScreenState extends ConsumerState<OffersHappyHourScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _lateNightClearanceEnabled = !enabled);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _confirmSetActive(VendorCoupon coupon, bool isActive) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(isActive ? 'Activate coupon?' : 'Make coupon inactive?'),
+        content: Text(
+          isActive
+              ? '${coupon.code} will work at checkout again.'
+              : 'Customers will not be able to use ${coupon.code}. You can activate it later.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: Key(
+              isActive
+                  ? 'offers_coupon_activate_confirm'
+                  : 'offers_coupon_inactive_confirm',
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(isActive ? 'Activate' : 'Make inactive'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await _setCouponActive(coupon, isActive);
+    }
+  }
+
+  Future<void> _confirmDelete(VendorCoupon coupon) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete coupon?'),
+        content: Text(
+          '${coupon.code} will be removed. If it has already been used, make it inactive instead.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const Key('offers_coupon_delete_confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: AppColors.error),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await _deleteCoupon(coupon);
+    }
+  }
+
+  Future<void> _setCouponActive(VendorCoupon coupon, bool isActive) async {
+    if (widget.onSetCouponActive != null) {
+      widget.onSetCouponActive!(coupon.id, isActive);
+      return;
+    }
+    try {
+      if (AppConfig.useApi) {
+        await setVendorCouponActive(
+          ref,
+          couponId: coupon.id,
+          isActive: isActive,
+        );
+      }
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
+        SnackBar(
+          content: Text(
+            isActive
+                ? '${coupon.code} is active'
+                : '${coupon.code} is inactive',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString()),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  Future<void> _deleteCoupon(VendorCoupon coupon) async {
+    if (widget.onDeleteCoupon != null) {
+      widget.onDeleteCoupon!(coupon.id);
+      return;
+    }
+    try {
+      if (AppConfig.useApi) {
+        await deleteVendorCoupon(ref, coupon.id);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${coupon.code} deleted'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString()),
+          behavior: SnackBarBehavior.floating,
+        ),
       );
     }
   }
@@ -280,11 +408,11 @@ class _OffersHappyHourScreenState extends ConsumerState<OffersHappyHourScreen> {
                       ),
                       VGapPx(12),
                       couponsAsync.when(
-                        loading: () => const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(24),
-                            child: CircularProgressIndicator(),
-                          ),
+                        skipLoadingOnReload: true,
+                        loading: () => const SkeletonListBody(
+                          itemCount: 3,
+                          showAvatar: false,
+                          shrinkWrap: true,
                         ),
                         error: (error, _) => Text(
                           error.toString(),
@@ -308,7 +436,12 @@ class _OffersHappyHourScreenState extends ConsumerState<OffersHappyHourScreen> {
                             children: [
                               for (var i = 0; i < coupons.length; i++) ...[
                                 if (i > 0) VGapPx(10),
-                                _CouponListTile(coupon: coupons[i]),
+                                _CouponListTile(
+                                  coupon: coupons[i],
+                                  onSetActive: (isActive) =>
+                                      _confirmSetActive(coupons[i], isActive),
+                                  onDelete: () => _confirmDelete(coupons[i]),
+                                ),
                               ],
                             ],
                           );
@@ -327,9 +460,15 @@ class _OffersHappyHourScreenState extends ConsumerState<OffersHappyHourScreen> {
 }
 
 class _CouponListTile extends StatelessWidget {
-  const _CouponListTile({required this.coupon});
+  const _CouponListTile({
+    required this.coupon,
+    required this.onSetActive,
+    required this.onDelete,
+  });
 
   final VendorCoupon coupon;
+  final ValueChanged<bool> onSetActive;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -338,59 +477,159 @@ class _CouponListTile extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.symmetric(horizontal: r.rw(16), vertical: r.rh(14)),
+      padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(14), r.rw(16), r.rh(14)),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(r.rw(14)),
         border: Border.all(color: AppColors.border),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  coupon.code,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(15),
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      coupon.code,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(15),
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    VGapPx(4),
+                    Text(
+                      '${coupon.discountPercent}% off · min order ₹$minOrderRupees',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(12),
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
-                VGapPx(4),
-                Text(
-                  '${coupon.discountPercent}% off · min order ₹$minOrderRupees',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(12),
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: r.rw(10),
-              vertical: r.rh(4),
-            ),
-            decoration: BoxDecoration(
-              color: coupon.isActive
-                  ? AppColors.success.withValues(alpha: 0.15)
-                  : AppColors.errorBg,
-              borderRadius: BorderRadius.circular(r.rw(999)),
-            ),
-            child: Text(
-              coupon.isActive ? 'Active' : 'Inactive',
-              style: GoogleFonts.inter(
-                fontSize: r.sp(11),
-                fontWeight: FontWeight.w700,
-                color: coupon.isActive ? AppColors.success : AppColors.error,
               ),
-            ),
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: r.rw(10),
+                  vertical: r.rh(4),
+                ),
+                decoration: BoxDecoration(
+                  color: coupon.isActive
+                      ? AppColors.successBg
+                      : AppColors.errorBg,
+                  borderRadius: BorderRadius.circular(r.rw(999)),
+                ),
+                child: Text(
+                  coupon.isActive ? 'Active' : 'Inactive',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(11),
+                    fontWeight: FontWeight.w700,
+                    color: coupon.isActive ? AppColors.success : AppColors.error,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          VGapPx(12),
+          Row(
+            children: [
+              Expanded(
+                child: _CouponActionButton(
+                  buttonKey: Key(
+                    coupon.isActive
+                        ? 'offers_coupon_inactive_${coupon.id}'
+                        : 'offers_coupon_activate_${coupon.id}',
+                  ),
+                  label: coupon.isActive ? 'Deactivate' : 'Activate',
+                  filled: !coupon.isActive,
+                  onPressed: () => onSetActive(!coupon.isActive),
+                ),
+              ),
+              HGapPx(8),
+              Expanded(
+                child: _CouponActionButton(
+                  buttonKey: Key('offers_coupon_delete_${coupon.id}'),
+                  label: 'Delete',
+                  destructive: true,
+                  onPressed: onDelete,
+                ),
+              ),
+            ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CouponActionButton extends StatelessWidget {
+  const _CouponActionButton({
+    required this.buttonKey,
+    required this.label,
+    required this.onPressed,
+    this.filled = false,
+    this.destructive = false,
+  });
+
+  final Key buttonKey;
+  final String label;
+  final VoidCallback onPressed;
+  final bool filled;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final radius = BorderRadius.circular(r.rw(12));
+    final labelStyle = GoogleFonts.inter(
+      fontSize: r.sp(13),
+      fontWeight: FontWeight.w700,
+    );
+
+    if (filled) {
+      return SizedBox(
+        height: r.rh(40),
+        child: ElevatedButton(
+          key: buttonKey,
+          onPressed: onPressed,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.brandOrange,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            padding: EdgeInsets.zero,
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: RoundedRectangleBorder(borderRadius: radius),
+          ),
+          child: Text(label, style: labelStyle),
+        ),
+      );
+    }
+
+    final color = destructive ? AppColors.error : AppColors.vendorDark;
+    return SizedBox(
+      height: r.rh(40),
+      child: OutlinedButton(
+        key: buttonKey,
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: color,
+          backgroundColor: destructive ? AppColors.errorBg : AppColors.background,
+          side: BorderSide(
+            color: destructive
+                ? AppColors.error.withValues(alpha: 0.18)
+                : AppColors.border,
+          ),
+          padding: EdgeInsets.zero,
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(borderRadius: radius),
+        ),
+        child: Text(label, style: labelStyle),
       ),
     );
   }

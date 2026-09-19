@@ -26,6 +26,7 @@ class NewOrderRequestScreen extends StatefulWidget {
   const NewOrderRequestScreen({
     super.key,
     this.request = NewOrderRequest.preview,
+    this.requestLoader,
     this.onReject,
     this.onAccept,
     this.onExpired,
@@ -35,6 +36,7 @@ class NewOrderRequestScreen extends StatefulWidget {
   });
 
   final NewOrderRequest request;
+  final Future<NewOrderRequest> Function()? requestLoader;
   final VoidCallback? onReject;
   final Future<void> Function(int deliveryFeeMinor)? onAccept;
   final VoidCallback? onExpired;
@@ -47,21 +49,24 @@ class NewOrderRequestScreen extends StatefulWidget {
 }
 
 class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
+  late NewOrderRequest _request;
   late Duration _remaining;
   DateTime? _deadline;
   Timer? _timer;
   late final TextEditingController _feeController;
   var _notifiedExpired = false;
+  var _accepting = false;
 
   @override
   void initState() {
     super.initState();
-    _deadline = widget.request.expiresAt;
+    _request = widget.request;
+    _deadline = _request.expiresAt;
     _remaining = _deadline != null
         ? remainingAcceptWindow(_deadline)
-        : widget.request.acceptWindow;
+        : _request.acceptWindow;
     _feeController = TextEditingController(
-      text: (widget.request.deliveryFeeMinor / 100).round().toString(),
+      text: (_request.deliveryFeeMinor / 100).round().toString(),
     );
     _feeController.addListener(() {
       if (mounted) setState(() {});
@@ -82,6 +87,28 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
       }
       setState(() => _remaining = next);
     });
+    unawaited(_hydrate());
+  }
+
+  Future<void> _hydrate() async {
+    final loader = widget.requestLoader;
+    if (loader == null) return;
+    try {
+      final next = await loader();
+      if (!mounted) return;
+      setState(() {
+        _request = next;
+        _deadline = next.expiresAt;
+        _remaining = next.expiresAt != null
+            ? remainingAcceptWindow(next.expiresAt)
+            : next.acceptWindow;
+        if (_feeController.text.trim() == '0' && next.deliveryFeeMinor > 0) {
+          _feeController.text = (next.deliveryFeeMinor / 100).round().toString();
+        }
+      });
+    } catch (_) {
+      // Keep the list shell if the detail fetch fails.
+    }
   }
 
   void _notifyExpired() {
@@ -111,22 +138,22 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
   }
 
   int get _feeMinor {
-    if (!widget.request.isDelivery) return 0;
+    if (!_request.isDelivery) return 0;
     return (int.tryParse(_feeController.text.trim()) ?? 0) * 100;
   }
 
   String get _totalLabel {
-    if (widget.request.totalAmountMinor <= 0) {
-      return widget.request.totalLabel;
+    if (_request.totalAmountMinor <= 0) {
+      return _request.totalLabel;
     }
     return VendorProduct.formatRupeeMinor(
-      widget.request.totalMinorFor(_feeMinor),
+      _request.totalMinorFor(_feeMinor),
     );
   }
 
-  void _handleAccept() {
-    if (_remaining.inSeconds <= 0) return;
-    if (widget.request.isDelivery) {
+  Future<void> _handleAccept() async {
+    if (_remaining.inSeconds <= 0 || _accepting) return;
+    if (_request.isDelivery) {
       final rupees = int.tryParse(_feeController.text.trim()) ?? 0;
       if (rupees < kMinVendorFeeRupees || rupees > kMaxVendorFeeRupees) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -139,24 +166,29 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
         return;
       }
     }
-    final feeMinor = widget.request.isDelivery
+    final feeMinor = _request.isDelivery
         ? _feeMinor
-        : widget.request.deliveryFeeMinor;
+        : _request.deliveryFeeMinor;
     if (widget.onAccept != null) {
-      widget.onAccept!(feeMinor);
+      setState(() => _accepting = true);
+      try {
+        await widget.onAccept!(feeMinor);
+      } finally {
+        if (mounted) setState(() => _accepting = false);
+      }
       return;
     }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => PaymentClaimedScreen(
-          claim: PaymentClaim.fromOrderRequest(widget.request),
+          claim: PaymentClaim.fromOrderRequest(_request),
         ),
       ),
     );
   }
 
   Future<void> _launchCall() async {
-    final phone = widget.request.phoneE164;
+    final phone = _request.phoneE164;
     if (widget.onCall != null) {
       await widget.onCall!(phone);
       return;
@@ -172,7 +204,7 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
   }
 
   Future<void> _launchWhatsApp() async {
-    final phone = widget.request.phoneE164;
+    final phone = _request.phoneE164;
     if (widget.onWhatsApp != null) {
       await widget.onWhatsApp!(phone);
       return;
@@ -183,7 +215,7 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
   }
 
   Future<void> _openChat() async {
-    final request = widget.request;
+    final request = _request;
     if (widget.onChat != null) {
       await widget.onChat!(request);
       return;
@@ -214,7 +246,7 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final request = widget.request;
+    final request = _request;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
@@ -352,7 +384,7 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
                                 height: r.buttonHeight,
                                 child: ElevatedButton(
                                   key: const Key('accept_order_button'),
-                                  onPressed: _remaining.inSeconds <= 0
+                                  onPressed: _remaining.inSeconds <= 0 || _accepting
                                       ? null
                                       : _handleAccept,
                                   style: ElevatedButton.styleFrom(
@@ -365,7 +397,16 @@ class _NewOrderRequestScreenState extends State<NewOrderRequestScreen> {
                                       ),
                                     ),
                                   ),
-                                  child: Text(
+                                  child: _accepting
+                                      ? SizedBox(
+                                          width: r.sp(18),
+                                          height: r.sp(18),
+                                          child: const CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : Text(
                                     _remaining.inSeconds <= 0
                                         ? 'Request expired'
                                         : 'Accept Order',

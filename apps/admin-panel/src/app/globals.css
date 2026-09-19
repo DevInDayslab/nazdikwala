@@ -170,6 +170,21 @@ select option {
   min-width: 140px;
 }
 
+.link-button {
+  background: none;
+  border: 0;
+  color: var(--primary);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  padding: 0;
+  text-align: left;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
 .state-message {
   padding: 16px 0;
 }
@@ -573,5 +588,143 @@ a.stat-card:hover {
 @media (prefers-color-scheme: dark) {
   html {
     color-scheme: dark;
+  }
+}
+
+.admin-dialog {
+  border: 0;
+  padding: 0;
+  margin: auto;
+  background: transparent;
+  max-width: min(560px, calc(100% - 32px));
+  max-height: min(90vh, 840px);
+  width: 100%;
+  color: inherit;
+  overflow: hidden;
+}
+
+.admin-dialog::backdrop {
+  background: rgba(2, 6, 23, 0.62);
+}
+
+.admin-dialog-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 24px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 20px;
+  max-height: min(90vh, 840px);
+  overflow: hidden;
+}
+
+.admin-dialog-body {
+  display: grid;
+  gap: 14px;
+  overflow: auto;
+  min-height: 0;
+  padding-right: 4px;
+}
+
+.admin-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+  background: var(--surface);
+}
+
+.admin-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-dialog-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.admin-dialog-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.admin-dialog-grid .field-wide {
+  grid-column: 1 / -1;
+}
+
+.admin-dialog-body .field input,
+.admin-dialog-body .field select,
+.admin-dialog-body .field textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: transparent;
+  color: var(--foreground);
+}
+
+.admin-dialog-body .field textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.admin-dialog-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.image-dropzone-wrap {
+  display: grid;
+  gap: 8px;
+}
+
+.image-dropzone {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 180px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
+  color: var(--muted);
+  cursor: pointer;
+  overflow: hidden;
+  padding: 16px;
+  text-align: center;
+}
+
+.image-dropzone:hover:not(:disabled),
+.image-dropzone.is-over {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.image-dropzone.has-image {
+  padding: 0;
+  background: #0b1220;
+}
+
+.image-dropzone img {
+  width: 100%;
+  height: 180px;
+  object-fit: contain;
+  display: block;
+}
+
+.image-dropzone:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .admin-dialog-grid {
+    grid-template-columns: 1fr;
   }
 }

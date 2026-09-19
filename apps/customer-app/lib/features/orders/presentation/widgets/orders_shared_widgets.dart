@@ -605,6 +605,36 @@ class OrderCardActions extends StatelessWidget {
   }
 }
 
+class OrderCenteredAction extends StatelessWidget {
+  const OrderCenteredAction({
+    super.key,
+    required this.label,
+    required this.onTap,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      key: const Key('order-centered-action'),
+      children: [
+        const Spacer(),
+        Expanded(
+          flex: 2,
+          child: OrderGhostButton(
+            label: label,
+            onTap: onTap,
+            emphasized: true,
+          ),
+        ),
+        const Spacer(),
+      ],
+    );
+  }
+}
+
 class OrderGhostButton extends StatelessWidget {
   const OrderGhostButton({
     super.key,

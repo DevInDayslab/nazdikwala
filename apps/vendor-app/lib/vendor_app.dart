@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/api_offline_banner.dart';
 import 'core/widgets/app_logo.dart';
 import 'features/auth/application/auth_provider.dart';
 import 'features/auth/presentation/auth_screen.dart';
@@ -58,6 +59,9 @@ class VendorApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       navigatorKey: vendorNavigatorKey,
+      builder: (context, child) {
+        return ApiOfflineBannerHost(child: child ?? const SizedBox.shrink());
+      },
       home: sessionAsync.when(
         loading: () => const _SplashGate(),
         error: (_, _) => const AuthScreen(),

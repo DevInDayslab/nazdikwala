@@ -76,6 +76,31 @@ class JobListingCard extends StatelessWidget {
               ),
             ],
           ),
+          if (job.isSponsored) ...[
+            VGapPx(10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                key: const Key('job_sponsored_badge'),
+                padding: EdgeInsets.symmetric(
+                  horizontal: r.rw(8),
+                  vertical: r.rh(3),
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.homeNavActive,
+                  borderRadius: BorderRadius.circular(r.radiusSm),
+                ),
+                child: Text(
+                  'Sponsored',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(9),
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ],
           VGapPx(12),
           Text(
             job.title,

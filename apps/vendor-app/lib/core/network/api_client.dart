@@ -6,24 +6,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/device_config.dart';
 import '../storage/local_preferences.dart';
 import '../storage/token_storage.dart';
+import 'api_availability.dart';
 import 'api_error_mapper.dart';
 
 class ApiException implements Exception {
-  ApiException(this.message, {this.statusCode});
+  ApiException(this.message, {this.statusCode, this.isUnreachable = false});
 
   final String message;
   final int? statusCode;
+  final bool isUnreachable;
 
   @override
   String toString() => message;
 }
 
 class ApiClient {
-  ApiClient(this._tokenStorage) {
+  ApiClient(this._tokenStorage, {ApiAvailability? availability})
+    : availability = availability ?? ApiAvailability() {
     _dio = Dio(
       BaseOptions(
         baseUrl: DeviceConfig.apiBaseUrl,
-        connectTimeout: const Duration(seconds: 15),
+        connectTimeout: apiConnectTimeout,
         receiveTimeout: const Duration(seconds: 30),
         headers: {'Content-Type': 'application/json'},
       ),
@@ -32,7 +35,7 @@ class ApiClient {
     _refreshDio = Dio(
       BaseOptions(
         baseUrl: DeviceConfig.apiBaseUrl,
-        connectTimeout: const Duration(seconds: 15),
+        connectTimeout: apiConnectTimeout,
         receiveTimeout: const Duration(seconds: 30),
         headers: {'Content-Type': 'application/json'},
       ),
@@ -50,8 +53,9 @@ class ApiClient {
         onError: (error, handler) async {
           final statusCode = error.response?.statusCode;
           final alreadyRetried = error.requestOptions.extra['retried'] == true;
-          final isRefreshRequest =
-              error.requestOptions.path.contains('/auth/refresh');
+          final isRefreshRequest = error.requestOptions.path.contains(
+            '/auth/refresh',
+          );
 
           if (statusCode == 401 && !alreadyRetried && !isRefreshRequest) {
             final refreshed = await _refreshAccessToken();
@@ -94,6 +98,7 @@ class ApiClient {
   }
 
   final TokenStorage _tokenStorage;
+  final ApiAvailability availability;
   late final Dio _dio;
   late final Dio _refreshDio;
   Future<bool>? _refreshFuture;
@@ -135,16 +140,47 @@ class ApiClient {
         refreshToken: nextRefreshToken,
       );
       return true;
+    } on DioException catch (error) {
+      final mapped = apiExceptionFromDio(error);
+      if (mapped.isUnreachable) {
+        availability.markUnreachable();
+      }
+      return false;
     } catch (_) {
       return false;
     }
+  }
+
+  Future<bool> probeHealth() async {
+    try {
+      final response = await _refreshDio.get<Map<String, dynamic>>(
+        '/health',
+        options: Options(
+          receiveTimeout: apiConnectTimeout,
+          sendTimeout: apiConnectTimeout,
+        ),
+      );
+      if (response.statusCode == 200) {
+        availability.markReachable();
+        return true;
+      }
+      availability.markUnreachable();
+      return false;
+    } catch (_) {
+      availability.markUnreachable();
+      return false;
+    }
+  }
+
+  Future<T> _run<T>(Future<T> Function() request) {
+    return runApiRequest(request, availability: availability);
   }
 
   Future<Map<String, dynamic>> getJson(
     String path, {
     Map<String, dynamic>? queryParameters,
   }) {
-    return runApiRequest(() async {
+    return _run(() async {
       final response = await _dio.get<Map<String, dynamic>>(
         path,
         queryParameters: queryParameters,
@@ -159,14 +195,11 @@ class ApiClient {
     Map<String, String>? headers,
     Duration? receiveTimeout,
   }) {
-    return runApiRequest(() async {
+    return _run(() async {
       final response = await _dio.post<Map<String, dynamic>>(
         path,
         data: body ?? const <String, dynamic>{},
-        options: Options(
-          headers: headers,
-          receiveTimeout: receiveTimeout,
-        ),
+        options: Options(headers: headers, receiveTimeout: receiveTimeout),
       );
       return response.data ?? {};
     });
@@ -176,11 +209,8 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? body,
   }) {
-    return runApiRequest(() async {
-      final response = await _dio.patch<Map<String, dynamic>>(
-        path,
-        data: body,
-      );
+    return _run(() async {
+      final response = await _dio.patch<Map<String, dynamic>>(path, data: body);
       return response.data ?? {};
     });
   }
@@ -189,11 +219,8 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? body,
   }) {
-    return runApiRequest(() async {
-      final response = await _dio.put<Map<String, dynamic>>(
-        path,
-        data: body,
-      );
+    return _run(() async {
+      final response = await _dio.put<Map<String, dynamic>>(path, data: body);
       return response.data ?? {};
     });
   }
@@ -202,7 +229,7 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? body,
   }) {
-    return runApiRequest(() async {
+    return _run(() async {
       final response = await _dio.delete<Map<String, dynamic>>(
         path,
         data: body,
@@ -216,7 +243,7 @@ class ApiClient {
     required List<int> bytes,
     required String contentType,
   }) {
-    return runApiRequest(() async {
+    return _run(() async {
       final response = await _dio.put<Map<String, dynamic>>(
         path,
         data: bytes,
@@ -232,12 +259,12 @@ class ApiClient {
   }
 
   Future<Uint8List> getBytes(String path) async {
-    return runApiRequest(() async {
+    return _run(() async {
       final requestPath = path.startsWith('http')
           ? path
           : path.startsWith('/')
-              ? path
-              : '/$path';
+          ? path
+          : '/$path';
       final response = await _dio.get<List<int>>(
         requestPath,
         options: Options(responseType: ResponseType.bytes),
@@ -251,6 +278,15 @@ final tokenStorageProvider = Provider<TokenStorage>(
   (ref) => TokenStorage(ref.watch(sharedPreferencesProvider)),
 );
 
+final apiAvailabilityProvider = Provider<ApiAvailability>((ref) {
+  final availability = ApiAvailability();
+  ref.onDispose(availability.dispose);
+  return availability;
+});
+
 final apiClientProvider = Provider<ApiClient>(
-  (ref) => ApiClient(ref.watch(tokenStorageProvider)),
+  (ref) => ApiClient(
+    ref.watch(tokenStorageProvider),
+    availability: ref.read(apiAvailabilityProvider),
+  ),
 );

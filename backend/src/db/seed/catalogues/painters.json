@@ -1,0 +1,66 @@
+{
+  "categorySlug": "painters",
+  "kind": "service",
+  "filters": [
+    "Interior",
+    "Touch-up"
+  ],
+  "items": [
+    {
+      "sku": "room-paint",
+      "name": "Single room painting",
+      "section": "Interior",
+      "suggestedMrpRupees": 2500,
+      "image": "service"
+    },
+    {
+      "sku": "full-house-paint",
+      "name": "1BHK interior painting",
+      "section": "Interior",
+      "suggestedMrpRupees": 12000,
+      "image": "service"
+    },
+    {
+      "sku": "wall-putty-job",
+      "name": "Wall putty + primer",
+      "section": "Interior",
+      "suggestedMrpRupees": 1800,
+      "image": "service"
+    },
+    {
+      "sku": "touch-up",
+      "name": "Wall touch-up",
+      "section": "Touch-up",
+      "suggestedMrpRupees": 500,
+      "image": "service"
+    },
+    {
+      "sku": "wood-polish",
+      "name": "Wood polish",
+      "section": "Touch-up",
+      "suggestedMrpRupees": 800,
+      "image": "service"
+    },
+    {
+      "sku": "2bhk-paint",
+      "name": "2BHK interior painting",
+      "section": "Interior",
+      "suggestedMrpRupees": 18000,
+      "image": "service"
+    },
+    {
+      "sku": "ceiling-paint",
+      "name": "Ceiling painting",
+      "section": "Interior",
+      "suggestedMrpRupees": 2200,
+      "image": "service"
+    },
+    {
+      "sku": "damp-patch",
+      "name": "Damp patch repair",
+      "section": "Touch-up",
+      "suggestedMrpRupees": 700,
+      "image": "service"
+    }
+  ]
+}

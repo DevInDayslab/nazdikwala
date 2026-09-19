@@ -39,6 +39,28 @@ final searchAdPlacementsProvider =
       );
 });
 
+typedef CategoryAdsParams = ({
+  double? lat,
+  double? lng,
+  String? categoryId,
+  String? category,
+});
+
+final categoryAdPlacementsProvider =
+    FutureProvider.family<List<AdPlacement>, CategoryAdsParams>((ref, params) async {
+  if (!AppConfig.useApi) return const [];
+  if ((params.categoryId == null || params.categoryId!.isEmpty) &&
+      (params.category == null || params.category!.isEmpty)) {
+    return const [];
+  }
+  return ref.watch(adRepositoryProvider).getCategoryPlacements(
+        lat: params.lat,
+        lng: params.lng,
+        categoryId: params.categoryId,
+        category: params.category,
+      );
+});
+
 final adTrackingProvider = Provider<AdTrackingService>((ref) {
   return AdTrackingService(ref.watch(adRepositoryProvider));
 });

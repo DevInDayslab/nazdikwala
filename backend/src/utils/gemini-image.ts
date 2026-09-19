@@ -1,7 +1,10 @@
-import { unprocessable } from "./errors.js";
+import { AppError, unprocessable } from "./errors.js";
 
 export const GEMINI_IMAGE_URL =
   "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent";
+
+export const GEMINI_LITE_IMAGE_URL =
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-image:generateContent";
 
 const GEMINI_TIMEOUT_MS = 55_000;
 const QUOTA_RETRY_MS = 1_500;
@@ -44,9 +47,38 @@ Generate one photorealistic product image now.`;
 const RETRY_PROMPT =
   "Update this grocery product photo. Generate a square 1:1 catalog thumbnail of the same pack on a clean off-white background. Keep brand, variant, size, and all printed label text unchanged. Output an image.";
 
+export const DISH_THUMBNAIL_PROMPT = `Edit this food photo and generate an updated square catalog thumbnail for Nazdikwala, a local Indian food delivery app.
+
+Always generate a new image. If the source is already a plated restaurant shot, still output a 1:1 catalog thumbnail of the same dish with even lighting and a clean off-white or dark restaurant-neutral background.
+
+Identity lock:
+- Keep the exact same dish, ingredients that are visible, garnish, and plating.
+- Do not replace chicken with paneer or invent extra sides.
+- Do not change veg/non-veg character of the dish.
+
+Clean-up:
+- Remove clutter, dirty tables, hands, extra plates, handwritten price stickers, and harsh shadows.
+- Keep the dish fully in frame with a modest margin.
+
+Look:
+- Photorealistic Indian restaurant food photography, true-to-life colors, sharp focus.
+- Square 1:1 composition, dish centered.
+
+Forbid:
+- Watermarks, app chrome, badges, banners, people, fake logos.
+
+Generate one photorealistic dish image now.`;
+
+const DISH_RETRY_PROMPT =
+  "Update this food photo. Generate a square 1:1 catalog thumbnail of the same dish on a clean background. Keep the dish identity unchanged. Output an image.";
+
 const GENERIC_FAILURE = "Could not enhance this photo. Try again.";
 const QUOTA_FAILURE =
   "Image enhancement is busy. Try again in a minute.";
+const KEY_FAILURE =
+  "Image enhancement is not configured. Check GEMINI_API_KEY.";
+const MODEL_FAILURE =
+  "Image enhancement model is unavailable. Try again later.";
 
 type InlineImage = {
   mimeType?: string;
@@ -56,6 +88,7 @@ type InlineImage = {
 
 type GeminiPart = {
   text?: string;
+  thought?: boolean;
   inlineData?: InlineImage;
   inline_data?: InlineImage;
 };
@@ -104,21 +137,33 @@ function isSafetyFinish(reason: string) {
   );
 }
 
+function decodeInlineImage(part: GeminiPart): {
+  bytes: Buffer;
+  mimeType: string;
+} | null {
+  const inline = part.inlineData ?? part.inline_data;
+  const data = inline?.data?.trim();
+  if (!data) return null;
+  const mimeType = inline?.mimeType ?? inline?.mime_type ?? "image/png";
+  return {
+    bytes: Buffer.from(data, "base64"),
+    mimeType: mimeType.startsWith("image/") ? mimeType : "image/png",
+  };
+}
+
 function inlineImageFromParts(parts: GeminiPart[]): {
   bytes: Buffer;
   mimeType: string;
 } | null {
+  let last: { bytes: Buffer; mimeType: string } | null = null;
+  let lastNonThought: { bytes: Buffer; mimeType: string } | null = null;
   for (const part of parts) {
-    const inline = part.inlineData ?? part.inline_data;
-    const data = inline?.data?.trim();
-    if (!data) continue;
-    const mimeType = inline?.mimeType ?? inline?.mime_type ?? "image/png";
-    return {
-      bytes: Buffer.from(data, "base64"),
-      mimeType: mimeType.startsWith("image/") ? mimeType : "image/png",
-    };
+    const image = decodeInlineImage(part);
+    if (!image) continue;
+    last = image;
+    if (!part.thought) lastNonThought = image;
   }
-  return null;
+  return lastNonThought ?? last;
 }
 
 export function inspectGeminiImageResponse(payload: unknown): {
@@ -159,6 +204,33 @@ export function parseGeminiImageResponse(payload: unknown): {
   throw unprocessable(GENERIC_FAILURE);
 }
 
+export function messageForGeminiHttp(status: number): string {
+  if (status === 429) return QUOTA_FAILURE;
+  if (status === 401 || status === 403) return KEY_FAILURE;
+  if (status === 404) return MODEL_FAILURE;
+  return GENERIC_FAILURE;
+}
+
+export function liteFallbackUrl(apiUrl: string): string | null {
+  if (
+    apiUrl === GEMINI_IMAGE_URL ||
+    apiUrl.includes("models/gemini-3.1-flash-image:")
+  ) {
+    return GEMINI_LITE_IMAGE_URL;
+  }
+  return null;
+}
+
+function truncateGeminiError(text: string): string {
+  return text
+    .replace(/"data"\s*:\s*"[^"]{20,}"/g, '"data":"[omitted]"')
+    .slice(0, 500);
+}
+
+function isQuotaFailure(error: unknown) {
+  return error instanceof AppError && error.message === QUOTA_FAILURE;
+}
+
 function requestBody(prompt: string, mimeType: string, data: string) {
   return {
     contents: [
@@ -172,7 +244,8 @@ function requestBody(prompt: string, mimeType: string, data: string) {
     ],
     generationConfig: {
       responseModalities: ["TEXT", "IMAGE"],
-      imageConfig: { aspectRatio: "1:1" },
+      imageConfig: { aspectRatio: "1:1", imageSize: "1K" },
+      thinkingConfig: { thinkingLevel: "minimal" },
     },
   };
 }
@@ -213,13 +286,42 @@ async function postGemini(
     }
   }
 
-  if (response.status === 429) {
-    throw unprocessable(QUOTA_FAILURE);
-  }
   if (!response.ok) {
-    throw unprocessable(GENERIC_FAILURE);
+    const text = await response.text().catch(() => "");
+    console.warn(
+      `gemini image enhance HTTP ${response.status}: ${truncateGeminiError(text)}`,
+    );
+    throw unprocessable(messageForGeminiHttp(response.status));
   }
   return response.json();
+}
+
+async function generateOnce(
+  apiUrl: string,
+  apiKey: string,
+  prompt: string,
+  mimeType: string,
+  data: string,
+) {
+  return inspectGeminiImageResponse(
+    await postGemini(apiUrl, apiKey, requestBody(prompt, mimeType, data)),
+  );
+}
+
+async function generateWithLiteFallback(
+  apiUrl: string,
+  apiKey: string,
+  prompt: string,
+  mimeType: string,
+  data: string,
+) {
+  try {
+    return await generateOnce(apiUrl, apiKey, prompt, mimeType, data);
+  } catch (error) {
+    const liteUrl = liteFallbackUrl(apiUrl);
+    if (!liteUrl || !isQuotaFailure(error)) throw error;
+    return generateOnce(liteUrl, apiKey, prompt, mimeType, data);
+  }
 }
 
 export async function enhanceGroceryProductImage(input: {
@@ -227,6 +329,7 @@ export async function enhanceGroceryProductImage(input: {
   apiKey: string;
   bytes: Buffer;
   mimeType: string;
+  kind?: "product" | "dish" | "service";
 }): Promise<{ bytes: Buffer; mimeType: string }> {
   const mimeType = sniffImageMime(input.bytes, input.mimeType);
   if (!ALLOWED_INPUT_MIME.has(mimeType)) {
@@ -235,23 +338,27 @@ export async function enhanceGroceryProductImage(input: {
     );
   }
 
+  const dish = input.kind === "dish";
+  const prompt = dish ? DISH_THUMBNAIL_PROMPT : GROCERY_THUMBNAIL_PROMPT;
+  const retryPrompt = dish ? DISH_RETRY_PROMPT : RETRY_PROMPT;
+
   const data = input.bytes.toString("base64");
-  const first = inspectGeminiImageResponse(
-    await postGemini(
-      input.apiUrl,
-      input.apiKey,
-      requestBody(GROCERY_THUMBNAIL_PROMPT, mimeType, data),
-    ),
+  const first = await generateWithLiteFallback(
+    input.apiUrl,
+    input.apiKey,
+    prompt,
+    mimeType,
+    data,
   );
   if (first.image) return first.image;
   if (first.blocked) throw unprocessable(GENERIC_FAILURE);
 
-  const second = inspectGeminiImageResponse(
-    await postGemini(
-      input.apiUrl,
-      input.apiKey,
-      requestBody(RETRY_PROMPT, mimeType, data),
-    ),
+  const second = await generateWithLiteFallback(
+    input.apiUrl,
+    input.apiKey,
+    retryPrompt,
+    mimeType,
+    data,
   );
   if (second.image) return second.image;
   throw unprocessable(GENERIC_FAILURE);

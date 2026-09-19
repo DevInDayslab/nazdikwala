@@ -6,10 +6,16 @@ import '../config/app_config.dart';
 import '../config/device_config.dart';
 import 'location_models.dart';
 
+enum DeviceLocationFailure { permissionDenied, serviceDisabled, unavailable }
+
 class DeviceLocationException implements Exception {
-  const DeviceLocationException(this.message);
+  const DeviceLocationException(
+    this.message, {
+    this.failure = DeviceLocationFailure.unavailable,
+  });
 
   final String message;
+  final DeviceLocationFailure failure;
 
   @override
   String toString() => message;
@@ -17,7 +23,6 @@ class DeviceLocationException implements Exception {
 
 typedef RequestLocationPermission = Future<PermissionStatus> Function();
 typedef CheckLocationPermission = Future<PermissionStatus> Function();
-typedef LocationServiceEnabledCheck = Future<bool> Function();
 typedef LastKnownPosition = Future<Position?> Function();
 typedef CurrentPosition = Future<Position> Function(LocationSettings settings);
 typedef DevFixedLocation = GeoCoordinates? Function();
@@ -26,28 +31,21 @@ class LocationService {
   LocationService({
     RequestLocationPermission? requestPermission,
     CheckLocationPermission? checkPermission,
-    LocationServiceEnabledCheck? isServiceEnabled,
     LastKnownPosition? lastKnownPosition,
     CurrentPosition? currentPosition,
     DevFixedLocation? devFixedLocation,
-  })  : _requestPermission =
-            requestPermission ?? _requestUsablePermission,
-        _checkPermission = checkPermission ?? _readUsablePermission,
-        _isServiceEnabled =
-            isServiceEnabled ?? Geolocator.isLocationServiceEnabled,
-        _lastKnownPosition = lastKnownPosition ??
-            (() => Geolocator.getLastKnownPosition(
-                  forceAndroidLocationManager: true,
-                )),
-        _currentPosition = currentPosition ??
-            ((settings) => Geolocator.getCurrentPosition(
-                  locationSettings: settings,
-                )),
-        _devFixedLocation = devFixedLocation ?? _deviceConfigFixed;
+  }) : _requestPermission = requestPermission ?? _requestUsablePermission,
+       _checkPermission = checkPermission ?? _readUsablePermission,
+       _lastKnownPosition =
+           lastKnownPosition ?? (() => Geolocator.getLastKnownPosition()),
+       _currentPosition =
+           currentPosition ??
+           ((settings) =>
+               Geolocator.getCurrentPosition(locationSettings: settings)),
+       _devFixedLocation = devFixedLocation ?? _deviceConfigFixed;
 
   final RequestLocationPermission _requestPermission;
   final CheckLocationPermission _checkPermission;
-  final LocationServiceEnabledCheck _isServiceEnabled;
   final LastKnownPosition _lastKnownPosition;
   final CurrentPosition _currentPosition;
   final DevFixedLocation _devFixedLocation;
@@ -120,20 +118,20 @@ class LocationService {
       return fixed;
     }
 
-    final denied = error.message.contains('Allow location');
-    final disabled = error.message.contains('Turn on location');
+    final denied = error.failure == DeviceLocationFailure.permissionDenied;
+    final disabled = error.failure == DeviceLocationFailure.serviceDisabled;
     return GeoLocationState(
       status: denied
           ? GeoLocationStatus.permissionDenied
           : disabled
-              ? GeoLocationStatus.serviceDisabled
-              : GeoLocationStatus.unavailable,
+          ? GeoLocationStatus.serviceDisabled
+          : GeoLocationStatus.unavailable,
       coordinates: GeoCoordinates.bhopal,
       message: denied
           ? 'Location permission denied. Showing Bhopal area results.'
           : disabled
-              ? 'Location services are disabled. Showing Bhopal area results.'
-              : 'Could not get current location. Showing Bhopal area results.',
+          ? 'Location services are disabled. Showing Bhopal area results.'
+          : 'Could not get current location. Showing Bhopal area results.',
     );
   }
 
@@ -142,16 +140,13 @@ class LocationService {
     if (!isPermissionUsable(permission)) {
       throw const DeviceLocationException(
         'Allow location access to detect your area',
+        failure: DeviceLocationFailure.permissionDenied,
       );
     }
 
-    final serviceEnabled = await _isServiceEnabled();
-    if (!serviceEnabled) {
-      throw const DeviceLocationException(
-        'Turn on location services to detect your area',
-      );
-    }
-
+    // ponytail: skip isLocationServiceEnabled — geolocator's fused check uses an
+    // empty LocationSettingsRequest and false-negatives on OEM phones. Fused
+    // getCurrentPosition shows the system "Turn on location" dialog if GPS is off.
     final lastKnown = await _lastKnownPosition();
     if (_isFreshEnough(lastKnown)) {
       return lastKnown!;
@@ -159,6 +154,11 @@ class LocationService {
 
     try {
       return await _currentPosition(_locationSettings());
+    } on LocationServiceDisabledException {
+      throw const DeviceLocationException(
+        'Turn on location services to detect your area',
+        failure: DeviceLocationFailure.serviceDisabled,
+      );
     } on Exception {
       if (lastKnown != null) {
         return lastKnown;
@@ -202,19 +202,17 @@ class LocationService {
   }
 
   static LocationSettings _locationSettings() {
-    // ponytail: Fused Location often never returns a fix on the Android
-    // emulator. LocationManager consumes geo-fix / mock GPS. Switch back to
-    // fused (forceLocationManager: false) if OEM devices need Play Services.
-    const timeLimit = Duration(seconds: 5);
+    // ponytail: fused (not LocationManager) so OEM phones get a fix and Play
+    // Services can prompt to enable GPS. Emulator: adb emu geo fix / DEV_FIXED.
+    const timeLimit = Duration(seconds: 20);
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return AndroidSettings(
-        accuracy: LocationAccuracy.low,
-        forceLocationManager: true,
+        accuracy: LocationAccuracy.medium,
         timeLimit: timeLimit,
       );
     }
     return const LocationSettings(
-      accuracy: LocationAccuracy.low,
+      accuracy: LocationAccuracy.medium,
       timeLimit: timeLimit,
     );
   }

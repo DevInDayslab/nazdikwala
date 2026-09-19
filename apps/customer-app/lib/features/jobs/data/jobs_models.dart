@@ -14,6 +14,8 @@ class JobListing {
     required this.iconBgColor,
     required this.applyAction,
     this.whatsappNumber,
+    this.isSponsored = false,
+    this.adId,
   });
 
   final String id;
@@ -26,4 +28,6 @@ class JobListing {
   final Color iconBgColor;
   final JobApplyAction applyAction;
   final String? whatsappNumber;
+  final bool isSponsored;
+  final String? adId;
 }

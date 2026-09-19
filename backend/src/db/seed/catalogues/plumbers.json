@@ -1,0 +1,66 @@
+{
+  "categorySlug": "plumbers",
+  "kind": "service",
+  "filters": [
+    "Repairs",
+    "Install"
+  ],
+  "items": [
+    {
+      "sku": "tap-repair",
+      "name": "Tap repair",
+      "section": "Repairs",
+      "suggestedMrpRupees": 150,
+      "image": "service"
+    },
+    {
+      "sku": "pipe-leakage",
+      "name": "Pipe leakage fix",
+      "section": "Repairs",
+      "suggestedMrpRupees": 350,
+      "image": "service"
+    },
+    {
+      "sku": "flush-repair",
+      "name": "Flush tank repair",
+      "section": "Repairs",
+      "suggestedMrpRupees": 250,
+      "image": "service"
+    },
+    {
+      "sku": "drain-unblock",
+      "name": "Drain unblock",
+      "section": "Repairs",
+      "suggestedMrpRupees": 400,
+      "image": "service"
+    },
+    {
+      "sku": "mixer-repair",
+      "name": "Mixer tap repair",
+      "section": "Repairs",
+      "suggestedMrpRupees": 300,
+      "image": "service"
+    },
+    {
+      "sku": "geyser-install",
+      "name": "Geyser installation",
+      "section": "Install",
+      "suggestedMrpRupees": 500,
+      "image": "service"
+    },
+    {
+      "sku": "western-commode-install",
+      "name": "Commode installation",
+      "section": "Install",
+      "suggestedMrpRupees": 800,
+      "image": "service"
+    },
+    {
+      "sku": "water-tank-clean",
+      "name": "Overhead tank cleaning",
+      "section": "Repairs",
+      "suggestedMrpRupees": 700,
+      "image": "service"
+    }
+  ]
+}

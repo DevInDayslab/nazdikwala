@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
+import '../../application/orders_provider.dart';
 import '../../data/orders_models.dart';
 
 class RateOrderHeader extends StatelessWidget {
@@ -404,6 +406,237 @@ class RateOrderSubmitBar extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+Future<void> showRateOrderSheet(
+  BuildContext context, {
+  required String orderId,
+  required String storeName,
+}) {
+  final r = context.r;
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: AppColors.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(r.radiusXl)),
+    ),
+    builder: (context) => RateOrderSheet(
+      orderId: orderId,
+      storeName: storeName,
+    ),
+  );
+}
+
+class RateOrderSheet extends ConsumerStatefulWidget {
+  const RateOrderSheet({
+    super.key,
+    required this.orderId,
+    required this.storeName,
+  });
+
+  final String orderId;
+  final String storeName;
+
+  @override
+  ConsumerState<RateOrderSheet> createState() => _RateOrderSheetState();
+}
+
+class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
+  int? _rating;
+  bool _submitting = false;
+  late final TextEditingController _commentController;
+
+  @override
+  void initState() {
+    super.initState();
+    _commentController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _commentController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final rating = _rating;
+    if (rating == null || _submitting) return;
+
+    setState(() => _submitting = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(ordersProvider.notifier).submitReview(
+            widget.orderId,
+            rating: rating,
+            comment: _commentController.text,
+          );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Thank you for your review'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(error.toString()),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return Padding(
+      key: const Key('rate-order-sheet'),
+      padding: EdgeInsets.fromLTRB(
+        r.homePadding.left,
+        r.rh(12),
+        r.homePadding.right,
+        r.rh(16) + bottomInset,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: r.rw(36),
+            height: r.rh(4),
+            decoration: BoxDecoration(
+              color: AppColors.border,
+              borderRadius: BorderRadius.circular(r.rw(999)),
+            ),
+          ),
+          VGapPx(16),
+          Text(
+            'Rate ${widget.storeName}',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(18),
+              fontWeight: FontWeight.w800,
+              color: AppColors.homeNavy,
+            ),
+          ),
+          VGapPx(6),
+          Text(
+            'Tap a star and send your review',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(13),
+              fontWeight: FontWeight.w500,
+              color: AppColors.textMuted,
+            ),
+          ),
+          VGapPx(16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(5, (index) {
+              final star = index + 1;
+              final filled = _rating != null && star <= _rating!;
+              return GestureDetector(
+                key: Key('rate-order-sheet-star-$star'),
+                onTap: _submitting
+                    ? null
+                    : () => setState(() => _rating = star),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: r.rw(4)),
+                  child: Icon(
+                    filled ? Icons.star_rounded : Icons.star_outline_rounded,
+                    size: r.sp(34),
+                    color: filled
+                        ? const Color(0xFFF59E0B)
+                        : AppColors.border,
+                  ),
+                ),
+              );
+            }),
+          ),
+          VGapPx(16),
+          TextField(
+            key: const Key('rate-order-sheet-comment'),
+            controller: _commentController,
+            enabled: !_submitting,
+            maxLines: 3,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(13),
+              fontWeight: FontWeight.w500,
+              color: AppColors.textPrimary,
+            ),
+            decoration: InputDecoration(
+              hintText: 'Write a comment (optional)',
+              hintStyle: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                fontWeight: FontWeight.w400,
+                color: AppColors.textMuted,
+              ),
+              filled: true,
+              fillColor: AppColors.homeBg,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(r.radiusMd),
+                borderSide: const BorderSide(color: AppColors.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(r.radiusMd),
+                borderSide: const BorderSide(color: AppColors.border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(r.radiusMd),
+                borderSide: const BorderSide(color: AppColors.homeNavActive),
+              ),
+              contentPadding: EdgeInsets.all(r.rw(12)),
+            ),
+          ),
+          VGapPx(16),
+          SizedBox(
+            width: double.infinity,
+            height: r.rh(48),
+            child: FilledButton(
+              key: const Key('rate-order-sheet-submit'),
+              onPressed: _rating == null || _submitting ? null : _submit,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.homeNavActive,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor:
+                    AppColors.homeNavActive.withValues(alpha: 0.4),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(r.radiusMd),
+                ),
+              ),
+              child: _submitting
+                  ? SizedBox(
+                      width: r.rw(18),
+                      height: r.rw(18),
+                      child: const CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Text(
+                      'Submit review',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(14),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+            ),
+          ),
+        ],
       ),
     );
   }

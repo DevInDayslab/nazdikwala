@@ -15,6 +15,15 @@ void main() {
                 effectiveFrom: DateTime(2026, 1, 1),
               ),
             ],
+            nearbySellers: const [
+              NearbySkuSeller(
+                productId: 'p-2',
+                vendorId: 'v-2',
+                vendorName: 'Kirana Mart',
+                priceMinor: 9500,
+                distanceMeters: 1200,
+              ),
+            ],
             isPremium: false,
             onUpgrade: () {},
           ),
@@ -24,17 +33,35 @@ void main() {
 
     expect(find.textContaining('Premium members'), findsOneWidget);
     expect(find.text('₹100'), findsNothing);
+    expect(find.text('Kirana Mart'), findsNothing);
   });
 
-  testWidgets('price history lists entries for Premium', (tester) async {
+  testWidgets('price history lists timeline and nearby sellers for Premium', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: ProductDetailPriceHistory(
             entries: [
               ProductPriceHistoryPoint(
-                priceMinor: 10000,
+                priceMinor: 12000,
+                mrpMinor: 15000,
                 effectiveFrom: DateTime(2026, 1, 2),
+              ),
+              ProductPriceHistoryPoint(
+                priceMinor: 10000,
+                mrpMinor: 15000,
+                effectiveFrom: DateTime(2026, 3, 1),
+              ),
+            ],
+            nearbySellers: const [
+              NearbySkuSeller(
+                productId: 'p-2',
+                vendorId: 'v-2',
+                vendorName: 'Kirana Mart',
+                priceMinor: 9500,
+                distanceMeters: 1200,
               ),
             ],
             isPremium: true,
@@ -44,7 +71,16 @@ void main() {
       ),
     );
 
-    expect(find.text('₹100'), findsOneWidget);
+    expect(find.text('High ₹120  ·  Low ₹100'), findsOneWidget);
+    expect(find.text('Now ₹100  ·  was ₹120'), findsOneWidget);
     expect(find.text('2026-01-02'), findsOneWidget);
+    expect(find.text('2026-03-01'), findsOneWidget);
+    expect(find.text('₹120'), findsWidgets);
+    expect(find.text('₹100'), findsWidgets);
+    expect(find.text('MRP ₹150'), findsWidgets);
+    expect(find.text('Nearby sellers'), findsOneWidget);
+    expect(find.text('Kirana Mart'), findsOneWidget);
+    expect(find.text('1.2 km'), findsOneWidget);
+    expect(find.text('₹95'), findsOneWidget);
   });
 }

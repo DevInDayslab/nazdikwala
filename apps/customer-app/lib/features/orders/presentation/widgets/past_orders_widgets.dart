@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../application/orders_provider.dart';
 import '../../data/orders_formatters.dart';
 import '../../data/orders_models.dart';
 import 'orders_shared_widgets.dart';
@@ -38,7 +40,7 @@ class PastOrdersList extends StatelessWidget {
   }
 }
 
-class PastOrderCard extends StatelessWidget {
+class PastOrderCard extends ConsumerWidget {
   const PastOrderCard({
     super.key,
     required this.order,
@@ -53,7 +55,12 @@ class PastOrderCard extends StatelessWidget {
   final VoidCallback onOpen;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final alreadyReviewed = ref.watch(
+      ordersProvider.select((state) => state.isReviewed(order.id)),
+    );
+    final showRate = order.canShowRate && !alreadyReviewed;
+
     return OrdersCardChrome(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -82,15 +89,15 @@ class PastOrderCard extends StatelessWidget {
             isPositive: !order.isCancelled,
           ),
           VGapPx(14),
-          if (order.isCancelled)
-            OrderGhostButton(label: order.againLabel, onTap: onReorder)
-          else
+          if (showRate)
             OrderCardActions(
               leftLabel: order.rateLabel,
               rightLabel: order.againLabel,
               onLeft: onRate,
               onRight: onReorder,
-            ),
+            )
+          else
+            OrderCenteredAction(label: order.againLabel, onTap: onReorder),
         ],
       ),
     );

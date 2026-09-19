@@ -61,9 +61,9 @@ The product serves a micro-radius as small as 50 metres. Its central promise is 
 ### Catalogue and inventory
 
 - Support three listing paths:
-  1. **Master catalogue** for common FMCG/chemist items: vendor selects a canonical product and sets local price/availability.
+  1. **Master catalogue** for common Indian-market items by department (grocery, hardware, restaurant dishes, services, and similar): vendor selects a canonical SKU and sets local selling price. Suggested MRP is indicative only.
   2. **Billing Baba sync** for integrated vendors: inventory, price, and stock synchronize through a controlled integration.
-  3. **Quick add/menu upload** for food, fashion, services, and other long-tail inventory: photo, name, description, and price; menu photos support a custom WhatsApp order request.
+  3. **Quick add** for custom categories and items (including food and services): photo, optional AI enhance, name, MRP, and selling price. The listing goes live immediately and is flagged (`needsReview`) for optional admin review. Admin may later promote it into the master catalogue. Deny/hide must not unpublish the vendor item. Onboarding does not wait on master-product-request approval.
 - Products support out-of-stock toggles and bulk category availability changes.
 - Out-of-stock items expose a customer restock request. Vendors see aggregate local demand; when restocked, opted-in requesters are notified.
 - Future AI assistance may identify a product from a customer photo and improve vendor listing images. It is assistive only: vendors remain responsible for accuracy and rights to uploaded content.

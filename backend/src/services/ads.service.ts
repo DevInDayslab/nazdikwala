@@ -1,6 +1,7 @@
 import type { Repositories } from "../repositories/index.js";
 import type { WalletService } from "./wallet.service.js";
 import { haversineDistanceMeters } from "../utils/geo.js";
+import { toPublicMediaUrl } from "../utils/media-url.js";
 import { parseNumeric, toMinorUnits } from "../utils/money.js";
 import {
   badRequest,
@@ -12,12 +13,26 @@ import { listResponse } from "../utils/response.js";
 
 const HOME_PLACEMENT_LIMIT = 3;
 const SEARCH_PLACEMENT_LIMIT = 2;
+const CATEGORY_PLACEMENT_LIMIT = 3;
+const JOB_PLACEMENT_LIMIT = 3;
 const IMPRESSION_DEDUPE_MINUTES = 30;
+const RESERVE_PRICE_MINOR = 100;
+const PROXIMITY_CAP_METERS = 10_000;
+
+type AdType =
+  | "SPONSORED_VENDOR"
+  | "SPONSORED_PRODUCT"
+  | "CATEGORY_BOOST"
+  | "JOB_BOOST";
+
+type PlacementKind = "home" | "search" | "category" | "jobs";
 
 type CampaignCreateInput = {
   name: string;
-  adType: "SPONSORED_VENDOR" | "SPONSORED_PRODUCT";
+  adType: AdType;
   productId?: string;
+  categoryId?: string;
+  jobId?: string;
   title?: string;
   imageUrl?: string;
   budgetMinor: number;
@@ -44,15 +59,19 @@ type PlacementInput = {
   lng?: number;
   query?: string;
   categoryId?: string;
+  category?: string;
   limit?: number;
 };
 
+type EligibleRow = Awaited<
+  ReturnType<Repositories["ad"]["listEligibleAds"]>
+>[number];
+
 type RankedAd = {
-  ad: Awaited<ReturnType<Repositories["ad"]["listEligibleAds"]>>[number]["ad"];
-  campaign: Awaited<
-    ReturnType<Repositories["ad"]["listEligibleAds"]>
-  >[number]["campaign"];
+  ad: EligibleRow["ad"];
+  campaign: EligibleRow["campaign"];
   score: number;
+  clearingPriceMinor: number;
 };
 
 export class AdsBillingModule {
@@ -81,26 +100,11 @@ export class AdsBillingModule {
     return Math.max(0, campaign.budgetMinor - campaign.spentMinor);
   }
 
-  async chargeClick(
-    repos: Repositories,
-    campaignId: string,
-    bidAmountMinor: number,
-  ) {
-    const updated = await repos.ad.incrementCampaignSpend(
-      campaignId,
-      bidAmountMinor,
-    );
-    if (!updated) {
-      throw unprocessable("Campaign budget exhausted");
+  gspClearingPriceMinor(winnerBidMinor: number, secondBidMinor?: number) {
+    if (secondBidMinor == null) {
+      return Math.min(winnerBidMinor, RESERVE_PRICE_MINOR);
     }
-    if (updated.spentMinor >= updated.budgetMinor) {
-      await repos.ad.updateCampaign(campaignId, { status: "COMPLETED" });
-      const campaignAds = await repos.ad.listAdsByCampaign(campaignId);
-      for (const ad of campaignAds) {
-        await repos.ad.updateAd(ad.id, { status: "INACTIVE" });
-      }
-    }
-    return updated;
+    return Math.min(winnerBidMinor, secondBidMinor + 1);
   }
 }
 
@@ -219,8 +223,10 @@ export class AdsService {
             id: ad.id,
             adType: ad.adType,
             productId: ad.productId,
+            categoryId: ad.categoryId,
+            jobId: ad.jobId,
             title: ad.title,
-            imageUrl: ad.imageUrl,
+            imageUrl: toPublicMediaUrl(ad.imageUrl),
             status: ad.status,
           }
         : null,
@@ -252,6 +258,34 @@ export class AdsService {
       }
     }
 
+    if (input.adType === "CATEGORY_BOOST") {
+      if (!input.categoryId) {
+        throw badRequest("categoryId is required for category boosts");
+      }
+      const category = await this.repos.vendor.findCategoryById(input.categoryId);
+      if (!category) {
+        throw notFound("Category not found");
+      }
+    }
+
+    let jobTitle: string | null = null;
+    if (input.adType === "JOB_BOOST") {
+      if (!input.jobId) {
+        throw badRequest("jobId is required for job boosts");
+      }
+      const job = await this.repos.jobs.findById(input.jobId);
+      if (!job || job.vendorId !== vendor.id) {
+        throw notFound("Job not found");
+      }
+      if (job.status !== "ACTIVE") {
+        throw unprocessable("Job must be active to boost");
+      }
+      if (job.expiresAt && job.expiresAt.getTime() <= Date.now()) {
+        throw unprocessable("Job has expired");
+      }
+      jobTitle = job.title;
+    }
+
     const status = input.submit === false ? "DRAFT" : "PENDING";
     const campaign = await this.repos.ad.createCampaign({
       vendorId: vendor.id,
@@ -275,35 +309,37 @@ export class AdsService {
 
     const title =
       input.title?.trim() ||
-      (input.adType === "SPONSORED_VENDOR"
-        ? vendor.name
-        : productRow!.product.name);
+      (input.adType === "SPONSORED_PRODUCT"
+        ? productRow!.product.name
+        : input.adType === "JOB_BOOST"
+          ? jobTitle!
+          : vendor.name);
 
-    const imageUrl =
+    const imageUrl = toPublicMediaUrl(
       input.imageUrl ??
-      (input.adType === "SPONSORED_VENDOR"
-        ? vendor.coverImageUrl
-        : productRow?.product.imageUrl) ??
-      null;
+        (input.adType === "SPONSORED_PRODUCT"
+          ? productRow?.product.imageUrl
+          : vendor.coverImageUrl) ??
+        null,
+    );
 
     await this.repos.ad.createAd({
       campaignId: campaign.id,
       vendorId: vendor.id,
       productId:
         input.adType === "SPONSORED_PRODUCT" ? input.productId! : null,
+      categoryId:
+        input.adType === "CATEGORY_BOOST" ? input.categoryId! : null,
+      jobId: input.adType === "JOB_BOOST" ? input.jobId! : null,
       adType: input.adType,
       title,
       imageUrl,
       status: "ACTIVE",
     });
 
-    if (status === "PENDING") {
-      await this.repos.ad.updateCampaign(campaign.id, { status: "ACTIVE" });
-    }
-
     return {
       id: campaign.id,
-      status: status === "PENDING" ? "ACTIVE" : status,
+      status,
     };
   }
 
@@ -340,7 +376,7 @@ export class AdsService {
     input: CampaignUpdateInput,
   ) {
     const { campaign } = await this.requireOwnedCampaign(userId, campaignId);
-    if (campaign.status === "COMPLETED") {
+    if (campaign.status === "COMPLETED" || campaign.status === "REJECTED") {
       throw unprocessable("Completed campaigns cannot be updated");
     }
 
@@ -433,28 +469,41 @@ export class AdsService {
       spentMinor: campaign.spentMinor,
       remainingBudgetMinor: this.billing.remainingBudgetMinor(campaign),
       budgetMinor: campaign.budgetMinor,
+      status: campaign.status,
     };
   }
 
-  private async computeAdQuality(adId: string) {
-    const impressions = await this.repos.ad.countEventsByAd(adId, "IMPRESSION");
-    const clicks = await this.repos.ad.countEventsByAd(adId, "CLICK");
-    if (impressions === 0) {
-      return 0.05;
+  private async resolveCategoryId(input: PlacementInput) {
+    if (input.categoryId) {
+      return input.categoryId;
     }
-    return Math.min(1, clicks / impressions);
+    if (!input.category?.trim()) {
+      return undefined;
+    }
+    const bySlug = await this.repos.vendor.findCategoryBySlug(input.category);
+    return bySlug?.id;
   }
 
-  private async rankEligibleAds(
-    rows: Awaited<ReturnType<Repositories["ad"]["listEligibleAds"]>>,
-    input: PlacementInput,
-  ): Promise<RankedAd[]> {
+  private placementFromAdType(adType: AdType): PlacementKind {
+    switch (adType) {
+      case "SPONSORED_PRODUCT":
+        return "search";
+      case "CATEGORY_BOOST":
+        return "category";
+      case "JOB_BOOST":
+        return "jobs";
+      default:
+        return "home";
+    }
+  }
+
+  private async filterServable(rows: EligibleRow[]): Promise<EligibleRow[]> {
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
-
-    const ranked: RankedAd[] = [];
     const vendorIds = [...new Set(rows.map((row) => row.ad.vendorId))];
     const balances = await this.repos.wallet.findAdBalancesByVendorIds(vendorIds);
+    const servable: EligibleRow[] = [];
+
     for (const row of rows) {
       const walletBalanceMinor = toMinorUnits(
         parseNumeric(balances.get(row.ad.vendorId) ?? "0"),
@@ -497,47 +546,122 @@ export class AdsService {
         }
       }
 
-      let relevance = 0;
-      if (input.categoryId && vendor.categoryId === input.categoryId) {
-        relevance += 30;
-      }
-      if (
-        input.lat != null &&
-        input.lng != null &&
-        vendor.latitude &&
-        vendor.longitude
-      ) {
-        const distance = haversineDistanceMeters(
-          input.lat,
-          input.lng,
-          Number(vendor.latitude),
-          Number(vendor.longitude),
-        );
-        relevance += Math.max(0, 40 - distance / 250);
-      }
-      if (input.query?.trim()) {
-        const q = input.query.trim().toLowerCase();
-        const haystack = [
-          row.ad.title,
-          vendor.name,
-          vendor.locality,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        if (haystack.includes(q)) {
-          relevance += 30;
+      if (row.ad.adType === "JOB_BOOST" && row.ad.jobId) {
+        const job = await this.repos.jobs.findById(row.ad.jobId);
+        if (
+          !job ||
+          job.status !== "ACTIVE" ||
+          (job.expiresAt && job.expiresAt.getTime() <= Date.now())
+        ) {
+          continue;
         }
       }
 
-      const quality = await this.computeAdQuality(row.ad.id);
-      const score =
-        relevance + row.campaign.bidAmountMinor / 100 + quality * 50;
-
-      ranked.push({ ad: row.ad, campaign: row.campaign, score });
+      servable.push(row);
     }
 
-    return ranked.sort((a, b) => b.score - a.score);
+    return servable;
+  }
+
+  private visibilityScore(input: {
+    bidMinor: number;
+    maxBidMinor: number;
+    distanceMeters?: number;
+    hasGeo: boolean;
+    ratingAverage: number;
+  }) {
+    const bidNorm =
+      input.maxBidMinor > 0 ? input.bidMinor / input.maxBidMinor : 1;
+    const proximityNorm = input.hasGeo
+      ? Math.max(0, 1 - (input.distanceMeters ?? PROXIMITY_CAP_METERS) / PROXIMITY_CAP_METERS)
+      : 0.5;
+    const ratingNorm = Math.min(1, Math.max(0, input.ratingAverage / 5));
+    return 0.4 * bidNorm + 0.35 * proximityNorm + 0.25 * ratingNorm;
+  }
+
+  private async auction(
+    rows: EligibleRow[],
+    input: PlacementInput,
+    limit: number,
+  ): Promise<RankedAd[]> {
+    const servable = await this.filterServable(rows);
+    if (servable.length === 0) {
+      return [];
+    }
+
+    const maxBid = Math.max(
+      ...servable.map((row) => row.campaign.bidAmountMinor),
+      0,
+    );
+    const hasGeo = input.lat != null && input.lng != null;
+    const scored: RankedAd[] = [];
+
+    for (const row of servable) {
+      const vendor = await this.repos.vendor.findVerifiedById(row.ad.vendorId);
+      if (!vendor) {
+        continue;
+      }
+
+      let latitude = vendor.latitude ? Number(vendor.latitude) : null;
+      let longitude = vendor.longitude ? Number(vendor.longitude) : null;
+      if (row.ad.adType === "JOB_BOOST" && row.ad.jobId) {
+        const job = await this.repos.jobs.findById(row.ad.jobId);
+        if (job?.latitude && job.longitude) {
+          latitude = Number(job.latitude);
+          longitude = Number(job.longitude);
+        }
+      }
+
+      let distanceMeters: number | undefined;
+      if (hasGeo && latitude != null && longitude != null) {
+        distanceMeters = haversineDistanceMeters(
+          input.lat!,
+          input.lng!,
+          latitude,
+          longitude,
+        );
+      }
+
+      scored.push({
+        ad: row.ad,
+        campaign: row.campaign,
+        score: this.visibilityScore({
+          bidMinor: row.campaign.bidAmountMinor,
+          maxBidMinor: maxBid,
+          distanceMeters,
+          hasGeo,
+          ratingAverage: Number(vendor.ratingAverage),
+        }),
+        clearingPriceMinor: RESERVE_PRICE_MINOR,
+      });
+    }
+
+    scored.sort((a, b) => {
+      if (b.score !== a.score) {
+        return b.score - a.score;
+      }
+      return b.campaign.bidAmountMinor - a.campaign.bidAmountMinor;
+    });
+
+    const unique: RankedAd[] = [];
+    const seenVendors = new Set<string>();
+    for (const row of scored) {
+      if (seenVendors.has(row.ad.vendorId)) {
+        continue;
+      }
+      seenVendors.add(row.ad.vendorId);
+      unique.push(row);
+    }
+
+    for (let i = 0; i < unique.length; i++) {
+      const next = unique[i + 1];
+      unique[i]!.clearingPriceMinor = this.billing.gspClearingPriceMinor(
+        unique[i]!.campaign.bidAmountMinor,
+        next?.campaign.bidAmountMinor,
+      );
+    }
+
+    return unique.slice(0, limit);
   }
 
   private async serializePlacement(row: RankedAd, input: PlacementInput) {
@@ -552,15 +676,20 @@ export class AdsService {
       vendorId: row.ad.vendorId,
       adType: row.ad.adType,
       title: row.ad.title,
-      imageUrl: row.ad.imageUrl,
+      imageUrl:
+        toPublicMediaUrl(row.ad.imageUrl) ??
+        toPublicMediaUrl(vendor.coverImageUrl),
       isSponsored: true,
       label: "Sponsored",
+      productId: row.ad.productId,
+      categoryId: row.ad.categoryId,
+      jobId: row.ad.jobId,
       vendor: {
         id: vendor.id,
         name: vendor.name,
         locality: vendor.locality,
         ratingAverage: Number(vendor.ratingAverage),
-        coverImageUrl: vendor.coverImageUrl,
+        coverImageUrl: toPublicMediaUrl(vendor.coverImageUrl),
       },
     };
 
@@ -578,12 +707,12 @@ export class AdsService {
           id: product.id,
           name: product.name,
           priceMinor: Math.round(Number(product.price) * 100),
-          imageUrl: product.imageUrl,
+          imageUrl: toPublicMediaUrl(product.imageUrl),
         },
       };
     }
 
-    if (input.lat != null && input.lng != null) {
+    if (input.lat != null && input.lng != null && vendor.latitude && vendor.longitude) {
       const distanceMeters = haversineDistanceMeters(
         input.lat,
         input.lng,
@@ -596,46 +725,128 @@ export class AdsService {
     return base;
   }
 
+  private async serializeAuction(
+    ranked: RankedAd[],
+    input: PlacementInput,
+  ) {
+    const data = [];
+    for (const row of ranked) {
+      const placement = await this.serializePlacement(row, input);
+      if (placement) {
+        data.push(placement);
+      }
+    }
+    return { data };
+  }
+
   async getHomePlacements(input: PlacementInput) {
     const rows = await this.repos.ad.listEligibleAds({
       adType: "SPONSORED_VENDOR",
     });
-    const ranked = await this.rankEligibleAds(rows, input);
     const limit = Math.min(input.limit ?? HOME_PLACEMENT_LIMIT, HOME_PLACEMENT_LIMIT);
-    const selected = ranked.slice(0, limit);
-
-    const data = [];
-    for (const row of selected) {
-      const placement = await this.serializePlacement(row, input);
-      if (placement) {
-        data.push(placement);
-      }
-    }
-
-    return { data };
+    const ranked = await this.auction(rows, input, limit);
+    return this.serializeAuction(ranked, input);
   }
 
   async getSearchPlacements(input: PlacementInput) {
-    const rows = await this.repos.ad.listEligibleAds();
-    const ranked = await this.rankEligibleAds(rows, input);
+    const rows = await this.repos.ad.listEligibleAds({
+      adTypes: ["SPONSORED_VENDOR", "SPONSORED_PRODUCT"],
+    });
     const limit = Math.min(
       input.limit ?? SEARCH_PLACEMENT_LIMIT,
       SEARCH_PLACEMENT_LIMIT,
     );
-    const selected = ranked.slice(0, limit);
-
-    const data = [];
-    for (const row of selected) {
-      const placement = await this.serializePlacement(row, input);
-      if (placement) {
-        data.push(placement);
-      }
-    }
-
-    return { data };
+    const ranked = await this.auction(rows, input, limit);
+    return this.serializeAuction(ranked, input);
   }
 
-  async recordImpression(adId: string, userId?: string) {
+  async getCategoryPlacements(input: PlacementInput) {
+    const categoryId = await this.resolveCategoryId(input);
+    if (!categoryId) {
+      return { data: [] };
+    }
+    const rows = await this.repos.ad.listEligibleAds({
+      adType: "CATEGORY_BOOST",
+      categoryId,
+    });
+    const limit = Math.min(
+      input.limit ?? CATEGORY_PLACEMENT_LIMIT,
+      CATEGORY_PLACEMENT_LIMIT,
+    );
+    const ranked = await this.auction(rows, { ...input, categoryId }, limit);
+    return this.serializeAuction(ranked, input);
+  }
+
+  async getJobPlacements(input: PlacementInput) {
+    const rows = await this.repos.ad.listEligibleAds({
+      adType: "JOB_BOOST",
+    });
+    const limit = Math.min(input.limit ?? JOB_PLACEMENT_LIMIT, JOB_PLACEMENT_LIMIT);
+    const ranked = await this.auction(rows, input, limit);
+    return this.serializeAuction(ranked, input);
+  }
+
+  private async resolveClearingPrice(input: {
+    adId: string;
+    adType: AdType;
+    categoryId?: string | null;
+    placement?: PlacementKind;
+    lat?: number;
+    lng?: number;
+    query?: string;
+    categoryQueryId?: string;
+  }) {
+    const placement =
+      input.placement ?? this.placementFromAdType(input.adType);
+    const categoryId =
+      placement === "category"
+        ? (input.categoryQueryId ?? input.categoryId ?? undefined)
+        : undefined;
+    const rows = await this.repos.ad.listEligibleAds({
+      adType:
+        placement === "home"
+          ? "SPONSORED_VENDOR"
+          : placement === "category"
+            ? "CATEGORY_BOOST"
+            : placement === "jobs"
+              ? "JOB_BOOST"
+              : undefined,
+      adTypes:
+        placement === "search"
+          ? ["SPONSORED_VENDOR", "SPONSORED_PRODUCT"]
+          : undefined,
+      categoryId,
+    });
+    const ranked = await this.auction(
+      rows,
+      { lat: input.lat, lng: input.lng, query: input.query, categoryId },
+      10,
+    );
+    const winner = ranked.find((item) => item.ad.id === input.adId);
+    if (winner) {
+      return winner.clearingPriceMinor;
+    }
+    const ad = await this.repos.ad.findAdById(input.adId);
+    const campaign = ad
+      ? await this.repos.ad.findCampaignById(ad.campaignId)
+      : null;
+    return Math.min(
+      campaign?.bidAmountMinor ?? RESERVE_PRICE_MINOR,
+      RESERVE_PRICE_MINOR,
+    );
+  }
+
+  async recordImpression(
+    adId: string,
+    userId?: string,
+    tracking?: {
+      placement?: PlacementKind;
+      categoryId?: string;
+      lat?: number;
+      lng?: number;
+      query?: string;
+    },
+  ) {
     const ad = await this.repos.ad.findAdById(adId);
     if (!ad || ad.status !== "ACTIVE") {
       throw notFound("Ad not found");
@@ -652,17 +863,41 @@ export class AdsService {
       return { id: null, deduplicated: true };
     }
 
+    const clearingPriceMinor = await this.resolveClearingPrice({
+      adId,
+      adType: ad.adType,
+      categoryId: ad.categoryId,
+      placement: tracking?.placement,
+      lat: tracking?.lat,
+      lng: tracking?.lng,
+      query: tracking?.query,
+      categoryQueryId: tracking?.categoryId,
+    });
+
     const event = await this.repos.ad.recordEvent({
       adId,
       vendorId: ad.vendorId,
       userId: userId ?? null,
       eventType: "IMPRESSION",
+      placement:
+        tracking?.placement ?? this.placementFromAdType(ad.adType),
+      clearingPriceMinor,
     });
 
     return { id: event.id, deduplicated: false };
   }
 
-  async recordClick(adId: string, userId?: string) {
+  async recordClick(
+    adId: string,
+    userId?: string,
+    tracking?: {
+      placement?: PlacementKind;
+      categoryId?: string;
+      lat?: number;
+      lng?: number;
+      query?: string;
+    },
+  ) {
     const ad = await this.repos.ad.findAdById(adId);
     if (!ad || ad.status !== "ACTIVE") {
       throw notFound("Ad not found");
@@ -701,10 +936,35 @@ export class AdsService {
       throw tooManyRequests("Duplicate click ignored");
     }
 
+    const impressionSince = new Date(
+      Date.now() - IMPRESSION_DEDUPE_MINUTES * 60_000,
+    );
+    const storedPrice = await this.repos.ad.findLatestImpressionClearingPrice({
+      adId,
+      userId,
+      since: impressionSince,
+    });
+    const clearingPriceMinor =
+      storedPrice ??
+      (await this.resolveClearingPrice({
+        adId,
+        adType: ad.adType,
+        categoryId: ad.categoryId,
+        placement: tracking?.placement,
+        lat: tracking?.lat,
+        lng: tracking?.lng,
+        query: tracking?.query,
+        categoryQueryId: tracking?.categoryId,
+      }));
+    const chargeMinor = Math.min(
+      Math.max(clearingPriceMinor, RESERVE_PRICE_MINOR),
+      campaign.bidAmountMinor,
+    );
+
     const charged = await this.repos.wallet.chargeAdClick({
       vendorId: campaign.vendorId,
       campaignId: campaign.id,
-      amountMinor: campaign.bidAmountMinor,
+      amountMinor: chargeMinor,
     });
     if (!charged.ok) {
       throw unprocessable(
@@ -716,8 +976,8 @@ export class AdsService {
     if (charged.spentMinor >= charged.budgetMinor) {
       await this.repos.ad.updateCampaign(campaign.id, { status: "COMPLETED" });
       const campaignAds = await this.repos.ad.listAdsByCampaign(campaign.id);
-      for (const ad of campaignAds) {
-        await this.repos.ad.updateAd(ad.id, { status: "INACTIVE" });
+      for (const campaignAd of campaignAds) {
+        await this.repos.ad.updateAd(campaignAd.id, { status: "INACTIVE" });
       }
     }
 
@@ -726,8 +986,11 @@ export class AdsService {
       vendorId: ad.vendorId,
       userId: userId ?? null,
       eventType: "CLICK",
+      placement:
+        tracking?.placement ?? this.placementFromAdType(ad.adType),
+      clearingPriceMinor: chargeMinor,
     });
 
-    return { id: event.id };
+    return { id: event.id, chargedMinor: chargeMinor };
   }
 }

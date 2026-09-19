@@ -5,13 +5,11 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
-import '../../../core/payments/razorpay_checkout.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../cart/application/cart_provider.dart';
 import '../../cart/presentation/cart_navigation.dart';
-import '../../onboarding/application/onboarding_provider.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../../home/presentation/widgets/home_card_image.dart';
@@ -64,9 +62,7 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
             if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(
-                  error.toString().replaceFirst('Exception: ', ''),
-                ),
+                content: Text(error.toString().replaceFirst('Exception: ', '')),
               ),
             );
           }
@@ -150,9 +146,10 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                error
-                                    .toString()
-                                    .replaceFirst('Exception: ', ''),
+                                error.toString().replaceFirst(
+                                  'Exception: ',
+                                  '',
+                                ),
                               ),
                             ),
                           );
@@ -341,20 +338,26 @@ class ProductWishlistScreen extends ConsumerWidget {
                     product: product,
                   ),
                   onRemove: () {
-                    ref.read(profileProvider.notifier).removeWishlistItem(item.id);
+                    ref
+                        .read(profileProvider.notifier)
+                        .removeWishlistItem(item.id);
                   },
                   onAdd: () {
                     addProductToCart(context, ref, product);
                   },
                   onIncrement: () {
-                    ref.read(cartProvider.notifier).incrementQuantity(
-                      '${product.seller.shopId}::${item.productId}',
-                    );
+                    ref
+                        .read(cartProvider.notifier)
+                        .incrementQuantity(
+                          '${product.seller.shopId}::${item.productId}',
+                        );
                   },
                   onDecrement: () {
-                    ref.read(cartProvider.notifier).decrementQuantity(
-                      '${product.seller.shopId}::${item.productId}',
-                    );
+                    ref
+                        .read(cartProvider.notifier)
+                        .decrementQuantity(
+                          '${product.seller.shopId}::${item.productId}',
+                        );
                   },
                 );
               },
@@ -405,7 +408,9 @@ class _FavoriteShopCard extends StatelessWidget {
                           height: r.rw(56),
                         )
                       : ColoredBox(
-                          color: AppColors.homeNavActive.withValues(alpha: 0.12),
+                          color: AppColors.homeNavActive.withValues(
+                            alpha: 0.12,
+                          ),
                           child: Icon(
                             LucideIcons.store,
                             color: AppColors.homeNavActive,
@@ -498,404 +503,6 @@ class TermsScreen extends StatelessWidget {
             height: 1.6,
             color: AppColors.textSecondary,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class PremiumUpgradeScreen extends ConsumerStatefulWidget {
-  const PremiumUpgradeScreen({super.key});
-
-  @override
-  ConsumerState<PremiumUpgradeScreen> createState() =>
-      _PremiumUpgradeScreenState();
-}
-
-class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
-  var _busy = false;
-  var _method = _PremiumPayMethod.razorpay;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(profileProvider.notifier).refreshSubscription();
-      ref.read(profileProvider.notifier).refreshWallet();
-    });
-  }
-
-  Future<void> _cancelPremium() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await ref.read(profileProvider.notifier).cancelPremiumSubscription();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Premium cancelled')),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_premiumError(error))),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _confirmUpgrade() async {
-    if (_busy) return;
-    final profile = ref.read(profileProvider);
-    final priceRupees = (profile.premiumPriceMinor / 100).round();
-    final canAffordWallet = profile.walletBalance >= priceRupees;
-    if (_method == _PremiumPayMethod.wallet && !canAffordWallet) {
-      context.push(AppRoutes.profileWallet);
-      return;
-    }
-    if (_method == _PremiumPayMethod.wallet) {
-      await _payWithWallet();
-      return;
-    }
-    await _upgradePremium();
-  }
-
-  Future<void> _payWithWallet() async {
-    if (_busy) return;
-    if (!AppConfig.useApi) {
-      ref.read(profileProvider.notifier).upgradeToPremium();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Welcome to Premium!')),
-      );
-      context.pop();
-      return;
-    }
-
-    setState(() => _busy = true);
-    try {
-      await ref.read(profileProvider.notifier).payPremiumWithWallet();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Welcome to Premium!')),
-      );
-      context.pop();
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_premiumError(error))),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _upgradePremium() async {
-    if (_busy) return;
-    if (!AppConfig.useApi) {
-      ref.read(profileProvider.notifier).upgradeToPremium();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Welcome to Premium!')),
-      );
-      context.pop();
-      return;
-    }
-
-    setState(() => _busy = true);
-    try {
-      final session = await ref
-          .read(profileProvider.notifier)
-          .startPremiumCheckout();
-      if (session.alreadyActive) {
-        await ref.read(profileProvider.notifier).applyPremiumFromServer();
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Welcome to Premium!')),
-        );
-        context.pop();
-        return;
-      }
-
-      final profile = ref.read(profileProvider);
-      final onboarding = ref.read(onboardingProvider);
-      final paid = await RazorpayCheckout().open(
-        keyId: session.keyId,
-        amountMinor: session.amountMinor,
-        subscriptionId: session.razorpaySubscriptionId,
-        name: 'Nazdikwala Premium',
-        contact: profile.phone.isNotEmpty
-            ? profile.phone
-            : onboarding.phoneNumber,
-        email: profile.email,
-        customerName: profile.name.isNotEmpty
-            ? profile.name
-            : onboarding.fullName,
-      );
-      await ref.read(profileProvider.notifier).confirmPremiumCheckout(
-            razorpaySubscriptionId: session.razorpaySubscriptionId,
-            razorpayPaymentId: paid.paymentId,
-            razorpaySignature: paid.signature,
-          );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Welcome to Premium!')),
-      );
-      context.pop();
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_premiumError(error))),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final profile = ref.watch(profileProvider);
-    final isPremium = profile.isPremium;
-    final r = context.r;
-    final priceRupees = (profile.premiumPriceMinor / 100).round();
-    final canAffordWallet = profile.walletBalance >= priceRupees;
-
-    if (isPremium) {
-      final expiry = profile.premiumExpiresAt;
-      final subtitle = [
-        if (profile.premiumPlanName != null) profile.premiumPlanName!,
-        if (expiry != null)
-          'Expires ${expiry.day}/${expiry.month}/${expiry.year}',
-      ].join(' · ');
-      return ProfileSubScreenScaffold(
-        title: 'Premium',
-        child: Padding(
-          padding: r.screenPadding.copyWith(top: r.rh(12)),
-          child: Column(
-            children: [
-              ProfileEmptyState(
-                title: 'You are already Premium',
-                subtitle: subtitle.isEmpty
-                    ? 'Enjoy city-wide search and unlimited results'
-                    : subtitle,
-                icon: LucideIcons.crown,
-              ),
-              VGapPx(16),
-              OutlinedButton(
-                onPressed: _busy ? null : _cancelPremium,
-                child: Text(_busy ? 'Cancelling…' : 'Cancel Premium'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final ctaLabel = _busy
-        ? (_method == _PremiumPayMethod.wallet
-            ? 'Paying…'
-            : 'Opening Razorpay…')
-        : _method == _PremiumPayMethod.wallet && !canAffordWallet
-            ? 'Add money'
-            : _method == _PremiumPayMethod.wallet
-                ? 'Pay ₹$priceRupees from wallet'
-                : 'Pay ₹$priceRupees with Razorpay';
-
-    return ProfileSubScreenScaffold(
-      title: 'Go Premium',
-      child: ListView(
-        padding: r.screenPadding.copyWith(top: r.rh(12), bottom: r.rh(24)),
-        children: [
-          _PremiumFeature(
-            icon: LucideIcons.search,
-            title: 'City-wide search',
-            subtitle: 'Discover sellers beyond your immediate area',
-          ),
-          VGapPx(10),
-          _PremiumFeature(
-            icon: LucideIcons.infinity,
-            title: 'Unlimited results',
-            subtitle: 'No caps on listings and comparisons',
-          ),
-          VGapPx(10),
-          _PremiumFeature(
-            icon: LucideIcons.chartLine,
-            title: 'Price history',
-            subtitle: 'Track price trends before you buy',
-          ),
-          VGapPx(20),
-          Text(
-            'Payment method',
-            style: GoogleFonts.inter(
-              fontSize: r.sp(14),
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          VGapPx(10),
-          _PremiumPayMethodCard(
-            selected: _method == _PremiumPayMethod.razorpay,
-            icon: LucideIcons.creditCard,
-            title: 'Pay with Razorpay',
-            subtitle: 'UPI, cards, or netbanking · auto-renews monthly',
-            onTap: _busy
-                ? null
-                : () => setState(() => _method = _PremiumPayMethod.razorpay),
-          ),
-          VGapPx(10),
-          _PremiumPayMethodCard(
-            selected: _method == _PremiumPayMethod.wallet,
-            enabled: canAffordWallet,
-            icon: LucideIcons.wallet,
-            title: 'Pay with Wallet',
-            subtitle: canAffordWallet
-                ? '₹${profile.walletBalance} available · ₹$priceRupees this month'
-                : 'Need ₹${priceRupees - profile.walletBalance} more · ₹${profile.walletBalance} available',
-            actionLabel: canAffordWallet ? null : 'Add money',
-            onAction: canAffordWallet
-                ? null
-                : () => context.push(AppRoutes.profileWallet),
-            onTap: _busy || !canAffordWallet
-                ? null
-                : () => setState(() => _method = _PremiumPayMethod.wallet),
-          ),
-          VGapPx(20),
-          FilledButton(
-            onPressed: _busy ? null : _confirmUpgrade,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.brandOrange,
-              minimumSize: Size(double.infinity, r.rh(48)),
-            ),
-            child: Text(
-              ctaLabel,
-              style: GoogleFonts.inter(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-String _premiumError(Object error) {
-  final message = error.toString().replaceFirst('Exception: ', '');
-  if (message.contains('INSUFFICIENT_WALLET')) {
-    return 'Wallet balance is too low for Premium';
-  }
-  return message;
-}
-
-enum _PremiumPayMethod { razorpay, wallet }
-
-class _PremiumPayMethodCard extends StatelessWidget {
-  const _PremiumPayMethodCard({
-    required this.selected,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.enabled = true,
-    this.actionLabel,
-    this.onAction,
-    this.onTap,
-  });
-
-  final bool selected;
-  final bool enabled;
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    final active = selected && enabled;
-
-    return InkWell(
-      onTap: enabled ? onTap : null,
-      borderRadius: BorderRadius.circular(r.radiusLg),
-      child: Ink(
-        padding: EdgeInsets.all(r.rw(14)),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(r.radiusLg),
-          border: Border.all(
-            color: active ? AppColors.homeNavActive : AppColors.border,
-          ),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: r.rw(18),
-              height: r.rw(18),
-              margin: EdgeInsets.only(top: r.rh(2)),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: active ? AppColors.homeNavActive : AppColors.border,
-                  width: 2,
-                ),
-              ),
-              child: active
-                  ? Center(
-                      child: Container(
-                        width: r.rw(8),
-                        height: r.rw(8),
-                        decoration: const BoxDecoration(
-                          color: AppColors.homeNavActive,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    )
-                  : null,
-            ),
-            HGapPx(10),
-            Icon(
-              icon,
-              color: enabled ? AppColors.homeNavActive : AppColors.textMuted,
-              size: r.sp(18),
-            ),
-            HGapPx(10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(14),
-                      fontWeight: FontWeight.w700,
-                      color: enabled
-                          ? AppColors.textPrimary
-                          : AppColors.textMuted,
-                    ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(11),
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  if (actionLabel != null && onAction != null) ...[
-                    VGapPx(6),
-                    GestureDetector(
-                      onTap: onAction,
-                      child: Text(
-                        actionLabel!,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(12),
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.brandOrange,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -1560,59 +1167,6 @@ class _FaqTileState extends State<_FaqTile> {
                   height: 1.5,
                 ),
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PremiumFeature extends StatelessWidget {
-  const _PremiumFeature({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Container(
-      padding: EdgeInsets.all(r.rw(14)),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: AppColors.homeNavActive),
-          HGapPx(12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(14),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(11),
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ],
             ),
           ),
         ],

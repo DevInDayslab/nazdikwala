@@ -1,0 +1,152 @@
+{
+  "categorySlug": "fashion-clothing",
+  "kind": "product",
+  "filters": [
+    "Men",
+    "Women",
+    "Kids",
+    "Innerwear"
+  ],
+  "items": [
+    {
+      "sku": "cotton-tee-men",
+      "name": "Men's Cotton T-Shirt",
+      "section": "Men",
+      "suggestedMrpRupees": 399,
+      "image": "shirt"
+    },
+    {
+      "sku": "formal-shirt-men",
+      "name": "Men's Formal Shirt",
+      "section": "Men",
+      "suggestedMrpRupees": 799,
+      "image": "shirt"
+    },
+    {
+      "sku": "jeans-men",
+      "name": "Men's Slim Fit Jeans",
+      "section": "Men",
+      "suggestedMrpRupees": 999,
+      "image": "jeans"
+    },
+    {
+      "sku": "kurta-men",
+      "name": "Men's Cotton Kurta",
+      "section": "Men",
+      "suggestedMrpRupees": 699,
+      "image": "kurta"
+    },
+    {
+      "sku": "track-pant-men",
+      "name": "Men's Track Pant",
+      "section": "Men",
+      "suggestedMrpRupees": 599,
+      "image": "pant"
+    },
+    {
+      "sku": "kurti-women",
+      "name": "Printed Kurti",
+      "section": "Women",
+      "suggestedMrpRupees": 699,
+      "image": "kurti"
+    },
+    {
+      "sku": "salwar-suit",
+      "name": "Salwar Suit Set",
+      "section": "Women",
+      "suggestedMrpRupees": 1299,
+      "image": "kurti"
+    },
+    {
+      "sku": "saree-cotton",
+      "name": "Cotton Saree",
+      "section": "Women",
+      "suggestedMrpRupees": 899,
+      "image": "saree"
+    },
+    {
+      "sku": "leggings-women",
+      "name": "Women's Leggings",
+      "section": "Women",
+      "suggestedMrpRupees": 349,
+      "image": "pant"
+    },
+    {
+      "sku": "dupatta",
+      "name": "Printed Dupatta",
+      "section": "Women",
+      "suggestedMrpRupees": 249,
+      "image": "dupatta"
+    },
+    {
+      "sku": "kids-tee",
+      "name": "Kids T-Shirt",
+      "section": "Kids",
+      "suggestedMrpRupees": 299,
+      "image": "shirt"
+    },
+    {
+      "sku": "kids-shorts",
+      "name": "Kids Shorts",
+      "section": "Kids",
+      "suggestedMrpRupees": 249,
+      "image": "pant"
+    },
+    {
+      "sku": "school-uniform-shirt",
+      "name": "School Uniform Shirt",
+      "section": "Kids",
+      "suggestedMrpRupees": 399,
+      "image": "shirt"
+    },
+    {
+      "sku": "vest-pack",
+      "name": "Men's Vest Pack of 3",
+      "section": "Innerwear",
+      "suggestedMrpRupees": 249,
+      "image": "innerwear"
+    },
+    {
+      "sku": "briefs-pack",
+      "name": "Men's Briefs Pack of 3",
+      "section": "Innerwear",
+      "suggestedMrpRupees": 299,
+      "image": "innerwear"
+    },
+    {
+      "sku": "women-bra",
+      "name": "Cotton Bra",
+      "section": "Innerwear",
+      "suggestedMrpRupees": 349,
+      "image": "innerwear"
+    },
+    {
+      "sku": "hoodie-men",
+      "name": "Men's Hoodie",
+      "section": "Men",
+      "suggestedMrpRupees": 899,
+      "image": "shirt"
+    },
+    {
+      "sku": "palazzo-women",
+      "name": "Women's Palazzo",
+      "section": "Women",
+      "suggestedMrpRupees": 499,
+      "image": "pant"
+    },
+    {
+      "sku": "kids-frock",
+      "name": "Kids Frock",
+      "section": "Kids",
+      "suggestedMrpRupees": 449,
+      "image": "kurti"
+    },
+    {
+      "sku": "women-panty-pack",
+      "name": "Women's Panty Pack of 3",
+      "section": "Innerwear",
+      "suggestedMrpRupees": 249,
+      "image": "innerwear"
+    }
+  ]
+}

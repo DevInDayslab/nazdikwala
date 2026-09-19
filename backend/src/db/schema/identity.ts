@@ -1,5 +1,6 @@
 import {
   boolean,
+  integer,
   pgTable,
   text,
   timestamp,
@@ -22,6 +23,7 @@ export const users = pgTable("users", {
   isVerified: boolean("is_verified").notNull().default(false),
   isActive: boolean("is_active").notNull().default(true),
   isPremium: boolean("is_premium").notNull().default(false),
+  ordersCount: integer("orders_count").notNull().default(0),
   orderUpdatesEnabled: boolean("order_updates_enabled").notNull().default(true),
   offersEnabled: boolean("offers_enabled").notNull().default(true),
   smsAlertsEnabled: boolean("sms_alerts_enabled").notNull().default(false),

@@ -11,6 +11,7 @@ import {
 import { badRequest } from "../utils/errors.js";
 import {
   adminAdCampaignsQuerySchema,
+  adminAdCampaignReviewBodySchema,
   adminBroadcastBodySchema,
   adminCouponStatusBodySchema,
   adminCouponsQuerySchema,
@@ -20,6 +21,15 @@ import {
   adminMasterProductsQuerySchema,
   adminMasterProductRequestsQuerySchema,
   adminMasterProductRequestReviewBodySchema,
+  adminMasterProductBodySchema,
+  adminMasterProductPatchBodySchema,
+  masterProductIdParamsSchema,
+  adminCategoryBodySchema,
+  adminCategoryPatchBodySchema,
+  categoryIdParamsSchema,
+  adminCustomListingsQuerySchema,
+  adminCustomListingReviewBodySchema,
+  customListingIdParamsSchema,
   masterProductRequestIdParamsSchema,
   adminOrdersQuerySchema,
   adminPaginationQuerySchema,
@@ -442,6 +452,25 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     },
   );
 
+  app.post(
+    "/admin/ad-campaigns/:id/review",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(adCampaignIdParamsSchema),
+        validateBody(adminAdCampaignReviewBodySchema),
+      ],
+    },
+    async (request) => {
+      const { id } = request.params as { id: string };
+      const body = request.body as {
+        action: "APPROVE" | "REJECT";
+        reason?: string;
+      };
+      return services.admin.reviewAdCampaign(id, body.action, body.reason);
+    },
+  );
+
   app.get(
     "/admin/coupons",
     { preHandler: [...adminAuth, validateQuery(adminCouponsQuerySchema)] },
@@ -504,6 +533,56 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     async () => services.admin.listCategories(),
   );
 
+  app.post(
+    "/admin/categories",
+    {
+      preHandler: [...adminAuth, validateBody(adminCategoryBodySchema)],
+    },
+    async (request) => {
+      const body = request.body as {
+        name: string;
+        vendorKind?: "SHOP" | "SERVICE_PROVIDER";
+        slug?: string;
+        icon?: string;
+        imageUrl?: string;
+      };
+      return services.admin.createCategory(body);
+    },
+  );
+
+  app.patch(
+    "/admin/categories/:categoryId",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(categoryIdParamsSchema),
+        validateBody(adminCategoryPatchBodySchema),
+      ],
+    },
+    async (request) => {
+      const { categoryId } = request.params as { categoryId: string };
+      const body = request.body as {
+        name?: string;
+        vendorKind?: "SHOP" | "SERVICE_PROVIDER";
+        icon?: string | null;
+        imageUrl?: string | null;
+        isActive?: boolean;
+      };
+      return services.admin.updateCategory(categoryId, body);
+    },
+  );
+
+  app.delete(
+    "/admin/categories/:categoryId",
+    {
+      preHandler: [...adminAuth, validateParams(categoryIdParamsSchema)],
+    },
+    async (request) => {
+      const { categoryId } = request.params as { categoryId: string };
+      return services.admin.deleteCategory(categoryId);
+    },
+  );
+
   app.get(
     "/admin/master-products",
     {
@@ -515,10 +594,73 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     async (request) => {
       const query = request.query as {
         search?: string;
+        categorySlug?: string;
         limit?: number;
         offset?: number;
       };
       return services.admin.listMasterProducts(query);
+    },
+  );
+
+  app.post(
+    "/admin/master-products",
+    {
+      preHandler: [...adminAuth, validateBody(adminMasterProductBodySchema)],
+    },
+    async (request) => {
+      const body = request.body as {
+        name: string;
+        categorySlug: string;
+        brand?: string | null;
+        section?: string | null;
+        kind?: "product" | "dish" | "service";
+        suggestedMrpMinor?: number | null;
+        quantityLabel?: string | null;
+        isVeg?: boolean | null;
+        description?: string | null;
+        imageUrl?: string | null;
+        isActive?: boolean;
+      };
+      return services.admin.createMasterProduct(body);
+    },
+  );
+
+  app.patch(
+    "/admin/master-products/:productId",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(masterProductIdParamsSchema),
+        validateBody(adminMasterProductPatchBodySchema),
+      ],
+    },
+    async (request) => {
+      const { productId } = request.params as { productId: string };
+      const body = request.body as {
+        name?: string;
+        categorySlug?: string;
+        brand?: string | null;
+        section?: string | null;
+        kind?: "product" | "dish" | "service";
+        suggestedMrpMinor?: number | null;
+        quantityLabel?: string | null;
+        isVeg?: boolean | null;
+        description?: string | null;
+        imageUrl?: string | null;
+        isActive?: boolean;
+      };
+      return services.admin.updateMasterProduct(productId, body);
+    },
+  );
+
+  app.delete(
+    "/admin/master-products/:productId",
+    {
+      preHandler: [...adminAuth, validateParams(masterProductIdParamsSchema)],
+    },
+    async (request) => {
+      const { productId } = request.params as { productId: string };
+      return services.admin.deleteMasterProduct(productId);
     },
   );
 
@@ -559,6 +701,47 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         requestId,
         body.status,
         body.adminNotes,
+      );
+    },
+  );
+
+  app.get(
+    "/admin/custom-listings",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateQuery(adminCustomListingsQuerySchema),
+      ],
+    },
+    async (request) => {
+      const query = request.query as {
+        kind: "product" | "service";
+        limit?: number;
+        offset?: number;
+      };
+      return services.admin.listCustomListings(query);
+    },
+  );
+
+  app.post(
+    "/admin/custom-listings/:listingId/review",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(customListingIdParamsSchema),
+        validateBody(adminCustomListingReviewBodySchema),
+      ],
+    },
+    async (request) => {
+      const { listingId } = request.params as { listingId: string };
+      const body = request.body as {
+        action: "clear" | "add_to_master";
+        kind: "product" | "service";
+      };
+      return services.admin.reviewCustomListing(
+        listingId,
+        body.kind,
+        body.action,
       );
     },
   );

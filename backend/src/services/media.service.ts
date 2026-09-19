@@ -1,11 +1,18 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
 import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
-import { badRequest, forbidden, notFound, unprocessable } from "../utils/errors.js";
+import {
+  badRequest,
+  conflict,
+  forbidden,
+  notFound,
+  unprocessable,
+} from "../utils/errors.js";
 import { enhanceGroceryProductImage } from "../utils/gemini-image.js";
+import { mediaAssetIdFromUrl, toPublicMediaUrl } from "../utils/media-url.js";
 import { s3Fetch } from "../utils/s3.js";
 
 const ALLOWED_MIME = new Set([
@@ -64,6 +71,7 @@ export class MediaService {
         | "profile_image"
         | "vendor_banner"
         | "visual_search"
+        | "upi_qr"
         | "generic";
       contentType: string;
       byteSize?: number;
@@ -274,7 +282,11 @@ export class MediaService {
     };
   }
 
-  async enhanceImage(userId: string, assetId: string) {
+  async enhanceImage(
+    userId: string,
+    assetId: string,
+    kind?: "product" | "dish" | "service",
+  ) {
     const asset = await this.repos.media.findOwnedByUser(assetId, userId);
     if (!asset) {
       throw notFound("Media asset not found");
@@ -294,6 +306,7 @@ export class MediaService {
       apiKey: this.config.gemini.apiKey,
       bytes: original.bytes,
       mimeType: original.mimeType,
+      kind: kind ?? "product",
     });
     const mimeType = ALLOWED_MIME.has(enhanced.mimeType)
       ? enhanced.mimeType
@@ -317,12 +330,78 @@ export class MediaService {
       mimeType,
     );
   }
+
+  async deleteAsset(userId: string, assetId: string, role?: string) {
+    const asset =
+      (await this.repos.media.findById(assetId)) ??
+      (await this.repos.media.findByStorageFilename(assetId));
+    if (!asset) throw notFound("Media asset not found");
+    if (role !== "ADMIN" && asset.ownerId !== userId) {
+      throw forbidden("Not allowed to delete this media asset");
+    }
+    const urls = imageUrlVariants(asset.url ?? `/v1/media/${asset.id}/content`);
+    if (await this.repos.media.isImageUrlInUse(urls)) {
+      throw conflict("Media is still in use");
+    }
+    await this.removeStoredAsset(asset);
+    return { id: asset.id, deleted: true };
+  }
+
+  async deleteUnusedByUrl(url: string | null | undefined) {
+    const assetId = mediaAssetIdFromUrl(url);
+    if (!assetId) return { deleted: false };
+    const asset = await this.repos.media.findById(assetId);
+    if (!asset) return { deleted: false };
+    const urls = imageUrlVariants(url, asset.url);
+    if (await this.repos.media.isImageUrlInUse(urls)) {
+      return { deleted: false };
+    }
+    await this.removeStoredAsset(asset);
+    return { deleted: true };
+  }
+
+  private async removeStoredAsset(asset: {
+    id: string;
+    storageKey: string;
+  }) {
+    if (objectStorageConfigured(this.config)) {
+      try {
+        await s3Fetch(this.config, "DELETE", asset.storageKey);
+      } catch {
+        // ponytail: local disk if S3 DELETE fails outside production.
+        if (this.config.apiEnv === "production") {
+          throw badRequest("Could not delete media from object storage");
+        }
+      }
+    }
+    await unlink(
+      path.join(process.cwd(), ".media-uploads", asset.storageKey),
+    ).catch(() => undefined);
+    await this.repos.media.deleteById(asset.id);
+  }
+}
+
+function imageUrlVariants(...urls: Array<string | null | undefined>) {
+  const variants = new Set<string>();
+  for (const url of urls) {
+    if (!url?.trim()) continue;
+    variants.add(url.trim());
+    const publicUrl = toPublicMediaUrl(url);
+    if (publicUrl) variants.add(publicUrl);
+    const assetId = mediaAssetIdFromUrl(url);
+    if (assetId) {
+      variants.add(`/v1/media/${assetId}`);
+      variants.add(`/v1/media/${assetId}/content`);
+    }
+  }
+  return [...variants];
 }
 
 const PUBLIC_CATALOG_PURPOSES = new Set([
   "product_image",
   "profile_image",
   "vendor_banner",
+  "upi_qr",
 ]);
 
 function isPublicCatalogMedia(asset: { status: string; purpose: string }) {

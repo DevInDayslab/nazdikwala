@@ -90,7 +90,10 @@ class VendorMessagesNotifier extends AsyncNotifier<VendorMessagesState> {
   Future<void> startInboxWatch() async {
     if (!AppConfig.useApi || _inboxWatchActive) return;
     _inboxWatchActive = true;
-    final client = ChatSseClient(ref.read(tokenStorageProvider));
+    final client = ChatSseClient(
+      ref.read(tokenStorageProvider),
+      availability: ref.read(apiAvailabilityProvider),
+    );
     _inboxSse = client;
     await client.connect(
       path: '/v1/vendors/me/conversations/events',
@@ -120,7 +123,10 @@ class VendorMessagesNotifier extends AsyncNotifier<VendorMessagesState> {
       unawaited(loadConversation(conversationId, forceRefresh: true));
     }
 
-    final client = ChatSseClient(ref.read(tokenStorageProvider));
+    final client = ChatSseClient(
+      ref.read(tokenStorageProvider),
+      availability: ref.read(apiAvailabilityProvider),
+    );
     _chatSse = client;
     unawaited(
       client.connect(

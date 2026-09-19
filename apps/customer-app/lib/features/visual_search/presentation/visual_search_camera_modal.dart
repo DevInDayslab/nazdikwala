@@ -388,14 +388,31 @@ class _ResultsSheet extends StatelessWidget {
                               ),
                               HGapPx(10),
                               Expanded(
-                                child: Text(
-                                  match.name,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.inter(
-                                    fontSize: r.sp(13),
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      match.name,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.inter(
+                                        fontSize: r.sp(13),
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    if (match.isSponsored) ...[
+                                      VGapPx(2),
+                                      Text(
+                                        'Sponsored',
+                                        style: GoogleFonts.inter(
+                                          fontSize: r.sp(10),
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.searchChipText,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ),
                             ],

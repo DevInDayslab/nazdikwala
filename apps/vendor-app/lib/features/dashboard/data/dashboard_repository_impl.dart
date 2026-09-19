@@ -25,7 +25,8 @@ class DashboardRepositoryImpl {
     String? code,
   }) async {
     final resolvedCode =
-        code ?? 'SAVE$discountPercent${DateTime.now().millisecondsSinceEpoch % 100000}';
+        code ??
+        'SAVE$discountPercent${DateTime.now().millisecondsSinceEpoch % 100000}';
     final response = await _apiClient.postJson(
       '/v1/vendors/me/coupons',
       body: {
@@ -36,5 +37,20 @@ class DashboardRepositoryImpl {
       },
     );
     return VendorCoupon.fromJson(response);
+  }
+
+  Future<VendorCoupon> updateCouponActive({
+    required String couponId,
+    required bool isActive,
+  }) async {
+    final response = await _apiClient.patchJson(
+      '/v1/vendors/me/coupons/$couponId',
+      body: {'isActive': isActive},
+    );
+    return VendorCoupon.fromJson(response);
+  }
+
+  Future<void> deleteCoupon(String couponId) async {
+    await _apiClient.deleteJson('/v1/vendors/me/coupons/$couponId');
   }
 }

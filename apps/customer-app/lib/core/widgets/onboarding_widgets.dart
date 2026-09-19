@@ -18,31 +18,48 @@ class OnboardingHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final progress = currentStep / totalSteps;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(r.w(0.02), r.h(0.009), r.w(0.041), 0),
+      padding: EdgeInsets.fromLTRB(
+        onBack == null ? r.screenPadding.left : r.w(0.02),
+        r.h(0.009),
+        r.w(0.041),
+        0,
+      ),
       child: Row(
         children: [
-          IconButton(
-            onPressed: onBack ?? () => Navigator.of(context).maybePop(),
-            icon: Icon(Icons.arrow_back_ios_new_rounded, size: r.iconMd),
-          ),
+          if (onBack != null)
+            IconButton(
+              onPressed: onBack,
+              icon: Icon(Icons.arrow_back_ios_new_rounded, size: r.iconMd),
+            ),
           Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(r.rw(4)),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: r.rh(4),
-                backgroundColor: AppColors.border,
-                color: AppColors.primary,
-              ),
+            child: Row(
+              children: [
+                for (var i = 1; i <= totalSteps; i++) ...[
+                  if (i > 1) HGapPx(6),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(r.rw(4)),
+                      child: ColoredBox(
+                        color: i <= currentStep
+                            ? AppColors.primary
+                            : AppColors.border,
+                        child: SizedBox(height: r.rh(4)),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           HGapPx(12),
           Text(
-            '$currentStep/$totalSteps',
-            style: r.bodyMedium.copyWith(fontWeight: FontWeight.w600),
+            'Step $currentStep of $totalSteps',
+            style: r.labelSmall.copyWith(
+              color: AppColors.textMuted,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ],
       ),

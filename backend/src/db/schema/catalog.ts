@@ -77,6 +77,7 @@ export const products = pgTable("products", {
   returnPolicyLabel: varchar("return_policy_label", { length: 128 }),
   information: text("information"),
   masterProductId: uuid("master_product_id"),
+  needsReview: boolean("needs_review").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -84,7 +85,10 @@ export const products = pgTable("products", {
     .notNull()
     .defaultNow(),
 },
-(table) => [index("products_vendor_id_idx").on(table.vendorId)],
+(table) => [
+  index("products_vendor_id_idx").on(table.vendorId),
+  index("products_needs_review_idx").on(table.needsReview),
+],
 );
 
 export const inventory = pgTable(
@@ -153,6 +157,7 @@ export const services = pgTable("services", {
   imageUrl: text("image_url"),
   isAvailable: boolean("is_available").notNull().default(true),
   isActive: boolean("is_active").notNull().default(true),
+  needsReview: boolean("needs_review").notNull().default(false),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
@@ -160,7 +165,9 @@ export const services = pgTable("services", {
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
-});
+},
+(table) => [index("services_needs_review_idx").on(table.needsReview)],
+);
 
 export const jobs = pgTable("jobs", {
   id: uuid("id").primaryKey().defaultRandom(),

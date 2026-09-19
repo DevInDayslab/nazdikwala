@@ -3,15 +3,27 @@ import type { Repositories } from "../repositories/index.js";
 import type { NotificationDispatchService } from "./notification-dispatch.service.js";
 import { badRequest, conflict, notFound } from "../utils/errors.js";
 import { fromMinorUnits } from "../utils/money.js";
-import { serializeProductSummary } from "../utils/serializers.js";
+import {
+  serializeCatalogSection,
+  serializeProductSummary,
+  serializeServiceSummary,
+} from "../utils/serializers.js";
 
 function slugify(value: string) {
-  return value
+  const slug = value
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 128);
+  if (slug) return slug;
+  // ponytail: ASCII slugify drops Indic names; hash keeps uniqueness until unicode slugs.
+  let hash = 0;
+  const normalized = value.toLowerCase().trim();
+  for (let i = 0; i < normalized.length; i += 1) {
+    hash = (hash * 31 + normalized.charCodeAt(i)) | 0;
+  }
+  return `c-${Math.abs(hash).toString(16)}`;
 }
 
 export class VendorCatalogService {
@@ -51,12 +63,58 @@ export class VendorCatalogService {
 
   async listProducts(userId: string) {
     const vendor = await this.requireOwnedVendor(userId);
-    const rows = await this.repos.catalog.listProductsByVendor(vendor.id);
+    const [rows, sections] = await Promise.all([
+      this.repos.catalog.listProductsByVendor(vendor.id),
+      this.repos.catalog.listSectionsByVendor(vendor.id),
+    ]);
+    const sectionNames = new Map(
+      sections.map((section) => [section.id, section.name]),
+    );
     return {
       data: rows.map((row) =>
-        serializeProductSummary(row.product, { inventory: row.inventory }),
+        serializeProductSummary(row.product, {
+          inventory: row.inventory,
+          sectionName: row.product.catalogSectionId
+            ? (sectionNames.get(row.product.catalogSectionId) ?? null)
+            : null,
+        }),
       ),
+      sections: sections.map(serializeCatalogSection),
     };
+  }
+
+  async listCatalogSections(userId: string) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const sections = await this.repos.catalog.listSectionsByVendor(vendor.id);
+    return { data: sections.map(serializeCatalogSection) };
+  }
+
+  async createCatalogSection(userId: string, name: string) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const trimmed = name.trim();
+    if (!trimmed) {
+      throw badRequest("Category name is required");
+    }
+    const sectionId = await this.findOrCreateSection(vendor.id, trimmed);
+    const sections = await this.repos.catalog.listSectionsByVendor(vendor.id);
+    const section = sections.find((entry) => entry.id === sectionId);
+    if (!section) {
+      throw conflict("Category could not be created");
+    }
+    return serializeCatalogSection(section);
+  }
+
+  async deleteCatalogSection(userId: string, sectionId: string) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const section = await this.repos.catalog.findSectionForVendor(
+      sectionId,
+      vendor.id,
+    );
+    if (!section || !section.isActive) {
+      throw notFound("Category not found");
+    }
+    await this.repos.catalog.deactivateSection(vendor.id, sectionId);
+    return { success: true };
   }
 
   async createProduct(
@@ -87,12 +145,10 @@ export class VendorCatalogService {
 
     let catalogSectionId = input.catalogSectionId ?? null;
     if (input.sectionName?.trim()) {
-      const section = await this.repos.catalog.createSection({
-        vendorId: vendor.id,
-        name: input.sectionName.trim(),
-        slug: slugify(input.sectionName),
-      });
-      catalogSectionId = section.id;
+      catalogSectionId = await this.findOrCreateSection(
+        vendor.id,
+        input.sectionName.trim(),
+      );
     } else if (catalogSectionId) {
       const sections = await this.repos.catalog.listSectionsByVendor(vendor.id);
       if (!sections.some((section) => section.id === catalogSectionId)) {
@@ -114,9 +170,9 @@ export class VendorCatalogService {
       description: input.description ?? master?.description ?? null,
       subtitle: input.subtitle ?? master?.brand ?? null,
       imageUrl: input.imageUrl ?? master?.imageUrl ?? null,
-      quantityLabel: input.quantityLabel ?? null,
+      quantityLabel: input.quantityLabel ?? master?.quantityLabel ?? null,
       catalogSectionId,
-      isVeg: input.isVeg ?? null,
+      isVeg: input.isVeg ?? master?.isVeg ?? null,
       supportsPickup: input.supportsPickup,
       supportsDelivery: input.supportsDelivery,
       deliveryFee:
@@ -126,6 +182,7 @@ export class VendorCatalogService {
       isAvailable: input.isAvailable,
       quantity: input.quantity,
       masterProductId: master?.id ?? null,
+      needsReview: !master,
     });
 
     const row = await this.repos.catalog.findProductForVendor(
@@ -148,6 +205,7 @@ export class VendorCatalogService {
       imageUrl?: string;
       quantityLabel?: string;
       catalogSectionId?: string | null;
+      sectionName?: string;
       isVeg?: boolean;
       supportsPickup?: boolean;
       supportsDelivery?: boolean;
@@ -158,9 +216,15 @@ export class VendorCatalogService {
   ) {
     const { vendor, product } = await this.requireProduct(userId, productId);
 
-    if (input.catalogSectionId) {
+    let catalogSectionId = input.catalogSectionId;
+    if (input.sectionName !== undefined) {
+      const trimmed = input.sectionName.trim();
+      catalogSectionId = trimmed
+        ? await this.findOrCreateSection(vendor.id, trimmed)
+        : null;
+    } else if (catalogSectionId) {
       const sections = await this.repos.catalog.listSectionsByVendor(vendor.id);
-      if (!sections.some((section) => section.id === input.catalogSectionId)) {
+      if (!sections.some((section) => section.id === catalogSectionId)) {
         throw badRequest("Invalid catalogSectionId");
       }
     }
@@ -193,9 +257,7 @@ export class VendorCatalogService {
       ...(input.quantityLabel !== undefined
         ? { quantityLabel: input.quantityLabel }
         : {}),
-      ...(input.catalogSectionId !== undefined
-        ? { catalogSectionId: input.catalogSectionId }
-        : {}),
+      ...(catalogSectionId !== undefined ? { catalogSectionId } : {}),
       ...(input.isVeg !== undefined ? { isVeg: input.isVeg } : {}),
       ...(input.supportsPickup !== undefined
         ? { supportsPickup: input.supportsPickup }
@@ -324,5 +386,117 @@ export class VendorCatalogService {
       throw badRequest("Master product not found");
     }
     return master;
+  }
+
+  private async findOrCreateSection(vendorId: string, name: string) {
+    const slug = slugify(name);
+    const existing = await this.repos.catalog.findSectionByVendorSlug(
+      vendorId,
+      slug,
+    );
+    if (existing) {
+      if (!existing.isActive) {
+        await this.repos.catalog.setSectionActive(existing.id, true);
+      }
+      return existing.id;
+    }
+    const section = await this.repos.catalog.createSection({
+      vendorId,
+      name,
+      slug,
+    });
+    return section.id;
+  }
+
+  async listServices(userId: string) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const rows = await this.repos.catalog.listOwnedServicesByVendor(vendor.id);
+    return { data: rows.map(serializeServiceSummary) };
+  }
+
+  async createService(
+    userId: string,
+    input: {
+      name: string;
+      priceMinor: number;
+      description?: string;
+      imageUrl?: string;
+      durationMinutes?: number;
+      catalogSectionId?: string;
+      sectionName?: string;
+      isAvailable?: boolean;
+      masterProductId?: string;
+    },
+  ) {
+    const vendor = await this.requireOwnedVendor(userId);
+    if (vendor.vendorKind !== "SERVICE_PROVIDER") {
+      throw badRequest("Services can only be added to service vendors");
+    }
+
+    let catalogSectionId = input.catalogSectionId ?? null;
+    if (input.sectionName?.trim()) {
+      catalogSectionId = await this.findOrCreateSection(
+        vendor.id,
+        input.sectionName.trim(),
+      );
+    }
+
+    const master = await this.resolveMasterProduct(input.masterProductId);
+    const service = await this.repos.catalog.createService({
+      vendorId: vendor.id,
+      name: input.name.trim() || master?.name || "Untitled",
+      price: fromMinorUnits(input.priceMinor),
+      description: input.description ?? master?.description ?? null,
+      imageUrl: input.imageUrl ?? master?.imageUrl ?? null,
+      durationMinutes: input.durationMinutes ?? null,
+      catalogSectionId,
+      isAvailable: input.isAvailable,
+      needsReview: !master,
+    });
+    return serializeServiceSummary(service);
+  }
+
+  async updateService(
+    userId: string,
+    serviceId: string,
+    input: {
+      name?: string;
+      priceMinor?: number;
+      description?: string;
+      imageUrl?: string;
+      durationMinutes?: number | null;
+      catalogSectionId?: string | null;
+      isAvailable?: boolean;
+    },
+  ) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const existing = await this.repos.catalog.findServiceForVendor(
+      serviceId,
+      vendor.id,
+    );
+    if (!existing || !existing.isActive) {
+      throw notFound("Service not found");
+    }
+    const updated = await this.repos.catalog.updateService(serviceId, {
+      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(input.priceMinor !== undefined
+        ? { price: fromMinorUnits(input.priceMinor) }
+        : {}),
+      ...(input.description !== undefined
+        ? { description: input.description }
+        : {}),
+      ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
+      ...(input.durationMinutes !== undefined
+        ? { durationMinutes: input.durationMinutes }
+        : {}),
+      ...(input.catalogSectionId !== undefined
+        ? { catalogSectionId: input.catalogSectionId }
+        : {}),
+      ...(input.isAvailable !== undefined
+        ? { isAvailable: input.isAvailable }
+        : {}),
+    });
+    if (!updated) throw notFound("Service not found");
+    return serializeServiceSummary(updated);
   }
 }

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vendor_app/features/dashboard/application/dashboard_provider.dart';
+import 'package:vendor_app/features/dashboard/domain/vendor_dashboard.dart';
 import 'package:vendor_app/features/home/presentation/vendor_shell_screen.dart';
 import 'package:vendor_app/features/home/presentation/widgets/vendor_bottom_nav.dart';
 import 'package:vendor_app/features/store/presentation/offers_happy_hour_screen.dart';
@@ -20,10 +23,7 @@ void main() {
   testWidgets('renders coupon form and late-night clearance', (tester) async {
     setPhoneSize(tester);
 
-    await pumpVendorMaterialApp(
-      tester,
-      home: const OffersHappyHourScreen(),
-    );
+    await pumpVendorMaterialApp(tester, home: const OffersHappyHourScreen());
 
     expect(find.text('Offers & Happy Hour'), findsOneWidget);
     expect(find.text('CREATE A COUPON'), findsOneWidget);
@@ -113,10 +113,58 @@ void main() {
     expect(find.byType(StoreScreen), findsOneWidget);
     expect(find.byType(VendorBottomNav), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const Key('store_menu_offers')));
     await tester.tap(find.byKey(const Key('store_menu_offers')));
     await tester.pumpAndSettle();
 
     expect(find.byType(OffersHappyHourScreen), findsOneWidget);
     expect(find.text('CREATE A COUPON'), findsOneWidget);
+  });
+
+  testWidgets('deactivate and delete coupon actions fire callbacks', (
+    tester,
+  ) async {
+    setPhoneSize(tester);
+
+    const coupon = VendorCoupon(
+      id: 'coupon-1',
+      code: 'SAVE158850',
+      discountPercent: 15,
+      minOrderMinor: 20000,
+    );
+    String? inactivatedId;
+    String? deletedId;
+
+    await pumpVendorMaterialApp(
+      tester,
+      home: ProviderScope(
+        overrides: [
+          vendorCouponsProvider.overrideWith((ref) async => [coupon]),
+        ],
+        child: OffersHappyHourScreen(
+          onSetCouponActive: (id, isActive) {
+            if (!isActive) inactivatedId = id;
+          },
+          onDeleteCoupon: (id) => deletedId = id,
+        ),
+      ),
+    );
+
+    expect(find.text('SAVE158850'), findsOneWidget);
+    expect(find.text('Active'), findsOneWidget);
+    expect(find.text('Deactivate'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('offers_coupon_inactive_coupon-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('offers_coupon_inactive_confirm')));
+    await tester.pumpAndSettle();
+    expect(inactivatedId, 'coupon-1');
+
+    await tester.tap(find.byKey(const Key('offers_coupon_delete_coupon-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('offers_coupon_delete_confirm')));
+    await tester.pumpAndSettle();
+    expect(deletedId, 'coupon-1');
   });
 }

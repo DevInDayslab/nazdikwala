@@ -9,6 +9,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../ads/application/ad_provider.dart';
 import '../../data/home_feed_models.dart';
+import 'home_card_image.dart';
 
 class HomeSponsoredBanner extends ConsumerStatefulWidget {
   const HomeSponsoredBanner({
@@ -148,148 +149,168 @@ class _SponsoredBannerSlide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final hasImage = data.imageUrl != null && data.imageUrl!.trim().isNotEmpty;
 
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        r.rw(16),
-        r.rh(16),
-        r.rw(16),
-        r.rh(32),
-      ),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            data.backgroundStart,
-            data.backgroundEnd,
-          ],
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: r.rw(10),
-                  vertical: r.rh(4),
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(r.radiusXl),
-                ),
-                child: Text(
-                  data.badgeLabel,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(10),
-                    fontWeight: FontWeight.w800,
-                    color: data.backgroundStart,
-                    letterSpacing: 0.4,
-                  ),
-                ),
+          if (hasImage)
+            cachedRemoteImage(
+              context: context,
+              url: data.imageUrl!,
+              width: MediaQuery.sizeOf(context).width,
+              height: r.rh(196),
+              error: ColoredBox(color: data.backgroundStart),
+            ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: hasImage
+                    ? [
+                        Colors.black.withValues(alpha: 0.28),
+                        Colors.black.withValues(alpha: 0.72),
+                      ]
+                    : [
+                        data.backgroundStart,
+                        data.backgroundEnd,
+                      ],
               ),
-              const Spacer(),
-              if (data.etaLabel != null)
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: r.rw(8),
-                    vertical: r.rh(4),
-                  ),
-                  decoration: BoxDecoration(
-                    color: data.accentColor,
-                    borderRadius: BorderRadius.circular(r.radiusSm),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        LucideIcons.clock,
-                        size: r.sp(10),
-                        color: Colors.white,
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              r.rw(16),
+              r.rh(16),
+              r.rw(16),
+              r.rh(32),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: r.rw(10),
+                        vertical: r.rh(4),
                       ),
-                      HGapPx(4),
-                      Text(
-                        data.etaLabel!,
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(r.radiusXl),
+                      ),
+                      child: Text(
+                        data.badgeLabel,
                         style: GoogleFonts.inter(
-                          fontSize: r.sp(9),
+                          fontSize: r.sp(10),
                           fontWeight: FontWeight.w800,
-                          color: Colors.white,
+                          color: data.backgroundStart,
+                          letterSpacing: 0.4,
                         ),
                       ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-          VGapPx(12),
-          Text(
-            data.headline,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(17),
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-              height: 1.25,
-            ),
-          ),
-          if (data.subtitle != null) ...[
-            VGapPx(6),
-            Text(
-              data.subtitle!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                fontSize: r.sp(12),
-                fontWeight: FontWeight.w400,
-                color: Colors.white.withValues(alpha: 0.75),
-              ),
-            ),
-          ],
-          if (data.ctaLabel != null && data.promoCode != null) ...[
-            VGapPx(12),
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: r.rw(12),
-                vertical: r.rh(8),
-              ),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(r.radiusMd),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.2),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '${data.ctaLabel!}: ',
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(11),
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white.withValues(alpha: 0.85),
                     ),
+                    const Spacer(),
+                    if (data.etaLabel != null)
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: r.rw(8),
+                          vertical: r.rh(4),
+                        ),
+                        decoration: BoxDecoration(
+                          color: data.accentColor,
+                          borderRadius: BorderRadius.circular(r.radiusSm),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.clock,
+                              size: r.sp(10),
+                              color: Colors.white,
+                            ),
+                            HGapPx(4),
+                            Text(
+                              data.etaLabel!,
+                              style: GoogleFonts.inter(
+                                fontSize: r.sp(9),
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+                VGapPx(12),
+                Text(
+                  data.headline,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(17),
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    height: 1.25,
                   ),
+                ),
+                if (data.subtitle != null) ...[
+                  VGapPx(6),
                   Text(
-                    data.promoCode!,
+                    data.subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
                       fontSize: r.sp(12),
-                      fontWeight: FontWeight.w800,
-                      color: data.accentColor,
+                      fontWeight: FontWeight.w400,
+                      color: Colors.white.withValues(alpha: 0.75),
                     ),
                   ),
                 ],
-              ),
+                if (data.ctaLabel != null && data.promoCode != null) ...[
+                  VGapPx(12),
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: r.rw(12),
+                      vertical: r.rh(8),
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(r.radiusMd),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${data.ctaLabel!}: ',
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(11),
+                            fontWeight: FontWeight.w500,
+                            color: Colors.white.withValues(alpha: 0.85),
+                          ),
+                        ),
+                        Text(
+                          data.promoCode!,
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(12),
+                            fontWeight: FontWeight.w800,
+                            color: data.accentColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ],
+          ),
         ],
-      ),
       ),
     );
   }

@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 
 import {
   assembleTenSellerFeed,
+  isAllowedSearchProductShop,
+  isSearchDiscovery,
   pageSearchSurfaceVendors,
   rankSearchVendors,
   resolveDiscoveryRadius,
@@ -109,8 +111,18 @@ describe("rankSearchVendors", () => {
   });
 });
 
+describe("isSearchDiscovery", () => {
+  it("treats a typed query as search even without surface=search", () => {
+    expect(isSearchDiscovery({ query: "milk" })).toBe(true);
+    expect(isSearchDiscovery({ surface: "home", query: " milk " })).toBe(true);
+    expect(isSearchDiscovery({ surface: "search" })).toBe(true);
+    expect(isSearchDiscovery({ surface: "home" })).toBe(false);
+    expect(isSearchDiscovery({})).toBe(false);
+  });
+});
+
 describe("resolveDiscoveryRadius", () => {
-  it("caps search surface at 5 km for free and premium", () => {
+  it("caps free search and browse at 5 km", () => {
     expect(
       resolveDiscoveryRadius({
         surface: "search",
@@ -120,27 +132,50 @@ describe("resolveDiscoveryRadius", () => {
     ).toBe(SEARCH_LOCALITY_RADIUS_METERS);
     expect(
       resolveDiscoveryRadius({
-        surface: "search",
         radiusMeters: 50000,
-        isPremium: true,
+        isPremium: false,
+        query: "atta",
+      }),
+    ).toBe(SEARCH_LOCALITY_RADIUS_METERS);
+    expect(
+      resolveDiscoveryRadius({
+        surface: "home",
+        radiusMeters: 50000,
+        isPremium: false,
       }),
     ).toBe(SEARCH_LOCALITY_RADIUS_METERS);
   });
 
-  it("still expands home browse radius for premium", () => {
+  it("honors premium custom radius on search and browse", () => {
     expect(
       resolveDiscoveryRadius({
-        surface: "home",
-        radiusMeters: 5000,
+        surface: "search",
+        radiusMeters: 25000,
         isPremium: true,
       }),
     ).toBe(25000);
     expect(
       resolveDiscoveryRadius({
+        surface: "search",
+        radiusMeters: 50000,
+        isPremium: true,
+        query: "atta",
+      }),
+    ).toBe(50000);
+    expect(
+      resolveDiscoveryRadius({
+        surface: "search",
         radiusMeters: 5000,
-        isPremium: false,
+        isPremium: true,
       }),
     ).toBe(5000);
+    expect(
+      resolveDiscoveryRadius({
+        surface: "home",
+        radiusMeters: 15000,
+        isPremium: true,
+      }),
+    ).toBe(15000);
   });
 });
 
@@ -189,5 +224,54 @@ describe("pageSearchSurfaceVendors", () => {
     expect(paged.vendors).toHaveLength(12);
     expect(paged.total).toBe(12);
     expect(paged.nextCursor).toBeUndefined();
+  });
+});
+
+describe("isAllowedSearchProductShop", () => {
+  const allowed = new Set(["shop-1", "shop-2"]);
+
+  it("keeps free-user product hits inside the 10 nearest shops", () => {
+    expect(
+      isAllowedSearchProductShop({
+        vendorId: "shop-1",
+        distanceMeters: 400,
+        radiusMeters: SEARCH_LOCALITY_RADIUS_METERS,
+        isPremium: false,
+        allowedVendorIds: allowed,
+      }),
+    ).toBe(true);
+    expect(
+      isAllowedSearchProductShop({
+        vendorId: "shop-99",
+        distanceMeters: 200,
+        radiusMeters: SEARCH_LOCALITY_RADIUS_METERS,
+        isPremium: false,
+        allowedVendorIds: allowed,
+      }),
+    ).toBe(false);
+  });
+
+  it("drops product hits outside the resolved radius for everyone", () => {
+    expect(
+      isAllowedSearchProductShop({
+        vendorId: "shop-1",
+        distanceMeters: 6000,
+        radiusMeters: SEARCH_LOCALITY_RADIUS_METERS,
+        isPremium: true,
+        allowedVendorIds: allowed,
+      }),
+    ).toBe(false);
+  });
+
+  it("lets premium product hits use any in-radius shop", () => {
+    expect(
+      isAllowedSearchProductShop({
+        vendorId: "shop-99",
+        distanceMeters: 800,
+        radiusMeters: SEARCH_LOCALITY_RADIUS_METERS,
+        isPremium: true,
+        allowedVendorIds: allowed,
+      }),
+    ).toBe(true);
   });
 });

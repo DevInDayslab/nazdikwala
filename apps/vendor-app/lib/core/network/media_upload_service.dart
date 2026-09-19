@@ -4,6 +4,35 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api_client.dart';
 
+const _unsupportedPhotoMessage =
+    'Enhancement needs a JPEG, PNG, or WebP product photo.';
+
+String sniffUploadImageMime(List<int> bytes) {
+  if (bytes.length >= 3 &&
+      bytes[0] == 0xff &&
+      bytes[1] == 0xd8 &&
+      bytes[2] == 0xff) {
+    return 'image/jpeg';
+  }
+  if (bytes.length >= 8 &&
+      bytes[0] == 0x89 &&
+      bytes[1] == 0x50 &&
+      bytes[2] == 0x4e &&
+      bytes[3] == 0x47) {
+    return 'image/png';
+  }
+  if (bytes.length >= 12 &&
+      String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
+      String.fromCharCodes(bytes.sublist(8, 12)) == 'WEBP') {
+    return 'image/webp';
+  }
+  if (bytes.length >= 12 &&
+      String.fromCharCodes(bytes.sublist(4, 8)) == 'ftyp') {
+    throw StateError(_unsupportedPhotoMessage);
+  }
+  return 'image/jpeg';
+}
+
 class MediaUploadResult {
   const MediaUploadResult({
     required this.url,
@@ -39,7 +68,7 @@ class MediaUploadService {
     }
 
     final bytes = await file.readAsBytes();
-    const contentType = 'image/jpeg';
+    final contentType = sniffUploadImageMime(bytes);
 
     final intent = await _apiClient.postJson(
       '/v1/media/upload-intents',
@@ -69,11 +98,14 @@ class MediaUploadService {
     );
   }
 
-  Future<MediaUploadResult> enhanceImage(String assetId) async {
+  Future<MediaUploadResult> enhanceImage(
+    String assetId, {
+    String kind = 'product',
+  }) async {
     final enhanced = await _apiClient.postJson(
       '/v1/vendors/me/media/enhance',
-      body: {'assetId': assetId},
-      receiveTimeout: const Duration(seconds: 90),
+      body: {'assetId': assetId, 'kind': kind},
+      receiveTimeout: const Duration(seconds: 120),
     );
     final nextAssetId = enhanced['id'] as String? ?? '';
     final url = (enhanced['url'] as String? ?? '').trim();
@@ -86,8 +118,8 @@ class MediaUploadService {
     final ext = mime.contains('png')
         ? 'png'
         : mime.contains('webp')
-            ? 'webp'
-            : 'jpg';
+        ? 'webp'
+        : 'jpg';
     final file = File(
       '${Directory.systemTemp.path}${Platform.pathSeparator}nw_enhanced_$nextAssetId.$ext',
     );

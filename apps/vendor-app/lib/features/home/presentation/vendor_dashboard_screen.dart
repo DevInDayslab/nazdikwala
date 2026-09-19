@@ -98,7 +98,6 @@ class VendorDashboardScreen extends StatelessWidget {
     ],
     this.onReviewOrders,
     this.onExpiryElapsed,
-    this.onSeeAllOrders,
     this.onAddProduct,
     this.onBuyAd,
     this.onTimings,
@@ -120,7 +119,6 @@ class VendorDashboardScreen extends StatelessWidget {
   final List<VendorRecentOrder> recentOrders;
   final VoidCallback? onReviewOrders;
   final VoidCallback? onExpiryElapsed;
-  final VoidCallback? onSeeAllOrders;
   final VoidCallback? onAddProduct;
   final VoidCallback? onBuyAd;
   final VoidCallback? onTimings;
@@ -193,7 +191,6 @@ class VendorDashboardScreen extends StatelessWidget {
                   VGapPx(22),
                   _RecentOrdersSection(
                     orders: recentOrders,
-                    onSeeAll: onSeeAllOrders,
                     onOrderTap: onOrderTap,
                   ),
                 ],
@@ -661,12 +658,10 @@ class _QuickActionButton extends StatelessWidget {
 class _RecentOrdersSection extends StatelessWidget {
   const _RecentOrdersSection({
     required this.orders,
-    this.onSeeAll,
     this.onOrderTap,
   });
 
   final List<VendorRecentOrder> orders;
-  final VoidCallback? onSeeAll;
   final ValueChanged<VendorRecentOrder>? onOrderTap;
 
   @override
@@ -676,36 +671,14 @@ class _RecentOrdersSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'RECENT ORDERS',
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(12),
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ),
-            GestureDetector(
-              key: const Key('see_all_orders'),
-              onTap: onSeeAll,
-              behavior: HitTestBehavior.opaque,
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: r.rh(4)),
-                child: Text(
-                  'See all',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(13),
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.brandOrange,
-                  ),
-                ),
-              ),
-            ),
-          ],
+        Text(
+          'RECENT ORDERS',
+          style: GoogleFonts.inter(
+            fontSize: r.sp(12),
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+            color: AppColors.textMuted,
+          ),
         ),
         VGapPx(10),
         Container(

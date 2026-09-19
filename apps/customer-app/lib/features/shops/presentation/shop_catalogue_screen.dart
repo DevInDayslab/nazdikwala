@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/routing/app_back.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../cart/application/cart_provider.dart';
 import '../../cart/data/cart_formatters.dart';
 import '../../cart/presentation/cart_navigation.dart';
@@ -114,9 +115,7 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
 
     return catalogueAsync.when(
       skipLoadingOnReload: true,
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () => const SkeletonDetailChrome(),
       error: (error, _) => Scaffold(
         body: Center(
           child: Column(

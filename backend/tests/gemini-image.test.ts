@@ -2,8 +2,13 @@ import { describe, expect, it } from "bun:test";
 
 import { AppError } from "../src/utils/errors.js";
 import {
+  DISH_THUMBNAIL_PROMPT,
+  GEMINI_IMAGE_URL,
+  GEMINI_LITE_IMAGE_URL,
   GROCERY_THUMBNAIL_PROMPT,
   inspectGeminiImageResponse,
+  liteFallbackUrl,
+  messageForGeminiHttp,
   parseGeminiImageResponse,
   sniffImageMime,
 } from "../src/utils/gemini-image.js";
@@ -20,6 +25,11 @@ describe("grocery thumbnail Gemini helper", () => {
     expect(GROCERY_THUMBNAIL_PROMPT).toContain("DSLR");
     expect(GROCERY_THUMBNAIL_PROMPT).toContain("Always generate a new image");
     expect(GROCERY_THUMBNAIL_PROMPT).toContain("Generate one photorealistic product image now");
+  });
+
+  it("uses a dish prompt for restaurant catalog photos", () => {
+    expect(DISH_THUMBNAIL_PROMPT).toContain("food");
+    expect(DISH_THUMBNAIL_PROMPT).toContain("catalog thumbnail");
   });
 
   it("sniffs jpeg/png/webp from magic bytes even if the upload says jpeg", () => {
@@ -115,5 +125,79 @@ describe("grocery thumbnail Gemini helper", () => {
       expect((error as AppError).statusCode).toBe(422);
       expect((error as AppError).message).not.toContain("clearer product shot");
     }
+  });
+
+  it("prefers the last non-thought image over interim thought images", () => {
+    const draft = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00]);
+    const finalPng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff]);
+    const parsed = parseGeminiImageResponse({
+      candidates: [
+        {
+          finishReason: "STOP",
+          content: {
+            parts: [
+              {
+                thought: true,
+                inlineData: {
+                  mimeType: "image/png",
+                  data: draft.toString("base64"),
+                },
+              },
+              {
+                inlineData: {
+                  mimeType: "image/png",
+                  data: finalPng.toString("base64"),
+                },
+              },
+            ],
+          },
+        },
+      ],
+    });
+    expect(parsed.bytes.equals(finalPng)).toBe(true);
+  });
+
+  it("uses the last thought image when that is the only output", () => {
+    const first = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x01]);
+    const last = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x02]);
+    const parsed = parseGeminiImageResponse({
+      candidates: [
+        {
+          finishReason: "STOP",
+          content: {
+            parts: [
+              {
+                thought: true,
+                inlineData: {
+                  mimeType: "image/png",
+                  data: first.toString("base64"),
+                },
+              },
+              {
+                thought: true,
+                inlineData: {
+                  mimeType: "image/png",
+                  data: last.toString("base64"),
+                },
+              },
+            ],
+          },
+        },
+      ],
+    });
+    expect(parsed.bytes.equals(last)).toBe(true);
+  });
+
+  it("maps Gemini HTTP status to vendor-safe messages", () => {
+    expect(messageForGeminiHttp(429)).toContain("busy");
+    expect(messageForGeminiHttp(403)).toContain("GEMINI_API_KEY");
+    expect(messageForGeminiHttp(401)).toContain("GEMINI_API_KEY");
+    expect(messageForGeminiHttp(404)).toContain("unavailable");
+    expect(messageForGeminiHttp(500)).toBe("Could not enhance this photo. Try again.");
+  });
+
+  it("falls back to Gemini 3.1 Flash Lite only for the default image model URL", () => {
+    expect(liteFallbackUrl(GEMINI_IMAGE_URL)).toBe(GEMINI_LITE_IMAGE_URL);
+    expect(liteFallbackUrl("https://example.test/mock-gemini")).toBe(null);
   });
 });

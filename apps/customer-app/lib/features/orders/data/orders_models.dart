@@ -297,6 +297,8 @@ class PastOrder {
 
   bool get isCancelled => status == PastOrderStatus.cancelled;
 
+  bool get canShowRate => !isCancelled && rating == null;
+
   String get fulfillmentLabel => switch (activityType) {
     OrderActivityType.delivery => 'home delivery',
     OrderActivityType.pickup => 'self pickup',
@@ -313,10 +315,11 @@ class PastOrder {
     if (statusMessage != null) {
       return statusMessage!;
     }
+    final pickup = activityType == OrderActivityType.pickup;
     return switch (status) {
-      PastOrderStatus.delivered => 'Delivered',
+      PastOrderStatus.delivered => pickup ? 'Picked up' : 'Delivered',
       PastOrderStatus.cancelled => 'Cancelled',
-      PastOrderStatus.completed => 'Completed',
+      PastOrderStatus.completed => pickup ? 'Picked up' : 'Completed',
     };
   }
 }
@@ -494,7 +497,7 @@ class OrderDetail {
       pastStatus == PastOrderStatus.delivered ||
       pastStatus == PastOrderStatus.completed;
 
-  bool get canRate => isComplete && !isCancelled;
+  bool get canRate => isComplete && !isCancelled && rating == null;
 
   bool get isActive => currentStage != null && !isComplete && !isCancelled;
 

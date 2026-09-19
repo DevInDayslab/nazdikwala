@@ -1,0 +1,381 @@
+{
+  "categorySlug": "fruits-vegetables",
+  "kind": "product",
+  "filters": [
+    "Vegetables",
+    "Fruits",
+    "Leafy",
+    "Herbs"
+  ],
+  "items": [
+    {
+      "sku": "tomato-1kg",
+      "name": "Tomato",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 40,
+      "image": "tomato",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "onion-1kg",
+      "name": "Onion",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 35,
+      "image": "onion",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "potato-1kg",
+      "name": "Potato",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 30,
+      "image": "potato",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "green-chilli-250g",
+      "name": "Green Chilli",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 25,
+      "image": "chilli",
+      "quantityLabel": "250 g",
+      "isVeg": true
+    },
+    {
+      "sku": "capsicum-500g",
+      "name": "Capsicum",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 45,
+      "image": "capsicum",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "carrot-500g",
+      "name": "Carrot",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 35,
+      "image": "carrot",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "cucumber-500g",
+      "name": "Cucumber",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 30,
+      "image": "cucumber",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "cauliflower-1pc",
+      "name": "Cauliflower",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 40,
+      "image": "cauliflower",
+      "quantityLabel": "1 pc",
+      "isVeg": true
+    },
+    {
+      "sku": "cabbage-1pc",
+      "name": "Cabbage",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 35,
+      "image": "cabbage",
+      "quantityLabel": "1 pc",
+      "isVeg": true
+    },
+    {
+      "sku": "brinjal-500g",
+      "name": "Brinjal",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 30,
+      "image": "brinjal",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "bhindi-500g",
+      "name": "Bhindi (Okra)",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 40,
+      "image": "bhindi",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "lauki-1pc",
+      "name": "Lauki (Bottle Gourd)",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 35,
+      "image": "lauki",
+      "quantityLabel": "1 pc",
+      "isVeg": true
+    },
+    {
+      "sku": "ginger-250g",
+      "name": "Ginger",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 40,
+      "image": "ginger",
+      "quantityLabel": "250 g",
+      "isVeg": true
+    },
+    {
+      "sku": "garlic-250g",
+      "name": "Garlic",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 50,
+      "image": "garlic",
+      "quantityLabel": "250 g",
+      "isVeg": true
+    },
+    {
+      "sku": "lemon-6pc",
+      "name": "Lemon",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 30,
+      "image": "lemon",
+      "quantityLabel": "6 pcs",
+      "isVeg": true
+    },
+    {
+      "sku": "banana-dozen",
+      "name": "Banana",
+      "section": "Fruits",
+      "suggestedMrpRupees": 50,
+      "image": "banana",
+      "quantityLabel": "1 dozen",
+      "isVeg": true
+    },
+    {
+      "sku": "apple-1kg",
+      "name": "Apple",
+      "section": "Fruits",
+      "suggestedMrpRupees": 180,
+      "image": "apple",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "orange-1kg",
+      "name": "Orange",
+      "section": "Fruits",
+      "suggestedMrpRupees": 80,
+      "image": "orange",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "mango-1kg",
+      "name": "Mango",
+      "section": "Fruits",
+      "suggestedMrpRupees": 120,
+      "image": "mango",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "papaya-1pc",
+      "name": "Papaya",
+      "section": "Fruits",
+      "suggestedMrpRupees": 60,
+      "image": "papaya",
+      "quantityLabel": "1 pc",
+      "isVeg": true
+    },
+    {
+      "sku": "pomegranate-1kg",
+      "name": "Pomegranate",
+      "section": "Fruits",
+      "suggestedMrpRupees": 160,
+      "image": "pomegranate",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "grapes-500g",
+      "name": "Grapes",
+      "section": "Fruits",
+      "suggestedMrpRupees": 90,
+      "image": "grapes",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "watermelon-1pc",
+      "name": "Watermelon",
+      "section": "Fruits",
+      "suggestedMrpRupees": 80,
+      "image": "watermelon",
+      "quantityLabel": "1 pc",
+      "isVeg": true
+    },
+    {
+      "sku": "guava-500g",
+      "name": "Guava",
+      "section": "Fruits",
+      "suggestedMrpRupees": 50,
+      "image": "guava",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "mosambi-1kg",
+      "name": "Mosambi",
+      "section": "Fruits",
+      "suggestedMrpRupees": 70,
+      "image": "orange",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "spinach-1bunch",
+      "name": "Palak (Spinach)",
+      "section": "Leafy",
+      "suggestedMrpRupees": 20,
+      "image": "leafy",
+      "quantityLabel": "1 bunch",
+      "isVeg": true
+    },
+    {
+      "sku": "methi-1bunch",
+      "name": "Methi",
+      "section": "Leafy",
+      "suggestedMrpRupees": 20,
+      "image": "leafy",
+      "quantityLabel": "1 bunch",
+      "isVeg": true
+    },
+    {
+      "sku": "coriander-1bunch",
+      "name": "Dhaniya (Coriander)",
+      "section": "Leafy",
+      "suggestedMrpRupees": 15,
+      "image": "leafy",
+      "quantityLabel": "1 bunch",
+      "isVeg": true
+    },
+    {
+      "sku": "mint-1bunch",
+      "name": "Pudina (Mint)",
+      "section": "Leafy",
+      "suggestedMrpRupees": 15,
+      "image": "leafy",
+      "quantityLabel": "1 bunch",
+      "isVeg": true
+    },
+    {
+      "sku": "curry-leaves",
+      "name": "Curry Leaves",
+      "section": "Herbs",
+      "suggestedMrpRupees": 10,
+      "image": "leafy",
+      "quantityLabel": "1 bunch",
+      "isVeg": true
+    },
+    {
+      "sku": "coconut-1pc",
+      "name": "Coconut",
+      "section": "Herbs",
+      "suggestedMrpRupees": 35,
+      "image": "coconut",
+      "quantityLabel": "1 pc",
+      "isVeg": true
+    },
+    {
+      "sku": "peas-500g",
+      "name": "Green Peas",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 50,
+      "image": "peas",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "beans-500g",
+      "name": "French Beans",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 45,
+      "image": "beans",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "beetroot-500g",
+      "name": "Beetroot",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 40,
+      "image": "beetroot",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "radish-1bunch",
+      "name": "Mooli (Radish)",
+      "section": "Vegetables",
+      "suggestedMrpRupees": 25,
+      "image": "radish",
+      "quantityLabel": "1 bunch",
+      "isVeg": true
+    },
+    {
+      "sku": "sweet-lime-1kg",
+      "name": "Sweet Lime",
+      "section": "Fruits",
+      "suggestedMrpRupees": 70,
+      "image": "orange",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "chikoo-500g",
+      "name": "Chikoo",
+      "section": "Fruits",
+      "suggestedMrpRupees": 60,
+      "image": "chikoo",
+      "quantityLabel": "500 g",
+      "isVeg": true
+    },
+    {
+      "sku": "pear-1kg",
+      "name": "Pear",
+      "section": "Fruits",
+      "suggestedMrpRupees": 140,
+      "image": "pear",
+      "quantityLabel": "1 kg",
+      "isVeg": true
+    },
+    {
+      "sku": "bathua-1bunch",
+      "name": "Bathua",
+      "section": "Leafy",
+      "suggestedMrpRupees": 20,
+      "image": "leafy",
+      "quantityLabel": "1 bunch",
+      "isVeg": true
+    },
+    {
+      "sku": "amaranth-1bunch",
+      "name": "Chaulai",
+      "section": "Leafy",
+      "suggestedMrpRupees": 18,
+      "image": "leafy",
+      "quantityLabel": "1 bunch",
+      "isVeg": true
+    },
+    {
+      "sku": "tulsi-1bunch",
+      "name": "Tulsi",
+      "section": "Herbs",
+      "suggestedMrpRupees": 15,
+      "image": "leafy",
+      "quantityLabel": "1 bunch",
+      "isVeg": true
+    }
+  ]
+}

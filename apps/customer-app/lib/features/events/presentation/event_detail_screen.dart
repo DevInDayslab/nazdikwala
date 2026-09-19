@@ -7,6 +7,7 @@ import '../../../core/payments/razorpay_checkout.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../profile/application/profile_provider.dart';
 import '../application/events_provider.dart';
@@ -49,8 +50,9 @@ class EventDetailScreen extends ConsumerWidget {
             ),
             Expanded(
               child: detailAsync.when(
+                skipLoadingOnReload: true,
                 loading: () => initial == null
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const SkeletonListBody()
                     : _EventDetailBody(event: initial!),
                 error: (error, _) => initial != null
                     ? _EventDetailBody(event: initial!)

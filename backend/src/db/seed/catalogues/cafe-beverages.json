@@ -1,0 +1,220 @@
+{
+  "categorySlug": "cafe-beverages",
+  "kind": "dish",
+  "filters": [
+    "Coffee",
+    "Tea",
+    "Cold",
+    "Snacks"
+  ],
+  "items": [
+    {
+      "sku": "espresso",
+      "name": "Espresso",
+      "section": "Coffee",
+      "suggestedMrpRupees": 80,
+      "image": "coffee-cup",
+      "isVeg": true
+    },
+    {
+      "sku": "americano",
+      "name": "Americano",
+      "section": "Coffee",
+      "suggestedMrpRupees": 100,
+      "image": "coffee-cup",
+      "isVeg": true
+    },
+    {
+      "sku": "cappuccino",
+      "name": "Cappuccino",
+      "section": "Coffee",
+      "suggestedMrpRupees": 120,
+      "image": "coffee-cup",
+      "isVeg": true
+    },
+    {
+      "sku": "latte",
+      "name": "Cafe Latte",
+      "section": "Coffee",
+      "suggestedMrpRupees": 130,
+      "image": "coffee-cup",
+      "isVeg": true
+    },
+    {
+      "sku": "mocha",
+      "name": "Cafe Mocha",
+      "section": "Coffee",
+      "suggestedMrpRupees": 150,
+      "image": "coffee-cup",
+      "isVeg": true
+    },
+    {
+      "sku": "filter-coffee-cafe",
+      "name": "South Indian Filter Coffee",
+      "section": "Coffee",
+      "suggestedMrpRupees": 70,
+      "image": "coffee-cup",
+      "isVeg": true
+    },
+    {
+      "sku": "masala-chai-cafe",
+      "name": "Masala Chai",
+      "section": "Tea",
+      "suggestedMrpRupees": 40,
+      "image": "chai",
+      "isVeg": true
+    },
+    {
+      "sku": "ginger-tea",
+      "name": "Ginger Tea",
+      "section": "Tea",
+      "suggestedMrpRupees": 40,
+      "image": "chai",
+      "isVeg": true
+    },
+    {
+      "sku": "green-tea",
+      "name": "Green Tea",
+      "section": "Tea",
+      "suggestedMrpRupees": 50,
+      "image": "chai",
+      "isVeg": true
+    },
+    {
+      "sku": "cold-coffee",
+      "name": "Cold Coffee",
+      "section": "Cold",
+      "suggestedMrpRupees": 140,
+      "image": "cold-coffee",
+      "isVeg": true
+    },
+    {
+      "sku": "iced-latte",
+      "name": "Iced Latte",
+      "section": "Cold",
+      "suggestedMrpRupees": 150,
+      "image": "cold-coffee",
+      "isVeg": true
+    },
+    {
+      "sku": "lemon-iced-tea",
+      "name": "Lemon Iced Tea",
+      "section": "Cold",
+      "suggestedMrpRupees": 90,
+      "image": "lime",
+      "isVeg": true
+    },
+    {
+      "sku": "fresh-lime",
+      "name": "Fresh Lime",
+      "section": "Cold",
+      "suggestedMrpRupees": 60,
+      "image": "lime",
+      "isVeg": true
+    },
+    {
+      "sku": "smoothie",
+      "name": "Mango Smoothie",
+      "section": "Cold",
+      "suggestedMrpRupees": 160,
+      "image": "smoothie",
+      "isVeg": true
+    },
+    {
+      "sku": "sandwich-veg",
+      "name": "Veg Sandwich",
+      "section": "Snacks",
+      "suggestedMrpRupees": 90,
+      "image": "sandwich",
+      "isVeg": true
+    },
+    {
+      "sku": "grilled-sandwich",
+      "name": "Grilled Sandwich",
+      "section": "Snacks",
+      "suggestedMrpRupees": 120,
+      "image": "sandwich",
+      "isVeg": true
+    },
+    {
+      "sku": "maggi-bowl",
+      "name": "Masala Maggi Bowl",
+      "section": "Snacks",
+      "suggestedMrpRupees": 80,
+      "image": "noodle",
+      "isVeg": true
+    },
+    {
+      "sku": "french-fries",
+      "name": "French Fries",
+      "section": "Snacks",
+      "suggestedMrpRupees": 90,
+      "image": "fries",
+      "isVeg": true
+    },
+    {
+      "sku": "garlic-bread",
+      "name": "Garlic Bread",
+      "section": "Snacks",
+      "suggestedMrpRupees": 80,
+      "image": "bread",
+      "isVeg": true
+    },
+    {
+      "sku": "brownie",
+      "name": "Chocolate Brownie",
+      "section": "Snacks",
+      "suggestedMrpRupees": 90,
+      "image": "brownie",
+      "isVeg": true
+    },
+    {
+      "sku": "muffin",
+      "name": "Muffin",
+      "section": "Snacks",
+      "suggestedMrpRupees": 70,
+      "image": "cupcake",
+      "isVeg": true
+    },
+    {
+      "sku": "cookie",
+      "name": "Chocolate Cookie",
+      "section": "Snacks",
+      "suggestedMrpRupees": 40,
+      "image": "biscuit",
+      "isVeg": true
+    },
+    {
+      "sku": "cortado",
+      "name": "Cortado",
+      "section": "Coffee",
+      "suggestedMrpRupees": 110,
+      "image": "coffee-cup",
+      "isVeg": true
+    },
+    {
+      "sku": "elaichi-chai",
+      "name": "Elaichi Chai",
+      "section": "Tea",
+      "suggestedMrpRupees": 45,
+      "image": "chai",
+      "isVeg": true
+    },
+    {
+      "sku": "cold-cocoa",
+      "name": "Iced Cocoa",
+      "section": "Cold",
+      "suggestedMrpRupees": 130,
+      "image": "cold-coffee",
+      "isVeg": true
+    },
+    {
+      "sku": "veg-puff",
+      "name": "Veg Puff",
+      "section": "Snacks",
+      "suggestedMrpRupees": 40,
+      "image": "samosa",
+      "isVeg": true
+    }
+  ]
+}

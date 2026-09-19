@@ -22,7 +22,9 @@ void main() {
   testWidgets('renders pending orders list content', (tester) async {
     setPhoneSize(tester);
 
-    await tester.pumpWidget(const MaterialApp(home: OrdersScreen()));
+    await tester.pumpWidget(
+      const MaterialApp(home: OrdersScreen(initialTab: OrdersTab.pending)),
+    );
 
     expect(find.text('Orders'), findsOneWidget);
     expect(find.text('Pending'), findsOneWidget);
@@ -46,13 +48,10 @@ void main() {
     expect(find.text('OUT FOR DELIVERY'), findsNothing);
   });
 
-  testWidgets('switches to active orders tab', (tester) async {
+  testWidgets('opens on the active orders tab', (tester) async {
     setPhoneSize(tester);
 
     await tester.pumpWidget(const MaterialApp(home: OrdersScreen()));
-
-    await tester.tap(find.text('Active'));
-    await tester.pumpAndSettle();
 
     expect(find.text('#1031 · Priya Nair'), findsOneWidget);
     expect(find.text('Merchant delivery · 0.8 km'), findsOneWidget);
@@ -72,7 +71,9 @@ void main() {
   ) async {
     setPhoneSize(tester);
 
-    await tester.pumpWidget(const MaterialApp(home: OrdersScreen()));
+    await tester.pumpWidget(
+      const MaterialApp(home: OrdersScreen(initialTab: OrdersTab.pending)),
+    );
 
     expect(find.text('#1032 · Rahul Sharma'), findsOneWidget);
 
@@ -204,7 +205,8 @@ void main() {
     );
 
     expect(find.byType(OrdersScreen), findsOneWidget);
-    expect(find.text('#1032 · Rahul Sharma'), findsOneWidget);
+    expect(find.text('#1031 · Priya Nair'), findsOneWidget);
+    expect(find.text('PREPARING'), findsOneWidget);
     expect(find.byType(VendorBottomNav), findsOneWidget);
   });
 
@@ -219,6 +221,8 @@ void main() {
       ),
     );
 
+    await tester.tap(find.text('Pending'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('pending_order_accept_button')));
     await tester.pumpAndSettle();
 
@@ -238,11 +242,14 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('#1032 · Rahul Sharma'));
+    await tester.tap(find.text('Pending'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('#1032 · Rahul Sharma'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.byType(NewOrderRequestScreen), findsOneWidget);
-    expect(find.text('Accept Order'), findsOneWidget);
+    expect(find.byKey(const Key('accept_order_button')), findsOneWidget);
   });
 
   testWidgets('accept order opens order details after customer payment claim', (
@@ -257,9 +264,6 @@ void main() {
         initialTab: VendorNavItem.orders,
       ),
     );
-
-    await tester.tap(find.text('Active'));
-    await tester.pumpAndSettle();
 
     await tester.tap(find.text('#1031 · Priya Nair'));
     await tester.pumpAndSettle();
@@ -278,9 +282,6 @@ void main() {
         initialTab: VendorNavItem.orders,
       ),
     );
-
-    await tester.tap(find.text('Active'));
-    await tester.pumpAndSettle();
 
     await tester.tap(find.text('#1031 · Priya Nair'));
     await tester.pumpAndSettle();

@@ -1,4 +1,5 @@
-import { apiRequest } from "./api-client";
+import { apiRequest, API_BASE } from "./api-client";
+import { getStoredAccessToken } from "./auth-storage";
 import type {
   AdminUser,
   DashboardStats,
@@ -171,6 +172,17 @@ export function fetchAdCampaign(id: string) {
   return apiRequest(`/admin/ad-campaigns/${id}`);
 }
 
+export function reviewAdCampaign(
+  id: string,
+  action: "APPROVE" | "REJECT",
+  reason?: string,
+) {
+  return apiRequest(`/admin/ad-campaigns/${id}/review`, {
+    method: "POST",
+    body: { action, reason },
+  });
+}
+
 export function fetchCoupons(params: ListParams = {}) {
   return apiRequest<PaginatedResponse<Record<string, unknown>>>(
     `/admin/coupons${buildQuery(params)}`,
@@ -194,10 +206,136 @@ export function fetchCategories() {
   );
 }
 
+export function createCategory(body: {
+  name: string;
+  vendorKind?: "SHOP" | "SERVICE_PROVIDER";
+  icon?: string;
+  imageUrl?: string;
+}) {
+  return apiRequest<Record<string, unknown>>("/admin/categories", {
+    method: "POST",
+    body,
+  });
+}
+
+export function updateCategory(
+  categoryId: string,
+  body: {
+    name?: string;
+    vendorKind?: "SHOP" | "SERVICE_PROVIDER";
+    icon?: string | null;
+    imageUrl?: string | null;
+    isActive?: boolean;
+  },
+) {
+  return apiRequest<Record<string, unknown>>(`/admin/categories/${categoryId}`, {
+    method: "PATCH",
+    body,
+  });
+}
+
+export function deleteCategory(categoryId: string) {
+  return apiRequest(`/admin/categories/${categoryId}`, { method: "DELETE" });
+}
+
 export function fetchMasterProducts(params: ListParams = {}) {
   return apiRequest<PaginatedResponse<Record<string, unknown>>>(
     `/admin/master-products${buildQuery(params)}`,
   );
+}
+
+type MasterProductBody = {
+  name?: string;
+  categorySlug?: string;
+  brand?: string | null;
+  section?: string | null;
+  kind?: "product" | "dish" | "service";
+  suggestedMrpMinor?: number | null;
+  quantityLabel?: string | null;
+  isVeg?: boolean | null;
+  description?: string | null;
+  imageUrl?: string | null;
+  isActive?: boolean;
+};
+
+export function createMasterProduct(
+  body: MasterProductBody & { name: string; categorySlug: string },
+) {
+  return apiRequest<Record<string, unknown>>("/admin/master-products", {
+    method: "POST",
+    body,
+  });
+}
+
+export function updateMasterProduct(productId: string, body: MasterProductBody) {
+  return apiRequest<Record<string, unknown>>(
+    `/admin/master-products/${productId}`,
+    { method: "PATCH", body },
+  );
+}
+
+export function deleteMasterProduct(productId: string) {
+  return apiRequest(`/admin/master-products/${productId}`, { method: "DELETE" });
+}
+
+export async function uploadCatalogueImage(file: File) {
+  const buffer = await file.arrayBuffer();
+  const contentType = file.type || "image/jpeg";
+  const intent = await apiRequest<{ assetId?: string; uploadUrl?: string }>(
+    "/media/upload-intents",
+    {
+      method: "POST",
+      body: {
+        purpose: "product_image",
+        contentType,
+        byteSize: buffer.byteLength,
+      },
+    },
+  );
+  const uploadPath = intent.uploadUrl ?? "";
+  if (!uploadPath) {
+    throw new Error("Upload URL missing from media intent");
+  }
+  const origin = API_BASE.replace(/\/v1\/?$/, "");
+  const uploadUrl = uploadPath.startsWith("http")
+    ? uploadPath
+    : `${origin}${uploadPath.startsWith("/") ? "" : "/"}${uploadPath}`;
+  const token = getStoredAccessToken();
+  const response = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: {
+      "Content-Type": contentType,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: buffer,
+  });
+  if (!response.ok) {
+    throw new Error("Could not upload image");
+  }
+  let uploaded: { url?: string } = {};
+  const contentTypeHeader = response.headers.get("content-type");
+  if (contentTypeHeader?.includes("application/json")) {
+    uploaded = (await response.json()) as { url?: string };
+  }
+  return uploaded.url ?? `/v1/media/${intent.assetId}/content`;
+}
+
+const MEDIA_ID_RE =
+  /\/v1\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/content)?/i;
+
+export function mediaAssetIdFromUrl(url: string | null | undefined) {
+  if (!url) return null;
+  return MEDIA_ID_RE.exec(url.trim())?.[1] ?? null;
+}
+
+export async function deleteCatalogueImage(url: string | null | undefined) {
+  const assetId = mediaAssetIdFromUrl(url);
+  if (!assetId) return;
+  try {
+    await apiRequest(`/media/${assetId}`, { method: "DELETE" });
+  } catch {
+    // Unused-delete is best-effort; the catalogue row may already be saved.
+  }
 }
 
 export function fetchMasterProductRequests(params: ListParams = {}) {
@@ -214,6 +352,25 @@ export function reviewMasterProductRequest(
   return apiRequest(`/admin/master-product-requests/${requestId}/review`, {
     method: "POST",
     body: { status, adminNotes },
+  });
+}
+
+export function fetchCustomListings(
+  params: ListParams & { kind?: "product" | "service" } = {},
+) {
+  return apiRequest<PaginatedResponse<Record<string, unknown>>>(
+    `/admin/custom-listings${buildQuery(params)}`,
+  );
+}
+
+export function reviewCustomListing(
+  listingId: string,
+  action: "clear" | "add_to_master",
+  kind: "product" | "service" = "product",
+) {
+  return apiRequest(`/admin/custom-listings/${listingId}/review`, {
+    method: "POST",
+    body: { action, kind },
   });
 }
 

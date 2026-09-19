@@ -65,7 +65,7 @@ class SearchPremiumCard extends StatelessWidget {
               ),
               VGapPx(6),
               Text(
-                'See every shop in your 5 km area',
+                'See every shop in your area',
                 style: GoogleFonts.inter(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w400,

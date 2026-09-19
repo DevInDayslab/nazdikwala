@@ -96,10 +96,6 @@ export function getConfig(): Env {
       clientEmail: process.env.FCM_CLIENT_EMAIL ?? "",
       privateKey: process.env.FCM_PRIVATE_KEY ?? "",
     },
-    visualSearch: {
-      apiUrl: process.env.VISUAL_SEARCH_API_URL ?? "",
-      apiKey: process.env.VISUAL_SEARCH_API_KEY ?? "",
-    },
     gemini: {
       apiUrl: process.env.GEMINI_API_URL?.trim() || GEMINI_IMAGE_URL,
       apiKey: (process.env.GEMINI_API_KEY ?? "").trim(),

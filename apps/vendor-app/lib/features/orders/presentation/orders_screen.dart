@@ -16,7 +16,7 @@ class OrdersScreen extends StatefulWidget {
     this.pendingOrders = VendorOrderPreviewData.pending,
     this.activeOrders = VendorOrderPreviewData.active,
     this.completedOrders = VendorOrderPreviewData.completed,
-    this.initialTab = OrdersTab.pending,
+    this.initialTab = OrdersTab.active,
     this.onOrderTap,
     this.onAcceptOrder,
     this.onAcceptWindowElapsed,

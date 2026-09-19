@@ -1,10 +1,15 @@
 import 'package:url_launcher/url_launcher.dart';
 
-Uri? mapsSearchUri({
-  double? latitude,
-  double? longitude,
-  String? query,
-}) {
+String? mapsLocationQuery({String? name, String? address, String? locality}) {
+  final parts = [name, address, locality]
+      .map((value) => value?.trim())
+      .whereType<String>()
+      .where((value) => value.isNotEmpty);
+  if (parts.isEmpty) return null;
+  return parts.join(', ');
+}
+
+Uri? mapsSearchUri({double? latitude, double? longitude, String? query}) {
   final hasCoords = latitude != null && longitude != null;
   final trimmedQuery = query?.trim();
   if (!hasCoords && (trimmedQuery == null || trimmedQuery.isEmpty)) {

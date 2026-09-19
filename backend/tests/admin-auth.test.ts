@@ -196,4 +196,71 @@ describe("admin authentication", () => {
     },
     15000,
   );
+
+  it(
+    "lists vendor shop name on admin users",
+    async () => {
+      if (!hasDatabase) return;
+
+      const shopName = `Admin Users Shop ${Date.now()}`;
+      const vendorPhone = `98765${Date.now().toString().slice(-5)}`;
+      const verifyResponse = await app.inject({
+        method: "POST",
+        url: "/v1/auth/vendor/otp/verify",
+        payload: { phone: vendorPhone, otp: "123456" },
+      });
+      expect(verifyResponse.statusCode).toBe(200);
+      const { accessToken: vendorToken } = verifyResponse.json() as {
+        accessToken: string;
+      };
+
+      const vendorResponse = await app.inject({
+        method: "POST",
+        url: "/v1/vendors",
+        headers: { authorization: `Bearer ${vendorToken}` },
+        payload: {
+          name: shopName,
+          latitude: 23.2599,
+          longitude: 77.4126,
+          locality: "Admin Users Area",
+          vendorKind: "SHOP",
+        },
+      });
+      expect(vendorResponse.statusCode).toBe(200);
+
+      const loginResponse = await app.inject({
+        method: "POST",
+        url: "/v1/admin/auth/login",
+        payload: {
+          identifier: adminEmail,
+          password: adminPassword,
+        },
+      });
+      const { accessToken } = loginResponse.json() as { accessToken: string };
+
+      const listResponse = await app.inject({
+        method: "GET",
+        url: `/v1/admin/users?role=VENDOR&search=${encodeURIComponent(shopName)}`,
+        headers: { authorization: `Bearer ${accessToken}` },
+      });
+      expect(listResponse.statusCode).toBe(200);
+      const listBody = listResponse.json() as {
+        data: Array<{ id: string; shopName: string | null; phone: string }>;
+      };
+      const listed = listBody.data.find((user) => user.phone.endsWith(vendorPhone));
+      expect(listed?.shopName).toBe(shopName);
+
+      const detailResponse = await app.inject({
+        method: "GET",
+        url: `/v1/admin/users/${listed!.id}`,
+        headers: { authorization: `Bearer ${accessToken}` },
+      });
+      expect(detailResponse.statusCode).toBe(200);
+      const detailBody = detailResponse.json() as {
+        user: { shopName: string | null };
+      };
+      expect(detailBody.user.shopName).toBe(shopName);
+    },
+    20000,
+  );
 });

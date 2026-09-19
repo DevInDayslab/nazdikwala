@@ -11,16 +11,22 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/media_upload_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
-import '../data/master_product_request_repository.dart';
+import '../application/vendor_onboarding_provider.dart';
 import '../data/shop_photo_picker_service.dart';
 
-/// Matches `createMasterProductRequestBodySchema.description` max.
 const _descriptionMaxChars = 2000;
 
 class ProductRequestScreen extends ConsumerStatefulWidget {
-  const ProductRequestScreen({super.key, this.categorySlug});
+  const ProductRequestScreen({
+    super.key,
+    this.categorySlug,
+    this.isDish = false,
+    this.defaultSection,
+  });
 
   final String? categorySlug;
+  final bool isDish;
+  final String? defaultSection;
 
   @override
   ConsumerState<ProductRequestScreen> createState() =>
@@ -30,36 +36,55 @@ class ProductRequestScreen extends ConsumerStatefulWidget {
 class _ProductRequestScreenState extends ConsumerState<ProductRequestScreen> {
   late final TextEditingController _titleController;
   late final TextEditingController _mrpController;
+  late final TextEditingController _sellingController;
   late final TextEditingController _descriptionController;
+  late final TextEditingController _sectionController;
   String? _photoPath;
+  String? _imageUrl;
   bool _picking = false;
   bool _submitting = false;
+  bool _enhancing = false;
+  bool? _isVeg;
 
   @override
   void initState() {
     super.initState();
     _titleController = TextEditingController()..addListener(_onChanged);
-    _mrpController = TextEditingController()..addListener(_onChanged);
+    _mrpController = TextEditingController()..addListener(_onMrpChanged);
+    _sellingController = TextEditingController()..addListener(_onChanged);
     _descriptionController = TextEditingController()..addListener(_onChanged);
+    _sectionController = TextEditingController(text: widget.defaultSection ?? '');
+    _isVeg = widget.isDish ? true : null;
   }
 
   @override
   void dispose() {
     _titleController.dispose();
     _mrpController.dispose();
+    _sellingController.dispose();
     _descriptionController.dispose();
+    _sectionController.dispose();
     super.dispose();
   }
 
   void _onChanged() => setState(() {});
 
+  void _onMrpChanged() {
+    final mrp = int.tryParse(_mrpController.text.trim());
+    if (_sellingController.text.trim().isEmpty && mrp != null && mrp > 0) {
+      _sellingController.text = '$mrp';
+    }
+    _onChanged();
+  }
+
   bool get _canSubmit {
     final title = _titleController.text.trim();
-    final description = _descriptionController.text.trim();
     final mrp = int.tryParse(_mrpController.text.trim()) ?? 0;
+    final selling = int.tryParse(_sellingController.text.trim()) ?? 0;
     return title.isNotEmpty &&
-        description.isNotEmpty &&
         mrp > 0 &&
+        selling > 0 &&
+        selling <= mrp &&
         !_submitting;
   }
 
@@ -133,41 +158,69 @@ class _ProductRequestScreenState extends ConsumerState<ProductRequestScreen> {
     }
   }
 
+  Future<void> _enhancePhoto() async {
+    final photoPath = _photoPath;
+    if (photoPath == null || _enhancing) return;
+    setState(() => _enhancing = true);
+    try {
+      final uploader = ref.read(mediaUploadServiceProvider);
+      final uploaded = await uploader.uploadImage(
+        filePath: photoPath,
+        purpose: 'product_image',
+      );
+      final enhanced = await uploader.enhanceImage(
+        uploaded.assetId,
+        kind: widget.isDish ? 'dish' : 'product',
+      );
+      if (!mounted) return;
+      setState(() {
+        _photoPath = enhanced.localPath ?? photoPath;
+        _imageUrl = enhanced.url;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Photo enhanced')),
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    } finally {
+      if (mounted) setState(() => _enhancing = false);
+    }
+  }
+
   Future<void> _submit() async {
     if (!_canSubmit) return;
     final name = _titleController.text.trim();
-    final description = _descriptionController.text.trim();
     final mrpRupees = int.parse(_mrpController.text.trim());
+    final sellingRupees = int.parse(_sellingController.text.trim());
 
     setState(() => _submitting = true);
     try {
-      if (AppConfig.useApi) {
-        String? imageUrl;
-        final photoPath = _photoPath;
-        if (photoPath != null && photoPath.isNotEmpty) {
-          imageUrl = await ref
-              .read(mediaUploadServiceProvider)
-              .uploadImageFile(filePath: photoPath, purpose: 'product_image');
-        }
-        await ref
-            .read(masterProductRequestRepositoryProvider)
-            .create(
-              name: name,
-              description: description,
-              mrpMinor: mrpRupees * 100,
-              imageUrl: imageUrl,
-              categorySlug: widget.categorySlug,
-            );
+      var imageUrl = _imageUrl;
+      final photoPath = _photoPath;
+      if (AppConfig.useApi &&
+          imageUrl == null &&
+          photoPath != null &&
+          photoPath.isNotEmpty) {
+        imageUrl = await ref
+            .read(mediaUploadServiceProvider)
+            .uploadImageFile(filePath: photoPath, purpose: 'product_image');
       }
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Request sent. We'll add it to the list."),
+      Navigator.of(context).pop(
+        OnboardingCatalogItem(
+          name: name,
+          priceRupees: sellingRupees,
+          mrpRupees: mrpRupees,
+          imageUrl: imageUrl ?? photoPath,
+          sectionName: _sectionController.text.trim().isEmpty
+              ? null
+              : _sectionController.text.trim(),
+          isVeg: _isVeg,
         ),
       );
-      if (Navigator.of(context).canPop()) {
-        Navigator.of(context).pop(true);
-      }
     } on ApiException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -176,7 +229,7 @@ class _ProductRequestScreenState extends ConsumerState<ProductRequestScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not send the request. Try again.')),
+        const SnackBar(content: Text('Could not add this item. Try again.')),
       );
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -228,7 +281,7 @@ class _ProductRequestScreenState extends ConsumerState<ProductRequestScreen> {
                           const _HeroIllustration(),
                           VGapPx(6),
                           Text(
-                            'Request a product',
+                            'Add a product',
                             textAlign: TextAlign.center,
                             style: GoogleFonts.inter(
                               fontSize: r.sp(26),
@@ -240,8 +293,8 @@ class _ProductRequestScreenState extends ConsumerState<ProductRequestScreen> {
                           ),
                           VGapPx(6),
                           Text(
-                            "Tell admin what is missing from the list.\n"
-                            "They will add it to the catalogue.",
+                            "Add a photo, MRP, and the price you sell it for.\n"
+                            "It goes live on your storefront right away.",
                             textAlign: TextAlign.center,
                             style: GoogleFonts.inter(
                               fontSize: r.sp(13.5),
@@ -254,10 +307,17 @@ class _ProductRequestScreenState extends ConsumerState<ProductRequestScreen> {
                           _FormCard(
                             photoPath: _photoPath,
                             picking: _picking,
+                            enhancing: _enhancing,
                             onPhotoTap: _openPhotoActions,
+                            onEnhance: _photoPath == null ? null : _enhancePhoto,
                             titleController: _titleController,
                             mrpController: _mrpController,
+                            sellingController: _sellingController,
+                            sectionController: _sectionController,
                             descriptionController: _descriptionController,
+                            isDish: widget.isDish,
+                            isVeg: _isVeg,
+                            onVegChanged: (value) => setState(() => _isVeg = value),
                             canSubmit: _canSubmit,
                             submitting: _submitting,
                             onSubmit: _submit,
@@ -274,7 +334,7 @@ class _ProductRequestScreenState extends ConsumerState<ProductRequestScreen> {
                               SizedBox(width: r.rw(6)),
                               Flexible(
                                 child: Text(
-                                  'Your request will be reviewed by the admin',
+                                  'It goes live now. Admin can review it later.',
                                   textAlign: TextAlign.center,
                                   style: GoogleFonts.inter(
                                     fontSize: r.sp(12),
@@ -326,10 +386,17 @@ class _FormCard extends StatelessWidget {
   const _FormCard({
     required this.photoPath,
     required this.picking,
+    required this.enhancing,
     required this.onPhotoTap,
+    required this.onEnhance,
     required this.titleController,
     required this.mrpController,
+    required this.sellingController,
+    required this.sectionController,
     required this.descriptionController,
+    required this.isDish,
+    required this.isVeg,
+    required this.onVegChanged,
     required this.canSubmit,
     required this.submitting,
     required this.onSubmit,
@@ -337,10 +404,17 @@ class _FormCard extends StatelessWidget {
 
   final String? photoPath;
   final bool picking;
+  final bool enhancing;
   final VoidCallback onPhotoTap;
+  final VoidCallback? onEnhance;
   final TextEditingController titleController;
   final TextEditingController mrpController;
+  final TextEditingController sellingController;
+  final TextEditingController sectionController;
   final TextEditingController descriptionController;
+  final bool isDish;
+  final bool? isVeg;
+  final ValueChanged<bool> onVegChanged;
   final bool canSubmit;
   final bool submitting;
   final VoidCallback onSubmit;
@@ -367,12 +441,27 @@ class _FormCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _PhotoSlot(photoPath: photoPath, picking: picking, onTap: onPhotoTap),
+          if (onEnhance != null) ...[
+            VGapPx(8),
+            TextButton(
+              onPressed: enhancing ? null : onEnhance,
+              child: Text(enhancing ? 'Enhancing…' : 'Enhance with AI'),
+            ),
+          ],
           VGapPx(14),
           _LabeledField(
             label: 'PRODUCT NAME',
             controller: titleController,
             hintText: 'e.g. Amul Butter 100g',
             icon: LucideIcons.package,
+            textCapitalization: TextCapitalization.words,
+          ),
+          VGapPx(12),
+          _LabeledField(
+            label: 'CATEGORY',
+            controller: sectionController,
+            hintText: 'e.g. Dairy',
+            icon: LucideIcons.folder,
             textCapitalization: TextCapitalization.words,
           ),
           VGapPx(12),
@@ -388,6 +477,37 @@ class _FormCard extends StatelessWidget {
               LengthLimitingTextInputFormatter(6),
             ],
           ),
+          VGapPx(12),
+          _LabeledField(
+            label: 'SELLING PRICE',
+            controller: sellingController,
+            hintText: '28',
+            icon: LucideIcons.banknote,
+            prefixText: '₹ ',
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(6),
+            ],
+          ),
+          if (isDish) ...[
+            VGapPx(12),
+            Row(
+              children: [
+                ChoiceChip(
+                  label: const Text('Veg'),
+                  selected: isVeg == true,
+                  onSelected: (_) => onVegChanged(true),
+                ),
+                SizedBox(width: r.rw(8)),
+                ChoiceChip(
+                  label: const Text('Non-veg'),
+                  selected: isVeg == false,
+                  onSelected: (_) => onVegChanged(false),
+                ),
+              ],
+            ),
+          ],
           VGapPx(12),
           _LabeledField(
             label: 'DESCRIPTION',
@@ -430,14 +550,7 @@ class _FormCard extends StatelessWidget {
                         color: Colors.white,
                       ),
                     )
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text('Send request'),
-                        SizedBox(width: r.rw(8)),
-                        Icon(LucideIcons.send, size: r.sp(16)),
-                      ],
-                    ),
+                  : const Text('Add to catalog'),
             ),
           ),
         ],

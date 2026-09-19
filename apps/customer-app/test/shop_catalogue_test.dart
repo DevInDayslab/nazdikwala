@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:customer_app/core/config/app_config.dart';
+import 'package:customer_app/core/widgets/skeleton.dart';
 import 'package:customer_app/features/cart/application/cart_provider.dart';
+import 'package:customer_app/features/catalog/application/catalog_provider.dart';
 import 'package:customer_app/features/shops/data/shop_catalogue_mock_data.dart';
 import 'package:customer_app/features/shops/data/shop_catalogue_models.dart';
 import 'package:customer_app/features/shops/presentation/shop_catalogue_screen.dart';
@@ -129,5 +133,36 @@ void main() {
     );
     expect(find.text('View Cart'), findsOneWidget);
     expect(find.byKey(const Key('shop-catalogue-view-cart')), findsOneWidget);
+  });
+
+  testWidgets('catalogue loading keeps chrome skeletons not a spinner', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    AppConfig.useApiOverride = true;
+    addTearDown(() => AppConfig.useApiOverride = false);
+
+    final gate = Completer<ShopCatalogueBundle>();
+    addTearDown(() {
+      if (!gate.isCompleted) {
+        gate.completeError(StateError('unused'));
+      }
+    });
+
+    await pumpCustomerMaterialApp(
+      tester,
+      home: const ShopCatalogueScreen(shopId: 'shop-1'),
+      overrides: [
+        vendorShopCatalogueProvider.overrideWith((ref, shopId) => gate.future),
+      ],
+    );
+    await tester.pump();
+
+    expect(find.byType(SkeletonDetailChrome), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 }

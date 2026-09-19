@@ -85,6 +85,7 @@ class VendorProfileLocalStore {
         'paymentProfile': {
           'paymentFlow': profile.paymentProfile!.paymentFlow,
           'upiId': profile.paymentProfile!.upiId,
+          'upiQrUrl': profile.paymentProfile!.upiQrUrl,
         },
     };
   }

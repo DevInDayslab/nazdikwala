@@ -10,7 +10,9 @@ String activeOrderStatusLabel(ActiveOrder order) {
     OrderStage.confirmed => 'Confirmed',
     OrderStage.packing => 'Packing',
     OrderStage.outForDelivery => 'Out for delivery',
-    OrderStage.delivered => 'Delivered',
+    OrderStage.delivered => order.activityType == OrderActivityType.pickup
+        ? 'Picked up'
+        : 'Delivered',
   };
 }
 
@@ -21,6 +23,9 @@ String activeOrderStatusSubtitle(ActiveOrder order) {
   }
 
   if (order.currentStage == OrderStage.delivered) {
+    if (order.activityType == OrderActivityType.pickup) {
+      return order.deliveredLabel ?? 'Picked up';
+    }
     return order.deliveredLabel ?? 'Delivered';
   }
 

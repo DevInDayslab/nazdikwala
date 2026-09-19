@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -9,7 +9,21 @@ import {
   products,
   restockRequests,
   services,
+  vendors,
 } from "../db/schema/index.js";
+
+export function productPriceChanged(
+  current: { price: string; mrp: string },
+  patch: { price?: string; mrp?: string },
+) {
+  if (patch.price == null && patch.mrp == null) {
+    return false;
+  }
+  return (
+    (patch.price != null && patch.price !== current.price) ||
+    (patch.mrp != null && patch.mrp !== current.mrp)
+  );
+}
 
 export class CatalogRepository {
   constructor(private readonly db: PostgresJsDatabase<typeof schema>) {}
@@ -44,6 +58,35 @@ export class CatalogRepository {
     return query;
   }
 
+  async listNearbySameSku(input: {
+    masterProductId: string;
+    excludeProductId: string;
+    minLat: number;
+    maxLat: number;
+    minLng: number;
+    maxLng: number;
+    limit?: number;
+  }) {
+    return this.db
+      .select({ product: products, vendor: vendors })
+      .from(products)
+      .innerJoin(vendors, eq(products.vendorId, vendors.id))
+      .where(
+        and(
+          eq(products.masterProductId, input.masterProductId),
+          ne(products.id, input.excludeProductId),
+          eq(products.isActive, true),
+          eq(products.isAvailable, true),
+          eq(vendors.verificationStatus, "VERIFIED"),
+          gte(vendors.latitude, String(input.minLat)),
+          lte(vendors.latitude, String(input.maxLat)),
+          gte(vendors.longitude, String(input.minLng)),
+          lte(vendors.longitude, String(input.maxLng)),
+        ),
+      )
+      .limit(input.limit ?? 20);
+  }
+
   async listAvailableProductsByVendor(vendorId: string, limit?: number) {
     // ponytail: over-fetch then filter availability in memory; move availability into SQL if preview counts drift.
     const fetchLimit = limit != null ? limit * 3 : undefined;
@@ -52,6 +95,23 @@ export class CatalogRepository {
       this.isProductAvailable(row.product, row.inventory),
     );
     return limit != null ? available.slice(0, limit) : available;
+  }
+
+  async listAvailableProductsByVendorIds(vendorIds: string[]) {
+    if (vendorIds.length === 0) return [];
+    const rows = await this.db
+      .select({
+        product: products,
+        inventory: inventory,
+      })
+      .from(products)
+      .leftJoin(inventory, eq(inventory.productId, products.id))
+      .where(
+        and(inArray(products.vendorId, vendorIds), eq(products.isActive, true)),
+      );
+    return rows.filter((row) =>
+      this.isProductAvailable(row.product, row.inventory),
+    );
   }
 
   async countActiveProductsByVendor(vendorId: string) {
@@ -89,7 +149,7 @@ export class CatalogRepository {
     return rows[0] ?? null;
   }
 
-  async listPriceHistory(productId: string, limit = 10) {
+  async listPriceHistory(productId: string, limit = 50) {
     return this.db
       .select()
       .from(productPriceHistory)
@@ -131,7 +191,7 @@ export class CatalogRepository {
       .orderBy(asc(services.sortOrder), asc(services.name));
   }
 
-  async isProductAvailable(
+  isProductAvailable(
     product: typeof products.$inferSelect,
     stock: typeof inventory.$inferSelect | null,
   ) {
@@ -163,6 +223,75 @@ export class CatalogRepository {
       )
       .limit(1);
     return rows[0] ?? null;
+  }
+
+  async findSectionByVendorSlug(vendorId: string, slug: string) {
+    const rows = await this.db
+      .select()
+      .from(catalogSections)
+      .where(
+        and(
+          eq(catalogSections.vendorId, vendorId),
+          eq(catalogSections.slug, slug),
+        ),
+      )
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async findSectionForVendor(sectionId: string, vendorId: string) {
+    const rows = await this.db
+      .select()
+      .from(catalogSections)
+      .where(
+        and(
+          eq(catalogSections.id, sectionId),
+          eq(catalogSections.vendorId, vendorId),
+        ),
+      )
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async setSectionActive(sectionId: string, isActive: boolean) {
+    const rows = await this.db
+      .update(catalogSections)
+      .set({ isActive, updatedAt: new Date() })
+      .where(eq(catalogSections.id, sectionId))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async deactivateSection(vendorId: string, sectionId: string) {
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(products)
+        .set({ catalogSectionId: null, updatedAt: new Date() })
+        .where(
+          and(
+            eq(products.vendorId, vendorId),
+            eq(products.catalogSectionId, sectionId),
+          ),
+        );
+      await tx
+        .update(services)
+        .set({ catalogSectionId: null, updatedAt: new Date() })
+        .where(
+          and(
+            eq(services.vendorId, vendorId),
+            eq(services.catalogSectionId, sectionId),
+          ),
+        );
+      await tx
+        .update(catalogSections)
+        .set({ isActive: false, updatedAt: new Date() })
+        .where(
+          and(
+            eq(catalogSections.id, sectionId),
+            eq(catalogSections.vendorId, vendorId),
+          ),
+        );
+    });
   }
 
   async createSection(input: {
@@ -204,6 +333,7 @@ export class CatalogRepository {
     isAvailable?: boolean;
     quantity?: number | null;
     masterProductId?: string | null;
+    needsReview?: boolean;
   }) {
     const rows = await this.db
       .insert(products)
@@ -223,6 +353,7 @@ export class CatalogRepository {
         deliveryFee: input.deliveryFee ?? "0",
         isAvailable: input.isAvailable ?? true,
         masterProductId: input.masterProductId ?? null,
+        needsReview: input.needsReview ?? false,
       })
       .returning();
     const product = rows[0]!;
@@ -261,8 +392,17 @@ export class CatalogRepository {
       deliveryFee: string;
       isAvailable: boolean;
       masterProductId: string | null;
+      needsReview: boolean;
     }>,
   ) {
+    const currentRows = await this.db
+      .select()
+      .from(products)
+      .where(eq(products.id, productId))
+      .limit(1);
+    const current = currentRows[0];
+    if (!current) return null;
+
     const rows = await this.db
       .update(products)
       .set({
@@ -274,11 +414,22 @@ export class CatalogRepository {
     const product = rows[0];
     if (!product) return null;
 
-    if (input.price != null || input.mrp != null) {
+    if (productPriceChanged(current, input)) {
+      const now = new Date();
+      await this.db
+        .update(productPriceHistory)
+        .set({ effectiveTo: now })
+        .where(
+          and(
+            eq(productPriceHistory.productId, productId),
+            isNull(productPriceHistory.effectiveTo),
+          ),
+        );
       await this.db.insert(productPriceHistory).values({
         productId: product.id,
         price: product.price,
         mrp: product.mrp,
+        effectiveFrom: now,
       });
     }
 
@@ -381,5 +532,75 @@ export class CatalogRepository {
       .update(restockRequests)
       .set({ status: "FULFILLED", updatedAt: new Date() })
       .where(eq(restockRequests.productId, productId));
+  }
+
+  async listOwnedServicesByVendor(vendorId: string) {
+    return this.db
+      .select()
+      .from(services)
+      .where(and(eq(services.vendorId, vendorId), eq(services.isActive, true)))
+      .orderBy(asc(services.sortOrder), asc(services.name));
+  }
+
+  async findServiceForVendor(serviceId: string, vendorId: string) {
+    const rows = await this.db
+      .select()
+      .from(services)
+      .where(and(eq(services.id, serviceId), eq(services.vendorId, vendorId)))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async createService(input: {
+    vendorId: string;
+    name: string;
+    price: string;
+    description?: string | null;
+    imageUrl?: string | null;
+    durationMinutes?: number | null;
+    catalogSectionId?: string | null;
+    isAvailable?: boolean;
+    needsReview?: boolean;
+  }) {
+    const rows = await this.db
+      .insert(services)
+      .values({
+        vendorId: input.vendorId,
+        name: input.name,
+        price: input.price,
+        description: input.description ?? null,
+        imageUrl: input.imageUrl ?? null,
+        durationMinutes: input.durationMinutes ?? null,
+        catalogSectionId: input.catalogSectionId ?? null,
+        isAvailable: input.isAvailable ?? true,
+        needsReview: input.needsReview ?? false,
+      })
+      .returning();
+    return rows[0]!;
+  }
+
+  async updateService(
+    serviceId: string,
+    input: Partial<{
+      name: string;
+      price: string;
+      description: string | null;
+      imageUrl: string | null;
+      durationMinutes: number | null;
+      catalogSectionId: string | null;
+      isAvailable: boolean;
+      needsReview: boolean;
+      isActive: boolean;
+    }>,
+  ) {
+    const rows = await this.db
+      .update(services)
+      .set({
+        ...input,
+        updatedAt: new Date(),
+      })
+      .where(eq(services.id, serviceId))
+      .returning();
+    return rows[0] ?? null;
   }
 }

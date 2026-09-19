@@ -40,9 +40,11 @@ class VendorProduct {
       priceMinor: (json['priceMinor'] as num?)?.toInt() ?? 0,
       mrpMinor: (json['mrpMinor'] as num?)?.toInt(),
       isAvailable: json['isAvailable'] as bool? ?? true,
-      stockQuantity: (json['stockQuantity'] as num?)?.toInt() ??
+      stockQuantity:
+          (json['stockQuantity'] as num?)?.toInt() ??
           (json['stockLeft'] as num?)?.toInt(),
-      categoryName: json['catalogSectionName'] as String? ??
+      categoryName:
+          json['catalogSectionName'] as String? ??
           json['categoryName'] as String?,
       catalogSectionId: json['catalogSectionId'] as String?,
       masterProductId: json['masterProductId'] as String?,
@@ -82,10 +84,11 @@ class VendorProduct {
       name: name,
       description: description ?? subtitle ?? '',
       priceLabel: formatRupeeMinor(priceMinor),
-      category: _categoryFromName(categoryName),
+      category: categoryName?.trim() ?? '',
       isAvailable: isAvailable,
       imageUrl: imageUrl,
       masterProductId: masterProductId,
+      catalogSectionId: catalogSectionId,
     );
   }
 
@@ -105,6 +108,10 @@ class MasterProductHit {
     this.brand,
     this.imageUrl,
     this.suggestedMrpMinor,
+    this.section,
+    this.quantityLabel,
+    this.isVeg,
+    this.kind,
   });
 
   final String id;
@@ -112,6 +119,10 @@ class MasterProductHit {
   final String? brand;
   final String? imageUrl;
   final int? suggestedMrpMinor;
+  final String? section;
+  final String? quantityLabel;
+  final bool? isVeg;
+  final String? kind;
 
   factory MasterProductHit.fromJson(Map<String, dynamic> json) {
     return MasterProductHit(
@@ -120,6 +131,10 @@ class MasterProductHit {
       brand: json['brand'] as String?,
       imageUrl: json['imageUrl'] as String?,
       suggestedMrpMinor: (json['suggestedMrpMinor'] as num?)?.toInt(),
+      section: json['section'] as String?,
+      quantityLabel: json['quantityLabel'] as String?,
+      isVeg: json['isVeg'] as bool?,
+      kind: json['kind'] as String?,
     );
   }
 
@@ -127,16 +142,16 @@ class MasterProductHit {
       brand == null || brand!.isEmpty ? name : '$brand $name';
 }
 
-CatalogItemCategory _categoryFromName(String? name) {
-  final normalized = name?.trim().toLowerCase() ?? '';
-  if (normalized.contains('service')) {
-    return CatalogItemCategory.services;
+class CatalogSection {
+  const CatalogSection({required this.id, required this.name});
+
+  final String id;
+  final String name;
+
+  factory CatalogSection.fromJson(Map<String, dynamic> json) {
+    return CatalogSection(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+    );
   }
-  if (normalized.contains('dairy') || normalized.contains('milk')) {
-    return CatalogItemCategory.dairy;
-  }
-  if (normalized.contains('snack')) {
-    return CatalogItemCategory.snacks;
-  }
-  return CatalogItemCategory.other;
 }

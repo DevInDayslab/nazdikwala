@@ -21,12 +21,14 @@ import {
   integrationStatusEnum,
   localEventStatusEnum,
   eventTicketStatusEnum,
+  masterProductKindEnum,
   masterProductRequestStatusEnum,
   reportReasonEnum,
   reportStatusEnum,
   serviceBookingStatusEnum,
 } from "./enums.js";
-import { products, services } from "./catalog.js";
+import { jobs, products, services } from "./catalog.js";
+import { categories } from "./categories.js";
 import { users } from "./identity.js";
 import { orders } from "./orders.js";
 import { vendors } from "./vendors.js";
@@ -252,6 +254,12 @@ export const ads = pgTable(
     productId: uuid("product_id").references(() => products.id, {
       onDelete: "set null",
     }),
+    categoryId: uuid("category_id").references(() => categories.id, {
+      onDelete: "set null",
+    }),
+    jobId: uuid("job_id").references(() => jobs.id, {
+      onDelete: "set null",
+    }),
     adType: adTypeEnum("ad_type").notNull(),
     title: varchar("title", { length: 255 }).notNull(),
     imageUrl: text("image_url"),
@@ -267,6 +275,8 @@ export const ads = pgTable(
     index("ads_campaign_id_idx").on(table.campaignId),
     index("ads_vendor_id_idx").on(table.vendorId),
     index("ads_product_id_idx").on(table.productId),
+    index("ads_category_id_idx").on(table.categoryId),
+    index("ads_job_id_idx").on(table.jobId),
     index("ads_status_idx").on(table.status),
   ],
 );
@@ -285,6 +295,8 @@ export const adEvents = pgTable(
       onDelete: "set null",
     }),
     eventType: adEventTypeEnum("event_type").notNull(),
+    placement: varchar("placement", { length: 32 }),
+    clearingPriceMinor: integer("clearing_price_minor"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -320,13 +332,18 @@ export const masterProducts = pgTable(
   "master_products",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    sku: varchar("sku", { length: 128 }),
     name: varchar("name", { length: 255 }).notNull(),
     brand: varchar("brand", { length: 128 }),
     categorySlug: varchar("category_slug", { length: 128 }),
+    section: varchar("section", { length: 128 }),
+    quantityLabel: varchar("quantity_label", { length: 64 }),
+    kind: masterProductKindEnum("kind").notNull().default("product"),
     barcode: varchar("barcode", { length: 64 }),
     imageUrl: text("image_url"),
     description: text("description"),
     suggestedMrp: numeric("suggested_mrp", { precision: 12, scale: 2 }),
+    isVeg: boolean("is_veg"),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -337,7 +354,9 @@ export const masterProducts = pgTable(
   },
   (table) => [
     index("master_products_name_idx").on(table.name),
+    index("master_products_category_slug_idx").on(table.categorySlug),
     uniqueIndex("master_products_barcode_uidx").on(table.barcode),
+    uniqueIndex("master_products_sku_uidx").on(table.sku),
   ],
 );
 

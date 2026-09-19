@@ -15,6 +15,13 @@ abstract class AdRepository {
     String? categoryId,
   });
 
+  Future<List<AdPlacement>> getCategoryPlacements({
+    double? lat,
+    double? lng,
+    String? categoryId,
+    String? category,
+  });
+
   Future<void> recordImpression(String adId);
   Future<void> recordClick(String adId);
 }
@@ -55,6 +62,25 @@ class AdRepositoryImpl implements AdRepository {
         'lng': ?lng,
         if (query != null && query.isNotEmpty) 'query': query,
         'categoryId': ?categoryId,
+      },
+    );
+    return _parsePlacements(body);
+  }
+
+  @override
+  Future<List<AdPlacement>> getCategoryPlacements({
+    double? lat,
+    double? lng,
+    String? categoryId,
+    String? category,
+  }) async {
+    final body = await _apiClient.getJson(
+      '/v1/ads/placements/category',
+      queryParameters: {
+        'lat': ?lat,
+        'lng': ?lng,
+        'categoryId': ?categoryId,
+        'category': ?category,
       },
     );
     return _parsePlacements(body);

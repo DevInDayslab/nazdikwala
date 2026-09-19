@@ -1,0 +1,66 @@
+{
+  "categorySlug": "maid-labour",
+  "kind": "service",
+  "filters": [
+    "Home",
+    "Labour"
+  ],
+  "items": [
+    {
+      "sku": "maid-daily",
+      "name": "Daily house help (per day)",
+      "section": "Home",
+      "suggestedMrpRupees": 400,
+      "image": "service"
+    },
+    {
+      "sku": "maid-monthly",
+      "name": "Part-time maid (monthly)",
+      "section": "Home",
+      "suggestedMrpRupees": 3500,
+      "image": "service"
+    },
+    {
+      "sku": "cook-maid",
+      "name": "Cook + utensils (per day)",
+      "section": "Home",
+      "suggestedMrpRupees": 500,
+      "image": "service"
+    },
+    {
+      "sku": "labour-half-day",
+      "name": "Helper labour half day",
+      "section": "Labour",
+      "suggestedMrpRupees": 450,
+      "image": "service"
+    },
+    {
+      "sku": "labour-full-day",
+      "name": "Helper labour full day",
+      "section": "Labour",
+      "suggestedMrpRupees": 700,
+      "image": "service"
+    },
+    {
+      "sku": "maid-weekly",
+      "name": "Weekly deep clean help",
+      "section": "Home",
+      "suggestedMrpRupees": 800,
+      "image": "service"
+    },
+    {
+      "sku": "utensil-help",
+      "name": "Utensil washing (per day)",
+      "section": "Home",
+      "suggestedMrpRupees": 250,
+      "image": "service"
+    },
+    {
+      "sku": "loading-labour",
+      "name": "Loading labour (per person)",
+      "section": "Labour",
+      "suggestedMrpRupees": 500,
+      "image": "service"
+    }
+  ]
+}

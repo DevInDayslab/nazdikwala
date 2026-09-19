@@ -260,6 +260,7 @@ Fields:
 - role
 - is_verified
 - is_active
+- orders_count
 - created_at
 - updated_at
 
@@ -490,32 +491,34 @@ Supports hierarchical categories.
 
 ## 6.2 master_products
 
-Global product database.
-
-This is the product database referenced by the PRD for common FMCG products.
+Global product / dish / service catalogue seeded from per-department JSON files under `backend/src/db/seed/catalogues/`. Seed inserts missing SKUs only (`onConflictDoNothing`); later seeds do not overwrite admin edits. Placeholder images live in `backend/static/master-catalog/` and are stored as `image_url` (`/static/master-catalog/{file}.png`). Admin create/update is the source of truth after bootstrap.
 
 Fields:
 
 - id
+- sku (unique)
 - name
 - brand
-- category_id
+- category_slug
+- section
+- quantity_label
+- kind (`product` | `dish` | `service`)
+- barcode
+- image_url
 - description
-- image_asset_id
-- standard_mrp
-- metadata
+- suggested_mrp
+- is_veg
 - is_active
 - created_at
 - updated_at
 
-The PRD specifically describes a master database for products such as
-Maggi, Amul Milk and Paracetamol. Nazdikwala_PRD_Final.pdf
+Lodging departments (`hotels-stays`, `pg-rooms`) are not SKU catalogues.
 
 ---
 
 ## 6.2.1 master_product_requests
 
-Vendor requests to add a missing product to the master catalogue.
+Legacy vendor requests to expand the global master list. Onboarding no longer uses this wait-gate; custom items go live with `products.needs_review` / `services.needs_review` instead.
 
 Fields:
 
@@ -562,6 +565,7 @@ Fields:
 - mrp
 - is_available
 - is_active
+- needs_review (true for custom adds; customer catalogue ignores this flag)
 - created_at
 - updated_at
 
@@ -1166,6 +1170,8 @@ Types:
 - HOMEPAGE_BANNER
 - JOB_BOOST
 
+The live schema uses `ad_campaigns` + `ads.ad_type`: `SPONSORED_VENDOR`, `SPONSORED_PRODUCT`, `CATEGORY_BOOST`, `JOB_BOOST`. There is no `ad_products` price-pack table; vendors set a max CPC and placements run a GSP auction.
+
 The PRD specifies these four products and their pricing/duration models.
 Nazdikwala_PRD_Final(1).pdf
 
@@ -1198,6 +1204,8 @@ Statuses:
 - COMPLETED
 - REJECTED
 - EXPIRED
+
+Implemented `ad_campaign_status`: `DRAFT`, `PENDING`, `ACTIVE`, `PAUSED`, `COMPLETED`, `REJECTED`. Create with `submit: true` stays `PENDING` until `POST /v1/admin/ad-campaigns/{id}/review`. `ads.category_id` and `ads.job_id` target category/job boosts. Job boost is derived at serve time from eligible `JOB_BOOST` ads; do not treat `jobs.is_boosted` as source of truth.
 
 ---
 
@@ -1239,7 +1247,9 @@ The PRD defines a vendor Ad Wallet. This is the unified `wallets` row with
 Vendors top up via Razorpay (`POST /v1/ads/wallet/top-ups`); click charges
 debit that balance (`reference_type=AD_CLICK`). Campaign `budget_minor` is a
 cap only — nothing is held on campaign create. Serving/charging is refused
-when the Ad Wallet cannot cover the campaign bid.
+when the Ad Wallet cannot cover the campaign bid. Click debit uses the GSP
+clearing price stored on the impression (`ad_events.clearing_price_minor`),
+not `clicks * current bid`.
 
 ---
 
@@ -1255,6 +1265,8 @@ Fields:
 - event_type
 - metadata
 - created_at
+
+Implemented `ad_events` also stores `placement` (`home` \| `search` \| `category` \| `jobs`) and `clearing_price_minor` (set on impression for auction winners, copied onto the click charge).
 
 Event types:
 
@@ -1341,8 +1353,9 @@ Fields:
 - description
 - price
 - duration_minutes
-- image_asset_id
+- image_url
 - is_available
+- needs_review (true for custom adds; customer catalogue ignores this flag)
 - created_at
 - updated_at
 
@@ -2055,7 +2068,7 @@ Migration files must be committed to Git.
 Development seed data may include:
 
 - categories
-- sample master products
+- per-department master catalogues (JSON + placeholder images, insert-if-missing by sku)
 - ad products
 - subscription plans
 - development admin user

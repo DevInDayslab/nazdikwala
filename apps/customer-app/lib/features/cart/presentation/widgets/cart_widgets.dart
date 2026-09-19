@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/widgets/skeleton.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../shops/data/shops_mock_data.dart';
 import '../../../shops/data/shops_models.dart';
@@ -292,10 +293,25 @@ class CartSellerSection extends ConsumerWidget {
     final fulfillmentAsync =
         ref.watch(checkoutVendorFulfillmentProvider(group.sellerId));
     return fulfillmentAsync.when(
+      skipLoadingOnReload: true,
       loading: () => CartCardChrome(
         child: SizedBox(
           height: r.rh(120),
-          child: const Center(child: CircularProgressIndicator()),
+          child: SkeletonPulse(
+            child: Padding(
+              padding: EdgeInsets.all(r.rw(12)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SkeletonBar(height: r.rh(14), width: r.rw(160), radius: 4),
+                  SizedBox(height: r.rh(10)),
+                  SkeletonBar(height: r.rh(12), radius: 4),
+                  SizedBox(height: r.rh(10)),
+                  SkeletonBar(height: r.rh(12), width: r.rw(120), radius: 4),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
       error: (_, _) => const SizedBox.shrink(),

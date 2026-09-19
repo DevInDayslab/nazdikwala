@@ -1,0 +1,196 @@
+{
+  "categorySlug": "electronics-mobiles",
+  "kind": "product",
+  "filters": [
+    "Cables",
+    "Audio",
+    "Power",
+    "Mobile accessories"
+  ],
+  "items": [
+    {
+      "sku": "usb-c-cable",
+      "name": "USB-C Charging Cable",
+      "section": "Cables",
+      "suggestedMrpRupees": 199,
+      "image": "cable",
+      "quantityLabel": "1 m"
+    },
+    {
+      "sku": "micro-usb-cable",
+      "name": "Micro USB Cable",
+      "section": "Cables",
+      "suggestedMrpRupees": 149,
+      "image": "cable",
+      "quantityLabel": "1 m"
+    },
+    {
+      "sku": "lightning-cable",
+      "name": "Lightning Cable",
+      "section": "Cables",
+      "suggestedMrpRupees": 349,
+      "image": "cable",
+      "quantityLabel": "1 m"
+    },
+    {
+      "sku": "hdmi-cable-1.5m",
+      "name": "HDMI Cable",
+      "section": "Cables",
+      "suggestedMrpRupees": 299,
+      "image": "cable",
+      "quantityLabel": "1.5 m"
+    },
+    {
+      "sku": "aux-cable",
+      "name": "3.5mm AUX Cable",
+      "section": "Cables",
+      "suggestedMrpRupees": 99,
+      "image": "cable",
+      "quantityLabel": "1 m"
+    },
+    {
+      "sku": "earbuds-wired",
+      "name": "Wired Earphones",
+      "section": "Audio",
+      "suggestedMrpRupees": 249,
+      "image": "earbuds"
+    },
+    {
+      "sku": "wireless-earbuds",
+      "name": "Wireless Earbuds",
+      "section": "Audio",
+      "suggestedMrpRupees": 999,
+      "image": "earbuds"
+    },
+    {
+      "sku": "bluetooth-neckband",
+      "name": "Bluetooth Neckband",
+      "section": "Audio",
+      "suggestedMrpRupees": 799,
+      "image": "earbuds"
+    },
+    {
+      "sku": "bluetooth-speaker",
+      "name": "Portable Bluetooth Speaker",
+      "section": "Audio",
+      "suggestedMrpRupees": 1299,
+      "image": "speaker"
+    },
+    {
+      "sku": "power-bank-10000",
+      "name": "Power Bank 10000mAh",
+      "section": "Power",
+      "suggestedMrpRupees": 1299,
+      "image": "powerbank",
+      "quantityLabel": "10000 mAh"
+    },
+    {
+      "sku": "power-bank-20000",
+      "name": "Power Bank 20000mAh",
+      "section": "Power",
+      "suggestedMrpRupees": 1899,
+      "image": "powerbank",
+      "quantityLabel": "20000 mAh"
+    },
+    {
+      "sku": "wall-charger-20w",
+      "name": "20W Fast Wall Charger",
+      "section": "Power",
+      "suggestedMrpRupees": 499,
+      "image": "charger"
+    },
+    {
+      "sku": "car-charger",
+      "name": "Dual USB Car Charger",
+      "section": "Power",
+      "suggestedMrpRupees": 299,
+      "image": "charger"
+    },
+    {
+      "sku": "phone-case-generic",
+      "name": "Universal Phone Back Cover",
+      "section": "Mobile accessories",
+      "suggestedMrpRupees": 199,
+      "image": "phonecase"
+    },
+    {
+      "sku": "tempered-glass",
+      "name": "Tempered Glass Screen Guard",
+      "section": "Mobile accessories",
+      "suggestedMrpRupees": 149,
+      "image": "screenguard"
+    },
+    {
+      "sku": "selfie-stick",
+      "name": "Selfie Stick",
+      "section": "Mobile accessories",
+      "suggestedMrpRupees": 349,
+      "image": "gadget"
+    },
+    {
+      "sku": "otg-adapter",
+      "name": "USB-C OTG Adapter",
+      "section": "Mobile accessories",
+      "suggestedMrpRupees": 129,
+      "image": "cable"
+    },
+    {
+      "sku": "memory-card-64gb",
+      "name": "microSD Card 64GB",
+      "section": "Mobile accessories",
+      "suggestedMrpRupees": 499,
+      "image": "memory",
+      "quantityLabel": "64 GB"
+    },
+    {
+      "sku": "phone-stand",
+      "name": "Desktop Phone Stand",
+      "section": "Mobile accessories",
+      "suggestedMrpRupees": 199,
+      "image": "gadget"
+    },
+    {
+      "sku": "usb-hub",
+      "name": "4-Port USB Hub",
+      "section": "Mobile accessories",
+      "suggestedMrpRupees": 399,
+      "image": "gadget"
+    },
+    {
+      "sku": "type-c-hub",
+      "name": "USB-C Multiport Hub",
+      "section": "Cables",
+      "suggestedMrpRupees": 699,
+      "image": "gadget"
+    },
+    {
+      "sku": "lan-cable",
+      "name": "Ethernet LAN Cable",
+      "section": "Cables",
+      "suggestedMrpRupees": 149,
+      "image": "cable",
+      "quantityLabel": "2 m"
+    },
+    {
+      "sku": "wired-mic",
+      "name": "Clip-on Mic",
+      "section": "Audio",
+      "suggestedMrpRupees": 399,
+      "image": "earbuds"
+    },
+    {
+      "sku": "surge-protector",
+      "name": "Surge Protector Strip",
+      "section": "Power",
+      "suggestedMrpRupees": 449,
+      "image": "extension"
+    },
+    {
+      "sku": "ring-light",
+      "name": "Phone Ring Light",
+      "section": "Mobile accessories",
+      "suggestedMrpRupees": 499,
+      "image": "gadget"
+    }
+  ]
+}

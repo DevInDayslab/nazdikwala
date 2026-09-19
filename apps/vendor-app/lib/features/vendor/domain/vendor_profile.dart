@@ -37,16 +37,19 @@ class VendorPaymentProfile {
   const VendorPaymentProfile({
     this.paymentFlow,
     this.upiId,
+    this.upiQrUrl,
   });
 
   final String? paymentFlow;
   final String? upiId;
+  final String? upiQrUrl;
 
   factory VendorPaymentProfile.fromJson(Map<String, dynamic>? json) {
     if (json == null) return const VendorPaymentProfile();
     return VendorPaymentProfile(
       paymentFlow: json['paymentFlow'] as String?,
       upiId: json['upiId'] as String?,
+      upiQrUrl: json['upiQrUrl'] as String?,
     );
   }
 }

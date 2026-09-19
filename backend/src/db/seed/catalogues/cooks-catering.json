@@ -1,0 +1,66 @@
+{
+  "categorySlug": "cooks-catering",
+  "kind": "service",
+  "filters": [
+    "Home",
+    "Party"
+  ],
+  "items": [
+    {
+      "sku": "one-meal",
+      "name": "One meal (4 people)",
+      "section": "Home",
+      "suggestedMrpRupees": 600,
+      "image": "service"
+    },
+    {
+      "sku": "full-day-cook",
+      "name": "Full day cooking",
+      "section": "Home",
+      "suggestedMrpRupees": 1200,
+      "image": "service"
+    },
+    {
+      "sku": "tiffin-monthly",
+      "name": "Monthly tiffin (veg)",
+      "section": "Home",
+      "suggestedMrpRupees": 3500,
+      "image": "service"
+    },
+    {
+      "sku": "party-catering-20",
+      "name": "Party catering (20 plates)",
+      "section": "Party",
+      "suggestedMrpRupees": 4000,
+      "image": "service"
+    },
+    {
+      "sku": "pooja-prasad",
+      "name": "Pooja prasad cooking",
+      "section": "Home",
+      "suggestedMrpRupees": 800,
+      "image": "service"
+    },
+    {
+      "sku": "weekend-cook",
+      "name": "Weekend cook (2 meals)",
+      "section": "Home",
+      "suggestedMrpRupees": 900,
+      "image": "service"
+    },
+    {
+      "sku": "birthday-catering",
+      "name": "Birthday catering (30 plates)",
+      "section": "Party",
+      "suggestedMrpRupees": 5500,
+      "image": "service"
+    },
+    {
+      "sku": "pooja-lunch",
+      "name": "Pooja lunch catering",
+      "section": "Party",
+      "suggestedMrpRupees": 3000,
+      "image": "service"
+    }
+  ]
+}

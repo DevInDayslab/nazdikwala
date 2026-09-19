@@ -7,6 +7,7 @@ import '../../../core/location/location_provider.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../discovery/application/discovery_provider.dart';
 import '../../shops/presentation/shop_detail_screen.dart';
 
@@ -48,9 +49,7 @@ class _PunjabiDhabaScreenState extends ConsumerState<PunjabiDhabaScreen> {
 
     return foodAsync.when(
       skipLoadingOnReload: true,
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () => const SkeletonDetailChrome(),
       error: (error, _) => _FoodErrorScaffold(
         message: error.toString(),
         onRetry: () {
@@ -63,9 +62,7 @@ class _PunjabiDhabaScreenState extends ConsumerState<PunjabiDhabaScreen> {
         if (vendors.isEmpty) {
           return restaurantAsync.when(
             skipLoadingOnReload: true,
-            loading: () => const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
-            ),
+            loading: () => const SkeletonDetailChrome(),
             error: (error, _) => _FoodErrorScaffold(
               message: 'No food shops nearby yet.\n$error',
               onRetry: () {

@@ -57,7 +57,7 @@ where:
 
 ## AI Visual Search (Screen 05 — camera → nearby shops)
 
-This is the **one piece in this doc that isn't from-scratch** — everything above (eligibility, ranking, pooling) is plain SQL because it's structured filtering over numeric fields at small scale. Visual search is a genuine vision-classification task; write your own image-recognition model and you're solving a completely different, much harder problem for no benefit. Use an external vision API here specifically.
+This is the **one piece in this doc that isn't from-scratch** — everything above (eligibility, ranking, pooling) is plain SQL because it's structured filtering over numeric fields at small scale. Visual search is a genuine vision-classification task; write your own image-recognition model and you're solving a completely different, much harder problem for no benefit. Use Gemini Flash (same key as product-photo enhancement) to classify the photo into a platform category, then match live nearby shop products.
 
 ### Flow
 
@@ -69,11 +69,11 @@ This is the **one piece in this doc that isn't from-scratch** — everything abo
    { imageAssetId, lat, lng, radiusMeters? }
    ```
    `imageAssetId` is a UUID from the media-upload intent. `radiusMeters` is optional (50–50000, default 5000).
-3. **Call the vision API** (Google Cloud Vision label detection, or an equivalent generic image-labeling endpoint — any of them work, don't overthink the provider choice for MVP) with the stored image. It returns a ranked list of generic labels — e.g. a shampoo bottle photo comes back as `["bottle", "shampoo", "cosmetics", "plastic"]`, not an exact product name. This is normal; the API is not going to hand you "Head & Shoulders 340ml" directly.
+3. **Call Gemini 3.1 Flash** (text+image `generateContent`, same `GEMINI_API_KEY` as product-photo enhancement — not the image-generation model) with the stored photo bytes and the closed list of active category slugs. It returns JSON `{ categorySlug, query, labels }` — e.g. a shampoo bottle becomes `{ categorySlug: "pharmacy-chemist", query: "Dove shampoo", labels: ["dove", "shampoo"] }`. This is normal; Gemini is not looking up your shop SKUs.
 
-   Identification is a no-op until both `VISUAL_SEARCH_API_URL` and `VISUAL_SEARCH_API_KEY` are set. If either is missing, the backend still returns HTTP 200 with `matches: []`, `providerAvailable: false`, and a message telling the operator to set those env vars (it does not throw).
-4. **Match labels against your catalog**, not the raw vision-API output. Take the top 2–3 returned labels, run each through the same fuzzy text-match you'd use for regular search (`ILIKE`/`pg_trgm` against `master_products.name` and `products.name`), stop at the first label that produces real catalog hits. This is the actual "search" step — the vision API's job ends at "what is this," your existing search logic's job is "who nearby sells something matching that."
-5. **Scope to nearby vendors with that item in stock**: run the matched product name through the same discovery eligibility filter (§Stage 1 above) plus `is_available = true` on the matching product, sorted by distance. This reuses your existing discovery query, just seeded with the vision API's label instead of a typed query string — don't build a separate ranking path for this.
+   Identification is a no-op until `GEMINI_API_KEY` is set. If it is missing, the backend still returns HTTP 200 with `matches: []`, `providerAvailable: false`, and a message telling the operator to set that env var (it does not throw).
+4. **Match against live nearby shop products**, not the master catalogue. Resolve `categorySlug` to nearby VERIFIED vendors in that category, then score in-stock `products` rows: **exact** if the normalized product name contains Gemini's `query`; **related** if a label is a substring of name/subtitle. Prefer exact hits; fill remaining slots (cap 12) with related items from those shops.
+5. **Rank sponsored shops first**: a match from an active sponsored campaign (or `vendors.is_sponsored`) sorts above organic, then exact above related, then distance. Reuse `listActiveSponsoredVendorIds` — don't invent a second ads path.
 6. **Log the attempt** — insert an `ai_processing_jobs` row (`operation: VISUAL_SEARCH`, `status`, `external_job_id` if the provider gives you one) per the DB doc's AI-data section, even though this is a synchronous call for MVP (vision-label APIs are typically sub-second, no need for the async job-polling pattern — just log it for cost tracking/debugging, don't build a polling UI around it).
 
 ### Response
@@ -81,22 +81,22 @@ This is the **one piece in this doc that isn't from-scratch** — everything abo
 ```
 POST /v1/visual-search/identify
   → {
-      matches: [{ productId, vendorId, name, confidence, imageUrl? }],
+      matches: [{ productId, vendorId, name, confidence, imageUrl?, isSponsored }],
       providerAvailable: true | false,
       message: string
     }
 ```
 
-When the vision provider is configured, `providerAvailable` is `true` and `matches` are nearby in-stock catalogue hits (capped at 12). When env vars are unset, `providerAvailable` is `false` and `matches` is empty. When labels are found but nothing nearby is in stock, `matches` is empty with a no-nearby-match message.
+When Gemini is configured, `providerAvailable` is `true` and `matches` are nearby in-stock shop products (capped at 12, sponsored first). When `GEMINI_API_KEY` is unset, `providerAvailable` is `false` and `matches` is empty. When the photo is classified but nothing nearby is in stock, `matches` is empty with a no-nearby-match message.
 
 ### Fallback — no match found
 
 If none of the top labels produce a nearby catalog hit (common early on, since your catalog is thin at launch): return `matches: []` with `providerAvailable: true` and a message. Don't return a hard error — "we identified something, but nobody nearby has it listed yet" is a real and expected outcome, not a failure state.
 
 ### What not to build here
-- No custom-trained/fine-tuned model — a generic pre-built label-detection API is enough, this is explicitly the one place an external API is the right call rather than from-scratch.
-- No async job-queue/polling UI for this — keep it a synchronous request/response for MVP; only revisit if the vision API you pick turns out to be slow enough to need it.
-- No attempt to extract exact product/brand/pack-size from the image (OCR on packaging, logo detection) — generic label matching against your existing catalog text-search is enough for launch.
+- No custom-trained/fine-tuned model — Gemini Flash vision with the closed category list is enough.
+- No async job-queue/polling UI for this — keep it a synchronous request/response for MVP; only revisit if Gemini turns out to be slow enough to need it.
+- No master-catalogue lookup — shops list items that the global master list may not have yet. Match live `products` in the identified category.
 
 ---
 
@@ -120,8 +120,8 @@ GET /v1/discovery?lat=&lng=&radiusMeters=&category=&openNow=&lateNight=&minRatin
 - Sponsored pool empty (pre-ads) → organic pool correctly fills all 10 slots, no crash on empty array.
 - A favorited vendor never double-appears in the organic pool.
 - Radius edge: a vendor exactly at the boundary distance — decide inclusive vs exclusive and be consistent.
-- Visual search: a photo with no nearby catalog match returns the identified label + empty shop list, not an error.
-- Visual search: confirm the vision-API call failing/timing out doesn't crash the endpoint — degrade to "couldn't identify, try text search" instead.
+- Visual search: a photo with no nearby shop match returns empty matches, not an error.
+- Visual search: confirm a Gemini failure/timeout doesn't crash the endpoint — degrade to "couldn't identify, try text search" instead.
 
 ## Don't build yet
 - PostGIS.

@@ -7,6 +7,7 @@ import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../application/events_provider.dart';
 
 class MyTicketsScreen extends ConsumerWidget {
@@ -40,7 +41,8 @@ class MyTicketsScreen extends ConsumerWidget {
             ),
             Expanded(
               child: tickets.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
+                skipLoadingOnReload: true,
+                loading: () => const SkeletonListBody(),
                 error: (error, _) => Center(child: Text('$error')),
                 data: (items) {
                   if (items.isEmpty) {

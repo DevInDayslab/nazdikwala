@@ -75,7 +75,7 @@ void main() {
 
     final decoded = img.decodeImage(await File(imported).readAsBytes());
     expect(decoded, isNotNull);
-    expect(decoded!.width, ImagePickerShopPhotoService.maxImportSidePx);
+    expect(decoded!.width, maxImportSidePx);
     expect(decoded.height, 768);
   });
 
