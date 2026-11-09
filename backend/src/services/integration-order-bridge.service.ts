@@ -1,0 +1,370 @@
+import { randomUUID } from "node:crypto";
+
+import type { Repositories } from "../repositories/index.js";
+import type { IntegrationOutboxService } from "./integration-outbox.service.js";
+import { mapNwOrderStatusToBb } from "../utils/integration-order-status.js";
+import { toMinorUnits } from "../utils/money.js";
+import { integrationError, notFound } from "../utils/errors.js";
+type BbOrderWebhook = {
+  schema_version: number;
+  event_id: string;
+  event_type: string;
+  integration_id: string;
+  occurred_at: string;
+  data: Record<string, unknown>;
+};
+
+export class IntegrationOrderBridgeService {
+  constructor(
+    private readonly repos: Repositories,
+    private readonly outbox: IntegrationOutboxService,
+  ) {}
+
+  async onOrderChanged(orderId: string) {
+    const order = await this.repos.order.findById(orderId);
+    if (!order) {
+      return;
+    }
+    const integration = await this.repos.integration.findByVendorAndProvider(
+      order.vendorId,
+      "BILLING_BABA",
+    );
+    if (!integration?.integrationId || integration.status !== "CONNECTED") {
+      return;
+    }
+
+    const invoiceMapping = await this.repos.integrationOps.findInvoiceMapping(
+      integration.integrationId,
+      orderId,
+    );
+    const bbStatus = mapNwOrderStatusToBb(
+      order.orderStatus,
+      Boolean(invoiceMapping),
+    );
+    if (!bbStatus) {
+      return;
+    }
+
+    const payload = await this.buildOrderPayload(
+      order,
+      integration.integrationId,
+    );
+    const envelope = {
+      schema_version: 1,
+      event_id: randomUUID(),
+      event_type: "sync.order.marketplace_created",
+      integration_id: integration.integrationId,
+      occurred_at: new Date().toISOString(),
+      idempotency_key: orderId,
+      data: {
+        external_order_id: orderId,
+        business_id: integration.billingBabaBusinessId,
+        order_payload: { ...payload, order_status: order.orderStatus },
+        bb_online_order_status: bbStatus,
+      },
+    };
+
+    await this.outbox.enqueueOrderWebhook({
+      integrationId: integration.integrationId,
+      vendorIntegrationId: integration.id,
+      envelope,
+      idempotencyKey: `order:${orderId}:${order.orderStatus}`,
+    });
+
+    await this.repos.integrationOps.upsertOrderMapping({
+      integrationId: integration.integrationId,
+      vendorIntegrationId: integration.id,
+      nazdikwalaOrderId: orderId,
+      metadata: {
+        last_bb_status: bbStatus,
+        last_enqueued_at: new Date().toISOString(),
+      },
+    });
+
+    if (
+      order.orderStatus === "CANCELLED" ||
+      order.orderStatus === "REJECTED" ||
+      order.orderStatus === "EXPIRED"
+    ) {
+      await this.releaseReservationsForOrder(orderId);
+    }
+    void this.outbox.processPending(5);
+  }
+
+  private async releaseReservationsForOrder(orderId: string) {
+    const active = await this.repos.integrationOps.listReservationsForOrder(orderId);
+    for (const reservation of active) {
+      await this.repos.integrationOps.updateReservation(reservation.id, {
+        status: "RELEASED",
+      });
+    }
+  }
+
+  async buildOrderPayload(
+    order: Awaited<ReturnType<Repositories["order"]["findById"]>>,
+    integrationId: string,
+  ) {
+    if (!order) {
+      throw notFound("Order not found");
+    }
+    const items = await this.repos.order.listItems(order.id);
+    const lines = [];
+    for (const item of items) {
+      const mapping = item.productId
+        ? await this.repos.integrationOps.findActiveProductMappingByProductId(
+            integrationId,
+            item.productId,
+          )
+        : null;
+      const mappingStatus = mapping?.mappingStatus ?? "UNMAPPED";
+      lines.push({
+        line_id: item.id,
+        product_id: item.productId,
+        product_name_snapshot: item.productNameSnapshot,
+        quantity: item.quantity,
+        unit_price_minor: toMinorUnits(item.unitPrice),
+        unit_name: "piece",
+        quantity_label: "",
+        mapping_status: mapping?.mappingStatus === "ACTIVE" ? "ACTIVE" : mappingStatus,
+        billing_baba_item_id: mapping?.billingBabaItemId ?? null,
+      });
+    }
+    let address: Record<string, unknown> | null = null;
+    if (order.deliveryAddressSnapshot) {
+      try {
+        address = JSON.parse(order.deliveryAddressSnapshot) as Record<string, unknown>;
+      } catch {
+        address = { formatted: order.deliveryAddressSnapshot };
+      }
+    }
+    return {
+      schema_version: 1,
+      nazdikwala_order_id: order.id,
+      order_number: order.orderNumber,
+      vendor_id: order.vendorId,
+      integration_id: integrationId,
+      order_status: order.orderStatus,
+      payment_mode: order.paymentMode,
+      payment_status: order.paymentStatus,
+      fulfillment_type: order.fulfillmentType,
+      placed_at: order.createdAt.toISOString(),
+      expires_at: order.expiresAt?.toISOString() ?? null,
+      customer_snapshot: {
+        name: String(address?.name ?? address?.recipient_name ?? ""),
+        phone: String(address?.phone ?? ""),
+        address: String(address?.formatted ?? address?.line1 ?? ""),
+      },
+      totals: {
+        subtotal_minor: toMinorUnits(order.subtotal),
+        delivery_fee_minor: toMinorUnits(order.deliveryFee),
+        platform_fee_minor: toMinorUnits(order.platformFee),
+        tax_minor: toMinorUnits(order.taxAmount),
+        discount_minor: toMinorUnits(order.discountAmount),
+        total_minor: toMinorUnits(order.totalAmount),
+        currency: "INR",
+      },
+      lines,
+      payment_reference: {
+        nazdikwala_payment_status: order.paymentStatus,
+        provider: order.paymentMode === "RAZORPAY" ? "razorpay" : null,
+        reference_note:
+          "Marketplace payment; do not capture again in BB",
+      },
+    };
+  }
+
+  async ingestOrderWebhook(body: BbOrderWebhook) {
+    const { row: eventRow, inserted } = await this.repos.integrationOps.insertEvent({
+      integrationId: body.integration_id,
+      eventId: body.event_id,
+      eventType: body.event_type,
+      direction: "INBOUND",
+      applyStatus: "RECEIVED",
+      payload: body as unknown as Record<string, unknown>,
+    });
+    if (!inserted) {
+      return { accepted: true };
+    }
+
+    const data = body.data as Record<string, unknown>;
+    const orderId = String(data.nazdikwala_order_id ?? "");
+    if (!orderId) {
+      await this.repos.integrationOps.updateEvent(eventRow.id, {
+        applyStatus: "FAILED",
+        processedAt: new Date(),
+        errorCode: "MISSING_ORDER_ID",
+      });
+      return { accepted: true };
+    }
+
+    if (body.event_type === "billing_baba.online_order.status_updated") {
+      const bbStatus = String(data.status ?? data.online_order_status ?? "");
+      const order = await this.repos.order.findById(orderId);
+      if (!order) {
+        return { accepted: true };
+      }
+      if (bbStatus === "accepted") {
+        await this.repos.order.updateOrderStatus({
+          orderId,
+          fromStatus: order.orderStatus,
+          toStatus: "CONFIRMED",
+          timestamps: { acceptedAt: new Date() },
+        });
+      } else if (bbStatus === "rejected") {
+        await this.repos.order.updateOrderStatus({
+          orderId,
+          fromStatus: order.orderStatus,
+          toStatus: "REJECTED",
+          timestamps: { rejectedAt: new Date() },
+        });
+        await this.releaseReservationsForOrder(orderId);
+      }
+    }
+
+    if (body.event_type === "sync.invoice.created") {
+      const integration = await this.repos.integration.findByIntegrationId(
+        body.integration_id,
+      );
+      if (!integration?.integrationId) {
+        return { accepted: true };
+      }
+      try {
+        await this.repos.integrationOps.insertInvoiceMapping({
+          integrationId: integration.integrationId,
+          vendorIntegrationId: integration.id,
+          nazdikwalaOrderId: orderId,
+          metadata: {
+            billing_baba_sales_document_id: data.billing_baba_sales_document_id,
+            document_number: data.document_number,
+            invoice_status: data.invoice_status,
+          },
+        });
+      } catch {
+        return { accepted: true };
+      }
+      await this.enqueueMovementForOrder(
+        integration.integrationId,
+        integration.id,
+        orderId,
+      );
+      const reservations = await this.repos.integrationOps.listReservationsForOrder(orderId);
+      for (const reservation of reservations) {
+        await this.repos.integrationOps.updateReservation(reservation.id, {
+          status: "CONSUMED",
+        });
+      }
+    }
+
+    await this.repos.integrationOps.updateEvent(eventRow.id, {
+      applyStatus: "APPLIED",
+      processedAt: new Date(),
+    });
+    await this.repos.integration.touchLastEventAt(
+      (await this.repos.integration.findByIntegrationId(body.integration_id))!.id,
+    );
+    return { accepted: true };
+  }
+
+  private async enqueueMovementForOrder(
+    integrationId: string,
+    vendorIntegrationId: string,
+    orderId: string,
+  ) {
+    const items = await this.repos.order.listItems(orderId);
+    for (const item of items) {
+      const mapping = item.productId
+        ? await this.repos.integrationOps.findActiveProductMappingByProductId(
+            integrationId,
+            item.productId,
+          )
+        : null;
+      if (!mapping?.billingBabaItemId) {
+        continue;
+      }
+      const movementIntentId = randomUUID();
+      const envelope = this.outbox.buildMovementIntentEnvelope({
+        integrationId,
+        movementIntentId,
+        billingBabaItemId: mapping.billingBabaItemId,
+        quantity: String(item.quantity),
+        unitName: "piece",
+        orderId,
+      });
+      await this.outbox.enqueueMovementIntent({
+        integrationId,
+        vendorIntegrationId,
+        movementIntentId,
+        envelope,
+        idempotencyKey: `movement:${orderId}:${item.id}`,
+      });
+    }
+    void this.outbox.processPending(10);
+  }
+
+  async getOrderBillingBabaRef(userId: string, orderId: string) {
+    const vendor = await this.repos.vendor.findByOwnerUserId(userId);
+    if (!vendor) {
+      throw notFound("Vendor profile not found");
+    }
+    const order = await this.repos.order.findByIdForVendor(orderId, vendor.id);
+    if (!order) {
+      throw notFound("Order not found");
+    }
+    const integration = await this.repos.integration.findByVendorAndProvider(
+      vendor.id,
+      "BILLING_BABA",
+    );
+    if (!integration?.integrationId) {
+      throw notFound("Billing Baba integration is not connected");
+    }
+    const orderMap = await this.repos.integrationOps.findOrderMapping(
+      integration.integrationId,
+      orderId,
+    );
+    const invoiceMap = await this.repos.integrationOps.findInvoiceMapping(
+      integration.integrationId,
+      orderId,
+    );
+    return {
+      schema_version: 1,
+      nazdikwala_order_id: orderId,
+      integration_id: integration.integrationId,
+      order_mapping: orderMap?.metadata ?? null,
+      invoice: invoiceMap?.metadata ?? null,
+    };
+  }
+
+  async patchOrderBillingBabaInternal(
+    integrationId: string,
+    orderId: string,
+    body: Record<string, unknown>,
+  ) {
+    const integration = await this.repos.integration.findByIntegrationId(integrationId);
+    if (!integration?.integrationId) {
+      throw notFound("Integration not found");
+    }
+    await this.repos.integrationOps.upsertOrderMapping({
+      integrationId,
+      vendorIntegrationId: integration.id,
+      nazdikwalaOrderId: orderId,
+      metadata: body,
+    });
+    return { schema_version: 1, ok: true };
+  }
+
+  linesFinalizeGuard(
+    lines: Array<{ mapping_status: string; billing_baba_item_id: string | null }>,
+  ) {
+    const bad = lines.filter(
+      (line) =>
+        line.mapping_status !== "ACTIVE" || !line.billing_baba_item_id,
+    );
+    if (bad.length > 0) {
+      throw integrationError(
+        "Order has unmapped lines",
+        422,
+        "UNMAPPED_ORDER_LINE",
+      );
+    }
+  }
+}

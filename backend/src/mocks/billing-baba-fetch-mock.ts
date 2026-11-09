@@ -27,6 +27,8 @@ export type MockBbCatalogItem = {
 
 const catalogItems: MockBbCatalogItem[] = [];
 let catalogFailMode: "none" | "timeout" | "503" = "none";
+let webhookFailCode: string | null = null;
+const recordedWebhooks: Array<{ path: string; body: unknown }> = [];
 export const MOCK_BB_ITEMS_PATH = "/items";
 
 export function resetBillingBabaMock() {
@@ -34,6 +36,16 @@ export function resetBillingBabaMock() {
   authorizationCodes.clear();
   catalogItems.length = 0;
   catalogFailMode = "none";
+  webhookFailCode = null;
+  recordedWebhooks.length = 0;
+}
+
+export function setBillingBabaWebhookFailCode(code: string | null) {
+  webhookFailCode = code;
+}
+
+export function getRecordedWebhooks() {
+  return [...recordedWebhooks];
 }
 
 export function seedBillingBabaCatalogItems(items: MockBbCatalogItem[]) {
@@ -56,16 +68,25 @@ export function seedBillingBabaChallenge(
   });
 }
 
-export function installBillingBabaFetchMock(baseUrl: string) {
+export function installBillingBabaFetchMock(
+  baseUrl: string,
+  apiBaseUrl?: string,
+) {
   const normalized = baseUrl.replace(/\/$/, "");
+  const apiNormalized = apiBaseUrl?.replace(/\/$/, "");
 
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = typeof input === "string" ? input : input.toString();
-    if (!url.startsWith(normalized)) {
+    const isIntegrations = url.startsWith(normalized);
+    const isApi =
+      apiNormalized != null &&
+      apiNormalized.length > 0 &&
+      url.startsWith(apiNormalized);
+    if (!isIntegrations && !isApi) {
       throw new Error(`Unexpected fetch URL: ${url}`);
     }
 
-    const path = url.slice(normalized.length);
+    const path = url.slice(isIntegrations ? normalized.length : apiNormalized!.length);
     const method = (init?.method ?? "GET").toUpperCase();
 
     if (method === "GET" && path.startsWith(MOCK_BB_ITEMS_PATH)) {
@@ -103,6 +124,38 @@ export function installBillingBabaFetchMock(baseUrl: string) {
         JSON.stringify({ data: slice, next_cursor: nextCursor }),
         { status: 200 },
       );
+    }
+
+    if (isApi && method === "POST" && path.includes("webhooks/nazdikwala")) {
+      const bodyText =
+        typeof init?.body === "string" ? init.body : String(init?.body ?? "{}");
+      const body = JSON.parse(bodyText) as unknown;
+      recordedWebhooks.push({ path, body });
+      if (webhookFailCode === "UNIT_NOT_MAPPED") {
+        return new Response(
+          JSON.stringify({
+            error: {
+              code: "UNIT_NOT_MAPPED",
+              message: "Unit not mapped",
+              retryable: false,
+            },
+          }),
+          { status: 422 },
+        );
+      }
+      if (webhookFailCode === "503") {
+        return new Response(
+          JSON.stringify({
+            error: {
+              code: "BILLING_BABA_UNAVAILABLE",
+              message: "Down",
+              retryable: true,
+            },
+          }),
+          { status: 503 },
+        );
+      }
+      return new Response(JSON.stringify({ accepted: true }), { status: 202 });
     }
 
     if (method !== "POST") {

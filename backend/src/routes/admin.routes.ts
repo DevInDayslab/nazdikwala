@@ -9,6 +9,10 @@ import {
   validateQuery,
 } from "../middleware/validate.js";
 import { createPartnerHmacPreHandler } from "../middleware/partner-hmac.js";
+import {
+  bbOrderWebhookSchema,
+  syncEventEnvelopeSchema,
+} from "../validators/integration-sync.js";
 import { badRequest } from "../utils/errors.js";
 import {
   adminAdCampaignsQuerySchema,
@@ -957,8 +961,47 @@ export async function registerWebhookRoutes(app: FastifyInstance) {
     }
   });
 
+  const partnerHmac = createPartnerHmacPreHandler(app.config);
+
+  const syncIngestHandler = async (
+    request: Parameters<Parameters<FastifyInstance["post"]>[2]>[0],
+    reply: Parameters<Parameters<FastifyInstance["post"]>[2]>[1],
+  ) => {
+    const body = syncEventEnvelopeSchema.parse(request.body);
+    const result =
+      await request.server.services!.integrationEventIngest.ingestBillingBabaEvent(
+        body,
+      );
+    return reply.status(202).send({
+      accepted: true,
+      status: result.status,
+    });
+  };
+
+  app.post(
+    "/webhooks/billing-baba",
+    { preHandler: partnerHmac },
+    syncIngestHandler,
+  );
+  app.post(
+    "/webhooks/billing-baba/catalog",
+    { preHandler: partnerHmac },
+    syncIngestHandler,
+  );
+  app.post(
+    "/webhooks/billing-baba/orders",
+    { preHandler: partnerHmac },
+    async (request, reply) => {
+      const body = bbOrderWebhookSchema.parse(request.body);
+      const result =
+        await request.server.services!.integrationOrderBridge.ingestOrderWebhook(
+          body,
+        );
+      return reply.status(202).send(result);
+    },
+  );
+
   if (app.config.apiEnv !== "production") {
-    const partnerHmac = createPartnerHmacPreHandler(app.config);
     app.post(
       "/webhooks/billing-baba/_self-check",
       { preHandler: partnerHmac },

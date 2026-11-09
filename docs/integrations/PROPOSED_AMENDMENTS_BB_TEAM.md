@@ -27,3 +27,11 @@ This file records gaps between the frozen Nazdikwala ↔ Billing Baba integratio
 1. Amend `API_CONTRACTS.md` BB-INT-002 / BB-INT-003 IDs and paths when BB publishes final OpenAPI.
 2. Add nonce and dual-credential semantics to HMAC + data model sections.
 3. Confirm catalog field set against BB items API schema.
+
+## NW Phase C/D implementation (env + semantics)
+
+| Topic | Frozen contract | NW Phase C/D note |
+|-------|-------------------|-------------------|
+| Outbound webhook paths | BB routes not implemented | Env `BILLING_BABA_WEBHOOK_*_PATH` on `BILLING_BABA_API`; **ASSUMPTION: not confirmed by Ishu Sir** |
+| Order status push after create | Only `sync.order.marketplace_created` documented | NW re-sends same event type with updated `order_payload.order_status` on NW status changes |
+| `BB_NOT_CONFIGURED` | Some docs use `BILLING_BABA_UNAVAILABLE` | NW uses `BB_NOT_CONFIGURED` when API base/paths unset (mock off) |
