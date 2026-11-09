@@ -52,5 +52,12 @@ export interface Env {
   /** Required when BILLING_BABA_FETCH_MOCK is off — relative path for credential exchange */
   billingBabaLinkExchangePath: string;
   billingBabaFetchMock: boolean;
+  /** ASSUMPTION: not confirmed by Ishu — relative path on BILLING_BABA_API for entity webhooks */
+  billingBabaWebhookEntityPath: string;
+  billingBabaWebhookOrdersPath: string;
+  billingBabaWebhookMovementPath: string;
+  integrationSyncStaleMs: number;
+  integrationOutboxPollMs: number;
+  integrationNonceCleanupMarginSec: number;
   integrationCredentialsKey: string;
 }

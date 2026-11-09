@@ -26,6 +26,12 @@ import { WalletService } from "./wallet.service.js";
 import { SubscriptionService } from "./subscription.service.js";
 import { BillingBabaService } from "./billing-baba-integration.service.js";
 import { IntegrationReconcileService } from "./integration-reconcile.service.js";
+import { IntegrationEventIngestService } from "./integration-event-ingest.service.js";
+import { IntegrationOutboxService } from "./integration-outbox.service.js";
+import { IntegrationAvailabilityService } from "./integration-availability.service.js";
+import { IntegrationPricingService } from "./integration-pricing.service.js";
+import { IntegrationMaintenanceService } from "./integration-maintenance.service.js";
+import { IntegrationOrderBridgeService } from "./integration-order-bridge.service.js";
 import {
   DeviceService,
   MasterCatalogService,
@@ -51,10 +57,36 @@ export function createServices(repos: Repositories, config: Env) {
   const wallet = new WalletService(repos, config);
   const ads = new AdsService(repos, wallet);
   const payment = new PaymentService(repos, config, { wallet, subscription });
+  const billingBaba = new BillingBabaService(repos, config);
+  const integrationReconcile = new IntegrationReconcileService(
+    repos,
+    config,
+    billingBaba,
+  );
+  const integrationOutbox = new IntegrationOutboxService(
+    repos,
+    config,
+    billingBaba,
+  );
+  const integrationEventIngest = new IntegrationEventIngestService(repos);
+  const integrationAvailability = new IntegrationAvailabilityService(repos);
+  const integrationPricing = new IntegrationPricingService(repos, config);
+  integrationReconcile.setPricingService(integrationPricing);
+  const integrationOrderBridge = new IntegrationOrderBridgeService(
+    repos,
+    integrationOutbox,
+  );
+  const integrationMaintenance = new IntegrationMaintenanceService(
+    repos,
+    config,
+    integrationReconcile,
+    integrationPricing,
+  );
   const order = new OrderService(repos, config, {
     notify: notificationDispatch,
     whatsapp,
     payment,
+    integrationOrder: integrationOrderBridge,
   });
   const coupon = new CouponService(repos);
   const notification = new NotificationService(repos);
@@ -68,12 +100,6 @@ export function createServices(repos: Repositories, config: Env) {
   const device = new DeviceService(repos);
   const report = new ReportService(repos);
   const masterCatalog = new MasterCatalogService(repos);
-  const billingBaba = new BillingBabaService(repos, config);
-  const integrationReconcile = new IntegrationReconcileService(
-    repos,
-    config,
-    billingBaba,
-  );
   billingBaba.setOnConnected((integrationId) => {
     integrationReconcile.scheduleInitialReconcile(integrationId);
   });
@@ -108,6 +134,12 @@ export function createServices(repos: Repositories, config: Env) {
     masterCatalog,
     billingBaba,
     integrationReconcile,
+    integrationEventIngest,
+    integrationOutbox,
+    integrationAvailability,
+    integrationPricing,
+    integrationMaintenance,
+    integrationOrderBridge,
     visualSearch,
     delivery,
     wallet,

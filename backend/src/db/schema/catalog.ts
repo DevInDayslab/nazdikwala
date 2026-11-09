@@ -100,6 +100,17 @@ export const inventory = pgTable(
       .references(() => products.id, { onDelete: "cascade" })
       .unique(),
     quantity: integer("quantity"),
+    availableToSellQuantity: numeric("available_to_sell_quantity", {
+      precision: 18,
+      scale: 4,
+    }),
+    bbBaseUnit: varchar("bb_base_unit", { length: 64 }),
+    availabilityComputedAt: timestamp("availability_computed_at", {
+      withTimezone: true,
+    }),
+    availabilityStaleAfter: timestamp("availability_stale_after", {
+      withTimezone: true,
+    }),
     isAvailable: boolean("is_available").notNull().default(true),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()

@@ -175,6 +175,14 @@ export function buildApp() {
     void app.register(registerMasterProductRequestRoutes, { prefix: "/v1" });
     void app.register(registerAdminRoutes, { prefix: "/v1" });
     void app.register(registerWebhookRoutes, { prefix: "/v1" });
+    app.addHook("onReady", async () => {
+      app.services!.integrationMaintenance.start();
+      app.services!.integrationOutbox.startWorker();
+    });
+    app.addHook("onClose", async () => {
+      app.services?.integrationMaintenance.stop();
+      app.services?.integrationOutbox.stopWorker();
+    });
   }
 
   return app;

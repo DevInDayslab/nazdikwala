@@ -6,6 +6,8 @@ const INTEGRATION_MIGRATIONS = [
   "0031_vendor_integrations_phase_a.sql",
   "0032_integration_phase_b.sql",
   "0033_integration_partner_credentials.sql",
+  "0034_integration_phase_c.sql",
+  "0035_integration_phase_d.sql",
 ] as const;
 
 async function applySqlFile(client: postgres.Sql, fileName: string) {
@@ -46,5 +48,22 @@ export async function ensureIntegrationMigrations(client: postgres.Sql) {
   `;
   if (outboundCol.length === 0) {
     await applySqlFile(client, INTEGRATION_MIGRATIONS[2]);
+  }
+
+  const eventsTable = await client<{ table_name: string }[]>`
+    SELECT table_name FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'integration_events' LIMIT 1
+  `;
+  if (eventsTable.length === 0) {
+    await applySqlFile(client, INTEGRATION_MIGRATIONS[3]);
+  }
+
+  const orderMappingCol = await client<{ column_name: string }[]>`
+    SELECT column_name FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'integration_entity_mappings'
+      AND column_name = 'nazdikwala_order_id' LIMIT 1
+  `;
+  if (orderMappingCol.length === 0) {
+    await applySqlFile(client, INTEGRATION_MIGRATIONS[4]);
   }
 }

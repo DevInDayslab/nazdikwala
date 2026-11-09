@@ -848,6 +848,13 @@ export class IntegrationRepository {
     return rows[0] ?? null;
   }
 
+  async touchLastEventAt(vendorIntegrationId: string) {
+    await this.db
+      .update(vendorIntegrations)
+      .set({ lastEventAt: new Date(), updatedAt: new Date() })
+      .where(eq(vendorIntegrations.id, vendorIntegrationId));
+  }
+
   /** Returns false when nonce was already recorded (replay). */
   async recordPartnerNonce(
     integrationId: string,

@@ -83,8 +83,17 @@ export class OrderService {
       notify?: NotificationDispatchService;
       whatsapp?: WhatsAppService;
       payment?: PaymentService;
+      integrationOrder?: { onOrderChanged(orderId: string): Promise<void> };
     },
   ) {}
+
+  private notifyIntegration(orderId: string) {
+    const task = this.deps?.integrationOrder?.onOrderChanged(orderId);
+    if (!task) {
+      return;
+    }
+    this.fireAndForget(task, "Billing Baba order bridge failed", orderId);
+  }
 
   private async notifyUser(input: {
     userId: string;
@@ -543,6 +552,7 @@ export class OrderService {
     }
 
     publishVendorOrderEvent("order.created", order);
+    this.notifyIntegration(order.id);
 
     this.fireAndForget(
       this.notifyUser({
@@ -688,7 +698,10 @@ export class OrderService {
       body: `Order ${order.orderNumber} was cancelled.`,
       data: { orderId: order.id },
     });
-    if (updated) publishVendorOrderEvent("order.updated", updated);
+    if (updated) {
+      publishVendorOrderEvent("order.updated", updated);
+      this.notifyIntegration(orderId);
+    }
 
     return this.getOrder(userId, updated!.id);
   }
@@ -738,7 +751,10 @@ export class OrderService {
       body: `Your order ${order.orderNumber} was accepted by the shop.`,
       data: { orderId: order.id },
     });
-    if (updated) publishVendorOrderEvent("order.updated", updated);
+    if (updated) {
+      publishVendorOrderEvent("order.updated", updated);
+      this.notifyIntegration(orderId);
+    }
 
     if (this.deps?.whatsapp) {
       try {
@@ -940,7 +956,10 @@ export class OrderService {
       body: `Your order ${order.orderNumber} is now ${toStatus.replaceAll("_", " ").toLowerCase()}.`,
       data: { orderId: order.id, status: toStatus },
     });
-    if (updated) publishVendorOrderEvent("order.updated", updated);
+    if (updated) {
+      publishVendorOrderEvent("order.updated", updated);
+      this.notifyIntegration(orderId);
+    }
 
     if (this.deps?.whatsapp) {
       try {

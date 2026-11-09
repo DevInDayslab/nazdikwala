@@ -245,6 +245,27 @@ export const integrationReconcilePhaseEnum = pgEnum("integration_reconcile_phase
   "PARTY",
 ]);
 
+export const integrationEventApplyStatusEnum = pgEnum(
+  "integration_event_apply_status",
+  ["RECEIVED", "APPLIED", "SKIPPED_ECHO", "STALE_REVISION", "FAILED"],
+);
+
+export const integrationOutboundKindEnum = pgEnum("integration_outbound_kind", [
+  "MOVEMENT_INTENT",
+  "ORDER_WEBHOOK",
+]);
+
+export const integrationOutboundStatusEnum = pgEnum("integration_outbound_status", [
+  "PENDING",
+  "SENT",
+  "FAILED",
+]);
+
+export const integrationReservationStatusEnum = pgEnum(
+  "integration_reservation_status",
+  ["ACTIVE", "RELEASED", "CONSUMED", "EXPIRED"],
+);
+
 export const deliveryPartnerVerificationStatusEnum = pgEnum(
   "delivery_partner_verification_status",
   ["PENDING", "VERIFIED", "REJECTED", "SUSPENDED"],
