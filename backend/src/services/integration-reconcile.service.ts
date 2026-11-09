@@ -295,19 +295,21 @@ export class IntegrationReconcileService {
       vendor.id,
       PROVIDER,
     );
-    if (!integration?.integrationId || integration.status !== "CONNECTED") {
+    const integrationId = integration?.integrationId;
+    if (!integration || !integrationId || integration.status !== "CONNECTED") {
       throw notFound("Billing Baba integration is not connected");
     }
-    return { vendor, integration };
+    return { vendor, integration, integrationId };
   }
 
   async getReconciliationStatus(userId: string) {
-    const { integration } = await this.requireConnectedIntegration(userId);
+    const { integration, integrationId } =
+      await this.requireConnectedIntegration(userId);
     const running = await this.repos.integrationSync.findRunningSyncRun(
-      integration.integrationId,
+      integrationId,
     );
     const latest = await this.repos.integrationSync.findLatestSyncRun(
-      integration.integrationId,
+      integrationId,
       "INITIAL_RECONCILE",
     );
     const run = running ?? latest;
@@ -334,7 +336,7 @@ export class IntegrationReconcileService {
 
     return {
       schema_version: 1 as const,
-      integration_id: integration.integrationId,
+      integration_id: integrationId,
       reconciliation_status: reconciliationStatus,
       sync_run_id: run?.id ?? null,
       percent_complete: run?.percentComplete ?? 0,
@@ -354,9 +356,9 @@ export class IntegrationReconcileService {
       limit?: number;
     },
   ) {
-    const { integration } = await this.requireConnectedIntegration(userId);
+    const { integrationId } = await this.requireConnectedIntegration(userId);
     const result = await this.repos.integrationSync.listMappings({
-      integrationId: integration.integrationId,
+      integrationId,
       entityType: query.entityType as
         | "PRODUCT_ITEM"
         | undefined,

@@ -359,5 +359,4 @@ describe(
     { timeout: 60_000 },
   );
   },
-  { timeout: 180_000 },
 );

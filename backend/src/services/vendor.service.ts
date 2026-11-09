@@ -176,6 +176,9 @@ export class VendorService {
     if (existing) {
       throw conflict("Vendor profile already exists for this account");
     }
+    if (!user.phone) {
+      throw badRequest("A phone number is required to create a vendor profile");
+    }
 
     let categoryId: string | null = null;
     if (input.categorySlug) {

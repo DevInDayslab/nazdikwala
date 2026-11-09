@@ -7,13 +7,19 @@ import {
   matchProductToBbItem,
 } from "../src/services/integration-mapping.service.js";
 
-const bbItem = (id: string, barcode: string | null, sku?: string): BbCatalogItem => ({
+const bbItem = (
+  id: string,
+  barcode: string | null,
+  sku?: string | null,
+): BbCatalogItem => ({
   id,
   name: `Item ${id}`,
   barcode,
   sku: sku ?? null,
   sale_price: "10.0000",
   base_unit: "piece",
+  updated_at: "2026-01-01T00:00:00.000Z",
+  status: "ACTIVE",
   is_deleted: false,
 });
 
