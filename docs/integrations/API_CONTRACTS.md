@@ -1,7 +1,7 @@
 # Billing Baba × NazdikWala — API Contracts
 
 ```yaml
-integration_contract_version: "2026-11-09.5"
+integration_contract_version: "2026-11-09.5.2"
 contract_freeze_status: FROZEN
 schema_versions:
   envelope: 1
@@ -406,7 +406,7 @@ Alias of NW-INT-002 with health fields:
 
 ---
 
-#### NW-INT-003 · `POST /v1/vendors/me/integrations/billing-baba/link/complete` — **PROPOSED**
+#### NW-INT-003 · `POST /v1/vendors/me/integrations/billing-baba/link/complete` — **IMPLEMENTED**
 
 Vendor owner submits BB-issued challenge.
 
@@ -437,7 +437,7 @@ Vendor owner submits BB-issued challenge.
 
 ---
 
-#### BB-INT-001 · `POST /api/v1/integrations/nazdikwala/link/initiate` — **PROPOSED**
+#### BB-INT-001 · `POST /api/v1/integrations/nazdikwala/link/initiate` — **IMPLEMENTED**
 
 **Auth:** Bearer BB user JWT; role `owner` or `manager`
 
@@ -467,7 +467,9 @@ Challenge single-use; code stored hashed server-side.
 
 ---
 
-#### BB-INT-002 · `POST /api/v1/integrations/nazdikwala/link/complete` — **PROPOSED**
+#### BB-INT-001b · `POST /api/v1/integrations/nazdikwala/link/authorize` — **IMPLEMENTED**
+
+#### BB-INT-002 · `POST /api/v1/integrations/nazdikwala/link/complete` — **IMPLEMENTED**
 
 **Auth:** Bearer BB owner/manager **or** Partner-HMAC from NW (mutual complete)
 

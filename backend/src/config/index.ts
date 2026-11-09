@@ -1,4 +1,5 @@
 import { GEMINI_IMAGE_URL } from "../utils/gemini-image.js";
+import { loadIntegrationConfig } from "./integration.config.js";
 import type { Env } from "./env.js";
 
 const LOG_LEVELS = new Set(["debug", "info", "warn", "error"]);
@@ -116,5 +117,6 @@ export function getConfig(): Env {
       process.env.BILLING_BABA_FETCH_MOCK === "1" ||
       process.env.BILLING_BABA_FETCH_MOCK === "true",
     integrationCredentialsKey: process.env.INTEGRATION_CREDENTIALS_KEY ?? "",
+    integration: loadIntegrationConfig(process.env),
   };
 }

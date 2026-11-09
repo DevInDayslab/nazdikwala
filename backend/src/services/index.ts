@@ -1,4 +1,7 @@
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { Env } from "../config/env.js";
+import type * as schema from "../db/schema/index.js";
+import { BillingBabaIntegrationService } from "../integrations/billing-baba-integration.service.js";
 import type { Repositories } from "../repositories/index.js";
 import { AuthService } from "./auth.service.js";
 import { CouponService, NotificationService, OrderService, PaymentService } from "./order.service.js";
@@ -33,7 +36,11 @@ import {
   VisualSearchService,
 } from "./platform.service.js";
 
-export function createServices(repos: Repositories, config: Env) {
+export function createServices(
+  repos: Repositories,
+  config: Env,
+  db?: PostgresJsDatabase<typeof schema>,
+) {
   const subscription = new SubscriptionService(repos, config);
   const auth = new AuthService(repos, config, subscription);
   const discovery = new DiscoveryService(repos, subscription);
@@ -68,6 +75,14 @@ export function createServices(repos: Repositories, config: Env) {
   const device = new DeviceService(repos);
   const report = new ReportService(repos);
   const masterCatalog = new MasterCatalogService(repos);
+  const billingBabaIntegration =
+    config.integration && db && config.databaseUrl
+      ? new BillingBabaIntegrationService(
+          db,
+          config.integration,
+          config.databaseUrl,
+        )
+      : null;
   const billingBaba = new BillingBabaService(repos, config);
   const integrationReconcile = new IntegrationReconcileService(
     repos,
@@ -107,6 +122,7 @@ export function createServices(repos: Repositories, config: Env) {
     ads,
     masterCatalog,
     billingBaba,
+    billingBabaIntegration,
     integrationReconcile,
     visualSearch,
     delivery,

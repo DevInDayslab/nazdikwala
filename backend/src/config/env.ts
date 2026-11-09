@@ -1,3 +1,5 @@
+import type { IntegrationConfig } from "./integration.config.js";
+
 export interface Env {
   port: number;
   logLevel: string;
@@ -53,4 +55,6 @@ export interface Env {
   billingBabaLinkExchangePath: string;
   billingBabaFetchMock: boolean;
   integrationCredentialsKey: string;
+  /** Platform / inbound BB→NW auth; null when integration env vars are unset. */
+  integration: IntegrationConfig | null;
 }

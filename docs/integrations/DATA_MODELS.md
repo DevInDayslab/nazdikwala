@@ -237,7 +237,8 @@ Auto-match: `PHONE_E164_EXACT` only (BB `uq_parties_business_mobile_active` patt
 
 | Model | BB | NW |
 |-------|----|----|
-| Integration tables (except NW vendor_integrations) | PROPOSED | PROPOSED |
+| Integration tables (NW partner creds, idempotency, audit) | — | **EXISTING** (migration 0032) |
+| Integration tables (BB business_integrations, challenges) | **EXISTING** | — |
 | `online_orders` | EXISTING | — |
 | `vendor_integrations` | — | EXISTING |
 

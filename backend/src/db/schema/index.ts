@@ -14,3 +14,5 @@ export * from "./integration.js";
 export * from "./payments-ext.js";
 export * from "./delivery.js";
 export * from "./finance.js";
+export * from "./integration-platform.js";
+export * from "./integration-billing-baba.js";

@@ -1,0 +1,102 @@
+import type { FastifyInstance } from "fastify";
+import { authenticate } from "../middleware/authenticate.js";
+import { requireRoles } from "../middleware/authorize.js";
+import { createPlatformHmacPreHandler } from "../integrations/platform-hmac.middleware.js";
+import { PlatformSecretService } from "../integrations/platform-secret.service.js";
+import { createPartnerHmacPreHandler } from "../integrations/partner-hmac.middleware.js";
+
+export async function registerBillingBabaIntegrationRoutes(
+  app: FastifyInstance,
+) {
+  const config = app.config;
+  const platformHmac = createPlatformHmacPreHandler(config);
+  const integrationService = app.services?.billingBabaIntegration ?? null;
+  const partnerHmac =
+    integrationService && config.integration
+      ? createPartnerHmacPreHandler(integrationService)
+      : null;
+
+  app.post(
+    "/integrations/billing-baba/platform/ping",
+    { preHandler: [platformHmac] },
+    async (request, reply) => {
+      const body = request.body as { schema_version?: number } | undefined;
+      return reply.send({
+        data: {
+          schema_version: body?.schema_version ?? 1,
+          ok: true,
+        },
+      });
+    },
+  );
+
+  const adminRotate = [authenticate, requireRoles("ADMIN")];
+
+  app.post(
+    "/integrations/billing-baba/platform-secret/inbound/rotate",
+    { preHandler: adminRotate },
+    async (_request, reply) => {
+      const integration = config.integration;
+      if (!integration) {
+        return reply.status(503).send({
+          statusCode: 503,
+          message: "Integration is not configured",
+        });
+      }
+      const platform = new PlatformSecretService(
+        integration,
+        config.databaseUrl,
+      );
+      const rotated = await platform.rotateInboundBillingBabaSecret();
+      return reply.send({
+        data: {
+          schema_version: 1,
+          platform_secret: rotated.platform_secret,
+          grace_expires_at: rotated.grace_expires_at,
+          direction: "inbound",
+          counterpart: "billing_baba",
+        },
+      });
+    },
+  );
+
+  if (partnerHmac && integrationService) {
+    app.post(
+      "/integrations/billing-baba/partner/ping",
+      { preHandler: [partnerHmac] },
+      async (_request, reply) => {
+        return reply.send({
+          data: integrationService.partnerPing(),
+        });
+      },
+    );
+  }
+
+  app.post(
+    "/integrations/billing-baba/platform-secret/outbound/rotate",
+    { preHandler: adminRotate },
+    async (_request, reply) => {
+      const integration = config.integration;
+      if (!integration) {
+        return reply.status(503).send({
+          statusCode: 503,
+          message: "Integration is not configured",
+        });
+      }
+      const platform = new PlatformSecretService(
+        integration,
+        config.databaseUrl,
+      );
+      const rotated = await platform.rotateOutboundToBillingBabaSecret();
+      return reply.send({
+        data: {
+          schema_version: 1,
+          platform_secret: rotated.platform_secret,
+          grace_expires_at: rotated.grace_expires_at,
+          direction: "outbound",
+          counterpart: "billing_baba",
+        },
+      });
+    },
+  );
+}
