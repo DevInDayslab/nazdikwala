@@ -195,6 +195,56 @@ export const integrationStatusEnum = pgEnum("integration_status", [
   "DISCONNECTED",
 ]);
 
+export const integrationLinkHealthEnum = pgEnum("integration_link_health", [
+  "ok",
+  "degraded",
+  "error",
+]);
+
+export const integrationEntityTypeEnum = pgEnum("integration_entity_type", [
+  "PRODUCT_ITEM",
+  "ORDER",
+  "INVOICE_REF",
+  "MEDIA_ASSET",
+  "PARTY_CUSTOMER",
+]);
+
+export const integrationMappingStatusEnum = pgEnum("integration_mapping_status", [
+  "PENDING",
+  "ACTIVE",
+  "UNMAPPED",
+  "CONFLICT",
+  "DISABLED",
+  "ARCHIVED",
+]);
+
+export const integrationMatchMethodEnum = pgEnum("integration_match_method", [
+  "BARCODE_EXACT",
+  "SKU_EXACT",
+  "PHONE_E164_EXACT",
+  "MANUAL",
+  "RECONCILE_CREATE_PEER",
+  "REJECTED_AMBIGUOUS",
+]);
+
+export const integrationSyncRunTypeEnum = pgEnum("integration_sync_run_type", [
+  "INITIAL_RECONCILE",
+  "RECONNECT",
+  "PRICE_POLICY_RECONCILE",
+]);
+
+export const integrationSyncRunStatusEnum = pgEnum("integration_sync_run_status", [
+  "RUNNING",
+  "COMPLETED",
+  "FAILED",
+]);
+
+export const integrationReconcilePhaseEnum = pgEnum("integration_reconcile_phase", [
+  "MATCH",
+  "MEDIA",
+  "PARTY",
+]);
+
 export const deliveryPartnerVerificationStatusEnum = pgEnum(
   "delivery_partner_verification_status",
   ["PENDING", "VERIFIED", "REJECTED", "SUSPENDED"],

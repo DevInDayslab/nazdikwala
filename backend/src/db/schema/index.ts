@@ -10,6 +10,7 @@ export * from "./notifications.js";
 export * from "./messaging.js";
 export * from "./bookings.js";
 export * from "./platform.js";
+export * from "./integration.js";
 export * from "./payments-ext.js";
 export * from "./delivery.js";
 export * from "./finance.js";

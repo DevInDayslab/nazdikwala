@@ -24,8 +24,9 @@ import { EventTicketService } from "./event-ticket.service.js";
 import { DeliveryService } from "./delivery.service.js";
 import { WalletService } from "./wallet.service.js";
 import { SubscriptionService } from "./subscription.service.js";
+import { BillingBabaService } from "./billing-baba-integration.service.js";
+import { IntegrationReconcileService } from "./integration-reconcile.service.js";
 import {
-  BillingBabaService,
   DeviceService,
   MasterCatalogService,
   ReportService,
@@ -67,7 +68,15 @@ export function createServices(repos: Repositories, config: Env) {
   const device = new DeviceService(repos);
   const report = new ReportService(repos);
   const masterCatalog = new MasterCatalogService(repos);
-  const billingBaba = new BillingBabaService(repos);
+  const billingBaba = new BillingBabaService(repos, config);
+  const integrationReconcile = new IntegrationReconcileService(
+    repos,
+    config,
+    billingBaba,
+  );
+  billingBaba.setOnConnected((integrationId) => {
+    integrationReconcile.scheduleInitialReconcile(integrationId);
+  });
   const visualSearch = new VisualSearchService(repos, config, media);
   const delivery = new DeliveryService(repos, config, notificationDispatch);
   const eventTickets = new EventTicketService(repos, config);
@@ -98,6 +107,7 @@ export function createServices(repos: Repositories, config: Env) {
     ads,
     masterCatalog,
     billingBaba,
+    integrationReconcile,
     visualSearch,
     delivery,
     wallet,

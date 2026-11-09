@@ -8,6 +8,7 @@ import {
   validateParams,
   validateQuery,
 } from "../middleware/validate.js";
+import { createPartnerHmacPreHandler } from "../middleware/partner-hmac.js";
 import { badRequest } from "../utils/errors.js";
 import {
   adminAdCampaignsQuerySchema,
@@ -955,6 +956,18 @@ export async function registerWebhookRoutes(app: FastifyInstance) {
       return reply.status(400).send({ error: "Webhook processing failed" });
     }
   });
+
+  if (app.config.apiEnv !== "production") {
+    const partnerHmac = createPartnerHmacPreHandler(app.config);
+    app.post(
+      "/webhooks/billing-baba/_self-check",
+      { preHandler: partnerHmac },
+      async (request) => ({
+        accepted: true,
+        integration_id: (request as { integrationId?: string }).integrationId,
+      }),
+    );
+  }
 }
 
 export function verifyDevRelocateSecret(

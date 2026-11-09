@@ -8,6 +8,23 @@ export class AppError extends Error {
   }
 }
 
+export class IntegrationError extends AppError {
+  readonly code: string;
+  readonly retryable: boolean;
+
+  constructor(
+    message: string,
+    statusCode: number,
+    code: string,
+    retryable = false,
+  ) {
+    super(message, statusCode);
+    this.name = "IntegrationError";
+    this.code = code;
+    this.retryable = retryable;
+  }
+}
+
 export function badRequest(message: string) {
   return new AppError(message, 400);
 }
@@ -34,6 +51,15 @@ export function unprocessable(message: string) {
 
 export function tooManyRequests(message: string) {
   return new AppError(message, 429);
+}
+
+export function integrationError(
+  message: string,
+  statusCode: number,
+  code: string,
+  retryable = false,
+) {
+  return new IntegrationError(message, statusCode, code, retryable);
 }
 
 export function isPgUniqueViolation(error: unknown): boolean {

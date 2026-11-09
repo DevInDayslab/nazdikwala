@@ -1,0 +1,474 @@
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { randomUUID } from "node:crypto";
+import postgres from "postgres";
+
+import { buildApp } from "../src/app.js";
+import { getConfig } from "../src/config/index.js";
+import { BillingBabaLinkClient } from "../src/clients/billing-baba-link.client.js";
+import { IntegrationError } from "../src/utils/errors.js";
+import type { FastifyInstance } from "fastify";
+import { PARTNER_NONCE_HEADER } from "../src/middleware/partner-hmac.js";
+import { signPartnerPayload } from "../src/utils/partner-hmac.js";
+import {
+  installBillingBabaFetchMock,
+  resetBillingBabaMock,
+  seedBillingBabaChallenge,
+} from "./helpers/billing-baba-mock.js";
+import { ensureIntegrationMigrations } from "./helpers/integration-migrations.js";
+
+const TEST_CREDENTIALS_KEY = Buffer.alloc(32, 9).toString("base64");
+const BB_INTEGRATIONS_BASE = "http://billing-baba.test/api/integrations/v1";
+
+describe(
+  "billing baba integration phase A",
+  () => {
+    let app: FastifyInstance;
+    const hasDatabase = Boolean(process.env.DATABASE_URL);
+    const originalFetch = globalThis.fetch;
+    const uniqueSuffix = Date.now().toString().slice(-4);
+    let vendorCounter = 0;
+
+    function nextVendorPhone() {
+      vendorCounter += 1;
+      return `9${String(Date.now() + vendorCounter).slice(-9)}`;
+    }
+
+    function installMockFetch() {
+      globalThis.fetch = installBillingBabaFetchMock(
+        BB_INTEGRATIONS_BASE,
+      ) as unknown as typeof fetch;
+    }
+
+    beforeAll(
+      async () => {
+        process.env.NODE_ENV = "test";
+        process.env.API_ENV = "local";
+        process.env.JWT_SECRET = "test-secret";
+        process.env.JWT_REFRESH_SECRET = "test-refresh-secret";
+        process.env.MSG91_AUTH_KEY = "test-msg91-key";
+        process.env.BILLING_BABA_API = "http://billing-baba.test/api/v1";
+        process.env.BILLING_BABA_INTEGRATIONS_BASE_URL = BB_INTEGRATIONS_BASE;
+        process.env.BILLING_BABA_LINK_EXCHANGE_PATH = "link/exchange";
+        process.env.BILLING_BABA_FETCH_MOCK = "0";
+        process.env.INTEGRATION_CREDENTIALS_KEY = TEST_CREDENTIALS_KEY;
+
+        if (hasDatabase && process.env.DATABASE_URL) {
+          const client = postgres(process.env.DATABASE_URL, { max: 1 });
+          await ensureIntegrationMigrations(client);
+          await client.end();
+        }
+
+        app = buildApp();
+        await app.ready();
+      },
+      { timeout: 120_000 },
+    );
+
+    afterAll(async () => {
+      globalThis.fetch = originalFetch;
+      if (app) {
+        await app.close();
+      }
+    });
+
+    async function loginVendor(phone: string) {
+      const verifyResponse = await app.inject({
+        method: "POST",
+        url: "/v1/auth/vendor/otp/verify",
+        payload: { phone, otp: "123456" },
+      });
+      expect(verifyResponse.statusCode).toBe(200);
+      return (verifyResponse.json() as { accessToken: string }).accessToken;
+    }
+
+    async function ensureVendor(token: string) {
+      const createVendorResponse = await app.inject({
+        method: "POST",
+        url: "/v1/vendors",
+        headers: { authorization: `Bearer ${token}` },
+        payload: {
+          name: `BB Link Shop ${uniqueSuffix}-${randomUUID().slice(0, 8)}`,
+          latitude: 23.2599,
+          longitude: 77.4126,
+          locality: "Integration Colony",
+          vendorKind: "SHOP",
+          supportsDelivery: true,
+          deliveryFee: 20,
+          upiId: "shop@upi",
+        },
+      });
+      expect(createVendorResponse.statusCode).toBe(200);
+    }
+
+    async function completeLinkFor(
+      token: string,
+      challengeId: string,
+      code: string,
+      idempotencyKey = randomUUID(),
+    ) {
+      return app.inject({
+        method: "POST",
+        url: "/v1/vendors/me/integrations/billing-baba/link/complete",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "idempotency-key": idempotencyKey,
+        },
+        payload: {
+          schema_version: 1,
+          link_challenge_id: challengeId,
+          challenge_code: code,
+          idempotency_key: idempotencyKey,
+        },
+      });
+    }
+
+    it(
+      "completes link with verify + credential exchange",
+      async () => {
+        if (!hasDatabase) return;
+
+        resetBillingBabaMock();
+        installMockFetch();
+
+        const token = await loginVendor(nextVendorPhone());
+        await ensureVendor(token);
+
+        const challengeId = randomUUID();
+        seedBillingBabaChallenge(challengeId, "123456");
+
+        const completeResponse = await completeLinkFor(
+          token,
+          challengeId,
+          "123456",
+        );
+
+        expect(completeResponse.statusCode).toBe(200);
+        const body = completeResponse.json() as {
+          status: string;
+          integration_id: string;
+          partner_credentials_issued: boolean;
+        };
+        expect(body.status).toBe("CONNECTED");
+        expect(body.integration_id).toBeString();
+        expect(body.partner_credentials_issued).toBe(true);
+      },
+      { timeout: 30_000 },
+    );
+
+    it(
+      "rejects invalid challenge",
+      async () => {
+        if (!hasDatabase) return;
+
+        resetBillingBabaMock();
+        installMockFetch();
+
+        const token = await loginVendor(nextVendorPhone());
+        await ensureVendor(token);
+
+        const challengeId = randomUUID();
+        seedBillingBabaChallenge(challengeId, "123456");
+
+        const response = await completeLinkFor(token, challengeId, "000000");
+
+        expect(response.statusCode).toBe(401);
+        expect((response.json() as { code: string }).code).toBe(
+          "INVALID_LINK_CHALLENGE",
+        );
+      },
+      { timeout: 60_000 },
+    );
+
+    it(
+      "replays idempotent link completion",
+      async () => {
+        if (!hasDatabase) return;
+
+        resetBillingBabaMock();
+        installMockFetch();
+
+        const token = await loginVendor(nextVendorPhone());
+        await ensureVendor(token);
+
+        const challengeId = randomUUID();
+        const idempotencyKey = randomUUID();
+        seedBillingBabaChallenge(challengeId, "654321");
+
+        const first = await completeLinkFor(
+          token,
+          challengeId,
+          "654321",
+          idempotencyKey,
+        );
+        expect(first.statusCode).toBe(200);
+
+        const second = await completeLinkFor(
+          token,
+          challengeId,
+          "654321",
+          idempotencyKey,
+        );
+        expect(second.statusCode).toBe(200);
+        expect(second.json()).toEqual(first.json());
+      },
+      { timeout: 60_000 },
+    );
+
+    it(
+      "rejects second link when already connected",
+      async () => {
+        if (!hasDatabase) return;
+
+        resetBillingBabaMock();
+        installMockFetch();
+
+        const token = await loginVendor(nextVendorPhone());
+        await ensureVendor(token);
+
+        const challengeId = randomUUID();
+        seedBillingBabaChallenge(challengeId, "111111");
+
+        const first = await completeLinkFor(token, challengeId, "111111");
+        expect(first.statusCode).toBe(200);
+
+        const again = await completeLinkFor(
+          token,
+          randomUUID(),
+          "222222",
+        );
+        expect(again.statusCode).toBe(409);
+        expect((again.json() as { code: string }).code).toBe(
+          "INTEGRATION_ALREADY_LINKED",
+        );
+      },
+      { timeout: 60_000 },
+    );
+
+    it(
+      "reconnect preserves integration_id after error",
+      async () => {
+        if (!hasDatabase) return;
+
+        resetBillingBabaMock();
+        installMockFetch();
+
+        const token = await loginVendor(nextVendorPhone());
+        await ensureVendor(token);
+
+        const failChallenge = randomUUID();
+        seedBillingBabaChallenge(failChallenge, "333333");
+
+        const failed = await completeLinkFor(token, failChallenge, "000000");
+        expect(failed.statusCode).toBe(401);
+
+        const before = await app.inject({
+          method: "GET",
+          url: "/v1/vendors/me/integrations/billing-baba/status",
+          headers: { authorization: `Bearer ${token}` },
+        });
+        const integrationIdBefore = (before.json() as { integration_id: string })
+          .integration_id;
+        expect(integrationIdBefore).toBeString();
+
+        const okChallenge = randomUUID();
+        seedBillingBabaChallenge(okChallenge, "444444");
+        const ok = await completeLinkFor(token, okChallenge, "444444");
+        expect(ok.statusCode).toBe(200);
+        expect((ok.json() as { integration_id: string }).integration_id).toBe(
+          integrationIdBefore,
+        );
+      },
+      { timeout: 60_000 },
+    );
+
+    it("link client returns BB_NOT_CONFIGURED when unset", async () => {
+      const savedBase = process.env.BILLING_BABA_INTEGRATIONS_BASE_URL;
+      const savedExchange = process.env.BILLING_BABA_LINK_EXCHANGE_PATH;
+      const savedMock = process.env.BILLING_BABA_FETCH_MOCK;
+      process.env.BILLING_BABA_INTEGRATIONS_BASE_URL = "";
+      process.env.BILLING_BABA_LINK_EXCHANGE_PATH = "";
+      process.env.BILLING_BABA_FETCH_MOCK = "0";
+      const client = new BillingBabaLinkClient(getConfig());
+      try {
+        await client.verifyLink(randomUUID(), "123456");
+        expect.unreachable("should throw");
+      } catch (error) {
+        expect(error).toBeInstanceOf(IntegrationError);
+        expect((error as IntegrationError).code).toBe("BB_NOT_CONFIGURED");
+      } finally {
+        process.env.BILLING_BABA_INTEGRATIONS_BASE_URL = savedBase;
+        process.env.BILLING_BABA_LINK_EXCHANGE_PATH = savedExchange;
+        process.env.BILLING_BABA_FETCH_MOCK = savedMock;
+      }
+    });
+
+    it(
+      "partner hmac self-check accepts valid signed payload",
+      async () => {
+        if (!hasDatabase) return;
+
+        const token = await loginVendor(nextVendorPhone());
+        await ensureVendor(token);
+        resetBillingBabaMock();
+        installMockFetch();
+
+        const challengeId = randomUUID();
+        seedBillingBabaChallenge(challengeId, "999999");
+        const idempotencyKey = randomUUID();
+        const linked = await completeLinkFor(
+          token,
+          challengeId,
+          "999999",
+          idempotencyKey,
+        );
+        expect(linked.statusCode).toBe(200);
+
+        const integrationId = (linked.json() as { integration_id: string })
+          .integration_id;
+        const row =
+          await app.repos!.integration.findByIntegrationId(integrationId);
+        expect(row?.inboundPartnerSecretCiphertext).toBeString();
+
+        const secret = await app.services!.billingBaba.decryptInboundPartnerSecret(
+          row!,
+        );
+        expect(secret).toBeString();
+
+        const payload = JSON.stringify({ ping: true });
+        const { timestamp, signature, nonce } = signPartnerPayload(
+          secret!,
+          payload,
+        );
+
+        const response = await app.inject({
+          method: "POST",
+          url: "/v1/webhooks/billing-baba/_self-check",
+          headers: {
+            "content-type": "application/json",
+            "x-integration-timestamp": timestamp,
+            "x-integration-signature": signature,
+            [PARTNER_NONCE_HEADER]: nonce,
+            "x-integration-integration-id": integrationId,
+          },
+          payload: payload,
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect((response.json() as { accepted: boolean }).accepted).toBe(true);
+      },
+      { timeout: 60_000 },
+    );
+
+    it(
+      "rejects replayed partner nonce",
+      async () => {
+        if (!hasDatabase) return;
+
+        const token = await loginVendor(nextVendorPhone());
+        await ensureVendor(token);
+        resetBillingBabaMock();
+        installMockFetch();
+
+        const challengeId = randomUUID();
+        seedBillingBabaChallenge(challengeId, "888888");
+        const linked = await completeLinkFor(token, challengeId, "888888");
+        expect(linked.statusCode).toBe(200);
+
+        const integrationId = (linked.json() as { integration_id: string })
+          .integration_id;
+        const row =
+          await app.repos!.integration.findByIntegrationId(integrationId);
+        const secret = await app.services!.billingBaba.decryptInboundPartnerSecret(
+          row!,
+        );
+
+        const payload = JSON.stringify({ ping: true });
+        const { timestamp, signature, nonce } = signPartnerPayload(
+          secret!,
+          payload,
+        );
+        const headers = {
+          "content-type": "application/json",
+          "x-integration-timestamp": timestamp,
+          "x-integration-signature": signature,
+          [PARTNER_NONCE_HEADER]: nonce,
+          "x-integration-integration-id": integrationId,
+        };
+
+        const first = await app.inject({
+          method: "POST",
+          url: "/v1/webhooks/billing-baba/_self-check",
+          headers,
+          payload,
+        });
+        expect(first.statusCode).toBe(200);
+
+        const replay = await app.inject({
+          method: "POST",
+          url: "/v1/webhooks/billing-baba/_self-check",
+          headers,
+          payload,
+        });
+        expect(replay.statusCode).toBe(401);
+        expect((replay.json() as { code: string }).code).toBe(
+          "INTEGRATION_NONCE_REPLAY",
+        );
+      },
+      { timeout: 60_000 },
+    );
+
+    it(
+      "rejects webhooks when inbound credential is revoked",
+      async () => {
+        if (!hasDatabase) return;
+
+        const token = await loginVendor(nextVendorPhone());
+        await ensureVendor(token);
+        resetBillingBabaMock();
+        installMockFetch();
+
+        const challengeId = randomUUID();
+        seedBillingBabaChallenge(challengeId, "777777");
+        const linked = await completeLinkFor(token, challengeId, "777777");
+        expect(linked.statusCode).toBe(200);
+
+        const integrationId = (linked.json() as { integration_id: string })
+          .integration_id;
+        const row =
+          await app.repos!.integration.findByIntegrationId(integrationId);
+        await app.repos!.integration.updateById(row!.id, {
+          inboundPartnerSecretRevokedAt: new Date(),
+        });
+
+        const secret = await app.services!.billingBaba.decryptInboundPartnerSecret(
+          row!,
+        );
+        const payload = JSON.stringify({ ping: true });
+        const { timestamp, signature, nonce } = signPartnerPayload(
+          secret!,
+          payload,
+        );
+
+        const response = await app.inject({
+          method: "POST",
+          url: "/v1/webhooks/billing-baba/_self-check",
+          headers: {
+            "content-type": "application/json",
+            "x-integration-timestamp": timestamp,
+            "x-integration-signature": signature,
+            [PARTNER_NONCE_HEADER]: nonce,
+            "x-integration-integration-id": integrationId,
+          },
+          payload,
+        });
+
+        expect(response.statusCode).toBe(401);
+        expect((response.json() as { code: string }).code).toBe(
+          "INTEGRATION_CREDENTIAL_REVOKED",
+        );
+      },
+      { timeout: 60_000 },
+    );
+  },
+  { timeout: 60_000 },
+);

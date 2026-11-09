@@ -193,62 +193,6 @@ function serializeMasterProductRequest(
 
 export { serializeMasterProductRequest };
 
-export class BillingBabaService {
-  constructor(private readonly repos: Repositories) {}
-
-  /**
-   * Billing Baba external API is not available in this environment.
-   * This service persists integration intent and exposes sync status only.
-   */
-  async connect(userId: string, externalStoreId?: string) {
-    const vendor = await this.repos.vendor.findByOwnerUserId(userId);
-    if (!vendor) {
-      throw notFound("Vendor profile not found");
-    }
-
-    const integration = await this.repos.integration.upsert({
-      vendorId: vendor.id,
-      provider: "BILLING_BABA",
-      status: "PENDING",
-      externalStoreId,
-      lastError:
-        "Billing Baba API credentials are not configured. Integration is queued.",
-    });
-
-    return {
-      id: integration.id,
-      provider: integration.provider,
-      status: integration.status,
-      externalStoreId: integration.externalStoreId,
-      message:
-        "Billing Baba sync is registered but external API credentials are required to complete connection.",
-    };
-  }
-
-  async getStatus(userId: string) {
-    const vendor = await this.repos.vendor.findByOwnerUserId(userId);
-    if (!vendor) {
-      throw notFound("Vendor profile not found");
-    }
-
-    const integration = await this.repos.integration.findByVendorAndProvider(
-      vendor.id,
-      "BILLING_BABA",
-    );
-    if (!integration) {
-      return { connected: false };
-    }
-
-    return {
-      connected: integration.status === "CONNECTED",
-      status: integration.status,
-      externalStoreId: integration.externalStoreId,
-      lastSyncAt: integration.lastSyncAt?.toISOString() ?? null,
-      lastError: integration.lastError,
-    };
-  }
-}
-
 export class VisualSearchService {
   constructor(
     private readonly repos: Repositories,

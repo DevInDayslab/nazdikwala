@@ -17,7 +17,7 @@ import {
   registerAdminRoutes,
   registerWebhookRoutes,
 } from "./routes/admin.routes.js";
-import { AppError } from "./utils/errors.js";
+import { AppError, IntegrationError } from "./utils/errors.js";
 
 function publicErrorMessage(
   message: string,
@@ -95,11 +95,16 @@ export function buildApp() {
       request.log.error({ err: error }, "request failed");
     }
 
-    void reply.status(statusCode).send({
+    const payload: Record<string, unknown> = {
       statusCode,
       error: statusCode >= 500 ? "Internal Server Error" : error.name,
       message: publicErrorMessage(error.message, statusCode, config.nodeEnv),
-    });
+    };
+    if (error instanceof IntegrationError) {
+      payload.code = error.code;
+      payload.retryable = error.retryable;
+    }
+    void reply.status(statusCode).send(payload);
   });
 
   if (config.databaseUrl) {

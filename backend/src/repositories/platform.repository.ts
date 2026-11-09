@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, inArray, isNull, lte, or, sql, asc } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
+import { isPgUniqueViolation } from "../utils/errors.js";
 import type * as schema from "../db/schema/index.js";
 import {
   adCampaigns,
@@ -14,6 +15,7 @@ import {
   reports,
   serviceBookings,
   userDevices,
+  integrationPartnerNonces,
   vendorIntegrations,
   whatsappEvents,
 } from "../db/schema/index.js";
@@ -744,6 +746,8 @@ export class MasterCatalogRepository {
   }
 }
 
+export type VendorIntegrationRow = typeof vendorIntegrations.$inferSelect;
+
 export class IntegrationRepository {
   constructor(private readonly db: PostgresJsDatabase<typeof schema>) {}
 
@@ -764,28 +768,50 @@ export class IntegrationRepository {
     return rows[0] ?? null;
   }
 
+  async findByIntegrationId(integrationId: string) {
+    const rows = await this.db
+      .select()
+      .from(vendorIntegrations)
+      .where(eq(vendorIntegrations.integrationId, integrationId))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
   async upsert(input: {
     vendorId: string;
     provider: (typeof vendorIntegrations.$inferInsert)["provider"];
     status: (typeof vendorIntegrations.$inferInsert)["status"];
-    externalStoreId?: string;
-    config?: Record<string, unknown>;
+    externalStoreId?: string | null;
+    settings?: Record<string, unknown>;
     lastError?: string | null;
+    integrationId?: string | null;
+    billingBabaBusinessId?: string | null;
+    linkHealth?: VendorIntegrationRow["linkHealth"];
+    lastEventAt?: Date | null;
+    lastBbContactAt?: Date | null;
   }) {
     const existing = await this.findByVendorAndProvider(
       input.vendorId,
       input.provider,
     );
+    const patch: Partial<typeof vendorIntegrations.$inferInsert> = {
+      status: input.status,
+      externalStoreId: input.externalStoreId,
+      settings: input.settings,
+      lastError: input.lastError,
+      billingBabaBusinessId: input.billingBabaBusinessId,
+      linkHealth: input.linkHealth,
+      lastEventAt: input.lastEventAt,
+      lastBbContactAt: input.lastBbContactAt,
+      updatedAt: new Date(),
+    };
+    if (input.integrationId !== undefined) {
+      patch.integrationId = input.integrationId;
+    }
     if (existing) {
       const rows = await this.db
         .update(vendorIntegrations)
-        .set({
-          status: input.status,
-          externalStoreId: input.externalStoreId,
-          config: input.config,
-          lastError: input.lastError,
-          updatedAt: new Date(),
-        })
+        .set(patch)
         .where(eq(vendorIntegrations.id, existing.id))
         .returning();
       return rows[0];
@@ -793,9 +819,58 @@ export class IntegrationRepository {
 
     const rows = await this.db
       .insert(vendorIntegrations)
-      .values(input)
+      .values({
+        vendorId: input.vendorId,
+        provider: input.provider,
+        status: input.status,
+        externalStoreId: input.externalStoreId,
+        settings: input.settings ?? {},
+        lastError: input.lastError,
+        integrationId: input.integrationId,
+        billingBabaBusinessId: input.billingBabaBusinessId,
+        linkHealth: input.linkHealth,
+        lastEventAt: input.lastEventAt,
+        lastBbContactAt: input.lastBbContactAt,
+      })
       .returning();
     return rows[0];
+  }
+
+  async updateById(
+    id: string,
+    patch: Partial<typeof vendorIntegrations.$inferInsert>,
+  ) {
+    const rows = await this.db
+      .update(vendorIntegrations)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(eq(vendorIntegrations.id, id))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  /** Returns false when nonce was already recorded (replay). */
+  async recordPartnerNonce(
+    integrationId: string,
+    nonce: string,
+    expiresAt: Date,
+  ): Promise<boolean> {
+    await this.db
+      .delete(integrationPartnerNonces)
+      .where(lte(integrationPartnerNonces.expiresAt, new Date()));
+
+    try {
+      await this.db.insert(integrationPartnerNonces).values({
+        integrationId,
+        nonce,
+        expiresAt,
+      });
+      return true;
+    } catch (error) {
+      if (isPgUniqueViolation(error)) {
+        return false;
+      }
+      throw error;
+    }
   }
 }
 

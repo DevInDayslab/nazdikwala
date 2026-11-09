@@ -46,4 +46,11 @@ export interface Env {
   };
   adminPhones: string[];
   devRelocateSecret: string;
+  billingBabaApi: string;
+  /** ASSUMPTION: BB integrations API root, e.g. https://host/api/integrations/v1 */
+  billingBabaIntegrationsBaseUrl: string;
+  /** Required when BILLING_BABA_FETCH_MOCK is off — relative path for credential exchange */
+  billingBabaLinkExchangePath: string;
+  billingBabaFetchMock: boolean;
+  integrationCredentialsKey: string;
 }

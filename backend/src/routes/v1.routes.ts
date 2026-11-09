@@ -117,6 +117,13 @@ import {
   ticketIdParamsSchema,
   ticketScanBodySchema,
 } from "../validators/index.js";
+import {
+  billingBabaConnectBodySchema,
+  billingBabaLinkCompleteBodySchema,
+  entityMappingIdParamsSchema,
+  entityMappingPatchBodySchema,
+  entityMappingsListQuerySchema,
+} from "../validators/billing-baba-integration.js";
 import { verifyDevRelocateSecret } from "./admin.routes.js";
 
 const paymentOrderBodySchema = z.object({ orderId: z.string().uuid() });
@@ -2304,11 +2311,19 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   app.post(
     "/vendors/me/integrations/billing-baba/connect",
-    { preHandler: [authenticate, requireVendor] },
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(billingBabaConnectBodySchema),
+      ],
+    },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
-      const body = (request.body ?? {}) as { externalStoreId?: string };
-      return services.billingBaba.connect(user.id, body.externalStoreId);
+      const body = request.body as ReturnType<
+        typeof billingBabaConnectBodySchema.parse
+      >;
+      return services.billingBaba.connect(user.id, body);
     },
   );
 
@@ -2318,6 +2333,90 @@ export async function registerV1Routes(app: FastifyInstance) {
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       return services.billingBaba.getStatus(user.id);
+    },
+  );
+
+  app.get(
+    "/vendors/me/integrations/billing-baba/status",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.billingBaba.getLinkStatus(user.id);
+    },
+  );
+
+  app.post(
+    "/vendors/me/integrations/billing-baba/link/complete",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(billingBabaLinkCompleteBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as z.infer<typeof billingBabaLinkCompleteBodySchema>;
+      const idempotencyKey = request.headers["idempotency-key"] as
+        | string
+        | undefined;
+      return services.billingBaba.completeLink(user.id, body, idempotencyKey);
+    },
+  );
+
+  app.get(
+    "/vendors/me/integrations/billing-baba/reconciliation",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.integrationReconcile.getReconciliationStatus(user.id);
+    },
+  );
+
+  app.get(
+    "/vendors/me/integrations/billing-baba/entity-mappings",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateQuery(entityMappingsListQuerySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const query = request.query as z.infer<typeof entityMappingsListQuerySchema>;
+      return services.integrationReconcile.listEntityMappings(user.id, {
+        entityType: query.entity_type,
+        mappingStatus: query.mapping_status,
+        cursor: query.cursor,
+        limit: query.limit,
+      });
+    },
+  );
+
+  app.patch(
+    "/vendors/me/integrations/billing-baba/entity-mappings/:entityMappingId",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(entityMappingIdParamsSchema),
+        validateBody(entityMappingPatchBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const params = request.params as z.infer<typeof entityMappingIdParamsSchema>;
+      const body = request.body as z.infer<typeof entityMappingPatchBodySchema>;
+      const idempotencyKey = request.headers["idempotency-key"] as
+        | string
+        | undefined;
+      return services.integrationReconcile.patchEntityMapping(
+        user.id,
+        params.entityMappingId,
+        body,
+        idempotencyKey,
+      );
     },
   );
 

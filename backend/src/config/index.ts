@@ -105,5 +105,16 @@ export function getConfig(): Env {
       .map((phone) => phone.trim())
       .filter(Boolean),
     devRelocateSecret: process.env.DEV_RELOCATE_SECRET ?? "",
+    billingBabaApi: (process.env.BILLING_BABA_API ?? "").replace(/\/$/, ""),
+    billingBabaIntegrationsBaseUrl: (
+      process.env.BILLING_BABA_INTEGRATIONS_BASE_URL ?? ""
+    ).replace(/\/$/, ""),
+    billingBabaLinkExchangePath: (
+      process.env.BILLING_BABA_LINK_EXCHANGE_PATH ?? ""
+    ).replace(/^\//, ""),
+    billingBabaFetchMock:
+      process.env.BILLING_BABA_FETCH_MOCK === "1" ||
+      process.env.BILLING_BABA_FETCH_MOCK === "true",
+    integrationCredentialsKey: process.env.INTEGRATION_CREDENTIALS_KEY ?? "",
   };
 }
