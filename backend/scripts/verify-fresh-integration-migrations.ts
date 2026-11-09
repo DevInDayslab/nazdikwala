@@ -1,5 +1,5 @@
 /**
- * Applies 0031 → 0032 → 0033 on a throwaway DB with pre-integration baseline tables only.
+ * Applies 0031 → 0035 on a throwaway DB with pre-integration baseline tables only.
  * Run from backend/: bun run scripts/verify-fresh-integration-migrations.ts
  */
 import { readFileSync } from "node:fs";
@@ -10,6 +10,8 @@ const MIGRATIONS = [
   "0031_vendor_integrations_phase_a.sql",
   "0032_integration_phase_b.sql",
   "0033_integration_partner_credentials.sql",
+  "0034_integration_phase_c.sql",
+  "0035_integration_phase_d.sql",
 ] as const;
 
 function urlWithDb(databaseUrl: string, dbName: string) {
@@ -52,6 +54,16 @@ await client.unsafe(`
     updated_at timestamptz DEFAULT now() NOT NULL
   );
   CREATE TABLE products (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL
+  );
+  CREATE TABLE vendors (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL
+  );
+  CREATE TABLE inventory (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+    product_id uuid NOT NULL UNIQUE
+  );
+  CREATE TABLE orders (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL
   );
 `);
@@ -97,6 +109,28 @@ const checks = await client<{ name: string; ok: boolean }[]>`
            SELECT 1 FROM pg_indexes
            WHERE indexname = 'integration_sync_runs_running_uidx'
          )
+  UNION ALL
+  SELECT 'integration_events',
+         to_regclass('public.integration_events') IS NOT NULL
+  UNION ALL
+  SELECT 'integration_outbound',
+         to_regclass('public.integration_outbound_deliveries') IS NOT NULL
+  UNION ALL
+  SELECT 'integration_reservations',
+         to_regclass('public.integration_marketplace_reservations') IS NOT NULL
+  UNION ALL
+  SELECT 'inventory_bb_column',
+         EXISTS (
+           SELECT 1 FROM information_schema.columns
+           WHERE table_name = 'inventory' AND column_name = 'available_to_sell_quantity'
+         )
+  UNION ALL
+  SELECT 'order_mapping_col',
+         EXISTS (
+           SELECT 1 FROM information_schema.columns
+           WHERE table_name = 'integration_entity_mappings'
+             AND column_name = 'nazdikwala_order_id'
+         )
 `;
 
 await client.end();
@@ -107,8 +141,8 @@ await adminDrop.end();
 
 const failed = checks.filter((row) => !row.ok);
 if (failed.length > 0) {
-  console.error("Fresh 0031→0032→0033 checks failed:", failed);
+  console.error("Fresh 0031→0035 checks failed:", failed);
   process.exit(1);
 }
 
-console.info("Fresh 0031→0032→0033 migrations OK");
+console.info("Fresh 0031→0035 migrations OK");

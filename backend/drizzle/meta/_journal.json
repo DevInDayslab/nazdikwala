@@ -239,6 +239,20 @@
       "when": 1790600000000,
       "tag": "0033_integration_partner_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1790700000000,
+      "tag": "0034_integration_phase_c",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1790800000000,
+      "tag": "0035_integration_phase_d",
+      "breakpoints": true
     }
   ]
 }

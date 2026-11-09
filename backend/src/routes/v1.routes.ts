@@ -124,6 +124,11 @@ import {
   entityMappingPatchBodySchema,
   entityMappingsListQuerySchema,
 } from "../validators/billing-baba-integration.js";
+import {
+  priceReconcileBodySchema,
+  pricingSettingsPatchSchema,
+  reservationCreateBodySchema,
+} from "../validators/integration-sync.js";
 import { verifyDevRelocateSecret } from "./admin.routes.js";
 
 const paymentOrderBodySchema = z.object({ orderId: z.string().uuid() });
@@ -2391,6 +2396,114 @@ export async function registerV1Routes(app: FastifyInstance) {
         cursor: query.cursor,
         limit: query.limit,
       });
+    },
+  );
+
+  app.patch(
+    "/vendors/me/integrations/billing-baba/settings",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(pricingSettingsPatchSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as z.infer<typeof pricingSettingsPatchSchema>;
+      const idempotencyKey = request.headers["idempotency-key"] as
+        | string
+        | undefined;
+      return services.integrationPricing.patchSettings(user.id, body, idempotencyKey);
+    },
+  );
+
+  app.post(
+    "/vendors/me/integrations/billing-baba/pricing/reconcile",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(priceReconcileBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as z.infer<typeof priceReconcileBodySchema>;
+      return services.integrationPricing.triggerPriceReconcile(user.id, body);
+    },
+  );
+
+  app.post(
+    "/vendors/me/integrations/billing-baba/reservations",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(reservationCreateBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as z.infer<typeof reservationCreateBodySchema>;
+      return services.integrationAvailability.createReservation(user.id, body);
+    },
+  );
+
+  app.post(
+    "/vendors/me/integrations/billing-baba/reservations/:reservationId/release",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(z.object({ reservationId: z.string().uuid() })),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const params = request.params as { reservationId: string };
+      return services.integrationAvailability.releaseReservation(
+        user.id,
+        params.reservationId,
+      );
+    },
+  );
+
+  app.post(
+    "/vendors/me/integrations/billing-baba/reservations/:reservationId/consume",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(z.object({ reservationId: z.string().uuid() })),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const params = request.params as { reservationId: string };
+      return services.integrationAvailability.consumeReservation(
+        user.id,
+        params.reservationId,
+      );
+    },
+  );
+
+  app.get(
+    "/vendors/me/orders/:orderId/billing-baba",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(z.object({ orderId: z.string().uuid() })),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const params = request.params as { orderId: string };
+      return services.integrationOrderBridge.getOrderBillingBabaRef(
+        user.id,
+        params.orderId,
+      );
     },
   );
 

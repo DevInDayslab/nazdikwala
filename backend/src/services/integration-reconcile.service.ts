@@ -6,6 +6,7 @@ import {
 import type { Repositories } from "../repositories/index.js";
 import type { ReconcileCounters } from "../repositories/integration-sync.repository.js";
 import type { BillingBabaService } from "./billing-baba-integration.service.js";
+import type { IntegrationPricingService } from "./integration-pricing.service.js";
 import {
   assertMappingStatusTransition,
   buildBbItemIndex,
@@ -28,11 +29,17 @@ const PROVIDER = "BILLING_BABA" as const;
 const PRODUCT_BATCH = 50;
 
 export class IntegrationReconcileService {
+  private pricing: IntegrationPricingService | null = null;
+
   constructor(
     private readonly repos: Repositories,
     private readonly config: Env,
     private readonly billingBaba: BillingBabaService,
   ) {}
+
+  setPricingService(pricing: IntegrationPricingService) {
+    this.pricing = pricing;
+  }
 
   scheduleInitialReconcile(integrationId: string) {
     void this.startInitialReconcile(integrationId).catch(() => {
@@ -159,6 +166,9 @@ export class IntegrationReconcileService {
         if (batch.length === 0) {
           break;
         }
+
+        await this.repos.integrationOps.touchSyncRunHeartbeat(syncRunId);
+        await this.repos.integrationOps.touchCheckpointHeartbeat(checkpoint.id);
 
         for (const product of batch) {
           let outcome = matchProductToBbItem(product, bbIndex, nwIndex);
@@ -513,6 +523,19 @@ export class IntegrationReconcileService {
       vendor.id,
       JSON.stringify(response),
     );
+
+    if (
+      body.pricing?.marketplace_pricing_source_override !== undefined &&
+      integration.integrationId &&
+      this.pricing
+    ) {
+      this.pricing.scheduleSingleMappingReconcile(
+        integration.integrationId,
+        integration.id,
+        mapping.id,
+      );
+    }
+
     return response;
   }
 }

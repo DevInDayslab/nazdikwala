@@ -1,0 +1,5 @@
+ALTER TABLE "integration_entity_mappings" ADD COLUMN "nazdikwala_order_id" uuid;--> statement-breakpoint
+ALTER TABLE "integration_entity_mappings" ADD CONSTRAINT "integration_entity_mappings_nazdikwala_order_id_orders_id_fk" FOREIGN KEY ("nazdikwala_order_id") REFERENCES "public"."orders"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "integration_entity_mappings_order_uidx" ON "integration_entity_mappings" USING btree ("integration_id","nazdikwala_order_id") WHERE "integration_entity_mappings"."entity_type" = 'ORDER' AND "nazdikwala_order_id" is not null;--> statement-breakpoint
+CREATE UNIQUE INDEX "integration_entity_mappings_invoice_per_order_uidx" ON "integration_entity_mappings" USING btree ("integration_id","nazdikwala_order_id") WHERE "integration_entity_mappings"."entity_type" = 'INVOICE_REF' AND "nazdikwala_order_id" is not null;--> statement-breakpoint
+ALTER TABLE "integration_marketplace_reservations" ADD COLUMN "movement_intent_sent_at" timestamp with time zone;

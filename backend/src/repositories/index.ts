@@ -24,6 +24,7 @@ import {
   TableBookingsRepository,
 } from "../repositories/verticals.repository.js";
 import { IntegrationSyncRepository } from "../repositories/integration-sync.repository.js";
+import { IntegrationOpsRepository } from "../repositories/integration-ops.repository.js";
 import {
   AdRepository,
   DeviceRepository,
@@ -65,6 +66,7 @@ export function createRepositories(db: PostgresJsDatabase<typeof schema>) {
     masterCatalog: new MasterCatalogRepository(db),
     integration: new IntegrationRepository(db),
     integrationSync: new IntegrationSyncRepository(db),
+    integrationOps: new IntegrationOpsRepository(db),
     notificationDelivery: new NotificationDeliveryRepository(db),
     wallet: new WalletRepository(db),
     subscription: new SubscriptionRepository(db),

@@ -116,6 +116,26 @@ export function getConfig(): Env {
     billingBabaFetchMock:
       process.env.BILLING_BABA_FETCH_MOCK === "1" ||
       process.env.BILLING_BABA_FETCH_MOCK === "true",
+    billingBabaWebhookEntityPath: (
+      process.env.BILLING_BABA_WEBHOOK_ENTITY_PATH ?? "/webhooks/nazdikwala"
+    ).replace(/^\//, ""),
+    billingBabaWebhookOrdersPath: (
+      process.env.BILLING_BABA_WEBHOOK_ORDERS_PATH ?? "/webhooks/nazdikwala/orders"
+    ).replace(/^\//, ""),
+    billingBabaWebhookMovementPath: (
+      process.env.BILLING_BABA_WEBHOOK_MOVEMENT_PATH ??
+      process.env.BILLING_BABA_WEBHOOK_ENTITY_PATH ??
+      "/webhooks/nazdikwala"
+    ).replace(/^\//, ""),
+    integrationSyncStaleMs: Number(
+      process.env.INTEGRATION_SYNC_STALE_MS ?? 15 * 60 * 1000,
+    ),
+    integrationOutboxPollMs: Number(
+      process.env.INTEGRATION_OUTBOX_POLL_MS ?? 5_000,
+    ),
+    integrationNonceCleanupMarginSec: Number(
+      process.env.INTEGRATION_NONCE_CLEANUP_MARGIN_SEC ?? 60,
+    ),
     integrationCredentialsKey: process.env.INTEGRATION_CREDENTIALS_KEY ?? "",
     integration: loadIntegrationConfig(process.env),
   };

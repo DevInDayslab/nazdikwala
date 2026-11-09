@@ -231,6 +231,15 @@ export class IntegrationSyncRepository {
     return rows[0]?.count ?? 0;
   }
 
+  async findSyncRunById(id: string) {
+    const rows = await this.db
+      .select()
+      .from(integrationSyncRuns)
+      .where(eq(integrationSyncRuns.id, id))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
   async findRunningSyncRun(integrationId: string) {
     const rows = await this.db
       .select()
@@ -320,6 +329,30 @@ export class IntegrationSyncRepository {
         entityType: "PRODUCT_ITEM",
         phase: "MATCH",
         bbItemsIndexed: false,
+      })
+      .returning();
+    return created[0];
+  }
+
+  async updateCheckpointByRun(
+    syncRunId: string,
+    patch: Partial<typeof integrationReconciliationCheckpoints.$inferInsert>,
+  ) {
+    const rows = await this.db
+      .update(integrationReconciliationCheckpoints)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(eq(integrationReconciliationCheckpoints.syncRunId, syncRunId))
+      .returning();
+    if (rows[0]) {
+      return rows[0];
+    }
+    const created = await this.db
+      .insert(integrationReconciliationCheckpoints)
+      .values({
+        syncRunId,
+        entityType: "PRODUCT_ITEM",
+        phase: "MATCH",
+        ...patch,
       })
       .returning();
     return created[0];
