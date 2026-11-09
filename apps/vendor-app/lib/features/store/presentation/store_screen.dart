@@ -21,6 +21,7 @@ enum StoreMenuItem {
   growthAds,
   offersHappyHour,
   storeProfileQr,
+  integrationsBillingBaba,
   logout,
 }
 
@@ -188,6 +189,18 @@ class StoreScreen extends StatelessWidget {
                         iconBackground: const Color(0xFFEFF6FF),
                         onTap: () =>
                             onMenuItemTap?.call(StoreMenuItem.storeProfileQr),
+                      ),
+                      VGapPx(10),
+                      _StoreMenuTile(
+                        key: const Key('store_menu_integrations_bb'),
+                        title: 'Integrations',
+                        subtitle: 'Billing Baba POS',
+                        icon: LucideIcons.link2,
+                        iconColor: const Color(0xFF0F766E),
+                        iconBackground: const Color(0xFFE6FFFA),
+                        onTap: () => onMenuItemTap?.call(
+                          StoreMenuItem.integrationsBillingBaba,
+                        ),
                       ),
                       VGapPx(10),
                       _StoreMenuTile(

@@ -119,7 +119,10 @@ import {
 } from "../validators/index.js";
 import {
   billingBabaConnectBodySchema,
+  billingBabaDisconnectBodySchema,
   billingBabaLinkCompleteBodySchema,
+  billingBabaLinkPreviewBodySchema,
+  billingBabaReconnectBodySchema,
   entityMappingIdParamsSchema,
   entityMappingPatchBodySchema,
   entityMappingsListQuerySchema,
@@ -2351,6 +2354,45 @@ export async function registerV1Routes(app: FastifyInstance) {
   );
 
   app.post(
+    "/vendors/me/integrations/billing-baba/link/preview",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(billingBabaLinkPreviewBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      const integration = services.billingBabaIntegration;
+      if (!integration) {
+        const { integrationError } = await import("../utils/errors.js");
+        throw integrationError(
+          "Integration is not configured",
+          503,
+          "INTEGRATION_NOT_CONFIGURED",
+          false,
+        );
+      }
+      const { forbidden } = await import("../utils/errors.js");
+      if (!vendor.ownerUserId || vendor.ownerUserId !== user.id) {
+        throw forbidden("Only the vendor owner can link Billing Baba");
+      }
+      const body = request.body as z.infer<typeof billingBabaLinkPreviewBodySchema>;
+      return integration.linkPreview(
+        vendor.id,
+        user.id,
+        {
+          linkChallengeId: body.link_challenge_id,
+          challengeCode: body.challenge_code,
+        },
+        request.ip,
+      );
+    },
+  );
+
+  app.post(
     "/vendors/me/integrations/billing-baba/link/complete",
     {
       preHandler: [
@@ -2361,11 +2403,87 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
       const body = request.body as z.infer<typeof billingBabaLinkCompleteBodySchema>;
-      const idempotencyKey = request.headers["idempotency-key"] as
-        | string
-        | undefined;
+      const idempotencyKey =
+        (request.headers["idempotency-key"] as string | undefined)?.trim() ||
+        body.idempotency_key;
+      const integration = services.billingBabaIntegration;
+      if (integration) {
+        if (!vendor.ownerUserId || vendor.ownerUserId !== user.id) {
+          const { forbidden } = await import("../utils/errors.js");
+          throw forbidden("Only the vendor owner can complete Billing Baba linking");
+        }
+        return integration.linkComplete({
+          vendorId: vendor.id,
+          userId: user.id,
+          linkChallengeId: body.link_challenge_id,
+          challengeCode: body.challenge_code,
+          idempotencyKey,
+        });
+      }
       return services.billingBaba.completeLink(user.id, body, idempotencyKey);
+    },
+  );
+
+  app.post(
+    "/vendors/me/integrations/billing-baba/disconnect",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(billingBabaDisconnectBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      const integration = services.billingBabaIntegration;
+      if (!integration) {
+        const { integrationError } = await import("../utils/errors.js");
+        throw integrationError(
+          "Integration is not configured",
+          503,
+          "INTEGRATION_NOT_CONFIGURED",
+          false,
+        );
+      }
+      if (!vendor.ownerUserId || vendor.ownerUserId !== user.id) {
+        const { forbidden } = await import("../utils/errors.js");
+        throw forbidden("Only the vendor owner can disconnect Billing Baba");
+      }
+      return integration.disconnect(vendor.id, user.id);
+    },
+  );
+
+  app.post(
+    "/vendors/me/integrations/billing-baba/reconnect",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(billingBabaReconnectBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      const body = request.body as z.infer<typeof billingBabaReconnectBodySchema>;
+      const integration = services.billingBabaIntegration;
+      if (!integration) {
+        const { integrationError } = await import("../utils/errors.js");
+        throw integrationError(
+          "Integration is not configured",
+          503,
+          "INTEGRATION_NOT_CONFIGURED",
+          false,
+        );
+      }
+      if (!vendor.ownerUserId || vendor.ownerUserId !== user.id) {
+        const { forbidden } = await import("../utils/errors.js");
+        throw forbidden("Only the vendor owner can reconnect Billing Baba");
+      }
+      return integration.reconnect(vendor.id, user.id, body.idempotency_key);
     },
   );
 

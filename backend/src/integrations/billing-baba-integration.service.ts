@@ -17,6 +17,7 @@ import { IntegrationErrors } from "./integration-app-error.js";
 import { assertTransition } from "./integration-state-machine.js";
 import { BillingBabaApiClient } from "./billing-baba-api-client.js";
 import { BillingBabaIntegrationRepository } from "./billing-baba-integration.repository.js";
+import { assertVendorLinkPreviewRateLimits } from "./integration-preview-rate-limit.js";
 
 type Db = PostgresJsDatabase<typeof schema>;
 
@@ -86,6 +87,36 @@ export class BillingBabaIntegrationService {
           : row.lastError
             ? "error"
             : "degraded",
+    };
+  }
+
+  async linkPreview(
+    vendorId: string,
+    _userId: string,
+    body: {
+      linkChallengeId?: string;
+      challengeCode?: string;
+    },
+    clientIp = "unknown",
+  ) {
+    assertVendorLinkPreviewRateLimits(
+      this.integration,
+      vendorId,
+      clientIp,
+    );
+
+    const preview = await this.bbClient.linkPreview({
+      schema_version: 1,
+      link_challenge_id: body.linkChallengeId,
+      challenge_code: body.challengeCode,
+    });
+
+    return {
+      schema_version: 1,
+      link_challenge_id: preview.link_challenge_id,
+      billing_baba_business_id: preview.billing_baba_business_id,
+      business_display_name: preview.business_display_name,
+      expires_at: preview.expires_at,
     };
   }
 

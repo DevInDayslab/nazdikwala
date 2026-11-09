@@ -72,4 +72,11 @@ export const IntegrationErrors = {
       "Only the vendor owner can perform this action",
       403,
     ),
+  rateLimited: () =>
+    new IntegrationAppError(
+      "RATE_LIMITED",
+      "Too many requests",
+      429,
+      true,
+    ),
 };

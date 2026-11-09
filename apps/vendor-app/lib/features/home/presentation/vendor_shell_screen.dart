@@ -5,14 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/config/app_config.dart';
 import '../../../core/cache/shop_image_memory_cache.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/network/media_upload_service.dart';
+import '../../../core/notifications/vendor_push_navigation.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../auth/application/auth_provider.dart';
 import '../../auth/presentation/auth_screen.dart';
+import '../../bookings/presentation/vendor_bookings_screen.dart';
 import '../../catalog/application/catalog_provider.dart';
 import '../../catalog/domain/catalog_item.dart';
 import '../../catalog/presentation/add_edit_item_screen.dart';
@@ -20,41 +22,40 @@ import '../../catalog/presentation/catalog_screen.dart';
 import '../../dashboard/application/dashboard_provider.dart';
 import '../../dashboard/domain/vendor_dashboard.dart';
 import '../../growth/presentation/growth_ads_screen.dart';
-import '../../bookings/presentation/vendor_bookings_screen.dart';
+import '../../integrations/billing_baba/presentation/billing_baba_integration_screen.dart';
 import '../../jobs/presentation/post_job_screen.dart';
 import '../../jobs/presentation/vendor_posted_jobs_screen.dart';
-import '../../messages/presentation/messages_screen.dart';
-import '../../messages/presentation/conversation_screen.dart';
+import '../../messages/application/messages_provider.dart';
 import '../../messages/domain/message_thread.dart';
 import '../../messages/domain/vendor_conversation.dart';
-import '../../messages/application/messages_provider.dart';
+import '../../messages/presentation/conversation_screen.dart';
+import '../../messages/presentation/messages_screen.dart';
 import '../../notifications/application/push_notifications_provider.dart';
-import '../../../core/notifications/vendor_push_navigation.dart';
+import '../../onboarding/application/vendor_onboarding_submit.dart';
+import '../../onboarding/data/shop_photo_picker_service.dart';
+import '../../onboarding/data/vendor_branding_local_store.dart';
+import '../../onboarding/domain/store_banner_image.dart';
+import '../../onboarding/presentation/shop_photo_crop_screen.dart';
 import '../../orders/application/orders_provider.dart';
 import '../../orders/application/vendor_ops_sync_provider.dart';
-import '../../orders/domain/order_details.dart';
 import '../../orders/domain/new_order_request.dart';
+import '../../orders/domain/order_details.dart';
 import '../../orders/domain/rider_assignment.dart';
 import '../../orders/domain/vendor_order.dart';
 import '../../orders/presentation/new_order_request_screen.dart';
 import '../../orders/presentation/order_details_screen.dart';
 import '../../orders/presentation/orders_screen.dart';
 import '../../orders/presentation/payment_claimed_screen.dart';
-import '../../onboarding/application/vendor_onboarding_submit.dart';
-import '../../onboarding/data/shop_photo_picker_service.dart';
-import '../../onboarding/data/vendor_branding_local_store.dart';
-import '../../onboarding/domain/store_banner_image.dart';
-import '../../onboarding/presentation/shop_photo_crop_screen.dart';
 import '../../store/application/operating_hours_provider.dart';
-import '../../store/presentation/operating_hours_screen.dart';
-import '../../store/presentation/offers_happy_hour_screen.dart';
-import '../../store/presentation/payment_fulfillment_screen.dart';
 import '../../store/domain/shop_qr.dart';
 import '../../store/domain/store_preview_images.dart';
+import '../../store/presentation/offers_happy_hour_screen.dart';
+import '../../store/presentation/operating_hours_screen.dart';
+import '../../store/presentation/payment_fulfillment_screen.dart';
 import '../../store/presentation/shop_qr_screen.dart';
 import '../../store/presentation/store_screen.dart';
-import '../../vendor/data/vendor_profile_local_store.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
+import '../../vendor/data/vendor_profile_local_store.dart';
 import 'vendor_dashboard_screen.dart';
 import 'widgets/vendor_bottom_nav.dart';
 
@@ -330,6 +331,12 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
     );
   }
 
+  Future<void> _openBillingBabaIntegrations() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const BillingBabaIntegrationScreen()),
+    );
+  }
+
   Future<void> _openStoreProfileQr() async {
     final profile = ref.read(myVendorProvider).asData?.value;
     final shopId =
@@ -430,6 +437,8 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
         _openOffersHappyHour();
       case StoreMenuItem.storeProfileQr:
         _openStoreProfileQr();
+      case StoreMenuItem.integrationsBillingBaba:
+        _openBillingBabaIntegrations();
       case StoreMenuItem.logout:
         _confirmLogout();
     }
@@ -1267,7 +1276,7 @@ class _CatalogTabSkeleton extends StatelessWidget {
                       childAspectRatio: 0.78,
                     ),
                     itemCount: 4,
-                    itemBuilder: (_, __) => _CatalogTileShell(r: r),
+                    itemBuilder: (_, _) => _CatalogTileShell(r: r),
                   ),
                 ),
               ],

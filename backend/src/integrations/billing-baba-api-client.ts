@@ -2,6 +2,14 @@ import type { IntegrationConfig } from "../config/integration.config.js";
 import { signBillingBabaPlatformRequest } from "./billing-baba-platform-client.js";
 import { IntegrationAppError } from "./integration-app-error.js";
 
+export type BbLinkPreviewResponse = {
+  schema_version: number;
+  link_challenge_id: string;
+  billing_baba_business_id: string;
+  business_display_name: string;
+  expires_at: string;
+};
+
 export type BbLinkAuthorizeResponse = {
   schema_version: number;
   authorization_code: string;
@@ -25,6 +33,17 @@ export class BillingBabaApiClient {
     private readonly databaseUrl: string,
     private readonly baseUrl: string,
   ) {}
+
+  async linkPreview(body: {
+    schema_version: number;
+    link_challenge_id?: string;
+    challenge_code?: string;
+  }): Promise<BbLinkPreviewResponse> {
+    return this.postPlatform<BbLinkPreviewResponse>(
+      "/integrations/nazdikwala/link/preview",
+      body,
+    );
+  }
 
   async linkAuthorize(body: {
     schema_version: number;

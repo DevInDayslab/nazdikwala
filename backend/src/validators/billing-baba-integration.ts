@@ -18,10 +18,33 @@ export const billingBabaConnectBodySchema = z.preprocess(
   })),
 );
 
+export const billingBabaLinkPreviewBodySchema = z
+  .object({
+    schema_version: z.literal(1),
+    link_challenge_id: uuidSchema.optional(),
+    challenge_code: z.string().regex(/^\d{6}$/).optional(),
+  })
+  .refine(
+    (data) =>
+      Boolean(data.link_challenge_id?.trim()) ||
+      Boolean(data.challenge_code?.trim()),
+    { message: "link_challenge_id or challenge_code required" },
+  );
+
 export const billingBabaLinkCompleteBodySchema = z.object({
   schema_version: z.literal(1),
   link_challenge_id: uuidSchema,
-  challenge_code: z.string().min(4).max(32),
+  challenge_code: z.string().regex(/^\d{6}$/),
+  idempotency_key: uuidSchema,
+});
+
+export const billingBabaDisconnectBodySchema = z.object({
+  schema_version: z.literal(1),
+  idempotency_key: uuidSchema,
+});
+
+export const billingBabaReconnectBodySchema = z.object({
+  schema_version: z.literal(1),
   idempotency_key: uuidSchema,
 });
 

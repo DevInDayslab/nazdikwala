@@ -406,6 +406,14 @@ Alias of NW-INT-002 with health fields:
 
 ---
 
+#### NW-INT-003a · `POST /v1/vendors/me/integrations/billing-baba/link/preview` — **IMPLEMENTED** (v5.3)
+
+**Auth:** Vendor JWT; vendor owner
+
+Non-consuming proxy to BB-INT-001c for confirmation UI. Does not connect accounts. See [AMENDMENT_v5.3_pairing_ux.md](./AMENDMENT_v5.3_pairing_ux.md).
+
+---
+
 #### NW-INT-003 · `POST /v1/vendors/me/integrations/billing-baba/link/complete` — **IMPLEMENTED**
 
 Vendor owner submits BB-issued challenge.
