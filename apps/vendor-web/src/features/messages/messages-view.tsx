@@ -35,6 +35,24 @@ import {
 
 type ThreadRow = Record<string, unknown>;
 
+const INDIA_TIME_ZONE = "Asia/Kolkata";
+
+function formatMessageTimeIst(
+  createdAt: string | null | undefined,
+  fallback: string,
+): string {
+  const iso = createdAt?.trim();
+  if (!iso) return fallback;
+  const instant = new Date(iso);
+  if (Number.isNaN(instant.getTime())) return fallback;
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: INDIA_TIME_ZONE,
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(instant);
+}
+
 function OutgoingMessageReceipt({ isRead }: { isRead: boolean }) {
   return (
     <span
@@ -409,7 +427,12 @@ export function MessagesShell({
                           </span>
                         ) : null}
                         <footer className="wa-bubble__meta">
-                          <time>{asString(row.timeLabel)}</time>
+                          <time>
+                            {formatMessageTimeIst(
+                              asString(row.createdAt),
+                              asString(row.timeLabel),
+                            )}
+                          </time>
                           {mine ? (
                             <OutgoingMessageReceipt isRead={isRead} />
                           ) : null}

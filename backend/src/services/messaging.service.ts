@@ -9,6 +9,17 @@ import {
 import { badRequest, forbidden, notFound } from "../utils/errors.js";
 import { toPublicMediaUrl } from "../utils/media-url.js";
 
+const INDIA_TIME_ZONE = "Asia/Kolkata";
+
+function formatMessageTimeLabel(date: Date): string {
+  return date.toLocaleTimeString("en-IN", {
+    timeZone: INDIA_TIME_ZONE,
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
 function formatRelativeTime(date: Date | null): string {
   if (!date) return "";
   const diffMs = Date.now() - date.getTime();
@@ -19,7 +30,11 @@ function formatRelativeTime(date: Date | null): string {
   if (diffHours < 24) return `${diffHours}h`;
   const diffDays = Math.floor(diffHours / 24);
   if (diffDays < 7) return `${diffDays}d`;
-  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  return date.toLocaleDateString("en-IN", {
+    timeZone: INDIA_TIME_ZONE,
+    day: "numeric",
+    month: "short",
+  });
 }
 
 function initialsFromName(name: string | null | undefined): string {
@@ -423,11 +438,7 @@ export class MessagingService {
       mediaAssetId: decoded.mediaAssetId ?? null,
       mediaUrl: decoded.mediaUrl ?? null,
       createdAt: message.createdAt.toISOString(),
-      timeLabel: message.createdAt.toLocaleTimeString("en-IN", {
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-      }),
+      timeLabel: formatMessageTimeLabel(message.createdAt),
       isRead,
     };
   }
