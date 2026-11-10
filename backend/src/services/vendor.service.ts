@@ -56,6 +56,8 @@ export type UpdateVendorInput = {
   deliveryFee?: number;
   supportsBooking?: boolean;
   isLateNight?: boolean;
+  orderPopupAlertsEnabled?: boolean;
+  orderInboxNotificationsEnabled?: boolean;
   openTime?: string;
   closeTime?: string;
   whatsappNumber?: string;
@@ -160,6 +162,8 @@ export class VendorService {
             isVerified: paymentProfile.isVerified,
           }
         : null,
+      orderPopupAlertsEnabled: vendor.orderPopupAlertsEnabled,
+      orderInboxNotificationsEnabled: vendor.orderInboxNotificationsEnabled,
     };
   }
 
@@ -289,6 +293,12 @@ export class VendorService {
         : {}),
       ...(input.isLateNight !== undefined
         ? { isLateNight: input.isLateNight }
+        : {}),
+      ...(input.orderPopupAlertsEnabled !== undefined
+        ? { orderPopupAlertsEnabled: input.orderPopupAlertsEnabled }
+        : {}),
+      ...(input.orderInboxNotificationsEnabled !== undefined
+        ? { orderInboxNotificationsEnabled: input.orderInboxNotificationsEnabled }
         : {}),
       ...(input.openTime !== undefined ? { openTime: input.openTime } : {}),
       ...(input.closeTime !== undefined ? { closeTime: input.closeTime } : {}),

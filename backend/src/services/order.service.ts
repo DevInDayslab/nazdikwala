@@ -579,7 +579,7 @@ export class OrderService {
       order.id,
     );
 
-    if (vendor.ownerUserId) {
+    if (vendor.ownerUserId && vendor.orderInboxNotificationsEnabled) {
       this.fireAndForget(
         this.notifyUser({
           userId: vendor.ownerUserId,
@@ -1114,7 +1114,7 @@ export class OrderService {
       });
 
       const vendor = await this.repos.vendor.findById(order.vendorId);
-      if (vendor?.ownerUserId) {
+      if (vendor?.ownerUserId && vendor.orderInboxNotificationsEnabled) {
         await this.notifyUser({
           userId: vendor.ownerUserId,
           type: "ORDER_UPDATE",

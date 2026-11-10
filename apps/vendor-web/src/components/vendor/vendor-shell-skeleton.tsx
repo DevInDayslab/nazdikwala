@@ -87,14 +87,6 @@ export function VendorShellSkeleton() {
             <span className="logo-wala">wala</span>
           </p>
         </div>
-        <article className="sidebar-store-card skeleton-store-card">
-          <span className="skeleton-block skeleton-store-thumb" />
-          <div className="sidebar-store-meta">
-            <span className="skeleton-bar skeleton-line-md" />
-            <span className="skeleton-bar skeleton-line-xs" />
-            <span className="skeleton-block skeleton-pill" />
-          </div>
-        </article>
         <nav className="sidebar-nav">
           {VENDOR_NAV_ITEMS.map((item) => (
             <span className="nav-link skeleton-nav-link" key={item.href}>
@@ -128,12 +120,16 @@ export function VendorShellSkeleton() {
 
 function MotionlessUserCard() {
   return (
-    <div className="sidebar-user-card skeleton-user-card">
-      <span className="skeleton-block skeleton-avatar" />
-      <div className="sidebar-user-meta">
-        <span className="skeleton-bar skeleton-line-md" />
-        <span className="skeleton-bar skeleton-line-xs" />
-      </div>
-    </div>
+    <>
+      <article className="sidebar-store-card skeleton-store-card">
+        <span className="skeleton-block skeleton-store-thumb" />
+        <div className="sidebar-store-meta">
+          <span className="skeleton-bar skeleton-line-md" />
+          <span className="skeleton-bar skeleton-line-xs" />
+          <span className="skeleton-block skeleton-pill" />
+        </div>
+      </article>
+      <span className="skeleton-bar skeleton-logout-btn" aria-hidden />
+    </>
   );
 }

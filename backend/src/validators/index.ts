@@ -377,6 +377,8 @@ export const updateVendorBodySchema = z.object({
   deliveryFee: vendorDeliveryFeeSchema.optional(),
   supportsBooking: z.boolean().optional(),
   isLateNight: z.boolean().optional(),
+  orderPopupAlertsEnabled: z.boolean().optional(),
+  orderInboxNotificationsEnabled: z.boolean().optional(),
   openTime: z.string().trim().max(20).optional(),
   closeTime: z.string().trim().max(20).optional(),
   whatsappNumber: z.string().trim().max(20).optional(),

@@ -8,6 +8,7 @@ import {
 } from "../utils/chat-media.js";
 import { badRequest, forbidden, notFound } from "../utils/errors.js";
 import { toPublicMediaUrl } from "../utils/media-url.js";
+import type { NotificationDispatchService } from "./notification-dispatch.service.js";
 
 const INDIA_TIME_ZONE = "Asia/Kolkata";
 
@@ -45,7 +46,10 @@ function initialsFromName(name: string | null | undefined): string {
 }
 
 export class MessagingService {
-  constructor(private readonly repos: Repositories) {}
+  constructor(
+    private readonly repos: Repositories,
+    private readonly notify?: NotificationDispatchService,
+  ) {}
 
   async listForCustomer(userId: string) {
     const rows = await this.repos.messaging.listForCustomer(userId);
@@ -232,6 +236,7 @@ export class MessagingService {
     });
 
     const mapped = this.mapMessage(message, false);
+    await this.notifyVendorOfCustomerMessage(conversation, mapped);
     this.publishMessageCreated(conversation, mapped);
     return mapped;
   }
@@ -285,6 +290,44 @@ export class MessagingService {
       url: asset.url,
       caption,
     });
+  }
+
+  private async notifyVendorOfCustomerMessage(
+    conversation: NonNullable<
+      Awaited<ReturnType<MessagingRepository["findConversationById"]>>
+    >,
+    message: ReturnType<MessagingService["mapMessage"]>,
+  ) {
+    const vendor = await this.repos.vendor.findById(conversation.vendorId);
+    if (!vendor?.ownerUserId) return;
+
+    const customer = await this.repos.user.getById(conversation.customerUserId);
+    const customerName = customer?.name?.trim() || "Customer";
+    const preview = message.mediaUrl
+      ? message.body.trim() || "Photo"
+      : message.body.trim();
+
+    const input = {
+      userId: vendor.ownerUserId,
+      type: "SYSTEM" as const,
+      title: `Message from ${customerName}`,
+      body: preview.slice(0, 240),
+      data: {
+        type: "vendor_message",
+        conversationId: conversation.id,
+        vendorId: conversation.vendorId,
+      },
+    };
+
+    try {
+      if (this.notify) {
+        await this.notify.notify(input);
+      } else {
+        await this.repos.notification.create(input);
+      }
+    } catch {
+      // Inbox notification must not break chat delivery.
+    }
   }
 
   private publishMessageCreated(

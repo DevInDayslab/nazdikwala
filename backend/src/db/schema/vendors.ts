@@ -76,6 +76,12 @@ export const vendors = pgTable("vendors", {
   supportsAdvanceBooking: boolean("supports_advance_booking")
     .notNull()
     .default(false),
+  orderPopupAlertsEnabled: boolean("order_popup_alerts_enabled")
+    .notNull()
+    .default(true),
+  orderInboxNotificationsEnabled: boolean("order_inbox_notifications_enabled")
+    .notNull()
+    .default(true),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

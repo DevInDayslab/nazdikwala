@@ -1,9 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Bell } from "lucide-react";
 
 import { formatDate } from "@/components/vendor/ui";
+import { useAuth } from "@/features/auth/auth-context";
+import { subscribeSse } from "@/lib/sse";
 import {
   clearAllNotifications,
   listNotifications,
@@ -18,7 +21,13 @@ function applyReadAt(items: InboxNotification[], readAt: string) {
   );
 }
 
+function isOrderInboxItem(item: InboxNotification) {
+  return item.type === "ORDER_UPDATE" || item.data?.type === "new_order";
+}
+
 export function NotificationsPopover() {
+  const router = useRouter();
+  const { vendor } = useAuth();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<InboxNotification[]>([]);
   const [loading, setLoading] = useState(false);
@@ -40,7 +49,11 @@ export function NotificationsPopover() {
     setLoading(true);
     setError(null);
     try {
-      setItems(await listNotifications());
+      const rows = await listNotifications();
+      const orderInboxOn = vendor?.orderInboxNotificationsEnabled !== false;
+      setItems(
+        orderInboxOn ? rows : rows.filter((item) => !isOrderInboxItem(item)),
+      );
     } catch (e) {
       const message =
         e && typeof e === "object" && "message" in e
@@ -50,10 +63,23 @@ export function NotificationsPopover() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [vendor?.orderInboxNotificationsEnabled]);
 
   useEffect(() => {
     void refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    const unsubVendor = subscribeSse("/vendors/me/events", () => {
+      void refresh();
+    });
+    const unsubChats = subscribeSse("/vendors/me/conversations/events", () => {
+      void refresh();
+    });
+    return () => {
+      unsubVendor();
+      unsubChats();
+    };
   }, [refresh]);
 
   useEffect(() => {
@@ -97,7 +123,32 @@ export function NotificationsPopover() {
     };
   }, [open]);
 
-  async function handleItemClick(notificationId: string, readAt: string | null) {
+  async function handleItemClick(
+    notificationId: string,
+    readAt: string | null,
+    data?: Record<string, unknown> | null,
+  ) {
+    const conversationId =
+      data?.type === "vendor_message" && typeof data.conversationId === "string"
+        ? data.conversationId
+        : null;
+    if (conversationId) {
+      setOpen(false);
+      router.push(`/messages/${conversationId}`);
+      return;
+    }
+
+    const orderId =
+      data?.type === "new_order" && typeof data.orderId === "string"
+        ? data.orderId
+        : typeof data?.orderId === "string"
+          ? data.orderId
+          : null;
+    if (orderId && data?.type === "new_order") {
+      setOpen(false);
+      router.push(`/orders/${orderId}`);
+    }
+
     if (readAt) return;
     const readTimestamp = new Date().toISOString();
     setItems((current) =>
@@ -212,7 +263,9 @@ export function NotificationsPopover() {
                           ? "notifications-item"
                           : "notifications-item notifications-item--unread"
                       }
-                      onClick={() => void handleItemClick(item.id, item.readAt)}
+                      onClick={() =>
+                        void handleItemClick(item.id, item.readAt, item.data)
+                      }
                       type="button"
                     >
                       <span className="notifications-item-title">

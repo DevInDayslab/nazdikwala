@@ -267,6 +267,20 @@
       "when": 1791000000000,
       "tag": "0037_billing_baba_integration_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1791100000000,
+      "tag": "0038_integration_outbound_peer_not_ready",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1791200000000,
+      "tag": "0039_vendor_order_notification_prefs",
+      "breakpoints": true
     }
   ]
 }

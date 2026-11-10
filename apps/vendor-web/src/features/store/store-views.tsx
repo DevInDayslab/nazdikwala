@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { Clock, CreditCard, QrCode, Tag } from "lucide-react";
+import { Bell, Clock, CreditCard, QrCode, Tag } from "lucide-react";
 import Link from "next/link";
 
 import {
@@ -118,6 +118,12 @@ export function StoreHubView() {
               <Tag size={22} strokeWidth={1.75} />
             </span>
             <span className="store-settings-tile-label">Offers</span>
+          </Link>
+          <Link className="store-settings-tile" href="/store/notifications">
+            <span className="store-settings-tile-icon" aria-hidden>
+              <Bell size={22} strokeWidth={1.75} />
+            </span>
+            <span className="store-settings-tile-label">Notifications</span>
           </Link>
         </div>
         <Link className="integration-store-link" href="/integrations">

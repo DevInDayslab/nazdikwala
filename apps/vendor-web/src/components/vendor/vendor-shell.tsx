@@ -5,9 +5,9 @@ import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
+import { OrderAlertHost } from "@/components/vendor/order-alert-host";
 import { PageHeaderToolbar } from "@/components/vendor/page-header-toolbar";
 import { VendorNavLucideIcon } from "@/components/vendor/vendor-nav-lucide";
-import { SidebarStoreCard } from "@/components/vendor/sidebar-store-card";
 import { SidebarUserCard } from "@/components/vendor/sidebar-user-card";
 import { VendorShellSkeleton } from "@/components/vendor/vendor-shell-skeleton";
 import { useAuth } from "@/features/auth/auth-context";
@@ -17,7 +17,7 @@ import { vendorHomeDestination } from "@/lib/vendor-home";
 export function VendorShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, vendor, logout, isAuthenticated, isLoading } = useAuth();
+  const { vendor, logout, isAuthenticated, isLoading } = useAuth();
   const [navOpen, setNavOpen] = useState(false);
 
   useEffect(() => {
@@ -90,7 +90,6 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
             <X size={20} strokeWidth={1.75} />
           </button>
         </div>
-        <SidebarStoreCard vendor={vendor} />
         <nav aria-label="Vendor" className="sidebar-nav">
           {VENDOR_NAV_ITEMS.map((item) => {
             const active = item.exact
@@ -111,7 +110,6 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
         </nav>
         <SidebarUserCard
           onSignOut={() => void logout()}
-          user={user}
           vendor={vendor}
         />
       </aside>
@@ -137,6 +135,7 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
         <div className="vendor-content">
           <div className="vendor-page-frame">{children}</div>
         </div>
+        <OrderAlertHost />
       </div>
     </div>
   );

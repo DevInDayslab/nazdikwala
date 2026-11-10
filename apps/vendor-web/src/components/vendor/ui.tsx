@@ -53,8 +53,8 @@ export function PageHeader({
       </div>
       {end ? (
         <div className="page-header-end">
-          {showToolbar ? <PageHeaderToolbar /> : null}
           {action ? <div className="page-header-custom">{action}</div> : null}
+          {showToolbar ? <PageHeaderToolbar /> : null}
         </div>
       ) : null}
     </header>

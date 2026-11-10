@@ -101,7 +101,7 @@ export function createServices(
   const media = new MediaService(repos, config);
   const vendor = new VendorService(repos, config);
   const vendorCatalog = new VendorCatalogService(repos, notificationDispatch);
-  const messaging = new MessagingService(repos);
+  const messaging = new MessagingService(repos, notificationDispatch);
   const verticals = new VerticalsService(repos, notificationDispatch, ads);
   const admin = new AdminService(repos, config, notificationDispatch, media);
   const orderScheduler = new OrderSchedulerService(repos, notificationDispatch);

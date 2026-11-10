@@ -370,9 +370,23 @@ select option {
 }
 
 .sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   margin-top: auto;
   padding-top: 12px;
   border-top: 1px solid var(--sidebar-border);
+}
+
+.sidebar-footer .sidebar-logout-btn {
+  width: 100%;
+  margin-top: 0;
+}
+
+.skeleton-logout-btn {
+  width: 100%;
+  height: 36px;
+  border-radius: 8px;
 }
 
 .sidebar-user-card {
@@ -3978,6 +3992,128 @@ a.stat-card:hover {
 .panel-busy-wrap.is-busy > :not(.panel-busy-overlay) {
   pointer-events: none;
   opacity: 0.45;
+}
+
+.order-alert-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+}
+
+.order-alert-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgb(14 28 54 / 48%);
+  pointer-events: auto;
+  cursor: default;
+}
+
+.order-alert-card {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: min(420px, calc(100vw - 32px));
+  pointer-events: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 20px 20px 16px;
+  box-shadow: var(--shadow);
+  animation: order-alert-in 220ms ease-out;
+}
+
+@keyframes order-alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.order-alert-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.order-alert-close {
+  margin-left: auto;
+  min-width: 36px;
+  padding: 8px;
+}
+
+.order-alert-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgb(255 106 27 / 12%);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.order-alert-eyebrow {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+
+.order-alert-card h2 {
+  font-size: 1.125rem;
+  line-height: 1.25;
+}
+
+.order-alert-body {
+  margin: 0 0 14px;
+  line-height: 1.45;
+}
+
+.order-alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.order-alert-foot {
+  margin: 14px 0 0;
+}
+
+.pref-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.pref-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.pref-row:first-child {
+  padding-top: 0;
+}
+
+.pref-row-label {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.pref-row-copy {
+  flex: 1;
+  min-width: 0;
 }
 
 @media (prefers-color-scheme: dark) {
