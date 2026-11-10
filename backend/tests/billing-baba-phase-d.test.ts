@@ -60,6 +60,8 @@ describe("billing baba integration phase D", () => {
     process.env.BILLING_BABA_API = "http://billing-baba.test/api/v1";
     process.env.BILLING_BABA_FETCH_MOCK = "1";
     process.env.INTEGRATION_CREDENTIALS_KEY = TEST_CREDENTIALS_KEY;
+    process.env.INTEGRATION_OUTBOX_BACKOFF_MAX_MS = "1000";
+    process.env.INTEGRATION_ORDER_OUTBOX_GRACE_MS = "0";
     globalThis.fetch = installBillingBabaFetchMock(
       process.env.BILLING_BABA_API!,
     ) as unknown as typeof fetch;
@@ -628,7 +630,9 @@ describe("billing baba integration phase D", () => {
     });
   });
 
-  it("ignores late BB accepted when NW order is already COMPLETED", async () => {
+  it(
+    "ignores late BB accepted when NW order is already COMPLETED",
+    async () => {
     if (!hasDatabase) return;
     const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
     await sql`
@@ -665,5 +669,147 @@ describe("billing baba integration phase D", () => {
     expect(res.statusCode).toBe(202);
     const order = await app.repos!.order.findById(orderId);
     expect(order?.orderStatus).toBe("COMPLETED");
-  });
+    },
+    { timeout: 30_000 },
+  );
+
+  it(
+    "ignores late BB rejected when NW order is already DELIVERED",
+    async () => {
+      if (!hasDatabase) return;
+      const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+      await sql`
+      UPDATE orders SET order_status = 'DELIVERED', delivered_at = now()
+      WHERE id = ${orderId}
+    `;
+      await sql.end();
+
+      const body = {
+        schema_version: 1,
+        event_id: randomUUID(),
+        event_type: "billing_baba.online_order.status_updated",
+        integration_id: integrationId,
+        occurred_at: new Date().toISOString(),
+        data: {
+          nazdikwala_order_id: orderId,
+          status: "rejected",
+        },
+      };
+      const raw = JSON.stringify(body);
+      const { timestamp, signature, nonce } = signPartnerPayload(
+        inboundSecret,
+        raw,
+      );
+      const res = await app.inject({
+        method: "POST",
+        url: "/v1/webhooks/billing-baba/orders",
+        headers: {
+          "content-type": "application/json",
+          "x-integration-timestamp": timestamp,
+          "x-integration-signature": signature,
+          [PARTNER_NONCE_HEADER]: nonce,
+          "x-integration-integration-id": integrationId,
+        },
+        payload: raw,
+      });
+      expect(res.statusCode).toBe(202);
+      const order = await app.repos!.order.findById(orderId);
+      expect(order?.orderStatus).toBe("DELIVERED");
+    },
+    { timeout: 30_000 },
+  );
+
+  it(
+    "maintenance sweep recovers missing order outbox without duplicates",
+    async () => {
+      if (!hasDatabase) return;
+      const client = postgres(process.env.DATABASE_URL!, { max: 1 });
+      await client`
+        DELETE FROM integration_entity_mappings
+        WHERE nazdikwala_order_id = ${orderId}
+          AND entity_type = 'ORDER'
+          AND integration_id = ${integrationId}
+      `;
+      await client`
+        DELETE FROM integration_outbound_deliveries
+        WHERE integration_id = ${integrationId}
+          AND payload->'data'->>'external_order_id' = ${orderId}
+      `;
+      await client.end();
+      await app.services!.integrationMaintenance.sweepMissingOrderOutbox();
+      const countRows = async () => {
+        const c = postgres(process.env.DATABASE_URL!, { max: 1 });
+        const rows = await c`
+          SELECT id FROM integration_outbound_deliveries
+          WHERE integration_id = ${integrationId}
+            AND payload->'data'->>'external_order_id' = ${orderId}
+        `;
+        await c.end();
+        return rows.length;
+      };
+      const afterFirst = await countRows();
+      expect(afterFirst).toBeGreaterThan(0);
+      await app.services!.integrationMaintenance.sweepMissingOrderOutbox();
+      const afterSecond = await countRows();
+      expect(afterSecond).toBe(afterFirst);
+    },
+    { timeout: 60_000 },
+  );
+
+  it(
+    "applies BB rejected in PENDING and releases reservations",
+    async () => {
+      if (!hasDatabase) return;
+      const rejectPendingOrderId = randomUUID();
+      const client = postgres(process.env.DATABASE_URL!, { max: 1 });
+      await client`
+        INSERT INTO orders (
+          id, order_number, user_id, vendor_id, payment_mode, payment_status,
+          order_status, fulfillment_type, subtotal, tax_amount, delivery_fee,
+          platform_fee, discount_amount, total_amount
+        ) VALUES (
+          ${rejectPendingOrderId}, ${`NW-PEND-${Date.now()}`}, ${customerUserId}, ${vendorId},
+          'COD', 'PENDING', 'PENDING_VENDOR_ACCEPTANCE', 'VENDOR_DELIVERY',
+          '100.00', '0', '10.00', '0', '0', '110.00'
+        )
+      `;
+      await client.end();
+      const reservationId =
+        await seedActiveReservationForOrder(rejectPendingOrderId);
+
+      const body = {
+        schema_version: 1,
+        event_id: randomUUID(),
+        event_type: "billing_baba.online_order.status_updated",
+        integration_id: integrationId,
+        occurred_at: new Date().toISOString(),
+        data: {
+          nazdikwala_order_id: rejectPendingOrderId,
+          status: "rejected",
+        },
+      };
+      const raw = JSON.stringify(body);
+      const { timestamp, signature, nonce } = signPartnerPayload(
+        inboundSecret,
+        raw,
+      );
+      const res = await app.inject({
+        method: "POST",
+        url: "/v1/webhooks/billing-baba/orders",
+        headers: {
+          "content-type": "application/json",
+          "x-integration-timestamp": timestamp,
+          "x-integration-signature": signature,
+          [PARTNER_NONCE_HEADER]: nonce,
+          "x-integration-integration-id": integrationId,
+        },
+        payload: raw,
+      });
+      expect(res.statusCode).toBe(202);
+      const order = await app.repos!.order.findById(rejectPendingOrderId);
+      expect(order?.orderStatus).toBe("REJECTED");
+      expect(await reservationStatus(reservationId)).toBe("RELEASED");
+    },
+    { timeout: 60_000 },
+  );
 });

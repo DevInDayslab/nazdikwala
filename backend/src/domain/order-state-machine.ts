@@ -70,6 +70,11 @@ export function isTerminalStatus(status: OrderStatus): boolean {
   return ["COMPLETED", "CANCELLED", "REJECTED", "EXPIRED"].includes(status);
 }
 
+/** BB inbound status events must not regress NW orders at or past fulfilment end. */
+export function isBbInboundImmutableOrderStatus(status: OrderStatus): boolean {
+  return isTerminalStatus(status) || status === "DELIVERED";
+}
+
 /** Fulfillment is done; COMPLETED is the terminal success state. */
 export function autoCompleteAfter(status: OrderStatus): "COMPLETED" | null {
   return status === "DELIVERED" ? "COMPLETED" : null;

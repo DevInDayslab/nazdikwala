@@ -2,9 +2,20 @@ import { randomUUID } from "node:crypto";
 
 import type { Repositories } from "../repositories/index.js";
 import type { IntegrationOutboxService } from "./integration-outbox.service.js";
+import {
+  canVendorTransition,
+  isBbInboundImmutableOrderStatus,
+  isTerminalStatus,
+} from "../domain/order-state-machine.js";
+import type { orders } from "../db/schema/index.js";
+
+type OrderStatus = (typeof orders.$inferSelect)["orderStatus"];
 import { mapNwOrderStatusToBb } from "../utils/integration-order-status.js";
 import { toMinorUnits } from "../utils/money.js";
 import { integrationError, notFound } from "../utils/errors.js";
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import type * as schema from "../db/schema/index.js";
+import { IntegrationOpsRepository } from "../repositories/integration-ops.repository.js";
 type BbOrderWebhook = {
   schema_version: number;
   event_id: string;
@@ -20,11 +31,31 @@ export class IntegrationOrderBridgeService {
     private readonly outbox: IntegrationOutboxService,
   ) {}
 
+  kickOutbox(limit = 5) {
+    void this.outbox.processPending(limit);
+  }
+
   async onOrderChanged(orderId: string) {
     const order = await this.repos.order.findById(orderId);
     if (!order) {
       return;
     }
+    await this.enqueueOrderSync(order);
+    this.kickOutbox(5);
+  }
+
+  async persistOutboxForOrderTx(
+    tx: PostgresJsDatabase<typeof schema>,
+    order: NonNullable<Awaited<ReturnType<Repositories["order"]["findById"]>>>,
+  ) {
+    const ops = new IntegrationOpsRepository(tx);
+    await this.enqueueOrderSync(order, ops);
+  }
+
+  private async enqueueOrderSync(
+    order: NonNullable<Awaited<ReturnType<Repositories["order"]["findById"]>>>,
+    ops: IntegrationOpsRepository = this.repos.integrationOps,
+  ) {
     const integration = await this.repos.integration.findByVendorAndProvider(
       order.vendorId,
       "BILLING_BABA",
@@ -33,9 +64,9 @@ export class IntegrationOrderBridgeService {
       return;
     }
 
-    const invoiceMapping = await this.repos.integrationOps.findInvoiceMapping(
+    const invoiceMapping = await ops.findInvoiceMapping(
       integration.integrationId,
-      orderId,
+      order.id,
     );
     const bbStatus = mapNwOrderStatusToBb(
       order.orderStatus,
@@ -55,26 +86,31 @@ export class IntegrationOrderBridgeService {
       event_type: "sync.order.marketplace_created",
       integration_id: integration.integrationId,
       occurred_at: new Date().toISOString(),
-      idempotency_key: orderId,
+      idempotency_key: order.id,
       data: {
-        external_order_id: orderId,
+        external_order_id: order.id,
         business_id: integration.billingBabaBusinessId,
         order_payload: { ...payload, order_status: order.orderStatus },
         bb_online_order_status: bbStatus,
       },
     };
 
-    await this.outbox.enqueueOrderWebhook({
+    await ops.enqueueOutbound({
       integrationId: integration.integrationId,
       vendorIntegrationId: integration.id,
-      envelope,
-      idempotencyKey: `order:${orderId}:${order.orderStatus}`,
+      kind: "ORDER_WEBHOOK",
+      idempotencyKey: `order:${order.id}:${order.orderStatus}`,
+      movementIntentId: null,
+      payload: envelope,
+      status: "PENDING",
+      attempts: 0,
+      nextRetryAt: new Date(),
     });
 
-    await this.repos.integrationOps.upsertOrderMapping({
+    await ops.upsertOrderMapping({
       integrationId: integration.integrationId,
       vendorIntegrationId: integration.id,
-      nazdikwalaOrderId: orderId,
+      nazdikwalaOrderId: order.id,
       metadata: {
         last_bb_status: bbStatus,
         last_enqueued_at: new Date().toISOString(),
@@ -86,9 +122,8 @@ export class IntegrationOrderBridgeService {
       order.orderStatus === "REJECTED" ||
       order.orderStatus === "EXPIRED"
     ) {
-      await this.releaseReservationsForOrder(orderId);
+      await this.releaseReservationsForOrder(order.id);
     }
-    void this.outbox.processPending(5);
   }
 
   private async releaseReservationsForOrder(orderId: string) {
@@ -203,7 +238,20 @@ export class IntegrationOrderBridgeService {
       if (!order) {
         return { accepted: true };
       }
+      const current = order.orderStatus as OrderStatus;
       if (bbStatus === "accepted") {
+        if (
+          current === "CONFIRMED" ||
+          isBbInboundImmutableOrderStatus(current) ||
+          !canVendorTransition(current, "CONFIRMED")
+        ) {
+          await this.repos.integrationOps.updateEvent(eventRow.id, {
+            applyStatus: "STALE_REVISION",
+            processedAt: new Date(),
+            errorCode: "STALE_ORDER_STATUS",
+          });
+          return { accepted: true };
+        }
         await this.repos.order.updateOrderStatus({
           orderId,
           fromStatus: order.orderStatus,
@@ -211,6 +259,17 @@ export class IntegrationOrderBridgeService {
           timestamps: { acceptedAt: new Date() },
         });
       } else if (bbStatus === "rejected") {
+        if (
+          isBbInboundImmutableOrderStatus(current) ||
+          !canVendorTransition(current, "REJECTED")
+        ) {
+          await this.repos.integrationOps.updateEvent(eventRow.id, {
+            applyStatus: "STALE_REVISION",
+            processedAt: new Date(),
+            errorCode: "STALE_ORDER_STATUS",
+          });
+          return { accepted: true };
+        }
         await this.repos.order.updateOrderStatus({
           orderId,
           fromStatus: order.orderStatus,
