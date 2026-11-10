@@ -3,6 +3,8 @@ import {
   asc,
   eq,
   inArray,
+  isNotNull,
+  isNull,
   lt,
   lte,
   sql,
@@ -20,7 +22,9 @@ import {
   integrationSyncRuns,
   inventory,
   products,
+  orders,
 } from "../db/schema/index.js";
+import { vendorIntegrations } from "../db/schema/platform.js";
 import { isPgUniqueViolation } from "../utils/errors.js";
 
 export type IntegrationEventRow = typeof integrationEvents.$inferSelect;
@@ -648,5 +652,36 @@ export class IntegrationOpsRepository {
           eq(integrationMarketplaceReservations.status, "ACTIVE"),
         ),
       );
+  }
+
+  async listOrdersMissingBbSync(graceCutoff: Date, limit = 50) {
+    const rows = await this.db
+      .select({ orderId: orders.id })
+      .from(orders)
+      .innerJoin(
+        vendorIntegrations,
+        and(
+          eq(vendorIntegrations.vendorId, orders.vendorId),
+          eq(vendorIntegrations.provider, "BILLING_BABA"),
+          eq(vendorIntegrations.status, "CONNECTED"),
+          isNotNull(vendorIntegrations.integrationId),
+        ),
+      )
+      .leftJoin(
+        integrationEntityMappings,
+        and(
+          eq(integrationEntityMappings.nazdikwalaOrderId, orders.id),
+          eq(integrationEntityMappings.entityType, "ORDER"),
+          eq(
+            integrationEntityMappings.integrationId,
+            vendorIntegrations.integrationId,
+          ),
+        ),
+      )
+      .where(
+        and(lte(orders.createdAt, graceCutoff), isNull(integrationEntityMappings.id)),
+      )
+      .limit(limit);
+    return rows.map((row) => row.orderId);
   }
 }

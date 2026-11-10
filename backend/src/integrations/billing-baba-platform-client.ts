@@ -1,5 +1,5 @@
 import type { IntegrationConfig } from "../config/integration.config.js";
-import { computeIntegrationHmac } from "./integration-crypto.js";
+import { computeIntegrationHmac } from "./integration-hmac.js";
 import { PlatformSecretService } from "./platform-secret.service.js";
 
 export async function signBillingBabaPlatformRequest(

@@ -83,7 +83,10 @@ export class OrderService {
       notify?: NotificationDispatchService;
       whatsapp?: WhatsAppService;
       payment?: PaymentService;
-      integrationOrder?: { onOrderChanged(orderId: string): Promise<void> };
+      integrationOrder?: Pick<
+        import("./integration-order-bridge.service.js").IntegrationOrderBridgeService,
+        "onOrderChanged" | "kickOutbox" | "persistOutboxForOrderTx"
+      >;
     },
   ) {}
 
@@ -514,29 +517,39 @@ export class OrderService {
     const paymentStatus = "PENDING" as const;
     const expiresAt = new Date(Date.now() + ACCEPTANCE_WINDOW_MS);
 
-    const order = await this.repos.order.createOrder({
-      orderNumber: generateOrderNumber(),
-      userId,
-      vendorId: input.vendorId,
-      paymentMode: resolvedPaymentMode,
-      fulfillmentType: input.fulfillmentType,
-      subtotal: fromMinorUnits(subtotalMinor),
-      taxAmount: fromMinorUnits(taxMinor),
-      deliveryFee: fromMinorUnits(deliveryFeeMinor),
-      platformFee: fromMinorUnits(platformFeeMinor),
-      discountAmount: fromMinorUnits(discountMinor),
-      totalAmount: fromMinorUnits(totalMinor),
-      couponId,
-      couponLabel,
-      customerAddressId: input.customerAddressId,
-      deliveryAddressSnapshot,
-      customerNotes: input.customerNotes,
-      expiresAt,
-      fastDelivery: input.fastDelivery ? 1 : 0,
-      orderStatus,
-      paymentStatus,
-      items: orderLineItems,
-    });
+    const order = await this.repos.order.createOrder(
+      {
+        orderNumber: generateOrderNumber(),
+        userId,
+        vendorId: input.vendorId,
+        paymentMode: resolvedPaymentMode,
+        fulfillmentType: input.fulfillmentType,
+        subtotal: fromMinorUnits(subtotalMinor),
+        taxAmount: fromMinorUnits(taxMinor),
+        deliveryFee: fromMinorUnits(deliveryFeeMinor),
+        platformFee: fromMinorUnits(platformFeeMinor),
+        discountAmount: fromMinorUnits(discountMinor),
+        totalAmount: fromMinorUnits(totalMinor),
+        couponId,
+        couponLabel,
+        customerAddressId: input.customerAddressId,
+        deliveryAddressSnapshot,
+        customerNotes: input.customerNotes,
+        expiresAt,
+        fastDelivery: input.fastDelivery ? 1 : 0,
+        orderStatus,
+        paymentStatus,
+        items: orderLineItems,
+      },
+      {
+        afterInsert: async (tx, created) => {
+          await this.deps?.integrationOrder?.persistOutboxForOrderTx?.(
+            tx,
+            created,
+          );
+        },
+      },
+    );
 
     if (resolvedPaymentMode !== "RAZORPAY") {
       await this.repos.cart.markCartConverted(cart.id);
@@ -552,7 +565,7 @@ export class OrderService {
     }
 
     publishVendorOrderEvent("order.created", order);
-    this.notifyIntegration(order.id);
+    this.deps?.integrationOrder?.kickOutbox?.(5);
 
     this.fireAndForget(
       this.notifyUser({

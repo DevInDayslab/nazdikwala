@@ -13,16 +13,6 @@ function assertOutboundConfigured(config: Env, path: string) {
   }
 }
 
-export async function billingBabaPostEntityEvent(
-  config: Env,
-  partner: { integrationId: string; secret: string },
-  body: string,
-) {
-  const path = config.billingBabaWebhookEntityPath;
-  assertOutboundConfigured(config, path);
-  return bbFetch(config, `/${path}`, { method: "POST", body }, partner);
-}
-
 export async function billingBabaPostOrderWebhook(
   config: Env,
   partner: { integrationId: string; secret: string },

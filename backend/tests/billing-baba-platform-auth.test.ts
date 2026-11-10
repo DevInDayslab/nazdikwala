@@ -64,6 +64,7 @@ describe.skipIf(!hasDatabase)("Billing Baba platform authentication", () => {
     process.env.MSG91_AUTH_KEY = "test-msg91-key";
     process.env.INTEGRATION_SECRET_ENCRYPTION_KEY = encryptionKey;
     process.env.BILLING_BABA_INTEGRATION_PLATFORM_SECRET = platformSecret;
+    process.env.BILLING_BABA_API_BASE_URL = "http://billing-baba.test/api/v1";
 
     const db = getDb(process.env.DATABASE_URL!);
     if (db) {

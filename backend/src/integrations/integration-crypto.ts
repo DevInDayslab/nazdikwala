@@ -34,11 +34,4 @@ export function generatePlatformSecret(): string {
   return crypto.randomBytes(32).toString("base64url");
 }
 
-export function computeIntegrationHmac(
-  secret: string,
-  timestamp: string,
-  rawBody: string,
-): string {
-  const signedPayload = `${timestamp}.${rawBody}`;
-  return crypto.createHmac("sha256", secret).update(signedPayload).digest("hex");
-}
+export { computeIntegrationHmac } from "./integration-hmac.js";

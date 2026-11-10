@@ -88,6 +88,7 @@ export function createServices(
     config,
     integrationReconcile,
     integrationPricing,
+    integrationOrderBridge,
   );
   const order = new OrderService(repos, config, {
     notify: notificationDispatch,
@@ -113,11 +114,14 @@ export function createServices(
           db,
           config.integration,
           config.databaseUrl,
+          config.integrationCredentialsKey,
         )
       : null;
-  billingBaba.setOnConnected((integrationId) => {
+  const onBbConnected = (integrationId: string) => {
     integrationReconcile.scheduleInitialReconcile(integrationId);
-  });
+  };
+  billingBaba.setOnConnected(onBbConnected);
+  billingBabaIntegration?.setOnConnected(onBbConnected);
   const visualSearch = new VisualSearchService(repos, config, media);
   const delivery = new DeliveryService(repos, config, notificationDispatch);
   const eventTickets = new EventTicketService(repos, config);

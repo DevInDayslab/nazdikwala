@@ -11,8 +11,8 @@ import { isPgUniqueViolation } from "../utils/errors.js";
 
 const MAX_ATTEMPTS = 8;
 
-function backoffMs(attempts: number) {
-  return Math.min(60_000, 2 ** attempts * 1_000);
+function backoffMs(attempts: number, capMs: number) {
+  return Math.min(capMs, 2 ** attempts * 1_000);
 }
 
 export class IntegrationOutboxService {
@@ -161,7 +161,10 @@ export class IntegrationOutboxService {
       status: "PENDING",
       attempts,
       lastErrorCode: code,
-      nextRetryAt: new Date(Date.now() + backoffMs(attempts)),
+      nextRetryAt: new Date(
+        Date.now() +
+          backoffMs(attempts, this.config.integrationOutboxBackoffMaxMs),
+      ),
     });
   }
 

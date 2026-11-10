@@ -2,6 +2,7 @@ import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
 import type { IntegrationPricingService } from "./integration-pricing.service.js";
 import type { IntegrationReconcileService } from "./integration-reconcile.service.js";
+import type { IntegrationOrderBridgeService } from "./integration-order-bridge.service.js";
 import { PARTNER_HMAC_REPLAY_WINDOW_SECONDS } from "../utils/partner-hmac.js";
 
 export class IntegrationMaintenanceService {
@@ -12,6 +13,7 @@ export class IntegrationMaintenanceService {
     private readonly config: Env,
     private readonly reconcile: IntegrationReconcileService,
     private readonly pricing: IntegrationPricingService,
+    private readonly orderBridge: IntegrationOrderBridgeService,
   ) {}
 
   start() {
@@ -19,6 +21,7 @@ export class IntegrationMaintenanceService {
       return;
     }
     void this.runStartupSweep().catch(() => undefined);
+    void this.sweepMissingOrderOutbox().catch(() => undefined);
     if (this.timer) {
       return;
     }
@@ -27,6 +30,7 @@ export class IntegrationMaintenanceService {
       void this.repos.integrationOps.expireReservationsBefore(new Date()).catch(
         () => undefined,
       );
+      void this.sweepMissingOrderOutbox().catch(() => undefined);
     }, 60_000);
   }
 
@@ -54,6 +58,19 @@ export class IntegrationMaintenanceService {
           errorMessage: "Stale RUNNING sync run exceeded heartbeat threshold",
         });
       }
+    }
+  }
+
+  async sweepMissingOrderOutbox() {
+    const cutoff = new Date(
+      Date.now() - this.config.integrationOrderOutboxGraceMs,
+    );
+    const orderIds = await this.repos.integrationOps.listOrdersMissingBbSync(
+      cutoff,
+      25,
+    );
+    for (const orderId of orderIds) {
+      await this.orderBridge.onOrderChanged(orderId);
     }
   }
 

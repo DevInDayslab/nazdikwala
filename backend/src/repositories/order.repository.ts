@@ -394,7 +394,8 @@ export class OrderRepository {
       );
   }
 
-  async createOrder(input: {
+  async createOrder(
+    input: {
     orderNumber: string;
     userId: string;
     vendorId: string;
@@ -427,8 +428,16 @@ export class OrderRepository {
       note?: string;
       isVeg?: number;
     }>;
-  }) {
-    const orderRows = await this.db
+    },
+    options?: {
+      afterInsert?: (
+        tx: PostgresJsDatabase<typeof schema>,
+        order: typeof orders.$inferSelect,
+      ) => Promise<void>;
+    },
+  ) {
+    return this.db.transaction(async (tx) => {
+      const orderRows = await tx
       .insert(orders)
       .values({
         orderNumber: input.orderNumber,
@@ -454,31 +463,33 @@ export class OrderRepository {
       })
       .returning();
 
-    const order = orderRows[0];
+      const order = orderRows[0];
 
-    await this.db.insert(orderItems).values(
-      input.items.map((item) => ({
+      await tx.insert(orderItems).values(
+        input.items.map((item) => ({
+          orderId: order.id,
+          ...item,
+        })),
+      );
+
+      await tx.insert(orderStatusHistory).values({
         orderId: order.id,
-        ...item,
-      })),
-    );
+        fromStatus: null,
+        toStatus: input.orderStatus,
+        changedByUserId: input.userId,
+      });
 
-    await this.db.insert(orderStatusHistory).values({
-      orderId: order.id,
-      fromStatus: null,
-      toStatus: input.orderStatus,
-      changedByUserId: input.userId,
+      await tx
+        .update(users)
+        .set({
+          ordersCount: sql`${users.ordersCount} + 1`,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, input.userId));
+
+      await options?.afterInsert?.(tx, order);
+      return order;
     });
-
-    await this.db
-      .update(users)
-      .set({
-        ordersCount: sql`${users.ordersCount} + 1`,
-        updatedAt: new Date(),
-      })
-      .where(eq(users.id, input.userId));
-
-    return order;
   }
 
   async createPayment(input: {
