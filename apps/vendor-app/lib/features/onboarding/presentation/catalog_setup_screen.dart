@@ -11,6 +11,8 @@ import '../../../core/network/api_url_resolver.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../catalog/data/vendor_integrations_repository.dart';
+import '../../integrations/billing_baba/data/billing_baba_integration_repository.dart';
+import '../../integrations/billing_baba/presentation/billing_baba_integration_screen.dart';
 import '../../catalog/application/catalog_provider.dart';
 import '../application/vendor_onboarding_provider.dart';
 import '../domain/catalog_product.dart';
@@ -148,32 +150,15 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
       return;
     }
 
-    try {
-      final repo = ref.read(vendorIntegrationsRepositoryProvider);
-      if (_billingBabaConnected) {
-        final status = await repo.getBillingBabaStatus();
-        setState(() => _billingBabaConnected = status.connected);
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              status.connected
-                  ? 'Billing Baba integration is active'
-                  : 'Billing Baba is disconnected',
-            ),
-          ),
-        );
-        return;
-      }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const BillingBabaIntegrationScreen()),
+    );
 
-      final result = await repo.connectBillingBaba();
-      setState(() => _billingBabaConnected = result.connected);
+    try {
+      final status =
+          await ref.read(billingBabaIntegrationRepositoryProvider).getStatus();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result.message ?? 'Billing Baba connection queued'),
-        ),
-      );
+      setState(() => _billingBabaConnected = status.connected);
     } on ApiException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

@@ -1,4 +1,5 @@
 import { GEMINI_IMAGE_URL } from "../utils/gemini-image.js";
+import { loadIntegrationConfig } from "./integration.config.js";
 import type { Env } from "./env.js";
 
 const LOG_LEVELS = new Set(["debug", "info", "warn", "error"]);
@@ -13,6 +14,81 @@ function resolveLogLevel(value: string | undefined): string {
 
 const DEFAULT_JWT_SECRET = "dev-only-change-in-production";
 const DEFAULT_JWT_REFRESH_SECRET = "dev-only-refresh-change-in-production";
+
+function normalizeBbApiUrl(value: string): string {
+  return value.replace(/\/$/, "");
+}
+
+/** Billing Baba integration checks; messages never include secret values. */
+export function collectBillingBabaConfigIssues(config: Env): {
+  errors: string[];
+  warnings: string[];
+} {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  if (!config.integration) {
+    return { errors, warnings };
+  }
+
+  const legacyApi = normalizeBbApiUrl(process.env.BILLING_BABA_API ?? "");
+  const baseUrl = normalizeBbApiUrl(
+    process.env.BILLING_BABA_API_BASE_URL ?? "",
+  );
+
+  if (config.apiEnv === "production") {
+    if (config.billingBabaFetchMock) {
+      errors.push(
+        "BILLING_BABA_FETCH_MOCK must not be enabled in production",
+      );
+    }
+  }
+
+  if (
+    process.env.BILLING_BABA_OUTBOUND_PLATFORM_SECRET?.trim() &&
+    config.apiEnv === "production"
+  ) {
+    errors.push(
+      "BILLING_BABA_OUTBOUND_PLATFORM_SECRET is removed; use INTEGRATION_PLATFORM_SECRET on both apps",
+    );
+  }
+
+  if (!config.billingBabaFetchMock) {
+    const resolved = config.billingBabaApi || config.integration.billingBabaApiBaseUrl;
+    if (!resolved) {
+      errors.push(
+        "BILLING_BABA_API or BILLING_BABA_API_BASE_URL is required when Billing Baba integration is enabled and mock is off",
+      );
+    }
+    if (legacyApi && baseUrl && legacyApi !== baseUrl) {
+      const msg =
+        "BILLING_BABA_API and BILLING_BABA_API_BASE_URL differ after normalizing trailing slashes";
+      if (config.apiEnv === "production") {
+        errors.push(msg);
+      } else {
+        warnings.push(msg);
+      }
+    }
+    const apiForSuffix =
+      config.integration.billingBabaApiBaseUrl || config.billingBabaApi;
+    if (apiForSuffix && !apiForSuffix.endsWith("/api/v1")) {
+      warnings.push(
+        "Billing Baba API base URL does not end with /api/v1 (ASSUMPTION: not confirmed by Ishu)",
+      );
+    }
+  }
+
+  return { errors, warnings };
+}
+
+export function warnNonProductionConfig(config: Env) {
+  if (config.apiEnv === "production") {
+    return;
+  }
+  const { warnings } = collectBillingBabaConfigIssues(config);
+  for (const warning of warnings) {
+    console.warn(`[config] ${warning}`);
+  }
+}
 
 export function validateProductionConfig(config: Env) {
   if (config.apiEnv !== "production") {
@@ -41,6 +117,8 @@ export function validateProductionConfig(config: Env) {
     errors.push("CORS_ORIGINS must be configured in production");
   }
 
+  errors.push(...collectBillingBabaConfigIssues(config).errors);
+
   if (errors.length > 0) {
     throw new Error(`Invalid production configuration:\n- ${errors.join("\n- ")}`);
   }
@@ -48,6 +126,11 @@ export function validateProductionConfig(config: Env) {
 
 export function getConfig(): Env {
   const apiEnv = process.env.API_ENV ?? "local";
+  const billingBabaApi = normalizeBbApiUrl(
+    process.env.BILLING_BABA_API ??
+      process.env.BILLING_BABA_API_BASE_URL ??
+      "",
+  );
   return {
     port: Number(process.env.PORT) || 8080,
     logLevel: resolveLogLevel(process.env.LOG_LEVEL),
@@ -105,5 +188,39 @@ export function getConfig(): Env {
       .map((phone) => phone.trim())
       .filter(Boolean),
     devRelocateSecret: process.env.DEV_RELOCATE_SECRET ?? "",
+    billingBabaApi,
+    billingBabaFetchMock:
+      process.env.BILLING_BABA_FETCH_MOCK === "1" ||
+      process.env.BILLING_BABA_FETCH_MOCK === "true",
+    billingBabaWebhookOrdersPath: (
+      process.env.BILLING_BABA_WEBHOOK_ORDERS_PATH ?? "/webhooks/nazdikwala/orders"
+    ).replace(/^\//, ""),
+    billingBabaWebhookMovementPath: (
+      process.env.BILLING_BABA_WEBHOOK_MOVEMENT_PATH ??
+      "webhooks/nazdikwala/movement"
+    ).replace(/^\//, ""),
+    integrationOutboxPeerNotReadyBackoffMs: Number(
+      process.env.INTEGRATION_OUTBOX_PEER_NOT_READY_BACKOFF_MS ?? 900_000,
+    ),
+    integrationOutboxPeerNotReadyMaxAttempts: Number(
+      process.env.INTEGRATION_OUTBOX_PEER_NOT_READY_MAX_ATTEMPTS ?? 48,
+    ),
+    integrationSyncStaleMs: Number(
+      process.env.INTEGRATION_SYNC_STALE_MS ?? 15 * 60 * 1000,
+    ),
+    integrationOutboxPollMs: Number(
+      process.env.INTEGRATION_OUTBOX_POLL_MS ?? 5_000,
+    ),
+    integrationOutboxBackoffMaxMs: Number(
+      process.env.INTEGRATION_OUTBOX_BACKOFF_MAX_MS ?? 60_000,
+    ),
+    integrationOrderOutboxGraceMs: Number(
+      process.env.INTEGRATION_ORDER_OUTBOX_GRACE_MS ?? 120_000,
+    ),
+    integrationNonceCleanupMarginSec: Number(
+      process.env.INTEGRATION_NONCE_CLEANUP_MARGIN_SEC ?? 60,
+    ),
+    integrationCredentialsKey: process.env.INTEGRATION_CREDENTIALS_KEY ?? "",
+    integration: loadIntegrationConfig(process.env),
   };
 }

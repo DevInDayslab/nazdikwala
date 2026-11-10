@@ -103,8 +103,15 @@ export class AdminService {
     if (!passwordMatches) {
       throw unauthorized("Invalid credentials");
     }
+    if (!user.phone) {
+      throw unauthorized("Invalid credentials");
+    }
 
-    return this.buildAuthResponse(user);
+    return this.buildAuthResponse({
+      id: user.id,
+      phone: user.phone,
+      role: user.role,
+    });
   }
 
   async loginWithMsg91(accessToken: string, phoneHint: string) {
@@ -133,7 +140,11 @@ export class AdminService {
       throw unprocessable("User is not an admin");
     }
 
-    return this.buildAuthResponse(user);
+    return this.buildAuthResponse({
+      id: user.id,
+      phone,
+      role: user.role,
+    });
   }
 
   async getDashboard() {
@@ -1471,7 +1482,7 @@ export class AdminService {
 
   private serializeAdminUser(user: {
     id: string;
-    phone: string;
+    phone: string | null;
     email: string | null;
     name: string | null;
     shopName?: string | null;

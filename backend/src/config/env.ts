@@ -1,3 +1,5 @@
+import type { IntegrationConfig } from "./integration.config.js";
+
 export interface Env {
   port: number;
   logLevel: string;
@@ -46,4 +48,20 @@ export interface Env {
   };
   adminPhones: string[];
   devRelocateSecret: string;
+  billingBabaApi: string;
+  billingBabaFetchMock: boolean;
+  billingBabaWebhookOrdersPath: string;
+  billingBabaWebhookMovementPath: string;
+  integrationOutboxPeerNotReadyBackoffMs: number;
+  integrationOutboxPeerNotReadyMaxAttempts: number;
+  integrationSyncStaleMs: number;
+  integrationOutboxPollMs: number;
+  /** Max per-attempt outbox retry delay cap (ms); default 60000 */
+  integrationOutboxBackoffMaxMs: number;
+  /** After create, sweep orders missing outbox/mapping if older than this (ms) */
+  integrationOrderOutboxGraceMs: number;
+  integrationNonceCleanupMarginSec: number;
+  integrationCredentialsKey: string;
+  /** Platform / inbound BB→NW auth; null when integration env vars are unset. */
+  integration: IntegrationConfig | null;
 }

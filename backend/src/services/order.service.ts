@@ -83,8 +83,20 @@ export class OrderService {
       notify?: NotificationDispatchService;
       whatsapp?: WhatsAppService;
       payment?: PaymentService;
+      integrationOrder?: Pick<
+        import("./integration-order-bridge.service.js").IntegrationOrderBridgeService,
+        "onOrderChanged" | "kickOutbox" | "persistOutboxForOrderTx"
+      >;
     },
   ) {}
+
+  private notifyIntegration(orderId: string) {
+    const task = this.deps?.integrationOrder?.onOrderChanged(orderId);
+    if (!task) {
+      return;
+    }
+    this.fireAndForget(task, "Billing Baba order bridge failed", orderId);
+  }
 
   private async notifyUser(input: {
     userId: string;
@@ -505,29 +517,39 @@ export class OrderService {
     const paymentStatus = "PENDING" as const;
     const expiresAt = new Date(Date.now() + ACCEPTANCE_WINDOW_MS);
 
-    const order = await this.repos.order.createOrder({
-      orderNumber: generateOrderNumber(),
-      userId,
-      vendorId: input.vendorId,
-      paymentMode: resolvedPaymentMode,
-      fulfillmentType: input.fulfillmentType,
-      subtotal: fromMinorUnits(subtotalMinor),
-      taxAmount: fromMinorUnits(taxMinor),
-      deliveryFee: fromMinorUnits(deliveryFeeMinor),
-      platformFee: fromMinorUnits(platformFeeMinor),
-      discountAmount: fromMinorUnits(discountMinor),
-      totalAmount: fromMinorUnits(totalMinor),
-      couponId,
-      couponLabel,
-      customerAddressId: input.customerAddressId,
-      deliveryAddressSnapshot,
-      customerNotes: input.customerNotes,
-      expiresAt,
-      fastDelivery: input.fastDelivery ? 1 : 0,
-      orderStatus,
-      paymentStatus,
-      items: orderLineItems,
-    });
+    const order = await this.repos.order.createOrder(
+      {
+        orderNumber: generateOrderNumber(),
+        userId,
+        vendorId: input.vendorId,
+        paymentMode: resolvedPaymentMode,
+        fulfillmentType: input.fulfillmentType,
+        subtotal: fromMinorUnits(subtotalMinor),
+        taxAmount: fromMinorUnits(taxMinor),
+        deliveryFee: fromMinorUnits(deliveryFeeMinor),
+        platformFee: fromMinorUnits(platformFeeMinor),
+        discountAmount: fromMinorUnits(discountMinor),
+        totalAmount: fromMinorUnits(totalMinor),
+        couponId,
+        couponLabel,
+        customerAddressId: input.customerAddressId,
+        deliveryAddressSnapshot,
+        customerNotes: input.customerNotes,
+        expiresAt,
+        fastDelivery: input.fastDelivery ? 1 : 0,
+        orderStatus,
+        paymentStatus,
+        items: orderLineItems,
+      },
+      {
+        afterInsert: async (tx, created) => {
+          await this.deps?.integrationOrder?.persistOutboxForOrderTx?.(
+            tx,
+            created,
+          );
+        },
+      },
+    );
 
     if (resolvedPaymentMode !== "RAZORPAY") {
       await this.repos.cart.markCartConverted(cart.id);
@@ -543,6 +565,7 @@ export class OrderService {
     }
 
     publishVendorOrderEvent("order.created", order);
+    this.deps?.integrationOrder?.kickOutbox?.(5);
 
     this.fireAndForget(
       this.notifyUser({
@@ -688,7 +711,10 @@ export class OrderService {
       body: `Order ${order.orderNumber} was cancelled.`,
       data: { orderId: order.id },
     });
-    if (updated) publishVendorOrderEvent("order.updated", updated);
+    if (updated) {
+      publishVendorOrderEvent("order.updated", updated);
+      this.notifyIntegration(orderId);
+    }
 
     return this.getOrder(userId, updated!.id);
   }
@@ -738,7 +764,10 @@ export class OrderService {
       body: `Your order ${order.orderNumber} was accepted by the shop.`,
       data: { orderId: order.id },
     });
-    if (updated) publishVendorOrderEvent("order.updated", updated);
+    if (updated) {
+      publishVendorOrderEvent("order.updated", updated);
+      this.notifyIntegration(orderId);
+    }
 
     if (this.deps?.whatsapp) {
       try {
@@ -940,7 +969,10 @@ export class OrderService {
       body: `Your order ${order.orderNumber} is now ${toStatus.replaceAll("_", " ").toLowerCase()}.`,
       data: { orderId: order.id, status: toStatus },
     });
-    if (updated) publishVendorOrderEvent("order.updated", updated);
+    if (updated) {
+      publishVendorOrderEvent("order.updated", updated);
+      this.notifyIntegration(orderId);
+    }
 
     if (this.deps?.whatsapp) {
       try {

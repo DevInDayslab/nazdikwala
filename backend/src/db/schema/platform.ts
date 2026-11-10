@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -17,6 +18,7 @@ import {
   adEventTypeEnum,
   adStatusEnum,
   adTypeEnum,
+  integrationLinkHealthEnum,
   integrationProviderEnum,
   integrationStatusEnum,
   localEventStatusEnum,
@@ -397,6 +399,25 @@ export const masterProductRequests = pgTable(
   ],
 );
 
+export const integrationPartnerNonces = pgTable(
+  "integration_partner_nonces",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    integrationId: uuid("integration_id").notNull(),
+    nonce: varchar("nonce", { length: 128 }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("integration_partner_nonces_uidx").on(
+      table.integrationId,
+      table.nonce,
+    ),
+  ],
+);
+
 export const vendorIntegrations = pgTable(
   "vendor_integrations",
   {
@@ -406,8 +427,36 @@ export const vendorIntegrations = pgTable(
       .references(() => vendors.id, { onDelete: "cascade" }),
     provider: integrationProviderEnum("provider").notNull(),
     status: integrationStatusEnum("status").notNull().default("PENDING"),
+    integrationId: uuid("integration_id"),
+    billingBabaBusinessId: uuid("billing_baba_business_id"),
     externalStoreId: varchar("external_store_id", { length: 255 }),
-    config: jsonb("config"),
+    settings: jsonb("settings").notNull().default({}),
+    outboundPartnerSecretCiphertext: text("outbound_partner_secret_ciphertext"),
+    outboundPartnerSecretPreviousCiphertext: text(
+      "outbound_partner_secret_previous_ciphertext",
+    ),
+    outboundPartnerSecretRotatedAt: timestamp(
+      "outbound_partner_secret_rotated_at",
+      { withTimezone: true },
+    ),
+    outboundPartnerSecretRevokedAt: timestamp(
+      "outbound_partner_secret_revoked_at",
+      { withTimezone: true },
+    ),
+    inboundPartnerSecretCiphertext: text("inbound_partner_secret_ciphertext"),
+    inboundPartnerSecretPreviousCiphertext: text(
+      "inbound_partner_secret_previous_ciphertext",
+    ),
+    inboundPartnerSecretRotatedAt: timestamp("inbound_partner_secret_rotated_at", {
+      withTimezone: true,
+    }),
+    inboundPartnerSecretRevokedAt: timestamp("inbound_partner_secret_revoked_at", {
+      withTimezone: true,
+    }),
+    linkHealth: integrationLinkHealthEnum("link_health").default("ok"),
+    lastEventAt: timestamp("last_event_at", { withTimezone: true }),
+    linkedAt: timestamp("linked_at", { withTimezone: true }),
+    lastBbContactAt: timestamp("last_bb_contact_at", { withTimezone: true }),
     lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
     lastError: text("last_error"),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -422,5 +471,13 @@ export const vendorIntegrations = pgTable(
       table.vendorId,
       table.provider,
     ),
+    uniqueIndex("vendor_integrations_integration_id_uidx")
+      .on(table.integrationId)
+      .where(sql`${table.integrationId} is not null`),
+    uniqueIndex("vendor_integrations_bb_business_connected_uidx")
+      .on(table.billingBabaBusinessId)
+      .where(
+        sql`${table.status} = 'CONNECTED' and ${table.billingBabaBusinessId} is not null`,
+      ),
   ],
 );

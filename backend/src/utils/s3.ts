@@ -88,10 +88,12 @@ export async function s3Fetch(
     body,
     extraHeaders,
   });
+  const requestBody =
+    method === "GET" || method === "HEAD" ? undefined : toUint8Array(body);
   return fetch(url, {
     method,
     headers,
-    body: method === "GET" || method === "HEAD" ? undefined : toUint8Array(body),
+    body: requestBody as BodyInit | undefined,
   });
 }
 
@@ -117,9 +119,12 @@ function signingKey(secret: string, dateStamp: string, region: string) {
   return hmac(kService, "aws4_request");
 }
 
-function toUint8Array(body: Buffer | Uint8Array | string) {
+function toUint8Array(body: Buffer | Uint8Array | string): Uint8Array {
   if (typeof body === "string") {
     return new TextEncoder().encode(body);
   }
-  return body instanceof Uint8Array ? body : new Uint8Array(body);
+  if (body instanceof Uint8Array && !Buffer.isBuffer(body)) {
+    return body;
+  }
+  return new Uint8Array(body);
 }
