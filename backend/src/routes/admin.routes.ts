@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { timingSafeEqual } from "node:crypto";
 
 import { authenticate } from "../middleware/authenticate.js";
@@ -964,8 +964,8 @@ export async function registerWebhookRoutes(app: FastifyInstance) {
   const partnerHmac = createPartnerHmacPreHandler(app.config);
 
   const syncIngestHandler = async (
-    request: Parameters<Parameters<FastifyInstance["post"]>[2]>[0],
-    reply: Parameters<Parameters<FastifyInstance["post"]>[2]>[1],
+    request: FastifyRequest,
+    reply: FastifyReply,
   ) => {
     const body = syncEventEnvelopeSchema.parse(request.body);
     const result =

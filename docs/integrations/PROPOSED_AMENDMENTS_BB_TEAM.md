@@ -13,7 +13,7 @@ This file records gaps between the frozen Nazdikwala ↔ Billing Baba integratio
 | Secrets | Single secret at link complete; rotate INT-012 | **Dual** secrets (each platform issues inbound for peer); revocation + rotation |
 | HMAC | `timestamp + "." + body` | NW aligned to **BB implemented code**: `{unix_seconds}.{raw_utf8_body}` (nonce header only, not in MAC). **ASSUMPTION: not confirmed by Ishu.** |
 | Catalog | `BB-INT-020 .../catalog/items` | Existing BB items list fields: `id`, `barcode`, `sku`, `name`, `updated_at`, `status`, `base_unit`, `sale_price`, optional `media` |
-| Base URL | `BILLING_BABA_API` = `/api/v1` | Integrations API under `/api/integrations/v1` (path prefix drift) |
+| Base URL | `BILLING_BABA_API` = `/api/v1` | NW uses same origin: `{BILLING_BABA_API_BASE_URL}/integrations/nazdikwala/...` |
 
 ## Amendment log (NW implementation)
 
@@ -42,3 +42,14 @@ This file records gaps between the frozen Nazdikwala ↔ Billing Baba integratio
 | Outbound webhook paths | BB routes not implemented | Env `BILLING_BABA_WEBHOOK_*_PATH` on `BILLING_BABA_API`; **ASSUMPTION: not confirmed by Ishu Sir** |
 | Order status push after create | Only `sync.order.marketplace_created` documented | NW re-sends same event type with updated `order_payload.order_status` on NW status changes |
 | `BB_NOT_CONFIGURED` | Some docs use `BILLING_BABA_UNAVAILABLE` | NW uses `BB_NOT_CONFIGURED` when API base/paths unset (mock off) |
+
+## Open assumptions (not confirmed by Ishu)
+
+- HMAC test vector (`backend/tests/fixtures/hmac-test-vector.json`).
+- Catalog API path/fields on BB (mock uses ASSUMPTION shapes).
+- Outbound webhook paths and event payloads (`BILLING_BABA_WEBHOOK_*_PATH`).
+- BB→NW Partner-HMAC on peer webhooks (NW-issued inbound credential at link).
+- Order dedupe on changed status for outbound `sync.order.marketplace_created` re-sends.
+- BB→NW signing / credential exchange beyond single `partner_secret` at `link/complete`.
+- Initial provisioning of outbound platform secret in production (env vs DB seed).
+- v5.3 peer lifecycle (deferred; see `AMENDMENT_v5.3_peer_lifecycle.md`).
