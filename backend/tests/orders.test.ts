@@ -829,6 +829,108 @@ describe("orders API", () => {
     );
   }, 60000);
 
+  it("creates a new order when idempotency key matches a previous terminal order", async () => {
+    if (!hasDatabase) return;
+
+    const discovery = await app.inject({
+      method: "GET",
+      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000`,
+    });
+    const shop = (
+      discovery.json() as {
+        vendors: Array<{ id: string; name: string }>;
+      }
+    ).vendors.find((vendor) => vendor.name === "Punjabi Dhaba");
+    expect(shop).toBeTruthy();
+
+    const catalogue = await app.inject({
+      method: "GET",
+      url: `/v1/vendors/${shop!.id}/catalogue`,
+    });
+    const product = (
+      catalogue.json() as {
+        products: Array<{ id: string }>;
+      }
+    ).products[0];
+    expect(product).toBeTruthy();
+
+    const token = await loginCustomer("43233");
+    const cartPut = await app.inject({
+      method: "PUT",
+      url: "/v1/cart",
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        vendorId: shop!.id,
+        items: [{ productId: product!.id, quantity: 1 }],
+      },
+    });
+    expect(cartPut.statusCode).toBe(200);
+
+    const addressResponse = await app.inject({
+      method: "POST",
+      url: "/v1/me/addresses",
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        label: "Home",
+        addressLine: "12 MP Nagar",
+        city: "Bhopal",
+        postalCode: "462011",
+      },
+    });
+    expect(addressResponse.statusCode).toBe(200);
+    const addressId = (addressResponse.json() as { id: string }).id;
+
+    const idempotencyKey = `order-${shop!.id}-reorder-after-expired`;
+
+    const createFirst = await app.inject({
+      method: "POST",
+      url: "/v1/orders",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "idempotency-key": idempotencyKey,
+      },
+      payload: {
+        vendorId: shop!.id,
+        fulfillmentType: "VENDOR_DELIVERY",
+        paymentMode: "DIRECT_UPI",
+        customerAddressId: addressId,
+      },
+    });
+    expect(createFirst.statusCode).toBe(200);
+    const firstOrderId = (createFirst.json() as { order: { id: string } })
+      .order.id;
+
+    await app.repos!.order.updateOrderStatus({
+      orderId: firstOrderId,
+      fromStatus: "PENDING_VENDOR_ACCEPTANCE",
+      toStatus: "EXPIRED",
+      reason: "Vendor did not respond within 5 minutes",
+    });
+
+    const createSecond = await app.inject({
+      method: "POST",
+      url: "/v1/orders",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "idempotency-key": idempotencyKey,
+      },
+      payload: {
+        vendorId: shop!.id,
+        fulfillmentType: "VENDOR_DELIVERY",
+        paymentMode: "DIRECT_UPI",
+        customerAddressId: addressId,
+      },
+    });
+    expect(createSecond.statusCode).toBe(200);
+    const secondOrderId = (createSecond.json() as { order: { id: string } })
+      .order.id;
+    expect(secondOrderId).not.toBe(firstOrderId);
+    expect(
+      (createSecond.json() as { order: { orderStatus: string } }).order
+        .orderStatus,
+    ).toBe("PENDING_VENDOR_ACCEPTANCE");
+  }, 60000);
+
   it("writes order_status_history when pending orders expire", async () => {
     if (!hasDatabase || !app.repos) return;
 

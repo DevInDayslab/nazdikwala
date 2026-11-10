@@ -684,6 +684,16 @@ export class OrderService {
       return null;
     }
 
+    // Same cart → same idempotency key; once the prior order is terminal, allow a new one.
+    if (
+      isTerminalStatus(
+        stillThere.orderStatus as Parameters<typeof isTerminalStatus>[0],
+      )
+    ) {
+      await this.repos.order.deleteIdempotency(storedKey);
+      return null;
+    }
+
     return cached;
   }
 
