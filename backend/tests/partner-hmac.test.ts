@@ -16,18 +16,16 @@ describe("partner-hmac", () => {
   it("accepts valid signatures within replay window", () => {
     const body = '{"schema_version":1}';
     const { timestamp, signature, nonce } = signPartnerPayload("secret", body);
-    expect(
-      verifyPartnerSignature("secret", body, timestamp, signature, { nonce }),
-    ).toBe("valid");
+    expect(verifyPartnerSignature("secret", body, timestamp, signature)).toBe(
+      "valid",
+    );
   });
 
   it("rejects bad signatures", () => {
     const body = '{"schema_version":1}';
     const { timestamp, nonce } = signPartnerPayload("secret", body);
     expect(
-      verifyPartnerSignature("secret", body, timestamp, "00".repeat(32), {
-        nonce,
-      }),
+      verifyPartnerSignature("secret", body, timestamp, "00".repeat(32)),
     ).toBe("invalid");
   });
 
@@ -41,9 +39,9 @@ describe("partner-hmac", () => {
       timestamp: oldTs,
       nonce,
     });
-    expect(
-      verifyPartnerSignature("secret", body, oldTs, signature, { nonce }),
-    ).toBe("expired");
+    expect(verifyPartnerSignature("secret", body, oldTs, signature)).toBe(
+      "expired",
+    );
   });
 
   it("allows timestamp at replay window edge", () => {
@@ -54,9 +52,9 @@ describe("partner-hmac", () => {
     const { signature, nonce } = signPartnerPayload("secret", body, {
       timestamp: edgeTs,
     });
-    expect(
-      verifyPartnerSignature("secret", body, edgeTs, signature, { nonce }),
-    ).toBe("valid");
+    expect(verifyPartnerSignature("secret", body, edgeTs, signature)).toBe(
+      "valid",
+    );
   });
 });
 

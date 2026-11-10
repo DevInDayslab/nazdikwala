@@ -3,6 +3,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Env } from "../config/env.js";
 import { decryptIntegrationSecret } from "../utils/integration-credentials.js";
 import {
+  INTEGRATION_HEADER_NONCE,
   isPartnerCredentialRevoked,
   PARTNER_HMAC_REPLAY_WINDOW_SECONDS,
   partnerSecretGraceActive,
@@ -15,8 +16,7 @@ export type PartnerAuthenticatedRequest = FastifyRequest & {
   integrationId: string;
 };
 
-// ASSUMPTION: not confirmed — nonce header name from BB team proposal.
-export const PARTNER_NONCE_HEADER = "x-integration-nonce";
+export const PARTNER_NONCE_HEADER = INTEGRATION_HEADER_NONCE;
 
 function headerValue(
   headers: FastifyRequest["headers"],
@@ -112,11 +112,7 @@ export function createPartnerHmacPreHandler(config: Env) {
     }
 
     const rawBody =
-      typeof request.rawBody === "string"
-        ? request.rawBody
-        : request.body != null
-          ? JSON.stringify(request.body)
-          : "";
+      typeof request.rawBody === "string" ? request.rawBody : "";
 
     let verified = false;
     for (const secret of secrets) {
@@ -125,7 +121,6 @@ export function createPartnerHmacPreHandler(config: Env) {
         rawBody,
         timestamp,
         signature,
-        { nonce },
       );
       if (result === "valid") {
         verified = true;

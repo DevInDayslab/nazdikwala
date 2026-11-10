@@ -7,19 +7,22 @@ This file records gaps between the frozen Nazdikwala ↔ Billing Baba integratio
 | Topic | Frozen contract (`API_CONTRACTS.md`) | BB team decision |
 |-------|--------------------------------------|------------------|
 | BB-INT-001 | `link/initiate` | Initiation (unchanged intent) |
-| BB-INT-002 | `POST .../link/complete` | Connection management / status (not link complete) |
-| BB-INT-003 | `GET .../status` | Credential issuance / exchange (`outbound_partner_secret` at exchange) |
-| Verify | NW-INT-003 + proposed `.../nazdikwala/link/verify` with `link_challenge_id` | `POST /api/integrations/v1/link/verify` + `{ challenge_id, challenge }` → **authorization code** |
+| BB-INT-002 | `POST .../link/complete` | Frozen doc vs old BB team notes diverged — **NW implements BB code:** BB-INT-002 = `link/complete`, BB-INT-003 = status |
+| BB-INT-003 | `GET .../status` | See BB-INT-002 row (contract numbering mismatch logged here only) |
+| Link flow (legacy) | NW-INT-003 + `link/verify` | BB: `preview` / `authorize` / `complete` — see amendment log |
 | Secrets | Single secret at link complete; rotate INT-012 | **Dual** secrets (each platform issues inbound for peer); revocation + rotation |
-| HMAC | `timestamp + "." + body` | **+ nonce** + revocation checks (wire TBD; NW assumes `X-Integration-Nonce`, canonical `timestamp.nonce.body`) |
+| HMAC | `timestamp + "." + body` | NW aligned to **BB implemented code**: `{unix_seconds}.{raw_utf8_body}` (nonce header only, not in MAC). **ASSUMPTION: not confirmed by Ishu.** |
 | Catalog | `BB-INT-020 .../catalog/items` | Existing BB items list fields: `id`, `barcode`, `sku`, `name`, `updated_at`, `status`, `base_unit`, `sale_price`, optional `media` |
 | Base URL | `BILLING_BABA_API` = `/api/v1` | Integrations API under `/api/integrations/v1` (path prefix drift) |
 
+## Amendment log (NW implementation)
+
+- **2026-11-10 — HMAC:** Aligned NW sign/verify to Billing Baba implemented code (`timestamp.body`, SHA-256 hex, secret as UTF-8 string not base64-decoded); nonce in header only, not in MAC. Canonical module: `backend/src/utils/partner-hmac.ts`. Test vector in `backend/tests/fixtures/hmac-test-vector.json` — **ASSUMPTION: not confirmed by Ishu.** Pending Ishu written confirmation; frozen contract nonce-in-MAC row superseded here until contract owners amend.
+
 ## NW implementation notes (Phase A alignment)
 
-- **Exchange path:** `BILLING_BABA_LINK_EXCHANGE_PATH` is required in production when `BILLING_BABA_FETCH_MOCK` is off; otherwise NW returns `503` / `BB_NOT_CONFIGURED`.
-- **Verify auth:** Unauthenticated until BB publishes requirements (marked as assumption in code).
-- **Exchange JSON:** Request/response field names are implemented per BB team verbal alignment; formal OpenAPI pending.
+- **Link paths:** NW uses `BILLING_BABA_API_BASE_URL` + `/integrations/nazdikwala/link/{preview,authorize,complete}` (Platform-HMAC). Legacy `BILLING_BABA_LINK_EXCHANGE_PATH` / `link/verify` removed from NW.
+- **Preview schema:** Request/response for `link/preview` not fully confirmed; isolated in `BillingBabaApiClient.linkPreview`. **ASSUMPTION: not confirmed by Ishu.**
 - **Reconnect:** NW reuses `integration_id` for `DISCONNECTED` / `ERROR` / `PENDING` rows; active `CONNECTED` → `409` `INTEGRATION_ALREADY_LINKED`.
 
 ## Action for contract owners

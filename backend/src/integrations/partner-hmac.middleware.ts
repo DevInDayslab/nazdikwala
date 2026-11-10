@@ -1,15 +1,23 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { computeIntegrationHmac } from "./integration-crypto.js";
 import { verifyHmacSignature } from "./platform-hmac.js";
 import { IntegrationErrors } from "./integration-app-error.js";
 import type { BillingBabaIntegrationService } from "./billing-baba-integration.service.js";
+import {
+  INTEGRATION_HEADER_INTEGRATION_ID,
+  INTEGRATION_HEADER_NONCE,
+  INTEGRATION_HEADER_SIGNATURE,
+  INTEGRATION_HEADER_TIMESTAMP,
+  INTEGRATION_HMAC_TIMESTAMP_SKEW_SECONDS,
+} from "../utils/partner-hmac.js";
 
-export const INTEGRATION_HEADER_TIMESTAMP = "x-integration-timestamp";
-export const INTEGRATION_HEADER_SIGNATURE = "x-integration-signature";
-export const INTEGRATION_HEADER_INTEGRATION_ID = "x-integration-integration-id";
-export const INTEGRATION_HEADER_NONCE = "x-integration-nonce";
+export {
+  INTEGRATION_HEADER_TIMESTAMP,
+  INTEGRATION_HEADER_SIGNATURE,
+  INTEGRATION_HEADER_INTEGRATION_ID,
+  INTEGRATION_HEADER_NONCE,
+} from "../utils/partner-hmac.js";
 
-const TIMESTAMP_SKEW_SECONDS = 300;
+const TIMESTAMP_SKEW_SECONDS = INTEGRATION_HMAC_TIMESTAMP_SKEW_SECONDS;
 
 type RawBodyRequest = FastifyRequest & {
   rawBody?: Buffer;
@@ -39,7 +47,8 @@ export function createPartnerHmacPreHandler(
     _reply: FastifyReply,
   ): Promise<void> {
     const rawRequest = request as RawBodyRequest;
-    const rawBody = rawRequest.rawBody?.toString("utf8") ?? "";
+    const rawBody =
+      typeof rawRequest.rawBody === "string" ? rawRequest.rawBody : "";
     const timestamp = headerValue(request.headers[INTEGRATION_HEADER_TIMESTAMP]);
     const signature = headerValue(request.headers[INTEGRATION_HEADER_SIGNATURE]);
     const integrationId = headerValue(

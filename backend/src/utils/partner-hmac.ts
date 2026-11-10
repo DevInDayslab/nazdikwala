@@ -1,19 +1,83 @@
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import crypto, { randomUUID } from "node:crypto";
 
-export const PARTNER_HMAC_REPLAY_WINDOW_SECONDS = 300;
+/** BB implemented: HMAC-SHA256 lowercase hex over `${unix_seconds}.${raw_utf8_body}`. ASSUMPTION: not confirmed by Ishu. */
+export const INTEGRATION_HMAC_TIMESTAMP_SKEW_SECONDS = 300;
+
+export const PARTNER_HMAC_REPLAY_WINDOW_SECONDS =
+  INTEGRATION_HMAC_TIMESTAMP_SKEW_SECONDS;
 export const PARTNER_SECRET_GRACE_MS = 24 * 60 * 60 * 1000;
 
-// ASSUMPTION: not confirmed in frozen contract — nonce included in signed canonical string.
-export function buildSignedPayload(
+export const INTEGRATION_HEADER_TIMESTAMP = "x-integration-timestamp";
+export const INTEGRATION_HEADER_SIGNATURE = "x-integration-signature";
+export const INTEGRATION_HEADER_INTEGRATION_ID = "x-integration-integration-id";
+export const INTEGRATION_HEADER_NONCE = "x-integration-nonce";
+
+export function buildIntegrationHmacPayload(
   timestamp: string,
   rawBody: string,
-  nonce?: string,
 ): string {
-  if (nonce) {
-    return `${timestamp}.${nonce}.${rawBody}`;
-  }
   return `${timestamp}.${rawBody}`;
 }
+
+/** @deprecated use buildIntegrationHmacPayload */
+export function buildSignedPayload(timestamp: string, rawBody: string): string {
+  return buildIntegrationHmacPayload(timestamp, rawBody);
+}
+
+export function computeIntegrationHmac(
+  secret: string,
+  timestamp: string,
+  rawBody: string,
+): string {
+  return crypto
+    .createHmac("sha256", secret)
+    .update(buildIntegrationHmacPayload(timestamp, rawBody))
+    .digest("hex");
+}
+
+/** Alias for call sites that prefer shorter names. */
+export const computeHmac = computeIntegrationHmac;
+
+export type IntegrationHmacVerifyResult = "valid" | "invalid" | "expired";
+
+export function verifyIntegrationHmac(
+  secret: string,
+  rawBody: string,
+  timestamp: string,
+  signatureHex: string,
+  options?: { nowMs?: number; skewSeconds?: number },
+): IntegrationHmacVerifyResult {
+  const skewSeconds =
+    options?.skewSeconds ?? INTEGRATION_HMAC_TIMESTAMP_SKEW_SECONDS;
+  const nowMs = options?.nowMs ?? Date.now();
+  const ts = Number.parseInt(timestamp, 10);
+  if (!Number.isFinite(ts)) {
+    return "invalid";
+  }
+  if (Math.abs(nowMs / 1000 - ts) > skewSeconds) {
+    return "expired";
+  }
+  const normalized = signatureHex.trim().toLowerCase();
+  if (!/^[0-9a-f]+$/.test(normalized) || normalized.length % 2 !== 0) {
+    return "invalid";
+  }
+  const expected = computeIntegrationHmac(secret, timestamp, rawBody);
+  try {
+    const provided = Buffer.from(normalized, "hex");
+    const expectedBuf = Buffer.from(expected, "hex");
+    if (provided.length !== expectedBuf.length) {
+      return "invalid";
+    }
+    if (!crypto.timingSafeEqual(provided, expectedBuf)) {
+      return "invalid";
+    }
+    return "valid";
+  } catch {
+    return "invalid";
+  }
+}
+
+export const verifyHmac = verifyIntegrationHmac;
 
 export function signPartnerPayload(
   secret: string,
@@ -22,9 +86,7 @@ export function signPartnerPayload(
 ): { timestamp: string; signature: string; nonce: string } {
   const ts = options?.timestamp ?? String(Math.floor(Date.now() / 1000));
   const nonce = options?.nonce ?? randomUUID();
-  const signature = createHmac("sha256", secret)
-    .update(buildSignedPayload(ts, rawBody, nonce))
-    .digest("hex");
+  const signature = computeIntegrationHmac(secret, ts, rawBody);
   return { timestamp: ts, signature, nonce };
 }
 
@@ -33,29 +95,12 @@ export function verifyPartnerSignature(
   rawBody: string,
   timestamp: string,
   signatureHex: string,
-  options?: { nonce?: string; nowMs?: number },
+  options?: { nowMs?: number },
 ): "valid" | "invalid" | "expired" {
-  const nowMs = options?.nowMs ?? Date.now();
-  const ts = Number.parseInt(timestamp, 10);
-  if (!Number.isFinite(ts)) {
-    return "invalid";
-  }
-  const skewSeconds = Math.abs(nowMs / 1000 - ts);
-  if (skewSeconds > PARTNER_HMAC_REPLAY_WINDOW_SECONDS) {
-    return "expired";
-  }
-  const expected = createHmac("sha256", secret)
-    .update(buildSignedPayload(timestamp, rawBody, options?.nonce))
-    .digest("hex");
-  const provided = Buffer.from(signatureHex, "hex");
-  const expectedBuf = Buffer.from(expected, "hex");
-  if (provided.length !== expectedBuf.length) {
-    return "invalid";
-  }
-  if (!timingSafeEqual(provided, expectedBuf)) {
-    return "invalid";
-  }
-  return "valid";
+  return verifyIntegrationHmac(secret, rawBody, timestamp, signatureHex, {
+    nowMs: options?.nowMs,
+    skewSeconds: PARTNER_HMAC_REPLAY_WINDOW_SECONDS,
+  });
 }
 
 export function partnerSecretGraceActive(rotatedAt: Date | null): boolean {

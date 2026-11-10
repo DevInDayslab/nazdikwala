@@ -1,7 +1,9 @@
-import crypto from "node:crypto";
-import { computeIntegrationHmac } from "./integration-crypto.js";
+import {
+  INTEGRATION_HMAC_TIMESTAMP_SKEW_SECONDS,
+  verifyIntegrationHmac,
+} from "../utils/partner-hmac.js";
 
-const TIMESTAMP_SKEW_SECONDS = 300;
+const TIMESTAMP_SKEW_SECONDS = INTEGRATION_HMAC_TIMESTAMP_SKEW_SECONDS;
 
 export function verifyHmacSignature(
   secret: string,
@@ -9,17 +11,11 @@ export function verifyHmacSignature(
   rawBody: string,
   signature: string,
 ): boolean {
-  const expected = computeIntegrationHmac(secret, timestamp, rawBody);
-  try {
-    const expectedBuf = Buffer.from(expected, "hex");
-    const actualBuf = Buffer.from(signature.toLowerCase(), "hex");
-    if (expectedBuf.length !== actualBuf.length) {
-      return false;
-    }
-    return crypto.timingSafeEqual(expectedBuf, actualBuf);
-  } catch {
-    return false;
-  }
+  return (
+    verifyIntegrationHmac(secret, rawBody, timestamp, signature, {
+      skewSeconds: TIMESTAMP_SKEW_SECONDS,
+    }) === "valid"
+  );
 }
 
 function assertTimestampSkew(timestamp: string): void {

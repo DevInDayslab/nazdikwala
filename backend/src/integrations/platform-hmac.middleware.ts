@@ -8,8 +8,14 @@ import {
 import { verifyPlatformHmacWithSecrets } from "./platform-hmac.js";
 import { PlatformSecretService } from "./platform-secret.service.js";
 
-export const INTEGRATION_HEADER_TIMESTAMP = "x-integration-timestamp";
-export const INTEGRATION_HEADER_SIGNATURE = "x-integration-signature";
+export {
+  INTEGRATION_HEADER_TIMESTAMP,
+  INTEGRATION_HEADER_SIGNATURE,
+} from "../utils/partner-hmac.js";
+import {
+  INTEGRATION_HEADER_SIGNATURE,
+  INTEGRATION_HEADER_TIMESTAMP,
+} from "../utils/partner-hmac.js";
 
 function mapIntegrationHmacError(error: unknown): never {
   if (!(error instanceof Error)) {
