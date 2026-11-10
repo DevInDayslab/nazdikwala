@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/media/picked_image.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../onboarding/domain/vendor_business_category.dart';
 import '../domain/catalog_item.dart';
 import '../domain/vendor_product.dart';
 
@@ -24,9 +25,11 @@ class AddEditItemScreen extends StatefulWidget {
     this.onSearchMaster,
     this.onEnhancePhoto,
     this.onAddCategory,
+    this.categorySlug,
   });
 
   final CatalogItem? initialItem;
+  final String? categorySlug;
   final List<String>? categories;
   final ValueChanged<CatalogItem>? onSave;
   final VoidCallback? onBack;
@@ -50,6 +53,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
   late final TextEditingController _mrpController;
   late String _category;
   late bool _isActive;
+  late bool _requiresPreparation;
   String? _photoPath;
   String? _masterProductId;
   String? _masterProductName;
@@ -81,6 +85,8 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
               ).firstOrNull ??
               'Snacks');
     _isActive = item?.isAvailable ?? true;
+    _requiresPreparation = item?.requiresPreparation ??
+        VendorBusinessCategories.requiresPreparationDefault(widget.categorySlug);
     _masterProductId = item?.masterProductId;
     _masterProductName = item?.masterProductName;
     _masterSearchController = TextEditingController();
@@ -144,6 +150,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
       masterProductId: _masterProductId,
       masterProductName: _masterProductName,
       mrpRupees: mrp,
+      requiresPreparation: _requiresPreparation,
     );
 
     if (widget.onSave != null) {
@@ -625,6 +632,17 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
                             onTap: _openCategoryPicker,
                           ),
                           const Divider(height: 1, color: AppColors.border),
+                          _ToggleRow(
+                            label: 'Requires preparation',
+                            subtitle:
+                                'Turn off for ready-to-ship items like furniture or electronics',
+                            value: _requiresPreparation,
+                            toggleKey: const Key('item_requires_preparation_toggle'),
+                            onChanged: (value) {
+                              setState(() => _requiresPreparation = value);
+                            },
+                          ),
+                          const Divider(height: 1, color: AppColors.border),
                           _ActiveRow(
                             isActive: _isActive,
                             onChanged: (value) {
@@ -1007,11 +1025,20 @@ class _CategoryRow extends StatelessWidget {
   }
 }
 
-class _ActiveRow extends StatelessWidget {
-  const _ActiveRow({required this.isActive, required this.onChanged});
+class _ToggleRow extends StatelessWidget {
+  const _ToggleRow({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.subtitle,
+    this.toggleKey,
+  });
 
-  final bool isActive;
+  final String label;
+  final String? subtitle;
+  final bool value;
   final ValueChanged<bool> onChanged;
+  final Key? toggleKey;
 
   @override
   Widget build(BuildContext context) {
@@ -1020,20 +1047,38 @@ class _ActiveRow extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(top: r.rh(8)),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
-            child: Text(
-              'Item is Active',
-              style: GoogleFonts.inter(
-                fontSize: r.sp(14),
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(14),
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                if (subtitle != null) ...[
+                  VGapPx(4),
+                  Text(
+                    subtitle!,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(12),
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textMuted,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           Switch.adaptive(
-            key: const Key('item_active_toggle'),
-            value: isActive,
+            key: toggleKey,
+            value: value,
             onChanged: onChanged,
             activeThumbColor: Colors.white,
             activeTrackColor: AppColors.brandOrange,
@@ -1043,6 +1088,23 @@ class _ActiveRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ActiveRow extends StatelessWidget {
+  const _ActiveRow({required this.isActive, required this.onChanged});
+
+  final bool isActive;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return _ToggleRow(
+      label: 'Item is Active',
+      value: isActive,
+      toggleKey: const Key('item_active_toggle'),
+      onChanged: onChanged,
     );
   }
 }

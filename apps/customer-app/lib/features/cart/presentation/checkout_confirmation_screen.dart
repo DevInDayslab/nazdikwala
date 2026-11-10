@@ -237,8 +237,8 @@ class _CheckoutConfirmationScreenState
   @override
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
-    ref.watch(onboardingProvider);
-    ref.watch(profileProvider);
+    ref.watch(onboardingProvider.select((state) => state.isAuthenticated));
+    ref.watch(profileAddressesProvider);
     final deliverySelection = watchCheckoutDeliverySelection(
       ref,
       widget.sellerId,

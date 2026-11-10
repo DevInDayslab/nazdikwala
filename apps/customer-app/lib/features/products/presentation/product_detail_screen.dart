@@ -414,8 +414,7 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
       ),
     );
     final wishlistedIds = ref
-        .watch(profileProvider)
-        .wishlist
+        .watch(profileProvider.select((state) => state.wishlist))
         .map((item) => item.productId)
         .toSet();
     final catalogueAsync = widget.vendorId == null || widget.shop == null

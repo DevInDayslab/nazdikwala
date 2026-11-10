@@ -40,6 +40,14 @@ export function vendorNeedsPreparation(categorySlug?: string | null): boolean {
   return PREPARATION_CATEGORY_SLUGS.has(categorySlug);
 }
 
+export function orderNeedsPreparationFromLines(
+  items: { requiresPreparation: boolean }[],
+  fallback = true,
+): boolean {
+  if (items.length === 0) return fallback;
+  return items.some((item) => item.requiresPreparation);
+}
+
 export function canVendorTransition(
   from: OrderStatus,
   to: OrderStatus,

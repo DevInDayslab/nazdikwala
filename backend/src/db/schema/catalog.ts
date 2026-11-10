@@ -78,6 +78,7 @@ export const products = pgTable("products", {
   information: text("information"),
   masterProductId: uuid("master_product_id"),
   needsReview: boolean("needs_review").notNull().default(false),
+  requiresPreparation: boolean("requires_preparation").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

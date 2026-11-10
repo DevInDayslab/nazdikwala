@@ -145,6 +145,31 @@ export const vendorPaymentProfiles = pgTable("vendor_payment_profiles", {
     .defaultNow(),
 });
 
+export const vendorDeliveryContacts = pgTable(
+  "vendor_delivery_contacts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    vendorId: uuid("vendor_id")
+      .notNull()
+      .references(() => vendors.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 100 }).notNull(),
+    phone: varchar("phone", { length: 20 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("vendor_delivery_contacts_vendor_phone_uidx").on(
+      table.vendorId,
+      table.phone,
+    ),
+    index("vendor_delivery_contacts_vendor_id_idx").on(table.vendorId),
+  ],
+);
+
 export const favorites = pgTable(
   "favorites",
   {

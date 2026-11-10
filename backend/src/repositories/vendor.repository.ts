@@ -10,6 +10,7 @@ import {
   favorites,
   products,
   orders,
+  vendorDeliveryContacts,
   vendorOperatingHours,
   vendorPaymentProfiles,
   vendors,
@@ -668,6 +669,54 @@ export class VendorRepository {
       .from(vendors)
       .where(eq(vendors.verificationStatus, status))
       .orderBy(vendors.createdAt);
+  }
+
+  async listDeliveryContacts(vendorId: string) {
+    return this.db
+      .select()
+      .from(vendorDeliveryContacts)
+      .where(eq(vendorDeliveryContacts.vendorId, vendorId))
+      .orderBy(desc(vendorDeliveryContacts.updatedAt));
+  }
+
+  async upsertDeliveryContact(
+    vendorId: string,
+    name: string,
+    phone: string,
+  ) {
+    const normalizedPhone = phone.replace(/\D/g, "").slice(-10);
+    const rows = await this.db
+      .insert(vendorDeliveryContacts)
+      .values({
+        vendorId,
+        name: name.trim(),
+        phone: normalizedPhone,
+      })
+      .onConflictDoUpdate({
+        target: [
+          vendorDeliveryContacts.vendorId,
+          vendorDeliveryContacts.phone,
+        ],
+        set: {
+          name: name.trim(),
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return rows[0]!;
+  }
+
+  async deleteDeliveryContact(vendorId: string, contactId: string) {
+    const rows = await this.db
+      .delete(vendorDeliveryContacts)
+      .where(
+        and(
+          eq(vendorDeliveryContacts.id, contactId),
+          eq(vendorDeliveryContacts.vendorId, vendorId),
+        ),
+      )
+      .returning({ id: vendorDeliveryContacts.id });
+    return rows[0] ?? null;
   }
 
   async updateVerificationStatus(

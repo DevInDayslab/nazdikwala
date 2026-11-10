@@ -65,6 +65,8 @@ import {
   vendorProductUpdateBodySchema,
   vendorCatalogSectionBodySchema,
   vendorCatalogSectionParamsSchema,
+  vendorDeliveryContactBodySchema,
+  vendorDeliveryContactParamsSchema,
   vendorProductsQuerySchema,
   vendorRiderBodySchema,
   vendorServicesQuerySchema,
@@ -767,6 +769,47 @@ export async function registerV1Routes(app: FastifyInstance) {
       const user = (request as AuthenticatedRequest).user;
       const { productId } = request.params as { productId: string };
       return services.vendorCatalog.deleteProduct(user.id, productId);
+    },
+  );
+
+  app.get(
+    "/vendors/me/delivery-contacts",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return { data: await services.vendor.listDeliveryContacts(user.id) };
+    },
+  );
+
+  app.post(
+    "/vendors/me/delivery-contacts",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(vendorDeliveryContactBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as { name: string; phone: string };
+      return services.vendor.createDeliveryContact(user.id, body);
+    },
+  );
+
+  app.delete(
+    "/vendors/me/delivery-contacts/:contactId",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(vendorDeliveryContactParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { contactId } = request.params as { contactId: string };
+      return services.vendor.deleteDeliveryContact(user.id, contactId);
     },
   );
 

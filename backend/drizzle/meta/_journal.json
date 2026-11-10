@@ -281,6 +281,13 @@
       "when": 1791200000000,
       "tag": "0039_vendor_order_notification_prefs",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1791300000000,
+      "tag": "0040_product_preparation_delivery_contacts",
+      "breakpoints": true
     }
   ]
 }

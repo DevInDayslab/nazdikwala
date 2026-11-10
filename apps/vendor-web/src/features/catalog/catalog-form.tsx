@@ -18,11 +18,23 @@ import {
   createProduct,
   createService,
   enhanceVendorMedia,
+  fetchMyVendor,
   listMasterProducts,
   listProducts,
   searchMasterProducts,
   updateProduct,
 } from "@/lib/vendor-api";
+
+const FOOD_CATEGORY_SLUGS = new Set([
+  "restaurant-food",
+  "cafe-beverages",
+  "bakery-sweets",
+]);
+
+function defaultRequiresPreparation(categorySlug: string) {
+  if (!categorySlug) return true;
+  return FOOD_CATEGORY_SLUGS.has(categorySlug);
+}
 
 export function CatalogForm({ mode }: { mode: "create" | "edit" }) {
   const router = useRouter();
@@ -41,6 +53,20 @@ export function CatalogForm({ mode }: { mode: "create" | "edit" }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [asService, setAsService] = useState(false);
+  const [requiresPreparation, setRequiresPreparation] = useState(true);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const profile = await fetchMyVendor();
+        if (!profile) return;
+        const slug = asString((profile as { categorySlug?: string }).categorySlug);
+        setRequiresPreparation(defaultRequiresPreparation(slug));
+      } catch {
+        setRequiresPreparation(true);
+      }
+    })();
+  }, []);
 
   useEffect(() => {
     if (mode !== "edit" || !params.id) return;
@@ -54,6 +80,9 @@ export function CatalogForm({ mode }: { mode: "create" | "edit" }) {
       setMrp(String(asNumber(current.mrpMinor, asNumber(current.priceMinor)) / 100));
       setSectionName(asString(current.catalogSectionName || current.categoryName));
       setMasterId(asString(current.masterProductId));
+      setRequiresPreparation(
+        (current.requiresPreparation as boolean | undefined) ?? true,
+      );
       const savedImage = asString(current.imageUrl);
       setExistingImageUrl(savedImage || null);
     })();
@@ -102,6 +131,7 @@ export function CatalogForm({ mode }: { mode: "create" | "edit" }) {
         isAvailable: true,
         sectionName: sectionName || undefined,
         masterProductId: masterId || undefined,
+        requiresPreparation,
       };
       if (nextImageUrl) {
         body.imageUrl = nextImageUrl;
@@ -175,6 +205,18 @@ export function CatalogForm({ mode }: { mode: "create" | "edit" }) {
                 </option>
               ))}
             </select>
+          ) : null}
+          {!asService ? (
+            <label className="field">
+              <span>
+                <input
+                  checked={requiresPreparation}
+                  onChange={(event) => setRequiresPreparation(event.target.checked)}
+                  type="checkbox"
+                />{" "}
+                Requires preparation before delivery
+              </span>
+            </label>
           ) : null}
           {mode === "create" ? (
             <label className="field">

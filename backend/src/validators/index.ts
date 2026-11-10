@@ -424,6 +424,16 @@ export const vendorProductCreateBodySchema = z.object({
   isAvailable: z.boolean().optional(),
   quantity: z.number().int().min(0).optional(),
   masterProductId: z.string().uuid().optional(),
+  requiresPreparation: z.boolean().optional(),
+});
+
+export const vendorDeliveryContactBodySchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  phone: z.string().trim().min(10).max(20),
+});
+
+export const vendorDeliveryContactParamsSchema = z.object({
+  contactId: z.string().uuid(),
 });
 
 export const vendorProductUpdateBodySchema = vendorProductCreateBodySchema

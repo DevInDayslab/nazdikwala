@@ -64,6 +64,11 @@ abstract final class VendorBusinessCategories {
     'bakery-sweets',
   };
 
+  static bool requiresPreparationDefault(String? categorySlug) {
+    if (categorySlug == null || categorySlug.isEmpty) return true;
+    return foodSlugs.contains(categorySlug);
+  }
+
   static BusinessCategory verticalFor({
     required String slug,
     required VendorCategoryKind kind,

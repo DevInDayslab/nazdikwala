@@ -989,6 +989,7 @@ describe("orders API", () => {
           discountAmount: "0.00",
           taxAmount: "0.00",
           lineTotal: "10.00",
+          requiresPreparation: true,
         },
       ],
     });
@@ -1032,6 +1033,7 @@ describe("orders API", () => {
           discountAmount: "0.00",
           taxAmount: "0.00",
           lineTotal: "10.00",
+          requiresPreparation: true,
         },
       ],
     });

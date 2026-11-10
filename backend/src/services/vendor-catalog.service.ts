@@ -1,6 +1,7 @@
 import type { inventory, products } from "../db/schema/index.js";
 import type { Repositories } from "../repositories/index.js";
 import type { NotificationDispatchService } from "./notification-dispatch.service.js";
+import { vendorNeedsPreparation } from "../domain/order-state-machine.js";
 import { badRequest, conflict, notFound } from "../utils/errors.js";
 import { fromMinorUnits } from "../utils/money.js";
 import {
@@ -38,6 +39,14 @@ export class VendorCatalogService {
       throw notFound("Vendor profile not found");
     }
     return vendor;
+  }
+
+  private async defaultRequiresPreparation(vendor: {
+    categoryId: string | null;
+  }) {
+    if (!vendor.categoryId) return true;
+    const category = await this.repos.vendor.findCategoryById(vendor.categoryId);
+    return vendorNeedsPreparation(category?.slug);
   }
 
   private async requireProduct(userId: string, productId: string) {
@@ -136,6 +145,7 @@ export class VendorCatalogService {
       isAvailable?: boolean;
       quantity?: number;
       masterProductId?: string;
+      requiresPreparation?: boolean;
     },
   ) {
     const vendor = await this.requireOwnedVendor(userId);
@@ -161,6 +171,9 @@ export class VendorCatalogService {
     }
 
     const master = await this.resolveMasterProduct(input.masterProductId);
+    const requiresPreparation =
+      input.requiresPreparation ??
+      (await this.defaultRequiresPreparation(vendor));
 
     const product = await this.repos.catalog.createProduct({
       vendorId: vendor.id,
@@ -183,6 +196,7 @@ export class VendorCatalogService {
       quantity: input.quantity,
       masterProductId: master?.id ?? null,
       needsReview: !master,
+      requiresPreparation,
     });
 
     const row = await this.repos.catalog.findProductForVendor(
@@ -212,6 +226,7 @@ export class VendorCatalogService {
       deliveryFeeMinor?: number;
       isAvailable?: boolean;
       masterProductId?: string | null;
+      requiresPreparation?: boolean;
     },
   ) {
     const { vendor, product } = await this.requireProduct(userId, productId);
@@ -273,6 +288,9 @@ export class VendorCatalogService {
         : {}),
       ...(input.masterProductId !== undefined
         ? { masterProductId: master?.id ?? null }
+        : {}),
+      ...(input.requiresPreparation !== undefined
+        ? { requiresPreparation: input.requiresPreparation }
         : {}),
     });
 

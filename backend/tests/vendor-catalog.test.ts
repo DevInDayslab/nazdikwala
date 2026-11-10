@@ -86,12 +86,31 @@ describe("vendor catalog API", () => {
       priceMinor: number;
       mrpMinor: number;
       isAvailable: boolean;
+      requiresPreparation: boolean;
     };
     expect(created.id).toBeTruthy();
     expect(created.name).toBe("Test Tea");
     expect(created.priceMinor).toBe(1500);
     expect(created.mrpMinor).toBe(1500);
     expect(created.isAvailable).toBe(true);
+    expect(created.requiresPreparation).toBe(true);
+
+    const overrideResponse = await app.inject({
+      method: "POST",
+      url: "/v1/vendors/me/products",
+      headers: { authorization: `Bearer ${accessToken}` },
+      payload: {
+        name: "Chair",
+        priceMinor: 500000,
+        mrpMinor: 500000,
+        sectionName: "Furniture",
+        isAvailable: true,
+        requiresPreparation: false,
+      },
+    });
+    expect(overrideResponse.statusCode).toBe(200);
+    const chair = overrideResponse.json() as { requiresPreparation: boolean };
+    expect(chair.requiresPreparation).toBe(false);
 
     const listResponse = await app.inject({
       method: "GET",

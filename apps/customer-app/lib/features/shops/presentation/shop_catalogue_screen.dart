@@ -109,7 +109,10 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
   @override
   Widget build(BuildContext context) {
     final catalogueAsync = ref.watch(vendorShopCatalogueProvider(widget.shopId));
-    final profile = ref.watch(profileProvider);
+    final addresses = ref.watch(profileAddressesProvider);
+    final wishlist = ref.watch(
+      profileProvider.select((state) => state.wishlist),
+    );
     final cart = ref.watch(cartProvider);
     final r = context.r;
 
@@ -136,7 +139,8 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
       data: (bundle) => _buildCatalogue(
         context,
         bundle.catalogue,
-        profile,
+        addresses,
+        wishlist,
         cart,
         r,
       ),
@@ -146,15 +150,16 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
   Widget _buildCatalogue(
     BuildContext context,
     ShopCatalogue catalogue,
-    ProfileState profile,
+    List<SavedAddress> addresses,
+    List<WishlistItem> wishlist,
     CartState cart,
     AppResponsive r,
   ) {
     final shop = catalogue.shop;
 
-    final defaultAddress = profile.addresses
+    final defaultAddress = addresses
         .where((address) => address.isDefault)
-        .followedBy(profile.addresses)
+        .followedBy(addresses)
         .firstOrNull;
     final label = defaultAddress?.label ?? 'Home';
     final street = defaultAddress == null
@@ -280,7 +285,7 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
                               return ShopCatalogueProductCard(
                                 product: product,
                                 quantity: quantity,
-                                wishlisted: profile.wishlist.any(
+                                wishlisted: wishlist.any(
                                   (item) => item.productId == product.id,
                                 ),
                                 onOpen: () => openProductDetail(

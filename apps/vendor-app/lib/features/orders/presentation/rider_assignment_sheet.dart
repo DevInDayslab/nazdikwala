@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../application/delivery_contacts_provider.dart';
 import '../domain/rider_assignment.dart';
+import '../domain/vendor_delivery_contact.dart';
 
 Future<RiderAssignment?> showRiderAssignmentSheet(BuildContext context) {
   return showModalBottomSheet<RiderAssignment>(
@@ -12,22 +15,24 @@ Future<RiderAssignment?> showRiderAssignmentSheet(BuildContext context) {
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     barrierColor: Colors.black.withValues(alpha: 0.45),
-    builder: (context) => const RiderAssignmentSheet(),
+    builder: (context) => const ProviderScope(child: RiderAssignmentSheet()),
   );
 }
 
-class RiderAssignmentSheet extends StatefulWidget {
+class RiderAssignmentSheet extends ConsumerStatefulWidget {
   const RiderAssignmentSheet({super.key});
 
   @override
-  State<RiderAssignmentSheet> createState() => _RiderAssignmentSheetState();
+  ConsumerState<RiderAssignmentSheet> createState() =>
+      _RiderAssignmentSheetState();
 }
 
-class _RiderAssignmentSheetState extends State<RiderAssignmentSheet> {
+class _RiderAssignmentSheetState extends ConsumerState<RiderAssignmentSheet> {
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
   String? _nameError;
   String? _phoneError;
+  String? _selectedContactId;
 
   @override
   void initState() {
@@ -41,6 +46,16 @@ class _RiderAssignmentSheetState extends State<RiderAssignmentSheet> {
     _nameController.dispose();
     _phoneController.dispose();
     super.dispose();
+  }
+
+  void _applyContact(VendorDeliveryContact? contact) {
+    if (contact == null) {
+      _nameController.clear();
+      _phoneController.clear();
+      return;
+    }
+    _nameController.text = contact.name;
+    _phoneController.text = contact.phone;
   }
 
   void _dispatch() {
@@ -69,6 +84,8 @@ class _RiderAssignmentSheetState extends State<RiderAssignmentSheet> {
   Widget build(BuildContext context) {
     final r = context.r;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final contactsAsync = ref.watch(deliveryContactsProvider);
+    final contacts = contactsAsync.asData?.value ?? const <VendorDeliveryContact>[];
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
@@ -107,6 +124,43 @@ class _RiderAssignmentSheetState extends State<RiderAssignmentSheet> {
                   ),
                 ),
                 VGapPx(28),
+                if (contacts.isNotEmpty) ...[
+                  _LabeledField(
+                    label: 'SAVED DELIVERY PARTNER',
+                    child: DropdownButtonFormField<String>(
+                      key: const Key('rider_saved_contact_dropdown'),
+                      value: _selectedContactId,
+                      decoration: _fieldDecoration(
+                        r,
+                        hintText: 'Select or enter new',
+                        hasError: false,
+                      ),
+                      items: [
+                        const DropdownMenuItem<String>(
+                          value: null,
+                          child: Text('Enter new partner'),
+                        ),
+                        for (final contact in contacts)
+                          DropdownMenuItem<String>(
+                            value: contact.id,
+                            child: Text('${contact.name} · ${contact.phone}'),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        setState(() => _selectedContactId = value);
+                        if (value == null) {
+                          _applyContact(null);
+                          return;
+                        }
+                        final contact = contacts.firstWhere(
+                          (entry) => entry.id == value,
+                        );
+                        _applyContact(contact);
+                      },
+                    ),
+                  ),
+                  VGapPx(18),
+                ],
                 _LabeledField(
                   label: 'RIDER NAME',
                   errorText: _nameError,

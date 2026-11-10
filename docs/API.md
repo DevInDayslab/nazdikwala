@@ -116,7 +116,11 @@ When `DATABASE_URL` is configured, it also performs `select 1` and returns `"dat
 | `GET /v1/admin/master-product-requests` | admin | List vendor product-add requests. Query: `status` (`PENDING` \| `APPROVED` \| `REJECTED`), `limit`, `offset`. |
 | `POST /v1/admin/master-product-requests/{requestId}/review` | admin | Approve (creates a master product) or reject. Body `{ status: "APPROVED" \| "REJECTED", adminNotes? }`. |
 
-`POST /v1/vendors/me/products` (and `{vendorId}/products`) accepts `name`, `description`, `priceMinor`, `mrpMinor`, `masterProductId`, `sectionName`, `imageUrl`, `isVeg`, `quantityLabel`, and availability. `PATCH` also accepts `sectionName` to move or unassign an item. Master picks copy name/image from `master_products` and set `needsReview: false`. Custom adds go live immediately with `needsReview: true`. Customer catalogue endpoints ignore the flag. The API validates that an item price is non-negative and that a vendor can only reference its own uploaded media.
+`POST /v1/vendors/me/products` (and `{vendorId}/products`) accepts `name`, `description`, `priceMinor`, `mrpMinor`, `masterProductId`, `sectionName`, `imageUrl`, `isVeg`, `quantityLabel`, `requiresPreparation`, and availability. When omitted, `requiresPreparation` defaults from the vendor's platform category (food categories default to `true`; retail defaults to `false`). `PATCH` also accepts `sectionName` to move or unassign an item. Product responses include `requiresPreparation`. Master picks copy name/image from `master_products` and set `needsReview: false`. Custom adds go live immediately with `needsReview: true`. Customer catalogue endpoints ignore the flag. The API validates that an item price is non-negative and that a vendor can only reference its own uploaded media.
+
+Saved delivery partners for vendor self-delivery: `GET /v1/vendors/me/delivery-contacts`, `POST /v1/vendors/me/delivery-contacts` (`{ name, phone }`), `DELETE /v1/vendors/me/delivery-contacts/{contactId}`. Assigning a rider via `PATCH /v1/vendors/me/orders/{orderId}/rider` upserts the partner for reuse.
+
+Order list/detail responses expose `needsPreparation`: `true` when **any** order line snapshot has `requiresPreparation: true` (mixed carts use the preparation flow if one item needs it).
 
 ### Cart, order, and fulfillment
 

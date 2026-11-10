@@ -1,6 +1,5 @@
 import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
-import { vendorNeedsPreparation } from "../domain/order-state-machine.js";
 import { badRequest, conflict, notFound, unauthorized } from "../utils/errors.js";
 import { toPublicMediaUrl } from "../utils/media-url.js";
 import { parseNumeric, toMinorUnits } from "../utils/money.js";
@@ -164,6 +163,7 @@ export class VendorService {
         : null,
       orderPopupAlertsEnabled: vendor.orderPopupAlertsEnabled,
       orderInboxNotificationsEnabled: vendor.orderInboxNotificationsEnabled,
+      categorySlug: category?.slug ?? null,
     };
   }
 
@@ -389,12 +389,10 @@ export class VendorService {
           ? this.repos.vendor.findCategoryById(vendor.categoryId)
           : Promise.resolve(null),
       ]);
-    const needsPreparation = vendorNeedsPreparation(category?.slug);
     const recentOrders = await serializeVendorOrdersForList(
       this.repos,
       vendor,
       recentOrderRows,
-      needsPreparation,
     );
     const todaySalesMinor = toMinorUnits(parseNumeric(stats.todaySales));
 
@@ -413,6 +411,39 @@ export class VendorService {
       nextExpiryAt: nextExpiryAt?.toISOString() ?? null,
       recentOrders,
     };
+  }
+
+  async listDeliveryContacts(userId: string) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const contacts = await this.repos.vendor.listDeliveryContacts(vendor.id);
+    return contacts.map((contact) => ({
+      id: contact.id,
+      name: contact.name,
+      phone: contact.phone,
+    }));
+  }
+
+  async createDeliveryContact(
+    userId: string,
+    input: { name: string; phone: string },
+  ) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const saved = await this.repos.vendor.upsertDeliveryContact(
+      vendor.id,
+      input.name,
+      input.phone,
+    );
+    return { id: saved.id, name: saved.name, phone: saved.phone };
+  }
+
+  async deleteDeliveryContact(userId: string, contactId: string) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const deleted = await this.repos.vendor.deleteDeliveryContact(
+      vendor.id,
+      contactId,
+    );
+    if (!deleted) throw notFound("Delivery contact not found");
+    return { success: true };
   }
 
   async listMyCoupons(userId: string) {

@@ -60,6 +60,7 @@ class VendorProfile {
     required this.name,
     this.nazdikwalaId,
     this.category,
+    this.categorySlug,
     this.description,
     this.address,
     this.locality,
@@ -82,6 +83,7 @@ class VendorProfile {
   final String name;
   final String? nazdikwalaId;
   final String? category;
+  final String? categorySlug;
   final String? description;
   final String? address;
   final String? locality;
@@ -123,6 +125,7 @@ class VendorProfile {
       name: json['name'] as String? ?? 'Your shop',
       nazdikwalaId: json['nazdikwalaId'] as String?,
       category: json['category'] as String?,
+      categorySlug: json['categorySlug'] as String?,
       description: json['description'] as String?,
       address: json['address'] as String?,
       locality: json['locality'] as String?,

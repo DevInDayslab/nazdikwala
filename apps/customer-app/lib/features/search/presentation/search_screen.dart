@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/location/location_provider.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -14,6 +15,8 @@ import '../../discovery/data/discovery_models.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
 import '../../discovery/presentation/premium_radius_chips.dart';
 import '../../home/data/home_feed_models.dart';
+import '../../home/presentation/widgets/home_bottom_nav.dart';
+import '../../shell/presentation/main_tab_scope.dart';
 import '../../profile/application/profile_provider.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../shops/presentation/shop_navigation.dart';
@@ -37,19 +40,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
   ExploreChipId _selectedChip = ExploreChipId.all;
+  bool _didPrimeGeo = false;
 
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController();
     _focusNode = FocusNode();
-    _focusNode.addListener(_onFocusChanged);
-    Future.microtask(() => ref.read(geoLocationProvider.future));
   }
 
   @override
   void dispose() {
-    _focusNode.removeListener(_onFocusChanged);
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -57,18 +58,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   SearchNotifier get _search => ref.read(searchProvider.notifier);
 
-  String get _liveQuery => _controller.text.trim();
-
-  bool get _hasLiveQuery => _liveQuery.isNotEmpty;
-
-  void _onFocusChanged() {
-    if (mounted) {
-      setState(() {});
-    }
-  }
-
   void _onQueryChanged(String value) {
-    setState(() {});
     ref.read(exploreDebouncedSearchQueryProvider.notifier).setQuery(value);
     if (value.trim().isEmpty) {
       _search.clearQuery();
@@ -89,7 +79,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     _controller
       ..text = trimmed
       ..selection = TextSelection.collapsed(offset: trimmed.length);
-    setState(() {});
     ref
         .read(exploreDebouncedSearchQueryProvider.notifier)
         .setQueryImmediate(trimmed);
@@ -143,7 +132,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   DiscoveryQueryParams _exploreParamsFor(ExploreChipId chip) {
-    final isPremium = ref.watch(profileProvider).isPremium;
+    final isPremium = ref.watch(isPremiumProvider);
     return exploreDiscoveryParams.copyWith(
       radiusMeters: clientDiscoveryRadius(
         isPremium: isPremium,
@@ -233,24 +222,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final search = ref.watch(searchProvider);
-    final debouncedQuery = ref.watch(exploreDebouncedSearchQueryProvider);
-    final awaitingDebounce = _hasLiveQuery && debouncedQuery != _liveQuery;
-    final apiResults = (!_hasLiveQuery || debouncedQuery.isEmpty)
-        ? null
-        : ref.watch(searchTabResultsProvider(debouncedQuery));
-    final exploreParams = _exploreParamsFor(_selectedChip);
-    final discovery = ref.watch(discoveryResultProvider(exploreParams));
-    final exploring = !_hasLiveQuery && !_focusNode.hasFocus;
-    final isPremium = ref.watch(profileProvider).isPremium;
-
-    final suggestedSellers = discovery.maybeWhen(
-      data: (result) => result.vendors
-          .take(6)
-          .map(VendorUiMapper.toHomeSeller)
-          .toList(),
-      orElse: () => const <HomeSellerItem>[],
+    return MainTabScope(
+      tab: HomeNavItem.search,
+      placeholder: const ColoredBox(color: AppColors.homeBg),
+      child: _buildActiveTab(context),
     );
+  }
+
+  Widget _buildActiveTab(BuildContext context) {
+    if (!_didPrimeGeo) {
+      _didPrimeGeo = true;
+      Future.microtask(() => ref.read(geoLocationProvider.future));
+    }
+    final isPremium = ref.watch(isPremiumProvider);
 
     return SafeArea(
       bottom: false,
@@ -274,77 +258,111 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   .setRadiusMeters(meters),
             ),
           ],
-          VGapPx(exploring ? 4 : 18),
           Expanded(
-            child: _hasLiveQuery
-                ? _buildSearchResults(
-                    awaitingDebounce: awaitingDebounce,
-                    apiResults: apiResults,
-                    query: _liveQuery,
-                  )
-                : _focusNode.hasFocus
-                ? SearchDiscoveryBody(
-                    recentSearches: search.recentSearches,
-                    suggestedSellers: suggestedSellers,
-                    trending: AppConfig.useApi
-                        ? ref.watch(searchTrendingProvider).maybeWhen(
-                              data: (tags) => tags,
-                              orElse: () => const <SearchTrendingTag>[],
-                            )
-                        : SearchMockData.trending,
-                    popularCategories: _popularCategories(),
-                    onRecentSelect: _submit,
-                    onRecentRemove: _search.removeRecent,
-                    onClearRecents: _search.clearRecents,
-                    onTrendingSelect: (tag) => _submit(tag.query),
-                    onPopularSelect: _onPopularSelected,
-                    onSuggestedSeeAll: () {
-                      if (isPremium) {
-                        context.go(AppRoutes.shopsNearYou);
-                        return;
-                      }
-                      context.push(AppRoutes.profilePremium);
-                    },
-                  )
-                : ExploreGrid(
-                    tiles: discovery.maybeWhen(
-                      data: (result) {
-                        final tiles = _tilesFromDiscovery(
-                          result,
-                          _selectedChip,
-                        );
-                        if (tiles.isNotEmpty || AppConfig.useApi) {
-                          return tiles;
-                        }
-                        return SearchMockData.exploreTilesFor(_selectedChip);
-                      },
-                      orElse: () => AppConfig.useApi
-                          ? const <ExploreTile>[]
-                          : SearchMockData.exploreTilesFor(_selectedChip),
-                    ),
-                    selectedChip: _selectedChip,
-                    isLoading: discovery.isLoading,
-                    errorMessage: discovery.hasError
-                        ? discovery.error.toString()
-                        : null,
-                    onRetry: () =>
-                        ref.invalidate(discoveryResultProvider(exploreParams)),
-                    onRefresh: () =>
-                        refreshDiscovery(ref, params: exploreParams),
-                    onChipSelected: (chip) {
-                      setState(() => _selectedChip = chip);
-                    },
-                    onTileTap: _onExploreTileTap,
-                    showViewMore: !isPremium &&
-                        discovery.maybeWhen(
-                          data: (result) => result.hasMoreShops,
-                          orElse: () => false,
-                        ),
-                    onViewMore: () => context.push(AppRoutes.profilePremium),
-                  ),
+            child: ListenableBuilder(
+              listenable: Listenable.merge([_controller, _focusNode]),
+              builder: (context, _) => _buildSearchBody(context),
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildSearchBody(BuildContext context) {
+    final search = ref.watch(searchProvider);
+    final liveQuery = _controller.text.trim();
+    final hasLiveQuery = liveQuery.isNotEmpty;
+    final debouncedQuery = ref.watch(exploreDebouncedSearchQueryProvider);
+    final awaitingDebounce = hasLiveQuery && debouncedQuery != liveQuery;
+    final apiResults = (!hasLiveQuery || debouncedQuery.isEmpty)
+        ? null
+        : ref.watch(searchTabResultsProvider(debouncedQuery));
+    final exploreParams = _exploreParamsFor(_selectedChip);
+    final discovery = ref.watch(discoveryResultProvider(exploreParams));
+    final exploring = !hasLiveQuery && !_focusNode.hasFocus;
+    final isPremium = ref.watch(isPremiumProvider);
+
+    final suggestedSellers = discovery.maybeWhen(
+      data: (result) => result.vendors
+          .take(6)
+          .map(VendorUiMapper.toHomeSeller)
+          .toList(),
+      orElse: () => const <HomeSellerItem>[],
+    );
+
+    return Column(
+      children: [
+        VGapPx(exploring ? 4 : 18),
+        Expanded(
+          child: hasLiveQuery
+              ? _buildSearchResults(
+                  awaitingDebounce: awaitingDebounce,
+                  apiResults: apiResults,
+                  query: liveQuery,
+                )
+              : _focusNode.hasFocus
+              ? SearchDiscoveryBody(
+                  recentSearches: search.recentSearches,
+                  suggestedSellers: suggestedSellers,
+                  trending: AppConfig.useApi
+                      ? ref.watch(searchTrendingProvider).maybeWhen(
+                            data: (tags) => tags,
+                            orElse: () => const <SearchTrendingTag>[],
+                          )
+                      : SearchMockData.trending,
+                  popularCategories: _popularCategories(),
+                  onRecentSelect: _submit,
+                  onRecentRemove: _search.removeRecent,
+                  onClearRecents: _search.clearRecents,
+                  onTrendingSelect: (tag) => _submit(tag.query),
+                  onPopularSelect: _onPopularSelected,
+                  onSuggestedSeeAll: () {
+                    if (isPremium) {
+                      context.go(AppRoutes.shopsNearYou);
+                      return;
+                    }
+                    context.push(AppRoutes.profilePremium);
+                  },
+                )
+              : ExploreGrid(
+                  tiles: discovery.maybeWhen(
+                    data: (result) {
+                      final tiles = _tilesFromDiscovery(
+                        result,
+                        _selectedChip,
+                      );
+                      if (tiles.isNotEmpty || AppConfig.useApi) {
+                        return tiles;
+                      }
+                      return SearchMockData.exploreTilesFor(_selectedChip);
+                    },
+                    orElse: () => AppConfig.useApi
+                        ? const <ExploreTile>[]
+                        : SearchMockData.exploreTilesFor(_selectedChip),
+                  ),
+                  selectedChip: _selectedChip,
+                  isLoading: discovery.isLoading,
+                  errorMessage: discovery.hasError
+                      ? discovery.error.toString()
+                      : null,
+                  onRetry: () =>
+                      ref.invalidate(discoveryResultProvider(exploreParams)),
+                  onRefresh: () =>
+                      refreshDiscovery(ref, params: exploreParams),
+                  onChipSelected: (chip) {
+                    setState(() => _selectedChip = chip);
+                  },
+                  onTileTap: _onExploreTileTap,
+                  showViewMore: !isPremium &&
+                      discovery.maybeWhen(
+                        data: (result) => result.hasMoreShops,
+                        orElse: () => false,
+                      ),
+                  onViewMore: () => context.push(AppRoutes.profilePremium),
+                ),
+        ),
+      ],
     );
   }
 
@@ -394,7 +412,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               placements.map(AdUiMapper.toSearchResult).toList(),
           orElse: () => const <SearchResultItem>[],
         );
-        final isPremium = ref.watch(profileProvider).isPremium;
+        final isPremium = ref.watch(isPremiumProvider);
         final merged = mergeSearchShopResults(
           products: result.products
               .map(VendorUiMapper.toSearchResultFromProduct)

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/network/api_connectivity_recovery.dart';
 import '../../../core/routing/app_back.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../cart/application/cart_provider.dart';
@@ -13,6 +14,7 @@ import '../../onboarding/application/onboarding_provider.dart';
 import '../../orders/application/orders_provider.dart';
 import '../../orders/presentation/order_detail_navigation.dart';
 import '../../profile/application/profile_provider.dart';
+import '../application/customer_main_tab_provider.dart';
 
 class CustomerShell extends ConsumerStatefulWidget {
   const CustomerShell({super.key, required this.navigationShell});
@@ -32,6 +34,7 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncMainTabIndex();
       final profile = ref.read(onboardingProvider);
       if (profile.isAuthenticated) {
         unawaited(
@@ -39,6 +42,14 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
         );
       }
     });
+  }
+
+  void _syncMainTabIndex() {
+    final index = widget.navigationShell.currentIndex;
+    final tab = index >= 0 && index < HomeNavItem.values.length
+        ? HomeNavItem.values[index]
+        : HomeNavItem.home;
+    ref.read(customerMainTabIndexProvider.notifier).setTab(tab);
   }
 
   @override
@@ -52,6 +63,7 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
     final notifier = ref.read(ordersProvider.notifier);
     switch (state) {
       case AppLifecycleState.resumed:
+        recoverApiConnectivity(ref);
         notifier.setForegroundPolling(true);
       case AppLifecycleState.inactive:
       case AppLifecycleState.paused:
@@ -92,6 +104,7 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
           selected: selected,
           cartBadgeCount: cartCount,
           onItemSelected: (item) {
+            ref.read(customerMainTabIndexProvider.notifier).setTab(item);
             final maxIndex = HomeNavItem.values.length - 1;
             final index = item.index.clamp(0, maxIndex);
             widget.navigationShell.goBranch(

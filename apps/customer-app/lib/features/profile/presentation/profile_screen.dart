@@ -14,6 +14,8 @@ import '../../onboarding/application/onboarding_provider.dart';
 import '../../orders/data/orders_mock_data.dart';
 import '../application/profile_provider.dart';
 import 'widgets/profile_widgets.dart';
+import '../../home/presentation/widgets/home_bottom_nav.dart';
+import '../../shell/presentation/main_tab_scope.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -97,7 +99,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     final r = context.r;
 
-    return Scaffold(
+    return MainTabScope(
+      tab: HomeNavItem.profile,
+      keepChildWhenInactive: true,
+      child: Scaffold(
       backgroundColor: AppColors.homeBg,
       body: SafeArea(
         bottom: false,
@@ -281,6 +286,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

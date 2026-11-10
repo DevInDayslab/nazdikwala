@@ -4,6 +4,7 @@ import {
   autoCompleteAfter,
   canCustomerCancel,
   canVendorTransition,
+  orderNeedsPreparationFromLines,
   VENDOR_ACTIVE_STATUSES,
   VENDOR_COMPLETED_STATUSES,
   vendorNeedsPreparation,
@@ -34,6 +35,24 @@ describe("vendor order tabs", () => {
     expect(autoCompleteAfter("DELIVERED")).toBe("COMPLETED");
     expect(autoCompleteAfter("PACKING")).toBeNull();
     expect(autoCompleteAfter("OUT_FOR_DELIVERY")).toBeNull();
+  });
+});
+
+describe("order preparation from lines", () => {
+  it("needs preparation when any line requires it", () => {
+    expect(
+      orderNeedsPreparationFromLines([
+        { requiresPreparation: false },
+        { requiresPreparation: true },
+      ]),
+    ).toBe(true);
+    expect(
+      orderNeedsPreparationFromLines([
+        { requiresPreparation: false },
+        { requiresPreparation: false },
+      ]),
+    ).toBe(false);
+    expect(orderNeedsPreparationFromLines([])).toBe(true);
   });
 });
 
