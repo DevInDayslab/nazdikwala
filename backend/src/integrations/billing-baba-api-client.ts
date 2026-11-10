@@ -75,6 +75,16 @@ export class BillingBabaApiClient {
     );
   }
 
+  async refreshVendorDisplayOnBillingBaba(body: {
+    schema_version: number;
+    nazdikwala_vendor_id: string;
+  }): Promise<{ ok: boolean }> {
+    return this.postPlatform<{ ok: boolean }>(
+      "/integrations/nazdikwala/platform/refresh-vendor-display",
+      body,
+    );
+  }
+
   async linkComplete(body: {
     schema_version: number;
     authorization_code: string;

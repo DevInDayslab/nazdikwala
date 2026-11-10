@@ -61,6 +61,11 @@ export const billingBabaReconnectBodySchema = z.object({
   idempotency_key: uuidSchema,
 });
 
+export const billingBabaResyncBodySchema = z.object({
+  schema_version: z.literal(1),
+  idempotency_key: uuidSchema,
+});
+
 const mappingStatusSchema = z.enum([
   "PENDING",
   "ACTIVE",

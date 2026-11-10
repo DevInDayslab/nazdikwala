@@ -80,6 +80,24 @@ class BillingBabaIntegrationNotifier extends Notifier<BillingBabaIntegrationStat
     }
   }
 
+  Future<void> resync() async {
+    if (!state.connected) {
+      await refresh();
+      return;
+    }
+    state = state.copyWith(isBusy: true, clearError: true);
+    try {
+      final status = await _repo.resync();
+      state = state.copyWith(
+        status: status,
+        isBusy: false,
+        clearError: true,
+      );
+    } on Object catch (e) {
+      state = state.copyWith(isBusy: false, errorMessage: _message(e));
+    }
+  }
+
   void startConnect() {
     state = state.copyWith(
       step: BillingBabaIntegrationStep.chooseMethod,

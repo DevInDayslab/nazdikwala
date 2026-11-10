@@ -30,8 +30,12 @@ class BillingBabaIntegrationScreen extends ConsumerWidget {
         scrolledUnderElevation: 0.5,
         actions: [
           IconButton(
-            tooltip: 'Refresh',
-            onPressed: state.isBusy ? null : notifier.refresh,
+            tooltip: state.connected ? 'Resync' : 'Refresh',
+            onPressed: state.isBusy
+                ? null
+                : state.connected
+                    ? notifier.resync
+                    : notifier.refresh,
             icon: Icon(LucideIcons.refreshCw, size: r.rw(20)),
           ),
         ],

@@ -124,6 +124,86 @@ export class BillingBabaIntegrationService {
     };
   }
 
+  async resyncVendorDisplay(vendorId: string) {
+    const row = await this.repo.findVendorIntegration(vendorId);
+    if (!row || row.status !== "CONNECTED") {
+      throw IntegrationErrors.invalidState("Integration is not connected");
+    }
+    await this.syncLinkedBusinessDisplayFromBillingBaba(row, vendorId, {
+      force: true,
+    });
+    try {
+      await this.bbClient.refreshVendorDisplayOnBillingBaba({
+        schema_version: 1,
+        nazdikwala_vendor_id: vendorId,
+      });
+    } catch {
+      // ponytail: peer refresh is best-effort; linked business display already updated
+    }
+    return this.getStatus(vendorId);
+  }
+
+  async platformRefreshLinkedBusinessDisplay(vendorId: string) {
+    const row = await this.repo.findVendorIntegration(vendorId);
+    if (!row || row.status !== "CONNECTED") {
+      throw IntegrationErrors.integrationNotFound();
+    }
+    await this.syncLinkedBusinessDisplayFromBillingBaba(row, vendorId, {
+      force: true,
+    });
+    return { schema_version: 1 as const, ok: true };
+  }
+
+  private async syncLinkedBusinessDisplayFromBillingBaba(
+    row: NonNullable<Awaited<ReturnType<BillingBabaIntegrationRepository["findVendorIntegration"]>>>,
+    vendorId: string,
+    options?: { force?: boolean },
+  ): Promise<void> {
+    const settings =
+      (row.settings as {
+        billing_baba_business_display_name?: string;
+        billing_baba_business_logo_url?: string;
+      }) ?? {};
+    const businessName =
+      settings.billing_baba_business_display_name?.trim() || null;
+    const businessLogoUrl =
+      typeof settings.billing_baba_business_logo_url === "string"
+        ? settings.billing_baba_business_logo_url.trim()
+        : null;
+    const shouldFetch =
+      options?.force === true || !businessName || !businessLogoUrl;
+    if (!shouldFetch) {
+      return;
+    }
+    try {
+      const display = await this.bbClient.linkedBusinessDisplay({
+        schema_version: 1,
+        nazdikwala_vendor_id: vendorId,
+      });
+      const resolved = display.business_display_name?.trim();
+      const resolvedLogo = display.business_logo_url?.trim();
+      const settingsPatch: Record<string, unknown> = {
+        ...(row.settings as Record<string, unknown>),
+      };
+      if (resolved) {
+        settingsPatch.billing_baba_business_display_name = resolved;
+      }
+      if (resolvedLogo) {
+        settingsPatch.billing_baba_business_logo_url = resolvedLogo;
+      }
+      if (resolved || resolvedLogo || options?.force === true) {
+        await this.repo.updateIntegration(row.id, {
+          settings: settingsPatch,
+          ...(options?.force === true ? { lastSyncAt: new Date() } : {}),
+        });
+      }
+    } catch {
+      if (options?.force !== true) {
+        // ponytail: best-effort backfill for links created before display names were stored
+      }
+    }
+  }
+
   async getStatus(vendorId: string) {
     const row = await this.repo.findVendorIntegration(vendorId);
     let settings =
@@ -152,52 +232,35 @@ export class BillingBabaIntegrationService {
       };
     }
     const connected = row.status === "CONNECTED";
-    let businessName =
+    if (connected) {
+      await this.syncLinkedBusinessDisplayFromBillingBaba(row, vendorId);
+    }
+    const refreshed = await this.repo.findVendorIntegration(vendorId);
+    const activeRow = refreshed ?? row;
+    settings =
+      (activeRow.settings as {
+        default_marketplace_pricing_source?: string;
+        billing_baba_business_display_name?: string;
+        billing_baba_business_logo_url?: string;
+      }) ?? {};
+    const businessName =
       settings.billing_baba_business_display_name?.trim() || null;
-    let businessLogoUrl =
+    const businessLogoUrl =
       typeof settings.billing_baba_business_logo_url === "string"
         ? settings.billing_baba_business_logo_url.trim()
         : null;
-    if (connected && (!businessName || !businessLogoUrl)) {
-      try {
-        const display = await this.bbClient.linkedBusinessDisplay({
-          schema_version: 1,
-          nazdikwala_vendor_id: vendorId,
-        });
-        const resolved = display.business_display_name?.trim();
-        const resolvedLogo = display.business_logo_url?.trim();
-        const settingsPatch: Record<string, unknown> = {
-          ...(row.settings as Record<string, unknown>),
-        };
-        if (resolved) {
-          businessName = resolved;
-          settingsPatch.billing_baba_business_display_name = resolved;
-        }
-        if (resolvedLogo) {
-          businessLogoUrl = resolvedLogo;
-          settingsPatch.billing_baba_business_logo_url = resolvedLogo;
-        }
-        if (resolved || resolvedLogo) {
-          await this.repo.updateIntegration(row.id, {
-            settings: settingsPatch,
-          });
-        }
-      } catch {
-        // ponytail: best-effort backfill for links created before display names were stored
-      }
-    }
     return {
       schema_version: 1,
       connected,
-      status: row.status,
-      external_store_id: row.externalStoreId,
-      integration_id: row.integrationId,
-      billing_baba_business_id: row.billingBabaBusinessId,
+      status: activeRow.status,
+      external_store_id: activeRow.externalStoreId,
+      integration_id: activeRow.integrationId,
+      billing_baba_business_id: activeRow.billingBabaBusinessId,
       billing_baba_business_name: businessName,
       billing_baba_business_logo_url: businessLogoUrl,
-      linked_at: row.linkedAt?.toISOString() ?? null,
-      last_sync_at: row.lastSyncAt?.toISOString() ?? null,
-      last_error: connected ? null : row.lastError,
+      linked_at: activeRow.linkedAt?.toISOString() ?? null,
+      last_sync_at: activeRow.lastSyncAt?.toISOString() ?? null,
+      last_error: connected ? null : activeRow.lastError,
       settings: {
         default_marketplace_pricing_source:
           settings.default_marketplace_pricing_source ?? "BILLING_BABA",

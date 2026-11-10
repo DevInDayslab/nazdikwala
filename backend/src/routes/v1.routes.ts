@@ -123,6 +123,7 @@ import {
   billingBabaLinkCompleteBodySchema,
   billingBabaLinkPreviewBodySchema,
   billingBabaReconnectBodySchema,
+  billingBabaResyncBodySchema,
   entityMappingIdParamsSchema,
   entityMappingPatchBodySchema,
   entityMappingsListQuerySchema,
@@ -2370,6 +2371,31 @@ export async function registerV1Routes(app: FastifyInstance) {
         );
       }
       return integration.getStatus(vendor.id);
+    },
+  );
+
+  app.post(
+    "/vendors/me/integrations/billing-baba/resync",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(billingBabaResyncBodySchema),
+      ],
+    },
+    async (request) => {
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      const integration = services.billingBabaIntegration;
+      if (!integration) {
+        const { integrationError } = await import("../utils/errors.js");
+        throw integrationError(
+          "Integration is not configured",
+          503,
+          "INTEGRATION_NOT_CONFIGURED",
+          false,
+        );
+      }
+      return integration.resyncVendorDisplay(vendor.id);
     },
   );
 

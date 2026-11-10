@@ -18,6 +18,29 @@ export async function registerBillingBabaIntegrationRoutes(
       : null;
 
   app.post(
+    "/integrations/billing-baba/platform/refresh-linked-business",
+    { preHandler: [platformHmac] },
+    async (request, reply) => {
+      const body = request.body as { nazdikwala_vendor_id?: string };
+      const vendorId = body?.nazdikwala_vendor_id?.trim();
+      if (!vendorId) {
+        return reply.status(400).send({
+          error: { code: "VALIDATION_ERROR", message: "nazdikwala_vendor_id required" },
+        });
+      }
+      if (!integrationService) {
+        return reply.status(503).send({
+          statusCode: 503,
+          message: "Integration is not configured",
+        });
+      }
+      const data =
+        await integrationService.platformRefreshLinkedBusinessDisplay(vendorId);
+      return reply.send({ data });
+    },
+  );
+
+  app.post(
     "/integrations/billing-baba/platform/vendor-display",
     { preHandler: [platformHmac] },
     async (request, reply) => {

@@ -125,6 +125,19 @@ class BillingBabaIntegrationRepository {
     return BillingBabaIntegrationStatus.fromJson(_normalize(body));
   }
 
+  Future<BillingBabaIntegrationStatus> resync() async {
+    final key = _uuid.v4();
+    final body = await _apiClient.postJson(
+      '/v1/vendors/me/integrations/billing-baba/resync',
+      body: {
+        'schema_version': 1,
+        'idempotency_key': key,
+      },
+      headers: {'Idempotency-Key': key},
+    );
+    return BillingBabaIntegrationStatus.fromJson(_normalize(body));
+  }
+
   Future<BillingBabaLinkPreview> linkPreview({
     String? linkChallengeId,
     String? challengeCode,
