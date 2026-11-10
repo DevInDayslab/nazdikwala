@@ -719,6 +719,30 @@ export class VendorRepository {
     return rows[0] ?? null;
   }
 
+  async updateDeliveryContact(
+    vendorId: string,
+    contactId: string,
+    name: string,
+    phone: string,
+  ) {
+    const normalizedPhone = phone.replace(/\D/g, "").slice(-10);
+    const rows = await this.db
+      .update(vendorDeliveryContacts)
+      .set({
+        name: name.trim(),
+        phone: normalizedPhone,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(vendorDeliveryContacts.id, contactId),
+          eq(vendorDeliveryContacts.vendorId, vendorId),
+        ),
+      )
+      .returning();
+    return rows[0] ?? null;
+  }
+
   async updateVerificationStatus(
     vendorId: string,
     status: "VERIFIED" | "REJECTED" | "SUSPENDED",

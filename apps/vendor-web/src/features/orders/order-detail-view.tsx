@@ -23,7 +23,6 @@ import {
   confirmDirectUpiRefund,
   getOrder,
   rejectOrder,
-  updateOrderRider,
   updateOrderStatus,
 } from "@/lib/vendor-api";
 
@@ -41,16 +40,12 @@ export function OrderDetailView() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [riderName, setRiderName] = useState("");
-  const [riderPhone, setRiderPhone] = useState("");
 
   const load = useCallback(async () => {
     setError(null);
     try {
       const next = await getOrder(orderId);
       setOrder(next);
-      setRiderName(asString(next.riderName));
-      setRiderPhone(asString(next.riderPhone));
     } catch (err) {
       setError(getApiErrorMessage(err));
     } finally {
@@ -123,6 +118,15 @@ export function OrderDetailView() {
             <dt>Total</dt>
             <dd>{formatMinor(asNumber(order.totalAmountMinor))}</dd>
           </div>
+          {asString(order.riderName) ? (
+            <div className="detail-row">
+              <dt>Rider</dt>
+              <dd>
+                {asString(order.riderName)}
+                {asString(order.riderPhone) ? ` · ${asString(order.riderPhone)}` : null}
+              </dd>
+            </div>
+          ) : null}
         </dl>
       </Panel>
       <Panel title="Items">
@@ -243,26 +247,6 @@ export function OrderDetailView() {
             type="button"
           >
             Confirm refund
-          </button>
-        </div>
-        <div className="filters-row" style={{ marginTop: 16 }}>
-          <input
-            onChange={(event) => setRiderName(event.target.value)}
-            placeholder="Rider name"
-            value={riderName}
-          />
-          <input
-            onChange={(event) => setRiderPhone(event.target.value)}
-            placeholder="Rider phone"
-            value={riderPhone}
-          />
-          <button
-            className="secondary-button small"
-            disabled={busy || !riderName || !riderPhone}
-            onClick={() => void run(() => updateOrderRider(orderId, riderName, riderPhone))}
-            type="button"
-          >
-            Save rider
           </button>
         </div>
       </Panel>

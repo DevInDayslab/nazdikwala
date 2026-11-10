@@ -25,6 +25,12 @@ describe("customer cancel", () => {
 });
 
 describe("vendor order tabs", () => {
+  it("keeps confirmed and in-flight orders in active", () => {
+    expect(VENDOR_ACTIVE_STATUSES).toContain("CONFIRMED");
+    expect(VENDOR_ACTIVE_STATUSES).toContain("DISPUTED");
+    expect(VENDOR_COMPLETED_STATUSES).not.toContain("CONFIRMED");
+  });
+
   it("puts delivered orders in completed, not active", () => {
     expect(VENDOR_ACTIVE_STATUSES).not.toContain("DELIVERED");
     expect(VENDOR_COMPLETED_STATUSES).toContain("DELIVERED");

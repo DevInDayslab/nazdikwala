@@ -134,6 +134,36 @@ export async function deleteCoupon(couponId: string) {
   return apiRequest(`/vendors/me/coupons/${couponId}`, { method: "DELETE" });
 }
 
+export async function listDeliveryContacts() {
+  return apiRequest<{
+    data: Array<{ id: string; name: string; phone: string }>;
+  }>("/vendors/me/delivery-contacts");
+}
+
+export async function createDeliveryContact(name: string, phone: string) {
+  return apiRequest<{ id: string; name: string; phone: string }>(
+    "/vendors/me/delivery-contacts",
+    { method: "POST", body: { name, phone } },
+  );
+}
+
+export async function updateDeliveryContact(
+  contactId: string,
+  name: string,
+  phone: string,
+) {
+  return apiRequest<{ id: string; name: string; phone: string }>(
+    `/vendors/me/delivery-contacts/${contactId}`,
+    { method: "PATCH", body: { name, phone } },
+  );
+}
+
+export async function deleteDeliveryContact(contactId: string) {
+  return apiRequest(`/vendors/me/delivery-contacts/${contactId}`, {
+    method: "DELETE",
+  });
+}
+
 export async function listOrders(status?: string) {
   return apiRequest<{ data: Array<Record<string, unknown>> }>(
     `/vendors/me/orders${query({ status })}`,

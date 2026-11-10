@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { Bell, Clock, CreditCard, QrCode, Tag } from "lucide-react";
+import { Bell, Bike, Clock, CreditCard, QrCode, Tag } from "lucide-react";
 import Link from "next/link";
 
 import {
@@ -20,14 +20,18 @@ import { getApiErrorMessage, useAuth } from "@/features/auth/auth-context";
 import { resolveMediaUrl } from "@/lib/api-client";
 import { uploadImageFile } from "@/lib/media";
 import { qrSvg } from "@/lib/qr";
-import { shopQrPayload } from "@/lib/vendor-home";
+import { shopQrPayload, tenDigitPhone } from "@/lib/vendor-home";
 import { displayBusinessName } from "@/lib/billing-baba-integration-types";
 import {
   createCoupon,
+  createDeliveryContact,
   deleteCoupon,
+  deleteDeliveryContact,
   getBillingBabaIntegrationStatus,
   listCoupons,
+  listDeliveryContacts,
   updateCouponActive,
+  updateDeliveryContact,
   updateOperatingHours,
   updatePaymentProfile,
   updateVendorProfile,
@@ -80,7 +84,7 @@ export function StoreHubView() {
 
   return (
     <>
-      <PageHeader title="Store" description="Hours, payments, QR, and offers." />
+      <PageHeader title="Store" description="Hours, payments, riders, QR, and offers." />
       {error ? <ErrorState message={error} /> : null}
       <Panel title="Shop profile">
         <label className="field">
@@ -106,6 +110,12 @@ export function StoreHubView() {
               <CreditCard size={22} strokeWidth={1.75} />
             </span>
             <span className="store-settings-tile-label">Payment &amp; fulfillment</span>
+          </Link>
+          <Link className="store-settings-tile" href="/store/riders">
+            <span className="store-settings-tile-icon" aria-hidden>
+              <Bike size={22} strokeWidth={1.75} />
+            </span>
+            <span className="store-settings-tile-label">Riders</span>
           </Link>
           <Link className="store-settings-tile" href="/store/qr">
             <span className="store-settings-tile-icon" aria-hidden>
@@ -293,6 +303,143 @@ export function StoreQrView() {
         <p className="muted small" style={{ marginTop: 12 }}>
           PDF download coming soon.
         </p>
+      </Panel>
+    </>
+  );
+}
+
+export function StoreRidersView() {
+  const [riders, setRiders] = useState<Array<{ id: string; name: string; phone: string }>>([]);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function load() {
+    const result = await listDeliveryContacts();
+    setRiders(result.data ?? []);
+  }
+
+  useEffect(() => {
+    void load().catch((err) => setError(getApiErrorMessage(err)));
+  }, []);
+
+  function resetForm() {
+    setName("");
+    setPhone("");
+    setEditingId(null);
+  }
+
+  async function save() {
+    const riderPhone = tenDigitPhone(phone);
+    if (!name.trim() || riderPhone.length !== 10) return;
+    setError(null);
+    try {
+      if (editingId) {
+        await updateDeliveryContact(editingId, name.trim(), riderPhone);
+      } else {
+        await createDeliveryContact(name.trim(), riderPhone);
+      }
+      resetForm();
+      await load();
+    } catch (err) {
+      setError(getApiErrorMessage(err));
+    }
+  }
+
+  function startEdit(rider: { id: string; name: string; phone: string }) {
+    setEditingId(rider.id);
+    setName(rider.name);
+    setPhone(rider.phone);
+  }
+
+  return (
+    <>
+      <PageBackNav href="/store" label="Back to store" />
+      <PageHeader
+        title="Riders"
+        description="Saved delivery partners for self-delivery. Assign them from the vendor app when marking an order out for delivery."
+      />
+      {error ? <ErrorState message={error} /> : null}
+      <Panel title={editingId ? "Edit rider" : "Add rider"}>
+        <div className="filters-row">
+          <input
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Rider name"
+            value={name}
+          />
+          <input
+            inputMode="numeric"
+            maxLength={10}
+            onChange={(event) =>
+              setPhone(event.target.value.replace(/\D/g, "").slice(0, 10))
+            }
+            placeholder="10-digit mobile"
+            value={phone}
+          />
+          <button
+            className="primary-button small"
+            disabled={!name.trim() || phone.length !== 10}
+            onClick={() => void save()}
+            type="button"
+          >
+            {editingId ? "Save changes" : "Add rider"}
+          </button>
+          {editingId ? (
+            <button className="secondary-button small" onClick={resetForm} type="button">
+              Cancel
+            </button>
+          ) : null}
+        </div>
+      </Panel>
+      <Panel title="Saved riders">
+        {riders.length === 0 ? (
+          <EmptyState label="No riders saved yet." />
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Phone</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {riders.map((rider) => (
+                  <tr key={rider.id}>
+                    <td>{rider.name}</td>
+                    <td>{rider.phone}</td>
+                    <td className="coupon-actions-cell">
+                      <div className="coupon-row-actions">
+                        <button
+                          className="secondary-button small"
+                          onClick={() => startEdit(rider)}
+                          type="button"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="coupon-delete-button"
+                          onClick={() =>
+                            void (async () => {
+                              await deleteDeliveryContact(rider.id);
+                              if (editingId === rider.id) resetForm();
+                              await load();
+                            })()
+                          }
+                          type="button"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Panel>
     </>
   );

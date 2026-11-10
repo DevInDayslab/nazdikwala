@@ -813,6 +813,24 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
   );
 
+  app.patch(
+    "/vendors/me/delivery-contacts/:contactId",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(vendorDeliveryContactParamsSchema),
+        validateBody(vendorDeliveryContactBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { contactId } = request.params as { contactId: string };
+      const body = request.body as { name: string; phone: string };
+      return services.vendor.updateDeliveryContact(user.id, contactId, body);
+    },
+  );
+
   app.get(
     "/vendors/me/orders",
     {

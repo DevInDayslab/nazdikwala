@@ -454,7 +454,7 @@ export const vendorProductInventoryBodySchema = z.object({
 });
 
 export const vendorOrdersListQuerySchema = paginationQuerySchema.extend({
-  status: z.enum(["pending", "active", "completed", "all"]).default("all"),
+  status: z.enum(["pending", "active", "completed", "all"]).default("active"),
 });
 
 export const vendorRiderBodySchema = z.object({

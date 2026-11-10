@@ -446,6 +446,22 @@ export class VendorService {
     return { success: true };
   }
 
+  async updateDeliveryContact(
+    userId: string,
+    contactId: string,
+    input: { name: string; phone: string },
+  ) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const updated = await this.repos.vendor.updateDeliveryContact(
+      vendor.id,
+      contactId,
+      input.name,
+      input.phone,
+    );
+    if (!updated) throw notFound("Delivery contact not found");
+    return { id: updated.id, name: updated.name, phone: updated.phone };
+  }
+
   async listMyCoupons(userId: string) {
     const vendor = await this.requireOwnedVendor(userId);
     const coupons = await this.repos.coupon.listByVendor(vendor.id);

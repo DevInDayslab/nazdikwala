@@ -16,19 +16,23 @@ import {
   StatusBadge,
 } from "@/components/vendor/ui";
 import { getApiErrorMessage } from "@/features/auth/auth-context";
+import {
+  orderMatchesVendorListTab,
+  type VendorOrderListTab,
+} from "@/lib/vendor-order-buckets";
 import { subscribeSse } from "@/lib/sse";
 import { listOrders } from "@/lib/vendor-api";
 
 /** Same buckets as the vendor app list API (`pending` | `active` | `completed` | `all`). */
 const STATUSES = [
-  { id: "pending", label: "New" },
   { id: "active", label: "Active" },
+  { id: "pending", label: "New" },
   { id: "completed", label: "Completed" },
   { id: "all", label: "All" },
-] as const;
+] as const satisfies ReadonlyArray<{ id: VendorOrderListTab; label: string }>;
 
 export function OrdersView() {
-  const [status, setStatus] = useState<(typeof STATUSES)[number]["id"]>("pending");
+  const [status, setStatus] = useState<VendorOrderListTab>("active");
   const [orders, setOrders] = useState<Array<Record<string, unknown>>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +43,14 @@ export function OrdersView() {
       setError(null);
       try {
         const result = await listOrders(status);
-        setOrders(result.data ?? []);
+        const rows = result.data ?? [];
+        setOrders(
+          status === "all"
+            ? rows
+            : rows.filter((item) =>
+                orderMatchesVendorListTab(asString(item.orderStatus), status),
+              ),
+        );
       } catch (err) {
         if (!silent) setError(getApiErrorMessage(err));
       } finally {
@@ -66,8 +77,12 @@ export function OrdersView() {
         {STATUSES.map((item) => (
           <button
             className={status === item.id ? "tab-button active" : "tab-button"}
-            key={item.label}
-            onClick={() => setStatus(item.id)}
+            key={item.id}
+            onClick={() => {
+              setStatus(item.id);
+              setOrders([]);
+              setLoading(true);
+            }}
             type="button"
           >
             {item.label}
