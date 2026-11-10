@@ -177,8 +177,7 @@ sequenceDiagram
 
 | Direction | NW verifies | NW signs |
 |-----------|-------------|----------|
-| BB → NW | `BILLING_BABA_INTEGRATION_PLATFORM_SECRET` + DB inbound row | — |
-| NW → BB | — | Outbound DB secret or `BILLING_BABA_OUTBOUND_PLATFORM_SECRET` (dev) |
+| BB ↔ NW | `INTEGRATION_PLATFORM_SECRET` (identical on both apps) | Optional DB rows for rotation grace |
 
 Modules: `backend/src/integrations/platform-hmac.ts`, `platform-hmac.middleware.ts`, `billing-baba-platform-client.ts`.
 

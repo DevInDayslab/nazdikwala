@@ -8,7 +8,7 @@ import {
 
 const INTEGRATION_ENV = {
   INTEGRATION_SECRET_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
-  BILLING_BABA_INTEGRATION_PLATFORM_SECRET: "inbound-platform",
+  INTEGRATION_PLATFORM_SECRET: "bilateral-platform-secret",
   BILLING_BABA_API_BASE_URL: "https://bb.example.com/api/v1",
   BILLING_BABA_API: "https://bb.example.com/api/v1",
 };
@@ -30,7 +30,7 @@ describe("billing baba production config", () => {
     );
   });
 
-  it("rejects outbound platform bootstrap secret in production", () => {
+  it("rejects legacy BILLING_BABA_OUTBOUND_PLATFORM_SECRET in production", () => {
     process.env.API_ENV = "production";
     process.env.JWT_SECRET = "prod-jwt";
     process.env.JWT_REFRESH_SECRET = "prod-refresh";

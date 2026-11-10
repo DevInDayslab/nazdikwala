@@ -63,9 +63,11 @@ describe.skipIf(!hasDatabase)("Billing Baba platform authentication", () => {
     process.env.JWT_REFRESH_SECRET = "test-refresh-secret";
     process.env.MSG91_AUTH_KEY = "test-msg91-key";
     process.env.INTEGRATION_SECRET_ENCRYPTION_KEY = encryptionKey;
-    process.env.BILLING_BABA_INTEGRATION_PLATFORM_SECRET = platformSecret;
-    process.env.BILLING_BABA_API_BASE_URL = "http://billing-baba.test/api/v1";
+    process.env.INTEGRATION_PLATFORM_SECRET = platformSecret;
+    delete process.env.BILLING_BABA_INTEGRATION_PLATFORM_SECRET;
+    delete process.env.NAZDIKWALA_INTEGRATION_PLATFORM_SECRET;
     delete process.env.BILLING_BABA_OUTBOUND_PLATFORM_SECRET;
+    process.env.BILLING_BABA_API_BASE_URL = "http://billing-baba.test/api/v1";
 
     const db = getDb(process.env.DATABASE_URL!);
     if (db) {
@@ -117,29 +119,19 @@ describe.skipIf(!hasDatabase)("Billing Baba platform authentication", () => {
     },
   );
 
-  it(
-    "provisions outbound signing secret in DB",
-    async () => {
-      if (!migrationReady) {
-        return;
-      }
-      const integration = app.config.integration;
-      expect(integration).not.toBeNull();
-      const platform = new PlatformSecretService(
-        integration!,
-        app.config.databaseUrl,
-      );
-      const prev = process.env.BILLING_BABA_OUTBOUND_PLATFORM_SECRET;
-      delete process.env.BILLING_BABA_OUTBOUND_PLATFORM_SECRET;
-      await platform.seedOutboundToBillingBabaPlatformSecret(platformSecret);
-      const primary = await platform.getPrimaryOutboundToBillingBabaSecret();
-      expect(primary).toBe(platformSecret);
-      if (prev !== undefined) {
-        process.env.BILLING_BABA_OUTBOUND_PLATFORM_SECRET = prev;
-      }
-    },
-    { timeout: 30_000 },
-  );
+  it("signs outbound Platform-HMAC from configured secret", async () => {
+    if (!migrationReady) {
+      return;
+    }
+    const integration = app.config.integration;
+    expect(integration).not.toBeNull();
+    const platform = new PlatformSecretService(
+      integration!,
+      app.config.databaseUrl,
+    );
+    const primary = await platform.getPrimaryOutboundToBillingBabaSecret();
+    expect(primary).toBe(platformSecret);
+  });
 
   it(
     "keeps previous inbound secret during rotation overlap",

@@ -73,9 +73,10 @@ describe(
     process.env.MSG91_AUTH_KEY = "test-msg91-key";
     process.env.BILLING_BABA_API = BB_API_BASE;
     process.env.BILLING_BABA_API_BASE_URL = BB_API_BASE;
-    process.env.BILLING_BABA_OUTBOUND_PLATFORM_SECRET = BB_PLATFORM_SECRET;
     process.env.INTEGRATION_SECRET_ENCRYPTION_KEY = TEST_CREDENTIALS_KEY;
-    process.env.BILLING_BABA_INTEGRATION_PLATFORM_SECRET = BB_PLATFORM_SECRET;
+    process.env.INTEGRATION_PLATFORM_SECRET = BB_PLATFORM_SECRET;
+    delete process.env.BILLING_BABA_OUTBOUND_PLATFORM_SECRET;
+    delete process.env.BILLING_BABA_INTEGRATION_PLATFORM_SECRET;
     process.env.BILLING_BABA_FETCH_MOCK = "1";
     process.env.INTEGRATION_CREDENTIALS_KEY = TEST_CREDENTIALS_KEY;
     installMockFetch();
@@ -93,13 +94,6 @@ describe(
       if (db) {
         await db.delete(integrationPlatformSecrets);
       }
-      const platform = new PlatformSecretService(
-        app.config.integration,
-        app.config.databaseUrl,
-      );
-      await platform.seedOutboundToBillingBabaPlatformSecret(
-        BB_PLATFORM_SECRET,
-      );
     }
   }, { timeout: 120_000 });
 

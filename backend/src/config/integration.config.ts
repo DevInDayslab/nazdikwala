@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { resolveIntegrationPlatformSecret } from "./integration-platform-secret.js";
+
 const emptyToUndefined = (value: unknown) =>
   value === "" || value === undefined ? undefined : value;
 
@@ -21,8 +23,15 @@ const integrationEnvSchema = z.object({
     emptyToUndefined,
     z.string().min(1).optional(),
   ),
-  /** Verifies Platform-HMAC on requests from Billing Baba → Nazdikwala. */
+  INTEGRATION_PLATFORM_SECRET: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
   BILLING_BABA_INTEGRATION_PLATFORM_SECRET: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
+  NAZDIKWALA_INTEGRATION_PLATFORM_SECRET: z.preprocess(
     emptyToUndefined,
     z.string().min(1).optional(),
   ),
@@ -30,20 +39,13 @@ const integrationEnvSchema = z.object({
     emptyToUndefined,
     z.string().url().optional(),
   ),
-  /** NW→BB Platform-HMAC for link/{preview,authorize,complete}. Distinct from inbound BB→NW secret. */
-  BILLING_BABA_OUTBOUND_PLATFORM_SECRET: z.preprocess(
-    emptyToUndefined,
-    z.string().min(1).optional(),
-  ),
 });
 
 export type IntegrationConfig = {
   enabled: boolean;
   secretEncryptionKey: Buffer;
-  /** Verifies BB→NW Platform-HMAC (ping, rotation). */
-  billingBabaIntegrationPlatformSecret: string;
-  /** Signs NW→BB link calls; may match BB NAZDIKWALA_INTEGRATION_PLATFORM_SECRET OOB. */
-  billingBabaOutboundPlatformSecret: string | null;
+  /** Shared bilateral Platform-HMAC secret (NW ↔ BB). */
+  platformSecret: string;
   billingBabaApiBaseUrl: string;
   operational: IntegrationOperationalSettings;
 };
@@ -65,15 +67,12 @@ export function loadIntegrationConfig(
   if (!parsed.success) {
     return null;
   }
-  const {
-    INTEGRATION_SECRET_ENCRYPTION_KEY,
-    BILLING_BABA_INTEGRATION_PLATFORM_SECRET,
-    BILLING_BABA_OUTBOUND_PLATFORM_SECRET,
-    BILLING_BABA_API_BASE_URL,
-  } = parsed.data;
+  const { INTEGRATION_SECRET_ENCRYPTION_KEY, BILLING_BABA_API_BASE_URL } =
+    parsed.data;
+  const platformSecret = resolveIntegrationPlatformSecret(env);
   if (
     !INTEGRATION_SECRET_ENCRYPTION_KEY ||
-    !BILLING_BABA_INTEGRATION_PLATFORM_SECRET ||
+    !platformSecret ||
     !BILLING_BABA_API_BASE_URL
   ) {
     return null;
@@ -82,10 +81,7 @@ export function loadIntegrationConfig(
   return {
     enabled: true,
     secretEncryptionKey: decodeEncryptionKey(INTEGRATION_SECRET_ENCRYPTION_KEY),
-    billingBabaIntegrationPlatformSecret:
-      BILLING_BABA_INTEGRATION_PLATFORM_SECRET,
-    billingBabaOutboundPlatformSecret:
-      BILLING_BABA_OUTBOUND_PLATFORM_SECRET ?? null,
+    platformSecret,
     billingBabaApiBaseUrl: BILLING_BABA_API_BASE_URL.replace(/\/$/, ""),
     operational: { ...INTEGRATION_OPERATIONAL_DEFAULTS },
   };

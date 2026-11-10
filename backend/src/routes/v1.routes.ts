@@ -2339,8 +2339,18 @@ export async function registerV1Routes(app: FastifyInstance) {
     "/vendors/me/integrations/billing-baba",
     { preHandler: [authenticate, requireVendor] },
     async (request) => {
-      const user = (request as AuthenticatedRequest).user;
-      return services.billingBaba.getStatus(user.id);
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      const integration = services.billingBabaIntegration;
+      if (!integration) {
+        const { integrationError } = await import("../utils/errors.js");
+        throw integrationError(
+          "Integration is not configured",
+          503,
+          "INTEGRATION_NOT_CONFIGURED",
+          false,
+        );
+      }
+      return integration.getStatus(vendor.id);
     },
   );
 
@@ -2348,8 +2358,18 @@ export async function registerV1Routes(app: FastifyInstance) {
     "/vendors/me/integrations/billing-baba/status",
     { preHandler: [authenticate, requireVendor] },
     async (request) => {
-      const user = (request as AuthenticatedRequest).user;
-      return services.billingBaba.getLinkStatus(user.id);
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      const integration = services.billingBabaIntegration;
+      if (!integration) {
+        const { integrationError } = await import("../utils/errors.js");
+        throw integrationError(
+          "Integration is not configured",
+          503,
+          "INTEGRATION_NOT_CONFIGURED",
+          false,
+        );
+      }
+      return integration.getStatus(vendor.id);
     },
   );
 

@@ -8,6 +8,7 @@ export type BbLinkPreviewResponse = {
   link_challenge_id: string;
   billing_baba_business_id: string;
   business_display_name: string;
+  business_logo_url?: string;
   expires_at: string;
 };
 
@@ -16,6 +17,8 @@ export type BbLinkAuthorizeResponse = {
   authorization_code: string;
   integration_id: string;
   billing_baba_business_id: string;
+  business_display_name: string;
+  business_logo_url?: string;
   expires_at: string;
 };
 
@@ -59,12 +62,32 @@ export class BillingBabaApiClient {
     );
   }
 
+  async linkedBusinessDisplay(body: {
+    schema_version: number;
+    nazdikwala_vendor_id: string;
+  }): Promise<{ business_display_name: string; business_logo_url?: string }> {
+    return this.postPlatform<{
+      business_display_name: string;
+      business_logo_url?: string;
+    }>(
+      "/integrations/nazdikwala/platform/linked-business-display",
+      body,
+    );
+  }
+
   async linkComplete(body: {
     schema_version: number;
     authorization_code: string;
     nazdikwala_vendor_id: string;
     integration_id: string;
     idempotency_key: string;
+    nazdikwala_vendor_display_name?: string;
+    nazdikwala_public_shop_id?: string;
+    nazdikwala_vendor_city?: string | null;
+    nazdikwala_vendor_state?: string | null;
+    nazdikwala_vendor_image_url?: string | null;
+    nazdikwala_vendor_verified?: boolean;
+    nazdikwala_business_type?: string | null;
   }): Promise<BbLinkCompleteResponse> {
     return this.postPlatform<BbLinkCompleteResponse>(
       "/integrations/nazdikwala/link/complete",
@@ -75,7 +98,6 @@ export class BillingBabaApiClient {
   private async postPlatform<T>(path: string, body: unknown): Promise<T> {
     const { headers, payload } = await signBillingBabaPlatformRequest(
       this.integration,
-      this.databaseUrl,
       body,
     );
     const url = `${this.baseUrl.replace(/\/$/, "")}${path}`;

@@ -43,12 +43,13 @@ export function collectBillingBabaConfigIssues(config: Env): {
     }
   }
 
-  if (process.env.BILLING_BABA_OUTBOUND_PLATFORM_SECRET?.trim()) {
-    if (config.apiEnv === "production") {
-      errors.push(
-        "BILLING_BABA_OUTBOUND_PLATFORM_SECRET is a dev bootstrap only; use DB platform secret rows in production",
-      );
-    }
+  if (
+    process.env.BILLING_BABA_OUTBOUND_PLATFORM_SECRET?.trim() &&
+    config.apiEnv === "production"
+  ) {
+    errors.push(
+      "BILLING_BABA_OUTBOUND_PLATFORM_SECRET is removed; use INTEGRATION_PLATFORM_SECRET on both apps",
+    );
   }
 
   if (!config.billingBabaFetchMock) {

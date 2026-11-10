@@ -1,9 +1,12 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/widgets/app_logo.dart';
+import '../../../../core/theme/app_responsive.dart';
+import '../../../catalog/application/catalog_provider.dart';
 import '../../../vendor/application/vendor_profile_provider.dart';
 import '../application/billing_baba_integration_provider.dart';
 import '../domain/billing_baba_pairing_parser.dart';
@@ -16,43 +19,176 @@ class BillingBabaIntegrationScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(billingBabaIntegrationProvider);
     final notifier = ref.read(billingBabaIntegrationProvider.notifier);
+    final r = context.r;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Billing Baba'),
+        title: const Text('Integrations'),
         backgroundColor: AppColors.surface,
+        elevation: 0,
+        scrolledUnderElevation: 0.5,
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: state.isBusy ? null : notifier.refresh,
+            icon: Icon(LucideIcons.refreshCw, size: r.rw(20)),
+          ),
+        ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: r.screenPadding,
         children: [
-          const Row(
-            children: [
-              AppLogo(fontSize: 22),
-              SizedBox(width: 8),
-              Text(
-                'Billing Baba POS',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Sync your Nazdikwala vendor store with your Billing Baba business.',
-            style: TextStyle(color: AppColors.textSecondary, height: 1.4),
-          ),
-          if (state.errorMessage != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              state.errorMessage!,
-              style: const TextStyle(color: AppColors.error),
-            ),
+          SizedBox(height: r.rh(8)),
+          _Header(connected: state.connected),
+          if (state.errorMessage != null && !state.connected) ...[
+            SizedBox(height: r.rh(12)),
+            _ErrorBanner(message: state.errorMessage!),
           ],
-          const SizedBox(height: 24),
+          SizedBox(height: r.rh(20)),
           if (state.connected)
             _ConnectedPanel(state: state, notifier: notifier)
           else
             _DisconnectedPanel(state: state, notifier: notifier),
+        ],
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.connected});
+
+  final bool connected;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    const nazdikwalaOrange = Color(0xFFE85D04);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: r.rw(8),
+          children: [
+            Text(
+              'nazdikwala',
+              style: TextStyle(
+                fontSize: r.sp(18),
+                fontWeight: FontWeight.w800,
+                color: nazdikwalaOrange,
+                letterSpacing: -0.3,
+              ),
+            ),
+            Text(
+              'Billing Baba POS',
+              style: TextStyle(
+                fontSize: r.sp(18),
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            if (!connected)
+              Chip(
+                label: const Text('Not linked'),
+                labelStyle: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                  fontSize: r.sp(11),
+                ),
+                side: const BorderSide(color: AppColors.border),
+                backgroundColor: AppColors.background,
+                visualDensity: VisualDensity.compact,
+              ),
+          ],
+        ),
+        SizedBox(height: r.rh(10)),
+        Text(
+          'Connect your store with Billing Baba to sync products, inventory, '
+          'orders and invoices.',
+          style: TextStyle(
+            color: AppColors.textSecondary,
+            height: 1.45,
+            fontSize: r.sp(13),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ErrorBanner extends StatelessWidget {
+  const _ErrorBanner({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(r.rw(14)),
+      decoration: BoxDecoration(
+        color: AppColors.errorBg,
+        borderRadius: BorderRadius.circular(r.rw(12)),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(LucideIcons.circleAlert, color: AppColors.error, size: r.rw(20)),
+          SizedBox(width: r.rw(10)),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: AppColors.error,
+                height: 1.4,
+                fontSize: r.sp(14),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SurfaceCard extends StatelessWidget {
+  const _SurfaceCard({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(r.rw(16)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.rw(14)),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title.isNotEmpty) ...[
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: r.sp(12),
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.6,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            SizedBox(height: r.rh(14)),
+          ],
+          ...children,
         ],
       ),
     );
@@ -70,40 +206,58 @@ class _DisconnectedPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final r = context.r;
+
     if (state.step == BillingBabaIntegrationStep.confirm &&
         state.preview != null) {
       return _ConfirmPanel(state: state, notifier: notifier);
     }
 
     if (state.step == BillingBabaIntegrationStep.chooseMethod) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      return _SurfaceCard(
+        title: 'PAIR WITH BILLING BABA',
         children: [
-          FilledButton.icon(
-            onPressed: state.isBusy
-                ? null
-                : () async {
-                    final material = await Navigator.of(context).push<
-                        BillingBabaPairingMaterial>(
-                      MaterialPageRoute(
-                        builder: (_) => const BillingBabaQrScannerScreen(),
-                      ),
-                    );
-                    if (material != null && context.mounted) {
-                      await notifier.previewFromMaterial(material);
-                    }
-                  },
-            icon: const Icon(Icons.qr_code_scanner),
-            label: const Text('Scan QR code'),
+          const _StepRow(
+            number: 1,
+            text: 'On Billing Baba desktop: Settings → Nazdikwala → Connect.',
           ),
-          const SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: state.isBusy
-                ? null
-                : () => _showCodeEntry(context, notifier),
-            child: const Text('Enter 6-digit code'),
+          SizedBox(height: r.rh(10)),
+          const _StepRow(
+            number: 2,
+            text: 'Scan the QR code or enter the six-digit pairing code.',
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: r.rh(18)),
+          SizedBox(
+            height: r.rh(50),
+            child: FilledButton.icon(
+              onPressed: state.isBusy
+                  ? null
+                  : () async {
+                      final material = await Navigator.of(context).push<
+                          BillingBabaPairingMaterial>(
+                        MaterialPageRoute(
+                          builder: (_) => const BillingBabaQrScannerScreen(),
+                        ),
+                      );
+                      if (material != null && context.mounted) {
+                        await notifier.previewFromMaterial(material);
+                      }
+                    },
+              icon: Icon(LucideIcons.scanQrCode, size: r.rw(20)),
+              label: const Text('Scan QR code'),
+            ),
+          ),
+          SizedBox(height: r.rh(10)),
+          SizedBox(
+            height: r.rh(50),
+            child: OutlinedButton(
+              onPressed: state.isBusy
+                  ? null
+                  : () => _showCodeEntry(context, notifier),
+              child: const Text('Enter 6-digit code'),
+            ),
+          ),
+          SizedBox(height: r.rh(4)),
           TextButton(
             onPressed: notifier.cancelFlow,
             child: const Text('Cancel'),
@@ -112,16 +266,35 @@ class _DisconnectedPanel extends ConsumerWidget {
       );
     }
 
-    return FilledButton(
-      onPressed:
-          state.isBusy ? null : notifier.startConnect,
-      child: state.isBusy
-          ? const SizedBox(
-              height: 22,
-              width: 22,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Text('Connect Billing Baba'),
+    return _SurfaceCard(
+      title: 'GET STARTED',
+      children: [
+        Text(
+          'Connect to sync supported catalog and orders with Billing Baba.',
+          style: TextStyle(
+            color: AppColors.textSecondary,
+            height: 1.4,
+            fontSize: r.sp(14),
+          ),
+        ),
+        SizedBox(height: r.rh(18)),
+        SizedBox(
+          height: r.rh(50),
+          child: FilledButton(
+            onPressed: state.isBusy ? null : notifier.startConnect,
+            child: state.isBusy
+                ? SizedBox(
+                    height: r.rh(22),
+                    width: r.rh(22),
+                    child: const CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text('Connect Billing Baba'),
+          ),
+        ),
+      ],
     );
   }
 
@@ -129,41 +302,72 @@ class _DisconnectedPanel extends ConsumerWidget {
     BuildContext context,
     BillingBabaIntegrationNotifier notifier,
   ) async {
+    final r = context.r;
     final controller = TextEditingController();
     final submitted = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(r.rw(20))),
+      ),
       builder: (ctx) {
         return Padding(
           padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.viewInsetsOf(ctx).bottom + 20,
+            left: r.rw(20),
+            right: r.rw(20),
+            top: r.rh(20),
+            bottom: MediaQuery.viewInsetsOf(ctx).bottom + r.rh(20),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'Enter pairing code',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontSize: r.sp(18),
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: r.rh(6)),
+              Text(
+                'Use the six-digit code shown on Billing Baba.',
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: r.sp(13),
+                ),
+              ),
+              SizedBox(height: r.rh(14)),
               TextField(
                 controller: controller,
                 keyboardType: TextInputType.number,
                 maxLength: 6,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: r.sp(28),
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 8,
+                ),
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  hintText: '123456',
+                decoration: InputDecoration(
+                  hintText: '000000',
                   counterText: '',
+                  filled: true,
+                  fillColor: AppColors.background,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(r.rw(12)),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
                 ),
               ),
-              const SizedBox(height: 8),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Continue'),
+              SizedBox(height: r.rh(16)),
+              SizedBox(
+                height: r.rh(48),
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Continue'),
+                ),
               ),
             ],
           ),
@@ -189,41 +393,62 @@ class _ConfirmPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final preview = state.preview!;
     final vendorName =
-        ref.watch(myVendorProvider).asData?.value?.name ?? 'Your Nazdikwala store';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+        ref.watch(myVendorProvider).asData?.value?.name ?? 'Your store';
+    final r = context.r;
+
+    return _SurfaceCard(
+      title: 'CONFIRM CONNECTION',
       children: [
-        const Text(
-          'Confirm connection',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        Container(
+          padding: EdgeInsets.all(r.rw(14)),
+          decoration: BoxDecoration(
+            color: AppColors.infoBg,
+            borderRadius: BorderRadius.circular(r.rw(12)),
+          ),
+          child: Row(
+            children: [
+              Icon(LucideIcons.link2, color: AppColors.info, size: r.rw(20)),
+              SizedBox(width: r.rw(10)),
+              Expanded(
+                child: Text(
+                  'Review the businesses below, then confirm to link.',
+                  style: TextStyle(fontSize: r.sp(13), height: 1.35),
+                ),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 16),
-        _IdentityRow(
+        SizedBox(height: r.rh(16)),
+        _IdentityCard(
+          accent: AppColors.primary,
           label: 'Billing Baba',
           name: preview.businessDisplayName,
         ),
-        const SizedBox(height: 12),
-        _IdentityRow(label: 'Nazdikwala', name: vendorName),
-        const SizedBox(height: 16),
-        const Text(
-          'These two accounts will be connected. Inventory and order sync will '
-          'use this pairing.',
-          style: TextStyle(height: 1.4),
+        SizedBox(height: r.rh(10)),
+        _IdentityCard(
+          accent: AppColors.brandOrange,
+          label: 'Nazdikwala',
+          name: vendorName,
         ),
-        const SizedBox(height: 20),
-        FilledButton(
-          onPressed: state.isBusy || state.completeInFlight
-              ? null
-              : notifier.confirmAndConnect,
-          child: state.isBusy
-              ? const SizedBox(
-                  height: 22,
-                  width: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('Confirm & connect'),
+        SizedBox(height: r.rh(18)),
+        SizedBox(
+          height: r.rh(50),
+          child: FilledButton(
+            onPressed: state.isBusy || state.completeInFlight
+                ? null
+                : notifier.confirmAndConnect,
+            child: state.isBusy
+                ? SizedBox(
+                    height: r.rh(22),
+                    width: r.rh(22),
+                    child: const CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text('Confirm & connect'),
+          ),
         ),
-        const SizedBox(height: 8),
         TextButton(
           onPressed: state.isBusy ? null : notifier.cancelFlow,
           child: const Text('Cancel'),
@@ -233,36 +458,69 @@ class _ConfirmPanel extends ConsumerWidget {
   }
 }
 
-class _IdentityRow extends StatelessWidget {
-  const _IdentityRow({required this.label, required this.name});
+class _IdentityCard extends StatelessWidget {
+  const _IdentityCard({
+    required this.accent,
+    required this.label,
+    required this.name,
+  });
 
+  final Color accent;
   final String label;
   final String name;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
+    final r = context.r;
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(r.rw(14)),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(r.rw(12)),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: r.rw(4),
+            height: r.rh(40),
+            decoration: BoxDecoration(
+              color: accent,
+              borderRadius: BorderRadius.circular(r.rw(4)),
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          name,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-        ),
-      ],
+          SizedBox(width: r.rw(12)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: r.sp(12),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                SizedBox(height: r.rh(4)),
+                Text(
+                  name,
+                  style: TextStyle(
+                    fontSize: r.sp(16),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _ConnectedPanel extends StatelessWidget {
+class _ConnectedPanel extends ConsumerWidget {
   const _ConnectedPanel({
     required this.state,
     required this.notifier,
@@ -272,47 +530,505 @@ class _ConnectedPanel extends StatelessWidget {
   final BillingBabaIntegrationNotifier notifier;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final status = state.status;
+    final r = context.r;
+    final catalog = ref.watch(catalogProvider);
+    final itemCount = catalog.asData?.value.length;
+    final businessName = status?.displayBusinessName;
+    final logoUrl = status?.billingBabaBusinessLogoUrl;
+    final linkedAt = _parseIso(status?.linkedAt);
+    final lastSync = _parseIso(status?.lastSyncAt);
+    final healthy =
+        status?.linkHealth == 'ok' && (status?.lastError?.isEmpty ?? true);
+    final syncStatusLabel = healthy ? 'Healthy' : 'Needs attention';
+    final displayName = businessName ??
+        (state.isBusy ? 'Loading…' : 'Billing Baba business');
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Row(
+        Container(
+          padding: EdgeInsets.all(r.rw(16)),
+          decoration: BoxDecoration(
+            color: AppColors.successBg.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(r.rw(18)),
+            border: Border.all(
+              color: AppColors.success.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: double.infinity,
+                padding: EdgeInsets.all(r.rw(14)),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(r.rw(16)),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _BillingBabaBusinessAvatar(logoUrl: logoUrl),
+                    SizedBox(width: r.rw(14)),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                LucideIcons.circleCheck,
+                                color: AppColors.success,
+                                size: r.rw(18),
+                              ),
+                              SizedBox(width: r.rw(6)),
+                              Text(
+                                'Linked & Active',
+                                style: TextStyle(
+                                  fontSize: r.sp(14),
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.success,
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: r.rh(10)),
+                          Text(
+                            displayName,
+                            style: TextStyle(
+                              fontSize: r.sp(20),
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          SizedBox(height: r.rh(4)),
+                          Text(
+                            businessName != null
+                                ? 'BB Business • $businessName'
+                                : 'BB Business',
+                            style: TextStyle(
+                              fontSize: r.sp(12),
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: r.rh(16)),
+              IntrinsicHeight(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _MetricTile(
+                        icon: LucideIcons.calendar,
+                        label: 'Connected On',
+                        value: _formatDate(linkedAt),
+                      ),
+                    ),
+                    VerticalDivider(
+                      width: 1,
+                      color: AppColors.border,
+                    ),
+                    Expanded(
+                      child: _MetricTile(
+                        icon: LucideIcons.refreshCw,
+                        label: 'Last Synced',
+                        value: _formatLastSync(lastSync),
+                      ),
+                    ),
+                    VerticalDivider(
+                      width: 1,
+                      color: AppColors.border,
+                    ),
+                    Expanded(
+                      child: _MetricTile(
+                        icon: LucideIcons.activity,
+                        label: 'Sync Status',
+                        value: syncStatusLabel,
+                        valueColor:
+                            healthy ? AppColors.success : AppColors.warning,
+                        showLiveDot: healthy,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: r.rh(16)),
+        Row(
           children: [
-            Icon(Icons.check_circle, color: AppColors.primary),
-            SizedBox(width: 8),
-            Text(
-              'Connected',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            Expanded(
+              child: _SyncChip(
+                icon: LucideIcons.box,
+                label: 'Items',
+                iconColor: const Color(0xFF2563EB),
+                trailing: itemCount != null
+                    ? Text(
+                        _formatCount(itemCount),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: r.sp(14),
+                        ),
+                      )
+                    : const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+              ),
+            ),
+            SizedBox(width: r.rw(8)),
+            Expanded(
+              child: _SyncChip(
+                icon: LucideIcons.layers,
+                label: 'Inventory',
+                iconColor: const Color(0xFFEA580C),
+                trailing: Icon(
+                  LucideIcons.circleCheck,
+                  size: r.rw(18),
+                  color: AppColors.success,
+                ),
+              ),
             ),
           ],
         ),
-        if (status?.billingBabaBusinessId != null) ...[
-          const SizedBox(height: 12),
-          Text('Billing Baba business: ${status!.billingBabaBusinessId}'),
-        ],
-        if (status?.linkHealth != null) ...[
-          const SizedBox(height: 8),
-          Text('Link health: ${status!.linkHealth}'),
-        ],
-        if (status?.lastSyncAt != null) ...[
-          const SizedBox(height: 8),
-          Text('Last sync: ${status!.lastSyncAt}'),
-        ],
-        const SizedBox(height: 20),
-        Wrap(
-          spacing: 12,
+        SizedBox(height: r.rh(8)),
+        Row(
           children: [
-            if (status?.status == 'DISCONNECTED')
-              FilledButton(
-                onPressed: state.isBusy ? null : notifier.reconnect,
-                child: const Text('Reconnect'),
+            Expanded(
+              child: _SyncChip(
+                icon: LucideIcons.tag,
+                label: 'Pricing',
+                iconColor: const Color(0xFF7C3AED),
+                trailing: Icon(
+                  LucideIcons.circleCheck,
+                  size: r.rw(18),
+                  color: AppColors.success,
+                ),
               ),
-            OutlinedButton(
-              onPressed: state.isBusy ? null : notifier.disconnect,
-              child: const Text('Disconnect'),
+            ),
+            SizedBox(width: r.rw(8)),
+            Expanded(
+              child: _SyncChip(
+                icon: LucideIcons.clipboardList,
+                label: 'Orders',
+                iconColor: const Color(0xFFDC2626),
+                trailing: Icon(
+                  LucideIcons.circleCheck,
+                  size: r.rw(18),
+                  color: AppColors.success,
+                ),
+              ),
             ),
           ],
+        ),
+        SizedBox(height: r.rh(20)),
+        SizedBox(
+          width: double.infinity,
+          height: r.rh(52),
+          child: OutlinedButton.icon(
+            onPressed:
+                state.isBusy ? null : () => _confirmDisconnect(context),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              side: BorderSide(color: AppColors.primary.withValues(alpha: 0.6)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(r.rw(28)),
+              ),
+            ),
+            icon: const Icon(LucideIcons.unlink),
+            label: const Text('Disconnect'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  static DateTime? _parseIso(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    return DateTime.tryParse(raw);
+  }
+
+  static String _formatDate(DateTime? dt) {
+    if (dt == null) return '—';
+    final local = dt.toLocal();
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return '${local.day} ${months[local.month - 1]} ${local.year}';
+  }
+
+  static String _formatLastSync(DateTime? dt) {
+    if (dt == null) return 'Not yet';
+    final local = dt.toLocal();
+    final now = DateTime.now();
+    if (local.year == now.year &&
+        local.month == now.month &&
+        local.day == now.day) {
+      final h = local.hour.toString().padLeft(2, '0');
+      final m = local.minute.toString().padLeft(2, '0');
+      return 'Today, $h:$m';
+    }
+    return _formatDate(local);
+  }
+
+  static String _formatCount(int value) {
+    final s = value.toString();
+    if (s.length <= 3) return s;
+    final buf = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      buf.write(s[i]);
+      final fromEnd = s.length - i - 1;
+      if (fromEnd > 0 && fromEnd % 3 == 0) buf.write(',');
+    }
+    return buf.toString();
+  }
+
+  Future<void> _confirmDisconnect(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Disconnect Billing Baba?'),
+        content: const Text(
+          'Your store will stop syncing with Billing Baba until you pair again.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Disconnect'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      await notifier.disconnect();
+    }
+  }
+}
+
+class _BillingBabaBusinessAvatar extends StatelessWidget {
+  const _BillingBabaBusinessAvatar({this.logoUrl});
+
+  final String? logoUrl;
+
+  static const _navy = Color(0xFF0F172A);
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final url = logoUrl?.trim();
+    return Container(
+      width: r.rw(56),
+      height: r.rw(56),
+      decoration: BoxDecoration(
+        color: _navy,
+        borderRadius: BorderRadius.circular(r.rw(14)),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: url != null && url.isNotEmpty
+          ? CachedNetworkImage(
+              imageUrl: url,
+              fit: BoxFit.cover,
+              placeholder: (_, _) => const Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+              errorWidget: (_, _, _) => _fallback(context),
+            )
+          : _fallback(context),
+    );
+  }
+
+  Widget _fallback(BuildContext context) {
+    final r = context.r;
+    return ColoredBox(
+      color: _navy,
+      child: Center(
+        child: Text(
+          'B',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: r.sp(18),
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MetricTile extends StatelessWidget {
+  const _MetricTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.valueColor,
+    this.showLiveDot = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color? valueColor;
+  final bool showLiveDot;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: r.rw(4)),
+      child: Column(
+        children: [
+          Icon(icon, size: r.rw(18), color: AppColors.success),
+          SizedBox(height: r.rh(6)),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: r.sp(10),
+              color: AppColors.textSecondary,
+            ),
+          ),
+          SizedBox(height: r.rh(4)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (showLiveDot) ...[
+                Container(
+                  width: r.rw(6),
+                  height: r.rw(6),
+                  decoration: const BoxDecoration(
+                    color: AppColors.success,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                SizedBox(width: r.rw(4)),
+              ],
+              Flexible(
+                child: Text(
+                  value,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: TextStyle(
+                    fontSize: r.sp(11),
+                    fontWeight: FontWeight.w800,
+                    color: valueColor ?? AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SyncChip extends StatelessWidget {
+  const _SyncChip({
+    required this.icon,
+    required this.label,
+    required this.iconColor,
+    required this.trailing,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color iconColor;
+  final Widget trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: r.rw(10),
+        vertical: r.rh(12),
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.rw(14)),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: r.rw(18), color: iconColor),
+              const Spacer(),
+              trailing,
+            ],
+          ),
+          SizedBox(height: r.rh(8)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: r.sp(12),
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepRow extends StatelessWidget {
+  const _StepRow({required this.number, required this.text});
+
+  final int number;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CircleAvatar(
+          radius: r.rw(14),
+          backgroundColor: AppColors.pendingBg,
+          child: Text(
+            '$number',
+            style: TextStyle(
+              color: AppColors.primary,
+              fontSize: r.sp(12),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        SizedBox(width: r.rw(10)),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(height: 1.4, fontSize: r.sp(14)),
+          ),
         ),
       ],
     );

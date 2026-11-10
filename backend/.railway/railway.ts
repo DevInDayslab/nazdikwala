@@ -18,7 +18,7 @@ export default defineRailway(() => {
     env: {
       API_ENV: preserve(),
       BILLING_BABA_API_BASE_URL: preserve(),
-      BILLING_BABA_INTEGRATION_PLATFORM_SECRET: preserve(),
+      INTEGRATION_PLATFORM_SECRET: preserve(),
       CORS_ORIGINS: preserve(),
       DATABASE_URL: preserve(),
       GEMINI_API_KEY: preserve(),
@@ -27,7 +27,8 @@ export default defineRailway(() => {
       JWT_REFRESH_SECRET: preserve(),
       JWT_SECRET: preserve(),
       MSG91_AUTH_KEY: preserve(),
-      NAZDIKWALA_INTEGRATION_PLATFORM_SECRET: preserve(),
+      BILLING_BABA_INTEGRATION_PLATFORM_SECRET: preserve(), // deprecated
+      NAZDIKWALA_INTEGRATION_PLATFORM_SECRET: preserve(), // deprecated
       NODE_ENV: preserve(),
       OBJECT_STORAGE_ACCESS_KEY: preserve(),
       OBJECT_STORAGE_BUCKET: preserve(),

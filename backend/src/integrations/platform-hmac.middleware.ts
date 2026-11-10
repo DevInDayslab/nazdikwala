@@ -55,7 +55,6 @@ export function createPlatformHmacPreHandler(config: Env) {
       config.databaseUrl,
     );
     try {
-      await platformSecrets.ensureInboundBootstrapped();
       const secrets = await platformSecrets.getInboundBillingBabaVerificationSecrets();
       verifyPlatformHmacWithSecrets(
         secrets,

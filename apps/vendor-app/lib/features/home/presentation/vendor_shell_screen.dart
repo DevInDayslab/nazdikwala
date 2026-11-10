@@ -22,6 +22,7 @@ import '../../catalog/presentation/catalog_screen.dart';
 import '../../dashboard/application/dashboard_provider.dart';
 import '../../dashboard/domain/vendor_dashboard.dart';
 import '../../growth/presentation/growth_ads_screen.dart';
+import '../../integrations/billing_baba/application/billing_baba_integration_provider.dart';
 import '../../integrations/billing_baba/presentation/billing_baba_integration_screen.dart';
 import '../../jobs/presentation/post_job_screen.dart';
 import '../../jobs/presentation/vendor_posted_jobs_screen.dart';
@@ -937,6 +938,12 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
               ),
             );
       case VendorNavItem.store:
+        final bbIntegration = ref.watch(billingBabaIntegrationProvider);
+        final bbSubtitle = bbIntegration.connected
+            ? (bbIntegration.status?.displayBusinessName != null
+                ? 'Billing Baba · ${bbIntegration.status!.displayBusinessName}'
+                : 'Billing Baba · Linked')
+            : 'Billing Baba POS';
         return StoreScreen(
           shopName: shopName,
           shopId: shopId.isEmpty && !AppConfig.useApi
@@ -945,6 +952,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
           isVerified: profile?.isVerified ?? !AppConfig.useApi,
           bannerImage: bannerImage ?? '',
           ownerPhotoImage: ownerPhoto ?? '',
+          integrationsBillingBabaSubtitle: bbSubtitle,
           onMenuItemTap: _onStoreMenuItemTap,
           onEditBanner: () => _editStoreBranding(VendorBrandingSlot.cover),
           onEditOwnerPhoto: () =>

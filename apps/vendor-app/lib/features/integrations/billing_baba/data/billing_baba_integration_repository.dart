@@ -38,9 +38,13 @@ class BillingBabaIntegrationStatus {
     this.integrationId,
     this.externalStoreId,
     this.billingBabaBusinessId,
+    this.billingBabaBusinessName,
+    this.billingBabaBusinessLogoUrl,
+    this.linkedAt,
     this.lastSyncAt,
     this.lastError,
     this.linkHealth,
+    this.syncStatusMessage,
   });
 
   final bool connected;
@@ -48,11 +52,36 @@ class BillingBabaIntegrationStatus {
   final String? integrationId;
   final String? externalStoreId;
   final String? billingBabaBusinessId;
+  final String? billingBabaBusinessName;
+  final String? billingBabaBusinessLogoUrl;
+  final String? linkedAt;
   final String? lastSyncAt;
   final String? lastError;
   final String? linkHealth;
+  final String? syncStatusMessage;
+
+  String? get displayBusinessName {
+    final name = billingBabaBusinessName?.trim();
+    if (name != null && name.isNotEmpty) return name;
+    return null;
+  }
+
+  static String? _businessNameFromSettings(dynamic settings) {
+    if (settings is! Map) return null;
+    final raw = settings['billing_baba_business_display_name'];
+    if (raw is String && raw.trim().isNotEmpty) return raw.trim();
+    return null;
+  }
+
+  static String? _businessLogoFromSettings(dynamic settings) {
+    if (settings is! Map) return null;
+    final raw = settings['billing_baba_business_logo_url'];
+    if (raw is String && raw.trim().isNotEmpty) return raw.trim();
+    return null;
+  }
 
   factory BillingBabaIntegrationStatus.fromJson(Map<String, dynamic> json) {
+    final settings = json['settings'];
     return BillingBabaIntegrationStatus(
       connected: json['connected'] as bool? ?? false,
       status: json['status'] as String?,
@@ -60,9 +89,17 @@ class BillingBabaIntegrationStatus {
       externalStoreId:
           json['external_store_id'] as String? ?? json['externalStoreId'] as String?,
       billingBabaBusinessId: json['billing_baba_business_id'] as String?,
+      billingBabaBusinessName:
+          json['billing_baba_business_name'] as String? ??
+              _businessNameFromSettings(settings),
+      billingBabaBusinessLogoUrl:
+          json['billing_baba_business_logo_url'] as String? ??
+              _businessLogoFromSettings(settings),
+      linkedAt: json['linked_at'] as String?,
       lastSyncAt: json['last_sync_at'] as String? ?? json['lastSyncAt'] as String?,
       lastError: json['last_error'] as String? ?? json['lastError'] as String?,
       linkHealth: json['link_health'] as String?,
+      syncStatusMessage: json['sync_status_message'] as String?,
     );
   }
 }

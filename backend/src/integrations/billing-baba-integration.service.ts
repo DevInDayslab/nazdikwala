@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { IntegrationConfig } from "../config/integration.config.js";
+import { and, desc, eq } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
+import { categories } from "../db/schema/categories.js";
+import { mediaAssets } from "../db/schema/media.js";
+import { vendors } from "../db/schema/vendors.js";
 import { vendorIntegrations } from "../db/schema/platform.js";
 import { recordIntegrationAudit } from "./integration-audit.service.js";
 import {
@@ -18,6 +22,8 @@ import { IntegrationErrors } from "./integration-app-error.js";
 import { assertTransition } from "./integration-state-machine.js";
 import { BillingBabaApiClient } from "./billing-baba-api-client.js";
 import { BillingBabaIntegrationRepository } from "./billing-baba-integration.repository.js";
+import { toAbsolutePublicMediaUrl } from "../utils/integration-public-url.js";
+import { toPublicMediaUrl } from "../utils/media-url.js";
 import { assertVendorLinkPreviewRateLimits } from "./integration-preview-rate-limit.js";
 import { encryptIntegrationSecret } from "../utils/integration-credentials.js";
 
@@ -54,10 +60,78 @@ export class BillingBabaIntegrationService {
     this.onConnected = handler;
   }
 
+  async vendorPublicDisplay(
+    vendorId: string,
+    options?: { publicOrigin?: string },
+  ) {
+    const [vendorRow] = await this.db
+      .select({
+        name: vendors.name,
+        publicShopId: vendors.uniqueNazdikwalaId,
+        ownerUserId: vendors.ownerUserId,
+        city: vendors.city,
+        state: vendors.state,
+        imageUrl: vendors.imageUrl,
+        verificationStatus: vendors.verificationStatus,
+        vendorKind: vendors.vendorKind,
+        categoryName: categories.name,
+      })
+      .from(vendors)
+      .leftJoin(categories, eq(vendors.categoryId, categories.id))
+      .where(eq(vendors.id, vendorId))
+      .limit(1);
+    if (!vendorRow) {
+      throw IntegrationErrors.integrationNotFound();
+    }
+    const businessType =
+      vendorRow.categoryName?.trim() ||
+      (vendorRow.vendorKind === "SERVICE_PROVIDER" ?
+        "Service provider"
+      : "Retail store");
+    let vendorImageUrl =
+      toPublicMediaUrl(vendorRow.imageUrl?.trim() || null) ||
+      vendorRow.imageUrl?.trim() ||
+      null;
+    if (!vendorImageUrl && vendorRow.ownerUserId) {
+      const [profileAsset] = await this.db
+        .select({ id: mediaAssets.id, url: mediaAssets.url })
+        .from(mediaAssets)
+        .where(
+          and(
+            eq(mediaAssets.ownerId, vendorRow.ownerUserId),
+            eq(mediaAssets.purpose, "profile_image"),
+            eq(mediaAssets.status, "UPLOADED"),
+          ),
+        )
+        .orderBy(desc(mediaAssets.createdAt))
+        .limit(1);
+      if (profileAsset) {
+        vendorImageUrl =
+          toPublicMediaUrl(profileAsset.url) ??
+          `/v1/media/${profileAsset.id}/content`;
+      }
+    }
+    const publicOrigin = options?.publicOrigin?.trim();
+    return {
+      schema_version: 1 as const,
+      vendor_display_name: vendorRow.name?.trim() ?? "",
+      public_shop_id: vendorRow.publicShopId?.trim() ?? "",
+      vendor_city: vendorRow.city?.trim() || null,
+      vendor_state: vendorRow.state?.trim() || null,
+      vendor_image_url: toAbsolutePublicMediaUrl(publicOrigin, vendorImageUrl),
+      vendor_verified: vendorRow.verificationStatus === "VERIFIED",
+      business_type_label: businessType,
+    };
+  }
+
   async getStatus(vendorId: string) {
     const row = await this.repo.findVendorIntegration(vendorId);
-    const settings =
-      (row?.settings as { default_marketplace_pricing_source?: string }) ?? {};
+    let settings =
+      (row?.settings as {
+        default_marketplace_pricing_source?: string;
+        billing_baba_business_display_name?: string;
+        billing_baba_business_logo_url?: string;
+      }) ?? {};
     if (!row) {
       return {
         schema_version: 1,
@@ -66,6 +140,7 @@ export class BillingBabaIntegrationService {
         external_store_id: null,
         integration_id: null,
         billing_baba_business_id: null,
+        billing_baba_business_name: null,
         last_sync_at: null,
         last_error: null,
         settings: {
@@ -73,28 +148,62 @@ export class BillingBabaIntegrationService {
             settings.default_marketplace_pricing_source ?? "BILLING_BABA",
         },
         link_health: "error",
+        sync_status_message: null,
       };
+    }
+    const connected = row.status === "CONNECTED";
+    let businessName =
+      settings.billing_baba_business_display_name?.trim() || null;
+    let businessLogoUrl =
+      typeof settings.billing_baba_business_logo_url === "string"
+        ? settings.billing_baba_business_logo_url.trim()
+        : null;
+    if (connected && (!businessName || !businessLogoUrl)) {
+      try {
+        const display = await this.bbClient.linkedBusinessDisplay({
+          schema_version: 1,
+          nazdikwala_vendor_id: vendorId,
+        });
+        const resolved = display.business_display_name?.trim();
+        const resolvedLogo = display.business_logo_url?.trim();
+        const settingsPatch: Record<string, unknown> = {
+          ...(row.settings as Record<string, unknown>),
+        };
+        if (resolved) {
+          businessName = resolved;
+          settingsPatch.billing_baba_business_display_name = resolved;
+        }
+        if (resolvedLogo) {
+          businessLogoUrl = resolvedLogo;
+          settingsPatch.billing_baba_business_logo_url = resolvedLogo;
+        }
+        if (resolved || resolvedLogo) {
+          await this.repo.updateIntegration(row.id, {
+            settings: settingsPatch,
+          });
+        }
+      } catch {
+        // ponytail: best-effort backfill for links created before display names were stored
+      }
     }
     return {
       schema_version: 1,
-      connected: row.status === "CONNECTED",
+      connected,
       status: row.status,
       external_store_id: row.externalStoreId,
       integration_id: row.integrationId,
       billing_baba_business_id: row.billingBabaBusinessId,
+      billing_baba_business_name: businessName,
+      billing_baba_business_logo_url: businessLogoUrl,
+      linked_at: row.linkedAt?.toISOString() ?? null,
       last_sync_at: row.lastSyncAt?.toISOString() ?? null,
-      last_error: row.lastError,
+      last_error: connected ? null : row.lastError,
       settings: {
         default_marketplace_pricing_source:
-          (row.settings as { default_marketplace_pricing_source?: string })
-            ?.default_marketplace_pricing_source ?? "BILLING_BABA",
+          settings.default_marketplace_pricing_source ?? "BILLING_BABA",
       },
-      link_health:
-        row.status === "CONNECTED"
-          ? "ok"
-          : row.lastError
-            ? "error"
-            : "degraded",
+      link_health: connected ? "ok" : row.lastError ? "error" : "degraded",
+      sync_status_message: connected ? "Linked" : null,
     };
   }
 
@@ -117,6 +226,22 @@ export class BillingBabaIntegrationService {
       schema_version: 1,
       link_challenge_id: body.linkChallengeId,
       challenge_code: body.challengeCode,
+    });
+
+    let row = await this.repo.findVendorIntegration(vendorId);
+    if (!row) {
+      row = await this.repo.ensurePendingRow(vendorId);
+    }
+    await this.repo.updateIntegration(row.id, {
+      settings: {
+        ...((row.settings as Record<string, unknown>) ?? {}),
+        billing_baba_business_display_name: preview.business_display_name,
+        ...(preview.business_logo_url?.trim() ?
+          {
+            billing_baba_business_logo_url: preview.business_logo_url.trim(),
+          }
+        : {}),
+      },
     });
 
     return {
@@ -219,6 +344,8 @@ export class BillingBabaIntegrationService {
       authorizationCode = authorize.authorization_code;
       integrationId = authorize.integration_id;
       billingBabaBusinessId = authorize.billing_baba_business_id;
+      const businessDisplayName =
+        authorize.business_display_name?.trim() || null;
 
       const existingForLink =
         await this.repo.findVendorIntegration(input.vendorId);
@@ -253,16 +380,45 @@ export class BillingBabaIntegrationService {
             ...(row.settings as Record<string, unknown>),
             linkResume: resume,
             linkCompletionInFlight: input.idempotencyKey,
+            ...(businessDisplayName ?
+              { billing_baba_business_display_name: businessDisplayName }
+            : {}),
+            ...(authorize.business_logo_url?.trim() ?
+              {
+                billing_baba_business_logo_url:
+                  authorize.business_logo_url.trim(),
+              }
+            : {}),
           },
         });
       });
 
+      const vendorDisplay = await this.vendorPublicDisplay(input.vendorId);
       const complete = await this.bbClient.linkComplete({
         schema_version: 1,
         authorization_code: authorizationCode,
         nazdikwala_vendor_id: input.vendorId,
         integration_id: integrationId,
         idempotency_key: input.idempotencyKey,
+        ...(vendorDisplay.vendor_display_name ?
+          { nazdikwala_vendor_display_name: vendorDisplay.vendor_display_name }
+        : {}),
+        ...(vendorDisplay.public_shop_id ?
+          { nazdikwala_public_shop_id: vendorDisplay.public_shop_id }
+        : {}),
+        ...(vendorDisplay.vendor_city ?
+          { nazdikwala_vendor_city: vendorDisplay.vendor_city }
+        : {}),
+        ...(vendorDisplay.vendor_state ?
+          { nazdikwala_vendor_state: vendorDisplay.vendor_state }
+        : {}),
+        ...(vendorDisplay.vendor_image_url ?
+          { nazdikwala_vendor_image_url: vendorDisplay.vendor_image_url }
+        : {}),
+        nazdikwala_vendor_verified: vendorDisplay.vendor_verified === true,
+        ...(vendorDisplay.business_type_label ?
+          { nazdikwala_business_type: vendorDisplay.business_type_label }
+        : {}),
       });
 
       if (complete.integration_id !== integrationId) {

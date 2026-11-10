@@ -36,6 +36,7 @@ class StoreScreen extends StatelessWidget {
     this.onMenuItemTap,
     this.onEditBanner,
     this.onEditOwnerPhoto,
+    this.integrationsBillingBabaSubtitle = 'Billing Baba POS',
   }) : shopName = _normalizeShopName(shopName);
 
   final String shopName;
@@ -44,8 +45,9 @@ class StoreScreen extends StatelessWidget {
   final String bannerImage;
   final String ownerPhotoImage;
   final ValueChanged<StoreMenuItem>? onMenuItemTap;
-  final VoidCallback? onEditBanner;
   final VoidCallback? onEditOwnerPhoto;
+  final VoidCallback? onEditBanner;
+  final String integrationsBillingBabaSubtitle;
 
   static String _normalizeShopName(String? value) {
     if (value == null) return 'Your shop';
@@ -194,7 +196,7 @@ class StoreScreen extends StatelessWidget {
                       _StoreMenuTile(
                         key: const Key('store_menu_integrations_bb'),
                         title: 'Integrations',
-                        subtitle: 'Billing Baba POS',
+                        subtitle: integrationsBillingBabaSubtitle,
                         icon: LucideIcons.link2,
                         iconColor: const Color(0xFF0F766E),
                         iconBackground: const Color(0xFFE6FFFA),

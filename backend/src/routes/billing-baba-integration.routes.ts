@@ -4,6 +4,7 @@ import { requireRoles } from "../middleware/authorize.js";
 import { createPlatformHmacPreHandler } from "../integrations/platform-hmac.middleware.js";
 import { PlatformSecretService } from "../integrations/platform-secret.service.js";
 import { createPartnerHmacPreHandler } from "../integrations/partner-hmac.middleware.js";
+import { requestPublicOrigin } from "../utils/integration-public-url.js";
 
 export async function registerBillingBabaIntegrationRoutes(
   app: FastifyInstance,
@@ -15,6 +16,30 @@ export async function registerBillingBabaIntegrationRoutes(
     integrationService && config.integration
       ? createPartnerHmacPreHandler(integrationService)
       : null;
+
+  app.post(
+    "/integrations/billing-baba/platform/vendor-display",
+    { preHandler: [platformHmac] },
+    async (request, reply) => {
+      const body = request.body as { nazdikwala_vendor_id?: string };
+      const vendorId = body?.nazdikwala_vendor_id?.trim();
+      if (!vendorId) {
+        return reply.status(400).send({
+          error: { code: "VALIDATION_ERROR", message: "nazdikwala_vendor_id required" },
+        });
+      }
+      if (!integrationService) {
+        return reply.status(503).send({
+          statusCode: 503,
+          message: "Integration is not configured",
+        });
+      }
+      const data = await integrationService.vendorPublicDisplay(vendorId, {
+        publicOrigin: requestPublicOrigin(request),
+      });
+      return reply.send({ data });
+    },
+  );
 
   app.post(
     "/integrations/billing-baba/platform/ping",

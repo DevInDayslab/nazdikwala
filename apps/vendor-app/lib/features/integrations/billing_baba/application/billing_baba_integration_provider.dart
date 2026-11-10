@@ -70,6 +70,7 @@ class BillingBabaIntegrationNotifier extends Notifier<BillingBabaIntegrationStat
             ? BillingBabaIntegrationStep.dashboard
             : state.step,
         clearPreview: status.connected,
+        clearError: status.connected,
       );
     } on Object catch (e) {
       state = state.copyWith(
@@ -187,6 +188,17 @@ class BillingBabaIntegrationNotifier extends Notifier<BillingBabaIntegrationStat
     }
     if (text.contains('409')) {
       return 'This integration is already connected.';
+    }
+    if (text.contains('503') ||
+        text.toLowerCase().contains('not configured') ||
+        text.contains('INTEGRATION_NOT_CONFIGURED')) {
+      return 'Billing Baba pairing is not configured on the Nazdikwala server yet. '
+          'Integration platform secrets need to be provisioned in production.';
+    }
+    if (text.contains('Internal Server Error') || text.contains('500')) {
+      return 'Billing Baba pairing failed on the server (often missing platform '
+          'signing secrets or a Billing Baba API misconfiguration). Try again after '
+          'ops fixes Railway integration env/DB seeding.';
     }
     return text.replaceFirst('ApiException: ', '').replaceFirst('Exception: ', '');
   }
