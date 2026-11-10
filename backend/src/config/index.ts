@@ -107,12 +107,6 @@ export function getConfig(): Env {
       .filter(Boolean),
     devRelocateSecret: process.env.DEV_RELOCATE_SECRET ?? "",
     billingBabaApi: (process.env.BILLING_BABA_API ?? "").replace(/\/$/, ""),
-    billingBabaIntegrationsBaseUrl: (
-      process.env.BILLING_BABA_INTEGRATIONS_BASE_URL ?? ""
-    ).replace(/\/$/, ""),
-    billingBabaLinkExchangePath: (
-      process.env.BILLING_BABA_LINK_EXCHANGE_PATH ?? ""
-    ).replace(/^\//, ""),
     billingBabaFetchMock:
       process.env.BILLING_BABA_FETCH_MOCK === "1" ||
       process.env.BILLING_BABA_FETCH_MOCK === "true",
@@ -132,6 +126,12 @@ export function getConfig(): Env {
     ),
     integrationOutboxPollMs: Number(
       process.env.INTEGRATION_OUTBOX_POLL_MS ?? 5_000,
+    ),
+    integrationOutboxBackoffMaxMs: Number(
+      process.env.INTEGRATION_OUTBOX_BACKOFF_MAX_MS ?? 60_000,
+    ),
+    integrationOrderOutboxGraceMs: Number(
+      process.env.INTEGRATION_ORDER_OUTBOX_GRACE_MS ?? 120_000,
     ),
     integrationNonceCleanupMarginSec: Number(
       process.env.INTEGRATION_NONCE_CLEANUP_MARGIN_SEC ?? 60,

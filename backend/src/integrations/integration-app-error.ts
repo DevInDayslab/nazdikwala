@@ -50,8 +50,8 @@ export const IntegrationErrors = {
     ),
   alreadyConnected: () =>
     new IntegrationAppError(
-      "INTEGRATION_ALREADY_CONNECTED",
-      "Integration is already connected",
+      "INTEGRATION_ALREADY_LINKED",
+      "Integration is already linked",
       409,
     ),
   inProgress: () =>

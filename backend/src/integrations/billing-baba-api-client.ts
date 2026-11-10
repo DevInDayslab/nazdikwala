@@ -1,6 +1,7 @@
 import type { IntegrationConfig } from "../config/integration.config.js";
 import { signBillingBabaPlatformRequest } from "./billing-baba-platform-client.js";
 import { IntegrationAppError } from "./integration-app-error.js";
+import { mapBillingBabaLinkPeerError } from "./billing-baba-link-errors.js";
 
 export type BbLinkPreviewResponse = {
   schema_version: number;
@@ -118,6 +119,9 @@ export class BillingBabaApiClient {
         err.error?.message ?? err.message ?? `Billing Baba returned ${response.status}`;
       const retryable =
         err.error?.retryable ?? (response.status >= 500 || response.status === 429);
+      if (path.includes("/link/")) {
+        throw mapBillingBabaLinkPeerError(code, message, response.status, retryable);
+      }
       throw new IntegrationAppError(code, message, response.status, retryable);
     }
 

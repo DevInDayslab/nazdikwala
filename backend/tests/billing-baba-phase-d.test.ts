@@ -58,13 +58,10 @@ describe("billing baba integration phase D", () => {
     process.env.JWT_REFRESH_SECRET = "test-refresh-secret";
     process.env.MSG91_AUTH_KEY = "test-msg91-key";
     process.env.BILLING_BABA_API = "http://billing-baba.test/api/v1";
-    process.env.BILLING_BABA_INTEGRATIONS_BASE_URL =
-      "http://billing-baba.test/api/integrations/v1";
     process.env.BILLING_BABA_FETCH_MOCK = "1";
     process.env.INTEGRATION_CREDENTIALS_KEY = TEST_CREDENTIALS_KEY;
     globalThis.fetch = installBillingBabaFetchMock(
-      process.env.BILLING_BABA_INTEGRATIONS_BASE_URL,
-      process.env.BILLING_BABA_API,
+      process.env.BILLING_BABA_API!,
     ) as unknown as typeof fetch;
 
     if (hasDatabase && process.env.DATABASE_URL) {
@@ -629,5 +626,44 @@ describe("billing baba integration phase D", () => {
     await app.repos!.integration.updateById(row!.id, {
       inboundPartnerSecretRevokedAt: null,
     });
+  });
+
+  it("ignores late BB accepted when NW order is already COMPLETED", async () => {
+    if (!hasDatabase) return;
+    const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+    await sql`
+      UPDATE orders SET order_status = 'COMPLETED', completed_at = now()
+      WHERE id = ${orderId}
+    `;
+    await sql.end();
+
+    const body = {
+      schema_version: 1,
+      event_id: randomUUID(),
+      event_type: "billing_baba.online_order.status_updated",
+      integration_id: integrationId,
+      occurred_at: new Date().toISOString(),
+      data: {
+        nazdikwala_order_id: orderId,
+        status: "accepted",
+      },
+    };
+    const raw = JSON.stringify(body);
+    const { timestamp, signature, nonce } = signPartnerPayload(inboundSecret, raw);
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/webhooks/billing-baba/orders",
+      headers: {
+        "content-type": "application/json",
+        "x-integration-timestamp": timestamp,
+        "x-integration-signature": signature,
+        [PARTNER_NONCE_HEADER]: nonce,
+        "x-integration-integration-id": integrationId,
+      },
+      payload: raw,
+    });
+    expect(res.statusCode).toBe(202);
+    const order = await app.repos!.order.findById(orderId);
+    expect(order?.orderStatus).toBe("COMPLETED");
   });
 });

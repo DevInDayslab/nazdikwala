@@ -37,13 +37,10 @@ describe("billing baba integration phase C", () => {
     process.env.JWT_REFRESH_SECRET = "test-refresh-secret";
     process.env.MSG91_AUTH_KEY = "test-msg91-key";
     process.env.BILLING_BABA_API = "http://billing-baba.test/api/v1";
-    process.env.BILLING_BABA_INTEGRATIONS_BASE_URL =
-      "http://billing-baba.test/api/integrations/v1";
     process.env.BILLING_BABA_FETCH_MOCK = "1";
     process.env.INTEGRATION_CREDENTIALS_KEY = TEST_CREDENTIALS_KEY;
     globalThis.fetch = installBillingBabaFetchMock(
-      process.env.BILLING_BABA_INTEGRATIONS_BASE_URL,
-      process.env.BILLING_BABA_API,
+      process.env.BILLING_BABA_API!,
     ) as unknown as typeof fetch;
 
     if (hasDatabase && process.env.DATABASE_URL) {
@@ -290,4 +287,60 @@ describe("billing baba integration phase C", () => {
   },
     { timeout: 60_000 },
   );
+
+  it("catalog webhook accepts valid signed event", async () => {
+    if (!hasDatabase) return;
+    const signed = signedWebhook({
+      schema_version: 1,
+      event_id: randomUUID(),
+      event_type: "sync.inventory.availability",
+      integration_id: integrationId,
+      occurred_at: new Date().toISOString(),
+      data: {},
+    });
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/webhooks/billing-baba/catalog",
+      headers: signed.headers,
+      payload: signed.raw,
+    });
+    expect(res.statusCode).toBe(202);
+  });
+
+  it("catalog webhook rejects invalid signature", async () => {
+    if (!hasDatabase) return;
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/webhooks/billing-baba/catalog",
+      headers: {
+        "content-type": "application/json",
+        "x-integration-timestamp": String(Math.floor(Date.now() / 1000)),
+        "x-integration-signature": "00".repeat(32),
+        [PARTNER_NONCE_HEADER]: randomUUID(),
+        "x-integration-integration-id": integrationId,
+      },
+      payload: JSON.stringify({ schema_version: 1 }),
+    });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it("catalog webhook accepts unknown event type without applying", async () => {
+    if (!hasDatabase) return;
+    const signed = signedWebhook({
+      schema_version: 1,
+      event_id: randomUUID(),
+      event_type: "sync.catalog.unknown_event_type",
+      integration_id: integrationId,
+      occurred_at: new Date().toISOString(),
+      data: {},
+    });
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/webhooks/billing-baba/catalog",
+      headers: signed.headers,
+      payload: signed.raw,
+    });
+    expect(res.statusCode).toBe(202);
+    expect((res.json() as { status?: string }).status).toBe("APPLIED");
+  });
 });

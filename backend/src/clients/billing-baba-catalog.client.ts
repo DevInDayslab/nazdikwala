@@ -37,9 +37,7 @@ function sleep(ms: number) {
 }
 
 function integrationsCatalogUrl(config: Env, query: string): string {
-  const base =
-    config.billingBabaIntegrationsBaseUrl ||
-    "http://billing-baba.test/api/integrations/v1";
+  const base = config.billingBabaApi || "http://billing-baba.test/api/v1";
   return `${base.replace(/\/$/, "")}${MOCK_BB_ITEMS_PATH}?${query}`;
 }
 
@@ -87,15 +85,12 @@ export async function billingBabaListCatalogItems(
     params.set("updated_since", query.updatedSince);
   }
 
-  const useIntegrationsItemsPath = Boolean(
-    config.billingBabaIntegrationsBaseUrl,
-  );
   const frozenPath = `/integrations/nazdikwala/catalog/items?${params.toString()}`;
 
   let lastError: unknown;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
-      const response = useIntegrationsItemsPath
+      const response = config.billingBabaFetchMock
         ? await mockBbCatalogFetch(config, partner, params.toString())
         : await bbFetch(
             config,

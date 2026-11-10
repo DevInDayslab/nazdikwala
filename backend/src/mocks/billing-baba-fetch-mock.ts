@@ -11,6 +11,7 @@ const authorizationCodes = new Map<
   string,
   { challengeId: string; businessId: string; consumed: boolean }
 >();
+const completeIdempotencySeen = new Set<string>();
 
 export type MockBbCatalogItem = {
   id: string;
@@ -34,6 +35,7 @@ export const MOCK_BB_ITEMS_PATH = "/items";
 export function resetBillingBabaMock() {
   challenges.clear();
   authorizationCodes.clear();
+  completeIdempotencySeen.clear();
   catalogItems.length = 0;
   catalogFailMode = "none";
   webhookFailCode = null;
@@ -68,25 +70,16 @@ export function seedBillingBabaChallenge(
   });
 }
 
-export function installBillingBabaFetchMock(
-  baseUrl: string,
-  apiBaseUrl?: string,
-) {
-  const normalized = baseUrl.replace(/\/$/, "");
-  const apiNormalized = apiBaseUrl?.replace(/\/$/, "");
+export function installBillingBabaFetchMock(apiBaseUrl: string) {
+  const apiNormalized = apiBaseUrl.replace(/\/$/, "");
 
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = typeof input === "string" ? input : input.toString();
-    const isIntegrations = url.startsWith(normalized);
-    const isApi =
-      apiNormalized != null &&
-      apiNormalized.length > 0 &&
-      url.startsWith(apiNormalized);
-    if (!isIntegrations && !isApi) {
+    if (!url.startsWith(apiNormalized)) {
       throw new Error(`Unexpected fetch URL: ${url}`);
     }
 
-    const path = url.slice(isIntegrations ? normalized.length : apiNormalized!.length);
+    const path = url.slice(apiNormalized.length);
     const method = (init?.method ?? "GET").toUpperCase();
 
     if (method === "GET" && path.startsWith(MOCK_BB_ITEMS_PATH)) {
@@ -126,7 +119,7 @@ export function installBillingBabaFetchMock(
       );
     }
 
-    if (isApi && method === "POST" && path.includes("webhooks/nazdikwala")) {
+    if (method === "POST" && path.includes("webhooks/nazdikwala")) {
       const bodyText =
         typeof init?.body === "string" ? init.body : String(init?.body ?? "{}");
       const body = JSON.parse(bodyText) as unknown;
@@ -166,79 +159,111 @@ export function installBillingBabaFetchMock(
       typeof init?.body === "string" ? init.body : String(init?.body ?? "{}");
     const body = JSON.parse(bodyText) as Record<string, string>;
 
-    if (path === "/link/verify") {
-      const challenge = challenges.get(body.challenge_id ?? "");
+    const linkChallengeId = body.link_challenge_id ?? body.challenge_id ?? "";
+    const challengeCode = body.challenge_code ?? body.challenge ?? "";
+
+    function challengeFailure(code: string, message: string, status = 401) {
+      return new Response(
+        JSON.stringify({
+          error: { code, message, retryable: false },
+        }),
+        { status },
+      );
+    }
+
+    if (
+      path === "/integrations/nazdikwala/link/preview" ||
+      path.endsWith("/integrations/nazdikwala/link/preview")
+    ) {
+      const challenge = challenges.get(linkChallengeId);
       if (!challenge) {
-        return new Response(
-          JSON.stringify({
-            error: {
-              code: "INVALID_LINK_CHALLENGE",
-              message: "Invalid or expired challenge",
-              retryable: false,
-            },
-          }),
-          { status: 401 },
-        );
+        return challengeFailure("CHALLENGE_EXPIRED", "Challenge expired");
       }
-      if (challenge.code !== body.challenge) {
-        return new Response(
-          JSON.stringify({
-            error: {
-              code: "INVALID_LINK_CHALLENGE",
-              message: "Invalid challenge code",
-              retryable: false,
-            },
-          }),
-          { status: 401 },
-        );
+      if (challengeCode && challenge.code !== challengeCode) {
+        return challengeFailure("CHALLENGE_INVALID", "Invalid challenge code");
       }
-      const authorizationCode = randomUUID();
-      authorizationCodes.set(authorizationCode, {
-        challengeId: body.challenge_id ?? "",
-        businessId: challenge.businessId,
-        consumed: false,
-      });
+      const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
       return new Response(
         JSON.stringify({
           data: {
-            authorization_code: authorizationCode,
+            schema_version: 1,
+            link_challenge_id: linkChallengeId,
             billing_baba_business_id: challenge.businessId,
+            business_display_name: "Mock BB Business",
+            expires_at: expiresAt,
           },
         }),
         { status: 200 },
       );
     }
 
-    if (path === "/link/exchange" || path.endsWith("/link/exchange")) {
-      const auth = authorizationCodes.get(body.authorization_code ?? "");
-      if (!auth || auth.consumed) {
-        return new Response(
-          JSON.stringify({
-            error: {
-              code: "INVALID_AUTHORIZATION_CODE",
-              message: "Authorization code invalid or expired",
-              retryable: false,
-            },
-          }),
-          { status: 401 },
-        );
+    if (
+      path === "/integrations/nazdikwala/link/authorize" ||
+      path.endsWith("/integrations/nazdikwala/link/authorize")
+    ) {
+      const challenge = challenges.get(linkChallengeId);
+      if (!challenge) {
+        return challengeFailure("CHALLENGE_EXPIRED", "Challenge expired");
       }
-      auth.consumed = true;
-      const challenge = challenges.get(auth.challengeId);
-      if (challenge) {
-        challenge.authorizationConsumed = true;
+      if (challenge.code !== challengeCode) {
+        return challengeFailure("CHALLENGE_INVALID", "Invalid challenge code");
       }
+      const authorizationCode = randomUUID();
+      const integrationId = randomUUID();
+      authorizationCodes.set(authorizationCode, {
+        challengeId: linkChallengeId,
+        businessId: challenge.businessId,
+        consumed: false,
+      });
       return new Response(
         JSON.stringify({
           data: {
-            status: "CONNECTED",
-            integration_id: body.integration_id,
-            billing_baba_business_id: auth.businessId,
-            outbound_partner_secret: `bb-outbound-${body.integration_id}`,
+            schema_version: 1,
+            authorization_code: authorizationCode,
+            integration_id: integrationId,
+            billing_baba_business_id: challenge.businessId,
+            expires_at: new Date(Date.now() + 120_000).toISOString(),
           },
         }),
         { status: 200 },
       );
+    }
+
+    if (
+      path === "/integrations/nazdikwala/link/complete" ||
+      path.endsWith("/integrations/nazdikwala/link/complete")
+    ) {
+      const auth = authorizationCodes.get(body.authorization_code ?? "");
+      if (!auth) {
+        return challengeFailure(
+          "AUTHORIZATION_CODE_INVALID",
+          "Invalid authorization code",
+        );
+      }
+      const idempotencyKey = body.idempotency_key ?? "";
+      const replay = completeIdempotencySeen.has(idempotencyKey);
+      if (auth.consumed && !replay) {
+        return challengeFailure(
+          "AUTHORIZATION_CODE_INVALID",
+          "Authorization code already used",
+        );
+      }
+      if (!replay) {
+        auth.consumed = true;
+        completeIdempotencySeen.add(idempotencyKey);
+      }
+      const integrationId = body.integration_id ?? randomUUID();
+      const data: Record<string, unknown> = {
+        schema_version: 1,
+        integration_id: integrationId,
+        status: "CONNECTED",
+        billing_baba_business_id: auth.businessId,
+        partner_credentials_issued: true,
+      };
+      if (!replay) {
+        data.partner_secret = `bb-outbound-${integrationId}`;
+      }
+      return new Response(JSON.stringify({ data }), { status: 200 });
     }
 
     return new Response("{}", { status: 404 });

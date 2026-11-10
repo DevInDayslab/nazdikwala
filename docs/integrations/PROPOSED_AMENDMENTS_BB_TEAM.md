@@ -22,6 +22,9 @@ This file records gaps between the frozen Nazdikwala ↔ Billing Baba integratio
 ## NW implementation notes (Phase A alignment)
 
 - **Link paths:** NW uses `BILLING_BABA_API_BASE_URL` + `/integrations/nazdikwala/link/{preview,authorize,complete}` (Platform-HMAC). Legacy `BILLING_BABA_LINK_EXCHANGE_PATH` / `link/verify` removed from NW.
+- **Outbound platform secret:** `BILLING_BABA_OUTBOUND_PLATFORM_SECRET` for NW→BB link signing (distinct from inbound `BILLING_BABA_INTEGRATION_PLATFORM_SECRET`).
+- **NW-INT-003 addendum:** `link/complete` accepts `qr_payload` (`billingbaba://pairing/v1/...`) or `{ link_challenge_id, challenge_code }`.
+- **Vendor preview:** `POST /v1/vendors/me/integrations/billing-baba/link/preview` retained for confirmation UX — product decision pending.
 - **Preview schema:** Request/response for `link/preview` not fully confirmed; isolated in `BillingBabaApiClient.linkPreview`. **ASSUMPTION: not confirmed by Ishu.**
 - **Reconnect:** NW reuses `integration_id` for `DISCONNECTED` / `ERROR` / `PENDING` rows; active `CONNECTED` → `409` `INTEGRATION_ALREADY_LINKED`.
 

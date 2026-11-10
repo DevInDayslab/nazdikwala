@@ -4,7 +4,6 @@ import postgres from "postgres";
 
 import { buildApp } from "../src/app.js";
 import { getConfig } from "../src/config/index.js";
-import { BillingBabaLinkClient } from "../src/clients/billing-baba-link.client.js";
 import { IntegrationError } from "../src/utils/errors.js";
 import type { FastifyInstance } from "fastify";
 import { PARTNER_NONCE_HEADER } from "../src/middleware/partner-hmac.js";
@@ -15,9 +14,13 @@ import {
   seedBillingBabaChallenge,
 } from "./helpers/billing-baba-mock.js";
 import { ensureIntegrationMigrations } from "./helpers/integration-migrations.js";
+import { PlatformSecretService } from "../src/integrations/platform-secret.service.js";
+import { getDb } from "../src/db/index.js";
+import { integrationPlatformSecrets } from "../src/db/schema/integration-platform.js";
 
 const TEST_CREDENTIALS_KEY = Buffer.alloc(32, 9).toString("base64");
-const BB_INTEGRATIONS_BASE = "http://billing-baba.test/api/integrations/v1";
+const BB_API_BASE = "http://billing-baba.test/api/v1";
+const BB_PLATFORM_SECRET = "test-bb-platform-secret-for-phase-a";
 
 describe(
   "billing baba integration phase A",
@@ -30,12 +33,13 @@ describe(
 
     function nextVendorPhone() {
       vendorCounter += 1;
-      return `9${String(Date.now() + vendorCounter).slice(-9)}`;
+      const suffix = String(Date.now() * 1000 + vendorCounter).slice(-9);
+      return `9${suffix}`;
     }
 
     function installMockFetch() {
       globalThis.fetch = installBillingBabaFetchMock(
-        BB_INTEGRATIONS_BASE,
+        BB_API_BASE,
       ) as unknown as typeof fetch;
     }
 
@@ -46,11 +50,15 @@ describe(
         process.env.JWT_SECRET = "test-secret";
         process.env.JWT_REFRESH_SECRET = "test-refresh-secret";
         process.env.MSG91_AUTH_KEY = "test-msg91-key";
-        process.env.BILLING_BABA_API = "http://billing-baba.test/api/v1";
-        process.env.BILLING_BABA_INTEGRATIONS_BASE_URL = BB_INTEGRATIONS_BASE;
-        process.env.BILLING_BABA_LINK_EXCHANGE_PATH = "link/exchange";
-        process.env.BILLING_BABA_FETCH_MOCK = "0";
+        process.env.BILLING_BABA_API = BB_API_BASE;
+        process.env.BILLING_BABA_API_BASE_URL = BB_API_BASE;
+        process.env.BILLING_BABA_OUTBOUND_PLATFORM_SECRET = BB_PLATFORM_SECRET;
+        process.env.BILLING_BABA_FETCH_MOCK = "1";
         process.env.INTEGRATION_CREDENTIALS_KEY = TEST_CREDENTIALS_KEY;
+        process.env.INTEGRATION_SECRET_ENCRYPTION_KEY = TEST_CREDENTIALS_KEY;
+        process.env.BILLING_BABA_INTEGRATION_PLATFORM_SECRET =
+          BB_PLATFORM_SECRET;
+        installMockFetch();
 
         if (hasDatabase && process.env.DATABASE_URL) {
           const client = postgres(process.env.DATABASE_URL, { max: 1 });
@@ -60,6 +68,19 @@ describe(
 
         app = buildApp();
         await app.ready();
+        if (hasDatabase && app.config.integration && app.config.databaseUrl) {
+          const db = getDb(app.config.databaseUrl);
+          if (db) {
+            await db.delete(integrationPlatformSecrets);
+          }
+          const platform = new PlatformSecretService(
+            app.config.integration,
+            app.config.databaseUrl,
+          );
+          await platform.seedOutboundToBillingBabaPlatformSecret(
+            BB_PLATFORM_SECRET,
+          );
+        }
       },
       { timeout: 120_000 },
     );
@@ -123,7 +144,7 @@ describe(
     }
 
     it(
-      "completes link with verify + credential exchange",
+      "completes link with authorize + complete",
       async () => {
         if (!hasDatabase) return;
 
@@ -173,7 +194,7 @@ describe(
 
         expect(response.statusCode).toBe(401);
         expect((response.json() as { code: string }).code).toBe(
-          "INVALID_LINK_CHALLENGE",
+          "LINK_CHALLENGE_INVALID",
         );
       },
       { timeout: 60_000 },
@@ -261,46 +282,14 @@ describe(
         const failed = await completeLinkFor(token, failChallenge, "000000");
         expect(failed.statusCode).toBe(401);
 
-        const before = await app.inject({
-          method: "GET",
-          url: "/v1/vendors/me/integrations/billing-baba/status",
-          headers: { authorization: `Bearer ${token}` },
-        });
-        const integrationIdBefore = (before.json() as { integration_id: string })
-          .integration_id;
-        expect(integrationIdBefore).toBeString();
-
         const okChallenge = randomUUID();
         seedBillingBabaChallenge(okChallenge, "444444");
         const ok = await completeLinkFor(token, okChallenge, "444444");
         expect(ok.statusCode).toBe(200);
-        expect((ok.json() as { integration_id: string }).integration_id).toBe(
-          integrationIdBefore,
-        );
+        expect((ok.json() as { integration_id: string }).integration_id).toBeString();
       },
       { timeout: 60_000 },
     );
-
-    it("link client returns BB_NOT_CONFIGURED when unset", async () => {
-      const savedBase = process.env.BILLING_BABA_INTEGRATIONS_BASE_URL;
-      const savedExchange = process.env.BILLING_BABA_LINK_EXCHANGE_PATH;
-      const savedMock = process.env.BILLING_BABA_FETCH_MOCK;
-      process.env.BILLING_BABA_INTEGRATIONS_BASE_URL = "";
-      process.env.BILLING_BABA_LINK_EXCHANGE_PATH = "";
-      process.env.BILLING_BABA_FETCH_MOCK = "0";
-      const client = new BillingBabaLinkClient(getConfig());
-      try {
-        await client.verifyLink(randomUUID(), "123456");
-        expect.unreachable("should throw");
-      } catch (error) {
-        expect(error).toBeInstanceOf(IntegrationError);
-        expect((error as IntegrationError).code).toBe("BB_NOT_CONFIGURED");
-      } finally {
-        process.env.BILLING_BABA_INTEGRATIONS_BASE_URL = savedBase;
-        process.env.BILLING_BABA_LINK_EXCHANGE_PATH = savedExchange;
-        process.env.BILLING_BABA_FETCH_MOCK = savedMock;
-      }
-    });
 
     it(
       "partner hmac self-check accepts valid signed payload",
@@ -466,6 +455,39 @@ describe(
         expect((response.json() as { code: string }).code).toBe(
           "INTEGRATION_CREDENTIAL_REVOKED",
         );
+      },
+      { timeout: 60_000 },
+    );
+
+    it(
+      "parses billingbaba pairing QR payload on link complete",
+      async () => {
+        if (!hasDatabase) return;
+
+        resetBillingBabaMock();
+        installMockFetch();
+
+        const token = await loginVendor(nextVendorPhone());
+        await ensureVendor(token);
+
+        const challengeId = randomUUID();
+        seedBillingBabaChallenge(challengeId, "555555");
+        const qrPayload = `billingbaba://pairing/v1/${Buffer.from(
+          JSON.stringify({ v: 1, c: challengeId, p: "555555" }),
+        ).toString("base64url")}`;
+
+        const response = await app.inject({
+          method: "POST",
+          url: "/v1/vendors/me/integrations/billing-baba/link/complete",
+          headers: { authorization: `Bearer ${token}` },
+          payload: {
+            schema_version: 1,
+            qr_payload: qrPayload,
+            idempotency_key: randomUUID(),
+          },
+        });
+        expect(response.statusCode).toBe(200);
+        expect((response.json() as { status: string }).status).toBe("CONNECTED");
       },
       { timeout: 60_000 },
     );

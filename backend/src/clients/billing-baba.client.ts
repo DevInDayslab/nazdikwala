@@ -7,32 +7,6 @@ let bbApiMockInstalled = false;
 
 const BB_TIMEOUT_MS = 30_000;
 
-export type BbLinkVerifyInput = {
-  schemaVersion: number;
-  linkChallengeId: string;
-  challengeCode: string;
-  idempotencyKey: string;
-};
-
-export type BbLinkCompleteInput = {
-  schemaVersion: number;
-  linkChallengeId: string;
-  nazdikwalaVendorId: string;
-  integrationId: string;
-  idempotencyKey: string;
-};
-
-export type BbLinkCompleteResult = {
-  status: string;
-  integrationId: string;
-  billingBabaBusinessId?: string;
-  partnerSecret?: string;
-};
-
-type BbErrorBody = {
-  error?: { code?: string; message?: string; retryable?: boolean };
-};
-
 function bbUrl(config: Env, path: string): string {
   const base = config.billingBabaApi;
   if (!base && !config.billingBabaFetchMock) {
@@ -57,8 +31,6 @@ export async function bbFetch(
 ): Promise<Response> {
   if (config.billingBabaFetchMock && !bbApiMockInstalled) {
     globalThis.fetch = installBillingBabaFetchMock(
-      config.billingBabaIntegrationsBaseUrl ||
-        "http://billing-baba.test/api/integrations/v1",
       config.billingBabaApi || "http://billing-baba.test/api/v1",
     ) as unknown as typeof fetch;
     bbApiMockInstalled = true;
@@ -103,101 +75,4 @@ export async function bbFetch(
   } finally {
     clearTimeout(timeout);
   }
-}
-
-function mapBbError(status: number, body: BbErrorBody): never {
-  const code = body.error?.code ?? "BILLING_BABA_ERROR";
-  const message = body.error?.message ?? "Billing Baba request failed";
-  const retryable = body.error?.retryable ?? status >= 500;
-  if (status === 401) {
-    throw integrationError(message, 401, code);
-  }
-  if (status === 409) {
-    throw integrationError(message, 409, code);
-  }
-  if (status === 422) {
-    throw integrationError(message, 422, code);
-  }
-  if (status >= 500) {
-    throw integrationError(message, 503, code, retryable);
-  }
-  throw integrationError(message, status, code, retryable);
-}
-
-export async function billingBabaVerifyLink(
-  config: Env,
-  input: BbLinkVerifyInput,
-): Promise<{ valid: true; billingBabaBusinessId?: string }> {
-  const body = JSON.stringify({
-    schema_version: input.schemaVersion,
-    link_challenge_id: input.linkChallengeId,
-    challenge_code: input.challengeCode,
-    idempotency_key: input.idempotencyKey,
-  });
-  const response = await bbFetch(
-    config,
-    "/integrations/nazdikwala/link/verify",
-    { method: "POST", body },
-  );
-  const json = (await response.json().catch(() => ({}))) as BbErrorBody & {
-    data?: { valid?: boolean; billing_baba_business_id?: string };
-  };
-  if (!response.ok) {
-    mapBbError(response.status, json);
-  }
-  if (!json.data?.valid) {
-    throw integrationError(
-      "Invalid or expired link challenge",
-      401,
-      "INVALID_LINK_CHALLENGE",
-    );
-  }
-  return {
-    valid: true,
-    billingBabaBusinessId: json.data.billing_baba_business_id,
-  };
-}
-
-export async function billingBabaCompleteLink(
-  config: Env,
-  input: BbLinkCompleteInput,
-): Promise<BbLinkCompleteResult> {
-  const body = JSON.stringify({
-    schema_version: input.schemaVersion,
-    link_challenge_id: input.linkChallengeId,
-    nazdikwala_vendor_id: input.nazdikwalaVendorId,
-    integration_id: input.integrationId,
-    idempotency_key: input.idempotencyKey,
-  });
-  const response = await bbFetch(
-    config,
-    "/integrations/nazdikwala/link/complete",
-    { method: "POST", body },
-  );
-  const json = (await response.json().catch(() => ({}))) as BbErrorBody & {
-    data?: {
-      status?: string;
-      integration_id?: string;
-      billing_baba_business_id?: string;
-      partner_secret?: string;
-    };
-  };
-  if (!response.ok) {
-    mapBbError(response.status, json);
-  }
-  const data = json.data;
-  if (!data?.integration_id || !data.status) {
-    throw integrationError(
-      "Billing Baba returned an incomplete link response",
-      503,
-      "BILLING_BABA_INVALID_RESPONSE",
-      true,
-    );
-  }
-  return {
-    status: data.status,
-    integrationId: data.integration_id,
-    billingBabaBusinessId: data.billing_baba_business_id,
-    partnerSecret: data.partner_secret,
-  };
 }

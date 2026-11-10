@@ -12,9 +12,14 @@ import {
   setBillingBabaCatalogFailMode,
 } from "./helpers/billing-baba-mock.js";
 import { ensureIntegrationMigrations } from "./helpers/integration-migrations.js";
+import { PlatformSecretService } from "../src/integrations/platform-secret.service.js";
+import { getDb } from "../src/db/index.js";
+import { integrationPlatformSecrets } from "../src/db/schema/integration-platform.js";
+
+const BB_PLATFORM_SECRET = "test-bb-platform-secret-for-reconcile";
 
 const TEST_CREDENTIALS_KEY = Buffer.alloc(32, 9).toString("base64");
-const BB_INTEGRATIONS_BASE = "http://billing-baba.test/api/integrations/v1";
+const BB_API_BASE = "http://billing-baba.test/api/v1";
 
 async function waitForReconcile(
   app: FastifyInstance,
@@ -56,7 +61,7 @@ describe(
 
   function installMockFetch() {
     globalThis.fetch = installBillingBabaFetchMock(
-      BB_INTEGRATIONS_BASE,
+      BB_API_BASE,
     ) as unknown as typeof fetch;
   }
 
@@ -66,11 +71,14 @@ describe(
     process.env.JWT_SECRET = "test-secret";
     process.env.JWT_REFRESH_SECRET = "test-refresh-secret";
     process.env.MSG91_AUTH_KEY = "test-msg91-key";
-    process.env.BILLING_BABA_API = "http://billing-baba.test/api/v1";
-    process.env.BILLING_BABA_INTEGRATIONS_BASE_URL = BB_INTEGRATIONS_BASE;
-    process.env.BILLING_BABA_LINK_EXCHANGE_PATH = "link/exchange";
-    process.env.BILLING_BABA_FETCH_MOCK = "0";
+    process.env.BILLING_BABA_API = BB_API_BASE;
+    process.env.BILLING_BABA_API_BASE_URL = BB_API_BASE;
+    process.env.BILLING_BABA_OUTBOUND_PLATFORM_SECRET = BB_PLATFORM_SECRET;
+    process.env.INTEGRATION_SECRET_ENCRYPTION_KEY = TEST_CREDENTIALS_KEY;
+    process.env.BILLING_BABA_INTEGRATION_PLATFORM_SECRET = BB_PLATFORM_SECRET;
+    process.env.BILLING_BABA_FETCH_MOCK = "1";
     process.env.INTEGRATION_CREDENTIALS_KEY = TEST_CREDENTIALS_KEY;
+    installMockFetch();
 
     if (hasDatabase && process.env.DATABASE_URL) {
       const client = postgres(process.env.DATABASE_URL, { max: 1 });
@@ -80,6 +88,19 @@ describe(
 
     app = buildApp();
     await app.ready();
+    if (hasDatabase && app.config.integration && app.config.databaseUrl) {
+      const db = getDb(app.config.databaseUrl);
+      if (db) {
+        await db.delete(integrationPlatformSecrets);
+      }
+      const platform = new PlatformSecretService(
+        app.config.integration,
+        app.config.databaseUrl,
+      );
+      await platform.seedOutboundToBillingBabaPlatformSecret(
+        BB_PLATFORM_SECRET,
+      );
+    }
   }, { timeout: 120_000 });
 
   afterAll(async () => {

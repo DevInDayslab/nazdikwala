@@ -18,6 +18,7 @@ import {
   registerAdminRoutes,
   registerWebhookRoutes,
 } from "./routes/admin.routes.js";
+import { IntegrationAppError } from "./integrations/integration-app-error.js";
 import { AppError, IntegrationError } from "./utils/errors.js";
 
 function publicErrorMessage(
@@ -101,7 +102,7 @@ export function buildApp() {
       error: statusCode >= 500 ? "Internal Server Error" : error.name,
       message: publicErrorMessage(error.message, statusCode, config.nodeEnv),
     };
-    if (error instanceof IntegrationError) {
+    if (error instanceof IntegrationError || error instanceof IntegrationAppError) {
       payload.code = error.code;
       payload.retryable = error.retryable;
     }

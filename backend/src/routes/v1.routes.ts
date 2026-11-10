@@ -2408,21 +2408,46 @@ export async function registerV1Routes(app: FastifyInstance) {
       const idempotencyKey =
         (request.headers["idempotency-key"] as string | undefined)?.trim() ||
         body.idempotency_key;
-      const integration = services.billingBabaIntegration;
-      if (integration) {
-        if (!vendor.ownerUserId || vendor.ownerUserId !== user.id) {
-          const { forbidden } = await import("../utils/errors.js");
-          throw forbidden("Only the vendor owner can complete Billing Baba linking");
+      let linkChallengeId = body.link_challenge_id;
+      let challengeCode = body.challenge_code;
+      if (body.qr_payload?.trim()) {
+        const { parsePairingQr } = await import("../utils/parse-pairing-qr.js");
+        const { badRequest } = await import("../utils/errors.js");
+        try {
+          const parsed = parsePairingQr(body.qr_payload);
+          linkChallengeId = parsed.linkChallengeId;
+          challengeCode = parsed.challengeCode;
+        } catch (error) {
+          throw badRequest(
+            error instanceof Error ? error.message : "Invalid QR payload",
+          );
         }
-        return integration.linkComplete({
-          vendorId: vendor.id,
-          userId: user.id,
-          linkChallengeId: body.link_challenge_id,
-          challengeCode: body.challenge_code,
-          idempotencyKey,
-        });
       }
-      return services.billingBaba.completeLink(user.id, body, idempotencyKey);
+      if (!linkChallengeId || !challengeCode) {
+        const { badRequest } = await import("../utils/errors.js");
+        throw badRequest("link_challenge_id and challenge_code are required");
+      }
+      const integration = services.billingBabaIntegration;
+      if (!integration) {
+        const { integrationError } = await import("../utils/errors.js");
+        throw integrationError(
+          "Billing Baba integration is not configured",
+          503,
+          "BB_NOT_CONFIGURED",
+          false,
+        );
+      }
+      if (!vendor.ownerUserId || vendor.ownerUserId !== user.id) {
+        const { forbidden } = await import("../utils/errors.js");
+        throw forbidden("Only the vendor owner can complete Billing Baba linking");
+      }
+      return integration.linkComplete({
+        vendorId: vendor.id,
+        userId: user.id,
+        linkChallengeId,
+        challengeCode,
+        idempotencyKey,
+      });
     },
   );
 

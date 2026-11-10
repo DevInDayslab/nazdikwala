@@ -147,11 +147,14 @@ export class PlatformSecretService {
   }
 
   async getPrimaryOutboundToBillingBabaSecret(): Promise<string> {
+    if (this.integration.billingBabaOutboundPlatformSecret) {
+      return this.integration.billingBabaOutboundPlatformSecret;
+    }
     const secrets = await this.getOutboundToBillingBabaSigningSecrets();
     if (secrets.length === 0) {
       throw new Error(
         "Outbound platform secret to Billing Baba is not provisioned. " +
-          "Use seedOutboundToBillingBabaPlatformSecret or platform-secret rotate.",
+          "Set BILLING_BABA_OUTBOUND_PLATFORM_SECRET or seed outbound platform secret in DB.",
       );
     }
     return secrets[0]!;

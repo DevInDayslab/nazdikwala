@@ -49,10 +49,6 @@ export interface Env {
   adminPhones: string[];
   devRelocateSecret: string;
   billingBabaApi: string;
-  /** ASSUMPTION: BB integrations API root, e.g. https://host/api/integrations/v1 */
-  billingBabaIntegrationsBaseUrl: string;
-  /** Required when BILLING_BABA_FETCH_MOCK is off — relative path for credential exchange */
-  billingBabaLinkExchangePath: string;
   billingBabaFetchMock: boolean;
   /** ASSUMPTION: not confirmed by Ishu — relative path on BILLING_BABA_API for entity webhooks */
   billingBabaWebhookEntityPath: string;
@@ -60,6 +56,10 @@ export interface Env {
   billingBabaWebhookMovementPath: string;
   integrationSyncStaleMs: number;
   integrationOutboxPollMs: number;
+  /** Max per-attempt outbox retry delay cap (ms); default 60000 */
+  integrationOutboxBackoffMaxMs: number;
+  /** After create, sweep orders missing outbox/mapping if older than this (ms) */
+  integrationOrderOutboxGraceMs: number;
   integrationNonceCleanupMarginSec: number;
   integrationCredentialsKey: string;
   /** Platform / inbound BB→NW auth; null when integration env vars are unset. */

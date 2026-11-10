@@ -31,12 +31,25 @@ export const billingBabaLinkPreviewBodySchema = z
     { message: "link_challenge_id or challenge_code required" },
   );
 
-export const billingBabaLinkCompleteBodySchema = z.object({
-  schema_version: z.literal(1),
-  link_challenge_id: uuidSchema,
-  challenge_code: z.string().regex(/^\d{6}$/),
-  idempotency_key: uuidSchema,
-});
+export const billingBabaLinkCompleteBodySchema = z
+  .object({
+    schema_version: z.literal(1),
+    qr_payload: z.string().min(1).optional(),
+    link_challenge_id: uuidSchema.optional(),
+    challenge_code: z.string().regex(/^\d{6}$/).optional(),
+    idempotency_key: uuidSchema,
+  })
+  .superRefine((data, ctx) => {
+    if (data.qr_payload?.trim()) {
+      return;
+    }
+    if (!data.link_challenge_id || !data.challenge_code) {
+      ctx.addIssue({
+        code: "custom",
+        message: "qr_payload or link_challenge_id with challenge_code required",
+      });
+    }
+  });
 
 export const billingBabaDisconnectBodySchema = z.object({
   schema_version: z.literal(1),

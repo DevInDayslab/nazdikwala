@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { IntegrationConfig } from "../config/integration.config.js";
 import * as schema from "../db/schema/index.js";
+import { vendorIntegrations } from "../db/schema/platform.js";
 import { recordIntegrationAudit } from "./integration-audit.service.js";
 import {
   findIdempotentResponse,
@@ -18,6 +19,7 @@ import { assertTransition } from "./integration-state-machine.js";
 import { BillingBabaApiClient } from "./billing-baba-api-client.js";
 import { BillingBabaIntegrationRepository } from "./billing-baba-integration.repository.js";
 import { assertVendorLinkPreviewRateLimits } from "./integration-preview-rate-limit.js";
+import { encryptIntegrationSecret } from "../utils/integration-credentials.js";
 
 type Db = PostgresJsDatabase<typeof schema>;
 
@@ -32,11 +34,13 @@ type LinkResumeConfig = {
 export class BillingBabaIntegrationService {
   private readonly repo: BillingBabaIntegrationRepository;
   private readonly bbClient: BillingBabaApiClient;
+  private onConnected: ((integrationId: string) => void) | null = null;
 
   constructor(
     private readonly db: Db,
     private readonly integration: IntegrationConfig,
     databaseUrl: string,
+    private readonly integrationCredentialsKey?: string,
   ) {
     this.repo = new BillingBabaIntegrationRepository(db);
     this.bbClient = new BillingBabaApiClient(
@@ -44,6 +48,10 @@ export class BillingBabaIntegrationService {
       databaseUrl,
       integration.billingBabaApiBaseUrl,
     );
+  }
+
+  setOnConnected(handler: (integrationId: string) => void) {
+    this.onConnected = handler;
   }
 
   async getStatus(vendorId: string) {
@@ -127,7 +135,7 @@ export class BillingBabaIntegrationService {
     challengeCode: string;
     idempotencyKey: string;
     correlationId?: string;
-  }) {
+  }): Promise<Record<string, unknown>> {
     const requestHash = hashRequestBody({
       link_challenge_id: input.linkChallengeId,
       challenge_code: input.challengeCode,
@@ -172,14 +180,40 @@ export class BillingBabaIntegrationService {
     let integrationId: string | undefined;
     let billingBabaBusinessId: string | undefined;
 
+  const rowBeforeAuthorize = await this.repo.findVendorIntegration(
+      input.vendorId,
+    );
+    const settingsBefore =
+      (rowBeforeAuthorize?.settings as Record<string, unknown>) ?? {};
+    const stepKeys =
+      (settingsBefore.linkStepKeys as {
+        authorize?: string;
+        complete?: string;
+      }) ?? {};
+    let authorizeIdempotencyKey = stepKeys.authorize;
+    if (!authorizeIdempotencyKey) {
+      authorizeIdempotencyKey = randomUUID();
+      if (rowBeforeAuthorize) {
+        await this.repo.updateIntegration(rowBeforeAuthorize.id, {
+          settings: {
+            ...settingsBefore,
+            linkStepKeys: {
+              ...stepKeys,
+              authorize: authorizeIdempotencyKey,
+              complete: input.idempotencyKey,
+            },
+          },
+        });
+      }
+    }
+
     try {
       const authorize = await this.bbClient.linkAuthorize({
         schema_version: 1,
         link_challenge_id: input.linkChallengeId,
         challenge_code: input.challengeCode,
         nazdikwala_vendor_id: input.vendorId,
-        // BB contract requires idempotency_key to be a UUID (no string suffixes).
-        idempotency_key: randomUUID(),
+        idempotency_key: authorizeIdempotencyKey,
       });
 
       authorizationCode = authorize.authorization_code;
@@ -320,14 +354,40 @@ export class BillingBabaIntegrationService {
       delete linkSettings.linkResume;
       delete linkSettings.linkCompletionInFlight;
 
-      await txRepo.updateIntegration(row.id, {
+      const integrationPatch: Partial<typeof vendorIntegrations.$inferInsert> = {
         status: "CONNECTED",
         integrationId: input.integrationId,
         billingBabaBusinessId: input.billingBabaBusinessId,
         externalStoreId: input.billingBabaBusinessId,
         lastError: null,
         settings: linkSettings,
-      });
+        linkedAt: new Date(),
+      };
+      if (
+        input.partnerSecret &&
+        this.integrationCredentialsKey &&
+        input.integrationId
+      ) {
+        integrationPatch.outboundPartnerSecretCiphertext = encryptIntegrationSecret(
+          input.partnerSecret,
+          this.integrationCredentialsKey,
+          { aad: input.integrationId },
+        );
+      }
+      // ASSUMPTION: not confirmed by Ishu — NW-issued inbound secret for BB→NW until BB publishes exchange.
+      if (
+        this.integrationCredentialsKey &&
+        input.integrationId &&
+        !row.inboundPartnerSecretCiphertext
+      ) {
+        integrationPatch.inboundPartnerSecretCiphertext =
+          encryptIntegrationSecret(
+            generatePartnerSecret(),
+            this.integrationCredentialsKey,
+            { aad: input.integrationId },
+          );
+      }
+      await txRepo.updateIntegration(row.id, integrationPatch);
     });
 
     await storeIdempotentResponse(this.db, {
@@ -350,9 +410,10 @@ export class BillingBabaIntegrationService {
 
     await this.clearInFlight(input.vendorId, input.idempotencyKey);
 
-    if (input.partnerSecret) {
-      return { ...publicResponse, partner_secret: input.partnerSecret };
+    if (this.onConnected) {
+      this.onConnected(input.integrationId);
     }
+
     return publicResponse;
   }
 
