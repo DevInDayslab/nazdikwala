@@ -1,4 +1,4 @@
-import { API_BASE } from "./api-client";
+import { getApiBase } from "./api-client";
 import { getStoredAccessToken } from "./auth-storage";
 
 export type SseEventHandler = (event: Record<string, unknown>) => void;
@@ -23,7 +23,7 @@ export function subscribeSse(
     }
 
     try {
-      const response = await fetch(`${API_BASE}${path}`, {
+      const response = await fetch(`${getApiBase()}${path}`, {
         headers: {
           Accept: "text/event-stream",
           Authorization: `Bearer ${token}`,

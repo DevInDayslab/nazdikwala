@@ -11,6 +11,16 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Next.js rewrites proxy browser `/api/v1/*` to the Fastify API — never auth-gate these.
+  if (
+    pathname === "/api/v1" ||
+    pathname.startsWith("/api/v1/") ||
+    pathname === "/v1" ||
+    pathname.startsWith("/v1/")
+  ) {
+    return NextResponse.next();
+  }
+
   const hasSession = request.cookies.get("vendor_session")?.value === "1";
 
   if (PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))) {

@@ -225,7 +225,10 @@ Provider callbacks are not client APIs:
 | `POST /v1/tickets/scan` | vendor | Gate scan. Body `{ payload }` with the signed `qrPayload`. Marks `CONFIRMED` → `USED`. Invalid HMAC 400; already used 409. |
 | `POST /v1/me/devices` | customer/vendor | Register the current **FCM** token `{ fcmToken, platform: ios\|android\|web }`. Local install tokens (`local-…`) are rejected by the sender. |
 | `DELETE /v1/me/devices` | customer/vendor | Deactivate a token. Body `{ fcmToken }`. |
-| `GET /v1/notifications` | customer | In-app notification inbox. Creating a notification also attempts FCM HTTP v1 when `FCM_*` env is set. |
+| `GET /v1/notifications` | customer/vendor | In-app notification inbox. Creating a notification also attempts FCM HTTP v1 when `FCM_*` env is set. |
+| `POST /v1/notifications/{notificationId}/read` | customer/vendor | Mark one inbox notification read. |
+| `POST /v1/notifications/read-all` | customer/vendor | Mark every unread inbox notification read for the caller. |
+| `DELETE /v1/notifications` | customer/vendor | Remove every inbox notification for the caller (clear inbox). |
 | `GET /v1/conversations` | customer/vendor | In-app SSE chat is the primary messaging channel; WhatsApp is for jobs/order ops. `POST .../messages` accepts `{ body?, mediaAssetId? }` (at least one required). Chat photos use the existing media upload intent, then `mediaAssetId`. |
 | `GET /v1/vendors/me/events` | vendor | Open-app order sync. SSE events `order.created` and `order.updated` with `{ type, vendorId, orderId, orderStatus, paymentStatus }`. Fetch `GET /v1/vendors/me/orders/{orderId}` to patch lists. FCM/WhatsApp remain the background/ops channels. |
 

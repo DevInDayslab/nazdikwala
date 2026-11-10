@@ -1,19 +1,26 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { useParams } from "next/navigation";
-
 import {
-  asArray,
-  asRecord,
-  asString,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  PageHeader,
-  Panel,
-} from "@/components/vendor/ui";
+  FormEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  Check,
+  CheckCheck,
+  MessageCircleMore,
+  Paperclip,
+  Search,
+  Send,
+} from "lucide-react";
+
+import { asArray, asRecord, asString, ErrorState } from "@/components/vendor/ui";
 import { getApiErrorMessage } from "@/features/auth/auth-context";
 import { resolveMediaUrl } from "@/lib/api-client";
 import { uploadImageFile } from "@/lib/media";
@@ -26,172 +33,435 @@ import {
   sendMessage,
 } from "@/lib/vendor-api";
 
-export function MessagesView() {
-  const [threads, setThreads] = useState<Array<Record<string, unknown>>>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+type ThreadRow = Record<string, unknown>;
 
-  const load = useCallback(async () => {
-    try {
-      const result = await listConversations();
-      setThreads(result.data ?? []);
-    } catch (err) {
-      setError(getApiErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-    return subscribeSse("/vendors/me/conversations/events", () => {
-      void load();
-    });
-  }, [load]);
-
-  if (loading) return <LoadingState />;
+function ThreadAvatar({
+  imageUrl,
+  initials,
+  name,
+}: {
+  imageUrl: string | null;
+  initials: string;
+  name: string;
+}) {
+  const resolved = resolveMediaUrl(imageUrl);
+  if (resolved) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img alt="" className="wa-avatar" src={resolved} />
+    );
+  }
 
   return (
-    <>
-      <PageHeader title="Messages" description="Customer chats with live updates." />
-      {error ? <ErrorState message={error} /> : null}
-      <Panel>
-        {threads.length === 0 ? (
-          <EmptyState label="No conversations yet." />
-        ) : (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Customer</th>
-                  <th>Preview</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {threads.map((thread) => (
-                  <tr key={asString(thread.id)}>
-                    <td>{asString(thread.customerName, "Customer")}</td>
-                    <td>{asString(thread.lastMessagePreview)}</td>
-                    <td>
-                      <Link className="detail-link" href={`/messages/${asString(thread.id)}`}>
-                        Open
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
-    </>
+    <span aria-hidden className="wa-avatar wa-avatar--initials">
+      {initials || name.slice(0, 2).toUpperCase() || "?"}
+    </span>
   );
 }
 
-export function ConversationView() {
-  const params = useParams<{ id: string }>();
-  const conversationId = params.id;
+function WaThreadListSkeleton() {
+  return (
+    <ul className="wa-thread-list" role="list">
+      {Array.from({ length: 6 }, (_, index) => (
+        <li key={index}>
+          <div className="wa-thread wa-thread--skeleton" aria-hidden>
+            <span className="wa-skeleton wa-skeleton--avatar" />
+            <div className="wa-thread__body">
+              <div className="wa-thread__top">
+                <span className="wa-skeleton wa-skeleton--line-md" />
+                <span className="wa-skeleton wa-skeleton--line-xs" />
+              </div>
+              <span className="wa-skeleton wa-skeleton--line-lg" />
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function WaChatLogSkeleton() {
+  return (
+    <div className="wa-chat__log-skeleton" aria-busy="true" role="status">
+      <span className="wa-skeleton wa-bubble-skeleton wa-bubble-skeleton--in" />
+      <span className="wa-skeleton wa-bubble-skeleton wa-bubble-skeleton--in short" />
+      <span className="wa-skeleton wa-bubble-skeleton wa-bubble-skeleton--out" />
+      <span className="wa-skeleton wa-bubble-skeleton wa-bubble-skeleton--out short" />
+    </div>
+  );
+}
+
+export function MessagesShell({
+  selectedConversationId,
+}: {
+  selectedConversationId: string | null;
+}) {
+  const router = useRouter();
+  const [threads, setThreads] = useState<ThreadRow[]>([]);
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
   const [messages, setMessages] = useState<Array<Record<string, unknown>>>([]);
   const [text, setText] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [listError, setListError] = useState<string | null>(null);
+  const [chatError, setChatError] = useState<string | null>(null);
+  const [listLoading, setListLoading] = useState(true);
+  const [chatLoading, setChatLoading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const chatLogRef = useRef<HTMLDivElement>(null);
+  const chatLoadGeneration = useRef(0);
 
-  const load = useCallback(async () => {
+  const loadThreads = useCallback(async () => {
     try {
-      const [nextDetail, nextMessages] = await Promise.all([
-        getConversation(conversationId),
-        listMessages(conversationId),
-      ]);
-      setDetail(nextDetail);
-      setMessages(nextMessages.data ?? []);
-      await markConversationRead(conversationId);
+      const result = await listConversations();
+      setThreads(result.data ?? []);
+      setListError(null);
     } catch (err) {
-      setError(getApiErrorMessage(err));
+      setListError(getApiErrorMessage(err));
     } finally {
-      setLoading(false);
+      setListLoading(false);
     }
-  }, [conversationId]);
+  }, []);
+
+  const loadConversation = useCallback(
+    async (conversationId: string, options?: { silent?: boolean }) => {
+      const generation = ++chatLoadGeneration.current;
+      if (!options?.silent) {
+        setChatLoading(true);
+        setMessages([]);
+        setDetail(null);
+      }
+
+      try {
+        const [nextDetail, nextMessages] = await Promise.all([
+          getConversation(conversationId),
+          listMessages(conversationId),
+        ]);
+        if (generation !== chatLoadGeneration.current) return;
+
+        setDetail(nextDetail);
+        setMessages(nextMessages.data ?? []);
+        setChatError(null);
+        await markConversationRead(conversationId);
+        void loadThreads();
+      } catch (err) {
+        if (generation !== chatLoadGeneration.current) return;
+        setChatError(getApiErrorMessage(err));
+      } finally {
+        if (generation === chatLoadGeneration.current) {
+          setChatLoading(false);
+        }
+      }
+    },
+    [loadThreads],
+  );
 
   useEffect(() => {
-    void load();
-    return subscribeSse(`/vendors/me/conversations/${conversationId}/events`, () => {
-      void load();
+    void loadThreads();
+    return subscribeSse("/vendors/me/conversations/events", () => {
+      void loadThreads();
+      if (selectedConversationId) {
+        void loadConversation(selectedConversationId, { silent: true });
+      }
     });
-  }, [conversationId, load]);
+  }, [loadConversation, loadThreads, selectedConversationId]);
+
+  useEffect(() => {
+    if (!selectedConversationId) {
+      chatLoadGeneration.current += 1;
+      setDetail(null);
+      setMessages([]);
+      setChatLoading(false);
+      setChatError(null);
+      return;
+    }
+
+    void loadConversation(selectedConversationId);
+    return subscribeSse(
+      `/vendors/me/conversations/${selectedConversationId}/events`,
+      () => {
+        void loadConversation(selectedConversationId, { silent: true });
+      },
+    );
+  }, [loadConversation, selectedConversationId]);
+
+  useEffect(() => {
+    if (chatLoading) return;
+    const node = chatLogRef.current;
+    if (!node) return;
+    node.scrollTop = node.scrollHeight;
+  }, [chatLoading, messages, selectedConversationId]);
+
+  const filteredThreads = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return threads;
+    return threads.filter((thread) => {
+      const name = asString(thread.customerName, "Customer").toLowerCase();
+      const preview = asString(thread.lastMessagePreview).toLowerCase();
+      return name.includes(needle) || preview.includes(needle);
+    });
+  }, [query, threads]);
+
+  const selectedThread = useMemo(() => {
+    if (!selectedConversationId) return null;
+    return (
+      threads.find(
+        (thread) => asString(thread.id) === selectedConversationId,
+      ) ?? null
+    );
+  }, [selectedConversationId, threads]);
+
+  const headerName = asString(
+    detail?.customerName ?? selectedThread?.customerName,
+    "Customer",
+  );
+  const headerInitials = asString(
+    detail?.customerInitials ?? selectedThread?.customerInitials,
+    "C",
+  );
+  const headerImage =
+    asString(detail?.customerImageUrl ?? selectedThread?.customerImageUrl) ||
+    null;
+  const headerSubtitle = detail?.peerIsOnline
+    ? "Online"
+    : detail?.orderNumber
+      ? `Order ${asString(detail.orderNumber)}`
+      : selectedThread?.orderNumber
+        ? `Order ${asString(selectedThread.orderNumber)}`
+        : chatLoading && !detail
+          ? "Loading…"
+          : "Customer chat";
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!text.trim()) return;
+    if (!selectedConversationId || !text.trim()) return;
     try {
-      await sendMessage(conversationId, text);
+      await sendMessage(selectedConversationId, text);
       setText("");
-      await load();
+      await loadConversation(selectedConversationId, { silent: true });
     } catch (err) {
-      setError(getApiErrorMessage(err));
+      setChatError(getApiErrorMessage(err));
     }
   }
 
   async function attachImage(file: File) {
+    if (!selectedConversationId) return;
     try {
       const uploaded = await uploadImageFile(file, "chat_image");
-      await sendMessage(conversationId, "", uploaded.assetId);
-      await load();
+      await sendMessage(selectedConversationId, "", uploaded.assetId);
+      await loadConversation(selectedConversationId, { silent: true });
     } catch (err) {
-      setError(getApiErrorMessage(err));
+      setChatError(getApiErrorMessage(err));
     }
   }
 
-  if (loading) return <LoadingState />;
+  const showChatLogSkeleton = Boolean(
+    selectedConversationId && chatLoading && messages.length === 0,
+  );
 
   return (
-    <>
-      <PageHeader
-        title={asString(detail?.customerName, "Conversation")}
-        description={
-          detail?.orderNumber ? `Order ${asString(detail.orderNumber)}` : "Customer chat"
-        }
-      />
-      {error ? <ErrorState message={error} /> : null}
-      <Panel>
-        <div className="chat-log">
-          {asArray(messages).map((item) => {
-            const row = asRecord(item);
-            if (!row) return null;
-            const mine = asString(row.senderRole) === "VENDOR";
-            const mediaUrl = resolveMediaUrl(asString(row.mediaUrl) || null);
-            return (
-              <div className={mine ? "chat-bubble mine" : "chat-bubble"} key={asString(row.id)}>
-                <p>{asString(row.body)}</p>
-                {mediaUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img alt="" src={mediaUrl} style={{ maxWidth: 180, marginTop: 8 }} />
-                ) : null}
-                <p className="muted small">{asString(row.timeLabel)}</p>
+    <div
+      className={
+        selectedConversationId
+          ? "wa-messages wa-messages--chat-open"
+          : "wa-messages"
+      }
+    >
+      <aside aria-label="Conversations" className="wa-messages-list">
+        <header className="wa-messages-list__head">
+          <h1 className="wa-messages-list__title">Chats</h1>
+        </header>
+        <label className="wa-search">
+          <Search aria-hidden size={18} strokeWidth={1.75} />
+          <input
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search or start a new chat"
+            type="search"
+            value={query}
+          />
+        </label>
+        {listError ? <ErrorState message={listError} /> : null}
+        {listLoading ? (
+          <WaThreadListSkeleton />
+        ) : (
+          <ul className="wa-thread-list" role="list">
+            {filteredThreads.length === 0 ? (
+              <li className="wa-thread-list__empty">
+                <p className="wa-empty-copy">No conversations yet.</p>
+              </li>
+            ) : (
+              filteredThreads.map((thread) => {
+                const id = asString(thread.id);
+                const active = id === selectedConversationId;
+                const unread = Number(thread.unreadCount ?? 0) > 0;
+                return (
+                  <li key={id}>
+                    <Link
+                      className={active ? "wa-thread is-active" : "wa-thread"}
+                      href={`/messages/${id}`}
+                      scroll={false}
+                    >
+                      <ThreadAvatar
+                        imageUrl={asString(thread.customerImageUrl) || null}
+                        initials={asString(thread.customerInitials, "C")}
+                        name={asString(thread.customerName, "Customer")}
+                      />
+                      <div className="wa-thread__body">
+                        <div className="wa-thread__top">
+                          <span className="wa-thread__name">
+                            {asString(thread.customerName, "Customer")}
+                          </span>
+                          <span className="wa-thread__time">
+                            {asString(thread.timeLabel)}
+                          </span>
+                        </div>
+                        <div className="wa-thread__bottom">
+                          <span className="wa-thread__preview">
+                            {asString(thread.lastMessagePreview)}
+                          </span>
+                          {unread ? (
+                            <span className="wa-thread__badge">
+                              {Number(thread.unreadCount)}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })
+            )}
+          </ul>
+        )}
+      </aside>
+
+      <section aria-label="Conversation" className="wa-chat">
+        {!selectedConversationId ? (
+          <div className="wa-chat-empty">
+            <MessageCircleMore aria-hidden size={120} strokeWidth={1} />
+            <p>Customer messages</p>
+            <span>
+              Select a chat from the list to continue the conversation.
+            </span>
+          </div>
+        ) : (
+          <>
+            <header className="wa-chat__head">
+              <button
+                className="wa-chat__back"
+                onClick={() => router.push("/messages", { scroll: false })}
+                type="button"
+              >
+                <ArrowLeft aria-hidden size={22} strokeWidth={1.75} />
+                <span className="sr-only">Back to chats</span>
+              </button>
+              <ThreadAvatar
+                imageUrl={headerImage}
+                initials={headerInitials}
+                name={headerName}
+              />
+              <div className="wa-chat__meta">
+                <strong>{headerName}</strong>
+                <span>{headerSubtitle}</span>
               </div>
-            );
-          })}
-        </div>
-        <form className="filters-row" onSubmit={onSubmit}>
-          <input
-            onChange={(event) => setText(event.target.value)}
-            placeholder="Message"
-            value={text}
-          />
-          <input
-            accept="image/*"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void attachImage(file);
-            }}
-            type="file"
-          />
-          <button className="primary-button small" type="submit">
-            Send
-          </button>
-        </form>
-      </Panel>
-    </>
+            </header>
+
+            {chatError ? <ErrorState message={chatError} /> : null}
+
+            {showChatLogSkeleton ? (
+              <WaChatLogSkeleton />
+            ) : (
+              <div className="wa-chat__log" ref={chatLogRef}>
+                {asArray(messages).map((item) => {
+                  const row = asRecord(item);
+                  if (!row) return null;
+                  const mine = asString(row.senderRole) === "VENDOR";
+                  const mediaUrl = resolveMediaUrl(asString(row.mediaUrl) || null);
+                  const isRead = row.isRead === true;
+                  return (
+                    <div
+                      className={
+                        mine
+                          ? "wa-bubble wa-bubble--out"
+                          : "wa-bubble wa-bubble--in"
+                      }
+                      key={asString(row.id)}
+                    >
+                      {asString(row.body) ? (
+                        <p className="wa-bubble__text">{asString(row.body)}</p>
+                      ) : null}
+                      {mediaUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          alt=""
+                          className="wa-bubble__image"
+                          src={mediaUrl}
+                        />
+                      ) : null}
+                      <footer className="wa-bubble__meta">
+                        <time>{asString(row.timeLabel)}</time>
+                        {mine ? (
+                          <span
+                            aria-label={isRead ? "Read" : "Sent"}
+                            className={
+                              isRead
+                                ? "wa-bubble__ticks is-read"
+                                : "wa-bubble__ticks"
+                            }
+                          >
+                            {isRead ? (
+                              <CheckCheck size={14} strokeWidth={2} />
+                            ) : (
+                              <Check size={14} strokeWidth={2} />
+                            )}
+                          </span>
+                        ) : null}
+                      </footer>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <form className="wa-composer" onSubmit={onSubmit}>
+              <button
+                aria-label="Attach image"
+                className="wa-icon-btn"
+                disabled={chatLoading}
+                onClick={() => fileInputRef.current?.click()}
+                type="button"
+              >
+                <Paperclip size={22} strokeWidth={1.75} />
+              </button>
+              <input
+                accept="image/*"
+                className="sr-only"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) void attachImage(file);
+                }}
+                ref={fileInputRef}
+                type="file"
+              />
+              <input
+                className="wa-composer__input"
+                disabled={chatLoading}
+                onChange={(event) => setText(event.target.value)}
+                placeholder="Type a message"
+                value={text}
+              />
+              <button
+                aria-label="Send message"
+                className="wa-composer__send"
+                disabled={!text.trim() || chatLoading}
+                type="submit"
+              >
+                <Send size={20} strokeWidth={1.75} />
+              </button>
+            </form>
+          </>
+        )}
+      </section>
+    </div>
   );
 }

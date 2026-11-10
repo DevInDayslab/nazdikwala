@@ -97,3 +97,14 @@ export const OTHER_BUSINESS_CATEGORY = {
   label: "Other",
   vendorKind: "SHOP" as const,
 };
+
+export function resolveShopOperationalStatus(
+  vendor: VendorProfile | null,
+): "OPEN" | "BUSY" | "CLOSED" {
+  const raw = vendor?.operationalStatus?.trim();
+  if (raw === "OPEN" || raw === "BUSY" || raw === "CLOSED") {
+    return raw;
+  }
+  if (vendor?.isOpen === false) return "CLOSED";
+  return "OPEN";
+}

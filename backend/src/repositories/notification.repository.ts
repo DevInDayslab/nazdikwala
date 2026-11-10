@@ -1,4 +1,4 @@
-import { desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -25,6 +25,24 @@ export class NotificationRepository {
     const notification = rows[0];
     if (!notification || notification.userId !== userId) return null;
     return notification;
+  }
+
+  async markAllUnreadForUser(userId: string) {
+    const now = new Date();
+    return this.db
+      .update(notifications)
+      .set({ readAt: now })
+      .where(
+        and(eq(notifications.userId, userId), isNull(notifications.readAt)),
+      )
+      .returning();
+  }
+
+  async deleteAllForUser(userId: string) {
+    return this.db
+      .delete(notifications)
+      .where(eq(notifications.userId, userId))
+      .returning({ id: notifications.id });
   }
 
   async create(input: {

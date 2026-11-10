@@ -1,4 +1,10 @@
 import type { NextConfig } from "next";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { resolveDevProxyUpstream } from "./src/lib/vendor-web-env-files";
+
+const vendorWebDir = path.dirname(fileURLToPath(import.meta.url));
 
 const msg91Hosts =
   "https://verify.msg91.com https://verify.phone91.com https://control.msg91.com https://msg91backup.phone91.com https://test.msg91.com https://pass.hostnsoft.com https://passbknd.hostnsoft.com";
@@ -45,13 +51,28 @@ const loginContentSecurityPolicy =
 const nextConfig: NextConfig = {
   /** Allow dev + HMR when opening the app via LAN IP (e.g. 192.168.x.x:3002). */
   allowedDevOrigins: [
+    "localhost:3000",
     "localhost:3002",
+    "127.0.0.1:3000",
     "127.0.0.1:3002",
+    "192.168.1.34:3000",
     "192.168.1.34:3002",
     "localhost",
     "127.0.0.1",
     "192.168.1.34",
   ],
+  async rewrites() {
+    const upstream = resolveDevProxyUpstream(vendorWebDir);
+    if (process.env.NODE_ENV !== "production") {
+      console.log(`[vendor-web] /api/v1 proxy → ${upstream}/v1`);
+    }
+    return [
+      {
+        source: "/api/v1/:path*",
+        destination: `${upstream}/v1/:path*`,
+      },
+    ];
+  },
   async headers() {
     return [
       {

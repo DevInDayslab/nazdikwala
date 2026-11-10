@@ -4,7 +4,29 @@ export function vendorLoginErrorMessage(
   error: unknown,
   context: "send" | "verify" | "resend" | "phone-check" | "session",
 ): string {
+  const statusCode =
+    typeof error === "object" &&
+    error !== null &&
+    "statusCode" in error &&
+    typeof (error as { statusCode: unknown }).statusCode === "number"
+      ? (error as { statusCode: number }).statusCode
+      : null;
+
   const raw = getApiErrorMessage(error);
+  const lower = raw.toLowerCase();
+
+  if (
+    (context === "phone-check" || context === "send") &&
+    (statusCode === 0 ||
+      (statusCode !== null && statusCode >= 500) ||
+      lower.includes("not found") ||
+      lower.includes("could not reach the api") ||
+      lower.includes("dev proxy") ||
+      lower.includes("bad gateway") ||
+      lower.includes("service unavailable"))
+  ) {
+    return "Vendor API is unreachable. Start the backend on port 8080 (folder backend: bun run dev) or set NEXT_PUBLIC_API_BASE_URL to your deployed API in .env, then restart vendor-web.";
+  }
 
   if (raw === "MSG91_WEB_WIDGET_NOT_CONFIGURED") {
     console.error(
@@ -47,7 +69,6 @@ export function vendorLoginErrorMessage(
     return "We couldn't reach the server. Check your internet connection and try again.";
   }
 
-  const lower = raw.toLowerCase();
 
   if (lower.includes("session expired")) {
     return "Your session expired. Please sign in again.";
@@ -64,6 +85,9 @@ export function vendorLoginErrorMessage(
   }
 
   if (context === "verify") {
+    if (lower.includes("already verif")) {
+      return "This code was already used. Tap Resend to get a new OTP.";
+    }
     if (lower.includes("invalid") || lower.includes("expired")) {
       return "That code didn't work. Check the OTP and try again.";
     }
@@ -75,6 +99,14 @@ export function vendorLoginErrorMessage(
 
   if (context === "phone-check") {
     if (lower.includes("cannot be used") || lower.includes("not allowed")) {
+      return raw;
+    }
+    if (
+      raw &&
+      raw !== "Request failed" &&
+      raw !== "Internal Server Error" &&
+      !raw.startsWith("Could not reach the API")
+    ) {
       return raw;
     }
     return "We couldn't verify this number. Please try again.";

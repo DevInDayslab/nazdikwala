@@ -150,11 +150,16 @@ export function VendorLoginForm() {
     }
     setIsSubmitting(true);
     try {
-      const check = await checkVendorPhone(normalized);
-      if (check.allowed === false) {
-        setError(
-          check.message ?? "This number can't be used for vendor sign-in.",
-        );
+      try {
+        const check = await checkVendorPhone(normalized);
+        if (check.allowed === false) {
+          setError(
+            check.message ?? "This number can't be used for vendor sign-in.",
+          );
+          return;
+        }
+      } catch (err) {
+        setError(vendorLoginErrorMessage(err, "phone-check"));
         return;
       }
 

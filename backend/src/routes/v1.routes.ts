@@ -1932,6 +1932,24 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
   );
 
+  app.post(
+    "/notifications/read-all",
+    { preHandler: [authenticate] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.notification.markAllRead(user.id);
+    },
+  );
+
+  app.delete(
+    "/notifications",
+    { preHandler: [authenticate] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.notification.clearInbox(user.id);
+    },
+  );
+
   app.get("/jobs", async (request) => {
     const query = jobsListQuerySchema.parse(request.query ?? {});
     const data = await services.verticals.listJobs({

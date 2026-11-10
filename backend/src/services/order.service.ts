@@ -2255,4 +2255,18 @@ export class NotificationService {
       readAt: notification.readAt?.toISOString(),
     };
   }
+
+  async markAllRead(userId: string) {
+    const rows = await this.repos.notification.markAllUnreadForUser(userId);
+    const readAt = new Date().toISOString();
+    return {
+      updatedCount: rows.length,
+      readAt,
+    };
+  }
+
+  async clearInbox(userId: string) {
+    const rows = await this.repos.notification.deleteAllForUser(userId);
+    return { deletedCount: rows.length };
+  }
 }
