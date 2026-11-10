@@ -1,6 +1,6 @@
 "use client";
 
-import { resolveMediaUrl } from "@/lib/api-client";
+import { MediaThumb } from "@/components/vendor/media-thumb";
 import type { VendorProfile } from "@/lib/types";
 import { vendorDisplayInitials } from "@/lib/vendor-home";
 
@@ -11,7 +11,6 @@ type SidebarStoreCardProps = {
 export function SidebarStoreCard({ vendor }: SidebarStoreCardProps) {
   const shopName = vendor?.name?.trim() || "Your store";
   const shopId = vendor?.nazdikwalaId?.trim();
-  const photo = resolveMediaUrl(vendor?.imageUrl);
   const initials = vendorDisplayInitials(shopName);
   const verified = Boolean(
     vendor?.isVerified || vendor?.verificationStatus === "VERIFIED",
@@ -19,14 +18,12 @@ export function SidebarStoreCard({ vendor }: SidebarStoreCardProps) {
 
   return (
     <article className="sidebar-store-card">
-      {photo ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img alt="" className="sidebar-store-thumb" src={photo} />
-      ) : (
-        <div aria-hidden className="sidebar-store-thumb initials">
-          {initials}
-        </div>
-      )}
+      <MediaThumb
+        className="sidebar-store-thumb"
+        fallback="initials"
+        imageUrl={vendor?.imageUrl}
+        initials={initials}
+      />
       <div className="sidebar-store-meta">
         <strong>{shopName}</strong>
         {shopId ? <span>{shopId}</span> : null}

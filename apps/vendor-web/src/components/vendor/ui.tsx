@@ -53,8 +53,8 @@ export function PageHeader({
       </div>
       {end ? (
         <div className="page-header-end">
-          {action ? <div className="page-header-custom">{action}</div> : null}
           {showToolbar ? <PageHeaderToolbar /> : null}
+          {action ? <div className="page-header-custom">{action}</div> : null}
         </div>
       ) : null}
     </header>
@@ -175,7 +175,6 @@ function HiddenToolbar() {
   return (
     <div aria-hidden className="skeleton-toolbar skeleton-toolbar--page">
       <span className="skeleton-block skeleton-icon-btn" />
-      <span className="skeleton-block skeleton-avatar" />
     </div>
   );
 }
@@ -272,6 +271,32 @@ export function Panel({
 export function StatusBadge({ value }: { value: string }) {
   const normalized = value.toLowerCase().replace(/_/g, "-");
   return <span className={`badge badge-${normalized}`}>{value}</span>;
+}
+
+export function ToggleSwitch({
+  checked,
+  disabled,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  label: string;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <button
+      aria-checked={checked}
+      aria-label={label}
+      className={`toggle-switch${checked ? " toggle-switch--on" : ""}`}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      role="switch"
+      type="button"
+    >
+      <span aria-hidden className="toggle-switch-thumb" />
+    </button>
+  );
 }
 
 export function formatMinor(amount: number | string | null | undefined) {

@@ -171,7 +171,10 @@ export class MessagingService {
     }
     return this.mapMessages(
       await this.repos.messaging.listMessages(conversationId),
-      conversation.customerLastReadAt,
+      {
+        customerLastReadAt: conversation.customerLastReadAt,
+        vendorLastReadAt: conversation.vendorLastReadAt,
+      },
       "CUSTOMER",
     );
   }
@@ -185,7 +188,10 @@ export class MessagingService {
     }
     return this.mapMessages(
       await this.repos.messaging.listMessages(conversationId),
-      conversation.vendorLastReadAt,
+      {
+        customerLastReadAt: conversation.customerLastReadAt,
+        vendorLastReadAt: conversation.vendorLastReadAt,
+      },
       "VENDOR",
     );
   }
@@ -210,7 +216,7 @@ export class MessagingService {
       body: storedBody,
     });
 
-    const mapped = this.mapMessage(message, true);
+    const mapped = this.mapMessage(message, false);
     this.publishMessageCreated(conversation, mapped);
     return mapped;
   }
@@ -236,7 +242,7 @@ export class MessagingService {
       body: storedBody,
     });
 
-    const mapped = this.mapMessage(message, true);
+    const mapped = this.mapMessage(message, false);
     this.publishMessageCreated(conversation, mapped);
     return mapped;
   }
@@ -371,18 +377,35 @@ export class MessagingService {
 
   private mapMessages(
     rows: Awaited<ReturnType<MessagingRepository["listMessages"]>>,
-    lastReadAt: Date | null,
+    conversation: {
+      customerLastReadAt: Date | null;
+      vendorLastReadAt: Date | null;
+    },
     viewerRole: "CUSTOMER" | "VENDOR",
   ) {
+    const viewerReadAt =
+      viewerRole === "CUSTOMER"
+        ? conversation.customerLastReadAt
+        : conversation.vendorLastReadAt;
+    const peerReadAt =
+      viewerRole === "CUSTOMER"
+        ? conversation.vendorLastReadAt
+        : conversation.customerLastReadAt;
+
     return rows.map((message) => {
       const isOwn =
         viewerRole === "CUSTOMER"
           ? message.senderRole === "CUSTOMER"
           : message.senderRole === "VENDOR";
-      const isRead =
-        isOwn ||
-        message.senderRole === "SYSTEM" ||
-        (lastReadAt ? message.createdAt <= lastReadAt : false);
+
+      let isRead = false;
+      if (message.senderRole === "SYSTEM") {
+        isRead = true;
+      } else if (isOwn) {
+        isRead = peerReadAt ? message.createdAt <= peerReadAt : false;
+      } else {
+        isRead = viewerReadAt ? message.createdAt <= viewerReadAt : false;
+      }
 
       return this.mapMessage(message, isRead);
     });

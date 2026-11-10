@@ -4,7 +4,7 @@ import { useState } from "react";
 import { LogOut } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/vendor/confirm-dialog";
-import { resolveMediaUrl } from "@/lib/api-client";
+import { MediaThumb } from "@/components/vendor/media-thumb";
 import type { AuthUser, VendorProfile } from "@/lib/types";
 import {
   sidebarAccountSubtitle,
@@ -28,9 +28,7 @@ export function SidebarUserCard({
   const title = sidebarAccountTitle(user, vendor);
   const subtitle = sidebarAccountSubtitle(user, vendor);
   const initials = userDisplayInitials(user, vendor);
-  const avatarUrl =
-    resolveMediaUrl(user?.profileImageUrl) ??
-    resolveMediaUrl(vendor?.imageUrl);
+  const avatarImageUrl = user?.profileImageUrl ?? vendor?.imageUrl ?? null;
 
   async function handleLogout() {
     setBusy(true);
@@ -45,18 +43,12 @@ export function SidebarUserCard({
   return (
     <footer className="sidebar-footer">
       <div className="sidebar-user-card">
-        {avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            alt=""
-            className="sidebar-user-avatar"
-            src={avatarUrl}
-          />
-        ) : (
-          <div aria-hidden className="sidebar-user-avatar initials">
-            {initials}
-          </div>
-        )}
+        <MediaThumb
+          className="sidebar-user-avatar"
+          fallback="initials"
+          imageUrl={avatarImageUrl}
+          initials={initials}
+        />
         <div className="sidebar-user-meta">
           <strong>{title}</strong>
           <span>{subtitle}</span>

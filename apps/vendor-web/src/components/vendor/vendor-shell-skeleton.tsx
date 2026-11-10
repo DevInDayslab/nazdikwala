@@ -70,7 +70,6 @@ function SkeletonToolbar() {
   return (
     <div aria-hidden className="skeleton-toolbar">
       <span className="skeleton-block skeleton-icon-btn" />
-      <span className="skeleton-block skeleton-avatar" />
     </div>
   );
 }
@@ -114,7 +113,6 @@ export function VendorShellSkeleton() {
           <span className="skeleton-bar skeleton-mobile-logo" />
           <div className="skeleton-toolbar skeleton-toolbar--mobile">
             <span className="skeleton-block skeleton-icon-btn" />
-            <span className="skeleton-block skeleton-avatar" />
           </div>
         </header>
         <div className="vendor-content">

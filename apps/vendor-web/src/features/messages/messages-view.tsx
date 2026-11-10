@@ -35,6 +35,22 @@ import {
 
 type ThreadRow = Record<string, unknown>;
 
+function OutgoingMessageReceipt({ isRead }: { isRead: boolean }) {
+  return (
+    <span
+      aria-label={isRead ? "Seen" : "Delivered"}
+      className={isRead ? "wa-bubble__ticks is-read" : "wa-bubble__ticks"}
+    >
+      {isRead ? (
+        <CheckCheck size={14} strokeWidth={2} />
+      ) : (
+        <Check size={14} strokeWidth={2} />
+      )}
+    </span>
+  );
+}
+
+
 function ThreadAvatar({
   imageUrl,
   initials,
@@ -386,9 +402,19 @@ export function MessagesShell({
                       }
                       key={asString(row.id)}
                     >
-                      {asString(row.body) ? (
-                        <p className="wa-bubble__text">{asString(row.body)}</p>
-                      ) : null}
+                      <div className="wa-bubble__tail">
+                        {asString(row.body) ? (
+                          <span className="wa-bubble__content">
+                            {asString(row.body)}
+                          </span>
+                        ) : null}
+                        <footer className="wa-bubble__meta">
+                          <time>{asString(row.timeLabel)}</time>
+                          {mine ? (
+                            <OutgoingMessageReceipt isRead={isRead} />
+                          ) : null}
+                        </footer>
+                      </div>
                       {mediaUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -397,25 +423,6 @@ export function MessagesShell({
                           src={mediaUrl}
                         />
                       ) : null}
-                      <footer className="wa-bubble__meta">
-                        <time>{asString(row.timeLabel)}</time>
-                        {mine ? (
-                          <span
-                            aria-label={isRead ? "Read" : "Sent"}
-                            className={
-                              isRead
-                                ? "wa-bubble__ticks is-read"
-                                : "wa-bubble__ticks"
-                            }
-                          >
-                            {isRead ? (
-                              <CheckCheck size={14} strokeWidth={2} />
-                            ) : (
-                              <Check size={14} strokeWidth={2} />
-                            )}
-                          </span>
-                        ) : null}
-                      </footer>
                     </div>
                   );
                 })}

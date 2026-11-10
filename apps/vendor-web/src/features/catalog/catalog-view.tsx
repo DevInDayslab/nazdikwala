@@ -15,6 +15,7 @@ import {
   StatusBadge,
 } from "@/components/vendor/ui";
 import { getApiErrorMessage } from "@/features/auth/auth-context";
+import { MediaThumb } from "@/components/vendor/media-thumb";
 import { CatalogProductActions } from "@/features/catalog/catalog-product-actions";
 import {
   createCatalogSection,
@@ -151,7 +152,16 @@ export function CatalogView() {
               <tbody>
                 {products.map((product) => (
                   <tr key={asString(product.id)}>
-                    <td>{asString(product.name || product.title)}</td>
+                    <td>
+                      <div className="catalog-product-name-cell">
+                        <MediaThumb
+                          className="catalog-product-thumb"
+                          fallback="icon"
+                          imageUrl={asString(product.imageUrl) || null}
+                        />
+                        <span>{asString(product.name || product.title)}</span>
+                      </div>
+                    </td>
                     <td>{formatMinor(asNumber(product.priceMinor))}</td>
                     <td>
                       <input

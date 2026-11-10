@@ -14,6 +14,7 @@ import {
   PageHeader,
   Panel,
   StatusBadge,
+  ToggleSwitch,
 } from "@/components/vendor/ui";
 import { getApiErrorMessage, useAuth } from "@/features/auth/auth-context";
 import { resolveMediaUrl } from "@/lib/api-client";
@@ -303,6 +304,21 @@ export function StoreOffersView() {
     setCoupons(result.data ?? []);
   }
 
+  function setCouponActiveOptimistic(couponId: string, next: boolean) {
+    const previous = coupons.find((row) => asString(row.id) === couponId)?.isActive;
+    setCoupons((rows) =>
+      rows.map((row) => (asString(row.id) === couponId ? { ...row, isActive: next } : row)),
+    );
+    void updateCouponActive(couponId, next).catch((err) => {
+      setCoupons((rows) =>
+        rows.map((row) =>
+          asString(row.id) === couponId ? { ...row, isActive: previous } : row,
+        ),
+      );
+      setError(getApiErrorMessage(err));
+    });
+  }
+
   useEffect(() => {
     void load().catch((err) => setError(getApiErrorMessage(err)));
   }, []);
@@ -378,31 +394,28 @@ export function StoreOffersView() {
                     <td>
                       <StatusBadge value={coupon.isActive === false ? "INACTIVE" : "ACTIVE"} />
                     </td>
-                    <td className="actions-cell">
-                      <button
-                        className="link-button"
-                        onClick={() =>
-                          void (async () => {
-                            await updateCouponActive(asString(coupon.id), coupon.isActive === false);
-                            await load();
-                          })()
-                        }
-                        type="button"
-                      >
-                        Toggle
-                      </button>
-                      <button
-                        className="link-button"
-                        onClick={() =>
-                          void (async () => {
-                            await deleteCoupon(asString(coupon.id));
-                            await load();
-                          })()
-                        }
-                        type="button"
-                      >
-                        Delete
-                      </button>
+                    <td className="coupon-actions-cell">
+                      <div className="coupon-row-actions">
+                        <ToggleSwitch
+                          checked={coupon.isActive !== false}
+                          label={`Coupon ${asString(coupon.code)} active`}
+                          onChange={(next) =>
+                            setCouponActiveOptimistic(asString(coupon.id), next)
+                          }
+                        />
+                        <button
+                          className="coupon-delete-button"
+                          onClick={() =>
+                            void (async () => {
+                              await deleteCoupon(asString(coupon.id));
+                              await load();
+                            })()
+                          }
+                          type="button"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
