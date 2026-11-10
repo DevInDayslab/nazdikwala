@@ -700,26 +700,90 @@ export class BillingBabaIntegrationService {
     }
   }
 
-  async disconnect(vendorId: string, userId: string) {
-    const row = await this.repo.findVendorIntegration(vendorId);
-    if (!row || row.status !== "CONNECTED" || !row.integrationId) {
-      throw IntegrationErrors.invalidState("Integration is not connected");
-    }
+  platformLinkState(vendorId: string) {
+    return this.vendorLinkStateFor(vendorId);
+  }
 
-    const integrationId = row.integrationId!;
+  async platformDisconnect(input: {
+    nazdikwala_vendor_id: string;
+    integration_id: string;
+  }) {
+    const vendorId = input.nazdikwala_vendor_id?.trim();
+    const integrationId = input.integration_id?.trim();
+    if (!vendorId || !integrationId) {
+      throw IntegrationErrors.invalidState(
+        "nazdikwala_vendor_id and integration_id required",
+      );
+    }
+    const row = await this.repo.findVendorIntegration(vendorId);
+    if (!row) {
+      return {
+        schema_version: 1 as const,
+        ok: true,
+        status: "DISCONNECTED",
+        already_disconnected: true,
+      };
+    }
+    if (row.status !== "CONNECTED") {
+      return {
+        schema_version: 1 as const,
+        ok: true,
+        status: "DISCONNECTED",
+        already_disconnected: true,
+      };
+    }
+    if (row.integrationId !== integrationId) {
+      throw IntegrationErrors.invalidState("integration_id mismatch");
+    }
+    await this.disconnectVendorRow(row, {
+      actor: "platform_hmac",
+    });
+    return {
+      schema_version: 1 as const,
+      ok: true,
+      status: "DISCONNECTED",
+      integration_id: integrationId,
+    };
+  }
+
+  private vendorLinkStateFor(vendorId: string) {
+    return this.repo.findVendorIntegration(vendorId).then((row) => {
+      const connected = row?.status === "CONNECTED";
+      return {
+        schema_version: 1 as const,
+        connected,
+        status: row?.status ?? "PENDING",
+        integration_id: row?.integrationId?.trim() || null,
+      };
+    });
+  }
+
+  private async disconnectVendorRow(
+    row: NonNullable<
+      Awaited<ReturnType<BillingBabaIntegrationRepository["findVendorIntegration"]>>
+    >,
+    audit: {
+      actor: "user_jwt" | "platform_hmac";
+      userId?: string;
+    },
+  ): Promise<string> {
+    if (row.status === "DISCONNECTED") {
+      return row.integrationId ?? "";
+    }
+    const integrationId = row.integrationId;
+    if (!integrationId) {
+      throw IntegrationErrors.invalidState("Integration has no integration_id");
+    }
     const preservedSettings = (row.settings ?? {}) as Record<string, unknown>;
     await this.db.transaction(async (tx) => {
       const txRepo = new BillingBabaIntegrationRepository(tx);
       await txRepo.revokeAllCredentials(integrationId);
       await recordIntegrationAudit(tx, {
         integrationId,
-        vendorId,
+        vendorId: row.vendorId,
         eventType: "integration.disconnected",
-        actor: "user_jwt",
-        accountId: userId,
-        metadata: {
-          note: "NW disconnected locally; Billing Baba may remain linked until disconnected on BB.",
-        },
+        actor: audit.actor,
+        accountId: audit.userId,
       });
       assertTransition("CONNECTED", "DISCONNECTED");
       await txRepo.updateIntegration(row.id, {
@@ -730,13 +794,49 @@ export class BillingBabaIntegrationService {
         outboundPartnerSecretRevokedAt: new Date(),
       });
     });
+    return integrationId;
+  }
+
+  async disconnect(vendorId: string, userId: string) {
+    const row = await this.repo.findVendorIntegration(vendorId);
+    if (!row) {
+      throw IntegrationErrors.integrationNotFound();
+    }
+    if (row.status !== "CONNECTED" || !row.integrationId) {
+      return {
+        schema_version: 1,
+        integration_id: row.integrationId,
+        status: "DISCONNECTED",
+        already_disconnected: true,
+        message: "Billing Baba integration is already disconnected.",
+      };
+    }
+
+    const integrationId = await this.disconnectVendorRow(row, {
+      actor: "user_jwt",
+      userId,
+    });
+
+    try {
+      await this.bbClient.platformDisconnect({
+        schema_version: 1,
+        nazdikwala_vendor_id: vendorId,
+      });
+    } catch {
+      await recordIntegrationAudit(this.db, {
+        integrationId,
+        vendorId,
+        eventType: "integration.disconnected_peer_failed",
+        actor: "user_jwt",
+        accountId: userId,
+      });
+    }
 
     return {
       schema_version: 1,
       integration_id: integrationId,
       status: "DISCONNECTED",
-      message:
-        "Disconnected on Nazdikwala. Billing Baba may still show this store as connected until the Billing Baba account owner disconnects there.",
+      message: "Disconnected from Billing Baba.",
     };
   }
 

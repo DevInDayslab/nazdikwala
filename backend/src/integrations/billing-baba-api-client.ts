@@ -85,6 +85,16 @@ export class BillingBabaApiClient {
     );
   }
 
+  async platformDisconnect(body: {
+    schema_version: number;
+    nazdikwala_vendor_id: string;
+  }): Promise<{ ok: boolean; status: string }> {
+    return this.postPlatform<{ ok: boolean; status: string }>(
+      "/integrations/nazdikwala/platform/disconnect",
+      body,
+    );
+  }
+
   async linkComplete(body: {
     schema_version: number;
     authorization_code: string;

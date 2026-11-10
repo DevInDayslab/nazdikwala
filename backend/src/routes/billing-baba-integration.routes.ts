@@ -18,6 +18,60 @@ export async function registerBillingBabaIntegrationRoutes(
       : null;
 
   app.post(
+    "/integrations/billing-baba/platform/link-state",
+    { preHandler: [platformHmac] },
+    async (request, reply) => {
+      const body = request.body as { nazdikwala_vendor_id?: string };
+      const vendorId = body?.nazdikwala_vendor_id?.trim();
+      if (!vendorId) {
+        return reply.status(400).send({
+          error: { code: "VALIDATION_ERROR", message: "nazdikwala_vendor_id required" },
+        });
+      }
+      if (!integrationService) {
+        return reply.status(503).send({
+          statusCode: 503,
+          message: "Integration is not configured",
+        });
+      }
+      const data = await integrationService.platformLinkState(vendorId);
+      return reply.send({ data });
+    },
+  );
+
+  app.post(
+    "/integrations/billing-baba/platform/disconnect",
+    { preHandler: [platformHmac] },
+    async (request, reply) => {
+      const body = request.body as {
+        nazdikwala_vendor_id?: string;
+        integration_id?: string;
+      };
+      const vendorId = body?.nazdikwala_vendor_id?.trim();
+      const integrationId = body?.integration_id?.trim();
+      if (!vendorId || !integrationId) {
+        return reply.status(400).send({
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "nazdikwala_vendor_id and integration_id required",
+          },
+        });
+      }
+      if (!integrationService) {
+        return reply.status(503).send({
+          statusCode: 503,
+          message: "Integration is not configured",
+        });
+      }
+      const data = await integrationService.platformDisconnect({
+        nazdikwala_vendor_id: vendorId,
+        integration_id: integrationId,
+      });
+      return reply.send({ data });
+    },
+  );
+
+  app.post(
     "/integrations/billing-baba/platform/refresh-linked-business",
     { preHandler: [platformHmac] },
     async (request, reply) => {

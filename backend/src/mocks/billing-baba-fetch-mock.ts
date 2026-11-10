@@ -32,6 +32,7 @@ const catalogItems: MockBbCatalogItem[] = [];
 let catalogFailMode: "none" | "timeout" | "503" = "none";
 let webhookFailCode: string | null = null;
 const recordedWebhooks: Array<{ path: string; body: unknown }> = [];
+const recordedPlatformPosts: string[] = [];
 export const MOCK_BB_ITEMS_PATH =
   "/integrations/nazdikwala/catalog/items";
 
@@ -44,6 +45,11 @@ export function resetBillingBabaMock() {
   catalogFailMode = "none";
   webhookFailCode = null;
   recordedWebhooks.length = 0;
+  recordedPlatformPosts.length = 0;
+}
+
+export function getRecordedPlatformPosts() {
+  return [...recordedPlatformPosts];
 }
 
 export function setBillingBabaWebhookFailCode(code: string | null) {
@@ -243,6 +249,24 @@ export function installBillingBabaFetchMock(apiBaseUrl: string) {
             integration_id: integrationId,
             billing_baba_business_id: challenge.businessId,
             expires_at: new Date(Date.now() + 120_000).toISOString(),
+          },
+        }),
+        { status: 200 },
+      );
+    }
+
+    if (
+      path.includes("/integrations/nazdikwala/platform/disconnect") ||
+      path.includes("/integrations/nazdikwala/platform/linked-business-display") ||
+      path.includes("/integrations/nazdikwala/platform/refresh-vendor-display")
+    ) {
+      recordedPlatformPosts.push(path);
+      return new Response(
+        JSON.stringify({
+          data: {
+            ok: true,
+            status: "DISCONNECTED",
+            business_display_name: "Mock BB Business",
           },
         }),
         { status: 200 },

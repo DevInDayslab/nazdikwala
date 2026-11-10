@@ -9,6 +9,7 @@ import type { FastifyInstance } from "fastify";
 import { PARTNER_NONCE_HEADER } from "../src/middleware/partner-hmac.js";
 import { signPartnerPayload } from "../src/utils/partner-hmac.js";
 import {
+  getRecordedPlatformPosts,
   installBillingBabaFetchMock,
   resetBillingBabaMock,
   seedBillingBabaChallenge,
@@ -478,12 +479,30 @@ describe(
           },
         });
         expect(disconnect.statusCode).toBe(200);
+        expect(
+          getRecordedPlatformPosts().some((p) =>
+            p.includes("platform/disconnect"),
+          ),
+        ).toBe(true);
 
         const before =
           await app.repos!.integration.findByIntegrationId(
             (linked.json() as { integration_id: string }).integration_id,
           );
         expect(before?.status).toBe("DISCONNECTED");
+
+        const disconnectAgain = await app.inject({
+          method: "POST",
+          url: "/v1/vendors/me/integrations/billing-baba/disconnect",
+          headers: { authorization: `Bearer ${token}` },
+          payload: {
+            schema_version: 1,
+            idempotency_key: randomUUID(),
+          },
+        });
+        expect(disconnectAgain.statusCode).toBe(200);
+        const againJson = disconnectAgain.json() as { already_disconnected?: boolean };
+        expect(againJson.already_disconnected).toBe(true);
 
         const reconnect = await app.inject({
           method: "POST",

@@ -245,8 +245,8 @@ Rotation grace: `INTEGRATION_OPERATIONAL_DEFAULTS.credentialRotationGraceHours` 
 
 | ID | Behavior | NW | BB | Notes |
 |----|----------|----|----|-------|
-| NW-INT-011 | disconnect | ⚠️ | ✅ BB | **NW does not call BB** — [AMENDMENT_v5.3_peer_lifecycle](./AMENDMENT_v5.3_peer_lifecycle.md) |
-| BB-INT-011 | disconnect | — | ✅ BB | |
+| NW-INT-011 | disconnect | ✅ | ✅ BB | JWT disconnect + Platform-HMAC `platform/disconnect`; notifies BB best-effort |
+| BB-INT-011 | disconnect | ✅ BB | ✅ BB | JWT + `platform/disconnect`; notifies NW; idempotent; status reconciles via `platform/link-state` |
 | NW-INT-012 | credentials/rotate | ⚠️ | ✅ BB | NW **service only**; no vendor HTTP route |
 | SYNC-070 | reconnect | ✅ | ✅ BB | `RECONNECT_REQUIRES_RELINK`; re-link via `link/complete` |
 | — | platform-secret rotate | ✅ | ✅ BB | Admin / BB owner |
@@ -422,7 +422,7 @@ NW-only marketplace holds until consume/release; does not call BB godown APIs. R
 
 | Action | NW DB | BB call |
 |--------|-------|---------|
-| disconnect | Revoke creds, `DISCONNECTED`, clear `integration_id` on vendor row | **None** |
+| disconnect | Revoke creds, `DISCONNECTED`; retains `integration_id`; `POST .../platform/disconnect` for BB-initiated peer disconnect | **Platform-HMAC to BB** on vendor JWT disconnect |
 | reconnect | New partner secret, `CONNECTED` | **None** |
 
 Risk: BB may still show CONNECTED until operator uses BB disconnect — document for ops.

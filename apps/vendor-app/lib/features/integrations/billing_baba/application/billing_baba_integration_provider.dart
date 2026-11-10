@@ -183,9 +183,25 @@ class BillingBabaIntegrationNotifier extends Notifier<BillingBabaIntegrationStat
     state = state.copyWith(isBusy: true, clearError: true);
     try {
       await _repo.disconnect();
+      state = state.copyWith(
+        step: BillingBabaIntegrationStep.dashboard,
+        status: const BillingBabaIntegrationStatus(connected: false),
+        isBusy: false,
+        clearPreview: true,
+        clearError: true,
+      );
       await refresh();
     } on Object catch (e) {
-      state = state.copyWith(isBusy: false, errorMessage: _message(e));
+      final text = _message(e);
+      if (text.toLowerCase().contains('not connected')) {
+        state = state.copyWith(
+          status: const BillingBabaIntegrationStatus(connected: false),
+          isBusy: false,
+          clearError: true,
+        );
+        return;
+      }
+      state = state.copyWith(isBusy: false, errorMessage: text);
     }
   }
 

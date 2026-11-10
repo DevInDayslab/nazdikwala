@@ -9,11 +9,11 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
-import '../application/auth_provider.dart';
 import '../../vendor/application/vendor_home.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
 import '../../vendor/data/vendor_profile_local_store.dart';
 import '../../vendor/domain/vendor_profile.dart';
+import '../application/auth_provider.dart';
 
 class OtpScreen extends ConsumerStatefulWidget {
   const OtpScreen({
@@ -169,6 +169,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   }
 
   Future<void> _goToPostAuthHome() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final cached = ref.read(vendorProfileLocalStoreProvider).loadProfile();
     if (cached != null) {
       if (!mounted) return;

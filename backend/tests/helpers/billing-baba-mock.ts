@@ -1,4 +1,5 @@
 export {
+  getRecordedPlatformPosts,
   installBillingBabaFetchMock,
   resetBillingBabaMock,
   seedBillingBabaChallenge,

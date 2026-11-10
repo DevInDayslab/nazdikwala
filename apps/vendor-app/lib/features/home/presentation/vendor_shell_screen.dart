@@ -1034,9 +1034,9 @@ class _DashboardSkeleton extends StatelessWidget {
                 ],
               ),
             ),
-            // Scrollable body area
+            // Scrollable body — avoids overflow while IME is still open after OTP login
             Expanded(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: r.screenInsets(top: r.rh(16), bottom: r.rh(24)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

@@ -29,15 +29,12 @@ class BillingBabaIntegrationScreen extends ConsumerWidget {
         elevation: 0,
         scrolledUnderElevation: 0.5,
         actions: [
-          IconButton(
-            tooltip: state.connected ? 'Resync' : 'Refresh',
-            onPressed: state.isBusy
-                ? null
-                : state.connected
-                    ? notifier.resync
-                    : notifier.refresh,
-            icon: Icon(LucideIcons.refreshCw, size: r.rw(20)),
-          ),
+          if (state.connected)
+            IconButton(
+              tooltip: 'Resync',
+              onPressed: state.isBusy ? null : notifier.resync,
+              icon: Icon(LucideIcons.refreshCw, size: r.rw(20)),
+            ),
         ],
       ),
       body: ListView(
