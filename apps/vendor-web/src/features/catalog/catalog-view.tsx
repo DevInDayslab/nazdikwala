@@ -15,6 +15,7 @@ import {
   StatusBadge,
 } from "@/components/vendor/ui";
 import { getApiErrorMessage } from "@/features/auth/auth-context";
+import { CatalogProductActions } from "@/features/catalog/catalog-product-actions";
 import {
   createCatalogSection,
   deleteCatalogSection,
@@ -84,7 +85,7 @@ export function CatalogView() {
       {error ? <ErrorState message={error} /> : null}
       <Panel
         action={
-          <div className="filters-row" style={{ marginBottom: 0 }}>
+          <div className="filters-row filters-row--inline-pair" style={{ marginBottom: 0 }}>
             <input
               onChange={(event) => setSectionName(event.target.value)}
               placeholder="New section"
@@ -136,7 +137,7 @@ export function CatalogView() {
         {products.length === 0 ? (
           <EmptyState label="No products yet." />
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap table-wrap--menus">
             <table className="data-table">
               <thead>
                 <tr>
@@ -154,9 +155,11 @@ export function CatalogView() {
                     <td>{formatMinor(asNumber(product.priceMinor))}</td>
                     <td>
                       <input
+                        className="catalog-stock-input"
                         defaultValue={asNumber(product.stockQuantity ?? product.stockLeft)}
+                        inputMode="numeric"
                         onBlur={(event) => void saveStock(product, event.target.value)}
-                        style={{ width: 72 }}
+                        type="text"
                       />
                     </td>
                     <td>
@@ -165,24 +168,17 @@ export function CatalogView() {
                       />
                     </td>
                     <td className="actions-cell">
-                      <button className="link-button" onClick={() => void toggle(product)} type="button">
-                        Toggle
-                      </button>
-                      <Link className="detail-link" href={`/catalog/${asString(product.id)}`}>
-                        Edit
-                      </Link>
-                      <button
-                        className="link-button"
-                        onClick={() =>
+                      <CatalogProductActions
+                        isAvailable={product.isAvailable !== false}
+                        onDelete={() =>
                           void (async () => {
                             await deleteProduct(asString(product.id));
                             await load();
                           })()
                         }
-                        type="button"
-                      >
-                        Delete
-                      </button>
+                        onToggle={() => void toggle(product)}
+                        productId={asString(product.id)}
+                      />
                     </td>
                   </tr>
                 ))}

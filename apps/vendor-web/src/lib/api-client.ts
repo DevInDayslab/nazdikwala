@@ -5,9 +5,11 @@ import {
   persistAuthSession,
 } from "./auth-storage";
 import type { ApiError, AuthSession } from "./types";
+import { normalizeApiBaseUrl } from "./api-base";
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/v1";
+export const API_BASE = normalizeApiBaseUrl(
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/v1",
+);
 
 export function resolveMediaUrl(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -28,9 +30,13 @@ let refreshPromise: Promise<string | null> | null = null;
 
 function parseError(response: Response, body: unknown): ApiError {
   const payload = body as { message?: string };
+  const message = payload.message ?? response.statusText ?? "Request failed";
+  if (response.status === 404 && message.includes("Route POST:")) {
+    console.error("[api]", message, { apiBase: API_BASE });
+  }
   return {
     statusCode: response.status,
-    message: payload.message ?? response.statusText ?? "Request failed",
+    message,
   };
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { normalizeApiBaseUrl } from "../src/lib/api-base";
 import {
   allowsBackendOtp,
   paymentConfirmPayload,
@@ -31,6 +32,20 @@ describe("vendor home gate", () => {
         verificationStatus: "VERIFIED",
       }),
     ).toBe("/");
+  });
+});
+
+describe("API base URL", () => {
+  test("appends /v1 when missing", () => {
+    expect(normalizeApiBaseUrl("http://localhost:8080")).toBe(
+      "http://localhost:8080/v1",
+    );
+  });
+
+  test("keeps existing /v1 suffix", () => {
+    expect(normalizeApiBaseUrl("http://localhost:8080/v1/")).toBe(
+      "http://localhost:8080/v1",
+    );
   });
 });
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { Clock, CreditCard, QrCode, Tag } from "lucide-react";
 import Link from "next/link";
 
 import {
@@ -9,6 +10,7 @@ import {
   EmptyState,
   ErrorState,
   formatMinor,
+  PageBackNav,
   PageHeader,
   Panel,
   StatusBadge,
@@ -18,9 +20,11 @@ import { resolveMediaUrl } from "@/lib/api-client";
 import { uploadImageFile } from "@/lib/media";
 import { qrSvg } from "@/lib/qr";
 import { shopQrPayload } from "@/lib/vendor-home";
+import { displayBusinessName } from "@/lib/billing-baba-integration-types";
 import {
   createCoupon,
   deleteCoupon,
+  getBillingBabaIntegrationStatus,
   listCoupons,
   updateCouponActive,
   updateOperatingHours,
@@ -35,10 +39,34 @@ export function StoreHubView() {
   const { vendor, refreshVendor } = useAuth();
   const [name, setName] = useState(vendor?.name ?? "");
   const [error, setError] = useState<string | null>(null);
+  const [billingBabaSubtitle, setBillingBabaSubtitle] =
+    useState("Billing Baba POS");
 
   useEffect(() => {
     setName(vendor?.name ?? "");
   }, [vendor]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getBillingBabaIntegrationStatus()
+      .then((status) => {
+        if (cancelled) return;
+        if (status.connected) {
+          const business = displayBusinessName(status);
+          setBillingBabaSubtitle(
+            business ? `Billing Baba · ${business}` : "Billing Baba · Linked",
+          );
+          return;
+        }
+        setBillingBabaSubtitle("Billing Baba POS");
+      })
+      .catch(() => {
+        if (!cancelled) setBillingBabaSubtitle("Billing Baba POS");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function saveName() {
     try {
@@ -65,12 +93,43 @@ export function StoreHubView() {
         </div>
       </Panel>
       <Panel title="Settings">
-        <div className="actions-row">
-          <Link className="detail-link" href="/store/hours">Operating hours</Link>
-          <Link className="detail-link" href="/store/payment">Payment & fulfillment</Link>
-          <Link className="detail-link" href="/store/qr">Shop QR</Link>
-          <Link className="detail-link" href="/store/offers">Offers</Link>
+        <div className="store-settings-grid">
+          <Link className="store-settings-tile" href="/store/hours">
+            <span className="store-settings-tile-icon" aria-hidden>
+              <Clock size={22} strokeWidth={1.75} />
+            </span>
+            <span className="store-settings-tile-label">Operating hours</span>
+          </Link>
+          <Link className="store-settings-tile" href="/store/payment">
+            <span className="store-settings-tile-icon" aria-hidden>
+              <CreditCard size={22} strokeWidth={1.75} />
+            </span>
+            <span className="store-settings-tile-label">Payment &amp; fulfillment</span>
+          </Link>
+          <Link className="store-settings-tile" href="/store/qr">
+            <span className="store-settings-tile-icon" aria-hidden>
+              <QrCode size={22} strokeWidth={1.75} />
+            </span>
+            <span className="store-settings-tile-label">Shop QR</span>
+          </Link>
+          <Link className="store-settings-tile" href="/store/offers">
+            <span className="store-settings-tile-icon" aria-hidden>
+              <Tag size={22} strokeWidth={1.75} />
+            </span>
+            <span className="store-settings-tile-label">Offers</span>
+          </Link>
         </div>
+        <Link className="integration-store-link" href="/integrations">
+          <span>
+            <strong>Billing Baba POS</strong>
+            <p className="muted small" style={{ margin: "4px 0 0" }}>
+              {billingBabaSubtitle}
+            </p>
+          </span>
+          <span aria-hidden className="muted">
+            →
+          </span>
+        </Link>
       </Panel>
     </>
   );
@@ -101,6 +160,7 @@ export function StoreHoursView() {
 
   return (
     <>
+      <PageBackNav href="/store" label="Back to store" />
       <PageHeader title="Operating hours" />
       {error ? <ErrorState message={error} /> : null}
       <Panel>
@@ -176,6 +236,7 @@ export function StorePaymentView() {
 
   return (
     <>
+      <PageBackNav href="/store" label="Back to store" />
       <PageHeader title="Payment & fulfillment" />
       {error ? <ErrorState message={error} /> : null}
       <Panel>
@@ -210,6 +271,7 @@ export function StoreQrView() {
 
   return (
     <>
+      <PageBackNav href="/store" label="Back to store" />
       <PageHeader title="Shop QR" description="Customers scan this to open your shop." />
       <Panel>
         <div className="qr-box" dangerouslySetInnerHTML={{ __html: svg }} />
@@ -247,6 +309,7 @@ export function StoreOffersView() {
 
   return (
     <>
+      <PageBackNav href="/store" label="Back to store" />
       <PageHeader title="Offers" description="Percentage coupons, same as the vendor app." />
       {error ? <ErrorState message={error} /> : null}
       <Panel title="Create coupon">
