@@ -20,17 +20,19 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
   const { vendor, logout, isAuthenticated, isLoading } = useAuth();
   const [navOpen, setNavOpen] = useState(false);
 
+  const home = vendorHomeDestination(vendor);
+  const shellReady = !isLoading && isAuthenticated && home === "/";
+
   useEffect(() => {
     if (isLoading) return;
     if (!isAuthenticated) {
       router.replace("/login");
       return;
     }
-    const dest = vendorHomeDestination(vendor);
-    if (dest !== "/") {
-      router.replace(dest);
+    if (home !== "/" && pathname !== home) {
+      router.replace(home);
     }
-  }, [isAuthenticated, isLoading, router, vendor]);
+  }, [home, isAuthenticated, isLoading, pathname, router]);
 
   useEffect(() => {
     setNavOpen(false);
@@ -57,8 +59,17 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
     return null;
   }
 
-  if (isLoading || vendorHomeDestination(vendor) !== "/") {
-    return <VendorShellSkeleton />;
+  if (!shellReady) {
+    return (
+      <>
+        <VendorShellSkeleton />
+        {isAuthenticated ? (
+          <div className="visually-hidden" aria-hidden>
+            {children}
+          </div>
+        ) : null}
+      </>
+    );
   }
 
   return (

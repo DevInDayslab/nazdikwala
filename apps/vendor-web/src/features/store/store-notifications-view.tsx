@@ -45,14 +45,14 @@ export function StoreNotificationsView() {
       />
       {error ? <ErrorState message={error} /> : null}
       <Panel title="Orders">
-        <motionPrefRow
+        <MotionPrefRow
           checked={popupOn}
           description="Shows a dialog on Overview and other pages when a customer places a new order that needs your acceptance."
           disabled={saving}
           label="On-screen order alerts"
           onChange={(next) => void patch({ orderPopupAlertsEnabled: next })}
         />
-        <motionPrefRow
+        <MotionPrefRow
           checked={inboxOn}
           description="Adds new order and payment updates to the notification bell (and push, when configured)."
           disabled={saving}
@@ -64,7 +64,7 @@ export function StoreNotificationsView() {
   );
 }
 
-function motionPrefRow({
+function MotionPrefRow({
   checked,
   description,
   disabled,

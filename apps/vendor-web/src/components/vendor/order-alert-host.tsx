@@ -41,6 +41,11 @@ export function OrderAlertHost() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const shownRef = useRef(new Set<string>());
+  const pathnameRef = useRef(pathname);
+
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
 
   const popupEnabled = vendor?.orderPopupAlertsEnabled !== false;
 
@@ -49,7 +54,7 @@ export function OrderAlertHost() {
       if (!popupEnabled || !vendor?.id) return;
       if (orderStatus !== "PENDING_VENDOR_ACCEPTANCE") return;
       if (shownRef.current.has(orderId)) return;
-      if (pathname === `/orders/${orderId}`) return;
+      if (pathnameRef.current === `/orders/${orderId}`) return;
 
       try {
         const order = await getOrder(orderId);
@@ -70,7 +75,7 @@ export function OrderAlertHost() {
         // popup must not break the dashboard
       }
     },
-    [pathname, popupEnabled, vendor?.id],
+    [popupEnabled, vendor?.id],
   );
 
   useEffect(() => {
@@ -125,7 +130,7 @@ export function OrderAlertHost() {
 
   return (
     <div className="order-alert-layer" role="presentation">
-      <motionSafeBackdrop onDismiss={dismiss} />
+      <MotionSafeBackdrop onDismiss={dismiss} />
       <OrderAlertCard
         alert={alert}
         busy={busy}
@@ -142,7 +147,7 @@ export function OrderAlertHost() {
   );
 }
 
-function motionSafeBackdrop({ onDismiss }: { onDismiss: () => void }) {
+function MotionSafeBackdrop({ onDismiss }: { onDismiss: () => void }) {
   return (
     <button
       aria-label="Dismiss order alert"

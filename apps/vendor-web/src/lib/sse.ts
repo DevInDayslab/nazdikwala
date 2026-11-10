@@ -3,10 +3,77 @@ import { getStoredAccessToken } from "./auth-storage";
 
 export type SseEventHandler = (event: Record<string, unknown>) => void;
 
+type SseStatusHandler = (connected: boolean) => void;
+
+type SseChannel = {
+  eventListeners: Set<SseEventHandler>;
+  statusListeners: Set<SseStatusHandler>;
+  disposeConnection: (() => void) | null;
+};
+
+const channels = new Map<string, SseChannel>();
+
+function getChannel(path: string): SseChannel {
+  let channel = channels.get(path);
+  if (!channel) {
+    channel = {
+      eventListeners: new Set(),
+      statusListeners: new Set(),
+      disposeConnection: null,
+    };
+    channels.set(path, channel);
+  }
+  return channel;
+}
+
+function ensureChannelConnection(path: string, channel: SseChannel) {
+  if (channel.disposeConnection) return;
+  channel.disposeConnection = openSseConnection(
+    path,
+    (event) => {
+      for (const listener of channel.eventListeners) {
+        listener(event);
+      }
+    },
+    (connected) => {
+      for (const listener of channel.statusListeners) {
+        listener(connected);
+      }
+    },
+  );
+}
+
+function maybeTeardownChannel(path: string, channel: SseChannel) {
+  if (channel.eventListeners.size > 0 || channel.statusListeners.size > 0) {
+    return;
+  }
+  channel.disposeConnection?.();
+  channel.disposeConnection = null;
+  channels.delete(path);
+}
+
+/** One HTTP stream per path; multiple UI subscribers share it (avoids dev connection starvation). */
 export function subscribeSse(
   path: string,
   onEvent: SseEventHandler,
-  onStatus?: (connected: boolean) => void,
+  onStatus?: SseStatusHandler,
+) {
+  const channel = getChannel(path);
+  channel.eventListeners.add(onEvent);
+  if (onStatus) channel.statusListeners.add(onStatus);
+  ensureChannelConnection(path, channel);
+
+  return () => {
+    channel.eventListeners.delete(onEvent);
+    if (onStatus) channel.statusListeners.delete(onStatus);
+    maybeTeardownChannel(path, channel);
+  };
+}
+
+function openSseConnection(
+  path: string,
+  onEvent: SseEventHandler,
+  onStatus?: SseStatusHandler,
 ) {
   let disposed = false;
   let abort: AbortController | null = null;
