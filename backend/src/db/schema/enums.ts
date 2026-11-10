@@ -259,6 +259,7 @@ export const integrationOutboundStatusEnum = pgEnum("integration_outbound_status
   "PENDING",
   "SENT",
   "FAILED",
+  "PEER_NOT_READY",
 ]);
 
 export const integrationReservationStatusEnum = pgEnum(

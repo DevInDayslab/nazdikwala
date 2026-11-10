@@ -7,12 +7,17 @@ import {
 } from "../clients/billing-baba-outbound.client.js";
 import type { Repositories } from "../repositories/index.js";
 import type { BillingBabaService } from "./billing-baba-integration.service.js";
-import { isPgUniqueViolation } from "../utils/errors.js";
 
 const MAX_ATTEMPTS = 8;
 
+const PEER_NOT_READY_HTTP = new Set([404, 405, 501]);
+
 function backoffMs(attempts: number, capMs: number) {
   return Math.min(capMs, 2 ** attempts * 1_000);
+}
+
+function isPeerNotReadyHttp(status: number): boolean {
+  return PEER_NOT_READY_HTTP.has(status);
 }
 
 export class IntegrationOutboxService {
@@ -132,9 +137,25 @@ export class IntegrationOutboxService {
         error?: { code?: string; retryable?: boolean };
       };
       const code = json.error?.code ?? `HTTP_${response.status}`;
+      if (code === "UNIT_NOT_MAPPED") {
+        await this.repos.integrationOps.updateOutbound(row.id, {
+          status: "FAILED",
+          attempts: row.attempts + 1,
+          lastErrorCode: code,
+        });
+        return;
+      }
+      if (isPeerNotReadyHttp(response.status)) {
+        await this.schedulePeerNotReadyRetry(
+          row.id,
+          row.attempts + 1,
+          code,
+        );
+        return;
+      }
       const retryable =
         json.error?.retryable ?? (response.status >= 500 || response.status === 429);
-      if (code === "UNIT_NOT_MAPPED" || !retryable) {
+      if (!retryable) {
         await this.repos.integrationOps.updateOutbound(row.id, {
           status: "FAILED",
           attempts: row.attempts + 1,
@@ -146,6 +167,29 @@ export class IntegrationOutboxService {
     } catch {
       await this.scheduleRetry(row.id, row.attempts + 1, "BB_NOT_CONFIGURED");
     }
+  }
+
+  private async schedulePeerNotReadyRetry(
+    id: string,
+    attempts: number,
+    code: string,
+  ) {
+    const max = this.config.integrationOutboxPeerNotReadyMaxAttempts;
+    if (attempts >= max) {
+      await this.repos.integrationOps.updateOutbound(id, {
+        status: "PEER_NOT_READY",
+        attempts,
+        lastErrorCode: "PEER_NOT_READY",
+      });
+      return;
+    }
+    const backoff = this.config.integrationOutboxPeerNotReadyBackoffMs;
+    await this.repos.integrationOps.updateOutbound(id, {
+      status: "PENDING",
+      attempts,
+      lastErrorCode: code,
+      nextRetryAt: new Date(Date.now() + backoff),
+    });
   }
 
   private async scheduleRetry(id: string, attempts: number, code: string) {
@@ -166,6 +210,11 @@ export class IntegrationOutboxService {
           backoffMs(attempts, this.config.integrationOutboxBackoffMaxMs),
       ),
     });
+  }
+
+  /** Idempotent: moves terminal peer-not-ready / HTTP_404 failures back to PENDING. */
+  async requeuePeerNotReadyDeliveries(limit = 500): Promise<{ requeued: number }> {
+    return this.repos.integrationOps.requeuePeerNotReadyOutbound(limit);
   }
 
   buildMovementIntentEnvelope(input: {

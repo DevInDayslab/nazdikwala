@@ -12,6 +12,9 @@ const MIGRATIONS = [
   "0033_integration_partner_credentials.sql",
   "0034_integration_phase_c.sql",
   "0035_integration_phase_d.sql",
+  "0036_integration_platform_secrets.sql",
+  "0037_billing_baba_integration_auth.sql",
+  "0038_integration_outbound_peer_not_ready.sql",
 ] as const;
 
 function urlWithDb(databaseUrl: string, dbName: string) {
@@ -131,6 +134,15 @@ const checks = await client<{ name: string; ok: boolean }[]>`
            WHERE table_name = 'integration_entity_mappings'
              AND column_name = 'nazdikwala_order_id'
          )
+  UNION ALL
+  SELECT 'peer_not_ready_enum',
+         EXISTS (
+           SELECT 1
+           FROM pg_enum e
+           JOIN pg_type t ON e.enumtypid = t.oid
+           WHERE t.typname = 'integration_outbound_status'
+             AND e.enumlabel = 'PEER_NOT_READY'
+         )
 `;
 
 await client.end();
@@ -141,8 +153,8 @@ await adminDrop.end();
 
 const failed = checks.filter((row) => !row.ok);
 if (failed.length > 0) {
-  console.error("Fresh 0031→0035 checks failed:", failed);
+  console.error("Fresh integration migration checks failed:", failed);
   process.exit(1);
 }
 
-console.info("Fresh 0031→0035 migrations OK");
+console.info("Fresh integration migrations OK");

@@ -73,6 +73,27 @@ export async function registerBillingBabaIntegrationRoutes(
   }
 
   app.post(
+    "/integrations/billing-baba/outbox/requeue-peer-not-ready",
+    { preHandler: adminRotate },
+    async (_request, reply) => {
+      const outbox = app.services?.integrationOutbox;
+      if (!outbox) {
+        return reply.status(503).send({
+          statusCode: 503,
+          message: "Integration outbox is not configured",
+        });
+      }
+      const result = await outbox.requeuePeerNotReadyDeliveries();
+      return reply.send({
+        data: {
+          schema_version: 1,
+          requeued: result.requeued,
+        },
+      });
+    },
+  );
+
+  app.post(
     "/integrations/billing-baba/platform-secret/outbound/rotate",
     { preHandler: adminRotate },
     async (_request, reply) => {

@@ -7,6 +7,7 @@ import {
   isNull,
   lt,
   lte,
+  or,
   sql,
 } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
@@ -359,6 +360,30 @@ export class IntegrationOpsRepository {
       )
       .returning();
     return rows[0] ?? null;
+  }
+
+  async requeuePeerNotReadyOutbound(limit: number): Promise<{ requeued: number }> {
+    const result = await this.db.execute(sql`
+      WITH picked AS (
+        SELECT id
+        FROM integration_outbound_deliveries
+        WHERE status = 'PEER_NOT_READY'
+           OR (status = 'FAILED' AND last_error_code LIKE 'HTTP_404%')
+        ORDER BY updated_at ASC
+        LIMIT ${limit}
+      )
+      UPDATE integration_outbound_deliveries AS d
+      SET
+        status = 'PENDING',
+        attempts = 0,
+        next_retry_at = now(),
+        updated_at = now()
+      FROM picked
+      WHERE d.id = picked.id
+      RETURNING d.id
+    `);
+    const rows = IntegrationOpsRepository.rowsFromExecute(result);
+    return { requeued: rows.length };
   }
 
   async createReservation(input: typeof integrationMarketplaceReservations.$inferInsert) {

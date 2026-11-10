@@ -50,10 +50,10 @@ export interface Env {
   devRelocateSecret: string;
   billingBabaApi: string;
   billingBabaFetchMock: boolean;
-  /** ASSUMPTION: not confirmed by Ishu — relative path on BILLING_BABA_API for entity webhooks */
-  billingBabaWebhookEntityPath: string;
   billingBabaWebhookOrdersPath: string;
   billingBabaWebhookMovementPath: string;
+  integrationOutboxPeerNotReadyBackoffMs: number;
+  integrationOutboxPeerNotReadyMaxAttempts: number;
   integrationSyncStaleMs: number;
   integrationOutboxPollMs: number;
   /** Max per-attempt outbox retry delay cap (ms); default 60000 */

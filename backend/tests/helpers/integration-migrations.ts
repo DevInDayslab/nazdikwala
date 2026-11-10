@@ -66,4 +66,16 @@ export async function ensureIntegrationMigrations(client: postgres.Sql) {
   if (orderMappingCol.length === 0) {
     await applySqlFile(client, INTEGRATION_MIGRATIONS[4]);
   }
+
+  const peerNotReady = await client<{ enumlabel: string }[]>`
+    SELECT e.enumlabel
+    FROM pg_enum e
+    JOIN pg_type t ON e.enumtypid = t.oid
+    WHERE t.typname = 'integration_outbound_status'
+      AND e.enumlabel = 'PEER_NOT_READY'
+    LIMIT 1
+  `;
+  if (peerNotReady.length === 0) {
+    await applySqlFile(client, "0038_integration_outbound_peer_not_ready.sql");
+  }
 }

@@ -147,7 +147,10 @@ export class PlatformSecretService {
   }
 
   async getPrimaryOutboundToBillingBabaSecret(): Promise<string> {
-    if (this.integration.billingBabaOutboundPlatformSecret) {
+    if (
+      process.env.API_ENV !== "production" &&
+      this.integration.billingBabaOutboundPlatformSecret
+    ) {
       return this.integration.billingBabaOutboundPlatformSecret;
     }
     const secrets = await this.getOutboundToBillingBabaSigningSecrets();

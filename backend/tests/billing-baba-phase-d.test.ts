@@ -812,4 +812,79 @@ describe("billing baba integration phase D", () => {
     },
     { timeout: 60_000 },
   );
+
+  it(
+    "BB webhook 404 schedules peer-not-ready retry then terminal PEER_NOT_READY",
+    async () => {
+      if (!hasDatabase) return;
+      app.config.integrationOutboxPeerNotReadyMaxAttempts = 2;
+      app.config.integrationOutboxPeerNotReadyBackoffMs = 0;
+      resetBillingBabaMock();
+      setBillingBabaWebhookFailCode("404");
+      const key = `peer404:${randomUUID()}`;
+      await app.services!.integrationOutbox.enqueueOrderWebhook({
+        integrationId,
+        vendorIntegrationId,
+        envelope: { ping: true },
+        idempotencyKey: key,
+      });
+      await app.services!.integrationOutbox.processPending(5);
+      const client = postgres(process.env.DATABASE_URL!, { max: 1 });
+      let rows = await client`
+        SELECT status, last_error_code, attempts FROM integration_outbound_deliveries
+        WHERE idempotency_key = ${key}
+      `;
+      expect(rows[0]?.status).toBe("PENDING");
+      expect(Number(rows[0]?.attempts)).toBe(1);
+      await client`
+        UPDATE integration_outbound_deliveries
+        SET next_retry_at = now()
+        WHERE idempotency_key = ${key}
+      `;
+      await app.services!.integrationOutbox.processPending(5);
+      rows = await client`
+        SELECT status, last_error_code FROM integration_outbound_deliveries
+        WHERE idempotency_key = ${key}
+      `;
+      expect(rows[0]?.status).toBe("PEER_NOT_READY");
+      expect(rows[0]?.last_error_code).toBe("PEER_NOT_READY");
+      await client.end();
+    },
+    { timeout: 60_000 },
+  );
+
+  it(
+    "requeue peer-not-ready outbox is idempotent",
+    async () => {
+      if (!hasDatabase) return;
+      app.config.integrationOutboxPeerNotReadyMaxAttempts = 1;
+      app.config.integrationOutboxPeerNotReadyBackoffMs = 0;
+      resetBillingBabaMock();
+      setBillingBabaWebhookFailCode("404");
+      const key = `requeue:${randomUUID()}`;
+      await app.services!.integrationOutbox.enqueueOrderWebhook({
+        integrationId,
+        vendorIntegrationId,
+        envelope: { ping: true },
+        idempotencyKey: key,
+      });
+      await app.services!.integrationOutbox.processPending(5);
+      const first =
+        await app.services!.integrationOutbox.requeuePeerNotReadyDeliveries();
+      expect(first.requeued).toBeGreaterThanOrEqual(1);
+      setBillingBabaWebhookFailCode(null);
+      await app.services!.integrationOutbox.processPending(5);
+      const client = postgres(process.env.DATABASE_URL!, { max: 1 });
+      const rows = await client`
+        SELECT status FROM integration_outbound_deliveries
+        WHERE idempotency_key = ${key}
+      `;
+      expect(rows[0]?.status).toBe("SENT");
+      const second =
+        await app.services!.integrationOutbox.requeuePeerNotReadyDeliveries();
+      expect(second.requeued).toBe(0);
+      await client.end();
+    },
+    { timeout: 60_000 },
+  );
 });

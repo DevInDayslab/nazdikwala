@@ -27,7 +27,10 @@ This file records gaps between the frozen Nazdikwala ↔ Billing Baba integratio
 - **Vendor preview:** `POST /v1/vendors/me/integrations/billing-baba/link/preview` retained for confirmation UX — product decision pending.
 - **Order status:** Inbound BB `status_updated` cannot move NW orders backward from `DELIVERED` / terminal states; late `accepted`/`rejected` logged as `STALE_ORDER_STATUS`.
 - **Preview schema:** Request/response for `link/preview` not fully confirmed; isolated in `BillingBabaApiClient.linkPreview`. **ASSUMPTION: not confirmed by Ishu.**
-- **Reconnect:** NW reuses `integration_id` for `DISCONNECTED` / `ERROR` / `PENDING` rows; active `CONNECTED` → `409` `INTEGRATION_ALREADY_LINKED`.
+- **Reconnect:** `POST .../reconnect` returns `409` `RECONNECT_REQUIRES_RELINK` (no local credential restore). Re-link uses normal `link/complete` and preserves `integration_id` + entity mappings when BB returns the same id.
+- **Disconnect (NW local):** Does not call BB (v5.3 deferred). Retains `integration_id` for re-link; ops note that BB may stay connected until BB owner disconnects there.
+- **Outbox:** BB webhook HTTP 404/405/501 → retryable `PEER_NOT_READY` with long backoff; admin `POST .../outbox/requeue-peer-not-ready`.
+- **Env:** Removed unused `BILLING_BABA_WEBHOOK_ENTITY_PATH`; movement default `webhooks/nazdikwala/movement`. Production rejects `BILLING_BABA_FETCH_MOCK` and `BILLING_BABA_OUTBOUND_PLATFORM_SECRET`.
 
 ## Action for contract owners
 

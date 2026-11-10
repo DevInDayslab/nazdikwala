@@ -220,6 +220,19 @@ export class BillingBabaIntegrationService {
       integrationId = authorize.integration_id;
       billingBabaBusinessId = authorize.billing_baba_business_id;
 
+      const existingForLink =
+        await this.repo.findVendorIntegration(input.vendorId);
+      if (
+        existingForLink?.integrationId &&
+        existingForLink.integrationId !== integrationId
+      ) {
+        throw IntegrationErrors.peerError(
+          "Billing Baba returned a different integration_id than this vendor's prior link. Use the correct Billing Baba business or contact support.",
+          409,
+          false,
+        );
+      }
+
       await this.db.transaction(async (tx) => {
         const txRepo = new BillingBabaIntegrationRepository(tx);
         const row = await txRepo.lockVendorIntegrationRow(input.vendorId);
@@ -251,6 +264,14 @@ export class BillingBabaIntegrationService {
         integration_id: integrationId,
         idempotency_key: input.idempotencyKey,
       });
+
+      if (complete.integration_id !== integrationId) {
+        throw IntegrationErrors.peerError(
+          "Billing Baba link complete returned an unexpected integration_id",
+          409,
+          false,
+        );
+      }
 
       let partnerSecret = complete.partner_secret;
       if (!partnerSecret) {
@@ -336,6 +357,7 @@ export class BillingBabaIntegrationService {
           this.integration,
           input.partnerSecret,
         );
+        // ASSUMPTION: not confirmed by Ishu — inbound BB→NW verify only; NW→BB uses outbound_partner_secret_ciphertext.
         await txRepo.insertPartnerCredential({
           integrationId: row.integrationId,
           secretCiphertext: ciphertext,
@@ -466,6 +488,7 @@ export class BillingBabaIntegrationService {
     }
 
     const integrationId = row.integrationId!;
+    const preservedSettings = (row.settings ?? {}) as Record<string, unknown>;
     await this.db.transaction(async (tx) => {
       const txRepo = new BillingBabaIntegrationRepository(tx);
       await txRepo.revokeAllCredentials(integrationId);
@@ -475,15 +498,17 @@ export class BillingBabaIntegrationService {
         eventType: "integration.disconnected",
         actor: "user_jwt",
         accountId: userId,
+        metadata: {
+          note: "NW disconnected locally; Billing Baba may remain linked until disconnected on BB.",
+        },
       });
-      await txRepo.detachIntegrationReferences(integrationId);
       assertTransition("CONNECTED", "DISCONNECTED");
       await txRepo.updateIntegration(row.id, {
         status: "DISCONNECTED",
-        integrationId: null,
-        billingBabaBusinessId: null,
         lastError: null,
-        settings: {},
+        settings: preservedSettings,
+        outboundPartnerSecretCiphertext: null,
+        outboundPartnerSecretRevokedAt: new Date(),
       });
     });
 
@@ -491,6 +516,8 @@ export class BillingBabaIntegrationService {
       schema_version: 1,
       integration_id: integrationId,
       status: "DISCONNECTED",
+      message:
+        "Disconnected on Nazdikwala. Billing Baba may still show this store as connected until the Billing Baba account owner disconnects there.",
     };
   }
 
@@ -569,23 +596,11 @@ export class BillingBabaIntegrationService {
 
   async reconnect(
     vendorId: string,
-    userId: string,
-    idempotencyKey: string,
+    _userId: string,
+    _idempotencyKey: string,
   ) {
-    const scope = "nw_reconnect";
-    const requestHash = hashRequestBody({ vendor_id: vendorId });
-    const cached = await findIdempotentResponse<Record<string, unknown>>(
-      this.db,
-      scope,
-      idempotencyKey,
-      requestHash,
-    );
-    if (cached) {
-      return cached;
-    }
-
     const row = await this.repo.findVendorIntegration(vendorId);
-    if (!row?.integrationId) {
+    if (!row) {
       throw IntegrationErrors.integrationNotFound();
     }
     if (row.status !== "DISCONNECTED") {
@@ -593,55 +608,7 @@ export class BillingBabaIntegrationService {
         "Integration must be disconnected to reconnect",
       );
     }
-
-    const partnerSecret = generatePartnerSecret();
-    const ciphertext = encryptPartnerSecret(this.integration, partnerSecret);
-
-    await this.db.transaction(async (tx) => {
-      const txRepo = new BillingBabaIntegrationRepository(tx);
-      await txRepo.revokeAllCredentials(row.integrationId!);
-      await txRepo.insertPartnerCredential({
-        integrationId: row.integrationId!,
-        secretCiphertext: ciphertext,
-        keyVersion: Math.floor(Date.now() / 1000),
-        status: "active",
-      });
-      assertTransition("DISCONNECTED", "CONNECTED");
-      await txRepo.updateIntegration(row.id, {
-        status: "CONNECTED",
-        lastError: null,
-      });
-    });
-
-    const response = {
-      schema_version: 1,
-      integration_id: row.integrationId,
-      status: "CONNECTED",
-      partner_secret: partnerSecret,
-    };
-
-    await storeIdempotentResponse(this.db, {
-      scope,
-      idempotencyKey,
-      requestHash,
-      response: {
-        schema_version: 1,
-        integration_id: row.integrationId,
-        status: "CONNECTED",
-      },
-      vendorId,
-      integrationId: row.integrationId,
-    });
-
-    await recordIntegrationAudit(this.db, {
-      integrationId: row.integrationId,
-      vendorId,
-      eventType: "integration.reconnected",
-      actor: "user_jwt",
-      accountId: userId,
-    });
-
-    return response;
+    throw IntegrationErrors.reconnectRequiresRelink();
   }
 
   async verifyPartnerRequest(integrationId: string, nonce: string) {

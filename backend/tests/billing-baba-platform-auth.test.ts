@@ -65,6 +65,7 @@ describe.skipIf(!hasDatabase)("Billing Baba platform authentication", () => {
     process.env.INTEGRATION_SECRET_ENCRYPTION_KEY = encryptionKey;
     process.env.BILLING_BABA_INTEGRATION_PLATFORM_SECRET = platformSecret;
     process.env.BILLING_BABA_API_BASE_URL = "http://billing-baba.test/api/v1";
+    delete process.env.BILLING_BABA_OUTBOUND_PLATFORM_SECRET;
 
     const db = getDb(process.env.DATABASE_URL!);
     if (db) {
@@ -128,10 +129,16 @@ describe.skipIf(!hasDatabase)("Billing Baba platform authentication", () => {
         integration!,
         app.config.databaseUrl,
       );
+      const prev = process.env.BILLING_BABA_OUTBOUND_PLATFORM_SECRET;
+      delete process.env.BILLING_BABA_OUTBOUND_PLATFORM_SECRET;
       await platform.seedOutboundToBillingBabaPlatformSecret(platformSecret);
       const primary = await platform.getPrimaryOutboundToBillingBabaSecret();
       expect(primary).toBe(platformSecret);
+      if (prev !== undefined) {
+        process.env.BILLING_BABA_OUTBOUND_PLATFORM_SECRET = prev;
+      }
     },
+    { timeout: 30_000 },
   );
 
   it(

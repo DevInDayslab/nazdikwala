@@ -16,9 +16,10 @@ pricing_policy_status: DOCUMENTED
 |-----|------|
 | [DATA_MODELS.md](./DATA_MODELS.md) | Canonical tables and enums |
 | [API_CONTRACTS.md](./API_CONTRACTS.md) | IDs, paths, payloads |
+| [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) | **Code vs contract** — routes, phases, gaps, BB parity |
 | README | SoT, decisions, acceptance criteria |
 
-**Implemented today:** NW `vendor_integrations` + connect/status stubs. **Integration sync/reconcile is PROPOSED.**
+**Implementation truth:** See [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md). Frozen yaml above is planning metadata; NW backend includes Phases A–D (migrations `0031`–`0037`) beyond connect/status alone.
 
 ---
 

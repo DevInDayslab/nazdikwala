@@ -460,6 +460,170 @@ describe(
     );
 
     it(
+      "reconnect returns RECONNECT_REQUIRES_RELINK without state change",
+      async () => {
+        if (!hasDatabase) return;
+
+        resetBillingBabaMock();
+        installMockFetch();
+
+        const token = await loginVendor(nextVendorPhone());
+        await ensureVendor(token);
+
+        const challengeId = randomUUID();
+        seedBillingBabaChallenge(challengeId, "121212");
+        const linked = await completeLinkFor(token, challengeId, "121212");
+        expect(linked.statusCode).toBe(200);
+
+        const disconnect = await app.inject({
+          method: "POST",
+          url: "/v1/vendors/me/integrations/billing-baba/disconnect",
+          headers: { authorization: `Bearer ${token}` },
+          payload: {
+            schema_version: 1,
+            idempotency_key: randomUUID(),
+          },
+        });
+        expect(disconnect.statusCode).toBe(200);
+
+        const before =
+          await app.repos!.integration.findByIntegrationId(
+            (linked.json() as { integration_id: string }).integration_id,
+          );
+        expect(before?.status).toBe("DISCONNECTED");
+
+        const reconnect = await app.inject({
+          method: "POST",
+          url: "/v1/vendors/me/integrations/billing-baba/reconnect",
+          headers: {
+            authorization: `Bearer ${token}`,
+            "idempotency-key": randomUUID(),
+          },
+          payload: {
+            schema_version: 1,
+            idempotency_key: randomUUID(),
+          },
+        });
+        expect(reconnect.statusCode).toBe(409);
+        expect((reconnect.json() as { code: string }).code).toBe(
+          "RECONNECT_REQUIRES_RELINK",
+        );
+
+        const after =
+          await app.repos!.integration.findByIntegrationId(
+            (linked.json() as { integration_id: string }).integration_id,
+          );
+        expect(after?.status).toBe("DISCONNECTED");
+        expect(after?.outboundPartnerSecretCiphertext).toBeNull();
+      },
+      { timeout: 60_000 },
+    );
+
+    it(
+      "disconnect then link complete reuses integration_id and renews outbound secret",
+      async () => {
+        if (!hasDatabase) return;
+
+        resetBillingBabaMock();
+        installMockFetch();
+
+        const token = await loginVendor(nextVendorPhone());
+        await ensureVendor(token);
+
+        const businessId = randomUUID();
+        const challenge1 = randomUUID();
+        seedBillingBabaChallenge(challenge1, "131313", businessId);
+        const first = await completeLinkFor(token, challenge1, "131313");
+        expect(first.statusCode).toBe(200);
+        const integrationId = (first.json() as { integration_id: string })
+          .integration_id;
+
+        const client = postgres(process.env.DATABASE_URL!, { max: 1 });
+        const mappingsBefore = await client`
+          SELECT count(*)::int AS c FROM integration_entity_mappings
+          WHERE integration_id = ${integrationId}::uuid
+        `;
+
+        const disconnect = await app.inject({
+          method: "POST",
+          url: "/v1/vendors/me/integrations/billing-baba/disconnect",
+          headers: { authorization: `Bearer ${token}` },
+          payload: {
+            schema_version: 1,
+            idempotency_key: randomUUID(),
+          },
+        });
+        expect(disconnect.statusCode).toBe(200);
+
+        const challenge2 = randomUUID();
+        seedBillingBabaChallenge(challenge2, "141414", businessId);
+        const second = await completeLinkFor(token, challenge2, "141414");
+        expect(second.statusCode).toBe(200);
+        expect((second.json() as { integration_id: string }).integration_id).toBe(
+          integrationId,
+        );
+
+        const mappingsAfter = await client`
+          SELECT count(*)::int AS c FROM integration_entity_mappings
+          WHERE integration_id = ${integrationId}::uuid
+        `;
+        await client.end();
+        expect(mappingsAfter[0]?.c).toBe(mappingsBefore[0]?.c);
+
+        const row =
+          await app.repos!.integration.findByIntegrationId(integrationId);
+        const outbound = await app.services!.billingBaba.decryptPartnerSecret(
+          row!,
+        );
+        expect(outbound).toBe(`bb-outbound-${integrationId}`);
+      },
+      { timeout: 60_000 },
+    );
+
+    it(
+      "link complete idempotent replay does not wipe stored outbound secret",
+      async () => {
+        if (!hasDatabase) return;
+
+        resetBillingBabaMock();
+        installMockFetch();
+
+        const token = await loginVendor(nextVendorPhone());
+        await ensureVendor(token);
+
+        const challengeId = randomUUID();
+        const idempotencyKey = randomUUID();
+        seedBillingBabaChallenge(challengeId, "151515");
+
+        const first = await completeLinkFor(
+          token,
+          challengeId,
+          "151515",
+          idempotencyKey,
+        );
+        expect(first.statusCode).toBe(200);
+        const integrationId = (first.json() as { integration_id: string })
+          .integration_id;
+        const rowBefore =
+          await app.repos!.integration.findByIntegrationId(integrationId);
+        const cipherBefore = rowBefore?.outboundPartnerSecretCiphertext;
+
+        const second = await completeLinkFor(
+          token,
+          challengeId,
+          "151515",
+          idempotencyKey,
+        );
+        expect(second.statusCode).toBe(200);
+
+        const rowAfter =
+          await app.repos!.integration.findByIntegrationId(integrationId);
+        expect(rowAfter?.outboundPartnerSecretCiphertext).toBe(cipherBefore);
+      },
+      { timeout: 60_000 },
+    );
+
+    it(
       "parses billingbaba pairing QR payload on link complete",
       async () => {
         if (!hasDatabase) return;

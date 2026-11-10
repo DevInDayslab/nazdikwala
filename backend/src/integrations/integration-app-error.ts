@@ -62,6 +62,12 @@ export const IntegrationErrors = {
     ),
   invalidState: (detail: string) =>
     new IntegrationAppError("INTEGRATION_INVALID_STATE", detail, 409),
+  reconnectRequiresRelink: () =>
+    new IntegrationAppError(
+      "RECONNECT_REQUIRES_RELINK",
+      "Ask the Billing Baba account owner for a new pairing challenge, then complete linking using preview, authorize, and link complete.",
+      409,
+    ),
   integrationNotFound: () =>
     new IntegrationAppError("NOT_FOUND", "Integration not found", 404),
   peerError: (message: string, statusCode: number, retryable: boolean) =>

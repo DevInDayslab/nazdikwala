@@ -7,6 +7,8 @@ type Challenge = {
 };
 
 const challenges = new Map<string, Challenge>();
+/** Stable BB integration_id per business for re-link tests and idempotent authorize. */
+const businessIntegrationIds = new Map<string, string>();
 const authorizationCodes = new Map<
   string,
   { challengeId: string; businessId: string; consumed: boolean }
@@ -30,10 +32,12 @@ const catalogItems: MockBbCatalogItem[] = [];
 let catalogFailMode: "none" | "timeout" | "503" = "none";
 let webhookFailCode: string | null = null;
 const recordedWebhooks: Array<{ path: string; body: unknown }> = [];
-export const MOCK_BB_ITEMS_PATH = "/items";
+export const MOCK_BB_ITEMS_PATH =
+  "/integrations/nazdikwala/catalog/items";
 
 export function resetBillingBabaMock() {
   challenges.clear();
+  businessIntegrationIds.clear();
   authorizationCodes.clear();
   completeIdempotencySeen.clear();
   catalogItems.length = 0;
@@ -148,6 +152,18 @@ export function installBillingBabaFetchMock(apiBaseUrl: string) {
           { status: 503 },
         );
       }
+      if (webhookFailCode === "404") {
+        return new Response(
+          JSON.stringify({
+            error: {
+              code: "NOT_FOUND",
+              message: "Webhook route not implemented yet",
+              retryable: false,
+            },
+          }),
+          { status: 404 },
+        );
+      }
       return new Response(JSON.stringify({ accepted: true }), { status: 202 });
     }
 
@@ -209,7 +225,11 @@ export function installBillingBabaFetchMock(apiBaseUrl: string) {
         return challengeFailure("CHALLENGE_INVALID", "Invalid challenge code");
       }
       const authorizationCode = randomUUID();
-      const integrationId = randomUUID();
+      let integrationId = businessIntegrationIds.get(challenge.businessId);
+      if (!integrationId) {
+        integrationId = randomUUID();
+        businessIntegrationIds.set(challenge.businessId, integrationId);
+      }
       authorizationCodes.set(authorizationCode, {
         challengeId: linkChallengeId,
         businessId: challenge.businessId,
