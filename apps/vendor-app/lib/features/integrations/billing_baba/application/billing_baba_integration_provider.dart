@@ -52,29 +52,63 @@ class BillingBabaIntegrationState {
 }
 
 class BillingBabaIntegrationNotifier extends Notifier<BillingBabaIntegrationState> {
+  int _pairingEpoch = 0;
+  Timer? _connectedStatusPoll;
+
+  static const _connectedPollInterval = Duration(seconds: 12);
+
   @override
   BillingBabaIntegrationState build() {
-    Future.microtask(refresh);
+    ref.onDispose(() {
+      _connectedStatusPoll?.cancel();
+      _connectedStatusPoll = null;
+    });
+    _ensureConnectedStatusPoll();
+    Future.microtask(() => refresh(silent: true));
     return const BillingBabaIntegrationState();
   }
+
+  void _ensureConnectedStatusPoll() {
+    if (_connectedStatusPoll != null) return;
+    _connectedStatusPoll = Timer.periodic(_connectedPollInterval, (_) {
+      if (!state.connected ||
+          state.completeInFlight ||
+          state.step != BillingBabaIntegrationStep.dashboard) {
+        return;
+      }
+      unawaited(refresh(silent: true));
+    });
+  }
+
+  bool _pairingCancelled(int epoch) => epoch != _pairingEpoch;
 
   BillingBabaIntegrationRepository get _repo =>
       ref.read(billingBabaIntegrationRepositoryProvider);
 
-  Future<void> refresh() async {
-    state = state.copyWith(isBusy: true, clearError: true);
+  Future<void> refresh({bool silent = false}) async {
+    if (state.completeInFlight) return;
+    final epoch = _pairingEpoch;
+    if (!silent && !state.isBusy) {
+      state = state.copyWith(isBusy: true, clearError: true);
+    }
     try {
       final status = await _repo.getStatus();
+      if (_pairingCancelled(epoch)) return;
+      final disconnectedWhilePairing =
+          !status.connected &&
+          state.step != BillingBabaIntegrationStep.dashboard;
       state = state.copyWith(
         status: status,
         isBusy: false,
-        step: status.connected
+        step: status.connected || disconnectedWhilePairing
             ? BillingBabaIntegrationStep.dashboard
             : state.step,
-        clearPreview: status.connected,
+        clearPreview: status.connected || disconnectedWhilePairing,
         clearError: status.connected,
       );
     } on Object catch (e) {
+      if (_pairingCancelled(epoch)) return;
+      if (silent) return;
       state = state.copyWith(
         isBusy: false,
         errorMessage: _message(e),
@@ -101,18 +135,24 @@ class BillingBabaIntegrationNotifier extends Notifier<BillingBabaIntegrationStat
   }
 
   void startConnect() {
+    _pairingEpoch++;
     state = state.copyWith(
       step: BillingBabaIntegrationStep.chooseMethod,
       clearError: true,
       clearPreview: true,
+      isBusy: false,
+      completeInFlight: false,
     );
   }
 
   void cancelFlow() {
+    _pairingEpoch++;
     state = state.copyWith(
       step: BillingBabaIntegrationStep.dashboard,
       clearPreview: true,
       clearError: true,
+      isBusy: false,
+      completeInFlight: false,
     );
   }
 
@@ -121,12 +161,14 @@ class BillingBabaIntegrationNotifier extends Notifier<BillingBabaIntegrationStat
       state = state.copyWith(errorMessage: 'Enter a valid six-digit pairing code.');
       return;
     }
+    final epoch = _pairingEpoch;
     state = state.copyWith(isBusy: true, clearError: true);
     try {
       final preview = await _repo.linkPreview(
         linkChallengeId: material.linkChallengeId,
         challengeCode: material.challengeCode,
       );
+      if (_pairingCancelled(epoch)) return;
       final resolvedCode =
           preview.challengeCode.isNotEmpty
               ? preview.challengeCode
@@ -143,6 +185,7 @@ class BillingBabaIntegrationNotifier extends Notifier<BillingBabaIntegrationStat
         step: BillingBabaIntegrationStep.confirm,
       );
     } on Object catch (e) {
+      if (_pairingCancelled(epoch)) return;
       state = state.copyWith(isBusy: false, errorMessage: _message(e));
     }
   }
@@ -159,13 +202,16 @@ class BillingBabaIntegrationNotifier extends Notifier<BillingBabaIntegrationStat
   Future<void> confirmAndConnect() async {
     final preview = state.preview;
     if (preview == null || state.completeInFlight) return;
+    final epoch = _pairingEpoch;
     state = state.copyWith(completeInFlight: true, isBusy: true, clearError: true);
     try {
       await _repo.completeLink(
         linkChallengeId: preview.linkChallengeId,
         challengeCode: preview.challengeCode,
       );
-      await refresh();
+      if (_pairingCancelled(epoch)) return;
+      await _refreshAfterSuccessfulLink(epoch);
+      if (_pairingCancelled(epoch)) return;
       state = state.copyWith(
         completeInFlight: false,
         isBusy: false,
@@ -173,11 +219,27 @@ class BillingBabaIntegrationNotifier extends Notifier<BillingBabaIntegrationStat
         clearPreview: true,
       );
     } on Object catch (e) {
+      if (_pairingCancelled(epoch)) return;
       state = state.copyWith(
         completeInFlight: false,
         isBusy: false,
         errorMessage: _message(e),
       );
+    }
+  }
+
+  Future<void> _refreshAfterSuccessfulLink(int epoch) async {
+    try {
+      final status = await _repo.getStatus();
+      if (_pairingCancelled(epoch)) return;
+      state = state.copyWith(
+        status: status,
+        clearPreview: true,
+        clearError: status.connected,
+      );
+    } on Object catch (e) {
+      if (_pairingCancelled(epoch)) return;
+      state = state.copyWith(errorMessage: _message(e));
     }
   }
 

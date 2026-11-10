@@ -26,6 +26,7 @@ import { toAbsolutePublicMediaUrl } from "../utils/integration-public-url.js";
 import { toPublicMediaUrl } from "../utils/media-url.js";
 import { assertVendorLinkPreviewRateLimits } from "./integration-preview-rate-limit.js";
 import { encryptIntegrationSecret } from "../utils/integration-credentials.js";
+import { shouldNwDisconnectForBillingBabaLinkState } from "./integration-peer-reconcile.js";
 
 type Db = PostgresJsDatabase<typeof schema>;
 
@@ -204,8 +205,36 @@ export class BillingBabaIntegrationService {
     }
   }
 
+  private async reconcilePeerDisconnected(
+    row: NonNullable<
+      Awaited<ReturnType<BillingBabaIntegrationRepository["findVendorIntegration"]>>
+    >,
+  ): Promise<boolean> {
+    if (row.status !== "CONNECTED" || !row.integrationId) {
+      return false;
+    }
+    const peer = await this.bbClient.fetchVendorLinkState(row.vendorId);
+    if (!shouldNwDisconnectForBillingBabaLinkState(peer)) {
+      return false;
+    }
+    if (
+      peer?.integration_id &&
+      peer.integration_id !== row.integrationId
+    ) {
+      return false;
+    }
+    await this.disconnectVendorRow(row, { actor: "platform_hmac" });
+    return true;
+  }
+
   async getStatus(vendorId: string) {
-    const row = await this.repo.findVendorIntegration(vendorId);
+    let row = await this.repo.findVendorIntegration(vendorId);
+    if (row?.status === "CONNECTED" && row.integrationId) {
+      const reconciled = await this.reconcilePeerDisconnected(row);
+      if (reconciled) {
+        row = (await this.repo.findVendorIntegration(vendorId)) ?? row;
+      }
+    }
     let settings =
       (row?.settings as {
         default_marketplace_pricing_source?: string;

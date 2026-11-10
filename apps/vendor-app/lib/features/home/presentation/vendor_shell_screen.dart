@@ -758,6 +758,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
   @override
   Widget build(BuildContext context) {
     final messagesBadgeCount = ref.watch(vendorMessagesUnreadBadgeProvider);
+    ref.watch(billingBabaIntegrationProvider);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(

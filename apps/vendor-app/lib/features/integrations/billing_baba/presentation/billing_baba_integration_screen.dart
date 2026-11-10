@@ -21,7 +21,14 @@ class BillingBabaIntegrationScreen extends ConsumerWidget {
     final notifier = ref.read(billingBabaIntegrationProvider.notifier);
     final r = context.r;
 
-    return Scaffold(
+    return PopScope(
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) return;
+        if (state.step != BillingBabaIntegrationStep.dashboard) {
+          notifier.cancelFlow();
+        }
+      },
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Integrations'),
@@ -53,6 +60,7 @@ class BillingBabaIntegrationScreen extends ConsumerWidget {
             _DisconnectedPanel(state: state, notifier: notifier),
         ],
       ),
+    ),
     );
   }
 }
@@ -451,7 +459,7 @@ class _ConfirmPanel extends ConsumerWidget {
           ),
         ),
         TextButton(
-          onPressed: state.isBusy ? null : notifier.cancelFlow,
+          onPressed: notifier.cancelFlow,
           child: const Text('Cancel'),
         ),
       ],

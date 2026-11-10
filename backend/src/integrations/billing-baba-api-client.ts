@@ -96,6 +96,25 @@ export class BillingBabaApiClient {
     );
   }
 
+  async fetchVendorLinkState(nazdikwalaVendorId: string): Promise<{
+    connected: boolean;
+    status: string;
+    integration_id: string | null;
+  } | null> {
+    try {
+      return await this.postPlatform<{
+        connected: boolean;
+        status: string;
+        integration_id: string | null;
+      }>("/integrations/nazdikwala/platform/link-state", {
+        schema_version: 1,
+        nazdikwala_vendor_id: nazdikwalaVendorId,
+      });
+    } catch {
+      return null;
+    }
+  }
+
   async linkComplete(body: {
     schema_version: number;
     authorization_code: string;
