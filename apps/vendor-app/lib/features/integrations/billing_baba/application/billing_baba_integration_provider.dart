@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/billing_baba_integration_repository.dart';
@@ -181,16 +183,16 @@ class BillingBabaIntegrationNotifier extends Notifier<BillingBabaIntegrationStat
 
   Future<void> disconnect() async {
     state = state.copyWith(isBusy: true, clearError: true);
+    state = state.copyWith(
+      step: BillingBabaIntegrationStep.dashboard,
+      status: const BillingBabaIntegrationStatus(connected: false),
+      clearPreview: true,
+      clearError: true,
+    );
     try {
       await _repo.disconnect();
-      state = state.copyWith(
-        step: BillingBabaIntegrationStep.dashboard,
-        status: const BillingBabaIntegrationStatus(connected: false),
-        isBusy: false,
-        clearPreview: true,
-        clearError: true,
-      );
-      await refresh();
+      state = state.copyWith(isBusy: false);
+      unawaited(refresh());
     } on Object catch (e) {
       final text = _message(e);
       if (text.toLowerCase().contains('not connected')) {

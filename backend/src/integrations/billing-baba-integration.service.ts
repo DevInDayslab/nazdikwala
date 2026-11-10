@@ -817,20 +817,20 @@ export class BillingBabaIntegrationService {
       userId,
     });
 
-    try {
-      await this.bbClient.platformDisconnect({
+    void this.bbClient
+      .platformDisconnect({
         schema_version: 1,
         nazdikwala_vendor_id: vendorId,
-      });
-    } catch {
-      await recordIntegrationAudit(this.db, {
-        integrationId,
-        vendorId,
-        eventType: "integration.disconnected_peer_failed",
-        actor: "user_jwt",
-        accountId: userId,
-      });
-    }
+      })
+      .catch(() =>
+        recordIntegrationAudit(this.db, {
+          integrationId,
+          vendorId,
+          eventType: "integration.disconnected_peer_failed",
+          actor: "user_jwt",
+          accountId: userId,
+        }),
+      );
 
     return {
       schema_version: 1,

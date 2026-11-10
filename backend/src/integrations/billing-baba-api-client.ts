@@ -1,4 +1,5 @@
 import type { IntegrationConfig } from "../config/integration.config.js";
+import { resolveBillingBabaPlatformRequestUrl } from "../utils/integration-platform-url.js";
 import { signBillingBabaPlatformRequest } from "./billing-baba-platform-client.js";
 import { IntegrationAppError } from "./integration-app-error.js";
 import { mapBillingBabaLinkPeerError } from "./billing-baba-link-errors.js";
@@ -120,7 +121,7 @@ export class BillingBabaApiClient {
       this.integration,
       body,
     );
-    const url = `${this.baseUrl.replace(/\/$/, "")}${path}`;
+    const url = resolveBillingBabaPlatformRequestUrl(this.baseUrl, path);
     let response: Response;
     try {
       response = await fetch(url, {
