@@ -76,6 +76,10 @@ class FakeProfileRepository implements ProfileRepository {
 
   @override
   Future<SavedAddress> createAddress(SavedAddress address) async {
+    final index = addresses.indexWhere((item) => item.isDuplicateOf(address));
+    if (index >= 0) {
+      return addresses[index];
+    }
     final created = address.copyWith(
       id: address.id.isEmpty ? 'addr-${addresses.length + 1}' : address.id,
     );

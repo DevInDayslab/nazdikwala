@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -72,27 +70,27 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
           addressLabel: _selectedLabel,
         );
 
-    if (AppConfig.useApi) {
-      final messenger = ScaffoldMessenger.of(context);
-      unawaited(() async {
-        try {
-          await ref.read(profileProvider.notifier).createAddressFromOnboarding(
-                houseNumber: houseNumber,
-                street: street,
-                city: city,
-                pincode: pincode,
-                addressLabel: _selectedLabel,
-              );
-        } catch (error) {
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(
-                error.toString().replaceFirst('Exception: ', ''),
-              ),
-            ),
-          );
-        }
-      }());
+    try {
+      if (AppConfig.useApi) {
+        await ref.read(profileProvider.notifier).createAddressFromOnboarding(
+              houseNumber: houseNumber,
+              street: street,
+              city: city,
+              pincode: pincode,
+              addressLabel: _selectedLabel,
+            );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.toString().replaceFirst('Exception: ', ''),
+          ),
+        ),
+      );
+      setState(() => _isSaving = false);
+      return;
     }
 
     if (!mounted) return;

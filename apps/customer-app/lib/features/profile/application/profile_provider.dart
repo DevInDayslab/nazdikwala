@@ -97,7 +97,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
       final wallet = secondary[2] as CustomerWallet;
 
       state = state.copyWith(
-        addresses: addresses,
+        addresses: SavedAddress.dedupe(addresses),
         favorites: favorites,
         walletBalance: wallet.balanceRupees,
         transactions: wallet.transactions,
@@ -129,7 +129,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
     if (!AppConfig.useApi) return;
     try {
       final addresses = await _repository.listAddresses();
-      state = state.copyWith(addresses: addresses);
+      state = state.copyWith(addresses: SavedAddress.dedupe(addresses));
     } catch (error) {
       state = state.copyWith(errorMessage: _errorMessage(error));
     }
@@ -272,6 +272,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
     required String pincode,
     required String addressLabel,
   }) async {
+    final onboarding = ref.read(onboardingProvider);
     final localAddress = SavedAddress(
       id: '',
       label: addressLabel,
@@ -280,17 +281,11 @@ class ProfileNotifier extends Notifier<ProfileState> {
       city: city,
       pincode: pincode,
       isDefault: true,
+      latitude: onboarding.latitude,
+      longitude: onboarding.longitude,
     );
 
-    if (!AppConfig.useApi) {
-      addAddress(localAddress);
-      return;
-    }
-
-    final created = await _repository.createAddress(localAddress);
-    state = state.copyWith(
-      addresses: _withSingleDefault([...state.addresses, created], created.id),
-    );
+    await addAddress(localAddress);
   }
 
   Future<void> updateNotificationPreferences({
@@ -328,6 +323,14 @@ class ProfileNotifier extends Notifier<ProfileState> {
   }
 
   Future<void> addAddress(SavedAddress address) async {
+    final duplicate = _findDuplicateAddress(address);
+    if (duplicate != null) {
+      if (address.isDefault && !duplicate.isDefault) {
+        await setDefaultAddress(duplicate.id);
+      }
+      return;
+    }
+
     if (!AppConfig.useApi) {
       final addresses = [...state.addresses, address];
       state = state.copyWith(
@@ -339,7 +342,13 @@ class ProfileNotifier extends Notifier<ProfileState> {
     }
 
     final created = await _repository.createAddress(address);
-    final addresses = [...state.addresses, created];
+    if (state.addresses.any((item) => item.id == created.id)) {
+      if (address.isDefault && !created.isDefault) {
+        await setDefaultAddress(created.id);
+      }
+      return;
+    }
+    final addresses = SavedAddress.dedupe([...state.addresses, created]);
     state = state.copyWith(
       addresses: created.isDefault
           ? _withSingleDefault(addresses, created.id)
@@ -655,6 +664,15 @@ class ProfileNotifier extends Notifier<ProfileState> {
       addresses[0] = addresses[0].copyWith(isDefault: true);
     }
     state = state.copyWith(addresses: addresses);
+  }
+
+  SavedAddress? _findDuplicateAddress(SavedAddress candidate) {
+    for (final address in state.addresses) {
+      if (address.isDuplicateOf(candidate)) {
+        return address;
+      }
+    }
+    return null;
   }
 
   List<SavedAddress> _withSingleDefault(

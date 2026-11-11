@@ -79,9 +79,6 @@ Future<T> runApiRequest<T>(
   Future<T> Function() request, {
   ApiAvailability? availability,
 }) async {
-  if (availability?.isUnreachable == true) {
-    throw ApiException(apiUnreachableMessage, isUnreachable: true);
-  }
   try {
     final result = await request();
     availability?.markReachable();

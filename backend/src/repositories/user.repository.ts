@@ -1,6 +1,7 @@
 import { eq, inArray } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
+import { addressIdentityKey } from "../utils/address-dedupe.js";
 import { conflict } from "../utils/errors.js";
 import type * as schema from "../db/schema/index.js";
 import {
@@ -102,6 +103,18 @@ export class UserRepository {
       isDefault?: boolean;
     },
   ) {
+    const duplicate = await this.findDuplicateAddress(userId, input);
+    if (duplicate) {
+      if (input.isDefault && !duplicate.isDefault) {
+        await this.clearDefaultAddresses(userId);
+        const updated = await this.updateAddress(userId, duplicate.id, {
+          isDefault: true,
+        });
+        return updated ?? duplicate;
+      }
+      return duplicate;
+    }
+
     if (input.isDefault) {
       await this.clearDefaultAddresses(userId);
     }
@@ -110,6 +123,33 @@ export class UserRepository {
       .values({ userId, ...input })
       .returning();
     return rows[0];
+  }
+
+  private async findDuplicateAddress(
+    userId: string,
+    input: Pick<
+      typeof userAddresses.$inferInsert,
+      "addressLine" | "city" | "postalCode" | "landmark"
+    >,
+  ) {
+    const key = addressIdentityKey({
+      addressLine: input.addressLine,
+      city: input.city,
+      postalCode: input.postalCode,
+      landmark: input.landmark,
+    });
+    const rows = await this.listAddresses(userId);
+    return (
+      rows.find(
+        (row) =>
+          addressIdentityKey({
+            addressLine: row.addressLine,
+            city: row.city,
+            postalCode: row.postalCode,
+            landmark: row.landmark,
+          }) === key,
+      ) ?? null
+    );
   }
 
   async updateAddress(

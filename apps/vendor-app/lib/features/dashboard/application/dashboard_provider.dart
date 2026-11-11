@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_connectivity_recovery.dart';
 import '../../orders/application/vendor_order_sync.dart';
 import '../../orders/domain/vendor_order_api.dart';
 import '../data/dashboard_repository_impl.dart';
@@ -45,6 +46,7 @@ class DashboardNotifier extends AsyncNotifier<VendorDashboard> {
       state = AsyncData(VendorDashboard.preview);
       return;
     }
+    await ensureApiReachable(ref);
     state = await AsyncValue.guard(
       () => ref.read(dashboardRepositoryProvider).getDashboard(),
     );
