@@ -1,4 +1,4 @@
-package com.nazdikwala.vendor
+package com.gloxal.vendor
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 

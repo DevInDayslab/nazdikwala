@@ -3,9 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:permission_handler/permission_handler.dart';
-
 import '../../../core/config/app_config.dart';
+import 'onboarding_notification_permission.dart';
 import '../../../core/location/location_provider.dart';
 import '../../../core/location/location_service.dart';
 import '../../../core/location/save_chosen_place.dart';
@@ -37,9 +36,7 @@ OnboardingAdvanceAction nextOnboardingAdvance({
 }
 
 Future<bool> notificationPermissionAllowed() async {
-  return LocationService.isPermissionUsable(
-    await Permission.notification.status,
-  );
+  return onboardingNotificationPermissionAllowed();
 }
 
 Future<void> completeOnboardingSession(
@@ -64,10 +61,19 @@ Future<void> advanceOnboarding(
   WidgetRef ref, {
   bool pushNext = false,
 }) async {
-  final locationAllowed = await ref
-      .read(locationServiceProvider)
-      .hasUsablePermission();
-  final notificationsAllowed = await notificationPermissionAllowed();
+  var locationAllowed = false;
+  var notificationsAllowed = false;
+  try {
+    locationAllowed =
+        await ref.read(locationServiceProvider).hasUsablePermission();
+  } on Object {
+    locationAllowed = false;
+  }
+  try {
+    notificationsAllowed = await notificationPermissionAllowed();
+  } on Object {
+    notificationsAllowed = false;
+  }
   if (!context.mounted) return;
 
   var action = nextOnboardingAdvance(

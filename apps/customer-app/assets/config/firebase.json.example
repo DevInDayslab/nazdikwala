@@ -1,7 +1,9 @@
 {
   "FIREBASE_PROJECT_ID": "your-firebase-project-id",
-  "FIREBASE_APP_ID": "1:000000000000:android:xxxxxxxxxxxxxxxx",
-  "FIREBASE_API_KEY": "your-firebase-api-key",
+  "FIREBASE_ANDROID_APP_ID": "1:000000000000:android:xxxxxxxxxxxxxxxx",
+  "FIREBASE_IOS_APP_ID": "1:000000000000:ios:xxxxxxxxxxxxxxxx",
+  "FIREBASE_API_KEY": "your-android-api-key-from-google-services.json",
+  "FIREBASE_IOS_API_KEY": "your-ios-api-key-from-GoogleService-Info.plist",
   "FIREBASE_MESSAGING_SENDER_ID": "000000000000",
   "FIREBASE_STORAGE_BUCKET": "your-firebase-project-id.firebasestorage.app"
 }

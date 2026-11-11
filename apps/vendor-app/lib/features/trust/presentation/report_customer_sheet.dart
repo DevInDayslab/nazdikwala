@@ -154,9 +154,7 @@ Future<void> _submit({
         );
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Report submitted. Our team will review it.'),
-      ),
+      const SnackBar(content: Text('Report submitted. Our team will review it.')),
     );
   } on ApiException catch (error) {
     if (!context.mounted) return;

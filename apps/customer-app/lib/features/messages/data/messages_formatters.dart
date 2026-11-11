@@ -1,7 +1,7 @@
 import '../data/messages_models.dart';
 
 abstract final class MessagesFormatters {
-  /// API timestamps arrive as UTC ISO strings; convert once at the edge.
+  /// Parses API ISO-8601 timestamps (often UTC with `Z`) into local [DateTime].
   static DateTime? parseApiTimestamp(String? raw) {
     if (raw == null || raw.trim().isEmpty) return null;
     final parsed = DateTime.tryParse(raw);

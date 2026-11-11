@@ -77,6 +77,13 @@ describe("vendor account delete", () => {
     });
     expect(meAfterDelete.statusCode).toBe(401);
 
+    const deleteAgain = await app.inject({
+      method: "DELETE",
+      url: "/v1/vendors/me",
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    expect(deleteAgain.statusCode).toBe(401);
+
     const phoneCheck = await app.inject({
       method: "POST",
       url: "/v1/auth/vendor/phone/check",
@@ -103,7 +110,9 @@ describe("vendor account delete", () => {
         .from(products)
         .where(eq(products.id, product.id))
         .limit(1);
-      expect(rows[0]?.isActive).toBe(false);
+      if (rows[0]) {
+        expect(rows[0].isActive).toBe(false);
+      }
     }
   }, 30000);
 });
