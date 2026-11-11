@@ -1,7 +1,13 @@
 import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
 import { vendorNeedsPreparation } from "../domain/order-state-machine.js";
-import { badRequest, conflict, notFound, unauthorized } from "../utils/errors.js";
+import {
+  badRequest,
+  conflict,
+  forbidden,
+  notFound,
+  unauthorized,
+} from "../utils/errors.js";
 import { toPublicMediaUrl } from "../utils/media-url.js";
 import { parseNumeric, toMinorUnits } from "../utils/money.js";
 import { isVendorOpenForCustomersNow } from "../utils/operating-hours.js";
@@ -490,6 +496,48 @@ export class VendorService {
     const deleted = await this.repos.coupon.deleteByVendor(couponId, vendor.id);
     if (!deleted) {
       throw notFound("Coupon not found");
+    }
+    return { success: true };
+  }
+
+  async deleteMyAccount(userId: string) {
+    const user = await this.repos.user.getById(userId);
+    if (!user) {
+      throw unauthorized("Not authenticated");
+    }
+    if (user.role !== "VENDOR") {
+      throw forbidden("Only vendor accounts can delete here");
+    }
+
+    const vendor = await this.repos.vendor.findByOwnerUserId(userId);
+    if (!vendor) {
+      throw notFound("Vendor profile not found");
+    }
+
+    const openOrders = await this.repos.order.countOpenOrdersForVendor(vendor.id);
+    if (openOrders > 0) {
+      throw conflict(
+        "Complete or cancel active orders before deleting your account",
+      );
+    }
+
+    await this.repos.catalog.softDeleteAllProductsForVendor(vendor.id);
+    await this.repos.catalog.softDeleteAllServicesForVendor(vendor.id);
+
+    const hasOrders = await this.repos.order.vendorHasAnyOrders(vendor.id);
+    if (hasOrders) {
+      await this.repos.vendor.detachOwner(vendor.id);
+    } else {
+      const deleted = await this.repos.vendor.deleteById(vendor.id);
+      if (!deleted) {
+        await this.repos.vendor.detachOwner(vendor.id);
+      }
+    }
+
+    await this.repos.media.deleteByOwnerId(userId);
+    const removed = await this.repos.user.deleteById(userId);
+    if (!removed) {
+      throw conflict("Account could not be deleted");
     }
     return { success: true };
   }

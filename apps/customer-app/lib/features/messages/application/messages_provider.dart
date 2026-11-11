@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/chat_sse_client.dart';
+import '../data/messages_formatters.dart';
 import '../data/messages_mock_data.dart';
 import '../data/messages_models.dart';
 import '../repository/messages_repository.dart';
@@ -525,7 +526,9 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       id: message.id,
       sender: sender,
       text: message.body,
-      timestamp: DateTime.tryParse(message.createdAt) ?? DateTime.now(),
+      timestamp:
+          MessagesFormatters.parseApiTimestamp(message.createdAt) ??
+          DateTime.now(),
       isRead: message.isRead,
       mediaUrl: message.mediaUrl,
     );

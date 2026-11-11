@@ -432,6 +432,15 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
   );
 
+  app.delete(
+    "/vendors/me",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.vendor.deleteMyAccount(user.id);
+    },
+  );
+
   app.patch(
     "/vendors/me/status",
     {
@@ -886,6 +895,16 @@ export async function registerV1Routes(app: FastifyInstance) {
         typeof services.profile.updateProfile
       >[1];
       return services.profile.updateProfile(user.id, body);
+    },
+  );
+
+  app.delete(
+    "/me",
+    { preHandler: [authenticate, requireCustomer] },
+    async (request, reply) => {
+      const user = (request as AuthenticatedRequest).user;
+      await services.profile.deleteAccount(user.id);
+      return reply.status(204).send();
     },
   );
 

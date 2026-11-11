@@ -81,4 +81,6 @@ abstract class ProfileRepository {
   Future<void> addFavorite(String vendorId);
 
   Future<void> removeFavorite(String vendorId);
+
+  Future<void> deleteAccount();
 }

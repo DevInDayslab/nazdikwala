@@ -131,6 +131,14 @@ export class UserRepository {
     return address;
   }
 
+  async deleteById(userId: string) {
+    const rows = await this.db
+      .delete(users)
+      .where(eq(users.id, userId))
+      .returning();
+    return rows[0] ?? null;
+  }
+
   async deleteAddress(userId: string, addressId: string) {
     const existing = await this.getAddress(userId, addressId);
     if (!existing) return false;
@@ -144,6 +152,10 @@ export class UserRepository {
       await tx.delete(userAddresses).where(eq(userAddresses.id, addressId));
     });
     return true;
+  }
+
+  async deleteById(userId: string) {
+    await this.db.delete(users).where(eq(users.id, userId));
   }
 
   private async clearDefaultAddresses(userId: string) {

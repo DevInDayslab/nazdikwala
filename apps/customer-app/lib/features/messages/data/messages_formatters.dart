@@ -1,9 +1,17 @@
 import '../data/messages_models.dart';
 
 abstract final class MessagesFormatters {
+  /// Parses API ISO-8601 timestamps (often UTC with `Z`) into local [DateTime].
+  static DateTime? parseApiTimestamp(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    final parsed = DateTime.tryParse(raw);
+    return parsed?.toLocal();
+  }
+
   static String bubbleTimeLabel(DateTime timestamp) {
-    final hour = timestamp.hour;
-    final minute = timestamp.minute.toString().padLeft(2, '0');
+    final local = timestamp.toLocal();
+    final hour = local.hour;
+    final minute = local.minute.toString().padLeft(2, '0');
     final period = hour >= 12 ? 'PM' : 'AM';
     final hour12 = hour % 12 == 0 ? 12 : hour % 12;
     return '$hour12:$minute $period';
