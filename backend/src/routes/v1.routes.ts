@@ -889,6 +889,16 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
   );
 
+  app.delete(
+    "/me",
+    { preHandler: [authenticate, requireCustomer] },
+    async (request, reply) => {
+      const user = (request as AuthenticatedRequest).user;
+      await services.profile.deleteAccount(user.id);
+      return reply.status(204).send();
+    },
+  );
+
   app.get("/me/addresses", { preHandler: [authenticate, requireCustomer] }, async (request) => {
     const user = (request as AuthenticatedRequest).user;
     return { data: await services.profile.listAddresses(user.id) };
