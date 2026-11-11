@@ -131,6 +131,14 @@ export class UserRepository {
     return address;
   }
 
+  async deleteById(userId: string) {
+    const rows = await this.db
+      .delete(users)
+      .where(eq(users.id, userId))
+      .returning();
+    return rows[0] ?? null;
+  }
+
   async deleteAddress(userId: string, addressId: string) {
     const existing = await this.getAddress(userId, addressId);
     if (!existing) return false;

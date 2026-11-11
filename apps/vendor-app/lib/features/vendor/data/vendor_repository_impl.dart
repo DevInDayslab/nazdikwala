@@ -56,4 +56,8 @@ class VendorRepositoryImpl {
     );
     return getMyVendor();
   }
+
+  Future<void> deleteAccount() async {
+    await _apiClient.deleteJson('/v1/vendors/me');
+  }
 }

@@ -84,6 +84,29 @@ void main() {
     expect(tapped, StoreMenuItem.logout);
   });
 
+  testWidgets('edit profile callback fires', (tester) async {
+    setPhoneSize(tester);
+
+    var profileTaps = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StoreScreen(
+            shopName: 'Saksham Store',
+            onEditProfile: () => profileTaps++,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('store_edit_profile')));
+    await tester.pump();
+
+    expect(profileTaps, 1);
+    expect(find.text('Edit profile'), findsOneWidget);
+  });
+
   testWidgets('edit banner and photo callbacks fire', (tester) async {
     setPhoneSize(tester);
 
