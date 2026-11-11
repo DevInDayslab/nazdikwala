@@ -3,13 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:permission_handler/permission_handler.dart';
-
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/onboarding_widgets.dart';
 import '../../../core/widgets/primary_button.dart';
+import '../application/onboarding_notification_permission.dart';
 import '../application/onboarding_permissions.dart';
 
 class NotificationsScreen extends ConsumerStatefulWidget {
@@ -32,14 +31,14 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   }
 
   Future<void> _skipIfAlreadyAllowed() async {
-    if (await notificationPermissionAllowed()) {
+    if (await onboardingNotificationPermissionAllowed()) {
       await _complete(notificationsEnabled: true);
     }
   }
 
   Future<void> _allow() async {
-    final status = await Permission.notification.request();
-    await _complete(notificationsEnabled: status.isGranted);
+    final granted = await requestOnboardingNotificationPermission();
+    await _complete(notificationsEnabled: granted);
   }
 
   Future<void> _maybeLater() {
@@ -49,10 +48,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   Future<void> _complete({required bool notificationsEnabled}) async {
     if (_finishing) return;
     _finishing = true;
-    await completeOnboardingSession(
-      ref,
-      notificationsEnabled: notificationsEnabled,
-    );
+    try {
+      await completeOnboardingSession(
+        ref,
+        notificationsEnabled: notificationsEnabled,
+      );
+    } on Object {
+      _finishing = false;
+      return;
+    }
     if (mounted) {
       context.go(AppRoutes.home);
     }
