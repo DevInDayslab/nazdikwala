@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/cache/shop_image_memory_cache.dart';
 import '../../../core/config/app_config.dart';
-import '../../../core/network/api_connectivity_recovery.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/network/media_upload_service.dart';
 import '../../../core/notifications/vendor_push_navigation.dart';
 import '../../../core/theme/app_colors.dart';
@@ -179,9 +179,14 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && AppConfig.useApi) {
-      recoverApiConnectivity(ref);
-      _refreshLive();
+      unawaited(_resumeLiveData());
     }
+  }
+
+  Future<void> _resumeLiveData() async {
+    await ref.read(apiClientProvider).probeHealth();
+    if (!mounted) return;
+    _refreshLive();
   }
 
   @override

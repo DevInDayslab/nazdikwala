@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_connectivity_recovery.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
 import '../../dashboard/application/dashboard_provider.dart';
 import 'delivery_contacts_provider.dart';
@@ -75,6 +76,7 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
           completed: VendorOrderPreviewData.completed,
         );
       }
+      await ensureApiReachable(ref);
       return _loadAll();
     });
   }

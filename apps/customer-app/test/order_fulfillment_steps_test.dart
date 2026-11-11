@@ -8,16 +8,16 @@ void main() {
       activityType: OrderActivityType.pickup,
       needsPreparation: false,
     );
+    expect(steps.map((step) => step.stage), [
+      OrderStage.initiated,
+      OrderStage.confirmed,
+      OrderStage.packing,
+      OrderStage.delivered,
+    ]);
     expect(
-      steps.map((step) => step.stage),
-      [
-        OrderStage.initiated,
-        OrderStage.confirmed,
-        OrderStage.packing,
-        OrderStage.delivered,
-      ],
+      steps.map((step) => step.label),
+      isNot(contains('Out for Delivery')),
     );
-    expect(steps.map((step) => step.label), isNot(contains('Out for Delivery')));
     expect(steps.last.label, 'Picked up');
     expect(steps[2].label, 'Ready for pickup');
   });
@@ -62,16 +62,22 @@ void main() {
       activityType: OrderActivityType.delivery,
       needsPreparation: false,
     );
-    expect(
-      steps.map((step) => step.stage),
-      [
-        OrderStage.initiated,
-        OrderStage.confirmed,
-        OrderStage.outForDelivery,
-        OrderStage.delivered,
-      ],
-    );
+    expect(steps.map((step) => step.stage), [
+      OrderStage.initiated,
+      OrderStage.confirmed,
+      OrderStage.outForDelivery,
+      OrderStage.delivered,
+    ]);
     expect(steps.map((step) => step.label), isNot(contains('Packing')));
+  });
+
+  test('progress connectors only span completed transitions', () {
+    expect(customerFulfillmentLeadingConnector(0, 1), isFalse);
+    expect(customerFulfillmentTrailingConnector(0, 1, 4), isTrue);
+    expect(customerFulfillmentLeadingConnector(1, 1), isTrue);
+    expect(customerFulfillmentTrailingConnector(1, 1, 4), isFalse);
+    expect(customerFulfillmentTrailingConnector(0, 0, 4), isFalse);
+    expect(customerFulfillmentTrailingConnector(2, 3, 4), isTrue);
   });
 
   test('food delivery keeps preparing and out for delivery', () {
@@ -79,15 +85,12 @@ void main() {
       activityType: OrderActivityType.delivery,
       needsPreparation: true,
     );
-    expect(
-      steps.map((step) => step.stage),
-      [
-        OrderStage.initiated,
-        OrderStage.confirmed,
-        OrderStage.packing,
-        OrderStage.outForDelivery,
-        OrderStage.delivered,
-      ],
-    );
+    expect(steps.map((step) => step.stage), [
+      OrderStage.initiated,
+      OrderStage.confirmed,
+      OrderStage.packing,
+      OrderStage.outForDelivery,
+      OrderStage.delivered,
+    ]);
   });
 }

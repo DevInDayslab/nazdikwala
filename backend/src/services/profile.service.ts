@@ -10,6 +10,7 @@ import {
   serializeProductDetail,
   serializeUser,
 } from "../utils/serializers.js";
+import { dedupeAddressRecords } from "../utils/address-dedupe.js";
 import { PREMIUM_DEFAULT_RADIUS_METERS } from "./discovery.service.js";
 
 export class ProfileService {
@@ -101,7 +102,8 @@ export class ProfileService {
 
   async listAddresses(userId: string) {
     const addresses = await this.repos.user.listAddresses(userId);
-    return addresses.map(serializeAddress);
+    const unique = dedupeAddressRecords(addresses);
+    return unique.map(serializeAddress);
   }
 
   async createAddress(
