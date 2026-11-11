@@ -1,8 +1,17 @@
 import { eq, inArray } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
+import { conflict } from "../utils/errors.js";
 import type * as schema from "../db/schema/index.js";
-import { orders, userAddresses, users } from "../db/schema/index.js";
+import {
+  mediaAssets,
+  orders,
+  products,
+  services,
+  userAddresses,
+  users,
+  vendors,
+} from "../db/schema/index.js";
 
 export class UserRepository {
   constructor(private readonly db: PostgresJsDatabase<typeof schema>) {}
@@ -137,6 +146,86 @@ export class UserRepository {
       .where(eq(users.id, userId))
       .returning();
     return rows[0] ?? null;
+  }
+
+  /** Completes vendor account removal when the shop row is already gone. */
+  async finalizeVendorUserDeletion(userId: string) {
+    await this.db.transaction(async (tx) => {
+      const now = new Date();
+      await tx
+        .update(vendors)
+        .set({ ownerUserId: null, updatedAt: now })
+        .where(eq(vendors.ownerUserId, userId));
+      await tx.delete(mediaAssets).where(eq(mediaAssets.ownerId, userId));
+      await tx.delete(users).where(eq(users.id, userId));
+    });
+  }
+
+  async deleteVendorAccount(input: {
+    userId: string;
+    vendorId: string;
+    vendorHasOrders: boolean;
+  }) {
+    await this.db.transaction(async (tx) => {
+      const now = new Date();
+      await tx
+        .update(products)
+        .set({
+          isActive: false,
+          isAvailable: false,
+          updatedAt: now,
+        })
+        .where(eq(products.vendorId, input.vendorId));
+      await tx
+        .update(services)
+        .set({
+          isActive: false,
+          isAvailable: false,
+          updatedAt: now,
+        })
+        .where(eq(services.vendorId, input.vendorId));
+
+      if (input.vendorHasOrders) {
+        await tx
+          .update(vendors)
+          .set({
+            ownerUserId: null,
+            operationalStatus: "CLOSED",
+            updatedAt: now,
+          })
+          .where(eq(vendors.id, input.vendorId));
+      } else {
+        const removedVendor = await tx
+          .delete(vendors)
+          .where(eq(vendors.id, input.vendorId))
+          .returning({ id: vendors.id });
+        if (removedVendor.length === 0) {
+          await tx
+            .update(vendors)
+            .set({
+              ownerUserId: null,
+              operationalStatus: "CLOSED",
+              updatedAt: now,
+            })
+            .where(eq(vendors.id, input.vendorId));
+        }
+      }
+
+      await tx
+        .update(vendors)
+        .set({ ownerUserId: null, updatedAt: now })
+        .where(eq(vendors.ownerUserId, input.userId));
+
+      await tx.delete(mediaAssets).where(eq(mediaAssets.ownerId, input.userId));
+
+      const removedUser = await tx
+        .delete(users)
+        .where(eq(users.id, input.userId))
+        .returning({ id: users.id });
+      if (removedUser.length === 0) {
+        throw conflict("Account could not be deleted");
+      }
+    });
   }
 
   async deleteAddress(userId: string, addressId: string) {

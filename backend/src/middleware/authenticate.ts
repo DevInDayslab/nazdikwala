@@ -19,6 +19,14 @@ export async function authenticate(
     throw unauthorized("Invalid or expired token");
   }
 
+  const repos = request.server.repos;
+  if (repos) {
+    const row = await repos.user.getById(user.id);
+    if (!row) {
+      throw unauthorized("Invalid or expired token");
+    }
+  }
+
   (request as AuthenticatedRequest).user = user;
 }
 
