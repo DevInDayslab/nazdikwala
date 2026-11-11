@@ -272,6 +272,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(r.radiusXl)),
@@ -279,71 +280,193 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (sheetContext, setSheetState) {
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  r.rw(20),
-                  r.rh(16),
-                  r.rw(20),
-                  r.rh(20) + MediaQuery.viewInsetsOf(sheetContext).bottom,
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Report ${shop.name}',
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(18),
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
+            final detailsLength = detailsController.text.length;
+
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                r.rw(20),
+                r.rh(12),
+                r.rw(20),
+                r.rh(20) + MediaQuery.viewInsetsOf(sheetContext).bottom,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: r.rw(36),
+                        height: r.rh(4),
+                        decoration: BoxDecoration(
+                          color: AppColors.border,
+                          borderRadius: BorderRadius.circular(r.rw(999)),
                         ),
                       ),
-                      VGapPx(6),
-                      Text(
-                        'Tell us if this listing looks fraudulent or fake. Reports are reviewed by the team.',
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(13),
-                          fontWeight: FontWeight.w400,
-                          color: AppColors.textSecondary,
-                          height: 1.4,
+                    ),
+                    VGapPx(16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: r.rw(44),
+                          height: r.rw(44),
+                          decoration: const BoxDecoration(
+                            color: AppColors.errorBg,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            LucideIcons.shieldAlert,
+                            size: r.sp(22),
+                            color: AppColors.error,
+                          ),
                         ),
+                        HGapPx(12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Report ${shop.name}',
+                                style: GoogleFonts.inter(
+                                  fontSize: r.sp(18),
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                  height: 1.25,
+                                ),
+                              ),
+                              VGapPx(6),
+                              Text(
+                                'Tell us if this listing looks fraudulent or fake. Reports are reviewed by the team.',
+                                style: GoogleFonts.inter(
+                                  fontSize: r.sp(13),
+                                  fontWeight: FontWeight.w400,
+                                  color: AppColors.textSecondary,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    VGapPx(16),
+                    for (final option in _reportReasonOptions) ...[
+                      _ShopReportReasonTile(
+                        label: option.label,
+                        icon: option.icon,
+                        iconColor: option.color,
+                        iconBgColor: option.bgColor,
+                        selected: selectedReason == option.reason,
+                        onTap: () {
+                          setSheetState(() => selectedReason = option.reason);
+                        },
                       ),
-                      VGapPx(12),
-                      for (final option in _reportReasonOptions)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(option.label),
-                          selected: selectedReason == option.reason,
-                          onTap: () {
-                            setSheetState(() => selectedReason = option.reason);
-                          },
-                        ),
                       VGapPx(8),
-                      TextField(
-                        controller: detailsController,
-                        maxLines: 3,
-                        decoration: const InputDecoration(
-                          labelText: 'Additional details',
-                          hintText: 'Optional',
+                    ],
+                    Stack(
+                      children: [
+                        TextField(
+                          controller: detailsController,
+                          maxLines: 4,
+                          maxLength: 500,
+                          buildCounter: (
+                            _, {
+                            required currentLength,
+                            required isFocused,
+                            required maxLength,
+                          }) =>
+                              null,
+                          onChanged: (_) => setSheetState(() {}),
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(13),
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textPrimary,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: 'Additional details (optional)',
+                            hintStyle: GoogleFonts.inter(
+                              fontSize: r.sp(13),
+                              fontWeight: FontWeight.w400,
+                              color: AppColors.textMuted,
+                            ),
+                            prefixIcon: Icon(
+                              LucideIcons.pencil,
+                              size: r.sp(18),
+                              color: AppColors.textMuted,
+                            ),
+                            prefixIconConstraints: BoxConstraints(
+                              minWidth: r.rw(44),
+                              minHeight: r.rh(44),
+                            ),
+                            filled: true,
+                            fillColor: AppColors.surface,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(r.radiusLg),
+                              borderSide: const BorderSide(color: AppColors.border),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(r.radiusLg),
+                              borderSide: const BorderSide(color: AppColors.border),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(r.radiusLg),
+                              borderSide: const BorderSide(
+                                color: AppColors.inputBorder,
+                              ),
+                            ),
+                            contentPadding: EdgeInsets.fromLTRB(
+                              r.rw(12),
+                              r.rh(14),
+                              r.rw(12),
+                              r.rh(28),
+                            ),
+                          ),
                         ),
-                      ),
-                      VGapPx(12),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: selectedReason == null
-                              ? null
-                              : () => _submitReport(
+                        Positioned(
+                          right: r.rw(12),
+                          bottom: r.rh(10),
+                          child: Text(
+                            '$detailsLength/500',
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(11),
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    VGapPx(16),
+                    SizedBox(
+                      width: double.infinity,
+                      height: r.rh(52),
+                      child: FilledButton(
+                        onPressed: selectedReason == null
+                            ? null
+                            : () => _submitReport(
                                   selectedReason!,
                                   details: detailsController.text,
                                 ),
-                          child: const Text('Submit'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.error,
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor:
+                              AppColors.error.withValues(alpha: 0.35),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(r.rw(999)),
+                          ),
+                        ),
+                        child: Text(
+                          'Submit',
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(15),
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             );
@@ -774,13 +897,154 @@ class _InfoLine extends StatelessWidget {
 }
 
 const _reportReasonOptions = [
-  (reason: ShopReportReason.fraud, label: 'Fraud'),
-  (reason: ShopReportReason.fakeListing, label: 'Fake Listing'),
-  (reason: ShopReportReason.poorService, label: 'Poor Service'),
-  (reason: ShopReportReason.wrongItems, label: 'Wrong Items Delivered'),
-  (reason: ShopReportReason.harassment, label: 'Harassment'),
-  (reason: ShopReportReason.other, label: 'Other'),
+  (
+    reason: ShopReportReason.fraud,
+    label: 'Fraud',
+    icon: LucideIcons.shieldAlert,
+    color: AppColors.error,
+    bgColor: AppColors.errorBg,
+  ),
+  (
+    reason: ShopReportReason.fakeListing,
+    label: 'Fake Listing',
+    icon: LucideIcons.drama,
+    color: AppColors.categoryFun,
+    bgColor: AppColors.categoryFunBg,
+  ),
+  (
+    reason: ShopReportReason.poorService,
+    label: 'Poor Service',
+    icon: LucideIcons.headset,
+    color: AppColors.categoryFood,
+    bgColor: AppColors.categoryFoodBg,
+  ),
+  (
+    reason: ShopReportReason.wrongItems,
+    label: 'Wrong Items Delivered',
+    icon: LucideIcons.package,
+    color: AppColors.success,
+    bgColor: AppColors.successBg,
+  ),
+  (
+    reason: ShopReportReason.harassment,
+    label: 'Harassment',
+    icon: LucideIcons.triangleAlert,
+    color: AppColors.categoryStay,
+    bgColor: AppColors.categoryStayBg,
+  ),
+  (
+    reason: ShopReportReason.other,
+    label: 'Other',
+    icon: LucideIcons.circleEllipsis,
+    color: AppColors.textMuted,
+    bgColor: AppColors.background,
+  ),
 ];
+
+class _ShopReportReasonTile extends StatelessWidget {
+  const _ShopReportReasonTile({
+    required this.label,
+    required this.icon,
+    required this.iconColor,
+    required this.iconBgColor,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color iconColor;
+  final Color iconBgColor;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        side: BorderSide(
+          color: selected
+              ? AppColors.homeNavActive.withValues(alpha: 0.45)
+              : AppColors.border,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: r.rw(14),
+            vertical: r.rh(12),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: r.rw(40),
+                height: r.rw(40),
+                decoration: BoxDecoration(
+                  color: iconBgColor,
+                  borderRadius: BorderRadius.circular(r.radiusMd),
+                ),
+                child: Icon(icon, size: r.sp(20), color: iconColor),
+              ),
+              HGapPx(12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(14),
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              _ReportRadioIndicator(selected: selected),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReportRadioIndicator extends StatelessWidget {
+  const _ReportRadioIndicator({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Container(
+      width: r.rw(22),
+      height: r.rw(22),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: selected ? AppColors.error : AppColors.border,
+          width: selected ? 2 : 1.5,
+        ),
+      ),
+      child: selected
+          ? Center(
+              child: Container(
+                width: r.rw(10),
+                height: r.rw(10),
+                decoration: const BoxDecoration(
+                  color: AppColors.error,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            )
+          : null,
+    );
+  }
+}
 
 ShopReportReasonApi _toReportReasonApi(ShopReportReason reason) {
   switch (reason) {

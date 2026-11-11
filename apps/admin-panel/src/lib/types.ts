@@ -101,6 +101,7 @@ export type Report = {
   vendorId: string | null;
   productId: string | null;
   orderId: string | null;
+  reportedUserId: string | null;
   reason: string;
   details: string | null;
   status: string;

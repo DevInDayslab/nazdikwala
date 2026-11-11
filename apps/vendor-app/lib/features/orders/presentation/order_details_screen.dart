@@ -30,9 +30,11 @@ class OrderDetailsScreen extends StatefulWidget {
     this.onAssignPlatformDelivery,
     this.onConfirmDirectUpiRefund,
     this.detailsLoader,
+    this.onReportCustomer,
   });
 
   final OrderDetails details;
+  final VoidCallback? onReportCustomer;
   final Future<OrderDetails> Function()? detailsLoader;
   final Future<void> Function(String phoneE164)? onCall;
   final Future<void> Function(String phoneE164)? onWhatsApp;
@@ -262,7 +264,19 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                         ),
                       ),
                     ),
-                    SizedBox(width: r.rw(48)),
+                    if (widget.onReportCustomer != null)
+                      IconButton(
+                        key: const Key('order_details_report_customer'),
+                        onPressed: widget.onReportCustomer,
+                        tooltip: 'Report customer',
+                        icon: Icon(
+                          LucideIcons.flag,
+                          size: r.sp(20),
+                          color: AppColors.textSecondary,
+                        ),
+                      )
+                    else
+                      SizedBox(width: r.rw(48)),
                   ],
                 ),
               ),

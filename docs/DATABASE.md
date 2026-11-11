@@ -1473,6 +1473,7 @@ Fields:
 - id
 - reporter_user_id
 - vendor_id
+- reported_user_id (nullable; customer subject when a vendor files the report)
 - order_id
 - reason
 - description

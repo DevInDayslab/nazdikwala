@@ -103,12 +103,20 @@ export class MediaRepository {
     return rows[0] ?? null;
   }
 
+  async deleteByOwnerId(ownerId: string) {
+    await this.db.delete(mediaAssets).where(eq(mediaAssets.ownerId, ownerId));
+  }
+
   async deleteById(assetId: string) {
     const rows = await this.db
       .delete(mediaAssets)
       .where(eq(mediaAssets.id, assetId))
       .returning();
     return rows[0] ?? null;
+  }
+
+  async deleteByOwnerId(ownerId: string) {
+    await this.db.delete(mediaAssets).where(eq(mediaAssets.ownerId, ownerId));
   }
 
   async isImageUrlInUse(urls: string[]) {

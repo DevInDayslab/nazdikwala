@@ -618,6 +618,15 @@ class ProfileNotifier extends Notifier<ProfileState> {
     }
   }
 
+  Future<void> deleteAccount() async {
+    if (!AppConfig.useApi) {
+      reset();
+      return;
+    }
+    await _repository.deleteAccount();
+    reset();
+  }
+
   void reset() {
     if (AppConfig.useApi) {
       state = const ProfileState();

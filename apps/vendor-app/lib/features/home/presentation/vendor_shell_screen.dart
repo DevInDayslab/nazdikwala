@@ -32,6 +32,7 @@ import '../../messages/domain/message_thread.dart';
 import '../../messages/domain/vendor_conversation.dart';
 import '../../messages/presentation/conversation_screen.dart';
 import '../../messages/presentation/messages_screen.dart';
+import '../../trust/presentation/report_customer_sheet.dart';
 import '../../notifications/application/push_notifications_provider.dart';
 import '../../onboarding/application/vendor_onboarding_submit.dart';
 import '../../onboarding/data/shop_photo_picker_service.dart';
@@ -55,6 +56,7 @@ import '../../store/presentation/offers_happy_hour_screen.dart';
 import '../../store/presentation/operating_hours_screen.dart';
 import '../../store/presentation/payment_fulfillment_screen.dart';
 import '../../store/presentation/shop_qr_screen.dart';
+import '../../store/presentation/store_edit_profile_screen.dart';
 import '../../store/presentation/store_screen.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
 import '../../vendor/data/vendor_profile_local_store.dart';
@@ -202,6 +204,18 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
 
   void _refreshDashboard() {
     _refreshLive();
+  }
+
+  void _reportCustomerFromThread(MessageThread thread) {
+    if (thread.kind != MessageThreadKind.customerChat) return;
+    unawaited(
+      showReportCustomerSheet(
+        context: context,
+        ref: ref,
+        customerName: thread.title,
+        reportedUserId: thread.customerUserId,
+      ),
+    );
   }
 
   Future<void> _openThread(MessageThread thread) async {
@@ -499,6 +513,58 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
     }
   }
 
+  Future<void> _openStoreEditProfile() async {
+    if (_updatingBranding) return;
+    final profile = ref.read(myVendorProvider).asData?.value;
+    final shopName = profile != null && profile.name.trim().isNotEmpty
+        ? profile.name.trim()
+        : _resolvedShopName();
+
+    final saved = await openStoreEditProfileScreen(
+      context,
+      initialShopName: shopName,
+      onSaveName: (name) async {
+        final trimmed = name.trim();
+        await ref.read(vendorProfileLocalStoreProvider).saveShopName(trimmed);
+        if (AppConfig.useApi) {
+          await ref
+              .read(vendorProfileProvider.notifier)
+              .updateProfile({'name': trimmed});
+        } else {
+          ref.invalidate(myVendorProvider);
+        }
+      },
+      onChangeBanner: () => _editStoreBranding(VendorBrandingSlot.cover),
+      onChangePhoto: () => _editStoreBranding(VendorBrandingSlot.profile),
+      onDeleteAccount: _deleteVendorAccount,
+    );
+
+    if (!mounted || !saved) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Store profile updated'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _deleteVendorAccount() async {
+    if (AppConfig.useApi) {
+      await ref.read(vendorRepositoryProvider).deleteAccount();
+    }
+    await unregisterVendorPushNotifications(ref);
+    await ref.read(authRepositoryProvider).logout();
+    await ref.read(vendorProfileLocalStoreProvider).clear();
+    ShopImageMemoryCache.clear();
+    ref.invalidate(authSessionProvider);
+    ref.invalidate(myVendorProvider);
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const AuthScreen()),
+      (_) => false,
+    );
+  }
+
   Future<void> _openAddEditItem({CatalogItem? item}) async {
     final result = await Navigator.of(context).push<CatalogItem>(
       MaterialPageRoute(
@@ -582,6 +648,14 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
     return OrderDetailsScreen(
       details: details,
       detailsLoader: detailsLoader,
+      onReportCustomer: details.orderId != null
+          ? () => showReportCustomerSheet(
+                context: context,
+                ref: ref,
+                customerName: details.customerName,
+                orderId: details.orderId,
+              )
+          : null,
       onMarkReadyForPickup: (current) =>
           _advanceOrderStatus(order, toStatus: current.markReadyApiStatus!),
       onMarkOutForDelivery: (current, rider) => _advanceOrderStatus(
@@ -936,10 +1010,14 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
             .when(
               skipLoadingOnReload: true,
               loading: () => const _MessagesTabSkeleton(),
-              error: (_, _) => MessagesScreen(onThreadTap: _openThread),
+              error: (_, _) => MessagesScreen(
+                onThreadTap: _openThread,
+                onThreadLongPress: _reportCustomerFromThread,
+              ),
               data: (state) => MessagesScreen(
                 threads: state.threads,
                 onThreadTap: _openThread,
+                onThreadLongPress: _reportCustomerFromThread,
               ),
             );
       case VendorNavItem.store:
@@ -959,7 +1037,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
           ownerPhotoImage: ownerPhoto ?? '',
           integrationsBillingBabaSubtitle: bbSubtitle,
           onMenuItemTap: _onStoreMenuItemTap,
-          onEditBanner: () => _editStoreBranding(VendorBrandingSlot.cover),
+          onEditProfile: _openStoreEditProfile,
           onEditOwnerPhoto: () =>
               _editStoreBranding(VendorBrandingSlot.profile),
         );

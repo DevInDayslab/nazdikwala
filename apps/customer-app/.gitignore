@@ -47,6 +47,5 @@ app.*.map.json
 # Machine-specific device run config (copy from device.env.example.json)
 device.env.json
 assets/config/msg91.json
-assets/config/firebase.json
 android/app/google-services.json
 .env

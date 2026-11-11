@@ -43,6 +43,7 @@ class VendorMessagesRepositoryImpl {
               statusLabel: 'Active',
             )
           : null,
+      orderId: detailBody['orderId'] as String?,
       messages: messages,
     );
   }

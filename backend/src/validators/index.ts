@@ -551,20 +551,43 @@ export const createTableBookingBodySchema = z.object({
   notes: z.string().trim().max(500).optional(),
 });
 
-export const reportCreateBodySchema = z.object({
-  vendorId: z.string().uuid().optional(),
-  productId: z.string().uuid().optional(),
-  orderId: z.string().uuid().optional(),
-  reason: z.enum([
-    "fraud",
-    "fake_listing",
-    "poor_service",
-    "wrong_items",
-    "harassment",
-    "other",
-  ]),
-  details: z.string().trim().max(2000).optional(),
-});
+export const reportCreateBodySchema = z
+  .object({
+    vendorId: z.string().uuid().optional(),
+    productId: z.string().uuid().optional(),
+    orderId: z.string().uuid().optional(),
+    reportedUserId: z.string().uuid().optional(),
+    reason: z.enum([
+      "fraud",
+      "fake_listing",
+      "poor_service",
+      "wrong_items",
+      "harassment",
+      "other",
+    ]),
+    details: z.string().trim().max(2000).optional(),
+  })
+  .superRefine((body, ctx) => {
+    const customerTarget = Boolean(body.vendorId || body.productId);
+    const vendorCustomerTarget = Boolean(
+      body.reportedUserId ||
+        (body.orderId && !body.vendorId && !body.productId),
+    );
+    if (customerTarget && vendorCustomerTarget) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          "Use either vendor/product targets or customer/order targets, not both",
+      });
+    }
+    if (!customerTarget && !vendorCustomerTarget) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          "vendorId or productId is required for vendor reports; reportedUserId or orderId for customer reports",
+      });
+    }
+  });
 
 export const reportIdParamsSchema = z.object({
   reportId: z.string().uuid(),

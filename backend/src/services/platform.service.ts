@@ -3,7 +3,14 @@ import type { Repositories } from "../repositories/index.js";
 import type { MediaService } from "./media.service.js";
 import { masterProductRequests } from "../db/schema/platform.js";
 import { boundingBox } from "../repositories/vendor.repository.js";
-import { AppError, conflict, notFound, unprocessable } from "../utils/errors.js";
+import {
+  AppError,
+  badRequest,
+  conflict,
+  forbidden,
+  notFound,
+  unprocessable,
+} from "../utils/errors.js";
 import { classifyVisualSearch } from "../utils/gemini-visual-search.js";
 import { haversineDistanceMeters } from "../utils/geo.js";
 import { fromMinorUnits, toMinorUnits } from "../utils/money.js";
@@ -22,6 +29,7 @@ export class ReportService {
       vendorId?: string;
       productId?: string;
       orderId?: string;
+      reportedUserId?: string;
       reason:
         | "fraud"
         | "fake_listing"
@@ -32,8 +40,21 @@ export class ReportService {
       details?: string;
     },
   ) {
-    if (!input.vendorId && !input.productId) {
+    const customerTarget = Boolean(input.vendorId || input.productId);
+    const vendorCustomerTarget = Boolean(
+      input.reportedUserId ||
+        (input.orderId && !input.vendorId && !input.productId),
+    );
+
+    if (vendorCustomerTarget) {
+      return this.createVendorCustomerReport(userId, input);
+    }
+
+    if (!customerTarget) {
       throw conflict("vendorId or productId is required");
+    }
+    if (input.reportedUserId) {
+      throw badRequest("reportedUserId is not allowed when reporting a vendor");
     }
 
     const report = await this.repos.report.create({
@@ -41,6 +62,89 @@ export class ReportService {
       vendorId: input.vendorId,
       productId: input.productId,
       orderId: input.orderId,
+      reason: input.reason,
+      details: input.details?.trim(),
+    });
+
+    return {
+      id: report.id,
+      status: report.status,
+      createdAt: report.createdAt.toISOString(),
+    };
+  }
+
+  private async createVendorCustomerReport(
+    userId: string,
+    input: {
+      orderId?: string;
+      reportedUserId?: string;
+      reason:
+        | "fraud"
+        | "fake_listing"
+        | "poor_service"
+        | "wrong_items"
+        | "harassment"
+        | "other";
+      details?: string;
+    },
+  ) {
+    const reporter = await this.repos.user.getById(userId);
+    if (!reporter || reporter.role !== "VENDOR") {
+      throw forbidden("Only vendors can report customers");
+    }
+
+    const vendor = await this.repos.vendor.findByOwnerUserId(userId);
+    if (!vendor) {
+      throw forbidden("Vendor profile not found");
+    }
+
+    let reportedUserId = input.reportedUserId;
+    let orderId = input.orderId;
+
+    if (orderId) {
+      const order = await this.repos.order.findByIdForVendor(
+        orderId,
+        vendor.id,
+      );
+      if (!order) {
+        throw notFound("Order not found");
+      }
+      if (reportedUserId && reportedUserId !== order.userId) {
+        throw badRequest("reportedUserId does not match order customer");
+      }
+      reportedUserId = order.userId;
+    }
+
+    if (!reportedUserId) {
+      throw badRequest("reportedUserId or orderId is required");
+    }
+    if (reportedUserId === userId) {
+      throw badRequest("Cannot report yourself");
+    }
+
+    const reported = await this.repos.user.getById(reportedUserId);
+    if (!reported || reported.role !== "CUSTOMER") {
+      throw badRequest("Reported user must be a customer");
+    }
+
+    const linkedByConversation =
+      await this.repos.messaging.findConversationByCustomerAndVendor(
+        reportedUserId,
+        vendor.id,
+      );
+
+    let linkedByOrder = Boolean(orderId);
+    if (!linkedByConversation && !linkedByOrder) {
+      throw forbidden(
+        "You can only report customers you have chatted or transacted with",
+      );
+    }
+
+    const report = await this.repos.report.create({
+      reporterUserId: userId,
+      vendorId: vendor.id,
+      orderId,
+      reportedUserId,
       reason: input.reason,
       details: input.details?.trim(),
     });

@@ -1,9 +1,17 @@
 import '../data/messages_models.dart';
 
 abstract final class MessagesFormatters {
+  /// API timestamps arrive as UTC ISO strings; convert once at the edge.
+  static DateTime? parseApiTimestamp(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final parsed = DateTime.tryParse(raw);
+    return parsed?.toLocal();
+  }
+
   static String bubbleTimeLabel(DateTime timestamp) {
-    final hour = timestamp.hour;
-    final minute = timestamp.minute.toString().padLeft(2, '0');
+    final local = timestamp.toLocal();
+    final hour = local.hour;
+    final minute = local.minute.toString().padLeft(2, '0');
     final period = hour >= 12 ? 'PM' : 'AM';
     final hour12 = hour % 12 == 0 ? 12 : hour % 12;
     return '$hour12:$minute $period';
@@ -14,12 +22,13 @@ abstract final class MessagesFormatters {
   }
 
   static String dayDividerLabel(DateTime timestamp) {
+    final local = timestamp.toLocal();
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final messageDay = DateTime(
-      timestamp.year,
-      timestamp.month,
-      timestamp.day,
+      local.year,
+      local.month,
+      local.day,
     );
 
     if (messageDay == today) {
@@ -45,7 +54,7 @@ abstract final class MessagesFormatters {
       'November',
       'December',
     ];
-    return '${timestamp.day} ${months[timestamp.month - 1]}';
+    return '${local.day} ${months[local.month - 1]}';
   }
 
   static bool shouldShowDayDivider(List<ChatMessage> messages, int index) {

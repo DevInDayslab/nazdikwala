@@ -45,9 +45,9 @@ export function NotificationsPopover() {
         : String(unreadCount)
       : null;
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const refresh = useCallback(async (silent: boolean) => {
+    if (!silent) setLoading(true);
+    if (!silent) setError(null);
     try {
       const rows = await listNotifications();
       const orderInboxOn = vendor?.orderInboxNotificationsEnabled !== false;
@@ -55,26 +55,28 @@ export function NotificationsPopover() {
         orderInboxOn ? rows : rows.filter((item) => !isOrderInboxItem(item)),
       );
     } catch (e) {
-      const message =
-        e && typeof e === "object" && "message" in e
-          ? String((e as { message: unknown }).message)
-          : "Could not load notifications";
-      setError(message);
+      if (!silent) {
+        const message =
+          e && typeof e === "object" && "message" in e
+            ? String((e as { message: unknown }).message)
+            : "Could not load notifications";
+        setError(message);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [vendor?.orderInboxNotificationsEnabled]);
 
   useEffect(() => {
-    void refresh();
+    void refresh(false);
   }, [refresh]);
 
   useEffect(() => {
     const unsubVendor = subscribeSse("/vendors/me/events", () => {
-      void refresh();
+      void refresh(true);
     });
     const unsubChats = subscribeSse("/vendors/me/conversations/events", () => {
-      void refresh();
+      void refresh(true);
     });
     return () => {
       unsubVendor();
@@ -85,7 +87,7 @@ export function NotificationsPopover() {
   useEffect(() => {
     if (!open) return;
     viewedMarkedRef.current = false;
-    void refresh();
+    void refresh(true);
   }, [open, refresh]);
 
   useEffect(() => {
@@ -101,7 +103,7 @@ export function NotificationsPopover() {
     setItems((current) => applyReadAt(current, readAt));
     void markAllNotificationsRead().catch(() => {
       viewedMarkedRef.current = false;
-      void refresh();
+      void refresh(true);
     });
   }, [open, loading, items, refresh]);
 
@@ -175,7 +177,7 @@ export function NotificationsPopover() {
     try {
       await markAllNotificationsRead();
     } catch {
-      void refresh();
+      void refresh(true);
     } finally {
       setActionBusy(false);
     }
@@ -199,7 +201,7 @@ export function NotificationsPopover() {
     }
   }
 
-  const showActions = !loading && !error && items.length > 0;
+  const showActions = !error && items.length > 0;
 
   return (
     <div className="notifications-menu" ref={rootRef}>

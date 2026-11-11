@@ -115,4 +115,7 @@ class FakeProfileRepository implements ProfileRepository {
     favorites =
         favorites.where((shop) => shop.vendorId != vendorId).toList();
   }
+
+  @override
+  Future<void> deleteAccount() async {}
 }

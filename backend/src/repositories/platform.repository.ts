@@ -80,9 +80,10 @@ export class ReportRepository {
 
   async create(input: {
     reporterUserId: string;
-    vendorId?: string;
+    vendorId?: string | null;
     productId?: string;
     orderId?: string;
+    reportedUserId?: string | null;
     reason: (typeof reports.$inferInsert)["reason"];
     details?: string;
   }) {

@@ -758,6 +758,27 @@ export class VendorRepository {
       .returning();
     return rows[0] ?? null;
   }
+
+  async detachOwner(vendorId: string) {
+    const rows = await this.db
+      .update(vendors)
+      .set({
+        ownerUserId: null,
+        operationalStatus: "CLOSED",
+        updatedAt: new Date(),
+      })
+      .where(eq(vendors.id, vendorId))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async deleteById(vendorId: string) {
+    const rows = await this.db
+      .delete(vendors)
+      .where(eq(vendors.id, vendorId))
+      .returning();
+    return rows[0] ?? null;
+  }
 }
 
 export function boundingBox(

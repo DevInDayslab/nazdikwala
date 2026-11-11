@@ -78,6 +78,9 @@ export const reports = pgTable(
     orderId: uuid("order_id").references(() => orders.id, {
       onDelete: "set null",
     }),
+    reportedUserId: uuid("reported_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
     reason: reportReasonEnum("reason").notNull(),
     details: text("details"),
     status: reportStatusEnum("status").notNull().default("PENDING"),
@@ -93,6 +96,7 @@ export const reports = pgTable(
   (table) => [
     index("reports_status_idx").on(table.status),
     index("reports_vendor_id_idx").on(table.vendorId),
+    index("reports_reported_user_id_idx").on(table.reportedUserId),
   ],
 );
 

@@ -211,7 +211,8 @@ Provider callbacks are not client APIs:
 | `GET/POST /v1/services` | public/customer; vendor | Discover/create service offerings. |
 | `POST /v1/service-bookings` | customer | Request a slot/booking. |
 | `POST /v1/table-bookings` | customer | Create dining reservation. |
-| `POST /v1/vendors/{vendorId}/reports` | customer | Report `fraud`, `fake_listing`, or another standardized reason. |
+| `POST /v1/reports` | customer | Report a vendor or product: body `{ vendorId?, productId?, orderId?, reason, details? }`. Requires `vendorId` or `productId`. |
+| `POST /v1/reports` | vendor | Report a customer: body `{ reportedUserId?, orderId?, reason, details? }`. Requires a prior conversation or an order with that customer; `orderId` alone resolves the customer. Sets `vendor_id` to the reporting shop. |
 | `POST /v1/orders/{orderId}/reviews` | customer | One verified post-completion rating/review. |
 | `POST /v1/media/upload-intents` | authenticated | Obtain scoped object storage upload intent. |
 | `DELETE /v1/media/{assetId}` | owner or admin | Delete an unused uploaded media asset. `409` if another catalogue row still references it. Seed `/static/master-catalog/` files are never deleted. |

@@ -36,6 +36,7 @@ class StoreScreen extends StatelessWidget {
     this.onMenuItemTap,
     this.onEditBanner,
     this.onEditOwnerPhoto,
+    this.onEditProfile,
     this.integrationsBillingBabaSubtitle = 'Billing Baba POS',
   }) : shopName = _normalizeShopName(shopName);
 
@@ -47,6 +48,7 @@ class StoreScreen extends StatelessWidget {
   final ValueChanged<StoreMenuItem>? onMenuItemTap;
   final VoidCallback? onEditOwnerPhoto;
   final VoidCallback? onEditBanner;
+  final VoidCallback? onEditProfile;
   final String integrationsBillingBabaSubtitle;
 
   static String _normalizeShopName(String? value) {
@@ -85,6 +87,7 @@ class StoreScreen extends StatelessWidget {
             ownerPhotoImage: ownerPhotoImage,
             onEditBanner: onEditBanner,
             onEditOwnerPhoto: onEditOwnerPhoto,
+            onEditProfile: onEditProfile,
           ),
           Expanded(
             child: SingleChildScrollView(
@@ -236,6 +239,7 @@ class _StoreHeader extends StatelessWidget {
     required this.ownerPhotoImage,
     this.onEditBanner,
     this.onEditOwnerPhoto,
+    this.onEditProfile,
   });
 
   final String initials;
@@ -246,6 +250,7 @@ class _StoreHeader extends StatelessWidget {
   final String ownerPhotoImage;
   final VoidCallback? onEditBanner;
   final VoidCallback? onEditOwnerPhoto;
+  final VoidCallback? onEditProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -301,7 +306,14 @@ class _StoreHeader extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (onEditBanner != null)
+                      if (onEditProfile != null)
+                        _HeaderEditChip(
+                          key: const Key('store_edit_profile'),
+                          label: 'Edit profile',
+                          icon: LucideIcons.pencil,
+                          onTap: onEditProfile!,
+                        )
+                      else if (onEditBanner != null)
                         _HeaderEditChip(
                           key: const Key('store_edit_banner'),
                           label: 'Change banner',
@@ -453,10 +465,16 @@ class _OwnerAvatar extends StatelessWidget {
 }
 
 class _HeaderEditChip extends StatelessWidget {
-  const _HeaderEditChip({super.key, required this.label, required this.onTap});
+  const _HeaderEditChip({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.icon = LucideIcons.camera,
+  });
 
   final String label;
   final VoidCallback onTap;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -475,7 +493,7 @@ class _HeaderEditChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(LucideIcons.camera, size: r.sp(13), color: Colors.white),
+              Icon(icon, size: r.sp(13), color: Colors.white),
               HGapPx(6),
               Text(
                 label,
