@@ -170,6 +170,31 @@ export class OrderRepository {
       .limit(limit);
   }
 
+  async countOpenOrdersForVendor(vendorId: string) {
+    const rows = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.vendorId, vendorId),
+          inArray(orders.orderStatus, [
+            ...VENDOR_PENDING_STATUSES,
+            ...VENDOR_ACTIVE_STATUSES,
+          ]),
+        ),
+      );
+    return rows[0]?.count ?? 0;
+  }
+
+  async vendorHasAnyOrders(vendorId: string) {
+    const rows = await this.db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(eq(orders.vendorId, vendorId))
+      .limit(1);
+    return rows.length > 0;
+  }
+
   async findEarliestPendingExpiry(vendorId: string) {
     const rows = await this.db
       .select({ expiresAt: orders.expiresAt })

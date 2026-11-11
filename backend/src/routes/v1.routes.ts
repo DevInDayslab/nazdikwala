@@ -432,6 +432,15 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
   );
 
+  app.delete(
+    "/vendors/me",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.vendor.deleteMyAccount(user.id);
+    },
+  );
+
   app.patch(
     "/vendors/me/status",
     {

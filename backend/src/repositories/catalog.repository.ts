@@ -449,6 +449,28 @@ export class CatalogRepository {
     return rows[0] ?? null;
   }
 
+  async softDeleteAllProductsForVendor(vendorId: string) {
+    await this.db
+      .update(products)
+      .set({
+        isActive: false,
+        isAvailable: false,
+        updatedAt: new Date(),
+      })
+      .where(eq(products.vendorId, vendorId));
+  }
+
+  async softDeleteAllServicesForVendor(vendorId: string) {
+    await this.db
+      .update(services)
+      .set({
+        isActive: false,
+        isAvailable: false,
+        updatedAt: new Date(),
+      })
+      .where(eq(services.vendorId, vendorId));
+  }
+
   async updateInventory(
     productId: string,
     input: {

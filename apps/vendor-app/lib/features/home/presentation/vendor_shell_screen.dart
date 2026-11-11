@@ -54,6 +54,7 @@ import '../../store/presentation/offers_happy_hour_screen.dart';
 import '../../store/presentation/operating_hours_screen.dart';
 import '../../store/presentation/payment_fulfillment_screen.dart';
 import '../../store/presentation/shop_qr_screen.dart';
+import '../../store/presentation/store_edit_profile_screen.dart';
 import '../../store/presentation/store_screen.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
 import '../../vendor/data/vendor_profile_local_store.dart';
@@ -495,6 +496,58 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
     } finally {
       if (mounted) setState(() => _updatingBranding = false);
     }
+  }
+
+  Future<void> _openStoreEditProfile() async {
+    if (_updatingBranding) return;
+    final profile = ref.read(myVendorProvider).asData?.value;
+    final shopName = profile != null && profile.name.trim().isNotEmpty
+        ? profile.name.trim()
+        : _resolvedShopName();
+
+    final saved = await openStoreEditProfileScreen(
+      context,
+      initialShopName: shopName,
+      onSaveName: (name) async {
+        final trimmed = name.trim();
+        await ref.read(vendorProfileLocalStoreProvider).saveShopName(trimmed);
+        if (AppConfig.useApi) {
+          await ref
+              .read(vendorProfileProvider.notifier)
+              .updateProfile({'name': trimmed});
+        } else {
+          ref.invalidate(myVendorProvider);
+        }
+      },
+      onChangeBanner: () => _editStoreBranding(VendorBrandingSlot.cover),
+      onChangePhoto: () => _editStoreBranding(VendorBrandingSlot.profile),
+      onDeleteAccount: _deleteVendorAccount,
+    );
+
+    if (!mounted || !saved) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Store profile updated'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _deleteVendorAccount() async {
+    if (AppConfig.useApi) {
+      await ref.read(vendorRepositoryProvider).deleteAccount();
+    }
+    await unregisterVendorPushNotifications(ref);
+    await ref.read(authRepositoryProvider).logout();
+    await ref.read(vendorProfileLocalStoreProvider).clear();
+    ShopImageMemoryCache.clear();
+    ref.invalidate(authSessionProvider);
+    ref.invalidate(myVendorProvider);
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const AuthScreen()),
+      (_) => false,
+    );
   }
 
   Future<void> _openAddEditItem({CatalogItem? item}) async {
@@ -955,7 +1008,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
           ownerPhotoImage: ownerPhoto ?? '',
           integrationsBillingBabaSubtitle: bbSubtitle,
           onMenuItemTap: _onStoreMenuItemTap,
-          onEditBanner: () => _editStoreBranding(VendorBrandingSlot.cover),
+          onEditProfile: _openStoreEditProfile,
           onEditOwnerPhoto: () =>
               _editStoreBranding(VendorBrandingSlot.profile),
         );
