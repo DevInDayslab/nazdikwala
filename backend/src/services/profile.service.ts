@@ -79,6 +79,26 @@ export class ProfileService {
     return toPublicMediaUrl(asset.url) ?? `/v1/media/${asset.id}/content`;
   }
 
+  /** Hard-deletes the customer user row; cascades clear personal data and free `phone`. */
+  async deleteAccount(userId: string) {
+    const user = await this.repos.user.getById(userId);
+    if (!user) {
+      throw notFound("User not found");
+    }
+    if (user.role !== "CUSTOMER") {
+      throw forbidden("Only customer accounts can be deleted from the app");
+    }
+    const ownedVendor = await this.repos.vendor.findByOwnerUserId(userId);
+    if (ownedVendor) {
+      throw conflict(
+        "This account is linked to a vendor profile. Contact support to delete it.",
+      );
+    }
+
+    await this.repos.media.deleteByOwnerId(userId);
+    await this.repos.user.deleteById(userId);
+  }
+
   async listAddresses(userId: string) {
     const addresses = await this.repos.user.listAddresses(userId);
     return addresses.map(serializeAddress);
