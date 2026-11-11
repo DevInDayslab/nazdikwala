@@ -189,7 +189,9 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
 
     final preview = event['preview'] as String? ?? message.text;
     final lastMessageAt =
-        DateTime.tryParse(event['lastMessageAt'] as String? ?? '') ??
+        MessagesFormatters.parseApiTimestamp(
+              event['lastMessageAt'] as String?,
+            ) ??
         message.timestamp;
     final viewingThisChat = _watchingConversationId == conversationId;
     ingestRemoteMessage(
@@ -509,7 +511,7 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       unreadCount: summary.unreadCount,
       isOnline: summary.peerIsOnline,
       shopIsOpen: summary.shopIsOpen,
-      lastMessageAt: DateTime.tryParse(summary.lastMessageAt ?? ''),
+      lastMessageAt: MessagesFormatters.parseApiTimestamp(summary.lastMessageAt),
       peerPhone: summary.vendorPhone,
       orderId: summary.orderId,
     );
