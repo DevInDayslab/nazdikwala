@@ -267,6 +267,34 @@
       "when": 1791000000000,
       "tag": "0037_billing_baba_integration_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1791100000000,
+      "tag": "0038_integration_outbound_peer_not_ready",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1791200000000,
+      "tag": "0039_vendor_order_notification_prefs",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1791300000000,
+      "tag": "0040_product_preparation_delivery_contacts",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1791400000000,
+      "tag": "0041_reports_reported_user_id",
+      "breakpoints": true
     }
   ]
 }

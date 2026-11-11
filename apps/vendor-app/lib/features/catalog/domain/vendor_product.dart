@@ -15,6 +15,7 @@ class VendorProduct {
     this.categoryName,
     this.catalogSectionId,
     this.masterProductId,
+    this.requiresPreparation = true,
   });
 
   final String id;
@@ -29,6 +30,7 @@ class VendorProduct {
   final String? categoryName;
   final String? catalogSectionId;
   final String? masterProductId;
+  final bool requiresPreparation;
 
   factory VendorProduct.fromJson(Map<String, dynamic> json) {
     return VendorProduct(
@@ -48,6 +50,7 @@ class VendorProduct {
           json['categoryName'] as String?,
       catalogSectionId: json['catalogSectionId'] as String?,
       masterProductId: json['masterProductId'] as String?,
+      requiresPreparation: json['requiresPreparation'] as bool? ?? true,
     );
   }
 
@@ -61,6 +64,7 @@ class VendorProduct {
     String? sectionName,
     String? masterProductId,
     String? imageUrl,
+    bool? requiresPreparation,
   }) {
     final resolvedMrp = mrpMinor ?? priceMinor;
     return {
@@ -75,6 +79,7 @@ class VendorProduct {
         'sectionName': sectionName,
       'masterProductId': ?masterProductId,
       'imageUrl': ?imageUrl,
+      'requiresPreparation': requiresPreparation ?? this.requiresPreparation,
     };
   }
 
@@ -89,6 +94,7 @@ class VendorProduct {
       imageUrl: imageUrl,
       masterProductId: masterProductId,
       catalogSectionId: catalogSectionId,
+      requiresPreparation: requiresPreparation,
     );
   }
 

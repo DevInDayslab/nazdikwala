@@ -1,7 +1,20 @@
 import { apiRequest } from "./api-client";
+import {
+  parseIntegrationStatus,
+  parseLinkPreview,
+  type BillingBabaIntegrationStatus,
+  type BillingBabaLinkPreview,
+} from "./billing-baba-integration-types";
 import { persistAuthSession } from "./auth-storage";
 import { paymentConfirmPayload, tenDigitPhone } from "./vendor-home";
 import type { AuthSession, VendorOperatingHour, VendorProfile } from "./types";
+
+function newIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return `idem-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
 
 function query(params: Record<string, string | number | boolean | undefined>) {
   const search = new URLSearchParams();
@@ -25,6 +38,10 @@ export async function requestVendorOtp(phone: string) {
     auth: false,
     body: { phone: tenDigitPhone(phone) },
   });
+}
+
+export async function resendVendorOtp(phone: string) {
+  return requestVendorOtp(phone);
 }
 
 export async function verifyVendorOtp(phone: string, otp: string) {
@@ -115,6 +132,36 @@ export async function updateCouponActive(couponId: string, isActive: boolean) {
 
 export async function deleteCoupon(couponId: string) {
   return apiRequest(`/vendors/me/coupons/${couponId}`, { method: "DELETE" });
+}
+
+export async function listDeliveryContacts() {
+  return apiRequest<{
+    data: Array<{ id: string; name: string; phone: string }>;
+  }>("/vendors/me/delivery-contacts");
+}
+
+export async function createDeliveryContact(name: string, phone: string) {
+  return apiRequest<{ id: string; name: string; phone: string }>(
+    "/vendors/me/delivery-contacts",
+    { method: "POST", body: { name, phone } },
+  );
+}
+
+export async function updateDeliveryContact(
+  contactId: string,
+  name: string,
+  phone: string,
+) {
+  return apiRequest<{ id: string; name: string; phone: string }>(
+    `/vendors/me/delivery-contacts/${contactId}`,
+    { method: "PATCH", body: { name, phone } },
+  );
+}
+
+export async function deleteDeliveryContact(contactId: string) {
+  return apiRequest(`/vendors/me/delivery-contacts/${contactId}`, {
+    method: "DELETE",
+  });
 }
 
 export async function listOrders(status?: string) {
@@ -280,6 +327,105 @@ export async function getBillingBabaStatus() {
   return apiRequest<Record<string, unknown>>(
     "/vendors/me/integrations/billing-baba",
   );
+}
+
+export async function getBillingBabaIntegrationStatus(): Promise<BillingBabaIntegrationStatus> {
+  const body = await apiRequest<unknown>(
+    "/vendors/me/integrations/billing-baba/status",
+  );
+  return parseIntegrationStatus(body);
+}
+
+export async function previewBillingBabaLink(input: {
+  linkChallengeId?: string;
+  challengeCode?: string;
+}): Promise<BillingBabaLinkPreview> {
+  const body = await apiRequest<unknown>(
+    "/vendors/me/integrations/billing-baba/link/preview",
+    {
+      method: "POST",
+      body: {
+        schema_version: 1,
+        ...(input.linkChallengeId
+          ? { link_challenge_id: input.linkChallengeId }
+          : {}),
+        ...(input.challengeCode ? { challenge_code: input.challengeCode } : {}),
+      },
+    },
+  );
+  const preview = parseLinkPreview(body);
+  if (
+    input.challengeCode &&
+    (!preview.challengeCode || preview.challengeCode.length === 0)
+  ) {
+    return { ...preview, challengeCode: input.challengeCode };
+  }
+  return preview;
+}
+
+export async function completeBillingBabaLink(input: {
+  linkChallengeId: string;
+  challengeCode: string;
+  idempotencyKey?: string;
+}): Promise<BillingBabaIntegrationStatus> {
+  const key = input.idempotencyKey ?? newIdempotencyKey();
+  const body = await apiRequest<unknown>(
+    "/vendors/me/integrations/billing-baba/link/complete",
+    {
+      method: "POST",
+      headers: { "Idempotency-Key": key },
+      body: {
+        schema_version: 1,
+        link_challenge_id: input.linkChallengeId,
+        challenge_code: input.challengeCode,
+        idempotency_key: key,
+      },
+    },
+  );
+  return parseIntegrationStatus(body);
+}
+
+export async function disconnectBillingBaba(): Promise<void> {
+  const key = newIdempotencyKey();
+  await apiRequest("/vendors/me/integrations/billing-baba/disconnect", {
+    method: "POST",
+    body: {
+      schema_version: 1,
+      idempotency_key: key,
+    },
+  });
+}
+
+export async function resyncBillingBaba(): Promise<BillingBabaIntegrationStatus> {
+  const key = newIdempotencyKey();
+  const body = await apiRequest<unknown>(
+    "/vendors/me/integrations/billing-baba/resync",
+    {
+      method: "POST",
+      headers: { "Idempotency-Key": key },
+      body: {
+        schema_version: 1,
+        idempotency_key: key,
+      },
+    },
+  );
+  return parseIntegrationStatus(body);
+}
+
+export async function reconnectBillingBaba(): Promise<BillingBabaIntegrationStatus> {
+  const key = newIdempotencyKey();
+  const body = await apiRequest<unknown>(
+    "/vendors/me/integrations/billing-baba/reconnect",
+    {
+      method: "POST",
+      headers: { "Idempotency-Key": key },
+      body: {
+        schema_version: 1,
+        idempotency_key: key,
+      },
+    },
+  );
+  return parseIntegrationStatus(body);
 }
 
 export async function listConversations() {

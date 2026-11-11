@@ -41,7 +41,7 @@ export function BookingsView() {
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [tab, load]);
 
   async function updateStatus(id: string, status: string) {
     if (tab === "table") {
@@ -74,7 +74,7 @@ export function BookingsView() {
       {error ? <ErrorState message={error} /> : null}
       <Panel>
         {loading ? (
-          <LoadingState />
+          <LoadingState embedded />
         ) : rows.length === 0 ? (
           <EmptyState label="No bookings." />
         ) : (

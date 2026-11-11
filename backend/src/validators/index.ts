@@ -377,6 +377,8 @@ export const updateVendorBodySchema = z.object({
   deliveryFee: vendorDeliveryFeeSchema.optional(),
   supportsBooking: z.boolean().optional(),
   isLateNight: z.boolean().optional(),
+  orderPopupAlertsEnabled: z.boolean().optional(),
+  orderInboxNotificationsEnabled: z.boolean().optional(),
   openTime: z.string().trim().max(20).optional(),
   closeTime: z.string().trim().max(20).optional(),
   whatsappNumber: z.string().trim().max(20).optional(),
@@ -422,6 +424,16 @@ export const vendorProductCreateBodySchema = z.object({
   isAvailable: z.boolean().optional(),
   quantity: z.number().int().min(0).optional(),
   masterProductId: z.string().uuid().optional(),
+  requiresPreparation: z.boolean().optional(),
+});
+
+export const vendorDeliveryContactBodySchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  phone: z.string().trim().min(10).max(20),
+});
+
+export const vendorDeliveryContactParamsSchema = z.object({
+  contactId: z.string().uuid(),
 });
 
 export const vendorProductUpdateBodySchema = vendorProductCreateBodySchema
@@ -442,7 +454,7 @@ export const vendorProductInventoryBodySchema = z.object({
 });
 
 export const vendorOrdersListQuerySchema = paginationQuerySchema.extend({
-  status: z.enum(["pending", "active", "completed", "all"]).default("all"),
+  status: z.enum(["pending", "active", "completed", "all"]).default("active"),
 });
 
 export const vendorRiderBodySchema = z.object({
@@ -539,20 +551,43 @@ export const createTableBookingBodySchema = z.object({
   notes: z.string().trim().max(500).optional(),
 });
 
-export const reportCreateBodySchema = z.object({
-  vendorId: z.string().uuid().optional(),
-  productId: z.string().uuid().optional(),
-  orderId: z.string().uuid().optional(),
-  reason: z.enum([
-    "fraud",
-    "fake_listing",
-    "poor_service",
-    "wrong_items",
-    "harassment",
-    "other",
-  ]),
-  details: z.string().trim().max(2000).optional(),
-});
+export const reportCreateBodySchema = z
+  .object({
+    vendorId: z.string().uuid().optional(),
+    productId: z.string().uuid().optional(),
+    orderId: z.string().uuid().optional(),
+    reportedUserId: z.string().uuid().optional(),
+    reason: z.enum([
+      "fraud",
+      "fake_listing",
+      "poor_service",
+      "wrong_items",
+      "harassment",
+      "other",
+    ]),
+    details: z.string().trim().max(2000).optional(),
+  })
+  .superRefine((body, ctx) => {
+    const customerTarget = Boolean(body.vendorId || body.productId);
+    const vendorCustomerTarget = Boolean(
+      body.reportedUserId ||
+        (body.orderId && !body.vendorId && !body.productId),
+    );
+    if (customerTarget && vendorCustomerTarget) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          "Use either vendor/product targets or customer/order targets, not both",
+      });
+    }
+    if (!customerTarget && !vendorCustomerTarget) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          "vendorId or productId is required for vendor reports; reportedUserId or orderId for customer reports",
+      });
+    }
+  });
 
 export const reportIdParamsSchema = z.object({
   reportId: z.string().uuid(),

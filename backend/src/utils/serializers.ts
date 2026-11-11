@@ -219,6 +219,7 @@ export function serializeProductSummary(
     stockLeft: stockQuantity,
     masterProductId: product.masterProductId,
     needsReview: product.needsReview,
+    requiresPreparation: product.requiresPreparation,
   };
 }
 

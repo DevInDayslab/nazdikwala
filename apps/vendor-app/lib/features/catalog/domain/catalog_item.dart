@@ -15,6 +15,7 @@ class CatalogItem {
     this.masterProductName,
     this.mrpRupees,
     this.catalogSectionId,
+    this.requiresPreparation = true,
   });
 
   final String id;
@@ -32,6 +33,7 @@ class CatalogItem {
   final String? masterProductName;
   final int? mrpRupees;
   final String? catalogSectionId;
+  final bool requiresPreparation;
 
   /// Selling price in rupees parsed from [priceLabel].
   int get priceRupees {
@@ -53,6 +55,7 @@ class CatalogItem {
     String? masterProductName,
     int? mrpRupees,
     String? catalogSectionId,
+    bool? requiresPreparation,
     bool clearMasterProduct = false,
     bool clearCatalogSection = false,
   }) {
@@ -74,6 +77,7 @@ class CatalogItem {
       catalogSectionId: clearCatalogSection
           ? null
           : catalogSectionId ?? this.catalogSectionId,
+      requiresPreparation: requiresPreparation ?? this.requiresPreparation,
     );
   }
 }

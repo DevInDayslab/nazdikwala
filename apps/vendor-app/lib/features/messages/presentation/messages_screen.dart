@@ -12,10 +12,12 @@ class MessagesScreen extends StatefulWidget {
     super.key,
     this.threads = MessageThreadPreviewData.threads,
     this.onThreadTap,
+    this.onThreadLongPress,
   });
 
   final List<MessageThread> threads;
   final ValueChanged<MessageThread>? onThreadTap;
+  final ValueChanged<MessageThread>? onThreadLongPress;
 
   @override
   State<MessagesScreen> createState() => _MessagesScreenState();
@@ -157,6 +159,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
                             onTap: widget.onThreadTap == null
                                 ? null
                                 : () => widget.onThreadTap!(thread),
+                            onLongPress: widget.onThreadLongPress == null
+                                ? null
+                                : () => widget.onThreadLongPress!(thread),
                           ),
                         ],
                       ],
@@ -532,10 +537,15 @@ class _SystemAlertCard extends StatelessWidget {
 }
 
 class _CustomerChatRow extends StatelessWidget {
-  const _CustomerChatRow({required this.thread, this.onTap});
+  const _CustomerChatRow({
+    required this.thread,
+    this.onTap,
+    this.onLongPress,
+  });
 
   final MessageThread thread;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -549,6 +559,7 @@ class _CustomerChatRow extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         borderRadius: BorderRadius.circular(r.rw(14)),
         child: Padding(
           padding: EdgeInsets.symmetric(vertical: r.rh(8)),

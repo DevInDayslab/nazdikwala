@@ -7,12 +7,19 @@ import 'package:customer_app/features/discovery/data/discovery_models.dart';
 import 'package:customer_app/features/search/data/search_local_store.dart';
 import 'package:customer_app/features/search/data/search_mock_data.dart';
 import 'package:customer_app/features/search/data/search_models.dart';
+import 'package:customer_app/features/home/presentation/widgets/home_bottom_nav.dart';
 import 'package:customer_app/features/search/presentation/search_screen.dart';
+import 'package:customer_app/features/shell/application/customer_main_tab_provider.dart';
 import 'package:customer_app/features/search/presentation/widgets/explore_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _SearchTabActiveNotifier extends CustomerMainTabIndexNotifier {
+  @override
+  HomeNavItem build() => HomeNavItem.search;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -40,7 +47,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          customerMainTabIndexProvider.overrideWith(_SearchTabActiveNotifier.new),
+        ],
         child: const MaterialApp(home: Scaffold(body: SearchScreen())),
       ),
     );
@@ -179,6 +189,7 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          customerMainTabIndexProvider.overrideWith(_SearchTabActiveNotifier.new),
           discoveryResultProvider.overrideWith((ref, params) => gate.future),
         ],
         child: const MaterialApp(home: Scaffold(body: SearchScreen())),

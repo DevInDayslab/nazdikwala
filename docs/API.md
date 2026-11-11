@@ -116,7 +116,11 @@ When `DATABASE_URL` is configured, it also performs `select 1` and returns `"dat
 | `GET /v1/admin/master-product-requests` | admin | List vendor product-add requests. Query: `status` (`PENDING` \| `APPROVED` \| `REJECTED`), `limit`, `offset`. |
 | `POST /v1/admin/master-product-requests/{requestId}/review` | admin | Approve (creates a master product) or reject. Body `{ status: "APPROVED" \| "REJECTED", adminNotes? }`. |
 
-`POST /v1/vendors/me/products` (and `{vendorId}/products`) accepts `name`, `description`, `priceMinor`, `mrpMinor`, `masterProductId`, `sectionName`, `imageUrl`, `isVeg`, `quantityLabel`, and availability. `PATCH` also accepts `sectionName` to move or unassign an item. Master picks copy name/image from `master_products` and set `needsReview: false`. Custom adds go live immediately with `needsReview: true`. Customer catalogue endpoints ignore the flag. The API validates that an item price is non-negative and that a vendor can only reference its own uploaded media.
+`POST /v1/vendors/me/products` (and `{vendorId}/products`) accepts `name`, `description`, `priceMinor`, `mrpMinor`, `masterProductId`, `sectionName`, `imageUrl`, `isVeg`, `quantityLabel`, `requiresPreparation`, and availability. When omitted, `requiresPreparation` defaults from the vendor's platform category (food categories default to `true`; retail defaults to `false`). `PATCH` also accepts `sectionName` to move or unassign an item. Product responses include `requiresPreparation`. Master picks copy name/image from `master_products` and set `needsReview: false`. Custom adds go live immediately with `needsReview: true`. Customer catalogue endpoints ignore the flag. The API validates that an item price is non-negative and that a vendor can only reference its own uploaded media.
+
+Saved delivery partners for vendor self-delivery: `GET /v1/vendors/me/delivery-contacts`, `POST /v1/vendors/me/delivery-contacts` (`{ name, phone }`), `PATCH /v1/vendors/me/delivery-contacts/{contactId}` (`{ name, phone }`), `DELETE /v1/vendors/me/delivery-contacts/{contactId}`. Assigning a rider via `PATCH /v1/vendors/me/orders/{orderId}/rider` upserts the partner for reuse.
+
+Order list/detail responses expose `needsPreparation`: `true` when **any** order line snapshot has `requiresPreparation: true` (mixed carts use the preparation flow if one item needs it).
 
 ### Cart, order, and fulfillment
 
@@ -207,7 +211,8 @@ Provider callbacks are not client APIs:
 | `GET/POST /v1/services` | public/customer; vendor | Discover/create service offerings. |
 | `POST /v1/service-bookings` | customer | Request a slot/booking. |
 | `POST /v1/table-bookings` | customer | Create dining reservation. |
-| `POST /v1/vendors/{vendorId}/reports` | customer | Report `fraud`, `fake_listing`, or another standardized reason. |
+| `POST /v1/reports` | customer | Report a vendor or product: body `{ vendorId?, productId?, orderId?, reason, details? }`. Requires `vendorId` or `productId`. |
+| `POST /v1/reports` | vendor | Report a customer: body `{ reportedUserId?, orderId?, reason, details? }`. Requires a prior conversation or an order with that customer; `orderId` alone resolves the customer. Sets `vendor_id` to the reporting shop. |
 | `POST /v1/orders/{orderId}/reviews` | customer | One verified post-completion rating/review. |
 | `POST /v1/media/upload-intents` | authenticated | Obtain scoped object storage upload intent. |
 | `DELETE /v1/media/{assetId}` | owner or admin | Delete an unused uploaded media asset. `409` if another catalogue row still references it. Seed `/static/master-catalog/` files are never deleted. |
@@ -225,7 +230,10 @@ Provider callbacks are not client APIs:
 | `POST /v1/tickets/scan` | vendor | Gate scan. Body `{ payload }` with the signed `qrPayload`. Marks `CONFIRMED` → `USED`. Invalid HMAC 400; already used 409. |
 | `POST /v1/me/devices` | customer/vendor | Register the current **FCM** token `{ fcmToken, platform: ios\|android\|web }`. Local install tokens (`local-…`) are rejected by the sender. |
 | `DELETE /v1/me/devices` | customer/vendor | Deactivate a token. Body `{ fcmToken }`. |
-| `GET /v1/notifications` | customer | In-app notification inbox. Creating a notification also attempts FCM HTTP v1 when `FCM_*` env is set. |
+| `GET /v1/notifications` | customer/vendor | In-app notification inbox. Creating a notification also attempts FCM HTTP v1 when `FCM_*` env is set. |
+| `POST /v1/notifications/{notificationId}/read` | customer/vendor | Mark one inbox notification read. |
+| `POST /v1/notifications/read-all` | customer/vendor | Mark every unread inbox notification read for the caller. |
+| `DELETE /v1/notifications` | customer/vendor | Remove every inbox notification for the caller (clear inbox). |
 | `GET /v1/conversations` | customer/vendor | In-app SSE chat is the primary messaging channel; WhatsApp is for jobs/order ops. `POST .../messages` accepts `{ body?, mediaAssetId? }` (at least one required). Chat photos use the existing media upload intent, then `mediaAssetId`. |
 | `GET /v1/vendors/me/events` | vendor | Open-app order sync. SSE events `order.created` and `order.updated` with `{ type, vendorId, orderId, orderStatus, paymentStatus }`. Fetch `GET /v1/vendors/me/orders/{orderId}` to patch lists. FCM/WhatsApp remain the background/ops channels. |
 

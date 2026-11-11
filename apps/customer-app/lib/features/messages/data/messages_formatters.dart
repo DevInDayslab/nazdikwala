@@ -3,7 +3,7 @@ import '../data/messages_models.dart';
 abstract final class MessagesFormatters {
   /// Parses API ISO-8601 timestamps (often UTC with `Z`) into local [DateTime].
   static DateTime? parseApiTimestamp(String? raw) {
-    if (raw == null || raw.isEmpty) return null;
+    if (raw == null || raw.trim().isEmpty) return null;
     final parsed = DateTime.tryParse(raw);
     return parsed?.toLocal();
   }
@@ -22,12 +22,13 @@ abstract final class MessagesFormatters {
   }
 
   static String dayDividerLabel(DateTime timestamp) {
+    final local = timestamp.toLocal();
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final messageDay = DateTime(
-      timestamp.year,
-      timestamp.month,
-      timestamp.day,
+      local.year,
+      local.month,
+      local.day,
     );
 
     if (messageDay == today) {
@@ -53,7 +54,7 @@ abstract final class MessagesFormatters {
       'November',
       'December',
     ];
-    return '${timestamp.day} ${months[timestamp.month - 1]}';
+    return '${local.day} ${months[local.month - 1]}';
   }
 
   static bool shouldShowDayDivider(List<ChatMessage> messages, int index) {

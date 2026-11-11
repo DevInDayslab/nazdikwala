@@ -35,28 +35,32 @@ class HomeSellersSection extends StatelessWidget {
           subtitle: 'Trusted shops around you',
         ),
         VGapPx(12),
-        Padding(
-          padding: r.homePadding.copyWith(top: 0, bottom: 0),
-          child: GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
+        SizedBox(
+          height: HomeSellerCard.cardHeight(r),
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: r.homePadding.copyWith(top: 0, bottom: 0),
+            physics: isLoading
+                ? const NeverScrollableScrollPhysics()
+                : const BouncingScrollPhysics(),
             itemCount: isLoading ? 4 : sellers.length,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: r.rw(10),
-              mainAxisSpacing: r.rh(12),
-              mainAxisExtent: HomeSellerCard.cardHeight(r),
-            ),
+            separatorBuilder: (context, index) => SizedBox(width: r.rw(10)),
             itemBuilder: (context, index) {
               if (isLoading) {
-                return const _SellerCardShell();
+                return SizedBox(
+                  width: r.w(0.44),
+                  child: const _SellerCardShell(),
+                );
               }
               final seller = sellers[index];
-              return HomeSellerCard(
-                item: seller,
-                onTap: () => openShopDetail(
-                  context,
-                  seller.shopId ?? _shopIdForSeller(seller.name),
+              return SizedBox(
+                width: r.w(0.44),
+                child: HomeSellerCard(
+                  item: seller,
+                  onTap: () => openShopDetail(
+                    context,
+                    seller.shopId ?? _shopIdForSeller(seller.name),
+                  ),
                 ),
               );
             },

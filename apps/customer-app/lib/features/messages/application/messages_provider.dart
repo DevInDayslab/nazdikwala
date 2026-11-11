@@ -190,8 +190,8 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     final preview = event['preview'] as String? ?? message.text;
     final lastMessageAt =
         MessagesFormatters.parseApiTimestamp(
-              event['lastMessageAt'] as String?,
-            ) ??
+          event['lastMessageAt'] as String?,
+        ) ??
         message.timestamp;
     final viewingThisChat = _watchingConversationId == conversationId;
     ingestRemoteMessage(

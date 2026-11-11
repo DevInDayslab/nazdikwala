@@ -1,4 +1,4 @@
-import { apiRequest, API_BASE, resolveMediaUrl } from "./api-client";
+import { apiRequest, getApiMediaOrigin, resolveMediaUrl } from "./api-client";
 import { getStoredAccessToken } from "./auth-storage";
 
 function sniffUploadImageMime(bytes: Uint8Array) {
@@ -46,7 +46,7 @@ export async function uploadImageFile(file: File, purpose: string) {
     throw new Error("Upload URL missing from media intent");
   }
 
-  const origin = API_BASE.replace(/\/v1\/?$/, "");
+  const origin = getApiMediaOrigin();
   const uploadUrl = uploadPath.startsWith("http")
     ? uploadPath
     : `${origin}${uploadPath.startsWith("/") ? "" : "/"}${uploadPath}`;

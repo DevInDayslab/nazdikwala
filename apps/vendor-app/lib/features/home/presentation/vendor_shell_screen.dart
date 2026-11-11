@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/cache/shop_image_memory_cache.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/network/api_connectivity_recovery.dart';
 import '../../../core/network/media_upload_service.dart';
 import '../../../core/notifications/vendor_push_navigation.dart';
 import '../../../core/theme/app_colors.dart';
@@ -31,6 +32,7 @@ import '../../messages/domain/message_thread.dart';
 import '../../messages/domain/vendor_conversation.dart';
 import '../../messages/presentation/conversation_screen.dart';
 import '../../messages/presentation/messages_screen.dart';
+import '../../trust/presentation/report_customer_sheet.dart';
 import '../../notifications/application/push_notifications_provider.dart';
 import '../../onboarding/application/vendor_onboarding_submit.dart';
 import '../../onboarding/data/shop_photo_picker_service.dart';
@@ -177,6 +179,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && AppConfig.useApi) {
+      recoverApiConnectivity(ref);
       _refreshLive();
     }
   }
@@ -201,6 +204,18 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
 
   void _refreshDashboard() {
     _refreshLive();
+  }
+
+  void _reportCustomerFromThread(MessageThread thread) {
+    if (thread.kind != MessageThreadKind.customerChat) return;
+    unawaited(
+      showReportCustomerSheet(
+        context: context,
+        ref: ref,
+        customerName: thread.title,
+        reportedUserId: thread.customerUserId,
+      ),
+    );
   }
 
   Future<void> _openThread(MessageThread thread) async {
@@ -555,6 +570,8 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
       MaterialPageRoute(
         builder: (_) => AddEditItemScreen(
           initialItem: item,
+          categorySlug:
+              ref.read(myVendorProvider).asData?.value?.categorySlug,
           categories: ref.read(catalogProvider.notifier).categories,
           onAddCategory: (name) =>
               ref.read(catalogProvider.notifier).addCategory(name),
@@ -631,6 +648,14 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
     return OrderDetailsScreen(
       details: details,
       detailsLoader: detailsLoader,
+      onReportCustomer: details.orderId != null
+          ? () => showReportCustomerSheet(
+                context: context,
+                ref: ref,
+                customerName: details.customerName,
+                orderId: details.orderId,
+              )
+          : null,
       onMarkReadyForPickup: (current) =>
           _advanceOrderStatus(order, toStatus: current.markReadyApiStatus!),
       onMarkOutForDelivery: (current, rider) => _advanceOrderStatus(
@@ -985,10 +1010,14 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
             .when(
               skipLoadingOnReload: true,
               loading: () => const _MessagesTabSkeleton(),
-              error: (_, _) => MessagesScreen(onThreadTap: _openThread),
+              error: (_, _) => MessagesScreen(
+                onThreadTap: _openThread,
+                onThreadLongPress: _reportCustomerFromThread,
+              ),
               data: (state) => MessagesScreen(
                 threads: state.threads,
                 onThreadTap: _openThread,
+                onThreadLongPress: _reportCustomerFromThread,
               ),
             );
       case VendorNavItem.store:

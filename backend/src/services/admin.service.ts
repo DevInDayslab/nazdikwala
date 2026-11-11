@@ -454,6 +454,7 @@ export class AdminService {
       vendorId: row.vendorId,
       productId: row.productId,
       orderId: row.orderId,
+      reportedUserId: row.reportedUserId,
       reason: row.reason,
       details: row.details,
       status: row.status,

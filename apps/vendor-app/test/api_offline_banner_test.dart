@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vendor_app/core/config/app_config.dart';
 import 'package:vendor_app/core/network/api_availability.dart';
 import 'package:vendor_app/core/network/api_client.dart';
+import 'package:vendor_app/core/network/api_connectivity_recovery.dart';
 import 'package:vendor_app/core/storage/local_preferences.dart';
 import 'package:vendor_app/core/storage/token_storage.dart';
 import 'package:vendor_app/core/widgets/api_offline_banner.dart';
@@ -33,6 +35,8 @@ void main() {
       ),
     );
 
+    expect(find.byKey(const Key('api_offline_banner')), findsNothing);
+    await tester.pump(apiOfflineBannerDebounce);
     expect(find.byKey(const Key('api_offline_banner')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('api_offline_retry')));
@@ -91,6 +95,8 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(find.text('dlg'), findsOneWidget);
+    expect(find.byKey(const Key('api_offline_banner')), findsNothing);
+    await tester.pump(apiOfflineBannerDebounce);
     expect(find.byKey(const Key('api_offline_banner')), findsOneWidget);
 
     availability.markReachable();
@@ -98,6 +104,41 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('dlg'), findsOneWidget);
     expect(find.byKey(const Key('api_offline_banner')), findsNothing);
+  });
+
+  testWidgets('auto-probes health when circuit opens', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final wasUseApi = AppConfig.useApi;
+    AppConfig.useApi = true;
+    addTearDown(() => AppConfig.useApi = wasUseApi);
+
+    final availability = ApiAvailability();
+    final client = _ProbeClient(
+      TokenStorage(prefs),
+      availability: availability,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          apiAvailabilityProvider.overrideWith((ref) => availability),
+          apiClientProvider.overrideWithValue(client),
+        ],
+        child: const MaterialApp(
+          home: ApiOfflineBannerHost(child: Scaffold(body: Text('home'))),
+        ),
+      ),
+    );
+
+    availability.markUnreachable();
+    await tester.pump();
+    expect(client.probeCalls, 0);
+
+    await tester.pump(apiAutoProbeDelay);
+    expect(client.probeCalls, 1);
+    expect(availability.isUnreachable, isFalse);
   });
 }
 

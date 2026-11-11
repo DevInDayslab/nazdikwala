@@ -259,8 +259,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   @override
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
-    ref.watch(profileProvider);
-    ref.watch(onboardingProvider);
+    ref.watch(profileAddressesProvider);
+    ref.watch(onboardingProvider.select((state) => state.isAuthenticated));
     final group = _sellerGroup(cart);
     final fulfillmentAsync = ref.watch(
       checkoutVendorFulfillmentProvider(widget.sellerId),

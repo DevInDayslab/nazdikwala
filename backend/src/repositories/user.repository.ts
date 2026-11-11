@@ -243,10 +243,6 @@ export class UserRepository {
     return true;
   }
 
-  async deleteById(userId: string) {
-    await this.db.delete(users).where(eq(users.id, userId));
-  }
-
   private async clearDefaultAddresses(userId: string) {
     const addresses = await this.listAddresses(userId);
     for (const address of addresses) {

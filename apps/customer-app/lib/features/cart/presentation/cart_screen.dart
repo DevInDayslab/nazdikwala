@@ -13,6 +13,8 @@ import '../data/cart_models.dart';
 import '../data/checkout_delivery_models.dart';
 import 'checkout_navigation.dart';
 import 'widgets/cart_widgets.dart';
+import '../../home/presentation/widgets/home_bottom_nav.dart';
+import '../../shell/presentation/main_tab_scope.dart';
 
 class CartScreen extends ConsumerStatefulWidget {
   const CartScreen({super.key});
@@ -24,12 +26,16 @@ class CartScreen extends ConsumerStatefulWidget {
 class _CartScreenState extends ConsumerState<CartScreen> {
   CartCategoryFilter _filter = CartCategoryFilter.all;
 
-  String _deliveryAddressLine(OnboardingState profile) {
-    final street = profile.street.isNotEmpty
-        ? profile.street.replaceAll(' Zone 2', '')
+  String _deliveryAddressLine({
+    required String streetRaw,
+    required String cityRaw,
+    required String pincodeRaw,
+  }) {
+    final street = streetRaw.isNotEmpty
+        ? streetRaw.replaceAll(' Zone 2', '')
         : 'MP Nagar';
-    final city = profile.city.isNotEmpty ? profile.city : 'Bhopal';
-    final pincode = profile.pincode.isNotEmpty ? profile.pincode : '462011';
+    final city = cityRaw.isNotEmpty ? cityRaw : 'Bhopal';
+    final pincode = pincodeRaw.isNotEmpty ? pincodeRaw : '462011';
 
     return '$street, $city $pincode';
   }
@@ -57,12 +63,26 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
     final notifier = ref.read(cartProvider.notifier);
-    final profile = ref.watch(onboardingProvider);
+    final profile = ref.watch(
+      onboardingProvider.select(
+        (state) => (
+          isAuthenticated: state.isAuthenticated,
+          addressLabel: state.addressLabel,
+          street: state.street,
+          city: state.city,
+          pincode: state.pincode,
+        ),
+      ),
+    );
     final deliverySessions = ref.watch(checkoutDeliveryProvider);
     final addressLabel = profile.addressLabel.isNotEmpty
         ? profile.addressLabel
         : 'Home';
-    final addressLine = _deliveryAddressLine(profile);
+    final addressLine = _deliveryAddressLine(
+      streetRaw: profile.street,
+      cityRaw: profile.city,
+      pincodeRaw: profile.pincode,
+    );
     final deliveryFees = cartTotalDeliveryFees(cart, deliverySessions);
     final payableTotal = cartPayableGrandTotal(cart, deliverySessions);
     final groups = _filteredGroups(cart.sellerGroups, deliverySessions);
@@ -71,7 +91,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         notifier.isApiEnabled && !profile.isAuthenticated;
     final r = context.r;
 
-    return Scaffold(
+    return MainTabScope(
+      tab: HomeNavItem.cart,
+      keepChildWhenInactive: true,
+      child: Scaffold(
       backgroundColor: AppColors.homeBg,
       body: Column(
         children: [
@@ -166,6 +189,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                   ),
           ),
         ],
+      ),
       ),
     );
   }

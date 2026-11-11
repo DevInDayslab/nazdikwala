@@ -12,6 +12,7 @@ import {
   isCustomerMarkedPaid,
   isTerminalStatus,
   isVendorPaymentConfirmed,
+  orderNeedsPreparationFromLines,
   vendorNeedsPreparation,
 } from "../domain/order-state-machine.js";
 import {
@@ -126,6 +127,21 @@ export class OrderService {
     return vendorNeedsPreparation(category?.slug);
   }
 
+  private async needsPreparationForOrder(
+    orderId: string,
+    vendor: { categoryId: string | null } | null,
+  ) {
+    const items = await this.repos.order.listItems(orderId);
+    if (items.length > 0) {
+      return orderNeedsPreparationFromLines(
+        items.map((item) => ({
+          requiresPreparation: item.requiresPreparation,
+        })),
+      );
+    }
+    return this.needsPreparationForVendor(vendor);
+  }
+
   private fireAndForget(task: Promise<unknown>, label: string, orderId: string) {
     void task.catch((error) => {
       console.error(label, { orderId, error });
@@ -139,13 +155,51 @@ export class OrderService {
   ) {
     await this.expireStaleOrdersForUser(userId);
     const orders = await this.repos.order.listForUser(userId, status, limit);
-    const result = [];
-    for (const order of orders) {
-      const vendor = await this.repos.vendor.findById(order.vendorId);
-      const needsPreparation = await this.needsPreparationForVendor(vendor);
-      result.push(serializeOrderSummary(order, vendor?.name, { needsPreparation }));
+    if (orders.length === 0) return [];
+
+    const orderIds = orders.map((order) => order.id);
+    const itemRows = await this.repos.order.listItemsForOrderIds(orderIds);
+    const itemsByOrderId = new Map<string, typeof itemRows>();
+    for (const item of itemRows) {
+      const list = itemsByOrderId.get(item.orderId) ?? [];
+      list.push(item);
+      itemsByOrderId.set(item.orderId, list);
     }
-    return result;
+
+    const vendorEntries: Array<
+      [
+        string,
+        NonNullable<Awaited<ReturnType<Repositories["vendor"]["findById"]>>>,
+      ]
+    > = [];
+    for (const vendorId of [...new Set(orders.map((order) => order.vendorId))]) {
+      const vendor = await this.repos.vendor.findById(vendorId);
+      if (vendor) vendorEntries.push([vendorId, vendor]);
+    }
+    const vendorById = new Map(vendorEntries);
+
+    const vendorPrepById = new Map(
+      await Promise.all(
+        [...vendorById.entries()].map(async ([vendorId, vendor]) => [
+          vendorId,
+          await this.needsPreparationForVendor(vendor),
+        ] as const),
+      ),
+    );
+
+    return orders.map((order) => {
+      const vendor = vendorById.get(order.vendorId);
+      const items = itemsByOrderId.get(order.id) ?? [];
+      const needsPreparation =
+        items.length > 0
+          ? orderNeedsPreparationFromLines(
+              items.map((item) => ({
+                requiresPreparation: item.requiresPreparation,
+              })),
+            )
+          : (vendorPrepById.get(order.vendorId) ?? true);
+      return serializeOrderSummary(order, vendor?.name, { needsPreparation });
+    });
   }
 
   async getOrder(userId: string, orderId: string, opts?: { vendorId?: string }) {
@@ -202,17 +256,9 @@ export class OrderService {
       throw notFound("Vendor profile not found");
     }
 
-    const [orders, needsPreparation] = await Promise.all([
-      this.repos.order.listForVendor(vendor.id, status, limit),
-      this.needsPreparationForVendor(vendor),
-    ]);
+    const orders = await this.repos.order.listForVendor(vendor.id, status, limit);
 
-    return serializeVendorOrdersForList(
-      this.repos,
-      vendor,
-      orders,
-      needsPreparation,
-    );
+    return serializeVendorOrdersForList(this.repos, vendor, orders);
   }
 
   private async shopCustomerDistance(
@@ -251,6 +297,11 @@ export class OrderService {
       riderPhone.trim(),
     );
     if (!updated) throw notFound("Order not found");
+    await this.repos.vendor.upsertDeliveryContact(
+      vendorId,
+      riderName,
+      riderPhone,
+    );
     publishVendorOrderEvent("order.updated", updated);
 
     return this.serializeVendorOrderMutation(updated, userId);
@@ -308,7 +359,12 @@ export class OrderService {
         }
       : null;
 
-    const needsPreparation = await this.needsPreparationForVendor(vendor);
+    const needsPreparation = orderNeedsPreparationFromLines(
+      items.map((item) => ({
+        requiresPreparation: item.requiresPreparation,
+      })),
+      await this.needsPreparationForVendor(vendor),
+    );
 
     return serializeOrderDetail(order, items, vendor, {
       customer,
@@ -455,6 +511,7 @@ export class OrderService {
         taxAmount: "0.00",
         lineTotal: fromMinorUnits(lineTotalMinor),
         isVeg: row.product.isVeg ? 1 : 0,
+        requiresPreparation: row.product.requiresPreparation,
       });
     }
 
@@ -579,7 +636,7 @@ export class OrderService {
       order.id,
     );
 
-    if (vendor.ownerUserId) {
+    if (vendor.ownerUserId && vendor.orderInboxNotificationsEnabled) {
       this.fireAndForget(
         this.notifyUser({
           userId: vendor.ownerUserId,
@@ -616,7 +673,12 @@ export class OrderService {
       );
     }
 
-    const needsPreparation = await this.needsPreparationForVendor(vendor);
+    const needsPreparation = orderNeedsPreparationFromLines(
+      orderLineItems.map((item) => ({
+        requiresPreparation: item.requiresPreparation,
+      })),
+      await this.needsPreparationForVendor(vendor),
+    );
     const distance = await this.shopCustomerDistance(order, vendor);
     const actions = this.buildActions(order, paymentProfile);
     const response = {
@@ -680,6 +742,16 @@ export class OrderService {
 
     const stillThere = await this.repos.order.findByIdForUser(orderId, userId);
     if (!stillThere) {
+      await this.repos.order.deleteIdempotency(storedKey);
+      return null;
+    }
+
+    // Same cart → same idempotency key; once the prior order is terminal, allow a new one.
+    if (
+      isTerminalStatus(
+        stillThere.orderStatus as Parameters<typeof isTerminalStatus>[0],
+      )
+    ) {
       await this.repos.order.deleteIdempotency(storedKey);
       return null;
     }
@@ -937,7 +1009,7 @@ export class OrderService {
     }
 
     const vendor = await this.repos.vendor.findById(vendorId);
-    const needsPreparation = await this.needsPreparationForVendor(vendor);
+    const needsPreparation = await this.needsPreparationForOrder(orderId, vendor);
     if (
       !canVendorTransition(order.orderStatus, toStatus, {
         fulfillmentType: order.fulfillmentType,
@@ -1114,7 +1186,7 @@ export class OrderService {
       });
 
       const vendor = await this.repos.vendor.findById(order.vendorId);
-      if (vendor?.ownerUserId) {
+      if (vendor?.ownerUserId && vendor.orderInboxNotificationsEnabled) {
         await this.notifyUser({
           userId: vendor.ownerUserId,
           type: "ORDER_UPDATE",
@@ -2254,5 +2326,19 @@ export class NotificationService {
       id: notification.id,
       readAt: notification.readAt?.toISOString(),
     };
+  }
+
+  async markAllRead(userId: string) {
+    const rows = await this.repos.notification.markAllUnreadForUser(userId);
+    const readAt = new Date().toISOString();
+    return {
+      updatedCount: rows.length,
+      readAt,
+    };
+  }
+
+  async clearInbox(userId: string) {
+    const rows = await this.repos.notification.deleteAllForUser(userId);
+    return { deletedCount: rows.length };
   }
 }

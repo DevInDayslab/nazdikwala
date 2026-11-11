@@ -1,5 +1,15 @@
 import type { VendorHomeDestination, VendorProfile } from "./types";
 
+export function vendorDisplayInitials(name: string | undefined | null): string {
+  const trimmed = (name ?? "").trim();
+  if (!trimmed) return "VS";
+  const parts = trimmed.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`.toUpperCase();
+}
+
 export function isLocalDevApiUrl(url: string) {
   const host = (() => {
     try {
@@ -87,3 +97,14 @@ export const OTHER_BUSINESS_CATEGORY = {
   label: "Other",
   vendorKind: "SHOP" as const,
 };
+
+export function resolveShopOperationalStatus(
+  vendor: VendorProfile | null,
+): "OPEN" | "BUSY" | "CLOSED" {
+  const raw = vendor?.operationalStatus?.trim();
+  if (raw === "OPEN" || raw === "BUSY" || raw === "CLOSED") {
+    return raw;
+  }
+  if (vendor?.isOpen === false) return "CLOSED";
+  return "OPEN";
+}

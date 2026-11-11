@@ -87,7 +87,7 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
   }
 
   DiscoveryQueryParams get _queryParams {
-    final isPremium = ref.watch(profileProvider).isPremium;
+    final isPremium = ref.watch(isPremiumProvider);
     var params = shopsDiscoveryParams.copyWith(
       category: widget.initialCategorySlug,
       radiusMeters: clientDiscoveryRadius(
@@ -284,7 +284,7 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
               selected: _selectedFilter,
               onSelected: (value) => setState(() => _selectedFilter = value),
             ),
-            if (ref.watch(profileProvider).isPremium) ...[
+            if (ref.watch(isPremiumProvider)) ...[
               VGapPx(10),
               PremiumRadiusChips(
                 selectedMeters: ref.watch(premiumRadiusMetersProvider),
@@ -327,7 +327,9 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
                   }
 
                   final favoriteIds = {
-                    for (final shop in ref.watch(profileProvider).favorites)
+                    for (final shop in ref.watch(
+                      profileProvider.select((state) => state.favorites),
+                    ))
                       shop.vendorId,
                   };
                   var vendors = [...result.vendors];

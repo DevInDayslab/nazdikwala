@@ -452,6 +452,7 @@ export class OrderRepository {
       lineTotal: string;
       note?: string;
       isVeg?: number;
+      requiresPreparation: boolean;
     }>;
     },
     options?: {

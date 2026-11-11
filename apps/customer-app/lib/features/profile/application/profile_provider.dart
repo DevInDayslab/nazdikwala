@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
@@ -23,6 +25,14 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
 
 final profileProvider = NotifierProvider<ProfileNotifier, ProfileState>(
   ProfileNotifier.new,
+);
+
+final isPremiumProvider = Provider<bool>(
+  (ref) => ref.watch(profileProvider.select((state) => state.isPremium)),
+);
+
+final profileAddressesProvider = Provider<List<SavedAddress>>(
+  (ref) => ref.watch(profileProvider.select((state) => state.addresses)),
 );
 
 class ProfileNotifier extends Notifier<ProfileState> {
@@ -75,22 +85,25 @@ class ProfileNotifier extends Notifier<ProfileState> {
     try {
       var profile = await _repository.getMe();
       profile = await _ensureProfileDetails(profile);
-
-      var addresses = await _repository.listAddresses();
-
-      var favorites = await _repository.listFavorites();
-      favorites = await _ensureFavorites(favorites);
-
-      final wallet = await _loadWallet();
-
       _applyUserProfile(profile);
+
+      final secondary = await Future.wait<dynamic>([
+        _repository.listAddresses(),
+        _repository.listFavorites(),
+        _loadWallet(),
+      ]);
+      final addresses = secondary[0] as List<SavedAddress>;
+      final favorites = secondary[1] as List<FavoriteShop>;
+      final wallet = secondary[2] as CustomerWallet;
+
       state = state.copyWith(
         addresses: addresses,
         favorites: favorites,
         walletBalance: wallet.balanceRupees,
         transactions: wallet.transactions,
       );
-      await refreshSubscription();
+      unawaited(_seedFavoritesIfEmpty(favorites));
+      unawaited(refreshSubscription());
     } catch (error) {
       state = state.copyWith(
         isLoading: false,
@@ -119,6 +132,14 @@ class ProfileNotifier extends Notifier<ProfileState> {
       state = state.copyWith(addresses: addresses);
     } catch (error) {
       state = state.copyWith(errorMessage: _errorMessage(error));
+    }
+  }
+
+  Future<void> _seedFavoritesIfEmpty(List<FavoriteShop> favorites) async {
+    if (favorites.isNotEmpty) return;
+    final seeded = await _ensureFavorites(favorites);
+    if (seeded.length != favorites.length) {
+      state = state.copyWith(favorites: seeded);
     }
   }
 

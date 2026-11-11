@@ -57,6 +57,23 @@ void main() {
     expect(homeDelivery.resolvedStatusMessage, 'Delivered');
   });
 
+  test('retail delivery skips preparing', () {
+    final steps = customerFulfillmentSteps(
+      activityType: OrderActivityType.delivery,
+      needsPreparation: false,
+    );
+    expect(
+      steps.map((step) => step.stage),
+      [
+        OrderStage.initiated,
+        OrderStage.confirmed,
+        OrderStage.outForDelivery,
+        OrderStage.delivered,
+      ],
+    );
+    expect(steps.map((step) => step.label), isNot(contains('Packing')));
+  });
+
   test('food delivery keeps preparing and out for delivery', () {
     final steps = customerFulfillmentSteps(
       activityType: OrderActivityType.delivery,

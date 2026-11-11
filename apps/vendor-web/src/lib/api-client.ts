@@ -5,18 +5,28 @@ import {
   persistAuthSession,
 } from "./auth-storage";
 import type { ApiError, AuthSession } from "./types";
+import {
+  API_BASE,
+  getApiBase,
+  getApiMediaOrigin,
+  getConfiguredApiBase,
+} from "./api-base";
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/v1";
+export {
+  API_BASE,
+  getApiBase,
+  getApiMediaOrigin,
+  getConfiguredApiBase,
+} from "./api-base";
 
 export function resolveMediaUrl(url: string | null | undefined): string | null {
   if (!url) return null;
   const trimmed = url.trim();
   if (!trimmed) return null;
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  const origin = API_BASE.replace(/\/v1\/?$/, "");
+  const origin = getApiMediaOrigin();
   if (trimmed.startsWith("/")) return `${origin}${trimmed}`;
-  return `${API_BASE}/${trimmed}`;
+  return `${getApiBase()}/${trimmed}`;
 }
 
 type RequestOptions = Omit<RequestInit, "body"> & {
@@ -28,10 +38,22 @@ let refreshPromise: Promise<string | null> | null = null;
 
 function parseError(response: Response, body: unknown): ApiError {
   const payload = body as { message?: string };
+  const message = payload.message ?? response.statusText ?? "Request failed";
+  if (response.status === 404 && message.includes("Route POST:")) {
+    console.error("[api]", message, { apiBase: getConfiguredApiBase() });
+  }
   return {
     statusCode: response.status,
-    message: payload.message ?? response.statusText ?? "Request failed",
+    message,
   };
+}
+
+function apiUnreachableMessage(): string {
+  const base = getApiBase();
+  if (base.startsWith("/")) {
+    return "Could not reach the API through the dev proxy. Check that the backend is running and restart `next dev` after changing API env vars.";
+  }
+  return `Could not reach the API at ${base}.`;
 }
 
 async function refreshAccessToken(): Promise<string | null> {
@@ -41,7 +63,7 @@ async function refreshAccessToken(): Promise<string | null> {
     return null;
   }
 
-  const response = await fetch(`${API_BASE}/auth/refresh`, {
+  const response = await fetch(`${getApiBase()}/auth/refresh`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ refreshToken }),
@@ -76,6 +98,7 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const { body, auth = true, headers, ...rest } = options;
   const requestHeaders = new Headers(headers);
+  const apiBase = getApiBase();
 
   if (body !== undefined && !requestHeaders.has("Content-Type")) {
     requestHeaders.set("Content-Type", "application/json");
@@ -100,11 +123,19 @@ export async function apiRequest<T>(
         ? body
         : JSON.stringify(body);
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...rest,
-    headers: requestHeaders,
-    body: encodedBody as BodyInit | undefined,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${apiBase}${path}`, {
+      ...rest,
+      headers: requestHeaders,
+      body: encodedBody as BodyInit | undefined,
+    });
+  } catch {
+    throw {
+      statusCode: 0,
+      message: apiUnreachableMessage(),
+    } satisfies ApiError;
+  }
 
   const payload = await readPayload(response);
 
@@ -124,11 +155,19 @@ export async function apiRequest<T>(
     }
 
     requestHeaders.set("Authorization", `Bearer ${nextAccessToken}`);
-    const retryResponse = await fetch(`${API_BASE}${path}`, {
-      ...rest,
-      headers: requestHeaders,
-      body: encodedBody as BodyInit | undefined,
-    });
+    let retryResponse: Response;
+    try {
+      retryResponse = await fetch(`${apiBase}${path}`, {
+        ...rest,
+        headers: requestHeaders,
+        body: encodedBody as BodyInit | undefined,
+      });
+    } catch {
+      throw {
+        statusCode: 0,
+        message: apiUnreachableMessage(),
+      } satisfies ApiError;
+    }
     const retryPayload = await readPayload(retryResponse);
 
     if (!retryResponse.ok) {
@@ -155,7 +194,7 @@ export async function logoutVendor(): Promise<void> {
   const refreshToken = getStoredRefreshToken();
   if (refreshToken) {
     try {
-      await fetch(`${API_BASE}/auth/logout`, {
+      await fetch(`${getApiBase()}/auth/logout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refreshToken }),

@@ -24,6 +24,7 @@ import '../../orders/presentation/order_details_screen.dart';
 import '../domain/message_thread.dart';
 import '../domain/vendor_conversation.dart';
 import '../application/messages_provider.dart';
+import '../../trust/presentation/report_customer_sheet.dart';
 
 class ConversationScreen extends ConsumerStatefulWidget {
   const ConversationScreen({
@@ -283,6 +284,28 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     );
   }
 
+  void _reportCustomer() {
+    final customerUserId =
+        ref
+            .read(vendorMessagesProvider)
+            .value
+            ?.threads
+            .where((thread) => thread.id == widget.thread.id)
+            .firstOrNull
+            ?.customerUserId ??
+        widget.thread.customerUserId;
+
+    unawaited(
+      showReportCustomerSheet(
+        context: context,
+        ref: ref,
+        customerName: _conversation.customerName,
+        reportedUserId: customerUserId,
+        orderId: _conversation.orderId,
+      ),
+    );
+  }
+
   void _openOrder() {
     final orderContext = _conversation.order;
     if (orderContext == null) return;
@@ -363,6 +386,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                 isOnline: liveThread.isOnline,
                 onBack: () => Navigator.of(context).maybePop(),
                 onCall: _callCustomer,
+                onReport: _reportCustomer,
               ),
               if (_conversation.order != null)
                 Padding(
@@ -441,6 +465,7 @@ class _ConversationHeader extends StatelessWidget {
     required this.isOnline,
     required this.onBack,
     required this.onCall,
+    required this.onReport,
   });
 
   final VendorConversation conversation;
@@ -448,6 +473,7 @@ class _ConversationHeader extends StatelessWidget {
   final bool isOnline;
   final VoidCallback onBack;
   final VoidCallback onCall;
+  final VoidCallback onReport;
 
   @override
   Widget build(BuildContext context) {
@@ -541,6 +567,16 @@ class _ConversationHeader extends StatelessWidget {
               LucideIcons.phone,
               size: r.sp(20),
               color: AppColors.brandOrange,
+            ),
+          ),
+          IconButton(
+            key: const Key('conversation_report'),
+            onPressed: onReport,
+            tooltip: 'Report customer',
+            icon: Icon(
+              LucideIcons.flag,
+              size: r.sp(20),
+              color: AppColors.textSecondary,
             ),
           ),
         ],

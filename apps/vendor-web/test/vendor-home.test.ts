@@ -1,10 +1,38 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  normalizeApiBaseUrl,
+  shouldProxyBrowserApi,
+} from "../src/lib/api-base";
+import {
   allowsBackendOtp,
   paymentConfirmPayload,
+  resolveShopOperationalStatus,
   vendorHomeDestination,
 } from "../src/lib/vendor-home";
+
+describe("shop operational status", () => {
+  test("prefers operationalStatus from the API", () => {
+    expect(
+      resolveShopOperationalStatus({
+        id: "v1",
+        name: "Shop",
+        operationalStatus: "BUSY",
+        isOpen: true,
+      }),
+    ).toBe("BUSY");
+  });
+
+  test("falls back to CLOSED when isOpen is false", () => {
+    expect(
+      resolveShopOperationalStatus({
+        id: "v1",
+        name: "Shop",
+        isOpen: false,
+      }),
+    ).toBe("CLOSED");
+  });
+});
 
 describe("vendor home gate", () => {
   test("sends users without a shop to onboarding", () => {
@@ -31,6 +59,35 @@ describe("vendor home gate", () => {
         verificationStatus: "VERIFIED",
       }),
     ).toBe("/");
+  });
+});
+
+describe("API base URL", () => {
+  test("proxies remote API from local vendor-web in dev", () => {
+    expect(
+      shouldProxyBrowserApi(
+        "https://backend-production.example.up.railway.app/v1",
+        "localhost",
+      ),
+    ).toBe(true);
+  });
+
+  test("proxies local Fastify from localhost vendor-web in dev", () => {
+    expect(
+      shouldProxyBrowserApi("http://localhost:8080/v1", "localhost"),
+    ).toBe(true);
+  });
+
+  test("appends /v1 when missing", () => {
+    expect(normalizeApiBaseUrl("http://localhost:8080")).toBe(
+      "http://localhost:8080/v1",
+    );
+  });
+
+  test("keeps existing /v1 suffix", () => {
+    expect(normalizeApiBaseUrl("http://localhost:8080/v1/")).toBe(
+      "http://localhost:8080/v1",
+    );
   });
 });
 

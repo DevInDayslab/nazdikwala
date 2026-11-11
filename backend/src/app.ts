@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { getConfig, validateProductionConfig } from "./config/index.js";
+import { resolveAllowedCorsOrigin } from "./http/cors-origin.js";
 import { getDb } from "./db/index.js";
 import * as schema from "./db/schema/index.js";
 import { createRepositories } from "./repositories/index.js";
@@ -121,7 +122,14 @@ export function buildApp() {
   }
 
   void app.register(cors, {
-    origin: config.corsOrigins.length > 0 ? config.corsOrigins : true,
+    origin: (origin, cb) => {
+      if (!origin) {
+        cb(null, true);
+        return;
+      }
+      const allowed = resolveAllowedCorsOrigin(origin, config.corsOrigins);
+      cb(null, allowed ?? false);
+    },
     credentials: true,
   });
 

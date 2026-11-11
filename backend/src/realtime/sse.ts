@@ -1,5 +1,23 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 
+import { getConfig } from "../config/index.js";
+import { corsHeadersForOrigin } from "../http/cors-origin.js";
+
+/** Hijacked SSE responses skip @fastify/cors — mirror its allowlist here. */
+export function sseCorsHeaders(
+  request: FastifyRequest,
+  corsOrigins = getConfig().corsOrigins,
+): Record<string, string> {
+  const origin = request.headers.origin;
+  const requestOrigin =
+    typeof origin === "string"
+      ? origin
+      : Array.isArray(origin)
+        ? origin[0]
+        : undefined;
+  return corsHeadersForOrigin(requestOrigin, corsOrigins);
+}
+
 export function openSseStream<T extends { type: string }>(
   request: FastifyRequest,
   reply: FastifyReply,
@@ -14,6 +32,7 @@ export function openSseStream<T extends { type: string }>(
     "Cache-Control": "no-cache, no-transform",
     Connection: "keep-alive",
     "X-Accel-Buffering": "no",
+    ...sseCorsHeaders(request),
   });
   reply.raw.write(": connected\n\n");
 

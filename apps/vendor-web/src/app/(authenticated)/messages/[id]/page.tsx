@@ -1,5 +1,4 @@
-import { ConversationView } from "@/features/messages/messages-view";
-
+/** Route anchor; UI lives in `messages/layout.tsx`. */
 export default function ConversationPage() {
-  return <ConversationView />;
+  return null;
 }

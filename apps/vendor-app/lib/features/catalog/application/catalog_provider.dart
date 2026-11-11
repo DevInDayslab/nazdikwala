@@ -172,6 +172,7 @@ class CatalogNotifier extends AsyncNotifier<List<CatalogItem>> {
         'sectionName': sectionName,
         'masterProductId': item.masterProductId,
         'imageUrl': ?imageUrl,
+        'requiresPreparation': item.requiresPreparation,
       });
     } else {
       saved = await repository.createProduct(
@@ -190,6 +191,7 @@ class CatalogNotifier extends AsyncNotifier<List<CatalogItem>> {
           sectionName: sectionName.isEmpty ? null : sectionName,
           masterProductId: item.masterProductId,
           imageUrl: imageUrl,
+          requiresPreparation: item.requiresPreparation,
         ),
       );
     }

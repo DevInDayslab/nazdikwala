@@ -1,6 +1,8 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+
+import { CatalogItemPhotoPicker } from "@/features/catalog/catalog-item-photo-picker";
 import { useParams, useRouter } from "next/navigation";
 
 import {
@@ -16,11 +18,23 @@ import {
   createProduct,
   createService,
   enhanceVendorMedia,
+  fetchMyVendor,
   listMasterProducts,
   listProducts,
   searchMasterProducts,
   updateProduct,
 } from "@/lib/vendor-api";
+
+const FOOD_CATEGORY_SLUGS = new Set([
+  "restaurant-food",
+  "cafe-beverages",
+  "bakery-sweets",
+]);
+
+function defaultRequiresPreparation(categorySlug: string) {
+  if (!categorySlug) return true;
+  return FOOD_CATEGORY_SLUGS.has(categorySlug);
+}
 
 export function CatalogForm({ mode }: { mode: "create" | "edit" }) {
   const router = useRouter();
@@ -34,9 +48,25 @@ export function CatalogForm({ mode }: { mode: "create" | "edit" }) {
   const [masterId, setMasterId] = useState("");
   const [hits, setHits] = useState<Array<Record<string, unknown>>>([]);
   const [image, setImage] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [asService, setAsService] = useState(false);
+  const [requiresPreparation, setRequiresPreparation] = useState(true);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const profile = await fetchMyVendor();
+        if (!profile) return;
+        const slug = asString((profile as { categorySlug?: string }).categorySlug);
+        setRequiresPreparation(defaultRequiresPreparation(slug));
+      } catch {
+        setRequiresPreparation(true);
+      }
+    })();
+  }, []);
 
   useEffect(() => {
     if (mode !== "edit" || !params.id) return;
@@ -50,8 +80,23 @@ export function CatalogForm({ mode }: { mode: "create" | "edit" }) {
       setMrp(String(asNumber(current.mrpMinor, asNumber(current.priceMinor)) / 100));
       setSectionName(asString(current.catalogSectionName || current.categoryName));
       setMasterId(asString(current.masterProductId));
+      setRequiresPreparation(
+        (current.requiresPreparation as boolean | undefined) ?? true,
+      );
+      const savedImage = asString(current.imageUrl);
+      setExistingImageUrl(savedImage || null);
     })();
   }, [mode, params.id]);
+
+  useEffect(() => {
+    if (!image) {
+      setImagePreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(image);
+    setImagePreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [image]);
 
   async function searchMaster() {
     const result = masterQuery.trim()
@@ -67,18 +112,18 @@ export function CatalogForm({ mode }: { mode: "create" | "edit" }) {
     try {
       const priceMinor = Math.round(Number(price) * 100);
       const mrpMinor = Math.round(Number(mrp || price) * 100);
-      let imageUrl: string | undefined;
+      let nextImageUrl: string | undefined;
       if (image) {
         const uploaded = await uploadImageFile(image, "product_image");
-        imageUrl = uploaded.url;
+        nextImageUrl = uploaded.url;
         try {
           const enhanced = await enhanceVendorMedia(uploaded.assetId, "product");
-          if (typeof enhanced.url === "string") imageUrl = enhanced.url;
+          if (typeof enhanced.url === "string") nextImageUrl = enhanced.url;
         } catch {
           // Keep the original upload if enhance is unavailable.
         }
       }
-      const body = {
+      const body: Record<string, unknown> = {
         name,
         description: description || undefined,
         priceMinor,
@@ -86,8 +131,11 @@ export function CatalogForm({ mode }: { mode: "create" | "edit" }) {
         isAvailable: true,
         sectionName: sectionName || undefined,
         masterProductId: masterId || undefined,
-        imageUrl,
+        requiresPreparation,
       };
+      if (nextImageUrl) {
+        body.imageUrl = nextImageUrl;
+      }
       if (asService && mode === "create") {
         await createService({
           name,
@@ -116,6 +164,11 @@ export function CatalogForm({ mode }: { mode: "create" | "edit" }) {
       {error ? <ErrorState message={error} /> : null}
       <Panel>
         <form className="login-form" onSubmit={onSubmit}>
+          <CatalogItemPhotoPicker
+            existingImageUrl={existingImageUrl}
+            onPick={setImage}
+            previewUrl={imagePreview}
+          />
           <label className="field">
             <span>Name</span>
             <input onChange={(event) => setName(event.target.value)} required value={name} />
@@ -137,10 +190,6 @@ export function CatalogForm({ mode }: { mode: "create" | "edit" }) {
             <input onChange={(event) => setSectionName(event.target.value)} value={sectionName} />
           </label>
           <label className="field">
-            <span>Photo</span>
-            <input accept="image/*" onChange={(event) => setImage(event.target.files?.[0] ?? null)} type="file" />
-          </label>
-          <label className="field">
             <span>Search master catalog</span>
             <input onChange={(event) => setMasterQuery(event.target.value)} value={masterQuery} />
           </label>
@@ -156,6 +205,18 @@ export function CatalogForm({ mode }: { mode: "create" | "edit" }) {
                 </option>
               ))}
             </select>
+          ) : null}
+          {!asService ? (
+            <label className="field">
+              <span>
+                <input
+                  checked={requiresPreparation}
+                  onChange={(event) => setRequiresPreparation(event.target.checked)}
+                  type="checkbox"
+                />{" "}
+                Requires preparation before delivery
+              </span>
+            </label>
           ) : null}
           {mode === "create" ? (
             <label className="field">

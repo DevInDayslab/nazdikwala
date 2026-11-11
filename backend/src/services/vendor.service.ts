@@ -1,6 +1,5 @@
 import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
-import { vendorNeedsPreparation } from "../domain/order-state-machine.js";
 import {
   badRequest,
   conflict,
@@ -62,6 +61,8 @@ export type UpdateVendorInput = {
   deliveryFee?: number;
   supportsBooking?: boolean;
   isLateNight?: boolean;
+  orderPopupAlertsEnabled?: boolean;
+  orderInboxNotificationsEnabled?: boolean;
   openTime?: string;
   closeTime?: string;
   whatsappNumber?: string;
@@ -166,6 +167,9 @@ export class VendorService {
             isVerified: paymentProfile.isVerified,
           }
         : null,
+      orderPopupAlertsEnabled: vendor.orderPopupAlertsEnabled,
+      orderInboxNotificationsEnabled: vendor.orderInboxNotificationsEnabled,
+      categorySlug: category?.slug ?? null,
     };
   }
 
@@ -296,6 +300,12 @@ export class VendorService {
       ...(input.isLateNight !== undefined
         ? { isLateNight: input.isLateNight }
         : {}),
+      ...(input.orderPopupAlertsEnabled !== undefined
+        ? { orderPopupAlertsEnabled: input.orderPopupAlertsEnabled }
+        : {}),
+      ...(input.orderInboxNotificationsEnabled !== undefined
+        ? { orderInboxNotificationsEnabled: input.orderInboxNotificationsEnabled }
+        : {}),
       ...(input.openTime !== undefined ? { openTime: input.openTime } : {}),
       ...(input.closeTime !== undefined ? { closeTime: input.closeTime } : {}),
       ...(input.whatsappNumber !== undefined
@@ -385,12 +395,10 @@ export class VendorService {
           ? this.repos.vendor.findCategoryById(vendor.categoryId)
           : Promise.resolve(null),
       ]);
-    const needsPreparation = vendorNeedsPreparation(category?.slug);
     const recentOrders = await serializeVendorOrdersForList(
       this.repos,
       vendor,
       recentOrderRows,
-      needsPreparation,
     );
     const todaySalesMinor = toMinorUnits(parseNumeric(stats.todaySales));
 
@@ -409,6 +417,55 @@ export class VendorService {
       nextExpiryAt: nextExpiryAt?.toISOString() ?? null,
       recentOrders,
     };
+  }
+
+  async listDeliveryContacts(userId: string) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const contacts = await this.repos.vendor.listDeliveryContacts(vendor.id);
+    return contacts.map((contact) => ({
+      id: contact.id,
+      name: contact.name,
+      phone: contact.phone,
+    }));
+  }
+
+  async createDeliveryContact(
+    userId: string,
+    input: { name: string; phone: string },
+  ) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const saved = await this.repos.vendor.upsertDeliveryContact(
+      vendor.id,
+      input.name,
+      input.phone,
+    );
+    return { id: saved.id, name: saved.name, phone: saved.phone };
+  }
+
+  async deleteDeliveryContact(userId: string, contactId: string) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const deleted = await this.repos.vendor.deleteDeliveryContact(
+      vendor.id,
+      contactId,
+    );
+    if (!deleted) throw notFound("Delivery contact not found");
+    return { success: true };
+  }
+
+  async updateDeliveryContact(
+    userId: string,
+    contactId: string,
+    input: { name: string; phone: string },
+  ) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const updated = await this.repos.vendor.updateDeliveryContact(
+      vendor.id,
+      contactId,
+      input.name,
+      input.phone,
+    );
+    if (!updated) throw notFound("Delivery contact not found");
+    return { id: updated.id, name: updated.name, phone: updated.phone };
   }
 
   async listMyCoupons(userId: string) {

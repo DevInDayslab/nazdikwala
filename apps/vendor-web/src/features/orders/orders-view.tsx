@@ -16,46 +16,59 @@ import {
   StatusBadge,
 } from "@/components/vendor/ui";
 import { getApiErrorMessage } from "@/features/auth/auth-context";
+import {
+  orderMatchesVendorListTab,
+  type VendorOrderListTab,
+} from "@/lib/vendor-order-buckets";
 import { subscribeSse } from "@/lib/sse";
 import { listOrders } from "@/lib/vendor-api";
 
+/** Same buckets as the vendor app list API (`pending` | `active` | `completed` | `all`). */
 const STATUSES = [
-  { id: "PENDING_VENDOR_ACCEPTANCE", label: "New" },
-  { id: "CONFIRMED", label: "Confirmed" },
-  { id: "PACKING", label: "Packing" },
-  { id: "OUT_FOR_DELIVERY", label: "Out" },
-  { id: "DELIVERED", label: "Delivered" },
-  { id: "", label: "All" },
-];
+  { id: "active", label: "Active" },
+  { id: "pending", label: "New" },
+  { id: "completed", label: "Completed" },
+  { id: "all", label: "All" },
+] as const satisfies ReadonlyArray<{ id: VendorOrderListTab; label: string }>;
 
 export function OrdersView() {
-  const [status, setStatus] = useState("PENDING_VENDOR_ACCEPTANCE");
+  const [status, setStatus] = useState<VendorOrderListTab>("active");
   const [orders, setOrders] = useState<Array<Record<string, unknown>>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      const result = await listOrders(status || undefined);
-      setOrders(result.data ?? []);
-    } catch (err) {
-      setError(getApiErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [status]);
+  const fetchOrders = useCallback(
+    async (silent: boolean) => {
+      if (!silent) setLoading(true);
+      setError(null);
+      try {
+        const result = await listOrders(status);
+        const rows = result.data ?? [];
+        setOrders(
+          status === "all"
+            ? rows
+            : rows.filter((item) =>
+                orderMatchesVendorListTab(asString(item.orderStatus), status),
+              ),
+        );
+      } catch (err) {
+        if (!silent) setError(getApiErrorMessage(err));
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [status],
+  );
 
   useEffect(() => {
-    setLoading(true);
-    void load();
-  }, [load]);
+    void fetchOrders(false);
+  }, [fetchOrders]);
 
   useEffect(() => {
     return subscribeSse("/vendors/me/events", () => {
-      void load();
+      void fetchOrders(true);
     });
-  }, [load]);
+  }, [fetchOrders]);
 
   return (
     <>
@@ -64,8 +77,12 @@ export function OrdersView() {
         {STATUSES.map((item) => (
           <button
             className={status === item.id ? "tab-button active" : "tab-button"}
-            key={item.label}
-            onClick={() => setStatus(item.id)}
+            key={item.id}
+            onClick={() => {
+              setStatus(item.id);
+              setOrders([]);
+              setLoading(true);
+            }}
             type="button"
           >
             {item.label}
@@ -75,7 +92,7 @@ export function OrdersView() {
       {error ? <ErrorState message={error} /> : null}
       <Panel>
         {loading ? (
-          <LoadingState />
+          <LoadingState embedded />
         ) : orders.length === 0 ? (
           <EmptyState label="No orders in this status." />
         ) : (

@@ -1,3 +1,4 @@
+import { orderNeedsPreparationFromLines } from "../domain/order-state-machine.js";
 import type { Repositories } from "../repositories/index.js";
 import {
   serializeShopCustomerDistance,
@@ -13,7 +14,6 @@ export async function serializeVendorOrdersForList(
   repos: Repositories,
   vendor: VendorRow,
   orders: OrderRow[],
-  needsPreparation: boolean,
 ) {
   if (orders.length === 0) return [];
 
@@ -47,10 +47,16 @@ export async function serializeVendorOrdersForList(
       ? addressById.get(order.customerAddressId)
       : undefined;
     const distance = serializeShopCustomerDistance(vendor, address);
+    const lineItems = itemsByOrderId.get(order.id) ?? [];
+    const needsPreparation = orderNeedsPreparationFromLines(
+      lineItems.map((item) => ({
+        requiresPreparation: item.requiresPreparation,
+      })),
+    );
     return serializeVendorOrderListItem(
       order,
       customerById.get(order.userId),
-      itemsByOrderId.get(order.id) ?? [],
+      lineItems,
       {
         distance: distance?.distance ?? null,
         distanceMeters: distance?.distanceMeters ?? null,

@@ -6,6 +6,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
 import '../../dashboard/application/dashboard_provider.dart';
+import 'delivery_contacts_provider.dart';
 import '../data/orders_repository_impl.dart';
 import '../domain/order_details.dart';
 import '../domain/payment_claim.dart';
@@ -235,6 +236,7 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
           riderPhone: riderPhone,
         );
     _applyDetail(detail);
+    ref.invalidate(deliveryContactsProvider);
     return detail;
   }
 

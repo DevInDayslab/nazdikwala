@@ -10,6 +10,8 @@ import '../../../core/theme/app_responsive.dart';
 import '../../discovery/application/discovery_provider.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
 import '../../shops/presentation/shop_navigation.dart';
+import '../../home/presentation/widgets/home_bottom_nav.dart';
+import '../../shell/presentation/main_tab_scope.dart';
 import '../../visual_search/presentation/visual_search_camera_modal.dart';
 import '../data/categories_mock_data.dart';
 import '../data/categories_models.dart';
@@ -34,12 +36,8 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   };
 
   String _selectedSectionId = CategoriesMockData.chips.first.sectionId;
+  bool _didPrimeGeo = false;
 
-  @override
-  void initState() {
-    super.initState();
-    Future.microtask(() => ref.read(geoLocationProvider.future));
-  }
 
   void _showComingSoon(String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -139,6 +137,18 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return MainTabScope(
+      tab: HomeNavItem.categories,
+      placeholder: const ColoredBox(color: AppColors.homeBg),
+      child: _buildActiveTab(context),
+    );
+  }
+
+  Widget _buildActiveTab(BuildContext context) {
+    if (!_didPrimeGeo) {
+      _didPrimeGeo = true;
+      Future.microtask(() => ref.read(geoLocationProvider.future));
+    }
     final r = context.r;
     final shopCategories = ref.watch(discoveryCategoriesProvider('SHOP'));
     final serviceCategories = ref.watch(
@@ -182,42 +192,39 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       },
       orElse: () => AppConfig.useApi ? const <CategoryTileData>[] : CategoriesMockData.homeServices.items,
     );
-    final spotlightStores = ref
-        .watch(discoveryResultProvider(shopsDiscoveryParams))
-        .maybeWhen(
-          data: (result) {
-            if (result.vendors.isEmpty) {
-              return AppConfig.useApi
-                  ? const <CategorySpotlightStore>[]
-                  : CategoriesMockData.spotlightStores;
-            }
-            return result.vendors
-                .take(4)
-                .map(VendorUiMapper.toCategorySpotlight)
-                .toList();
-          },
-          orElse: () => AppConfig.useApi
+    final shopsDiscovery = ref.watch(discoveryResultProvider(shopsDiscoveryParams));
+    final spotlightStores = shopsDiscovery.maybeWhen(
+      data: (result) {
+        if (result.vendors.isEmpty) {
+          return AppConfig.useApi
               ? const <CategorySpotlightStore>[]
-              : CategoriesMockData.spotlightStores,
-        );
-    final lifestylePicks = ref
-        .watch(discoveryResultProvider(shopsDiscoveryParams))
-        .maybeWhen(
-          data: (result) {
-            if (result.sponsored.isEmpty) {
-              return AppConfig.useApi
-                  ? const <CategorySpotlightStore>[]
-                  : CategoriesMockData.lifestylePicks;
-            }
-            return result.sponsored
-                .take(4)
-                .map(VendorUiMapper.toCategorySpotlight)
-                .toList();
-          },
-          orElse: () => AppConfig.useApi
+              : CategoriesMockData.spotlightStores;
+        }
+        return result.vendors
+            .take(4)
+            .map(VendorUiMapper.toCategorySpotlight)
+            .toList();
+      },
+      orElse: () => AppConfig.useApi
+          ? const <CategorySpotlightStore>[]
+          : CategoriesMockData.spotlightStores,
+    );
+    final lifestylePicks = shopsDiscovery.maybeWhen(
+      data: (result) {
+        if (result.sponsored.isEmpty) {
+          return AppConfig.useApi
               ? const <CategorySpotlightStore>[]
-              : CategoriesMockData.lifestylePicks,
-        );
+              : CategoriesMockData.lifestylePicks;
+        }
+        return result.sponsored
+            .take(4)
+            .map(VendorUiMapper.toCategorySpotlight)
+            .toList();
+      },
+      orElse: () => AppConfig.useApi
+          ? const <CategorySpotlightStore>[]
+          : CategoriesMockData.lifestylePicks,
+    );
     final sections = _sections(shopTiles, serviceTiles, foodTiles);
     final experienceItems = CategoriesMockData.experiences.items;
     final visibleChips = CategoriesMockData.chips.where((chip) {
