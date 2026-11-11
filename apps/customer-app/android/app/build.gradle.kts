@@ -10,7 +10,7 @@ if (file("google-services.json").exists()) {
 }
 
 android {
-    namespace = "com.nazdikwala.customer"
+    namespace = "com.gloxal.customer"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 

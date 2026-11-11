@@ -1,0 +1,178 @@
+{
+  "project_info": {
+    "project_number": "983347870663",
+    "project_id": "nazdikwala-26",
+    "storage_bucket": "nazdikwala-26.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:983347870663:android:26e22741d9bced745cf7e2",
+        "android_client_info": {
+          "package_name": "com.gloxal.customer"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "983347870663-b3ih66k372tts4d3sbshl4aj6l5df9j8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBDKh2hc_3yz-PgZGnHXtxnS21weRp6hqU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "983347870663-b3ih66k372tts4d3sbshl4aj6l5df9j8.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "983347870663-ueinhesubnbs9o4752urk7hgcakohbml.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.gloxal.customer"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:983347870663:android:64ded984cc78af3f5cf7e2",
+        "android_client_info": {
+          "package_name": "com.gloxal.vendor"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "983347870663-b3ih66k372tts4d3sbshl4aj6l5df9j8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBDKh2hc_3yz-PgZGnHXtxnS21weRp6hqU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "983347870663-b3ih66k372tts4d3sbshl4aj6l5df9j8.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "983347870663-ueinhesubnbs9o4752urk7hgcakohbml.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.gloxal.customer"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:983347870663:android:d62189e277c0b5715cf7e2",
+        "android_client_info": {
+          "package_name": "com.nazdikwala.customer"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "983347870663-3s1vpnbakt7ej6f6qd6vb7bpcgv6onl8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nazdikwala.customer",
+            "certificate_hash": "f1c0d75a7481eb3d9d99e30082a9ef0067c7f788"
+          }
+        },
+        {
+          "client_id": "983347870663-c1bljo8ocfuhrc36g7vqja6spjfdvm84.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nazdikwala.customer",
+            "certificate_hash": "b4195ea0cd8e5eef3c07d9776e3845c918bec002"
+          }
+        },
+        {
+          "client_id": "983347870663-b3ih66k372tts4d3sbshl4aj6l5df9j8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBDKh2hc_3yz-PgZGnHXtxnS21weRp6hqU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "983347870663-b3ih66k372tts4d3sbshl4aj6l5df9j8.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "983347870663-ueinhesubnbs9o4752urk7hgcakohbml.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.gloxal.customer"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:983347870663:android:0f27d8955d543cef5cf7e2",
+        "android_client_info": {
+          "package_name": "com.nazdikwala.vendor"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "983347870663-clvha4gbbuqgo2of9bo7o4th4719i42k.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nazdikwala.vendor",
+            "certificate_hash": "b4195ea0cd8e5eef3c07d9776e3845c918bec002"
+          }
+        },
+        {
+          "client_id": "983347870663-b3ih66k372tts4d3sbshl4aj6l5df9j8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBDKh2hc_3yz-PgZGnHXtxnS21weRp6hqU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "983347870663-b3ih66k372tts4d3sbshl4aj6l5df9j8.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "983347870663-ueinhesubnbs9o4752urk7hgcakohbml.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.gloxal.customer"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

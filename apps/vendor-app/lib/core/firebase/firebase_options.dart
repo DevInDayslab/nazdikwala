@@ -26,12 +26,12 @@ class DefaultFirebaseOptions {
 
   static FirebaseOptions get android => _options(
         appId: FirebaseConfig.appId,
-        iosBundleId: 'com.nazdikwala.vendor',
+        iosBundleId: 'com.gloxal.vendor',
       );
 
   static FirebaseOptions get ios => _options(
         appId: FirebaseConfig.appId,
-        iosBundleId: 'com.nazdikwala.vendor',
+        iosBundleId: 'com.gloxal.vendor',
       );
 
   static FirebaseOptions _options({
