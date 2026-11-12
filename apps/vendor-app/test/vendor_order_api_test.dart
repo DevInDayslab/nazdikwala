@@ -4,6 +4,24 @@ import 'package:vendor_app/features/orders/domain/vendor_order.dart';
 import 'package:vendor_app/features/orders/domain/vendor_order_api.dart';
 
 void main() {
+  test('order detail resolves itemCount from line items when missing', () {
+    final detail = VendorOrderApiDetail.fromJson({
+      'id': 'order-items',
+      'orderNumber': 'NW-1',
+      'orderStatus': 'PACKING',
+      'fulfillmentType': 'SELF_PICKUP',
+      'totalAmountMinor': 1300,
+      'customer': {'name': 'Saksham Kochhar', 'phone': '9876543210'},
+      'items': [
+        {'name': 'Test product', 'quantity': 1, 'lineTotalMinor': 1300},
+      ],
+      'bill': {'taxAmountMinor': 0},
+    });
+
+    expect(detail.summary.itemCount, 1);
+    expect(detail.summary.toVendorOrder().itemCount, 1);
+  });
+
   test('order detail maps nested customer name and phone', () {
     final detail = VendorOrderApiDetail.fromJson({
       'id': 'order-1',

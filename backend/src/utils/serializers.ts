@@ -457,6 +457,11 @@ export function serializeOrderDetail(
     rating?: number | null;
   },
 ) {
+  const itemSummaries = items.map(
+    (item) => `${item.quantity}x ${item.productNameSnapshot}`,
+  );
+  const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
+
   return {
     ...serializeOrderSummary(order, vendor.name, {
       needsPreparation: extras?.needsPreparation,
@@ -464,6 +469,8 @@ export function serializeOrderDetail(
     distance: extras?.distance ?? null,
     distanceMeters: extras?.distanceMeters ?? null,
     ...serializeOrderCustomer(extras?.customer),
+    itemCount,
+    itemSummaries,
     shopId: vendor.id,
     shopName: vendor.name,
     nazdikwalaId: vendor.uniqueNazdikwalaId,

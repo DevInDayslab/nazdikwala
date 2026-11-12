@@ -42,6 +42,27 @@ class VendorOrderApiSummary {
   final DateTime? createdAt;
   final bool needsPreparation;
 
+  VendorOrderApiSummary copyWith({int? itemCount}) {
+    return VendorOrderApiSummary(
+      id: id,
+      orderNumber: orderNumber,
+      orderStatus: orderStatus,
+      fulfillmentType: fulfillmentType,
+      totalAmountMinor: totalAmountMinor,
+      customerName: customerName,
+      customerPhone: customerPhone,
+      customerPhotoUrl: customerPhotoUrl,
+      itemCount: itemCount ?? this.itemCount,
+      itemSummaries: itemSummaries,
+      distanceLabel: distanceLabel,
+      expiresAt: expiresAt,
+      paymentStatus: paymentStatus,
+      paymentMode: paymentMode,
+      createdAt: createdAt,
+      needsPreparation: needsPreparation,
+    );
+  }
+
   factory VendorOrderApiSummary.fromJson(Map<String, dynamic> json) {
     final customer = json['customer'];
     Map<String, dynamic>? customerMap;
@@ -93,7 +114,10 @@ class VendorOrderApiSummary {
       orderNumber: orderNumber.startsWith('#') ? orderNumber : '#$orderNumber',
       customerName: name,
       customerPhotoUrl: customerPhotoUrl,
-      itemCount: itemCount > 0 ? itemCount : itemSummaries.length,
+      itemCount: resolveVendorOrderItemCount(
+        itemCount: itemCount,
+        itemSummaries: itemSummaries,
+      ),
       totalLabel: VendorProduct.formatRupeeMinor(totalAmountMinor),
       status: statusFromApi(orderStatus),
       deliveryType: _deliveryType(fulfillmentType),
@@ -245,8 +269,17 @@ class VendorOrderApiDetail {
       }
     }
 
+    final summary = VendorOrderApiSummary.fromJson(json);
+    final resolvedItemCount = resolveVendorOrderItemCount(
+      itemCount: summary.itemCount,
+      itemSummaries: summary.itemSummaries,
+      lineItems: items,
+    );
+
     return VendorOrderApiDetail(
-      summary: VendorOrderApiSummary.fromJson(json),
+      summary: resolvedItemCount == summary.itemCount
+          ? summary
+          : summary.copyWith(itemCount: resolvedItemCount),
       items: items,
       taxesMinor: (billMap?['taxAmountMinor'] as num?)?.toInt() ?? 0,
       deliveryFeeMinor: (billMap?['deliveryFeeMinor'] as num?)?.toInt() ?? 0,
@@ -376,6 +409,20 @@ class VendorOrderApiDetail {
     );
   }
 
+}
+
+/// Line-item quantity total when the API omits [itemCount] (common on detail payloads).
+int resolveVendorOrderItemCount({
+  required int itemCount,
+  List<String> itemSummaries = const [],
+  List<VendorOrderApiLineItem> lineItems = const [],
+}) {
+  if (itemCount > 0) return itemCount;
+  if (lineItems.isNotEmpty) {
+    return lineItems.fold(0, (sum, item) => sum + item.quantity);
+  }
+  if (itemSummaries.isNotEmpty) return itemSummaries.length;
+  return 0;
 }
 
 class VendorOrderApiLineItem {
