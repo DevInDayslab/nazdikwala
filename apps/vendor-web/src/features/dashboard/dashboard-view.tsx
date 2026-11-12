@@ -18,7 +18,10 @@ import {
 import { getApiErrorMessage, useAuth } from "@/features/auth/auth-context";
 import { subscribeSse } from "@/lib/sse";
 import { fetchDashboard, updateVendorStatus } from "@/lib/vendor-api";
-import { resolveShopOperationalStatus } from "@/lib/vendor-home";
+import {
+  isWithinVendorScheduledHours,
+  resolveShopOperationalStatus,
+} from "@/lib/vendor-home";
 
 const SHOP_STATUSES = ["OPEN", "BUSY", "CLOSED"] as const;
 
@@ -71,6 +74,17 @@ export function DashboardView() {
   async function setStatus(operationalStatus: string) {
     if (statusSaving || operationalStatus === activeOperationalStatus) {
       return;
+    }
+    const goingLive =
+      operationalStatus === "OPEN" || operationalStatus === "BUSY";
+    if (
+      goingLive &&
+      !isWithinVendorScheduledHours(vendor?.operatingHours)
+    ) {
+      const ok = window.confirm(
+        "You are outside your usual working hours. Customers will still see your shop as live. Continue?",
+      );
+      if (!ok) return;
     }
     setStatusError(null);
     setStatusSaving(true);

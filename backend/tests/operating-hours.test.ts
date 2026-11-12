@@ -5,6 +5,7 @@ import {
   isVendorOpenForCustomers,
   isVendorOpenForCustomersNow,
   isVendorOpenNow,
+  isWithinVendorScheduledHours,
   parseTimeToMinutes,
 } from "../src/utils/operating-hours.js";
 
@@ -56,11 +57,14 @@ describe("operating-hours", () => {
     ).toBe(true);
   });
 
-  it("does not report Open now outside weekly hours", () => {
+  it("reports Open now outside weekly hours when manually Open", () => {
     const hours = [{ dayOfWeek: 5, opensAt: "09:00", closesAt: "22:30" }];
     const fridayNight = new Date("2026-09-18T23:10:00+05:30");
     expect(
       isVendorOpenForCustomersNow("OPEN", hours, undefined, fridayNight),
-    ).toBe(false);
+    ).toBe(true);
+    expect(isWithinVendorScheduledHours(hours, undefined, fridayNight)).toBe(
+      false,
+    );
   });
 });

@@ -5,20 +5,27 @@ export type OperatingHoursEntry = {
   isClosed?: boolean;
 };
 
-/** Manual Closed always wins. Open/Busy still have to fall inside weekly hours. */
+/** Manual CLOSED hides the shop; OPEN and BUSY are live regardless of schedule. */
 export function isVendorOpenForCustomers(operationalStatus: string): boolean {
-  return operationalStatus !== "CLOSED";
+  return operationalStatus === "OPEN" || operationalStatus === "BUSY";
 }
 
+/** Customer-facing "open now" follows manual status, not the weekly timetable. */
 export function isVendorOpenForCustomersNow(
   operationalStatus: string,
+  _hours: OperatingHoursEntry[] = [],
+  _fallback?: { openTime?: string | null; closeTime?: string | null },
+  _now?: Date,
+): boolean {
+  return isVendorOpenForCustomers(operationalStatus);
+}
+
+/** Whether the current moment falls inside configured weekly hours (vendor warning UX). */
+export function isWithinVendorScheduledHours(
   hours: OperatingHoursEntry[] = [],
   fallback?: { openTime?: string | null; closeTime?: string | null },
   now?: Date,
 ): boolean {
-  if (!isVendorOpenForCustomers(operationalStatus)) {
-    return false;
-  }
   return isVendorOpenNow(hours, fallback, now);
 }
 
