@@ -1,5 +1,11 @@
 import '../data/messages_models.dart';
 
+enum OutgoingMessageReceipt {
+  sending,
+  delivered,
+  seen,
+}
+
 abstract final class MessagesFormatters {
   /// Parses API ISO-8601 timestamps (often UTC with `Z`) into local [DateTime].
   static DateTime? parseApiTimestamp(String? raw) {
@@ -84,5 +90,16 @@ abstract final class MessagesFormatters {
     if (current.sender != next.sender) return false;
     if (current.sender == MessageSender.system) return false;
     return next.timestamp.difference(current.timestamp).inMinutes < 5;
+  }
+
+  /// WhatsApp-style delivery ticks for outgoing customer messages.
+  static OutgoingMessageReceipt outgoingReceipt(ChatMessage message) {
+    if (message.id.startsWith('local-')) {
+      return OutgoingMessageReceipt.sending;
+    }
+    if (message.isRead) {
+      return OutgoingMessageReceipt.seen;
+    }
+    return OutgoingMessageReceipt.delivered;
   }
 }

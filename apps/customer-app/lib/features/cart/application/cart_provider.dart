@@ -2,139 +2,57 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../auth/application/session_guard.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../products/data/product_models.dart';
 import '../application/cart_repository_provider.dart';
 import '../application/coupon_repository_provider.dart';
-import '../data/coupon_repository.dart';
 import '../data/cart_formatters.dart';
+import '../data/cart_local_store.dart';
 import '../data/cart_mock_data.dart';
 import '../data/cart_models.dart';
+import '../data/coupon_repository.dart';
 
 final cartProvider = NotifierProvider<CartNotifier, CartState>(
   CartNotifier.new,
 );
 
 class CartNotifier extends Notifier<CartState> {
-  int _revision = 0;
-  int _syncedRevision = 0;
-  bool _flushing = false;
-  final Set<String> _pendingEmptyVendorIds = {};
+  CartLocalStore get _store => ref.read(cartLocalStoreProvider);
 
   bool get isApiEnabled => AppConfig.useApi;
-  bool get canSyncWithBackend =>
+
+  bool get canValidateCoupons =>
       AppConfig.useApi && ref.read(onboardingProvider).isAuthenticated;
-
-  bool get _isDirty => _revision != _syncedRevision;
-
-  bool get hasUnsyncedChanges => _isDirty;
 
   @override
   CartState build() {
     ref.keepAlive();
-    ref.listen(onboardingProvider, (previous, next) {
-      if (!AppConfig.useApi) return;
-      if (next.isAuthenticated && previous?.isAuthenticated != true) {
-        Future.microtask(() async {
-          if (hasUnsyncedChanges) {
-            await _flush();
-          } else {
-            await refreshFromApi();
-          }
-        });
-      }
-      if (!next.isAuthenticated && previous?.isAuthenticated == true) {
-        _revision = 0;
-        _syncedRevision = 0;
-        _pendingEmptyVendorIds.clear();
-        state = const CartState();
+    final saved = _readSavedCart();
+    if (saved != null) return saved;
+    if (!AppConfig.useApi) {
+      return const CartState(items: CartMockData.initialItems);
+    }
+    return const CartState();
+  }
+
+  CartState? _readSavedCart() {
+    try {
+      return _store.load();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _persist() {
+    final snapshot = state;
+    Future<void>(() async {
+      try {
+        await _store.save(snapshot);
+      } catch (_) {
+        // Tests without SharedPreferences keep an in-memory cart.
       }
     });
-
-    if (AppConfig.useApi) {
-      if (ref.read(onboardingProvider).isAuthenticated) {
-        Future.microtask(refreshFromApi);
-      }
-      return const CartState();
-    }
-    return const CartState(items: CartMockData.initialItems);
-  }
-
-  Future<void> refreshFromApi() async {
-    if (!canSyncWithBackend || _isDirty) return;
-
-    final revision = _revision;
-    try {
-      final cart = await ref.read(cartRepositoryProvider).getCart();
-      if (_revision != revision) return;
-      _syncedRevision = revision;
-      state = (cart ?? const CartState()).copyWith(clearSyncError: true);
-    } on Object catch (error) {
-      if (_revision != revision) return;
-      state = state.copyWith(syncError: _errorMessage(error));
-    }
-  }
-
-  void _markDirty() {
-    _revision++;
-    Future.microtask(_flush);
-  }
-
-  void _noteEmptiedVendor(String sellerId, List<CartLineItem> remaining) {
-    if (remaining.any((item) => item.sellerId == sellerId)) return;
-    _pendingEmptyVendorIds.add(sellerId);
-  }
-
-  Future<void> _flush() async {
-    if (!canSyncWithBackend || _flushing) return;
-    _flushing = true;
-    try {
-      while (_isDirty) {
-        final revision = _revision;
-        final snapshot = List<CartLineItem>.from(state.items);
-        final vendorIds = <String>{
-          ...snapshot.map((item) => item.sellerId),
-          ..._pendingEmptyVendorIds,
-        };
-        if (vendorIds.isEmpty) {
-          _syncedRevision = revision;
-          break;
-        }
-
-        try {
-          CartState? last;
-          for (final vendorId in vendorIds) {
-            last = await ref.read(cartRepositoryProvider).replaceCart(
-                  vendorId: vendorId,
-                  items: snapshot
-                      .where((item) => item.sellerId == vendorId)
-                      .toList(),
-                );
-          }
-          if (_revision != revision) continue;
-          _pendingEmptyVendorIds.clear();
-          _syncedRevision = revision;
-          state = CartState.collapsed(
-            items: last?.items ?? snapshot,
-            appliedCoupon: state.appliedCoupon,
-          );
-        } on Object catch (error) {
-          if (_revision != revision) continue;
-          state = state.copyWith(syncError: _errorMessage(error));
-          break;
-        }
-      }
-    } finally {
-      _flushing = false;
-      if (_isDirty && canSyncWithBackend) {
-        Future.microtask(_flush);
-      }
-    }
-  }
-
-  String _errorMessage(Object error) {
-    if (error is ApiException) return error.message;
-    return error.toString().replaceFirst('Exception: ', '');
   }
 
   void addProduct(ProductDetail product, {int quantity = 1}) {
@@ -169,9 +87,8 @@ class CartNotifier extends Notifier<CartState> {
       );
     }
 
-    _pendingEmptyVendorIds.remove(product.seller.shopId);
     state = state.copyWith(items: items, clearSyncError: true);
-    _markDirty();
+    _persist();
   }
 
   void incrementQuantity(String lineKey) {
@@ -196,19 +113,16 @@ class CartNotifier extends Notifier<CartState> {
   void removeItem(String lineKey) {
     final remaining =
         state.items.where((item) => item.lineKey != lineKey).toList();
-    final removed = state.items.where((item) => item.lineKey == lineKey);
-    for (final item in removed) {
-      _noteEmptiedVendor(item.sellerId, remaining);
-    }
     state = state.copyWith(
       items: remaining,
       clearSyncError: true,
     );
-    _markDirty();
+    _persist();
   }
 
   void clearCoupon() {
     state = state.copyWith(clearCoupon: true);
+    _persist();
   }
 
   Future<ValidatedCoupon> applyCoupon({
@@ -217,7 +131,7 @@ class CartNotifier extends Notifier<CartState> {
     required String paymentMode,
     int deliveryFeeMinor = 0,
   }) async {
-    if (!canSyncWithBackend) {
+    if (!canValidateCoupons) {
       throw Exception('Sign in to apply coupons');
     }
 
@@ -239,45 +153,45 @@ class CartNotifier extends Notifier<CartState> {
         vendorId: vendorId,
       ),
     );
+    _persist();
     return validated;
   }
 
-  void clearCart() {
-    for (final item in state.items) {
-      _pendingEmptyVendorIds.add(item.sellerId);
-    }
+  Future<void> clearCart() async {
     state = const CartState();
-    _markDirty();
+    try {
+      await _store.clear();
+    } catch (_) {}
   }
 
   void removeSellerItems(String sellerId) {
     final remaining =
         state.items.where((item) => item.sellerId != sellerId).toList();
-    _noteEmptiedVendor(sellerId, remaining);
     state = state.copyWith(
       items: remaining,
       clearSyncError: true,
     );
-    _markDirty();
+    _persist();
   }
 
+  /// Pushes this shop's lines to the server so `POST /v1/orders` can read the cart.
   Future<void> syncSellerCart(String sellerId) async {
-    if (!canSyncWithBackend) return;
+    if (!AppConfig.useApi) return;
+    if (!ref.read(onboardingProvider).isAuthenticated) {
+      throw const SessionExpiredException();
+    }
+
     final sellerItems =
         state.items.where((item) => item.sellerId == sellerId).toList();
     if (sellerItems.isEmpty) {
       throw Exception('No items found for this seller');
     }
 
-    final revision = _revision;
     try {
       final cart = await ref.read(cartRepositoryProvider).replaceCart(
             vendorId: sellerId,
             items: sellerItems,
           );
-      if (_revision != revision) return;
-      _pendingEmptyVendorIds.remove(sellerId);
-      _syncedRevision = revision;
       final otherItems =
           state.items.where((item) => item.sellerId != sellerId).toList();
       final syncedItems =
@@ -286,10 +200,16 @@ class CartNotifier extends Notifier<CartState> {
         items: [...otherItems, ...syncedItems],
         appliedCoupon: state.appliedCoupon,
       );
+      _persist();
     } on Object catch (error) {
       state = state.copyWith(syncError: _errorMessage(error));
       rethrow;
     }
+  }
+
+  String _errorMessage(Object error) {
+    if (error is ApiException) return error.message;
+    return error.toString().replaceFirst('Exception: ', '');
   }
 
   void _updateQuantity(
@@ -308,6 +228,6 @@ class CartNotifier extends Notifier<CartState> {
     }
 
     state = state.copyWith(items: items, clearSyncError: true);
-    _markDirty();
+    _persist();
   }
 }

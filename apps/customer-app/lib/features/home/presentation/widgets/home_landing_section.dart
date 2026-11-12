@@ -95,7 +95,7 @@ class HomeLandingSection extends StatelessWidget {
               iconColor: AppColors.categoryFun,
               iconBgColor: AppColors.categoryFunBg,
               imageAsset: HomeCategoryAssets.fun,
-              onTap: () => onComingSoon?.call('Fun & events'),
+              onTap: () => context.push(AppRoutes.localEvents),
             ),
             HomeCategoryItem(
               icon: LucideIcons.building2,

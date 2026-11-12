@@ -21,11 +21,9 @@ import 'home_promo_cards.dart';
 class HomeDiscoveryFeed extends ConsumerWidget {
   const HomeDiscoveryFeed({
     super.key,
-    required this.onProductsSeeAll,
     this.onAdTap,
   });
 
-  final VoidCallback onProductsSeeAll;
   final void Function(AdPlacement placement)? onAdTap;
 
   @override
@@ -162,8 +160,12 @@ class HomeDiscoveryFeed extends ConsumerWidget {
           sellersLoading: discovery.isLoading && !discovery.hasValue,
           productsLoading: productsLoading,
           products: products,
+          productVendor: discovery.maybeWhen(
+            data: (result) =>
+                result.vendors.isEmpty ? null : result.vendors.first,
+            orElse: () => null,
+          ),
           onSellersSeeAll: () => context.push(AppRoutes.shopsNearYou),
-          onProductsSeeAll: onProductsSeeAll,
         ),
       ],
     );

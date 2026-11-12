@@ -340,91 +340,152 @@ class CheckoutDeliveryOptionCard extends StatelessWidget {
             ),
           ),
           VGapPx(12),
-          ...options.map((option) {
-            final isSelected = selection.mode == option.mode;
-            return Padding(
-              padding: EdgeInsets.only(bottom: r.rh(8)),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () => onModeSelected(option.mode),
-                  borderRadius: BorderRadius.circular(r.radiusMd),
-                  child: Ink(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: r.rw(12),
-                      vertical: r.rh(12),
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? AppColors.homeNavActive.withValues(alpha: 0.06)
-                          : AppColors.homeBg,
-                      borderRadius: BorderRadius.circular(r.radiusMd),
-                      border: Border.all(
-                        color: isSelected
-                            ? AppColors.homeNavActive
-                            : AppColors.border.withValues(alpha: 0.85),
-                        width: isSelected ? 1.5 : 1,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: r.rw(34),
-                          height: r.rw(34),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.homeNavActive.withValues(alpha: 0.1)
-                                : AppColors.surface,
-                            borderRadius: BorderRadius.circular(r.radiusSm),
-                          ),
-                          child: Icon(
-                            option.icon,
-                            size: r.sp(16),
-                            color: isSelected
-                                ? AppColors.homeNavActive
-                                : AppColors.textMuted,
-                          ),
-                        ),
-                        HGapPx(12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                option.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(
-                                  fontSize: r.sp(13),
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              VGapPx(2),
-                              Text(
-                                option.subtitle,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(
-                                  fontSize: r.sp(11),
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.textMuted,
-                                  height: 1.3,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        HGapPx(8),
-                        _DeliveryRadio(selected: isSelected),
-                      ],
-                    ),
+          _CheckoutDeliveryOptionRow(
+            options: options,
+            selection: selection,
+            onModeSelected: onModeSelected,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CheckoutDeliveryOptionRow extends StatelessWidget {
+  const _CheckoutDeliveryOptionRow({
+    required this.options,
+    required this.selection,
+    required this.onModeSelected,
+  });
+
+  final List<_DeliveryOptionData> options;
+  final CheckoutDeliverySelection selection;
+  final ValueChanged<CheckoutDeliveryMode> onModeSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final hasSplit = options.length > 1;
+    final anySelected = options.any((o) => selection.mode == o.mode);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(r.radiusMd),
+        border: Border.all(
+          color: anySelected
+              ? AppColors.homeNavActive
+              : AppColors.border.withValues(alpha: 0.85),
+          width: anySelected ? 1.5 : 1,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(r.radiusMd),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < options.length; i++) ...[
+                if (hasSplit && i > 0)
+                  VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    color: AppColors.border.withValues(alpha: 0.85),
+                  ),
+                Expanded(
+                  child: _CheckoutDeliveryOptionTile(
+                    option: options[i],
+                    isSelected: selection.mode == options[i].mode,
+                    onTap: () => onModeSelected(options[i].mode),
                   ),
                 ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CheckoutDeliveryOptionTile extends StatelessWidget {
+  const _CheckoutDeliveryOptionTile({
+    required this.option,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final _DeliveryOptionData option;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Material(
+      color: isSelected
+          ? AppColors.homeNavActive.withValues(alpha: 0.06)
+          : AppColors.homeBg,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: r.rw(10),
+            vertical: r.rh(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: r.rw(30),
+                    height: r.rw(30),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? AppColors.homeNavActive.withValues(alpha: 0.1)
+                          : AppColors.surface,
+                      borderRadius: BorderRadius.circular(r.radiusSm),
+                    ),
+                    child: Icon(
+                      option.icon,
+                      size: r.sp(15),
+                      color: isSelected
+                          ? AppColors.homeNavActive
+                          : AppColors.textMuted,
+                    ),
+                  ),
+                  const Spacer(),
+                  _DeliveryRadio(selected: isSelected),
+                ],
               ),
-            );
-          }),
-        ],
+              VGapPx(8),
+              Text(
+                option.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(12),
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                  height: 1.25,
+                ),
+              ),
+              VGapPx(2),
+              Text(
+                option.subtitle,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(10),
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textMuted,
+                  height: 1.3,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

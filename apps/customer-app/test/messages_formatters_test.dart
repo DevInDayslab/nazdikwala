@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:customer_app/features/messages/data/messages_formatters.dart';
+import 'package:customer_app/features/messages/data/messages_models.dart';
 
 void main() {
   test('bubbleTimeLabel converts UTC API instants to local clock time', () {
@@ -13,5 +14,29 @@ void main() {
     expect(local!.isUtc, isFalse);
     expect(local.hour, 17);
     expect(local.minute, 30);
+  });
+
+  test('outgoingReceipt follows WhatsApp sending → delivered → seen', () {
+    final now = DateTime(2024, 6, 15, 12);
+    final sending = ChatMessage(
+      id: 'local-1',
+      sender: MessageSender.customer,
+      text: 'Hi',
+      timestamp: now,
+    );
+    final delivered = ChatMessage(
+      id: 'msg-1',
+      sender: MessageSender.customer,
+      text: 'Hi',
+      timestamp: now,
+      isRead: false,
+    );
+    final seen = delivered.copyWith(isRead: true);
+
+    expect(MessagesFormatters.outgoingReceipt(sending),
+        OutgoingMessageReceipt.sending);
+    expect(MessagesFormatters.outgoingReceipt(delivered),
+        OutgoingMessageReceipt.delivered);
+    expect(MessagesFormatters.outgoingReceipt(seen), OutgoingMessageReceipt.seen);
   });
 }

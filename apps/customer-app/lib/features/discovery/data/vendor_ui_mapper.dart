@@ -102,6 +102,7 @@ abstract final class VendorUiMapper {
       imageColor: _colorFor(product.id),
       placeholderIcon: LucideIcons.package,
       imageUrl: product.imageUrl,
+      shopId: product.vendorId,
     );
   }
 

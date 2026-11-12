@@ -195,14 +195,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                           SliverToBoxAdapter(
                             child: HomeDiscoveryFeed(
-                              onProductsSeeAll: () =>
-                                  _searchFocus.requestFocus(),
                               onAdTap: _onAdTap,
                             ),
                           ),
                         ],
                       ),
                     ),
+                    if (showResults)
+                      Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _clearQuery,
+                        ),
+                      ),
                     HomeSearchOverlay(
                       layerLink: _searchLayerLink,
                       controller: _searchController,

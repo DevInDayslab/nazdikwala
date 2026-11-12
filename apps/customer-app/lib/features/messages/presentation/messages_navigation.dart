@@ -6,16 +6,28 @@ import '../../../core/config/app_config.dart';
 import '../../../core/routing/routes.dart';
 import '../application/messages_provider.dart';
 import '../data/messages_mock_data.dart';
+import '../data/messages_models.dart';
 
 void openMessages(BuildContext context) {
   context.push(AppRoutes.messages);
 }
 
-void openChat(BuildContext context, String conversationId) {
-  context.push(AppRoutes.chatPath(conversationId));
+void openChat(
+  BuildContext context,
+  String conversationId, {
+  ShopChatLaunchHint? launchHint,
+}) {
+  context.push(
+    AppRoutes.chatPath(conversationId),
+    extra: launchHint,
+  );
 }
 
-Future<void> openShopChat(BuildContext context, String shopId) async {
+Future<void> openShopChat(
+  BuildContext context,
+  String shopId, {
+  ShopChatLaunchHint? launchHint,
+}) async {
   if (!AppConfig.useApi) {
     final conversationId = MessagesMockData.conversations
         .where((conversation) => conversation.shopId == shopId)
@@ -26,19 +38,21 @@ Future<void> openShopChat(BuildContext context, String shopId) async {
     return;
   }
 
-  try {
-    final container = ProviderScope.containerOf(context);
-    final conversationId = await container
-        .read(messagesProvider.notifier)
-        .openShopConversation(shopId);
-    if (!context.mounted) return;
-    openChat(context, conversationId);
-  } catch (error) {
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Could not open chat: $error')),
-    );
+  final container = ProviderScope.containerOf(context);
+  final existing =
+      container.read(messagesProvider).value?.conversationForShop(shopId);
+  if (existing != null) {
+    openChat(context, existing.id);
+    return;
   }
+
+  openChat(
+    context,
+    shopChatPlaceholderId(shopId),
+    launchHint:
+        launchHint ??
+        ShopChatLaunchHint(shopId: shopId, title: 'Shop'),
+  );
 }
 
 void openSellerChat(BuildContext context, String sellerName) {

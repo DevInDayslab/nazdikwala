@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -37,6 +38,8 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
   }
 
   void _openAddressSheet({SavedAddress? address}) {
+    final isFirstAddress =
+        address == null && ref.read(profileProvider).addresses.isEmpty;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -48,6 +51,7 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
       ),
       builder: (context) => _AddressFormSheet(
         address: address,
+        isFirstAddress: isFirstAddress,
         onSave: (saved) async {
           final notifier = ref.read(profileProvider.notifier);
           try {
@@ -872,10 +876,24 @@ PopupMenuItem<_AddressAction> _addressMenuItem(
   );
 }
 
+String? savedAddressPincodeError(String pincode) {
+  final trimmed = pincode.trim();
+  if (trimmed.isEmpty) return 'Enter pincode';
+  if (!RegExp(r'^\d{6}$').hasMatch(trimmed)) {
+    return 'Enter a valid 6-digit pincode';
+  }
+  return null;
+}
+
 class _AddressFormSheet extends StatefulWidget {
-  const _AddressFormSheet({required this.onSave, this.address});
+  const _AddressFormSheet({
+    required this.onSave,
+    this.address,
+    this.isFirstAddress = false,
+  });
 
   final SavedAddress? address;
+  final bool isFirstAddress;
   final Future<void> Function(SavedAddress) onSave;
 
   @override
@@ -889,6 +907,11 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
   late final TextEditingController _cityController;
   late final TextEditingController _pincodeController;
   late bool _isDefault;
+  String? _labelError;
+  String? _houseError;
+  String? _streetError;
+  String? _cityError;
+  String? _pincodeError;
 
   @override
   void initState() {
@@ -899,7 +922,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     _streetController = TextEditingController(text: address?.street ?? '');
     _cityController = TextEditingController(text: address?.city ?? 'Bhopal');
     _pincodeController = TextEditingController(text: address?.pincode ?? '');
-    _isDefault = address?.isDefault ?? false;
+    _isDefault = address?.isDefault ?? widget.isFirstAddress;
   }
 
   @override
@@ -912,7 +935,38 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     super.dispose();
   }
 
+  bool _validate() {
+    final label = _labelController.text.trim();
+    final house = _houseController.text.trim();
+    final street = _streetController.text.trim();
+    final city = _cityController.text.trim();
+    final pincode = _pincodeController.text.trim();
+
+    final labelError =
+        label.isEmpty ? 'Enter a label (e.g. Home, Work)' : null;
+    final houseError = house.isEmpty ? 'Enter house / flat number' : null;
+    final streetError = street.isEmpty ? 'Enter street or area' : null;
+    final cityError = city.isEmpty ? 'Enter city' : null;
+    final pincodeError = savedAddressPincodeError(pincode);
+
+    setState(() {
+      _labelError = labelError;
+      _houseError = houseError;
+      _streetError = streetError;
+      _cityError = cityError;
+      _pincodeError = pincodeError;
+    });
+
+    return labelError == null &&
+        houseError == null &&
+        streetError == null &&
+        cityError == null &&
+        pincodeError == null;
+  }
+
   Future<void> _save() async {
+    if (!_validate()) return;
+
     await widget.onSave(
       SavedAddress(
         id: widget.address?.id ?? '',
@@ -966,24 +1020,32 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
               label: 'Label',
               hint: 'e.g. Home, Work',
               controller: _labelController,
+              errorText: _labelError,
+              onChanged: (_) => setState(() => _labelError = null),
             ),
             VGapPx(12),
             _AddressSheetField(
               label: 'House / Flat',
               hint: 'e.g. 24B',
               controller: _houseController,
+              errorText: _houseError,
+              onChanged: (_) => setState(() => _houseError = null),
             ),
             VGapPx(12),
             _AddressSheetField(
               label: 'Street / Area',
               hint: 'e.g. MG Road',
               controller: _streetController,
+              errorText: _streetError,
+              onChanged: (_) => setState(() => _streetError = null),
             ),
             VGapPx(12),
             _AddressSheetField(
               label: 'City',
               hint: 'e.g. Bhopal',
               controller: _cityController,
+              errorText: _cityError,
+              onChanged: (_) => setState(() => _cityError = null),
             ),
             VGapPx(12),
             _AddressSheetField(
@@ -991,6 +1053,12 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
               hint: 'e.g. 462001',
               controller: _pincodeController,
               keyboardType: TextInputType.number,
+              errorText: _pincodeError,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(6),
+              ],
+              onChanged: (_) => setState(() => _pincodeError = null),
             ),
             VGapPx(8),
             Material(
@@ -1054,17 +1122,26 @@ class _AddressSheetField extends StatelessWidget {
     required this.hint,
     required this.controller,
     this.keyboardType,
+    this.errorText,
+    this.inputFormatters,
+    this.onChanged,
   });
 
   final String label;
   final String hint;
   final TextEditingController controller;
   final TextInputType? keyboardType;
+  final String? errorText;
+  final List<TextInputFormatter>? inputFormatters;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final radius = BorderRadius.circular(r.radiusMd);
+    final hasError = errorText != null;
+    final borderColor = hasError ? AppColors.error : AppColors.border;
+    final focusedColor = hasError ? AppColors.error : AppColors.homeNavActive;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1081,6 +1158,8 @@ class _AddressSheetField extends StatelessWidget {
         TextField(
           controller: controller,
           keyboardType: keyboardType,
+          inputFormatters: inputFormatters,
+          onChanged: onChanged,
           style: GoogleFonts.inter(
             fontSize: r.sp(14),
             fontWeight: FontWeight.w500,
@@ -1088,6 +1167,12 @@ class _AddressSheetField extends StatelessWidget {
           ),
           decoration: InputDecoration(
             hintText: hint,
+            errorText: errorText,
+            errorStyle: GoogleFonts.inter(
+              fontSize: r.sp(11),
+              fontWeight: FontWeight.w500,
+              color: AppColors.error,
+            ),
             hintStyle: GoogleFonts.inter(
               fontSize: r.sp(14),
               fontWeight: FontWeight.w500,
@@ -1101,18 +1186,23 @@ class _AddressSheetField extends StatelessWidget {
             ),
             border: OutlineInputBorder(
               borderRadius: radius,
-              borderSide: const BorderSide(color: AppColors.border),
+              borderSide: BorderSide(color: borderColor),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: radius,
-              borderSide: const BorderSide(color: AppColors.border),
+              borderSide: BorderSide(color: borderColor),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: radius,
-              borderSide: const BorderSide(
-                color: AppColors.homeNavActive,
-                width: 1.5,
-              ),
+              borderSide: BorderSide(color: focusedColor, width: 1.5),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: radius,
+              borderSide: const BorderSide(color: AppColors.error),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: radius,
+              borderSide: const BorderSide(color: AppColors.error, width: 1.5),
             ),
           ),
         ),

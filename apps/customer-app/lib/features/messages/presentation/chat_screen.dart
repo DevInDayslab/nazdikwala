@@ -19,9 +19,14 @@ import 'widgets/chat_input_bar.dart';
 import 'widgets/chat_message_bubble.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
-  const ChatScreen({super.key, required this.conversationId});
+  const ChatScreen({
+    super.key,
+    required this.conversationId,
+    this.launchHint,
+  });
 
   final String conversationId;
+  final ShopChatLaunchHint? launchHint;
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -30,7 +35,12 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   int _scrollToken = 0;
   var _isLoadingThread = true;
+  var _resolveFailed = false;
+  String? _resolvedConversationId;
   MessagesNotifier? _notifier;
+
+  String get _activeConversationId =>
+      _resolvedConversationId ?? widget.conversationId;
 
   @override
   void initState() {
@@ -50,39 +60,83 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Future<void> _initializeThread() async {
     final notifier = ref.read(messagesProvider.notifier);
     _notifier = notifier;
-    setState(() => _isLoadingThread = true);
-    try {
-      await notifier.startLiveChat(widget.conversationId);
-      unawaited(notifier.markConversationRead(widget.conversationId));
-    } finally {
-      if (mounted) {
-        setState(() => _isLoadingThread = false);
+    setState(() {
+      _isLoadingThread = true;
+      _resolveFailed = false;
+    });
+
+    var conversationId = widget.conversationId;
+    if (isShopChatPlaceholderId(conversationId)) {
+      final shopId = shopIdFromChatPlaceholder(conversationId);
+      try {
+        conversationId = await notifier.openShopConversation(shopId);
+        if (!mounted) return;
+        setState(() => _resolvedConversationId = conversationId);
+      } catch (error) {
+        if (!mounted) return;
+        setState(() {
+          _resolveFailed = true;
+          _isLoadingThread = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open chat: $error')),
+        );
+        return;
       }
     }
+
+    unawaited(
+      notifier.startLiveChat(conversationId).whenComplete(() {
+        if (mounted) {
+          setState(() => _isLoadingThread = false);
+        }
+      }),
+    );
+    unawaited(notifier.markConversationRead(conversationId));
   }
 
   void _sendMessage(String text) {
     ref
         .read(messagesProvider.notifier)
-        .sendMessage(widget.conversationId, text);
+        .sendMessage(_activeConversationId, text);
     setState(() => _scrollToken++);
+  }
+
+  Conversation? _conversationForUi(MessagesState? state) {
+    final fromState = state?.conversationById(_activeConversationId);
+    if (fromState != null) return fromState;
+
+    final hint = widget.launchHint;
+    if (hint != null && isShopChatPlaceholderId(widget.conversationId)) {
+      return hint.toPlaceholderConversation(
+        conversationId: _activeConversationId,
+      );
+    }
+    return null;
+  }
+
+  bool _canCompose(Conversation conversation) {
+    if (!conversation.allowsReply) return false;
+    if (isShopChatPlaceholderId(widget.conversationId)) {
+      return _resolvedConversationId != null;
+    }
+    return true;
   }
 
   @override
   Widget build(BuildContext context) {
     ref.listen(messagesProvider, (previous, next) {
-      final prevCount =
-          previous?.value?.messagesFor(widget.conversationId).length ?? 0;
-      final nextCount =
-          next.value?.messagesFor(widget.conversationId).length ?? 0;
+      final id = _activeConversationId;
+      final prevCount = previous?.value?.messagesFor(id).length ?? 0;
+      final nextCount = next.value?.messagesFor(id).length ?? 0;
       if (nextCount > prevCount && mounted) {
         setState(() => _scrollToken++);
       }
     });
     final asyncState = ref.watch(messagesProvider);
     final state = asyncState.value;
-    final conversation = state?.conversationById(widget.conversationId);
-    final messages = state?.messagesFor(widget.conversationId) ?? const [];
+    final conversation = _conversationForUi(state);
+    final messages = state?.messagesFor(_activeConversationId) ?? const [];
 
     if (conversation == null) {
       return Scaffold(
@@ -95,7 +149,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 child: Row(children: [const AppBackButton()]),
               ),
               Expanded(
-                child: _isLoadingThread || asyncState.isLoading
+                child: _resolveFailed
+                    ? const Center(
+                        child: Text(
+                          'Conversation not found',
+                          style: TextStyle(color: AppColors.textMuted),
+                        ),
+                      )
+                    : _isLoadingThread || asyncState.isLoading
                     ? const SkeletonChatBody()
                     : const Center(
                         child: Text(
@@ -109,6 +170,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
       );
     }
+
+    final loadingMessages =
+        _isLoadingThread && messages.isEmpty && !_resolveFailed;
+    final canCompose = _canCompose(conversation);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -132,23 +197,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               onInfo: _headerInfoAction(context, conversation),
             ),
             Expanded(
-              child: messages.isEmpty
-                  ? (_isLoadingThread
-                        ? const SkeletonChatBody()
-                        : ChatEmptyThreadState(
-                            conversation: conversation,
-                            onQuickReply: conversation.allowsReply
-                                ? _sendMessage
-                                : null,
-                          ))
+              child: loadingMessages
+                  ? const SkeletonChatBody()
+                  : messages.isEmpty
+                  ? ChatEmptyThreadState(
+                      conversation: conversation,
+                      onQuickReply: canCompose ? _sendMessage : null,
+                    )
                   : ChatMessageList(
                       messages: messages,
                       scrollToBottomToken: _scrollToken,
                     ),
             ),
-            if (conversation.allowsReply)
+            if (canCompose)
               ChatInputBar(onSend: _sendMessage)
-            else
+            else if (!conversation.allowsReply)
               ChatReadOnlyNotice(
                 message: _readOnlyMessage(conversation.kind),
                 actionLabel: conversation.orderId == null

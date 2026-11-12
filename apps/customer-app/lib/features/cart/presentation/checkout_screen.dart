@@ -24,6 +24,7 @@ import '../data/checkout_constants.dart';
 import '../data/checkout_delivery_models.dart';
 import '../data/checkout_razorpay_payment.dart';
 import 'checkout_navigation.dart';
+import 'widgets/cart_widgets.dart';
 import 'widgets/checkout_payment_widgets.dart';
 import 'widgets/checkout_widgets.dart';
 
@@ -154,9 +155,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       await ensureApiSession(ref);
 
       final cartNotifier = ref.read(cartProvider.notifier);
-      if (cartNotifier.hasUnsyncedChanges) {
-        await cartNotifier.syncSellerCart(widget.sellerId);
-      }
+      await cartNotifier.syncSellerCart(widget.sellerId);
 
       final syncedGroup = _sellerGroup(ref.read(cartProvider));
       if (syncedGroup == null) {
@@ -359,9 +358,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       selection: resolvedSelection,
       vendorFulfillment: vendorFulfillment,
     );
-    final couponDiscount =
-        ((ref.watch(cartProvider).appliedCoupon?.discountMinor ?? 0) / 100)
-            .round();
+    final appliedCoupon = ref.watch(cartProvider).appliedCoupon;
+    final couponForSeller = appliedCoupon?.vendorId == widget.sellerId
+        ? appliedCoupon
+        : null;
+    final couponDiscount = couponForSeller?.discountRupees ?? 0;
     final totalPayable = checkoutTotalPayable(
       group: group,
       selection: resolvedSelection,
@@ -419,12 +420,22 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     ],
                   ],
                   VGapPx(12),
-                  CheckoutTotalCard(
-                    itemTotal: group.itemTotal,
-                    deliveryFee: deliveryFee,
-                    totalPayable: totalPayable,
-                    savings: group.totalSavings,
-                    couponDiscount: couponDiscount,
+                  CartCouponCard(
+                    applied: couponForSeller != null,
+                    couponLabel: couponForSeller?.label,
+                    onApply: () => _handleCouponTap(
+                      couponForSeller != null,
+                      deliveryFee,
+                    ),
+                  ),
+                  VGapPx(14),
+                  CartBillDetails(
+                    totalMrp: group.totalMrp,
+                    subtotal: group.itemTotal,
+                    totalSavings: group.totalSavings,
+                    deliveryFees: deliveryFee,
+                    grandTotal: totalPayable,
+                    itemCount: group.itemCount,
                   ),
                   VGapPx(12),
                   CheckoutPaymentCard(
@@ -447,5 +458,59 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _handleCouponTap(bool couponApplied, int deliveryFee) async {
+    final notifier = ref.read(cartProvider.notifier);
+    if (couponApplied) {
+      notifier.clearCoupon();
+      return;
+    }
+
+    if (!AppConfig.useApi) {
+      _showMessage('Coupons require API mode');
+      return;
+    }
+
+    final code = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        final controller = TextEditingController();
+        return AlertDialog(
+          title: const Text('Apply coupon'),
+          content: TextField(
+            controller: controller,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(hintText: 'Enter coupon code'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, controller.text.trim()),
+              child: const Text('Apply'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (code == null || code.isEmpty) return;
+
+    try {
+      await notifier.applyCoupon(
+        code: code,
+        vendorId: widget.sellerId,
+        paymentMode: _paymentMethod.apiValue,
+        deliveryFeeMinor: deliveryFee * 100,
+      );
+      _showMessage('Coupon applied');
+    } on ApiException catch (error) {
+      _showMessage(error.message);
+    } on Object catch (error) {
+      _showMessage(error.toString());
+    }
   }
 }

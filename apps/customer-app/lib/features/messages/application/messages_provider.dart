@@ -102,7 +102,7 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     if (hasThread) {
       unawaited(ensureConversationLoaded(conversationId, forceRefresh: true));
     } else {
-      await ensureConversationLoaded(conversationId);
+      unawaited(ensureConversationLoaded(conversationId));
     }
 
     final client = ChatSseClient(
@@ -341,7 +341,7 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       sender: MessageSender.customer,
       text: trimmed,
       timestamp: DateTime.now(),
-      isRead: true,
+      isRead: false,
     );
 
     final threads = Map<String, List<ChatMessage>>.from(current.threads);
