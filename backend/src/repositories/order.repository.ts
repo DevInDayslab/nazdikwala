@@ -1,4 +1,16 @@
-import { and, asc, desc, eq, inArray, lt, lte, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  lt,
+  lte,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import {
@@ -272,10 +284,10 @@ export class OrderRepository {
           eq(orders.orderStatus, "CONFIRMED"),
           eq(orders.paymentStatus, "PENDING"),
           inArray(orders.paymentMode, ["DIRECT_UPI", "RAZORPAY"]),
-          sql`${orders.acceptedAt} IS NOT NULL`,
+          isNotNull(orders.acceptedAt),
           lte(orders.acceptedAt, reminderCutoff),
-          sql`${orders.expiresAt} IS NOT NULL`,
-          sql`${orders.expiresAt} > ${now}`,
+          isNotNull(orders.expiresAt),
+          gt(orders.expiresAt, now),
         ),
       )
       .limit(50);
