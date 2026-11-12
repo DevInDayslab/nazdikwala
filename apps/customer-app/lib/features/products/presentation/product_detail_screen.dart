@@ -186,12 +186,6 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
       );
   }
 
-  void _openSearch() {
-    if (GoRouter.maybeOf(context) != null) {
-      context.go(AppRoutes.search);
-    }
-  }
-
   void _openShop() {
     if (GoRouter.maybeOf(context) != null) {
       openShopCatalogue(context, product.seller.shopId);
@@ -293,17 +287,6 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ListTile(
-                  leading: Icon(
-                    LucideIcons.search,
-                    color: AppColors.homeNavActive,
-                  ),
-                  title: const Text('Search'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _openSearch();
-                  },
-                ),
                 ListTile(
                   leading: Icon(
                     LucideIcons.info,

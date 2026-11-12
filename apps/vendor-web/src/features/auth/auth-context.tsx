@@ -28,7 +28,7 @@ type AuthContextValue = {
   isAuthenticated: boolean;
   refreshVendor: () => Promise<VendorProfile | null>;
   setVendorProfile: (profile: VendorProfile | null) => void;
-  logout: () => Promise<void>;
+  logout: () => void;
   setUser: (user: AuthUser | null) => void;
 };
 
@@ -96,11 +96,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const logout = useCallback(async () => {
-    await logoutVendor();
+  const logout = useCallback(() => {
     setUser(null);
     setVendor(null);
     router.replace("/login");
+    void logoutVendor();
   }, [router]);
 
   const value = useMemo(

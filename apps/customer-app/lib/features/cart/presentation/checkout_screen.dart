@@ -15,6 +15,7 @@ import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../auth/application/session_guard.dart';
 import '../../onboarding/application/onboarding_provider.dart';
+import '../../orders/application/orders_provider.dart';
 import '../../orders/presentation/order_detail_navigation.dart';
 import '../../profile/application/profile_provider.dart';
 import '../../profile/data/profile_models.dart';
@@ -28,6 +29,7 @@ import '../data/checkout_delivery_models.dart';
 import '../data/checkout_razorpay_payment.dart';
 import 'checkout_navigation.dart';
 import 'widgets/cart_widgets.dart';
+import '../../shops/presentation/widgets/shop_busy_notice.dart';
 import 'widgets/checkout_payment_widgets.dart';
 import 'widgets/checkout_widgets.dart';
 
@@ -265,6 +267,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         cartNotifier.removeSellerItems(widget.sellerId);
       }
       ref.read(profileProvider.notifier).recordPlacedOrder();
+      unawaited(ref.read(ordersProvider.notifier).refresh());
 
       if (order.isRazorpay) {
         openPlacedOrder(order.id);
@@ -432,6 +435,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 physics: const BouncingScrollPhysics(),
                 children: [
                   CheckoutOrderSummaryCard(group: group),
+                  if (vendorFulfillment.isBusy) ...[
+                    VGapPx(12),
+                    const ShopHighDemandNotice(),
+                  ],
                   if (group.totalSavings > 0) ...[
                     VGapPx(12),
                     CheckoutSavingsBanner(savings: group.totalSavings),

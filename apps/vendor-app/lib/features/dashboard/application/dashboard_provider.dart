@@ -49,6 +49,8 @@ class DashboardNotifier extends AsyncNotifier<VendorDashboard> {
     final previous = state;
     if (previous is AsyncData<VendorDashboard>) {
       state = AsyncLoading<VendorDashboard>().copyWithPrevious(previous);
+    } else if (previous is AsyncError) {
+      state = const AsyncLoading<VendorDashboard>();
     }
     await ensureApiReachable(ref);
     state = await AsyncValue.guard(
@@ -77,8 +79,37 @@ class DashboardNotifier extends AsyncNotifier<VendorDashboard> {
 
     var recent = current.recentOrders;
     if (changed != null) {
+      var summary = changed.summary;
+      var itemCount = resolveVendorOrderItemCount(
+        itemCount: summary.itemCount,
+        itemSummaries: summary.itemSummaries,
+        lineItems: changed.items,
+      );
+      if (itemCount == 0) {
+        for (final existing in current.recentOrders) {
+          if (existing.orderId == summary.id && existing.itemCount > 0) {
+            itemCount = existing.itemCount;
+            break;
+          }
+        }
+      }
+      if (itemCount == 0) {
+        for (final order in [
+          ...orders.pending,
+          ...orders.active,
+          ...orders.completed,
+        ]) {
+          if (order.id == summary.id && order.itemCount > 0) {
+            itemCount = order.itemCount;
+            break;
+          }
+        }
+      }
+      if (itemCount != summary.itemCount) {
+        summary = summary.copyWith(itemCount: itemCount);
+      }
       final mapped = VendorDashboardRecentOrder.fromVendorOrder(
-        changed.summary.toVendorOrder(),
+        summary.toVendorOrder(),
       );
       if (mapped.orderId.isNotEmpty) {
         recent = [

@@ -425,6 +425,7 @@ export const vendorProductCreateBodySchema = z.object({
   description: z.string().trim().max(2000).optional(),
   subtitle: z.string().trim().max(255).optional(),
   imageUrl: httpOrMediaPath.optional(),
+  galleryImageUrls: z.array(httpOrMediaPath).max(5).optional(),
   quantityLabel: z.string().trim().max(64).optional(),
   catalogSectionId: z.string().uuid().optional(),
   sectionName: z.string().trim().max(255).optional(),

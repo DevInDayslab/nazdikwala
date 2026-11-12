@@ -14,6 +14,7 @@ import {
   StatusBadge,
 } from "@/components/vendor/ui";
 import { getApiErrorMessage } from "@/features/auth/auth-context";
+import { paintThenSync } from "@/lib/optimistic";
 import {
   createJob,
   listJobApplications,
@@ -193,6 +194,24 @@ export function JobApplicationsView() {
     void load();
   }, [load]);
 
+  function setApplicationStatus(applicationId: string, status: string) {
+    const previous = applications.find((row) => asString(row.id) === applicationId);
+    if (!previous) return;
+    setError(null);
+    paintThenSync(
+      () =>
+        setApplications((rows) =>
+          rows.map((row) => (asString(row.id) === applicationId ? { ...row, status } : row)),
+        ),
+      () => updateJobApplicationStatus(params.id, applicationId, status),
+      () =>
+        setApplications((rows) =>
+          rows.map((row) => (asString(row.id) === applicationId ? previous : row)),
+        ),
+      (err) => setError(getApiErrorMessage(err)),
+    );
+  }
+
   return (
     <>
       <PageHeader title="Applications" />
@@ -225,18 +244,14 @@ export function JobApplicationsView() {
                     <td className="actions-cell">
                       <button
                         className="link-button"
-                        onClick={() =>
-                          void updateJobApplicationStatus(params.id, asString(application.id), "ACCEPTED").then(load)
-                        }
+                        onClick={() => setApplicationStatus(asString(application.id), "ACCEPTED")}
                         type="button"
                       >
                         Accept
                       </button>
                       <button
                         className="link-button"
-                        onClick={() =>
-                          void updateJobApplicationStatus(params.id, asString(application.id), "REJECTED").then(load)
-                        }
+                        onClick={() => setApplicationStatus(asString(application.id), "REJECTED")}
                         type="button"
                       >
                         Reject

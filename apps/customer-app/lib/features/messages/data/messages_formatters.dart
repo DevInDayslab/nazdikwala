@@ -14,6 +14,34 @@ abstract final class MessagesFormatters {
     return parsed?.toLocal();
   }
 
+  /// Inbox list relative labels (aligned with API `timeLabel` formatting).
+  static String relativeListTime(DateTime timestamp) {
+    final local = timestamp.toLocal();
+    final diffMs = DateTime.now().difference(local).inMilliseconds;
+    final diffMinutes = diffMs ~/ 60000;
+    if (diffMinutes < 1) return 'now';
+    if (diffMinutes < 60) return '${diffMinutes}m';
+    final diffHours = diffMinutes ~/ 60;
+    if (diffHours < 24) return '${diffHours}h';
+    final diffDays = diffHours ~/ 24;
+    if (diffDays < 7) return '${diffDays}d';
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${local.day} ${months[local.month - 1]}';
+  }
+
   static String bubbleTimeLabel(DateTime timestamp) {
     final local = timestamp.toLocal();
     final hour = local.hour;

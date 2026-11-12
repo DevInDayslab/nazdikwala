@@ -59,8 +59,8 @@ class VendorDashboardRecentOrder {
       };
 
   factory VendorDashboardRecentOrder.fromJson(Map<String, dynamic> json) {
-    final statusRaw = json['status'] as String? ??
-        json['orderStatus'] as String? ??
+    final statusRaw = json['orderStatus'] as String? ??
+        json['status'] as String? ??
         'PENDING';
     return VendorDashboardRecentOrder(
       orderId: json['id'] as String? ?? json['orderId'] as String? ?? '',

@@ -8,22 +8,27 @@ import {
   asString,
   EmptyState,
   ErrorState,
-  formatMinor,
   LoadingState,
   PageHeader,
   Panel,
-  StatusBadge,
 } from "@/components/vendor/ui";
 import { getApiErrorMessage } from "@/features/auth/auth-context";
+import { paintThenSync } from "@/lib/optimistic";
 import { MediaThumb } from "@/components/vendor/media-thumb";
 import { CatalogProductActions } from "@/features/catalog/catalog-product-actions";
+import { CatalogStatusMenu } from "@/features/catalog/catalog-status-menu";
+import {
+  productGradient,
+  productInitials,
+  rupeesToMinor,
+} from "@/features/catalog/catalog-row";
 import {
   createCatalogSection,
   deleteCatalogSection,
   deleteProduct,
   listProducts,
+  updateProduct,
   updateProductAvailability,
-  updateProductInventory,
 } from "@/lib/vendor-api";
 
 export function CatalogView() {
@@ -50,24 +55,80 @@ export function CatalogView() {
     void load();
   }, [load]);
 
-  async function toggle(product: Record<string, unknown>) {
-    try {
-      await updateProductAvailability(asString(product.id), !Boolean(product.isAvailable));
-      await load();
-    } catch (err) {
-      setError(getApiErrorMessage(err));
-    }
+  function patchProduct(productId: string, patch: Record<string, unknown>, request: () => Promise<unknown>) {
+    const previous = products.find((row) => asString(row.id) === productId);
+    if (!previous) return;
+    setError(null);
+    paintThenSync(
+      () =>
+        setProducts((rows) =>
+          rows.map((row) => (asString(row.id) === productId ? { ...row, ...patch } : row)),
+        ),
+      request,
+      () =>
+        setProducts((rows) =>
+          rows.map((row) => (asString(row.id) === productId ? previous : row)),
+        ),
+      (err) => setError(getApiErrorMessage(err)),
+    );
   }
 
-  async function saveStock(product: Record<string, unknown>, stock: string) {
-    try {
-      await updateProductInventory(asString(product.id), {
-        stockQuantity: Number(stock) || 0,
-      });
-      await load();
-    } catch (err) {
-      setError(getApiErrorMessage(err));
+  function setAvailability(product: Record<string, unknown>, isAvailable: boolean) {
+    if ((product.isAvailable !== false) === isAvailable) return;
+    const productId = asString(product.id);
+    patchProduct(productId, { isAvailable }, () =>
+      updateProductAvailability(productId, isAvailable),
+    );
+  }
+
+  function savePrice(product: Record<string, unknown>, priceMinor: number) {
+    const productId = asString(product.id);
+    const patch: Record<string, unknown> = { priceMinor };
+    const body: Record<string, unknown> = { priceMinor };
+    const mrpMinor = asNumber(product.mrpMinor, priceMinor);
+    if (mrpMinor < priceMinor) {
+      patch.mrpMinor = priceMinor;
+      body.mrpMinor = priceMinor;
     }
+    patchProduct(productId, patch, () => updateProduct(productId, body));
+  }
+
+  function addSection() {
+    const name = sectionName.trim();
+    if (!name) return;
+    const tempId = `local-${Date.now().toString(36)}`;
+    setSectionName("");
+    setError(null);
+    setSections((rows) => [...rows, { id: tempId, name }]);
+    void createCatalogSection(name)
+      .then(() => load())
+      .catch((err) => {
+        setSections((rows) => rows.filter((row) => asString(row.id) !== tempId));
+        setSectionName(name);
+        setError(getApiErrorMessage(err));
+      });
+  }
+
+  function removeSection(sectionId: string) {
+    const previous = sections;
+    setError(null);
+    paintThenSync(
+      () => setSections((rows) => rows.filter((row) => asString(row.id) !== sectionId)),
+      () => (sectionId.startsWith("local-") ? Promise.resolve() : deleteCatalogSection(sectionId)),
+      () => setSections(previous),
+      (err) => setError(getApiErrorMessage(err)),
+    );
+  }
+
+  function removeProduct(productId: string) {
+    const previous = products;
+    setError(null);
+    paintThenSync(
+      () => setProducts((rows) => rows.filter((row) => asString(row.id) !== productId)),
+      () => deleteProduct(productId),
+      () => setProducts(previous),
+      (err) => setError(getApiErrorMessage(err)),
+    );
   }
 
   if (loading) return <LoadingState />;
@@ -94,14 +155,7 @@ export function CatalogView() {
             />
             <button
               className="secondary-button small"
-              onClick={() =>
-                void (async () => {
-                  if (!sectionName.trim()) return;
-                  await createCatalogSection(sectionName.trim());
-                  setSectionName("");
-                  await load();
-                })()
-              }
+              onClick={addSection}
               type="button"
             >
               Add section
@@ -119,12 +173,7 @@ export function CatalogView() {
                 {asString(section.name)}{" "}
                 <button
                   className="link-button"
-                  onClick={() =>
-                    void (async () => {
-                      await deleteCatalogSection(asString(section.id));
-                      await load();
-                    })()
-                  }
+                  onClick={() => removeSection(asString(section.id))}
                   type="button"
                 >
                   ×
@@ -143,55 +192,78 @@ export function CatalogView() {
               <thead>
                 <tr>
                   <th>Name</th>
-                  <th>Price</th>
-                  <th>Stock</th>
                   <th>Status</th>
+                  <th>Section</th>
+                  <th>Price</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
-                {products.map((product) => (
-                  <tr key={asString(product.id)}>
-                    <td>
-                      <div className="catalog-product-name-cell">
-                        <MediaThumb
-                          className="catalog-product-thumb"
-                          fallback="icon"
-                          imageUrl={asString(product.imageUrl) || null}
+                {products.map((product) => {
+                  const productId = asString(product.id);
+                  const name = asString(product.name || product.title);
+                  const section = asString(product.catalogSectionName);
+                  const available = product.isAvailable !== false;
+                  const priceMinor = asNumber(product.priceMinor);
+                  return (
+                    <tr key={productId}>
+                      <td>
+                        <div className="catalog-product-name-cell">
+                          <MediaThumb
+                            className="catalog-product-thumb"
+                            fallback="initials"
+                            fallbackStyle={{
+                              background: productGradient(productId || name),
+                            }}
+                            imageUrl={asString(product.imageUrl) || null}
+                            initials={productInitials(name)}
+                          />
+                          <span>{name}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <CatalogStatusMenu
+                          available={available}
+                          name={name}
+                          onChange={(next) => setAvailability(product, next)}
                         />
-                        <span>{asString(product.name || product.title)}</span>
-                      </div>
-                    </td>
-                    <td>{formatMinor(asNumber(product.priceMinor))}</td>
-                    <td>
-                      <input
-                        className="catalog-stock-input"
-                        defaultValue={asNumber(product.stockQuantity ?? product.stockLeft)}
-                        inputMode="numeric"
-                        onBlur={(event) => void saveStock(product, event.target.value)}
-                        type="text"
-                      />
-                    </td>
-                    <td>
-                      <StatusBadge
-                        value={product.isAvailable === false ? "UNAVAILABLE" : "AVAILABLE"}
-                      />
-                    </td>
-                    <td className="actions-cell">
-                      <CatalogProductActions
-                        isAvailable={product.isAvailable !== false}
-                        onDelete={() =>
-                          void (async () => {
-                            await deleteProduct(asString(product.id));
-                            await load();
-                          })()
-                        }
-                        onToggle={() => void toggle(product)}
-                        productId={asString(product.id)}
-                      />
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td>{section || "—"}</td>
+                      <td>
+                        <label className="catalog-price-field">
+                          <span aria-hidden>₹</span>
+                          <input
+                            aria-label={`Price for ${name}`}
+                            className="catalog-inline-input"
+                            defaultValue={(priceMinor / 100).toFixed(2)}
+                            inputMode="decimal"
+                            key={`${productId}:${priceMinor}`}
+                            onBlur={(event) => {
+                              const next = rupeesToMinor(event.target.value);
+                              if (next == null || next === priceMinor) {
+                                event.target.value = (priceMinor / 100).toFixed(2);
+                                return;
+                              }
+                              savePrice(product, next);
+                            }}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.currentTarget.blur();
+                              }
+                            }}
+                            type="text"
+                          />
+                        </label>
+                      </td>
+                      <td className="actions-cell">
+                        <CatalogProductActions
+                          onDelete={() => removeProduct(productId)}
+                          productId={productId}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -5,8 +5,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/media/picked_image.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import 'profile_photo_crop_screen.dart';
 
 /// Camera / gallery sheet used by onboarding and edit-profile.
 Future<File?> pickProfilePhoto(BuildContext context) async {
@@ -90,9 +92,18 @@ Future<File?> pickProfilePhoto(BuildContext context) async {
 
   final picked = await ImagePicker().pickImage(
     source: source,
-    imageQuality: 85,
-    maxWidth: 1600,
+    requestFullMetadata: false,
   );
   if (picked == null) return null;
-  return File(picked.path);
+
+  final imported = await importPickedImage(picked.path);
+  if (!context.mounted) return null;
+
+  final croppedPath = await Navigator.of(context).push<String>(
+    MaterialPageRoute(
+      builder: (_) => ProfilePhotoCropScreen(sourcePath: imported),
+    ),
+  );
+  if (croppedPath == null) return null;
+  return File(croppedPath);
 }

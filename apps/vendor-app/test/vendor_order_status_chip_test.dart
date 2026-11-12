@@ -28,6 +28,17 @@ void main() {
     expect(chip.label, 'READY FOR PICKUP');
   });
 
+  test('PACKING without preparation uses ready for pickup chip', () {
+    final chip = resolveVendorOrderStatusChip(
+      status: VendorListOrderStatus.preparing,
+      orderStatus: 'PACKING',
+      needsPreparation: false,
+      isPickup: true,
+    );
+    expect(chip.label, 'READY FOR PICKUP');
+    expect(chip.style, VendorOrderStatusChipStyle.readyForPickup);
+  });
+
   test('CONFIRMED maps to accepted fulfillment step', () {
     expect(
       OrderDetails.stepForOrderStatus('CONFIRMED'),

@@ -7,6 +7,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_url_resolver.dart';
 import '../../discovery/application/discovery_provider.dart';
 import '../../onboarding/application/onboarding_provider.dart';
+import '../../orders/data/orders_local_store.dart';
 import '../../orders/data/orders_mock_data.dart';
 import '../data/profile_mock_data.dart';
 import '../data/profile_models.dart';
@@ -99,6 +100,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
       profile = await _ensureProfileDetails(profile);
       _applyUserProfile(profile);
       await _prepareWalletSession(profile.id);
+      await _prepareOrdersSession(profile.id);
       await _prepareProfilePhotoSession(profile.id);
 
       final secondary = await Future.wait<dynamic>([
@@ -667,6 +669,15 @@ class ProfileNotifier extends Notifier<ProfileState> {
     if (userId.isEmpty) return;
     try {
       await ref.read(walletLocalStoreProvider).prepareSessionUser(userId);
+    } catch (_) {
+      // SharedPreferences may be unavailable in tests.
+    }
+  }
+
+  Future<void> _prepareOrdersSession(String userId) async {
+    if (userId.isEmpty) return;
+    try {
+      await ref.read(ordersLocalStoreProvider).prepareSessionUser(userId);
     } catch (_) {
       // SharedPreferences may be unavailable in tests.
     }

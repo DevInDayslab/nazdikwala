@@ -56,7 +56,7 @@ class OrderDetailsScreen extends StatefulWidget {
 
 class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   late OrderDetails _details;
-  late bool _hydratingTimeline;
+  late bool _awaitingConfirmedDetails;
 
   static const _whatsAppGreen = Color(0xFF128C7E);
   static const _whatsAppBg = Color(0xFFE8F8F5);
@@ -65,7 +65,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   void initState() {
     super.initState();
     _details = widget.details;
-    _hydratingTimeline = widget.detailsLoader != null;
+    _awaitingConfirmedDetails = widget.detailsLoader != null;
     unawaited(_hydrate());
   }
 
@@ -77,11 +77,11 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       if (!mounted) return;
       setState(() {
         _details = next;
-        _hydratingTimeline = false;
+        _awaitingConfirmedDetails = false;
       });
     } catch (_) {
       if (mounted) {
-        setState(() => _hydratingTimeline = false);
+        setState(() => _awaitingConfirmedDetails = false);
       }
       // Keep the list shell if the detail fetch fails.
     }
@@ -324,7 +324,9 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                 ),
               ),
               Expanded(
-                child: SingleChildScrollView(
+                child: _awaitingConfirmedDetails
+                    ? const Center(child: CircularProgressIndicator())
+                    : SingleChildScrollView(
                   padding: r.screenInsets(top: r.rh(4), bottom: r.rh(28)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -381,7 +383,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                       VGapPx(14),
                       _StatusTimelineCard(
                         details: _details,
-                        timelinePending: _hydratingTimeline,
+                        timelinePending: false,
                         onMarkReady: _markReadyForPickup,
                         onMarkOutForDelivery: _markOutForDelivery,
                       ),

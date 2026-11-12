@@ -14,3 +14,33 @@ final deliveryContactsProvider =
       if (!AppConfig.useApi) return const [];
       return ref.watch(deliveryContactsRepositoryProvider).list();
     });
+
+Future<void> createDeliveryContact(
+  WidgetRef ref, {
+  required String name,
+  required String phone,
+}) async {
+  await ref
+      .read(deliveryContactsRepositoryProvider)
+      .create(name: name, phone: phone);
+  ref.invalidate(deliveryContactsProvider);
+}
+
+Future<void> updateDeliveryContact(
+  WidgetRef ref, {
+  required String contactId,
+  required String name,
+  required String phone,
+}) async {
+  await ref.read(deliveryContactsRepositoryProvider).update(
+        contactId: contactId,
+        name: name,
+        phone: phone,
+      );
+  ref.invalidate(deliveryContactsProvider);
+}
+
+Future<void> deleteDeliveryContact(WidgetRef ref, String contactId) async {
+  await ref.read(deliveryContactsRepositoryProvider).delete(contactId);
+  ref.invalidate(deliveryContactsProvider);
+}

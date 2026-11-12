@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -6,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../domain/catalog_item.dart';
+import 'catalog_product_image.dart';
 
 class CatalogScreen extends StatefulWidget {
   const CatalogScreen({
@@ -509,7 +509,8 @@ class _CatalogItemCard extends StatelessWidget {
             ),
             child: Row(
               children: [
-                _CatalogItemThumb(
+                CatalogProductImage(
+                  name: item.name,
                   imageUrl: item.imageUrl,
                   size: r.rw(56),
                   radius: r.rw(12),
@@ -567,63 +568,6 @@ class _CatalogItemCard extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _CatalogItemThumb extends StatelessWidget {
-  const _CatalogItemThumb({
-    required this.size,
-    required this.radius,
-    this.imageUrl,
-  });
-
-  final double size;
-  final double radius;
-  final String? imageUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: SizedBox(width: size, height: size, child: _buildImage(context)),
-    );
-  }
-
-  Widget _buildImage(BuildContext context) {
-    final url = imageUrl;
-    if (url == null || url.isEmpty) {
-      return const ColoredBox(color: Color(0xFFF0F1F5));
-    }
-
-    if (url.startsWith('assets/')) {
-      return Image.asset(
-        url,
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) {
-          return const ColoredBox(color: Color(0xFFF0F1F5));
-        },
-      );
-    }
-
-    final cache = (size * View.of(context).devicePixelRatio).round().clamp(
-      1,
-      4096,
-    );
-    return CachedNetworkImage(
-      imageUrl: url,
-      width: size,
-      height: size,
-      fit: BoxFit.cover,
-      memCacheWidth: cache,
-      memCacheHeight: cache,
-      fadeInDuration: Duration.zero,
-      fadeOutDuration: Duration.zero,
-      placeholder: (context, url) => const ColoredBox(color: Color(0xFFF0F1F5)),
-      errorWidget: (context, url, error) =>
-          const ColoredBox(color: Color(0xFFF0F1F5)),
     );
   }
 }

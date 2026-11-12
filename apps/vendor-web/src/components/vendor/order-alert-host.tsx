@@ -38,7 +38,6 @@ export function OrderAlertHost() {
   const router = useRouter();
   const pathname = usePathname();
   const [alert, setAlert] = useState<PendingAlert | null>(null);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const shownRef = useRef(new Set<string>());
   const pathnameRef = useRef(pathname);
@@ -97,33 +96,28 @@ export function OrderAlertHost() {
     setError(null);
   }
 
-  async function runReject() {
+  function runReject() {
     if (!alert || !vendor?.id) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await rejectOrder(vendor.id, alert.orderId);
-      dismiss();
-    } catch (err) {
+    const current = alert;
+    const vendorId = vendor.id;
+    dismiss();
+    void rejectOrder(vendorId, current.orderId).catch((err: unknown) => {
+      setAlert(current);
       setError(getApiErrorMessage(err));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
-  async function runAccept() {
+  function runAccept() {
     if (!alert || !vendor?.id) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await acceptOrder(vendor.id, alert.orderId);
-      dismiss();
-      router.push(`/orders/${alert.orderId}`);
-    } catch (err) {
-      setError(getApiErrorMessage(err));
-    } finally {
-      setBusy(false);
-    }
+    const current = alert;
+    const vendorId = vendor.id;
+    dismiss();
+    void acceptOrder(vendorId, current.orderId)
+      .then(() => router.push(`/orders/${current.orderId}`))
+      .catch((err: unknown) => {
+        setAlert(current);
+        setError(getApiErrorMessage(err));
+      });
   }
 
   if (!alert) return null;
@@ -133,11 +127,10 @@ export function OrderAlertHost() {
       <MotionSafeBackdrop onDismiss={dismiss} />
       <OrderAlertCard
         alert={alert}
-        busy={busy}
         error={error}
-        onAccept={() => void runAccept()}
+        onAccept={runAccept}
         onDismiss={dismiss}
-        onReject={() => void runReject()}
+        onReject={runReject}
         onView={() => {
           dismiss();
           router.push(`/orders/${alert.orderId}`);
@@ -160,7 +153,6 @@ function MotionSafeBackdrop({ onDismiss }: { onDismiss: () => void }) {
 
 function OrderAlertCard({
   alert,
-  busy,
   error,
   onAccept,
   onDismiss,
@@ -168,7 +160,6 @@ function OrderAlertCard({
   onView,
 }: {
   alert: PendingAlert;
-  busy: boolean;
   error: string | null;
   onAccept: () => void;
   onDismiss: () => void;
@@ -193,7 +184,6 @@ function OrderAlertCard({
         <button
           aria-label="Close"
           className="secondary-button small order-alert-close"
-          disabled={busy}
           onClick={onDismiss}
           type="button"
         >
@@ -208,7 +198,6 @@ function OrderAlertCard({
       <div className="order-alert-actions">
         <button
           className="secondary-button small"
-          disabled={busy}
           onClick={onReject}
           type="button"
         >
@@ -216,7 +205,6 @@ function OrderAlertCard({
         </button>
         <button
           className="secondary-button small"
-          disabled={busy}
           onClick={onView}
           type="button"
         >
@@ -224,7 +212,6 @@ function OrderAlertCard({
         </button>
         <button
           className="primary-button small"
-          disabled={busy}
           onClick={onAccept}
           type="button"
         >

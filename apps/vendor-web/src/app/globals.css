@@ -223,6 +223,16 @@ select option {
   border: 1px solid var(--border);
 }
 
+.catalog-product-thumb.initials {
+  display: grid;
+  place-items: center;
+  border: none;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
 .catalog-item-photo-field {
   display: flex;
   justify-content: center;
@@ -2040,9 +2050,16 @@ a.stat-card:hover {
   border-bottom: 1px solid var(--border);
 }
 
-.data-table .catalog-stock-input,
-.catalog-stock-input {
-  width: 4.25rem;
+.catalog-price-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--foreground);
+}
+
+.data-table .catalog-inline-input,
+.catalog-inline-input {
+  width: 6.5rem;
   max-width: 100%;
   padding: 6px 8px;
   border: 1px solid var(--border);
@@ -2056,8 +2073,8 @@ a.stat-card:hover {
   box-shadow: none;
 }
 
-.data-table .catalog-stock-input:focus,
-.catalog-stock-input:focus-visible {
+.data-table .catalog-inline-input:focus,
+.catalog-inline-input:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--brand) 45%, transparent);
   outline-offset: 0;
   border-color: color-mix(in srgb, var(--brand) 40%, var(--border));
@@ -2065,11 +2082,42 @@ a.stat-card:hover {
   color: var(--foreground);
 }
 
-.data-table .catalog-stock-input:-webkit-autofill,
-.catalog-stock-input:-webkit-autofill {
+.data-table .catalog-inline-input:-webkit-autofill,
+.catalog-inline-input:-webkit-autofill {
   -webkit-box-shadow: 0 0 0 1000px var(--surface) inset;
   -webkit-text-fill-color: var(--foreground);
   box-shadow: 0 0 0 1000px var(--surface) inset;
+}
+
+.catalog-status-select {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 4px 26px 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 12px 12px;
+}
+
+.catalog-status-select--on {
+  background-color: var(--success-bg);
+  color: var(--success);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2316a34a' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+}
+
+.catalog-status-select--off {
+  background-color: color-mix(in srgb, var(--muted) 16%, transparent);
+  color: var(--muted);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+}
+
+.catalog-status-select:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--brand) 45%, transparent);
+  outline-offset: 1px;
 }
 
 .actions-cell {

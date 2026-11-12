@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import {
@@ -39,8 +39,8 @@ export function DashboardView() {
   const [dashboard, setDashboard] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
-  const [statusSaving, setStatusSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const statusEpoch = useRef(0);
   const activeOperationalStatus = resolveShopOperationalStatus(vendor);
 
   const load = useCallback(async (options?: { silent?: boolean }) => {
@@ -72,7 +72,7 @@ export function DashboardView() {
   }, [load]);
 
   async function setStatus(operationalStatus: string) {
-    if (statusSaving || operationalStatus === activeOperationalStatus) {
+    if (operationalStatus === activeOperationalStatus) {
       return;
     }
     const goingLive =
@@ -86,8 +86,8 @@ export function DashboardView() {
       );
       if (!ok) return;
     }
+    const epoch = ++statusEpoch.current;
     setStatusError(null);
-    setStatusSaving(true);
     const previousProfile = vendor;
     if (vendor) {
       setVendorProfile({ ...vendor, operationalStatus });
@@ -95,12 +95,11 @@ export function DashboardView() {
 
     try {
       const updated = await updateVendorStatus(operationalStatus);
-      setVendorProfile(updated);
+      if (epoch === statusEpoch.current) setVendorProfile(updated);
     } catch (err) {
+      if (epoch !== statusEpoch.current) return;
       setVendorProfile(previousProfile);
       setStatusError(getApiErrorMessage(err));
-    } finally {
-      setStatusSaving(false);
     }
   }
 
@@ -127,7 +126,6 @@ export function DashboardView() {
                     ? "primary-button small"
                     : "secondary-button small"
                 }
-                disabled={statusSaving}
                 key={status}
                 onClick={() => void setStatus(status)}
                 type="button"

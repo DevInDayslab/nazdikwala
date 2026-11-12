@@ -58,6 +58,7 @@ abstract final class VendorUiMapper {
       reviewCount: vendor.reviewCount.toString(),
       distance: vendor.distance,
       isOpen: vendor.isOpen,
+      operationalStatus: vendor.operationalStatus,
       openTill: vendor.openTill,
       opensAt: vendor.opensAt,
       isVerified: vendor.isVerified,

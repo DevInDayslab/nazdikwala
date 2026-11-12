@@ -23,25 +23,12 @@ class MessagesScreen extends ConsumerStatefulWidget {
 }
 
 class _MessagesScreenState extends ConsumerState<MessagesScreen> {
-  MessagesNotifier? _notifier;
-
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final notifier = ref.read(messagesProvider.notifier);
-      _notifier = notifier;
-      await notifier.startInboxWatch();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(ref.read(messagesProvider.notifier).refresh());
     });
-  }
-
-  @override
-  void dispose() {
-    final notifier = _notifier;
-    if (notifier != null) {
-      unawaited(notifier.stopInboxWatch());
-    }
-    super.dispose();
   }
 
   @override

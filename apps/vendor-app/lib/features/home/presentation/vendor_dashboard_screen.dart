@@ -342,6 +342,7 @@ class _ShopStatusChip extends StatelessWidget {
     final accent = switch (statusCode) {
       'OPEN' => AppColors.success,
       'BUSY' => AppColors.warning,
+      'CLOSED' => AppColors.error,
       _ => AppColors.textMuted,
     };
 
@@ -777,7 +778,9 @@ class _RecentOrderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final itemLabel = order.itemCount == 1
+    final itemLabel = order.itemCount <= 0
+        ? null
+        : order.itemCount == 1
         ? '1 item'
         : '${order.itemCount} items';
     final subtitleStyle = GoogleFonts.inter(
@@ -827,8 +830,10 @@ class _RecentOrderTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: subtitleStyle,
                   ),
-                  VGapPx(2),
-                  Text(itemLabel, style: subtitleStyle),
+                  if (itemLabel != null) ...[
+                    VGapPx(2),
+                    Text(itemLabel, style: subtitleStyle),
+                  ],
                 ],
               ),
             ),

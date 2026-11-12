@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vendor_app/features/catalog/domain/catalog_item.dart';
 import 'package:vendor_app/features/catalog/presentation/add_edit_item_screen.dart';
@@ -20,11 +21,13 @@ void main() {
   testWidgets('add item screen shows form sections and save', (tester) async {
     setPhoneSize(tester);
 
-    await tester.pumpWidget(const MaterialApp(home: AddEditItemScreen()));
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: AddEditItemScreen())),
+    );
 
     expect(find.text('Add Item'), findsOneWidget);
     expect(find.text('Tap to upload product photo'), findsOneWidget);
-    expect(find.text('AI Camera or Gallery'), findsOneWidget);
+    expect(find.textContaining('AI Camera or Gallery'), findsOneWidget);
     expect(find.text('BASIC DETAILS'), findsOneWidget);
     expect(find.text('PRICING & INVENTORY'), findsOneWidget);
     expect(find.text('Selling price (₹)'), findsOneWidget);
@@ -39,10 +42,12 @@ void main() {
     CatalogItem? saved;
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: AddEditItemScreen(
-          initialItem: CatalogPreviewData.items[2],
-          onSave: (item) => saved = item,
+      ProviderScope(
+        child: MaterialApp(
+          home: AddEditItemScreen(
+            initialItem: CatalogPreviewData.items[2],
+            onSave: (item) => saved = item,
+          ),
         ),
       ),
     );
@@ -54,6 +59,8 @@ void main() {
     expect(find.text('MRP (₹)'), findsOneWidget);
     expect(find.text('30'), findsNWidgets(2));
     expect(find.text('Dairy'), findsOneWidget);
+    expect(find.text('Tap to upload product photo'), findsNothing);
+    expect(find.byKey(const Key('item_photo_edit')), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('item_price_field')), '28');
     await tester.pump();

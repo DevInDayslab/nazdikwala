@@ -72,6 +72,8 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
     final previous = state;
     if (previous is AsyncData<VendorOrdersState>) {
       state = AsyncLoading<VendorOrdersState>().copyWithPrevious(previous);
+    } else if (previous is AsyncError) {
+      state = const AsyncLoading<VendorOrdersState>();
     }
     state = await AsyncValue.guard(() async {
       if (!AppConfig.useApi) {

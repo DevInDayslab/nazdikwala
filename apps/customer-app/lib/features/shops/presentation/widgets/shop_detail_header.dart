@@ -125,6 +125,7 @@ class _ShopBannerOverlay extends StatelessWidget {
     final r = context.r;
     final title = shop.offer ?? shop.category ?? shop.name;
     final isOpen = shop.isOpen == true;
+    final isBusy = shop.isBusy;
     final statusText = isOpen
         ? shop.statusLabel
         : '${shop.statusLabel} • ${shop.reopenLabel}';
@@ -153,7 +154,11 @@ class _ShopBannerOverlay extends StatelessWidget {
           style: GoogleFonts.inter(
             fontSize: r.sp(12),
             fontWeight: FontWeight.w700,
-            color: isOpen ? const Color(0xFF4ADE80) : const Color(0xFFF87171),
+            color: isBusy
+                ? const Color(0xFFFBBF24)
+                : isOpen
+                ? const Color(0xFF4ADE80)
+                : const Color(0xFFF87171),
             height: 1.2,
             shadows: const [Shadow(color: Color(0x66000000), blurRadius: 6)],
           ),
@@ -325,17 +330,23 @@ class ShopOpenStatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
     final isOpen = shop.isOpen == true;
+    final isBusy = shop.isBusy;
+    final accent = isBusy
+        ? AppColors.warning
+        : isOpen
+        ? AppColors.promoGreen
+        : AppColors.error;
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: r.rw(8), vertical: r.rh(3)),
       decoration: BoxDecoration(
-        color: isOpen
-            ? AppColors.promoGreen.withValues(alpha: 0.12)
-            : AppColors.error.withValues(alpha: 0.12),
+        color: accent.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(r.radiusXl),
       ),
       child: Text(
-        isOpen
+        isBusy
+            ? 'Busy'
+            : isOpen
             ? (shop.openTill != null
                   ? 'Open till ${shop.openTill}'
                   : shop.statusLabel)
@@ -343,7 +354,7 @@ class ShopOpenStatusChip extends StatelessWidget {
         style: GoogleFonts.inter(
           fontSize: r.sp(10),
           fontWeight: FontWeight.w700,
-          color: isOpen ? AppColors.promoGreen : AppColors.error,
+          color: accent,
         ),
       ),
     );

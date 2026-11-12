@@ -1,14 +1,12 @@
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:ui' show Offset, Size;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/media/image_crop_spec.dart';
 import '../../../core/media/picked_image.dart';
-import '../domain/shop_panel_image.dart';
-
 export '../../../core/media/picked_image.dart';
 
 enum ShopPhotoPickSource { camera, gallery }
@@ -20,10 +18,19 @@ abstract class ShopPhotoPickerService {
   /// Writes a new temp JPEG rotated 90° clockwise from [sourcePath].
   Future<String> rotateClockwise(String sourcePath);
 
-  /// Crops a square matching [ShopPanelImage.aspectRatio] from [sourcePath].
+  /// Crops to [spec] from [sourcePath].
   ///
-  /// [scale] and [focalOffset] describe how the source is positioned inside a
-  /// square viewport of [viewportSize] (same coordinate space as the crop UI).
+  /// [scale] and [focalOffset] describe how the source is positioned inside the
+  /// viewport of [viewportSize] (same coordinate space as the crop UI).
+  Future<String> cropToSpec({
+    required String sourcePath,
+    required double scale,
+    required Offset focalOffset,
+    required Size viewportSize,
+    required ImageCropSpec spec,
+  });
+
+  /// Crops a square matching [ShopPanelImage.aspectRatio] from [sourcePath].
   Future<String> cropToShopPanel({
     required String sourcePath,
     required double scale,
@@ -65,11 +72,12 @@ class ImagePickerShopPhotoService implements ShopPhotoPickerService {
   }
 
   @override
-  Future<String> cropToShopPanel({
+  Future<String> cropToSpec({
     required String sourcePath,
     required double scale,
     required Offset focalOffset,
     required Size viewportSize,
+    required ImageCropSpec spec,
   }) async {
     final bytes = await File(sourcePath).readAsBytes();
     final working = img.decodeImage(bytes);
@@ -91,10 +99,13 @@ class ImagePickerShopPhotoService implements ShopPhotoPickerService {
       viewportSize.height / 2 - displayHeight / 2 + focalOffset.dy,
     );
 
-    final viewportCropSide = math.min(viewportSize.width, viewportSize.height);
-    final cropSide = (viewportCropSide / displayScale).clamp(
+    final cropW = (viewportSize.width / displayScale).clamp(
       1.0,
-      math.min(working.width, working.height).toDouble(),
+      working.width.toDouble(),
+    );
+    final cropH = (viewportSize.height / displayScale).clamp(
+      1.0,
+      working.height.toDouble(),
     );
 
     final center = Offset(viewportSize.width / 2, viewportSize.height / 2);
@@ -103,31 +114,47 @@ class ImagePickerShopPhotoService implements ShopPhotoPickerService {
       (center.dy - origin.dy) / displayScale,
     );
 
-    final left = (imageCenter.dx - cropSide / 2).clamp(
+    final left = (imageCenter.dx - cropW / 2).clamp(
       0.0,
-      working.width - cropSide,
+      working.width - cropW,
     );
-    final top = (imageCenter.dy - cropSide / 2).clamp(
+    final top = (imageCenter.dy - cropH / 2).clamp(
       0.0,
-      working.height - cropSide,
+      working.height - cropH,
     );
 
     final cropped = img.copyCrop(
       working,
       x: left.round(),
       y: top.round(),
-      width: cropSide.round(),
-      height: cropSide.round(),
+      width: cropW.round(),
+      height: cropH.round(),
     );
 
     final exported = img.copyResize(
       cropped,
-      width: ShopPanelImage.exportSizePx,
-      height: ShopPanelImage.exportSizePx,
+      width: spec.exportWidthPx,
+      height: spec.exportHeightPx,
       interpolation: img.Interpolation.cubic,
     );
 
     return writeTempJpeg(exported);
+  }
+
+  @override
+  Future<String> cropToShopPanel({
+    required String sourcePath,
+    required double scale,
+    required Offset focalOffset,
+    required Size viewportSize,
+  }) {
+    return cropToSpec(
+      sourcePath: sourcePath,
+      scale: scale,
+      focalOffset: focalOffset,
+      viewportSize: viewportSize,
+      spec: ImageCropSpec.shopPanel,
+    );
   }
 }
 

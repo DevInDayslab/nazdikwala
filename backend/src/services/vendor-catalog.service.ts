@@ -27,6 +27,27 @@ function slugify(value: string) {
   return `c-${Math.abs(hash).toString(16)}`;
 }
 
+function normalizeProductPhotos(input: {
+  imageUrl?: string;
+  galleryImageUrls?: string[];
+}): { imageUrl: string | null; galleryUrls: string[] | null } {
+  const rawGallery =
+    input.galleryImageUrls?.map((url) => url.trim()).filter(Boolean) ?? [];
+  const primary = input.imageUrl?.trim();
+  const merged = [...rawGallery];
+  if (primary && !merged.includes(primary)) {
+    merged.unshift(primary);
+  }
+  if (merged.length === 0 && primary) {
+    merged.push(primary);
+  }
+  const galleryUrls = merged.slice(0, 5);
+  if (galleryUrls.length === 0) {
+    return { imageUrl: null, galleryUrls: null };
+  }
+  return { imageUrl: galleryUrls[0] ?? null, galleryUrls };
+}
+
 export class VendorCatalogService {
   constructor(
     private readonly repos: Repositories,
@@ -135,6 +156,7 @@ export class VendorCatalogService {
       description?: string;
       subtitle?: string;
       imageUrl?: string;
+      galleryImageUrls?: string[];
       quantityLabel?: string;
       catalogSectionId?: string;
       sectionName?: string;
@@ -152,6 +174,8 @@ export class VendorCatalogService {
     if (vendor.vendorKind !== "SHOP") {
       throw badRequest("Products can only be added to shop vendors");
     }
+
+    const photos = normalizeProductPhotos(input);
 
     let catalogSectionId = input.catalogSectionId ?? null;
     if (input.sectionName?.trim()) {
@@ -182,7 +206,8 @@ export class VendorCatalogService {
       mrp: fromMinorUnits(input.mrpMinor),
       description: input.description ?? master?.description ?? null,
       subtitle: input.subtitle ?? master?.brand ?? null,
-      imageUrl: input.imageUrl ?? master?.imageUrl ?? null,
+      imageUrl: photos.imageUrl ?? master?.imageUrl ?? null,
+      galleryUrls: photos.galleryUrls,
       quantityLabel: input.quantityLabel ?? master?.quantityLabel ?? null,
       catalogSectionId,
       isVeg: input.isVeg ?? master?.isVeg ?? null,
@@ -217,6 +242,7 @@ export class VendorCatalogService {
       description?: string;
       subtitle?: string;
       imageUrl?: string;
+      galleryImageUrls?: string[];
       quantityLabel?: string;
       catalogSectionId?: string | null;
       sectionName?: string;
@@ -230,6 +256,17 @@ export class VendorCatalogService {
     },
   ) {
     const { vendor, product } = await this.requireProduct(userId, productId);
+
+    const photos =
+      input.imageUrl !== undefined || input.galleryImageUrls !== undefined
+        ? normalizeProductPhotos({
+            imageUrl: input.imageUrl ?? product.imageUrl ?? undefined,
+            galleryImageUrls:
+              input.galleryImageUrls ??
+              product.galleryUrls ??
+              (product.imageUrl ? [product.imageUrl] : undefined),
+          })
+        : null;
 
     let catalogSectionId = input.catalogSectionId;
     if (input.sectionName !== undefined) {
@@ -268,7 +305,11 @@ export class VendorCatalogService {
         ? { description: input.description }
         : {}),
       ...(input.subtitle !== undefined ? { subtitle: input.subtitle } : {}),
-      ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
+      ...(photos
+        ? { imageUrl: photos.imageUrl, galleryUrls: photos.galleryUrls }
+        : input.imageUrl !== undefined
+          ? { imageUrl: input.imageUrl }
+          : {}),
       ...(input.quantityLabel !== undefined
         ? { quantityLabel: input.quantityLabel }
         : {}),

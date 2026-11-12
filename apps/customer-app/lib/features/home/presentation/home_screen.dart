@@ -16,6 +16,7 @@ import '../../search/application/search_provider.dart';
 import '../../search/data/search_models.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../../visual_search/presentation/visual_search_camera_modal.dart';
+import '../application/home_scroll_peek_provider.dart';
 import 'widgets/home_bottom_nav.dart';
 import '../../shell/presentation/main_tab_scope.dart';
 import 'location_picker_sheet.dart';
@@ -37,6 +38,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   late final TextEditingController _searchController;
   late final FocusNode _searchFocus;
+  late final ScrollController _scrollController;
   final LayerLink _searchLayerLink = LayerLink();
 
   @override
@@ -44,6 +46,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.initState();
     _searchController = TextEditingController();
     _searchFocus = FocusNode();
+    _scrollController = ScrollController()..addListener(_onHomeScroll);
     Future.microtask(() => ref.read(geoLocationProvider.future));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _promptForLocationIfNeeded();
@@ -61,9 +64,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onHomeScroll);
+    _scrollController.dispose();
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();
+  }
+
+  void _onHomeScroll() {
+    if (!_scrollController.hasClients) return;
+    ref
+        .read(homeScrollCartPeekProvider.notifier)
+        .onScroll(_scrollController.offset);
   }
 
   void _onSearchChanged(String value) {
@@ -151,6 +163,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       color: AppColors.homeNavActive,
                       onRefresh: _refreshNearbyShops,
                       child: CustomScrollView(
+                        controller: _scrollController,
                         physics: const AlwaysScrollableScrollPhysics(
                           parent: BouncingScrollPhysics(),
                         ),

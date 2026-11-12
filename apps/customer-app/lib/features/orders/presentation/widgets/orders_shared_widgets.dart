@@ -316,7 +316,7 @@ class OrderStoreHeader extends StatelessWidget {
                     ),
                   ],
                 ),
-                VGapPx(4),
+                VGapPx(2),
                 Text(
                   locality,
                   style: GoogleFonts.inter(
@@ -326,11 +326,11 @@ class OrderStoreHeader extends StatelessWidget {
                   ),
                 ),
                 if (savedAmount != null) ...[
-                  VGapPx(6),
+                  VGapPx(3),
                   OrderSavingsRow(amount: savedAmount!),
                 ],
                 if (dateLabel != null) ...[
-                  VGapPx(6),
+                  VGapPx(3),
                   Text(
                     dateLabel!,
                     style: GoogleFonts.inter(

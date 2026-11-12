@@ -126,6 +126,7 @@ export function serializeVendorSummary(
         openTime: vendor.openTime,
         closeTime: vendor.closeTime,
       }),
+    operationalStatus: vendor.operationalStatus,
     openTill: vendor.closeTime,
     opensAt: vendor.openTime,
     isLateNight: vendor.isLateNight,
@@ -204,6 +205,9 @@ export function serializeProductSummary(
     name: product.name,
     subtitle: product.subtitle,
     imageUrl: toPublicMediaUrl(product.imageUrl),
+    galleryImageUrls: (product.galleryUrls ?? [])
+      .map((url) => toPublicMediaUrl(url))
+      .filter((url): url is string => Boolean(url)),
     priceMinor,
     mrpMinor,
     discountPercent,
@@ -457,6 +461,11 @@ export function serializeOrderDetail(
     rating?: number | null;
   },
 ) {
+  const itemSummaries = items.map(
+    (item) => `${item.quantity}x ${item.productNameSnapshot}`,
+  );
+  const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
+
   return {
     ...serializeOrderSummary(order, vendor.name, {
       needsPreparation: extras?.needsPreparation,
@@ -464,6 +473,8 @@ export function serializeOrderDetail(
     distance: extras?.distance ?? null,
     distanceMeters: extras?.distanceMeters ?? null,
     ...serializeOrderCustomer(extras?.customer),
+    itemCount,
+    itemSummaries,
     shopId: vendor.id,
     shopName: vendor.name,
     nazdikwalaId: vendor.uniqueNazdikwalaId,

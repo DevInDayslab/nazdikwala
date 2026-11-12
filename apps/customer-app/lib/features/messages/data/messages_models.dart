@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'messages_formatters.dart';
+
 enum ConversationKind {
   orderUpdate,
   seller,
@@ -237,8 +239,27 @@ class MessagesState {
   int get unreadConversationCount =>
       conversations.where((conversation) => conversation.hasUnread).length;
 
+  Conversation conversationWithThreadPreview(Conversation conversation) {
+    final messages = threads[conversation.id];
+    if (messages == null || messages.isEmpty) {
+      return conversation;
+    }
+    final last = messages.last;
+    final lastAt = last.timestamp;
+    final convAt = conversation.lastMessageAt;
+    if (convAt != null && convAt.isAfter(lastAt)) {
+      return conversation;
+    }
+    return conversation.copyWith(
+      lastMessagePreview: last.text,
+      lastMessageAt: lastAt,
+      timeLabel: MessagesFormatters.relativeListTime(lastAt),
+    );
+  }
+
   List<Conversation> get displayConversations {
-    final filtered = conversations.where((conversation) {
+    final withPreviews = conversations.map(conversationWithThreadPreview);
+    final filtered = withPreviews.where((conversation) {
       if (!activeFilter.matches(conversation.kind)) {
         return false;
       }

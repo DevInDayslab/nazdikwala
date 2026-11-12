@@ -159,7 +159,12 @@ class CatalogNotifier extends AsyncNotifier<List<CatalogItem>> {
     final repository = ref.read(catalogRepositoryProvider);
     final priceMinor = item.priceRupees * 100;
     final mrpMinor = item.displayMrpRupees * 100;
-    final imageUrl = await _persistImageUrl(item.imageUrl);
+    final gallery = await _persistPhotoUrls(
+      item.galleryImageUrls.isNotEmpty
+          ? item.galleryImageUrls
+          : photoUrlsForCatalogItem(item),
+    );
+    final imageUrl = gallery.isNotEmpty ? gallery.first : null;
     VendorProduct saved;
     final isNewItem = _isNewCatalogItem(item);
     if (!isNewItem && _currentItems.any((entry) => entry.id == item.id)) {
@@ -172,6 +177,7 @@ class CatalogNotifier extends AsyncNotifier<List<CatalogItem>> {
         'sectionName': sectionName,
         'masterProductId': item.masterProductId,
         'imageUrl': ?imageUrl,
+        if (gallery.isNotEmpty) 'galleryImageUrls': gallery,
         'requiresPreparation': item.requiresPreparation,
       });
     } else {
@@ -191,6 +197,7 @@ class CatalogNotifier extends AsyncNotifier<List<CatalogItem>> {
           sectionName: sectionName.isEmpty ? null : sectionName,
           masterProductId: item.masterProductId,
           imageUrl: imageUrl,
+          galleryImageUrls: gallery,
           requiresPreparation: item.requiresPreparation,
         ),
       );
@@ -198,6 +205,9 @@ class CatalogNotifier extends AsyncNotifier<List<CatalogItem>> {
 
     final catalogItem = saved.toCatalogItem().copyWith(
       imageUrl: saved.imageUrl ?? imageUrl ?? item.imageUrl,
+      galleryImageUrls: saved.galleryImageUrls.isNotEmpty
+          ? saved.galleryImageUrls
+          : gallery,
       masterProductName: item.masterProductName,
       category: saved.categoryName?.trim().isNotEmpty == true
           ? saved.categoryName!.trim()
@@ -218,6 +228,17 @@ class CatalogNotifier extends AsyncNotifier<List<CatalogItem>> {
     }
     state = AsyncData(items);
     return catalogItem;
+  }
+
+  Future<List<String>> _persistPhotoUrls(List<String> urls) async {
+    final out = <String>[];
+    for (final url in urls.take(kMaxCatalogProductPhotos)) {
+      final persisted = await _persistImageUrl(url);
+      if (persisted != null && persisted.isNotEmpty) {
+        out.add(persisted);
+      }
+    }
+    return out;
   }
 
   Future<String?> _persistImageUrl(String? imageUrl) async {
