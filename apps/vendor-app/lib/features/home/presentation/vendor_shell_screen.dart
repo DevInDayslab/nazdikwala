@@ -50,6 +50,7 @@ import '../../orders/presentation/order_details_screen.dart';
 import '../../orders/presentation/orders_screen.dart';
 import '../../orders/presentation/payment_claimed_screen.dart';
 import '../../store/application/operating_hours_provider.dart';
+import '../../store/domain/operating_hours.dart';
 import '../../store/domain/shop_qr.dart';
 import '../../store/domain/store_preview_images.dart';
 import '../../store/presentation/offers_happy_hour_screen.dart';
@@ -259,18 +260,48 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
     );
   }
 
-  Future<void> _cycleOnlineStatus() async {
+  Future<void> _setOperationalStatus(String next) async {
     final profile = ref.read(myVendorProvider).asData?.value;
     final current = _cycledStatus ?? profile?.operationalStatus ?? 'CLOSED';
-    final next = switch (current) {
-      'OPEN' => 'BUSY',
-      'BUSY' => 'CLOSED',
-      _ => 'OPEN',
-    };
+    if (next == current) return;
+
+    final hours = ref.read(operatingHoursProvider);
+    final goingLive = next == 'OPEN' || next == 'BUSY';
+    final outsideSchedule =
+        goingLive && !hours.isOpenAt(DateTime.now());
+
+    if (outsideSchedule && mounted) {
+      final today = hours.scheduleFor(Weekday.fromDateTime(DateTime.now()));
+      final hoursLabel = today.isClosed
+          ? 'closed today'
+          : 'your usual hours (${today.rangeLabel})';
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Outside working hours'),
+          content: Text(
+            'You are outside $hoursLabel. '
+            'Customers will still see your shop as live. Continue?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Open shop'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+
     setState(() => _cycledStatus = next);
     await ref
         .read(operatingHoursProvider.notifier)
-        .setManualAvailability(next == 'OPEN');
+        .setManualAvailability(goingLive);
     if (AppConfig.useApi) {
       try {
         await ref.read(vendorProfileProvider.notifier).setStatus(next);
@@ -932,7 +963,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
             recentOrders: dashboard.recentOrders
                 .map(_mapDashboardOrder)
                 .toList(growable: false),
-            onOnlineToggle: _cycleOnlineStatus,
+            onOperationalStatusSelected: _setOperationalStatus,
             onReviewOrders: () => _selectTab(VendorNavItem.orders),
             onExpiryElapsed: _refreshDashboard,
             onAddProduct: () => _openAddEditItem(),

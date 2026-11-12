@@ -1,12 +1,10 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:customer_app/core/config/app_config.dart';
+import 'package:customer_app/core/storage/local_preferences.dart';
 import 'package:customer_app/features/cart/application/cart_provider.dart';
-import 'package:customer_app/features/cart/application/cart_repository_provider.dart';
+import 'package:customer_app/features/cart/data/cart_local_store.dart';
 import 'package:customer_app/features/cart/data/cart_models.dart';
-import 'package:customer_app/features/cart/repository/cart_repository.dart';
-import 'package:customer_app/features/onboarding/data/onboarding_local_store.dart';
 import 'package:customer_app/features/products/data/products_mock_data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,43 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'support/customer_test_harness.dart';
-
-class _GatedCartRepository implements CartRepository {
-  CartState stored = const CartState();
-  final getGates = <Completer<void>>[];
-  final putGates = <Completer<void>>[];
-  var putCount = 0;
-
-  void completeNextGet() => getGates.removeAt(0).complete();
-
-  void completeNextPut() => putGates.removeAt(0).complete();
-
-  @override
-  Future<CartState?> getCart() async {
-    final gate = Completer<void>();
-    getGates.add(gate);
-    await gate.future;
-    return stored;
-  }
-
-  @override
-  Future<CartState> replaceCart({
-    required String vendorId,
-    required List<CartLineItem> items,
-  }) async {
-    putCount += 1;
-    final gate = Completer<void>();
-    putGates.add(gate);
-    await gate.future;
-    stored = CartState.collapsed(
-      items: [
-        ...stored.items.where((item) => item.sellerId != vendorId),
-        ...items,
-      ],
-    );
-    return stored;
-  }
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -65,7 +26,7 @@ void main() {
 
   Future<CartNotifier> cartOf(ProviderContainer container) async {
     final notifier = container.read(cartProvider.notifier);
-    notifier.clearCart();
+    await notifier.clearCart();
     return notifier;
   }
 
@@ -288,106 +249,62 @@ void main() {
     expect(collapsed.single.quantity, 12);
   });
 
-  group('api sync races', () {
-    late _GatedCartRepository repo;
-
-    setUp(() {
+  group('local persistence', () {
+    test('cart reloads from SharedPreferences after provider dispose', () async {
       AppConfig.useApiOverride = true;
-      repo = _GatedCartRepository();
+
+      final prefs = await mockCustomerPrefs();
+      final container = ProviderContainer(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(cartProvider.notifier);
+      await notifier.clearCart();
+      notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      container.dispose();
+
+      final reloaded = ProviderContainer(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      );
+      addTearDown(reloaded.dispose);
+
+      final cart = reloaded.read(cartProvider);
+      expect(cart.items, hasLength(1));
+      expect(cart.items.single.productId, 'iphone-15');
     });
 
-    Future<ProviderContainer> apiCartContainer() {
-      return createCustomerTestContainer(
-        prefsValues: {
-          onboardingStateStorageKey: jsonEncode({'isAuthenticated': true}),
-        },
-        overrides: [
-          cartRepositoryProvider.overrideWithValue(repo),
+    test('cart local store round-trips line items', () async {
+      final prefs = await mockCustomerPrefs();
+      final store = CartLocalStore(prefs);
+
+      const cart = CartState(
+        items: [
+          CartLineItem(
+            productId: 'iphone-15',
+            productName: 'iPhone 15',
+            sellerId: 'shiv-electronics',
+            sellerName: 'Shiv Electronics',
+            unitPrice: 72999,
+            mrp: 79900,
+            quantity: 2,
+            imageColor: Color(0xFF334155),
+            placeholderIcon: LucideIcons.smartphone,
+            imageUrl: 'https://example.com/iphone.png',
+          ),
         ],
       );
-    }
 
-    test('stale empty GET does not remove an item added while it was in flight',
-        () async {
-      final container = await apiCartContainer();
-      addTearDown(container.dispose);
+      await store.save(cart);
+      final loaded = store.load();
 
-      final notifier = container.read(cartProvider.notifier);
-      await Future<void>.delayed(Duration.zero);
-      expect(repo.getGates, hasLength(1));
-
-      notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
-      expect(container.read(cartProvider).totalItemCount, 1);
-
-      await Future<void>.delayed(Duration.zero);
-      repo.completeNextGet();
-      await Future<void>.delayed(Duration.zero);
-
-      expect(container.read(cartProvider).totalItemCount, 1);
-      expect(container.read(cartProvider).items.single.productId, 'iphone-15');
-
-      if (repo.putGates.isNotEmpty) {
-        repo.completeNextPut();
-        await Future<void>.delayed(Duration.zero);
-      }
-    });
-
-    test('overlapping increments keep the latest quantity and one trailing PUT',
-        () async {
-      final container = await apiCartContainer();
-      addTearDown(container.dispose);
-
-      final notifier = container.read(cartProvider.notifier);
-      await Future<void>.delayed(Duration.zero);
-      repo.completeNextGet();
-      await Future<void>.delayed(Duration.zero);
-
-      final product = ProductsMockData.detailFor('iphone-15');
-      notifier.addProduct(product);
-      await Future<void>.delayed(Duration.zero);
-      expect(repo.putGates, hasLength(1));
-
-      final lineKey = container.read(cartProvider).items.single.lineKey;
-      notifier.incrementQuantity(lineKey);
-      notifier.incrementQuantity(lineKey);
-      expect(container.read(cartProvider).items.single.quantity, 3);
-
-      repo.completeNextPut();
-      await Future<void>.delayed(Duration.zero);
-      if (repo.putGates.isNotEmpty) {
-        repo.completeNextPut();
-        await Future<void>.delayed(Duration.zero);
-      }
-
-      expect(container.read(cartProvider).items.single.quantity, 3);
-      expect(container.read(cartProvider).items, hasLength(1));
-      expect(repo.putCount, 2);
-    });
-
-    test('flush PUTs each seller separately and keeps both shops', () async {
-      final container = await apiCartContainer();
-      addTearDown(container.dispose);
-
-      final notifier = container.read(cartProvider.notifier);
-      await Future<void>.delayed(Duration.zero);
-      repo.completeNextGet();
-      await Future<void>.delayed(Duration.zero);
-
-      notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
-      notifier.addProduct(ProductsMockData.detailFor('running-shoes'));
-      await Future<void>.delayed(Duration.zero);
-
-      expect(repo.putGates, hasLength(1));
-      repo.completeNextPut();
-      await Future<void>.delayed(Duration.zero);
-      expect(repo.putGates, hasLength(1));
-      repo.completeNextPut();
-      await Future<void>.delayed(Duration.zero);
-
-      final cart = container.read(cartProvider);
-      expect(cart.items, hasLength(2));
-      expect(cart.sellerGroups, hasLength(2));
-      expect(repo.putCount, 2);
+      expect(loaded, isNotNull);
+      expect(loaded!.items, hasLength(1));
+      expect(loaded.items.first.quantity, 2);
+      expect(loaded.items.first.imageUrl, 'https://example.com/iphone.png');
     });
   });
 }

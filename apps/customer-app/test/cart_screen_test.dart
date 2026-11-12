@@ -1,3 +1,4 @@
+import 'package:customer_app/core/config/app_config.dart';
 import 'package:customer_app/core/storage/local_preferences.dart';
 import 'package:customer_app/features/cart/presentation/cart_screen.dart';
 import 'package:customer_app/features/cart/presentation/widgets/cart_widgets.dart';
@@ -7,6 +8,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(() {
+    AppConfig.useApiOverride = false;
+  });
+
+  tearDown(() {
+    AppConfig.useApiOverride = null;
+  });
+
   Future<void> setPhoneSize(WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;

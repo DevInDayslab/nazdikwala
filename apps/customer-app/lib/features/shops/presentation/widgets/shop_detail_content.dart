@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../cart/application/cart_provider.dart';
+import '../../../cart/presentation/cart_navigation.dart';
 import '../../../home/data/home_feed_models.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../home/presentation/widgets/home_product_card.dart';
@@ -523,9 +526,10 @@ class _ReviewHighlightCard extends StatelessWidget {
   }
 }
 
-class ShopDetailProductsSection extends StatelessWidget {
+class ShopDetailProductsSection extends ConsumerWidget {
   const ShopDetailProductsSection({
     super.key,
+    required this.shop,
     required this.products,
     this.title = 'Products',
     this.subtitle = 'From this shop',
@@ -533,11 +537,13 @@ class ShopDetailProductsSection extends StatelessWidget {
     this.carousel = false,
     this.isLoading = false,
     this.onViewAll,
+    this.enableQuickAdd = true,
   });
 
   static const previewCount = 10;
   static const compactRowLimit = 4;
 
+  final ShopItem shop;
   final List<ShopProductPreview> products;
   final String title;
   final String subtitle;
@@ -545,17 +551,18 @@ class ShopDetailProductsSection extends StatelessWidget {
   final bool carousel;
   final bool isLoading;
   final VoidCallback? onViewAll;
+  final bool enableQuickAdd;
 
   static int _compactColumnCount(int productCount) =>
       productCount == 3 ? 3 : 2;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (!isLoading && products.isEmpty) return const SizedBox.shrink();
 
     final r = context.r;
     final preview = products.take(previewCount).toList();
-    final items = preview.map(_toHomeProduct).toList();
+    final quickAdd = enableQuickAdd && !carousel;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -567,32 +574,40 @@ class ShopDetailProductsSection extends StatelessWidget {
           onSeeAll: isLoading ? null : onViewAll,
           padding: r.screenPadding.copyWith(top: 0, bottom: 0),
         ),
-        VGapPx(12),
+        VGapPx(6),
         if (isLoading)
           const _ShopProductsSkeleton()
-        else if (preview.length <= compactRowLimit)
-          _ShopProductsCompactGrid(items: items)
         else if (carousel)
           _ShopMenuCarousel(
             products: preview,
             onItemTap: onViewAll,
           )
+        else if (preview.length <= compactRowLimit)
+          _ShopProductsCompactGrid(
+            shop: shop,
+            products: preview,
+            quickAdd: quickAdd,
+          )
         else
           SizedBox(
-            height: HomeProductCard.gridHeight(r),
-            child: GridView.builder(
+            height: HomeProductCard.tileHeight(r),
+            child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: r.screenPadding.copyWith(top: 0, bottom: 0),
               physics: const BouncingScrollPhysics(),
-              itemCount: items.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisExtent: HomeProductCard.tileWidth(r),
-                mainAxisSpacing: r.rw(10),
-                crossAxisSpacing: r.rh(14),
-              ),
+              itemCount: preview.length,
+              separatorBuilder: (_, _) => HGapPx(10),
               itemBuilder: (context, index) {
-                return HomeProductCard(item: items[index]);
+                return SizedBox(
+                  width: HomeProductCard.tileWidth(r),
+                  child: buildShopDetailProductCard(
+                    context,
+                    ref,
+                    shop: shop,
+                    product: preview[index],
+                    quickAdd: quickAdd,
+                  ),
+                );
               },
             ),
           ),
@@ -600,7 +615,10 @@ class ShopDetailProductsSection extends StatelessWidget {
     );
   }
 
-  static HomeProductItem _toHomeProduct(ShopProductPreview product) {
+  static HomeProductItem _toHomeProduct(
+    ShopProductPreview product, {
+    required String shopId,
+  }) {
     return HomeProductItem(
       id: product.id,
       name: product.name,
@@ -611,8 +629,46 @@ class ShopDetailProductsSection extends StatelessWidget {
       imageColor: product.imageColor,
       placeholderIcon: product.placeholderIcon,
       imageUrl: product.imageUrl,
+      shopId: shopId,
     );
   }
+}
+
+Widget buildShopDetailProductCard(
+  BuildContext context,
+  WidgetRef ref, {
+  required ShopItem shop,
+  required ShopProductPreview product,
+  required bool quickAdd,
+}) {
+  final lineKey = '${shop.id}::${product.id}';
+  final quantity = ref.watch(
+    cartProvider.select(
+      (cart) => cart.quantityFor(sellerId: shop.id, productId: product.id),
+    ),
+  );
+
+  return HomeProductCard(
+    item: ShopDetailProductsSection._toHomeProduct(
+      product,
+      shopId: shop.id,
+    ),
+    enableQuickAdd: quickAdd,
+    cartQuantity: quantity,
+    onAdd: quickAdd
+        ? () => addProductToCart(
+            context,
+            ref,
+            product.toProductDetail(shop),
+          )
+        : null,
+    onIncrement: quickAdd
+        ? () => ref.read(cartProvider.notifier).incrementQuantity(lineKey)
+        : null,
+    onDecrement: quickAdd
+        ? () => ref.read(cartProvider.notifier).decrementQuantity(lineKey)
+        : null,
+  );
 }
 
 class _ShopProductsSkeleton extends StatelessWidget {
@@ -658,15 +714,22 @@ class _ShopProductsSkeleton extends StatelessWidget {
   }
 }
 
-class _ShopProductsCompactGrid extends StatelessWidget {
-  const _ShopProductsCompactGrid({required this.items});
+class _ShopProductsCompactGrid extends ConsumerWidget {
+  const _ShopProductsCompactGrid({
+    required this.shop,
+    required this.products,
+    required this.quickAdd,
+  });
 
-  final List<HomeProductItem> items;
+  final ShopItem shop;
+  final List<ShopProductPreview> products;
+  final bool quickAdd;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final r = context.r;
-    final columns = ShopDetailProductsSection._compactColumnCount(items.length);
+    final columns =
+        ShopDetailProductsSection._compactColumnCount(products.length);
     final spacing = r.rw(10);
 
     return Padding(
@@ -680,7 +743,7 @@ class _ShopProductsCompactGrid extends StatelessWidget {
           return GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: items.length,
+            itemCount: products.length,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
               mainAxisExtent: tileHeight,
@@ -688,7 +751,13 @@ class _ShopProductsCompactGrid extends StatelessWidget {
               crossAxisSpacing: spacing,
             ),
             itemBuilder: (context, index) {
-              return HomeProductCard(item: items[index]);
+              return buildShopDetailProductCard(
+                context,
+                ref,
+                shop: shop,
+                product: products[index],
+                quickAdd: quickAdd,
+              );
             },
           );
         },

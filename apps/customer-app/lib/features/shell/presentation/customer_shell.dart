@@ -28,13 +28,13 @@ class CustomerShell extends ConsumerStatefulWidget {
 class _CustomerShellState extends ConsumerState<CustomerShell>
     with WidgetsBindingObserver {
   String? _shownReviewOrderId;
+  int? _lastSyncedBranchIndex;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _syncMainTabIndex();
       final profile = ref.read(onboardingProvider);
       if (profile.isAuthenticated) {
         unawaited(
@@ -73,9 +73,21 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
     }
   }
 
+  void _syncMainTabIndexWhenBranchChanges(int branchIndex) {
+    if (_lastSyncedBranchIndex == branchIndex) {
+      return;
+    }
+    _lastSyncedBranchIndex = branchIndex;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _syncMainTabIndex();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final branchIndex = widget.navigationShell.currentIndex;
+    _syncMainTabIndexWhenBranchChanges(branchIndex);
     final selected = branchIndex >= 0 && branchIndex < HomeNavItem.values.length
         ? HomeNavItem.values[branchIndex]
         : HomeNavItem.home;

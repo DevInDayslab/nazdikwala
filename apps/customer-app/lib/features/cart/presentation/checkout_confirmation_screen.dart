@@ -11,6 +11,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../messages/data/messages_models.dart';
 import '../../messages/presentation/messages_navigation.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../profile/application/profile_provider.dart';
@@ -363,7 +364,15 @@ class _CheckoutConfirmationScreenState
                         primaryItem?.placeholderIcon ??
                         LucideIcons.store,
                     imageUrl: shop?.imageUrl,
-                    onChat: () => openShopChat(context, widget.sellerId),
+                    onChat: () => openShopChat(
+                      context,
+                      widget.sellerId,
+                      launchHint: ShopChatLaunchHint(
+                        shopId: widget.sellerId,
+                        title: sellerName,
+                        imageUrl: shop?.imageUrl,
+                      ),
+                    ),
                   ),
                   VGapPx(16),
                   _paymentSection(payableAmount: payableAmount),

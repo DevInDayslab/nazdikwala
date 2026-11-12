@@ -136,6 +136,48 @@ class ChatMessage {
   }
 }
 
+const shopChatPlaceholderPrefix = 'shop-';
+
+bool isShopChatPlaceholderId(String conversationId) {
+  return conversationId.startsWith(shopChatPlaceholderPrefix);
+}
+
+String shopChatPlaceholderId(String shopId) => '$shopChatPlaceholderPrefix$shopId';
+
+String shopIdFromChatPlaceholder(String conversationId) {
+  return conversationId.substring(shopChatPlaceholderPrefix.length);
+}
+
+class ShopChatLaunchHint {
+  const ShopChatLaunchHint({
+    required this.shopId,
+    required this.title,
+    this.imageUrl,
+    this.phone,
+    this.shopIsOpen = true,
+  });
+
+  final String shopId;
+  final String title;
+  final String? imageUrl;
+  final String? phone;
+  final bool shopIsOpen;
+
+  Conversation toPlaceholderConversation({required String conversationId}) {
+    return Conversation(
+      id: conversationId,
+      title: title,
+      lastMessagePreview: '',
+      timeLabel: '',
+      kind: ConversationKind.seller,
+      imageUrl: imageUrl,
+      shopId: shopId,
+      peerPhone: phone,
+      shopIsOpen: shopIsOpen,
+    );
+  }
+}
+
 enum MessagesFilter {
   all('All'),
   sellers('Sellers'),
@@ -230,6 +272,15 @@ class MessagesState {
   Conversation? conversationById(String id) {
     for (final conversation in conversations) {
       if (conversation.id == id) {
+        return conversation;
+      }
+    }
+    return null;
+  }
+
+  Conversation? conversationForShop(String shopId) {
+    for (final conversation in conversations) {
+      if (conversation.shopId == shopId) {
         return conversation;
       }
     }

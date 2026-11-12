@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_responsive.dart';
+import '../../../discovery/data/discovery_models.dart';
 import '../../data/home_feed_models.dart';
 import '../../data/home_mock_data.dart';
 import 'home_feed_sections.dart';
@@ -18,7 +19,7 @@ class HomeFeedSection extends StatelessWidget {
     this.sellersLoading = false,
     this.productsLoading = false,
     this.onSellersSeeAll,
-    this.onProductsSeeAll,
+    this.productVendor,
   });
 
   final String city;
@@ -29,7 +30,7 @@ class HomeFeedSection extends StatelessWidget {
   final bool sellersLoading;
   final bool productsLoading;
   final VoidCallback? onSellersSeeAll;
-  final VoidCallback? onProductsSeeAll;
+  final DiscoveryVendor? productVendor;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +51,7 @@ class HomeFeedSection extends StatelessWidget {
         HomeProductsSection(
           products: products,
           isLoading: productsLoading,
-          onSeeAll: onProductsSeeAll,
+          productVendor: productVendor,
         ),
         const VGapPx(20),
         HomeTrustBanner(headline: HomeMockData.trustHeadline(city)),

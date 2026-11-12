@@ -85,6 +85,10 @@ void main() {
       );
       expect(
         decideAppBack(canPop: true, path: AppRoutes.home),
+        AppBackDecision.pop,
+      );
+      expect(
+        decideAppBack(canPop: false, path: AppRoutes.home),
         AppBackDecision.allowExit,
       );
       expect(
@@ -108,12 +112,8 @@ void main() {
         AppBackDecision.goHome,
       );
       expect(
-        decideAppBack(canPop: false, path: AppRoutes.home),
-        AppBackDecision.allowExit,
-      );
-      expect(
         decideAppBack(canPop: false, path: AppRoutes.welcome),
-        AppBackDecision.allowExit,
+        AppBackDecision.goHome,
       );
     },
   );
@@ -164,6 +164,23 @@ void main() {
       expect(find.text('iPhone 15 128GB'), findsWidgets);
     },
   );
+
+  testWidgets('go search from shops near you shows explore feed', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+    final router = await pumpApp(tester);
+
+    router.go(AppRoutes.shopsNearYou);
+    await settle(tester);
+    expect(find.text('Shops Near You'), findsOneWidget);
+
+    router.go(AppRoutes.search);
+    await settle(tester);
+    await tester.pump();
+    expect(router.state.uri.path, AppRoutes.search);
+    expect(find.byKey(const Key('explore-grid')), findsOneWidget);
+  });
 
   testWidgets('system back from a tab without history goes home', (
     tester,
@@ -235,6 +252,52 @@ void main() {
       await settle(tester);
       expectNoDuplicateNavigatorKeys(tester);
       expect(router.state.uri.path, AppRoutes.home);
+    },
+  );
+
+  testWidgets(
+    'back from jobs or events opened from categories returns to categories',
+    (tester) async {
+      await setPhoneSize(tester);
+      final router = await pumpApp(tester);
+
+      router.go(AppRoutes.categories);
+      await settle(tester);
+      expect(router.state.uri.path, AppRoutes.categories);
+
+      final delivery = find.text('Delivery');
+      await tester.dragUntilVisible(
+        delivery,
+        find.byKey(const Key('categories-scroll')),
+        const Offset(0, -280),
+      );
+      await tester.ensureVisible(delivery);
+      await tester.pumpAndSettle();
+      await tester.tap(delivery);
+      await settle(tester);
+      expect(router.state.uri.path, AppRoutes.jobsNearYou);
+      expect(find.text('Jobs Near You'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(router.state.uri.path, AppRoutes.categories);
+      expect(find.text('Shop nearby'), findsOneWidget);
+
+      final eventsTile = find.text('Events').last;
+      await tester.dragUntilVisible(
+        find.text('Fun & stay'),
+        find.byKey(const Key('categories-scroll')),
+        const Offset(0, -280),
+      );
+      await tester.ensureVisible(eventsTile);
+      await tester.pumpAndSettle();
+      await tester.tap(eventsTile);
+      await settle(tester);
+      expect(router.state.uri.path, AppRoutes.localEvents);
+
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(router.state.uri.path, AppRoutes.categories);
     },
   );
 

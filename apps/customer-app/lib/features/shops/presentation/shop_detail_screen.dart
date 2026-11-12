@@ -16,6 +16,7 @@ import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../food/data/food_mock_data.dart';
 import '../../food/presentation/widgets/food_widgets.dart';
+import '../../messages/data/messages_models.dart';
 import '../../messages/presentation/messages_navigation.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../profile/application/profile_provider.dart';
@@ -253,7 +254,10 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                   title: const Text('Report issue'),
                   onTap: () {
                     Navigator.pop(context);
-                    _showReportSheet(shop);
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (!mounted) return;
+                      _showReportSheet(shop);
+                    });
                   },
                 ),
               ],
@@ -266,8 +270,6 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
 
   void _showReportSheet(ShopItem shop) {
     final r = context.r;
-    final detailsController = TextEditingController();
-    ShopReportReason? selectedReason;
 
     showModalBottomSheet<void>(
       context: context,
@@ -278,206 +280,18 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(r.radiusXl)),
       ),
       builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (sheetContext, setSheetState) {
-            final detailsLength = detailsController.text.length;
-
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                r.rw(20),
-                r.rh(12),
-                r.rw(20),
-                r.rh(20) + MediaQuery.viewInsetsOf(sheetContext).bottom,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: r.rw(36),
-                        height: r.rh(4),
-                        decoration: BoxDecoration(
-                          color: AppColors.border,
-                          borderRadius: BorderRadius.circular(r.rw(999)),
-                        ),
-                      ),
-                    ),
-                    VGapPx(16),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: r.rw(44),
-                          height: r.rw(44),
-                          decoration: const BoxDecoration(
-                            color: AppColors.errorBg,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            LucideIcons.shieldAlert,
-                            size: r.sp(22),
-                            color: AppColors.error,
-                          ),
-                        ),
-                        HGapPx(12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Report ${shop.name}',
-                                style: GoogleFonts.inter(
-                                  fontSize: r.sp(18),
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.textPrimary,
-                                  height: 1.25,
-                                ),
-                              ),
-                              VGapPx(6),
-                              Text(
-                                'Tell us if this listing looks fraudulent or fake. Reports are reviewed by the team.',
-                                style: GoogleFonts.inter(
-                                  fontSize: r.sp(13),
-                                  fontWeight: FontWeight.w400,
-                                  color: AppColors.textSecondary,
-                                  height: 1.4,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    VGapPx(16),
-                    for (final option in _reportReasonOptions) ...[
-                      _ShopReportReasonTile(
-                        label: option.label,
-                        icon: option.icon,
-                        iconColor: option.color,
-                        iconBgColor: option.bgColor,
-                        selected: selectedReason == option.reason,
-                        onTap: () {
-                          setSheetState(() => selectedReason = option.reason);
-                        },
-                      ),
-                      VGapPx(8),
-                    ],
-                    Stack(
-                      children: [
-                        TextField(
-                          controller: detailsController,
-                          maxLines: 4,
-                          maxLength: 500,
-                          buildCounter: (
-                            _, {
-                            required currentLength,
-                            required isFocused,
-                            required maxLength,
-                          }) =>
-                              null,
-                          onChanged: (_) => setSheetState(() {}),
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(13),
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.textPrimary,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: 'Additional details (optional)',
-                            hintStyle: GoogleFonts.inter(
-                              fontSize: r.sp(13),
-                              fontWeight: FontWeight.w400,
-                              color: AppColors.textMuted,
-                            ),
-                            prefixIcon: Icon(
-                              LucideIcons.pencil,
-                              size: r.sp(18),
-                              color: AppColors.textMuted,
-                            ),
-                            prefixIconConstraints: BoxConstraints(
-                              minWidth: r.rw(44),
-                              minHeight: r.rh(44),
-                            ),
-                            filled: true,
-                            fillColor: AppColors.surface,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(r.radiusLg),
-                              borderSide: const BorderSide(color: AppColors.border),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(r.radiusLg),
-                              borderSide: const BorderSide(color: AppColors.border),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(r.radiusLg),
-                              borderSide: const BorderSide(
-                                color: AppColors.inputBorder,
-                              ),
-                            ),
-                            contentPadding: EdgeInsets.fromLTRB(
-                              r.rw(12),
-                              r.rh(14),
-                              r.rw(12),
-                              r.rh(28),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          right: r.rw(12),
-                          bottom: r.rh(10),
-                          child: Text(
-                            '$detailsLength/500',
-                            style: GoogleFonts.inter(
-                              fontSize: r.sp(11),
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    VGapPx(16),
-                    SizedBox(
-                      width: double.infinity,
-                      height: r.rh(52),
-                      child: FilledButton(
-                        onPressed: selectedReason == null
-                            ? null
-                            : () => _submitReport(
-                                  selectedReason!,
-                                  details: detailsController.text,
-                                ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.error,
-                          foregroundColor: Colors.white,
-                          disabledBackgroundColor:
-                              AppColors.error.withValues(alpha: 0.35),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(r.rw(999)),
-                          ),
-                        ),
-                        child: Text(
-                          'Submit',
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(15),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
+        return _ShopReportSheet(
+          shop: shop,
+          onSubmit: (reason, {details}) {
+            Navigator.pop(sheetContext);
+            _sendShopReport(reason, details: details);
           },
         );
       },
-    ).whenComplete(detailsController.dispose);
+    );
   }
 
-  Future<void> _submitReport(ShopReportReason reason, {String? details}) async {
-    Navigator.pop(context);
+  Future<void> _sendShopReport(ShopReportReason reason, {String? details}) async {
     final trimmed = details?.trim();
     if (!AppConfig.useApi) {
       _showMessage('Report submitted');
@@ -600,7 +414,17 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                         onInfo: () => _showShopInfo(detail),
                         onCall: () =>
                             launchPhoneCall(shop.phone, onError: _showMessage),
-                        onChat: () => openShopChat(context, shop.id),
+                        onChat: () => openShopChat(
+                          context,
+                          shop.id,
+                          launchHint: ShopChatLaunchHint(
+                            shopId: shop.id,
+                            title: shop.name,
+                            imageUrl: shop.imageUrl,
+                            phone: shop.phone,
+                            shopIsOpen: shop.isOpen ?? true,
+                          ),
+                        ),
                         onDirections: () => _openDirections(shop),
                         onBook: shop.supportsBooking
                             ? () => _openBooking(shop)
@@ -608,19 +432,22 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ShopDetailOffersSection(offers: detail.offers),
-                        VGapPx(16),
-                      ],
+                  if (detail.offers.isNotEmpty)
+                    Padding(
+                      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ShopDetailOffersSection(offers: detail.offers),
+                          VGapPx(16),
+                        ],
+                      ),
                     ),
-                  ),
                   ShopDetailProductsSection(
+                    shop: shop,
                     products: cataloguePreviews,
                     isLoading: catalogueLoading,
+                    enableQuickAdd: !isServiceProvider,
                     title: isServiceProvider
                         ? 'Services'
                         : shop.isRestaurant
@@ -891,6 +718,223 @@ class _InfoLine extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ShopReportSheet extends StatefulWidget {
+  const _ShopReportSheet({
+    required this.shop,
+    required this.onSubmit,
+  });
+
+  final ShopItem shop;
+  final void Function(ShopReportReason reason, {String? details}) onSubmit;
+
+  @override
+  State<_ShopReportSheet> createState() => _ShopReportSheetState();
+}
+
+class _ShopReportSheetState extends State<_ShopReportSheet> {
+  final _detailsController = TextEditingController();
+  ShopReportReason? _selectedReason;
+
+  @override
+  void dispose() {
+    _detailsController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final detailsLength = _detailsController.text.length;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        r.rw(20),
+        r.rh(12),
+        r.rw(20),
+        r.rh(20) + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: r.rw(36),
+                height: r.rh(4),
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(r.rw(999)),
+                ),
+              ),
+            ),
+            VGapPx(16),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: r.rw(44),
+                  height: r.rw(44),
+                  decoration: const BoxDecoration(
+                    color: AppColors.errorBg,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    LucideIcons.shieldAlert,
+                    size: r.sp(22),
+                    color: AppColors.error,
+                  ),
+                ),
+                HGapPx(12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Report ${widget.shop.name}',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(18),
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                          height: 1.25,
+                        ),
+                      ),
+                      VGapPx(6),
+                      Text(
+                        'Tell us if this listing looks fraudulent or fake. Reports are reviewed by the team.',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(13),
+                          fontWeight: FontWeight.w400,
+                          color: AppColors.textSecondary,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            VGapPx(16),
+            for (final option in _reportReasonOptions) ...[
+              _ShopReportReasonTile(
+                label: option.label,
+                icon: option.icon,
+                iconColor: option.color,
+                iconBgColor: option.bgColor,
+                selected: _selectedReason == option.reason,
+                onTap: () => setState(() => _selectedReason = option.reason),
+              ),
+              VGapPx(8),
+            ],
+            Stack(
+              children: [
+                TextField(
+                  controller: _detailsController,
+                  maxLines: 4,
+                  maxLength: 500,
+                  buildCounter: (
+                    _, {
+                    required currentLength,
+                    required isFocused,
+                    required maxLength,
+                  }) =>
+                      null,
+                  onChanged: (_) => setState(() {}),
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(13),
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textPrimary,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'Additional details (optional)',
+                    hintStyle: GoogleFonts.inter(
+                      fontSize: r.sp(13),
+                      fontWeight: FontWeight.w400,
+                      color: AppColors.textMuted,
+                    ),
+                    prefixIcon: Icon(
+                      LucideIcons.pencil,
+                      size: r.sp(18),
+                      color: AppColors.textMuted,
+                    ),
+                    prefixIconConstraints: BoxConstraints(
+                      minWidth: r.rw(44),
+                      minHeight: r.rh(44),
+                    ),
+                    filled: true,
+                    fillColor: AppColors.surface,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(r.radiusLg),
+                      borderSide: const BorderSide(color: AppColors.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(r.radiusLg),
+                      borderSide: const BorderSide(color: AppColors.border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(r.radiusLg),
+                      borderSide: const BorderSide(
+                        color: AppColors.inputBorder,
+                      ),
+                    ),
+                    contentPadding: EdgeInsets.fromLTRB(
+                      r.rw(12),
+                      r.rh(14),
+                      r.rw(12),
+                      r.rh(28),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: r.rw(12),
+                  bottom: r.rh(10),
+                  child: Text(
+                    '$detailsLength/500',
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(11),
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            VGapPx(16),
+            SizedBox(
+              width: double.infinity,
+              height: r.rh(52),
+              child: FilledButton(
+                onPressed: _selectedReason == null
+                    ? null
+                    : () => widget.onSubmit(
+                          _selectedReason!,
+                          details: _detailsController.text,
+                        ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.error,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor:
+                      AppColors.error.withValues(alpha: 0.35),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(r.rw(999)),
+                  ),
+                ),
+                child: Text(
+                  'Submit',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(15),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

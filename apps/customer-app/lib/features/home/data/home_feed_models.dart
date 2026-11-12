@@ -71,6 +71,7 @@ class HomeProductItem {
     required this.placeholderIcon,
     this.shortName,
     this.imageUrl,
+    this.shopId,
   });
 
   final String id;
@@ -82,6 +83,7 @@ class HomeProductItem {
   final Color imageColor;
   final IconData placeholderIcon;
   final String? imageUrl;
+  final String? shopId;
 
   String get cardLabel => shortName ?? name;
 }

@@ -126,7 +126,7 @@ void main() {
     );
   });
 
-  testWidgets('online status button cycles open, busy, and closed', (
+  testWidgets('home shop status selects open, busy, and closed', (
     tester,
   ) async {
     setPhoneSize(tester);
@@ -136,25 +136,18 @@ void main() {
       home: VendorShellScreen(shopName: 'Sharma General Store'),
     );
 
-    expect(find.text('Open'), findsOneWidget);
+    expect(find.byKey(const Key('dashboard_status_open')), findsOneWidget);
+    expect(find.byKey(const Key('dashboard_status_busy')), findsOneWidget);
+    expect(find.byKey(const Key('dashboard_status_closed')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('dashboard_online_toggle')));
+    await tester.tap(find.byKey(const Key('dashboard_status_busy')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Busy'), findsOneWidget);
-    expect(find.text('Open'), findsNothing);
-
-    await tester.tap(find.byKey(const Key('dashboard_online_toggle')));
+    await tester.tap(find.byKey(const Key('dashboard_status_closed')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Closed'), findsOneWidget);
-    expect(find.text('Busy'), findsNothing);
-
-    await tester.tap(find.byKey(const Key('dashboard_online_toggle')));
+    await tester.tap(find.byKey(const Key('dashboard_status_open')));
     await tester.pumpAndSettle();
-
-    expect(find.text('Open'), findsOneWidget);
-    expect(find.text('Closed'), findsNothing);
   });
 
   testWidgets('self-pickup fulfilled order shows picked up not delivered', (

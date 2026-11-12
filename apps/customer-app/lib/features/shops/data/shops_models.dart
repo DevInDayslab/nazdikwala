@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../products/data/product_models.dart';
+import '../../products/data/products_mock_data.dart';
+
 enum ShopsFilterType { nearby, topRated, favorites, deals }
 
 enum ShopsQuickFilterType {
@@ -129,6 +132,55 @@ class ShopProductPreview {
   final Color imageColor;
   final IconData placeholderIcon;
   final String? imageUrl;
+
+  ProductDetail toProductDetail(ShopItem shop) {
+    final existing = ProductsMockData.tryDetailFor(id);
+    if (existing != null) return existing;
+
+    return ProductDetail(
+      id: id,
+      name: name,
+      subtitle: name,
+      breadcrumbs: ['Home', shop.category ?? 'Shop', name],
+      imageColor: imageColor,
+      placeholderIcon: placeholderIcon,
+      imageUrl: imageUrl,
+      galleryImageUrls: [?imageUrl],
+      mrp: price,
+      salePrice: price,
+      discountPercent: 0,
+      savingsLabel: '',
+      rating: shop.rating ?? 4.4,
+      reviewCount: 0,
+      seller: ProductSellerInfo(
+        shopId: shop.id,
+        name: shop.name,
+        rating: shop.rating ?? 4.4,
+        distance: shop.distance ?? '',
+        imageUrl: shop.imageUrl,
+        imageColor: shop.imageColor,
+        placeholderIcon: shop.placeholderIcon,
+        latitude: shop.latitude,
+        longitude: shop.longitude,
+        address: shop.address,
+        locality: shop.locality,
+      ),
+      fulfillmentOptions: [
+        const ProductFulfillmentOption(
+          type: ProductFulfillmentType.pickup,
+          title: 'Pickup by Self',
+          subtitle: 'No delivery charges',
+        ),
+        if (shop.supportsDelivery)
+          const ProductFulfillmentOption(
+            type: ProductFulfillmentType.delivery,
+            title: 'Delivery by Seller',
+            subtitle: 'Local delivery where available',
+          ),
+      ],
+      information: '$name from ${shop.name}.',
+    );
+  }
 }
 
 class ShopOffer {
