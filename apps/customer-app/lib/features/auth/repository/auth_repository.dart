@@ -11,6 +11,13 @@ abstract class AuthRepository {
     String? phone,
   });
 
+  Future<AuthSession> loginWithApple({
+    required String idToken,
+    String? phone,
+    String? name,
+    String? email,
+  });
+
   Future<void> requestOtp(String phone);
 
   Future<void> checkPhoneAvailability(String phone);

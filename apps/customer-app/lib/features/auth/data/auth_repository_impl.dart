@@ -42,6 +42,26 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<AuthSession> loginWithApple({
+    required String idToken,
+    String? phone,
+    String? name,
+    String? email,
+  }) async {
+    final body = await _apiClient.postJson(
+      '/v1/auth/apple',
+      body: {
+        'idToken': idToken,
+        if (phone != null && phone.isNotEmpty) 'phone': phone,
+        if (name != null && name.isNotEmpty) 'name': name,
+        if (email != null && email.isNotEmpty) 'email': email,
+      },
+    );
+
+    return _sessionFromAuthResponse(body, fallbackPhone: phone ?? '');
+  }
+
+  @override
   Future<void> requestOtp(String phone) async {
     await _apiClient.postJson(
       '/v1/auth/otp/request',
