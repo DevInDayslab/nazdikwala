@@ -10,6 +10,15 @@ import 'package:vendor_app/features/store/presentation/store_screen.dart';
 
 import 'support/vendor_test_harness.dart';
 
+class _TestVendorCouponsNotifier extends VendorCouponsNotifier {
+  _TestVendorCouponsNotifier(this._coupons);
+
+  final List<VendorCoupon> _coupons;
+
+  @override
+  Future<List<VendorCoupon>> build() async => _coupons;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -139,7 +148,9 @@ void main() {
       tester,
       home: ProviderScope(
         overrides: [
-          vendorCouponsProvider.overrideWith((ref) async => [coupon]),
+          vendorCouponsProvider.overrideWith(
+            () => _TestVendorCouponsNotifier([coupon]),
+          ),
         ],
         child: OffersHappyHourScreen(
           onSetCouponActive: (id, isActive) {

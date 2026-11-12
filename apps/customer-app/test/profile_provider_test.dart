@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:customer_app/core/config/app_config.dart';
 import 'package:customer_app/core/network/api_client.dart';
+import 'package:customer_app/core/storage/local_preferences.dart';
 import 'package:customer_app/core/storage/token_storage.dart';
 import 'package:customer_app/features/products/data/products_mock_data.dart';
 import 'package:customer_app/features/profile/application/profile_provider.dart';
 import 'package:customer_app/features/profile/data/profile_models.dart';
+import 'package:customer_app/features/profile/data/profile_photo_local_store.dart';
+import 'package:customer_app/features/profile/data/wallet_local_store.dart';
 import 'package:customer_app/features/profile/data/wallet_models.dart';
 import 'package:customer_app/features/profile/data/wallet_repository.dart';
 import 'package:customer_app/features/profile/repository/profile_repository.dart';
@@ -14,6 +17,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_profile_repository.dart';
+
+Future<ProviderContainer> createApiProfileContainer({
+  List overrides = const [],
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  return ProviderContainer(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      ...overrides,
+    ],
+  );
+}
 
 void main() {
   test('toggleWishlist adds and removes a product', () {
@@ -53,7 +69,10 @@ void main() {
   });
 
   test('saveProfileDetails saves email, gender, and date of birth', () async {
-    final container = ProviderContainer(
+    AppConfig.useApiOverride = true;
+    addTearDown(() => AppConfig.useApiOverride = false);
+
+    final container = await createApiProfileContainer(
       overrides: [
         profileRepositoryProvider.overrideWithValue(FakeProfileRepository()),
       ],
@@ -85,7 +104,7 @@ void main() {
     addTearDown(() {
       if (!slow.gate.isCompleted) slow.gate.complete();
     });
-    final container = ProviderContainer(
+    final container = await createApiProfileContainer(
       overrides: [profileRepositoryProvider.overrideWithValue(slow)],
     );
     addTearDown(container.dispose);
@@ -110,7 +129,7 @@ void main() {
       addTearDown(() => AppConfig.useApiOverride = false);
 
       final fake = FakeProfileRepository();
-      final container = ProviderContainer(
+      final container = await createApiProfileContainer(
         overrides: [profileRepositoryProvider.overrideWithValue(fake)],
       );
       addTearDown(container.dispose);
@@ -135,7 +154,7 @@ void main() {
     addTearDown(() => AppConfig.useApiOverride = false);
 
     final fake = FakeProfileRepository();
-    final container = ProviderContainer(
+    final container = await createApiProfileContainer(
       overrides: [profileRepositoryProvider.overrideWithValue(fake)],
     );
     addTearDown(container.dispose);
@@ -308,6 +327,61 @@ void main() {
     },
   );
 
+  test('build hydrates profile photo URL from local cache', () async {
+    AppConfig.useApiOverride = true;
+    addTearDown(() => AppConfig.useApiOverride = false);
+
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    const userId = 'user-photo-cache';
+    await ProfilePhotoLocalStore(prefs).save(
+      userId: userId,
+      profileImageUrl: '/media/users/avatar.jpg',
+    );
+
+    final container = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    addTearDown(container.dispose);
+
+    expect(
+      container.read(profileProvider).profileImageUrl,
+      '/media/users/avatar.jpg',
+    );
+  });
+
+  test('build hydrates wallet from local cache for active session user', () async {
+    AppConfig.useApiOverride = true;
+    addTearDown(() => AppConfig.useApiOverride = false);
+
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    const userId = 'user-wallet-cache';
+    final txnDate = DateTime(2025, 6, 1);
+    await WalletLocalStore(prefs).save(
+      userId,
+      CustomerWallet(
+        balanceMinor: 12500,
+        transactions: [
+          WalletTransaction(
+            id: 'txn-1',
+            title: 'Top-up',
+            date: txnDate,
+            amount: 125,
+          ),
+        ],
+      ),
+    );
+
+    final container = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    addTearDown(container.dispose);
+
+    expect(container.read(profileProvider).walletBalance, 125);
+    expect(container.read(profileProvider).transactions, hasLength(1));
+  });
+
   test('payPremiumWithWallet activates premium and refreshes wallet', () async {
     AppConfig.useApiOverride = true;
     addTearDown(() => AppConfig.useApiOverride = false);
@@ -342,7 +416,7 @@ class _FakeWalletRepository extends WalletRepository {
 
   @override
   Future<CustomerWallet> getWallet() async {
-    return const CustomerWallet(balanceRupees: 0);
+    return const CustomerWallet(balanceMinor: 0);
   }
 
   @override

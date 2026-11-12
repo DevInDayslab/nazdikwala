@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/config/device_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../orders/data/orders_local_store.dart';
+import '../../profile/data/profile_photo_local_store.dart';
+import '../../profile/data/wallet_local_store.dart';
 import '../data/auth_repository_impl.dart';
 import '../data/device_registration.dart';
 import '../domain/auth_session.dart';
@@ -15,6 +18,9 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return AuthRepositoryImpl(
     ref.watch(apiClientProvider),
     ref.watch(tokenStorageProvider),
+    walletLocalStore: ref.watch(walletLocalStoreProvider),
+    ordersLocalStore: ref.watch(ordersLocalStoreProvider),
+    profilePhotoLocalStore: ref.watch(profilePhotoLocalStoreProvider),
   );
 });
 

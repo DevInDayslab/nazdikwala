@@ -120,15 +120,37 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  OrderDetails _optimisticFulfillmentStep(
+    OrderDetails prior, {
+    RiderAssignment? rider,
+  }) {
+    final advanced = prior.advanceStep(rider: rider);
+    final apiStatus = prior.markReadyApiStatus ?? prior.dispatchApiStatus;
+    if (apiStatus == null) return advanced;
+    return advanced.copyWith(orderStatus: apiStatus, rider: rider);
+  }
+
+  OrderDetails _optimisticPaymentConfirmation(
+    OrderDetails prior, {
+    required bool received,
+  }) {
+    return prior.copyWith(
+      paymentStatus: received ? 'VENDOR_PAYMENT_CONFIRMED' : 'DISPUTED',
+    );
+  }
+
   Future<void> _markReadyForPickup() async {
     if (!_details.canMarkReadyForPickup) return;
     if (widget.onMarkReadyForPickup != null) {
+      final prior = _details;
+      setState(() => _details = _optimisticFulfillmentStep(prior));
       try {
-        final next = await widget.onMarkReadyForPickup!(_details);
+        final next = await widget.onMarkReadyForPickup!(prior);
         if (!mounted) return;
         setState(() => _details = next);
       } catch (error) {
         if (!mounted) return;
+        setState(() => _details = prior);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(error.toString())),
         );
@@ -148,12 +170,15 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     }
 
     if (widget.onMarkOutForDelivery != null) {
+      final prior = _details;
+      setState(() => _details = _optimisticFulfillmentStep(prior, rider: rider));
       try {
-        final next = await widget.onMarkOutForDelivery!(_details, rider);
+        final next = await widget.onMarkOutForDelivery!(prior, rider);
         if (!mounted) return;
         setState(() => _details = next);
       } catch (error) {
         if (!mounted) return;
+        setState(() => _details = prior);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(error.toString())),
         );
@@ -167,8 +192,12 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   Future<void> _confirmPaymentReceived() async {
     if (!_details.needsVendorPaymentConfirmation) return;
     if (widget.onConfirmPaymentReceived == null) return;
+    final prior = _details;
+    setState(
+      () => _details = _optimisticPaymentConfirmation(prior, received: true),
+    );
     try {
-      final next = await widget.onConfirmPaymentReceived!(_details);
+      final next = await widget.onConfirmPaymentReceived!(prior);
       if (!mounted) return;
       setState(() => _details = next);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -176,6 +205,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       );
     } catch (error) {
       if (!mounted) return;
+      setState(() => _details = prior);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.toString())),
       );
@@ -185,8 +215,12 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   Future<void> _denyPayment() async {
     if (!_details.needsVendorPaymentConfirmation) return;
     if (widget.onDenyPayment == null) return;
+    final prior = _details;
+    setState(
+      () => _details = _optimisticPaymentConfirmation(prior, received: false),
+    );
     try {
-      final next = await widget.onDenyPayment!(_details);
+      final next = await widget.onDenyPayment!(prior);
       if (!mounted) return;
       setState(() => _details = next);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -194,6 +228,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       );
     } catch (error) {
       if (!mounted) return;
+      setState(() => _details = prior);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.toString())),
       );

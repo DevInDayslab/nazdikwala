@@ -239,25 +239,21 @@ class CatalogNotifier extends AsyncNotifier<List<CatalogItem>> {
   }
 
   Future<void> setAvailability(String id, bool isAvailable) async {
-    if (!AppConfig.useApi) {
-      final items = [
-        for (final entry in _currentItems)
-          if (entry.id == id)
-            entry.copyWith(isAvailable: isAvailable)
-          else
-            entry,
-      ];
-      state = AsyncData(items);
-      return;
-    }
-
-    await ref
-        .read(catalogRepositoryProvider)
-        .updateAvailability(id, isAvailable);
+    final previousItems = _currentItems;
     state = AsyncData([
-      for (final entry in _currentItems)
+      for (final entry in previousItems)
         if (entry.id == id) entry.copyWith(isAvailable: isAvailable) else entry,
     ]);
+    if (!AppConfig.useApi) return;
+
+    try {
+      await ref
+          .read(catalogRepositoryProvider)
+          .updateAvailability(id, isAvailable);
+    } on Object {
+      state = AsyncData(previousItems);
+      rethrow;
+    }
   }
 }
 

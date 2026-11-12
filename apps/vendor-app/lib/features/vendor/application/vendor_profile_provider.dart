@@ -46,12 +46,26 @@ class VendorProfileNotifier extends AsyncNotifier<VendorProfile?> {
   }
 
   Future<VendorProfile> setStatus(String status) async {
-    final updated = await ref.read(vendorRepositoryProvider).updateStatus(
+    final current = state.asData?.value;
+    if (current != null && AppConfig.useApi) {
+      state = AsyncData(
+        current.copyWith(
           operationalStatus: status,
-        );
-    state = AsyncData(updated);
-    ref.invalidate(myVendorProvider);
-    return updated;
+          isOpen: status == 'OPEN',
+        ),
+      );
+    }
+    try {
+      final updated = await ref.read(vendorRepositoryProvider).updateStatus(
+            operationalStatus: status,
+          );
+      state = AsyncData(updated);
+      ref.invalidate(myVendorProvider);
+      return updated;
+    } on Object {
+      if (current != null) state = AsyncData(current);
+      rethrow;
+    }
   }
 
   Future<VendorProfile> setOnline(bool online) =>
@@ -109,12 +123,21 @@ class VendorProfileNotifier extends AsyncNotifier<VendorProfile?> {
       state = AsyncData(preview);
       return preview;
     }
-    final updated = await ref.read(vendorRepositoryProvider).updateProfile({
-      'isLateNight': enabled,
-    });
-    state = AsyncData(updated);
-    ref.invalidate(myVendorProvider);
-    return updated;
+    final current = state.asData?.value;
+    if (current != null) {
+      state = AsyncData(current.copyWith(isLateNight: enabled));
+    }
+    try {
+      final updated = await ref.read(vendorRepositoryProvider).updateProfile({
+        'isLateNight': enabled,
+      });
+      state = AsyncData(updated);
+      ref.invalidate(myVendorProvider);
+      return updated;
+    } on Object {
+      if (current != null) state = AsyncData(current);
+      rethrow;
+    }
   }
 }
 

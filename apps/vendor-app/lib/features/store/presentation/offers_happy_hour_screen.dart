@@ -122,7 +122,6 @@ class _OffersHappyHourScreenState extends ConsumerState<OffersHappyHourScreen> {
           discountPercent: discount,
           minOrderMinor: minOrder * 100,
         );
-        ref.invalidate(vendorCouponsProvider);
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

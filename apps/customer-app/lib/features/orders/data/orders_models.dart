@@ -152,6 +152,7 @@ class ActiveOrder {
     required this.activityType,
     required this.locality,
     required this.totalAmount,
+    required this.placedAt,
     this.imageUrl,
     this.itemCount,
     this.etaMinutes,
@@ -184,6 +185,7 @@ class ActiveOrder {
   final OrderActivityType activityType;
   final String locality;
   final int totalAmount;
+  final DateTime placedAt;
   final int? savedAmount;
   final bool isFood;
   final List<OrderLineItem> items;
@@ -215,6 +217,7 @@ class ActiveOrder {
       activityType: activityType,
       locality: locality,
       totalAmount: totalAmount,
+      placedAt: placedAt,
       imageUrl: imageUrl,
       itemCount: itemCount,
       etaMinutes: clearEta ? null : etaMinutes ?? this.etaMinutes,

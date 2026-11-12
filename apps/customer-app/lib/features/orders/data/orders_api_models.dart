@@ -14,6 +14,8 @@ class OrdersApiMapper {
       fulfillmentType: json['fulfillmentType'] as String?,
       needsPreparation: json['needsPreparation'] as bool? ?? true,
     );
+    final placedAt = DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+        DateTime.now();
     return ActiveOrder(
       id: json['id'] as String,
       orderNumber: json['orderNumber'] as String? ?? '',
@@ -25,6 +27,7 @@ class OrdersApiMapper {
       activityType: _activityType(json['fulfillmentType'] as String?),
       locality: 'Near you',
       totalAmount: _minorToRupee(json['totalAmountMinor']),
+      placedAt: placedAt,
       statusLabel: statusLabel,
       showDetailedTracking: _isTrackable(status),
       shopId: vendorId.isEmpty ? null : vendorId,

@@ -1,13 +1,27 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/token_storage.dart';
+import '../../orders/data/orders_local_store.dart';
+import '../../profile/data/profile_photo_local_store.dart';
+import '../../profile/data/wallet_local_store.dart';
 import '../domain/auth_session.dart';
 import '../repository/auth_repository.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
-  AuthRepositoryImpl(this._apiClient, this._tokenStorage);
+  AuthRepositoryImpl(
+    this._apiClient,
+    this._tokenStorage, {
+    WalletLocalStore? walletLocalStore,
+    OrdersLocalStore? ordersLocalStore,
+    ProfilePhotoLocalStore? profilePhotoLocalStore,
+  })  : _walletLocalStore = walletLocalStore,
+        _ordersLocalStore = ordersLocalStore,
+        _profilePhotoLocalStore = profilePhotoLocalStore;
 
   final ApiClient _apiClient;
   final TokenStorage _tokenStorage;
+  final WalletLocalStore? _walletLocalStore;
+  final OrdersLocalStore? _ordersLocalStore;
+  final ProfilePhotoLocalStore? _profilePhotoLocalStore;
 
   @override
   Future<AuthSession> loginWithMsg91Token({
@@ -113,10 +127,14 @@ class AuthRepositoryImpl implements AuthRepository {
     );
 
     final user = body['user'] as Map<String, dynamic>? ?? {};
+    final userId = user['id'] as String? ?? '';
+    await _walletLocalStore?.prepareSessionUser(userId);
+    await _ordersLocalStore?.prepareSessionUser(userId);
+    await _profilePhotoLocalStore?.prepareSessionUser(userId);
     return AuthSession(
       accessToken: sessionAccessToken,
       refreshToken: refreshToken,
-      userId: user['id'] as String? ?? '',
+      userId: userId,
       phone: user['phone'] as String? ?? fallbackPhone,
       name: user['name'] as String?,
     );
@@ -136,5 +154,8 @@ class AuthRepositoryImpl implements AuthRepository {
       }
     }
     await _tokenStorage.clear();
+    await _walletLocalStore?.clear();
+    await _ordersLocalStore?.clear();
+    await _profilePhotoLocalStore?.clear();
   }
 }

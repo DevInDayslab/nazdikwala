@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_url_resolver.dart';
 import '../../discovery/application/discovery_provider.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../orders/data/orders_mock_data.dart';
@@ -12,6 +13,8 @@ import '../data/profile_models.dart';
 import '../data/profile_repository_impl.dart';
 import '../data/wallet_models.dart';
 import '../data/wallet_repository.dart';
+import '../data/profile_photo_local_store.dart';
+import '../data/wallet_local_store.dart';
 import '../data/wishlist_local_store.dart';
 import '../repository/profile_repository.dart';
 
@@ -43,7 +46,15 @@ class ProfileNotifier extends Notifier<ProfileState> {
   ProfileState build() {
     final saved = _readSavedWishlist();
     if (AppConfig.useApi) {
-      return ProfileState(wishlist: saved ?? const []);
+      final cachedWallet = _readCachedWallet();
+      final cachedPhoto = _readCachedProfilePhoto();
+      return ProfileState(
+        wishlist: saved ?? const [],
+        userId: cachedWallet?.userId ?? cachedPhoto?.userId ?? '',
+        profileImageUrl: cachedPhoto?.displayUrl,
+        walletBalance: cachedWallet?.balanceRupees ?? 0,
+        transactions: cachedWallet?.transactions ?? const [],
+      );
     }
     return ProfileState(
       name: 'Rahul Sharma',
@@ -75,6 +86,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
       isLoading: false,
       errorMessage: null,
     );
+    unawaited(_syncProfilePhotoCache(profile.id, profile.profileImageUrl));
   }
 
   Future<void> loadProfile({bool force = false}) async {
@@ -86,22 +98,26 @@ class ProfileNotifier extends Notifier<ProfileState> {
       var profile = await _repository.getMe();
       profile = await _ensureProfileDetails(profile);
       _applyUserProfile(profile);
+      await _prepareWalletSession(profile.id);
+      await _prepareProfilePhotoSession(profile.id);
 
       final secondary = await Future.wait<dynamic>([
         _repository.listAddresses(),
         _repository.listFavorites(),
-        _loadWallet(),
+        _fetchWallet(),
       ]);
       final addresses = secondary[0] as List<SavedAddress>;
       final favorites = secondary[1] as List<FavoriteShop>;
-      final wallet = secondary[2] as CustomerWallet;
+      final wallet = secondary[2] as CustomerWallet?;
 
       state = state.copyWith(
         addresses: SavedAddress.dedupe(addresses),
         favorites: favorites,
-        walletBalance: wallet.balanceRupees,
-        transactions: wallet.transactions,
       );
+      if (wallet != null) {
+        _applyWalletToState(wallet);
+        unawaited(_persistWallet(profile.id, wallet));
+      }
       unawaited(_seedFavoritesIfEmpty(favorites));
       unawaited(refreshSubscription());
     } catch (error) {
@@ -203,6 +219,13 @@ class ProfileNotifier extends Notifier<ProfileState> {
     final url = await _repository.uploadProfileImage(bytes);
     final profile = await _repository.updateProfile(profileImageUrl: url);
     _applyUserProfile(profile);
+    unawaited(
+      _persistProfilePhoto(
+        profile.id,
+        profile.profileImageUrl,
+        imageBytes: bytes,
+      ),
+    );
   }
 
   Future<void> saveProfileDetails({
@@ -450,11 +473,11 @@ class ProfileNotifier extends Notifier<ProfileState> {
     );
   }
 
-  Future<CustomerWallet> _loadWallet() async {
+  Future<CustomerWallet?> _fetchWallet() async {
     try {
       return await _walletRepository.getWallet();
     } catch (_) {
-      return const CustomerWallet(balanceRupees: 0);
+      return null;
     }
   }
 
@@ -462,11 +485,15 @@ class ProfileNotifier extends Notifier<ProfileState> {
     if (!AppConfig.useApi) {
       return;
     }
-    final wallet = await _loadWallet();
-    state = state.copyWith(
-      walletBalance: wallet.balanceRupees,
-      transactions: wallet.transactions,
-    );
+    final wallet = await _fetchWallet();
+    if (wallet == null) {
+      return;
+    }
+    _applyWalletToState(wallet);
+    final userId = state.userId;
+    if (userId.isNotEmpty) {
+      unawaited(_persistWallet(userId, wallet));
+    }
   }
 
   Future<WalletTopUpSession> createWalletTopUp(int amountRupees) {
@@ -483,10 +510,11 @@ class ProfileNotifier extends Notifier<ProfileState> {
       razorpayPaymentId: razorpayPaymentId,
       razorpaySignature: razorpaySignature,
     );
-    state = state.copyWith(
-      walletBalance: wallet.balanceRupees,
-      transactions: wallet.transactions,
-    );
+    _applyWalletToState(wallet);
+    final userId = state.userId;
+    if (userId.isNotEmpty) {
+      unawaited(_persistWallet(userId, wallet));
+    }
   }
 
   Future<PremiumCheckoutSession> startPremiumCheckout() {
@@ -627,6 +655,125 @@ class ProfileNotifier extends Notifier<ProfileState> {
     }
   }
 
+  CachedCustomerWallet? _readCachedWallet() {
+    try {
+      return ref.read(walletLocalStoreProvider).loadForActiveSession();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _prepareWalletSession(String userId) async {
+    if (userId.isEmpty) return;
+    try {
+      await ref.read(walletLocalStoreProvider).prepareSessionUser(userId);
+    } catch (_) {
+      // SharedPreferences may be unavailable in tests.
+    }
+  }
+
+  void _applyWalletToState(CustomerWallet wallet) {
+    state = state.copyWith(
+      walletBalance: wallet.balanceRupees,
+      transactions: wallet.transactions,
+    );
+  }
+
+  Future<void> _persistWallet(String userId, CustomerWallet wallet) async {
+    try {
+      await ref.read(walletLocalStoreProvider).save(userId, wallet);
+    } catch (_) {
+      // Tests without SharedPreferences keep an in-memory wallet only.
+    }
+  }
+
+  Future<void> _clearWalletCache() async {
+    try {
+      await ref.read(walletLocalStoreProvider).clear();
+    } catch (_) {
+      // Ignore cache cleanup failures during logout.
+    }
+  }
+
+  CachedProfilePhoto? _readCachedProfilePhoto() {
+    try {
+      return ref.read(profilePhotoLocalStoreProvider).loadForActiveSession();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _prepareProfilePhotoSession(String userId) async {
+    if (userId.isEmpty) return;
+    try {
+      await ref.read(profilePhotoLocalStoreProvider).prepareSessionUser(userId);
+    } catch (_) {}
+  }
+
+  Future<void> _syncProfilePhotoCache(String userId, String? profileImageUrl) async {
+    await _persistProfilePhoto(userId, profileImageUrl);
+  }
+
+  Future<void> _persistProfilePhoto(
+    String userId,
+    String? profileImageUrl, {
+    List<int>? imageBytes,
+  }) async {
+    if (userId.isEmpty) return;
+    final store = ref.read(profilePhotoLocalStoreProvider);
+    if (imageBytes != null && imageBytes.isNotEmpty) {
+      try {
+        await store.save(
+          userId: userId,
+          profileImageUrl: profileImageUrl,
+          imageBytes: imageBytes,
+        );
+      } catch (_) {}
+      return;
+    }
+
+    final remote = profileImageUrl?.trim();
+    if (remote == null || remote.isEmpty) {
+      try {
+        await store.save(userId: userId, profileImageUrl: null);
+      } catch (_) {}
+      return;
+    }
+
+    final cached = store.loadForActiveSession();
+    if (cached?.profileImageUrl == remote && cached!.hasLocalFile) {
+      try {
+        await store.save(
+          userId: userId,
+          profileImageUrl: remote,
+          localFilePath: cached.localFilePath,
+        );
+      } catch (_) {}
+      return;
+    }
+
+    try {
+      final client = ref.read(apiClientProvider);
+      final resolved = ApiUrlResolver.resolve(remote) ?? remote;
+      final bytes = await client.getBytes(resolved);
+      await store.save(
+        userId: userId,
+        profileImageUrl: remote,
+        imageBytes: bytes,
+      );
+    } catch (_) {
+      try {
+        await store.save(userId: userId, profileImageUrl: remote);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _clearProfilePhotoCache() async {
+    try {
+      await ref.read(profilePhotoLocalStoreProvider).clear();
+    } catch (_) {}
+  }
+
   Future<void> deleteAccount() async {
     if (!AppConfig.useApi) {
       reset();
@@ -638,6 +785,8 @@ class ProfileNotifier extends Notifier<ProfileState> {
 
   void reset() {
     if (AppConfig.useApi) {
+      unawaited(_clearWalletCache());
+      unawaited(_clearProfilePhotoCache());
       state = const ProfileState();
       return;
     }

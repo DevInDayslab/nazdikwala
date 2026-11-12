@@ -13,6 +13,8 @@ import {
   isTerminalStatus,
   isVendorPaymentConfirmed,
   orderNeedsPreparationFromLines,
+  requiresPaymentBeforeFulfillment,
+  UNPAID_PAYMENT_DEADLINE_MS,
   vendorNeedsPreparation,
 } from "../domain/order-state-machine.js";
 import {
@@ -828,12 +830,26 @@ export class OrderService {
         ? order
         : await this.applyAcceptDeliveryFee(order, input.deliveryFeeMinor);
 
+    const acceptedAt = new Date();
+    const timestamps: {
+      acceptedAt: Date;
+      expiresAt?: Date;
+    } = { acceptedAt };
+    if (
+      requiresPaymentBeforeFulfillment(billed.paymentMode) &&
+      billed.paymentStatus === "PENDING"
+    ) {
+      timestamps.expiresAt = new Date(
+        acceptedAt.getTime() + UNPAID_PAYMENT_DEADLINE_MS,
+      );
+    }
+
     const updated = await this.repos.order.updateOrderStatus({
       orderId,
       fromStatus: billed.orderStatus,
       toStatus: "CONFIRMED",
       changedByUserId: userId,
-      timestamps: { acceptedAt: new Date() },
+      timestamps,
     });
 
     await this.notifyUser({
@@ -1337,6 +1353,35 @@ export class OrderService {
     }
   }
 
+  private async cancelUnpaidPaymentIfNeeded(orderId: string) {
+    const order = await this.repos.order.findById(orderId);
+    if (!order) return;
+    if (order.orderStatus !== "CONFIRMED" || order.paymentStatus !== "PENDING") {
+      return;
+    }
+    if (!requiresPaymentBeforeFulfillment(order.paymentMode)) return;
+    if (!order.expiresAt || order.expiresAt.getTime() > Date.now()) return;
+
+    const updated = await this.repos.order.updateOrderStatus({
+      orderId,
+      fromStatus: order.orderStatus,
+      toStatus: "CANCELLED",
+      reason: "Payment was not received within 30 minutes",
+      timestamps: { cancelledAt: new Date(), expiresAt: null },
+    });
+
+    if (!updated) return;
+
+    await this.notifyUser({
+      userId: order.userId,
+      type: "ORDER_UPDATE",
+      title: "Order cancelled",
+      body: `Order ${order.orderNumber} was cancelled because payment was not completed in time.`,
+      data: { orderId: order.id, event: "payment_timeout_cancelled" },
+    });
+    publishVendorOrderEvent("order.updated", updated);
+  }
+
   private async expireOrderIfNeeded(orderId: string) {
     const order = await this.repos.order.findById(orderId);
     if (!order) return;
@@ -1446,6 +1491,7 @@ export class OrderService {
       ) {
         await this.escalateDirectUpiIfNeeded(order.id);
       }
+      await this.cancelUnpaidPaymentIfNeeded(order.id);
       if (order.orderStatus === "DELIVERED") {
         await this.repos.order.completeIfDelivered(order.id);
       }

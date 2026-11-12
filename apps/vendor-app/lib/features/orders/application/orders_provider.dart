@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_connectivity_recovery.dart';
+import 'vendor_order_optimistic.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
 import '../../dashboard/application/dashboard_provider.dart';
 import 'delivery_contacts_provider.dart';
@@ -68,6 +69,10 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
   }
 
   Future<void> _doRefresh() async {
+    final previous = state;
+    if (previous is AsyncData<VendorOrdersState>) {
+      state = AsyncLoading<VendorOrdersState>().copyWithPrevious(previous);
+    }
     state = await AsyncValue.guard(() async {
       if (!AppConfig.useApi) {
         return const VendorOrdersState(
@@ -89,6 +94,36 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
           next,
           changed: detail,
         );
+  }
+
+  VendorOrderApiDetail _detailForMutation(VendorOrder order, String orderId) {
+    final cached = state.asData?.value.orderDetailsById[orderId];
+    if (cached != null) return cached;
+    return fallbackDetailFromOrder(
+      order,
+      orderId,
+      orderStatus: order.orderStatus ?? 'PENDING_VENDOR_ACCEPTANCE',
+      paymentStatus: order.paymentStatus,
+    );
+  }
+
+  Future<VendorOrderApiDetail> _syncOrderMutation({
+    required VendorOrderApiDetail optimistic,
+    required Future<VendorOrderApiDetail> Function() remote,
+  }) async {
+    final prior = state.asData?.value;
+    _applyDetail(optimistic);
+    try {
+      final detail = await remote();
+      _applyDetail(detail);
+      return detail;
+    } on Object {
+      if (prior != null) {
+        state = AsyncData(prior);
+        ref.read(dashboardProvider.notifier).applyFromOrders(prior);
+      }
+      rethrow;
+    }
   }
 
   Future<VendorOrderApiDetail?> syncRemoteOrder(String orderId) async {
@@ -115,6 +150,19 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
     final detail = await ref.read(ordersRepositoryProvider).getOrder(orderId);
     _applyDetail(detail);
     return detail;
+  }
+
+  VendorOrder? findOrderById(String orderId) {
+    final ordersState = state.asData?.value;
+    if (ordersState == null) return null;
+    for (final order in [
+      ...ordersState.pending,
+      ...ordersState.active,
+      ...ordersState.completed,
+    ]) {
+      if (order.id?.trim() == orderId) return order;
+    }
+    return null;
   }
 
   VendorOrder? findOrderByNumber(String orderNumber) {
@@ -162,23 +210,34 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
       return detail;
     }
 
-    final detail = await ref.read(ordersRepositoryProvider).acceptOrder(
-          vendorId,
-          orderId,
-          deliveryFeeMinor: deliveryFeeMinor,
-        );
-    _applyDetail(detail);
-    return detail;
+    final base = _detailForMutation(order, orderId);
+    final optimistic = optimisticAcceptedDetail(
+      base,
+      deliveryFeeMinor: deliveryFeeMinor,
+    );
+    final repository = ref.read(ordersRepositoryProvider);
+    return _syncOrderMutation(
+      optimistic: optimistic,
+      remote: () => repository.acceptOrder(
+        vendorId,
+        orderId,
+        deliveryFeeMinor: deliveryFeeMinor,
+      ),
+    );
   }
 
   Future<void> rejectOrder(VendorOrder order, {String? reason}) async {
     final vendorId = ref.read(vendorIdProvider);
     if (vendorId == null || !AppConfig.useApi) return;
     final orderId = await _resolveOrderId(order);
-    final detail = await ref
-        .read(ordersRepositoryProvider)
-        .rejectOrder(vendorId, orderId, reason: reason);
-    _applyDetail(detail);
+    final base = _detailForMutation(order, orderId);
+    final optimistic = optimisticRejectedDetail(base);
+    final repository = ref.read(ordersRepositoryProvider);
+    await _syncOrderMutation(
+      optimistic: optimistic,
+      remote: () =>
+          repository.rejectOrder(vendorId, orderId, reason: reason),
+    );
   }
 
   Future<OrderDetails> confirmPaymentForOrder(
@@ -198,12 +257,40 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
     if (vendorId == null) {
       throw StateError('Vendor profile is required to confirm payment');
     }
-    await ref.read(ordersRepositoryProvider).confirmPayment(
+    final cached = state.asData?.value.orderDetailsById[orderId];
+    final listOrder = findOrderById(orderId);
+    final base = cached ??
+        fallbackDetailFromOrder(
+          listOrder ??
+              VendorOrder(
+                id: orderId,
+                orderNumber: orderId,
+                customerName: 'Customer',
+                itemCount: 1,
+                totalLabel: '₹0',
+                status: VendorListOrderStatus.preparing,
+                deliveryType: VendorOrderDeliveryType.delivery,
+              ),
+          orderId,
+          orderStatus: listOrder?.orderStatus ?? 'CONFIRMED',
+          paymentStatus: listOrder?.paymentStatus,
+        );
+    final optimistic = optimisticPaymentConfirmationDetail(
+      base,
+      received: received,
+    );
+    final repository = ref.read(ordersRepositoryProvider);
+    final detail = await _syncOrderMutation(
+      optimistic: optimistic,
+      remote: () async {
+        await repository.confirmPayment(
           orderId,
           received: received,
           vendorId: vendorId,
         );
-    final detail = await loadOrderDetail(orderId);
+        return repository.getOrder(orderId);
+      },
+    );
     return detail.toOrderDetails();
   }
 
@@ -216,11 +303,14 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
       throw StateError('Vendor profile is required to update orders');
     }
     final orderId = await _resolveOrderId(order);
-    final detail = await ref
-        .read(ordersRepositoryProvider)
-        .updateOrderStatus(vendorId, orderId, toStatus);
-    _applyDetail(detail);
-    return detail;
+    final base = _detailForMutation(order, orderId);
+    final optimistic = optimisticOrderStatusDetail(base, toStatus);
+    final repository = ref.read(ordersRepositoryProvider);
+    return _syncOrderMutation(
+      optimistic: optimistic,
+      remote: () =>
+          repository.updateOrderStatus(vendorId, orderId, toStatus),
+    );
   }
 
   Future<VendorOrderApiDetail> updateRider(
@@ -232,25 +322,61 @@ class OrdersNotifier extends AsyncNotifier<VendorOrdersState> {
       throw StateError('API is disabled');
     }
     final orderId = await _resolveOrderId(order);
-    final detail = await ref.read(ordersRepositoryProvider).updateRider(
-          orderId,
-          riderName: riderName,
-          riderPhone: riderPhone,
-        );
-    _applyDetail(detail);
+    final base = _detailForMutation(order, orderId);
+    final optimistic = patchVendorOrderDetail(
+      base,
+      riderName: riderName,
+      riderPhone: riderPhone,
+    );
+    final repository = ref.read(ordersRepositoryProvider);
+    final detail = await _syncOrderMutation(
+      optimistic: optimistic,
+      remote: () => repository.updateRider(
+        orderId,
+        riderName: riderName,
+        riderPhone: riderPhone,
+      ),
+    );
     ref.invalidate(deliveryContactsProvider);
     return detail;
   }
 
   Future<OrderDetails> assignPlatformDelivery(String orderId) async {
-    final detail = await ref
-        .read(ordersRepositoryProvider)
-        .assignPlatformDelivery(orderId);
-    _applyDetail(detail);
+    final cached = state.asData?.value.orderDetailsById[orderId];
+    final repository = ref.read(ordersRepositoryProvider);
+    if (cached == null) {
+      final detail = await repository.assignPlatformDelivery(orderId);
+      _applyDetail(detail);
+      return detail.toOrderDetails();
+    }
+    final optimistic = patchVendorOrderDetail(
+      cached,
+      platformDeliveryStatus: 'REQUESTED',
+    );
+    final detail = await _syncOrderMutation(
+      optimistic: optimistic,
+      remote: () => repository.assignPlatformDelivery(orderId),
+    );
     return detail.toOrderDetails();
   }
 
   Future<OrderDetails> confirmDirectUpiRefund(String orderId) async {
+    final cached = state.asData?.value.orderDetailsById[orderId];
+    if (cached != null) {
+      final optimistic = patchVendorOrderDetail(
+        cached,
+        clearPendingRefund: true,
+      );
+      final repository = ref.read(ordersRepositoryProvider);
+      final detail = await _syncOrderMutation(
+        optimistic: optimistic,
+        remote: () async {
+          await repository.confirmDirectUpiRefund(orderId);
+          return repository.getOrder(orderId);
+        },
+      );
+      return detail.toOrderDetails();
+    }
     await ref.read(ordersRepositoryProvider).confirmDirectUpiRefund(orderId);
     return (await loadOrderDetail(orderId)).toOrderDetails();
   }
