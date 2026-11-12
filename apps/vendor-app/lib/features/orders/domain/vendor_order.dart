@@ -56,7 +56,8 @@ VendorOrderStatusChip resolveVendorOrderStatusChip({
       style: VendorOrderStatusChipStyle.confirmPayment,
     );
   }
-  if (orderStatus == 'CONFIRMED' && !needsPreparation) {
+  if (!needsPreparation &&
+      (orderStatus == 'CONFIRMED' || orderStatus == 'PACKING')) {
     return VendorOrderStatusChip(
       label: isPickup ? 'READY FOR PICKUP' : 'ACCEPTED',
       style: isPickup

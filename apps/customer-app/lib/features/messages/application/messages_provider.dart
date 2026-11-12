@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/chat_sse_client.dart';
+import '../../../core/notifications/push_notification_service.dart';
+import '../../onboarding/application/onboarding_provider.dart';
 import '../data/messages_formatters.dart';
 import '../data/messages_mock_data.dart';
 import '../data/messages_models.dart';
@@ -20,15 +22,22 @@ final messagesUnreadBadgeProvider = Provider<int>((ref) {
 });
 
 class MessagesNotifier extends AsyncNotifier<MessagesState> {
+  static const _inboxPollInterval = Duration(seconds: 12);
+
   ChatSseClient? _chatSse;
   ChatSseClient? _inboxSse;
   String? _watchingConversationId;
   var _inboxWatchActive = false;
+  var _globalInboxSync = false;
+  var _foregroundSync = false;
+  Timer? _inboxPollTimer;
 
   @override
   Future<MessagesState> build() async {
     ref.keepAlive();
     ref.onDispose(() {
+      _inboxPollTimer?.cancel();
+      _inboxPollTimer = null;
       unawaited(_chatSse?.dispose());
       unawaited(_inboxSse?.dispose());
       _chatSse = null;
@@ -63,6 +72,47 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     }
   }
 
+  Future<void> ensureGlobalInboxSync() async {
+    if (!AppConfig.useApi || _globalInboxSync) return;
+    if (!ref.read(onboardingProvider).isAuthenticated) return;
+    _globalInboxSync = true;
+    await startInboxWatch();
+    _syncInboxPolling();
+  }
+
+  Future<void> stopGlobalInboxSync() async {
+    if (!_globalInboxSync) return;
+    _globalInboxSync = false;
+    _inboxPollTimer?.cancel();
+    _inboxPollTimer = null;
+    await stopInboxWatch();
+  }
+
+  void setForegroundSync(bool enabled) {
+    _foregroundSync = enabled;
+    if (enabled && _globalInboxSync && AppConfig.useApi) {
+      unawaited(refresh());
+    }
+    _syncInboxPolling();
+  }
+
+  void _syncInboxPolling() {
+    if (!_globalInboxSync || !_foregroundSync || !AppConfig.useApi) {
+      _inboxPollTimer?.cancel();
+      _inboxPollTimer = null;
+      return;
+    }
+    if (_inboxPollTimer != null) return;
+    _inboxPollTimer = Timer.periodic(_inboxPollInterval, (_) {
+      if (ref.read(apiAvailabilityProvider).isUnreachable) return;
+      unawaited(refresh());
+      final watching = _watchingConversationId;
+      if (watching != null) {
+        unawaited(ensureConversationLoaded(watching, forceRefresh: true));
+      }
+    });
+  }
+
   void setSearchQuery(String query) {
     final current = state.value;
     if (current == null) return;
@@ -90,7 +140,11 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     if (latest == null) return;
     final threads = Map<String, List<ChatMessage>>.from(latest.threads);
     threads[conversationId] = messages.map(_mapMessage).toList();
-    state = AsyncData(latest.copyWith(threads: threads));
+    final conversations = [...latest.conversations];
+    _applyThreadToConversation(conversations, conversationId, threads);
+    state = AsyncData(
+      latest.copyWith(threads: threads, conversations: conversations),
+    );
   }
 
   Future<void> startLiveChat(String conversationId) async {
@@ -201,6 +255,14 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       lastMessageAt: lastMessageAt,
       markIncomingUnread: !viewingThisChat,
     );
+    if (!viewingThisChat && message.sender == MessageSender.seller) {
+      unawaited(
+        _showIncomingMessageNotification(
+          conversationId: conversationId,
+          preview: preview,
+        ),
+      );
+    }
   }
 
   void _handlePresenceChanged(Map<String, dynamic> event) {
@@ -514,6 +576,43 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       lastMessageAt: MessagesFormatters.parseApiTimestamp(summary.lastMessageAt),
       peerPhone: summary.vendorPhone,
       orderId: summary.orderId,
+    );
+  }
+
+  void _applyThreadToConversation(
+    List<Conversation> conversations,
+    String conversationId,
+    Map<String, List<ChatMessage>> threads,
+  ) {
+    final messages = threads[conversationId];
+    if (messages == null || messages.isEmpty) return;
+    final index = conversations.indexWhere((entry) => entry.id == conversationId);
+    if (index < 0) return;
+    final last = messages.last;
+    conversations[index] = conversations[index].copyWith(
+      lastMessagePreview: last.text,
+      lastMessageAt: last.timestamp,
+      timeLabel: MessagesFormatters.relativeListTime(last.timestamp),
+    );
+  }
+
+  Future<void> _showIncomingMessageNotification({
+    required String conversationId,
+    required String preview,
+  }) async {
+    final conversation = state.value?.conversationById(conversationId);
+    final title = conversation?.title.trim().isNotEmpty == true
+        ? conversation!.title
+        : 'New message';
+    final body = preview.trim().isEmpty ? 'Sent you a message' : preview;
+    await PushNotificationService.instance.showLocalBanner(
+      id: conversationId.hashCode,
+      title: title,
+      body: body,
+      payload: {
+        'conversationId': conversationId,
+        'screen': 'messages',
+      },
     );
   }
 

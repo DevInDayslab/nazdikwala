@@ -26,8 +26,6 @@ class ChatHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
     final avatarSize = r.rw(42);
-    final kindColor = conversationKindColor(conversation.kind);
-
     return Container(
       padding: EdgeInsets.fromLTRB(
         r.headerLeadingInset,
@@ -81,42 +79,19 @@ class ChatHeader extends StatelessWidget {
                     color: Colors.white,
                   ),
                 ),
-                VGapPx(3),
-                Row(
-                  children: [
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: r.rw(6),
-                        vertical: r.rh(2),
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(r.radiusSm),
-                      ),
-                      child: Text(
-                        conversationKindLabel(conversation.kind),
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(9),
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
+                if (conversation.presenceLabel.isNotEmpty) ...[
+                  VGapPx(3),
+                  Text(
+                    conversation.presenceLabel,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(11),
+                      fontWeight: FontWeight.w500,
+                      color: conversation.isOnline
+                          ? const Color(0xFF86EFAC)
+                          : Colors.white.withValues(alpha: 0.75),
                     ),
-                    if (conversation.presenceLabel.isNotEmpty) ...[
-                      HGapPx(8),
-                      Text(
-                        conversation.presenceLabel,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(11),
-                          fontWeight: FontWeight.w500,
-                          color: conversation.isOnline
-                              ? const Color(0xFF86EFAC)
-                              : Colors.white.withValues(alpha: 0.75),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -131,15 +106,7 @@ class ChatHeader extends StatelessWidget {
               icon: LucideIcons.info,
               onTap: onInfo!,
             ),
-          ] else if (onCall == null)
-            Container(
-              width: r.rw(8),
-              height: r.rw(8),
-              decoration: BoxDecoration(
-                color: kindColor.withValues(alpha: 0.9),
-                shape: BoxShape.circle,
-              ),
-            ),
+          ],
         ],
       ),
     );

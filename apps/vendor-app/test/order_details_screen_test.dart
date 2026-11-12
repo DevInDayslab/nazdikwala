@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vendor_app/core/theme/app_colors.dart';
@@ -291,6 +293,71 @@ void main() {
     expect(find.text('Start Preparing'), findsNothing);
     expect(find.text('Mark Out for Delivery'), findsNothing);
     expect(find.text('Preparing order'), findsNothing);
+  });
+
+  testWidgets('detailsLoader shows loading until data arrives', (tester) async {
+    setPhoneSize(tester);
+
+    final completer = Completer<OrderDetails>();
+    addTearDown(() {
+      if (!completer.isCompleted) {
+        completer.complete(OrderDetails.fromVendorOrder(
+          const VendorOrder(
+            orderNumber: '#NW-1',
+            customerName: 'Saksham',
+            itemCount: 1,
+            totalLabel: '₹13',
+            status: VendorListOrderStatus.preparing,
+            deliveryType: VendorOrderDeliveryType.pickup,
+            fulfillmentType: 'SELF_PICKUP',
+            needsPreparation: false,
+            orderStatus: 'CONFIRMED',
+          ),
+        ));
+      }
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OrderDetailsScreen(
+          details: OrderDetails.fromVendorOrder(
+            const VendorOrder(
+              orderNumber: '#NW-1',
+              customerName: 'Placeholder',
+              itemCount: 1,
+              totalLabel: '₹0',
+              status: VendorListOrderStatus.preparing,
+              deliveryType: VendorOrderDeliveryType.pickup,
+              fulfillmentType: 'SELF_PICKUP',
+            ),
+          ),
+          detailsLoader: () => completer.future,
+        ),
+      ),
+    );
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Placeholder'), findsNothing);
+
+    completer.complete(
+      OrderDetails.fromVendorOrder(
+        const VendorOrder(
+          orderNumber: '#NW-1',
+          customerName: 'Saksham Kochhar',
+          itemCount: 1,
+          totalLabel: '₹13',
+          status: VendorListOrderStatus.preparing,
+          deliveryType: VendorOrderDeliveryType.pickup,
+          fulfillmentType: 'SELF_PICKUP',
+          needsPreparation: false,
+          orderStatus: 'CONFIRMED',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Saksham Kochhar'), findsOneWidget);
   });
 
   testWidgets('preparing order opens details from shell', (tester) async {

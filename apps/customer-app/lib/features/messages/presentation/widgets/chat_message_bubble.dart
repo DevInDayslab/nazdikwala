@@ -209,17 +209,6 @@ class ChatMessageBubble extends StatelessWidget {
           crossAxisAlignment:
               isOutgoing ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
-            if (!isGroupedWithPrevious) ...[
-              Text(
-                isOutgoing ? 'You' : 'Seller',
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(10),
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textMuted,
-                ),
-              ),
-              VGapPx(4),
-            ],
             Container(
               padding: EdgeInsets.symmetric(
                 horizontal: message.mediaUrl == null ? r.rw(14) : r.rw(6),

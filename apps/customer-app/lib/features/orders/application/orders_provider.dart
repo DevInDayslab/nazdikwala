@@ -107,9 +107,29 @@ class OrdersNotifier extends Notifier<OrdersState> {
     });
     ref.keepAlive();
 
+    ref.listen<bool>(
+      onboardingProvider.select((state) => state.isAuthenticated),
+      (previous, next) {
+        if (!AppConfig.useApi) return;
+        if (next) {
+          _applyCachedOrdersToState();
+          unawaited(_loadFromApi());
+          unawaited(_syncPastOrdersInBackground());
+          _syncPolling();
+          return;
+        }
+        _apiPollTimer?.cancel();
+        _apiPollTimer = null;
+        state = const OrdersState();
+      },
+    );
+
     if (AppConfig.useApi && ref.read(onboardingProvider).isAuthenticated) {
       final cached = _readCachedOrders();
-      Future.microtask(_loadFromApi);
+      Future.microtask(() async {
+        await _loadFromApi();
+        await _syncPastOrdersInBackground();
+      });
       return OrdersState(
         activeOrders: cached?.activeOrders ?? const [],
         reviews: cached?.reviews ?? const {},
@@ -154,6 +174,12 @@ class OrdersNotifier extends Notifier<OrdersState> {
 
   void setForegroundPolling(bool foreground) {
     _foreground = foreground;
+    if (foreground &&
+        AppConfig.useApi &&
+        ref.read(onboardingProvider).isAuthenticated) {
+      unawaited(_loadFromApi());
+      unawaited(_syncPastOrdersInBackground());
+    }
     _syncPolling();
   }
 
@@ -329,9 +355,34 @@ class OrdersNotifier extends Notifier<OrdersState> {
 
   CachedCustomerOrders? _readCachedOrders() {
     try {
-      return ref.read(ordersLocalStoreProvider).loadForActiveSession();
+      final store = ref.read(ordersLocalStoreProvider);
+      final sessionCache = store.loadForActiveSession();
+      if (sessionCache != null) return sessionCache;
+      final userId = _sessionUserId();
+      if (userId.isEmpty) return null;
+      return store.loadForUser(userId);
     } catch (_) {
       return null;
+    }
+  }
+
+  void _applyCachedOrdersToState() {
+    final cached = _readCachedOrders();
+    if (cached == null) return;
+    state = OrdersState(
+      activeOrders: cached.activeOrders,
+      reviews: cached.reviews,
+    );
+  }
+
+  Future<void> _syncPastOrdersInBackground() async {
+    if (!AppConfig.useApi || !ref.read(onboardingProvider).isAuthenticated) {
+      return;
+    }
+    try {
+      await ref.read(pastOrdersProvider.notifier).refresh();
+    } on Object {
+      // Keep cached past orders when the API is unavailable.
     }
   }
 
@@ -396,7 +447,12 @@ class PastOrdersNotifier extends Notifier<List<PastOrder>> {
 
   CachedCustomerOrders? _readCachedOrders() {
     try {
-      return ref.read(ordersLocalStoreProvider).loadForActiveSession();
+      final store = ref.read(ordersLocalStoreProvider);
+      final sessionCache = store.loadForActiveSession();
+      if (sessionCache != null) return sessionCache;
+      final profileId = ref.read(profileProvider).userId;
+      if (profileId.isEmpty) return null;
+      return store.loadForUser(profileId);
     } catch (_) {
       return null;
     }

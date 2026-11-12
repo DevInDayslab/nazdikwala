@@ -42,6 +42,11 @@ class OrdersLocalStore {
     return _loadIfMatchesUser(userId);
   }
 
+  CachedCustomerOrders? loadForUser(String userId) {
+    if (userId.isEmpty) return null;
+    return _loadIfMatchesUser(userId);
+  }
+
   CachedCustomerOrders? _loadIfMatchesUser(String userId) {
     if (!_prefs.containsKey(customerOrdersCacheKey)) {
       return null;

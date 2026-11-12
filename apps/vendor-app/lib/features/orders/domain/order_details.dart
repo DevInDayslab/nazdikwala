@@ -1,5 +1,4 @@
 import '../../../core/constants/customer_preview_photos.dart';
-import 'new_order_request.dart';
 import 'rider_assignment.dart';
 import 'vendor_order.dart';
 
@@ -297,6 +296,7 @@ class OrderDetails {
         currentStep: stepForOrderStatus(
           order.orderStatus,
           listFallback: order.status,
+          needsPreparation: order.needsPreparation,
         ),
         deliveryType: order.deliveryType,
         fulfillmentTypeCode: order.fulfillmentTypeCode,
@@ -307,43 +307,13 @@ class OrderDetails {
       );
     }
 
-    return OrderDetails(
-      orderNumber: order.orderNumber,
-      customerName: order.customerName,
-      customerInitials: _initialsFor(order.customerName),
-      customerPhotoUrl:
-          order.customerPhotoUrl ??
-          CustomerPreviewPhotos.forName(order.customerName),
-      distanceLabel: '1.0 km',
-      phoneLabel: '+91 98000 00000',
-      phoneE164: '+919800000000',
-      items: NewOrderRequest.preview.items
-          .map(
-            (item) => OrderDetailsLineItem(
-              quantity: item.quantity,
-              name: item.name,
-              priceLabel: item.priceLabel,
-            ),
-          )
-          .toList(growable: false),
-      taxesLabel: '₹20',
-      totalLabel: order.totalLabel,
-      currentStep: stepForOrderStatus(
-        order.orderStatus,
-        listFallback: order.status,
-      ),
-      deliveryType: order.deliveryType,
-      fulfillmentTypeCode: order.fulfillmentTypeCode,
-      needsPreparation: order.needsPreparation,
-      orderStatus: order.orderStatus ?? _apiStatusForList(order.status),
-      paymentMode: order.paymentMode,
-      paymentStatus: order.paymentStatus,
-    );
+    return fromVendorOrder(order);
   }
 
   static OrderFulfillmentStep stepForOrderStatus(
     String? orderStatus, {
     VendorListOrderStatus? listFallback,
+    bool needsPreparation = true,
   }) {
     if (orderStatus != null) {
       return switch (orderStatus) {
@@ -353,11 +323,14 @@ class OrderDetails {
         'OUT_FOR_DELIVERY' => OrderFulfillmentStep.outForDelivery,
         'DELIVERED' || 'COMPLETED' => OrderFulfillmentStep.delivered,
         'EXPIRED' || 'CANCELLED' || 'REJECTED' => OrderFulfillmentStep.accepted,
-        _ => OrderFulfillmentStep.preparing,
+        _ => OrderFulfillmentStep.accepted,
       };
     }
     if (listFallback != null) {
-      return _stepForListStatus(listFallback);
+      return _stepForListStatus(
+        listFallback,
+        needsPreparation: needsPreparation,
+      );
     }
     return OrderFulfillmentStep.accepted;
   }
@@ -391,6 +364,7 @@ class OrderDetails {
       currentStep: stepForOrderStatus(
         order.orderStatus,
         listFallback: order.status,
+        needsPreparation: order.needsPreparation,
       ),
       deliveryType: order.deliveryType,
       fulfillmentTypeCode: order.fulfillmentTypeCode,
@@ -422,10 +396,15 @@ class OrderDetails {
     );
   }
 
-  static OrderFulfillmentStep _stepForListStatus(VendorListOrderStatus status) {
+  static OrderFulfillmentStep _stepForListStatus(
+    VendorListOrderStatus status, {
+    bool needsPreparation = true,
+  }) {
     return switch (status) {
       VendorListOrderStatus.pending => OrderFulfillmentStep.accepted,
-      VendorListOrderStatus.preparing => OrderFulfillmentStep.preparing,
+      VendorListOrderStatus.preparing => needsPreparation
+          ? OrderFulfillmentStep.preparing
+          : OrderFulfillmentStep.accepted,
       VendorListOrderStatus.outForDelivery =>
         OrderFulfillmentStep.outForDelivery,
       VendorListOrderStatus.delivered => OrderFulfillmentStep.delivered,

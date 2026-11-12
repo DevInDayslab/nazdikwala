@@ -15,6 +15,7 @@ import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../auth/application/session_guard.dart';
 import '../../onboarding/application/onboarding_provider.dart';
+import '../../orders/application/orders_provider.dart';
 import '../../orders/presentation/order_detail_navigation.dart';
 import '../../profile/application/profile_provider.dart';
 import '../../profile/data/profile_models.dart';
@@ -265,6 +266,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         cartNotifier.removeSellerItems(widget.sellerId);
       }
       ref.read(profileProvider.notifier).recordPlacedOrder();
+      unawaited(ref.read(ordersProvider.notifier).refresh());
 
       if (order.isRazorpay) {
         openPlacedOrder(order.id);

@@ -385,7 +385,10 @@ class VendorOrderApiDetail {
       ],
       taxesLabel: VendorProduct.formatRupeeMinor(taxesMinor),
       totalLabel: VendorProduct.formatRupeeMinor(summary.totalAmountMinor),
-      currentStep: OrderDetails.stepForOrderStatus(summary.orderStatus),
+      currentStep: OrderDetails.stepForOrderStatus(
+        summary.orderStatus,
+        needsPreparation: summary.needsPreparation,
+      ),
       deliveryType: VendorOrderApiSummary._deliveryType(
         summary.fulfillmentType,
       ),

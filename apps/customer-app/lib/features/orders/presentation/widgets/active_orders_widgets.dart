@@ -13,6 +13,26 @@ import '../../data/orders_formatters.dart';
 import '../../data/orders_models.dart';
 import 'orders_shared_widgets.dart';
 
+String activeOrderStatusMessage(ActiveOrder order) {
+  if (order.statusLabel != null && order.statusLabel!.isNotEmpty) {
+    return order.statusLabel!;
+  }
+  if (order.currentStage == OrderStage.delivered) {
+    if (order.activityType == OrderActivityType.pickup) {
+      return order.deliveredLabel ?? 'Picked up';
+    }
+    return order.deliveredLabel ?? 'Delivered';
+  }
+  return switch (order.currentStage) {
+    OrderStage.initiated => 'Requested',
+    OrderStage.confirmed => 'Confirmed',
+    OrderStage.packing => 'Packing',
+    OrderStage.outForDelivery => 'Out for delivery',
+    OrderStage.delivered =>
+      order.activityType == OrderActivityType.pickup ? 'Picked up' : 'Delivered',
+  };
+}
+
 class ActiveOrdersSliver extends StatelessWidget {
   const ActiveOrdersSliver({
     super.key,
@@ -129,7 +149,7 @@ class ActiveOrderTrackingCard extends ConsumerWidget {
           VGapPx(12),
           OrderFulfillmentStatusRow(
             activityType: order.activityType,
-            statusMessage: _statusMessage(order),
+            statusMessage: activeOrderStatusMessage(order),
           ),
           VGapPx(14),
           if (_delivered && alreadyReviewed)
@@ -153,28 +173,6 @@ class ActiveOrderTrackingCard extends ConsumerWidget {
         ],
       ),
     );
-  }
-
-  static String _statusMessage(ActiveOrder order) {
-    if (order.statusLabel != null && order.statusLabel!.isNotEmpty) {
-      return order.statusLabel!;
-    }
-    if (order.currentStage == OrderStage.delivered) {
-      if (order.activityType == OrderActivityType.pickup) {
-        return order.deliveredLabel ?? 'Picked up';
-      }
-      return order.deliveredLabel ?? 'Delivered';
-    }
-    return switch (order.currentStage) {
-      OrderStage.initiated => 'Requested',
-      OrderStage.confirmed => 'Confirmed',
-      OrderStage.packing => 'Packing',
-      OrderStage.outForDelivery => 'Out for delivery',
-      OrderStage.delivered =>
-        order.activityType == OrderActivityType.pickup
-            ? 'Picked up'
-            : 'Delivered',
-    };
   }
 }
 

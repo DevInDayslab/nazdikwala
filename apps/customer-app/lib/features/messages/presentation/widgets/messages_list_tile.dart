@@ -23,9 +23,6 @@ class MessagesListTile extends StatelessWidget {
     final avatarSize = r.rw(52);
     final isUnread = conversation.hasUnread;
     final unreadCount = conversation.unreadCount;
-    final kindColor = conversationKindColor(conversation.kind);
-    final kindBg = conversationKindBgColor(conversation.kind);
-
     return Material(
       color: isUnread
           ? AppColors.homeNavActive.withValues(alpha: 0.03)
@@ -84,25 +81,6 @@ class MessagesListTile extends StatelessWidget {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: r.rw(7),
-                            vertical: r.rh(2),
-                          ),
-                          decoration: BoxDecoration(
-                            color: kindBg,
-                            borderRadius: BorderRadius.circular(r.radiusSm),
-                          ),
-                          child: Text(
-                            conversationKindLabel(conversation.kind),
-                            style: GoogleFonts.inter(
-                              fontSize: r.sp(9),
-                              fontWeight: FontWeight.w700,
-                              color: kindColor,
-                            ),
-                          ),
-                        ),
-                        HGapPx(8),
                         Expanded(
                           child: Text(
                             conversation.lastMessagePreview,

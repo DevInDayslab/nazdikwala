@@ -10,12 +10,18 @@ import '../../../core/theme/app_colors.dart';
 import '../../cart/application/cart_provider.dart';
 import '../../cart/data/cart_formatters.dart';
 import '../../cart/presentation/cart_navigation.dart';
+import '../../home/application/home_active_order_peek.dart';
+import '../../home/application/home_active_order_peek_dismiss_provider.dart';
+import '../../home/application/home_scroll_peek_provider.dart';
+import '../../home/presentation/widgets/home_active_order_peek_bar.dart';
 import '../../home/presentation/widgets/home_bottom_nav.dart';
 import '../../shops/presentation/widgets/shop_catalogue_widgets.dart';
 import '../../notifications/application/push_notifications_provider.dart';
 import '../../onboarding/application/onboarding_provider.dart';
+import '../../messages/application/messages_provider.dart';
 import '../../orders/application/orders_provider.dart';
 import '../../orders/presentation/order_detail_navigation.dart';
+import '../../orders/presentation/widgets/rate_order_widgets.dart';
 import '../../profile/application/profile_provider.dart';
 import '../application/customer_main_tab_provider.dart';
 
@@ -43,6 +49,8 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
         unawaited(
           initializeCustomerPushNotifications(ref, GoRouter.of(context)),
         );
+        unawaited(ref.read(messagesProvider.notifier).ensureGlobalInboxSync());
+        ref.read(messagesProvider.notifier).setForegroundSync(true);
       }
     });
   }
@@ -63,16 +71,19 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final notifier = ref.read(ordersProvider.notifier);
+    final ordersNotifier = ref.read(ordersProvider.notifier);
+    final messagesNotifier = ref.read(messagesProvider.notifier);
     switch (state) {
       case AppLifecycleState.resumed:
         recoverApiConnectivity(ref);
-        notifier.setForegroundPolling(true);
+        ordersNotifier.setForegroundPolling(true);
+        messagesNotifier.setForegroundSync(true);
       case AppLifecycleState.inactive:
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
       case AppLifecycleState.detached:
-        notifier.setForegroundPolling(false);
+        ordersNotifier.setForegroundPolling(false);
+        messagesNotifier.setForegroundSync(false);
     }
   }
 
@@ -95,8 +106,25 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
         ? HomeNavItem.values[branchIndex]
         : HomeNavItem.home;
     final cart = ref.watch(cartProvider);
-    final showHomeViewCart =
-        selected == HomeNavItem.home && cart.totalItemCount > 0;
+    final cartPeekVisible = ref.watch(homeScrollCartPeekProvider);
+    final dismissedOrderPeekId = ref.watch(homeActiveOrderPeekDismissedProvider);
+    final activeOrder = selected == HomeNavItem.home
+        ? primaryHomeActiveOrder(ref.watch(ordersProvider).activeOrders)
+        : null;
+    final showActiveOrderPeek = isHomeActiveOrderPeekVisible(
+      activeOrder,
+      dismissedOrderPeekId,
+    );
+    final showHomeViewCart = selected == HomeNavItem.home &&
+        cart.totalItemCount > 0 &&
+        cartPeekVisible &&
+        !showActiveOrderPeek;
+
+    ref.listen<HomeNavItem>(customerMainTabIndexProvider, (previous, next) {
+      if (next != HomeNavItem.home) {
+        ref.read(homeScrollCartPeekProvider.notifier).reset();
+      }
+    });
 
     ref.listen<String?>(
       ordersProvider.select((state) => state.pendingReviewOrderId),
@@ -105,8 +133,22 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
           return;
         }
         _shownReviewOrderId = next;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          openOrderDetail(next);
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          if (!mounted) return;
+          final ordersState = ref.read(ordersProvider);
+          final active = ordersState.activeOrders
+              .where((order) => order.id == next)
+              .firstOrNull;
+          final storeName = active?.sellerName ?? 'this store';
+          await showRateOrderSheet(
+            context,
+            orderId: next,
+            storeName: storeName,
+          );
+          if (!mounted) return;
+          if (!ref.read(ordersProvider).isReviewed(next)) {
+            ref.read(ordersProvider.notifier).clearPendingReview();
+          }
         });
       },
     );
@@ -118,12 +160,51 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
         bottomNavigationBar: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (showHomeViewCart)
-              ShopCatalogueViewCartBar(
-                itemCount: cart.totalItemCount,
-                priceLabel: CartFormatters.inr(cart.subtotal),
-                onTap: () => goToCart(context),
-              ),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 340),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                return SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 1),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                );
+              },
+              child: !showActiveOrderPeek || activeOrder == null
+                  ? const SizedBox.shrink(
+                      key: ValueKey<String>('home-order-peek-empty'),
+                    )
+                  : Dismissible(
+                      key: ValueKey<String>('home-order-peek-${activeOrder.id}'),
+                      direction: DismissDirection.horizontal,
+                      onDismissed: (_) {
+                        ref
+                            .read(homeActiveOrderPeekDismissedProvider.notifier)
+                            .dismiss(activeOrder.id);
+                      },
+                      child: HomeActiveOrderPeekBar(
+                        key: ValueKey<String>(activeOrder.id),
+                        order: activeOrder,
+                        onOpen: () => openOrderDetail(activeOrder.id),
+                        onDismiss: () {
+                          ref
+                              .read(
+                                homeActiveOrderPeekDismissedProvider.notifier,
+                              )
+                              .dismiss(activeOrder.id);
+                        },
+                      ),
+                    ),
+            ),
+            _HomeViewCartPeek(
+              visible: showHomeViewCart,
+              itemCount: cart.totalItemCount,
+              priceLabel: CartFormatters.inr(cart.subtotal),
+              onTap: () => goToCart(context),
+            ),
             HomeBottomNav(
               selected: selected,
               cartBadgeCount: cart.totalItemCount,
@@ -143,6 +224,49 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
               },
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeViewCartPeek extends StatelessWidget {
+  const _HomeViewCartPeek({
+    required this.visible,
+    required this.itemCount,
+    required this.priceLabel,
+    required this.onTap,
+  });
+
+  final bool visible;
+  final int itemCount;
+  final String priceLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const duration = Duration(milliseconds: 320);
+    final showBar = visible && itemCount > 0;
+
+    return ClipRect(
+      child: AnimatedAlign(
+        duration: duration,
+        curve: showBar ? Curves.easeOutCubic : Curves.easeInCubic,
+        heightFactor: showBar ? 1 : 0,
+        alignment: Alignment.bottomCenter,
+        child: AnimatedSlide(
+          duration: duration,
+          curve: showBar ? Curves.easeOutCubic : Curves.easeInCubic,
+          offset: showBar ? Offset.zero : const Offset(0, 1),
+          child: IgnorePointer(
+            ignoring: !showBar,
+            child: ShopCatalogueViewCartBar(
+              key: const Key('home-view-cart-peek'),
+              itemCount: itemCount,
+              priceLabel: priceLabel,
+              onTap: onTap,
+            ),
+          ),
         ),
       ),
     );

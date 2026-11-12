@@ -603,6 +603,19 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
             ),
           ),
           VGapPx(16),
+          TextButton(
+            key: const Key('rate-order-sheet-skip'),
+            onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+            child: Text(
+              'Not now',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                fontWeight: FontWeight.w600,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ),
+          VGapPx(4),
           SizedBox(
             width: double.infinity,
             height: r.rh(48),

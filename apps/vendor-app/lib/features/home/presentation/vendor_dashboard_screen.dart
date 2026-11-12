@@ -342,6 +342,7 @@ class _ShopStatusChip extends StatelessWidget {
     final accent = switch (statusCode) {
       'OPEN' => AppColors.success,
       'BUSY' => AppColors.warning,
+      'CLOSED' => AppColors.error,
       _ => AppColors.textMuted,
     };
 
