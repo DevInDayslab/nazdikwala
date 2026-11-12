@@ -1,5 +1,9 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -27,7 +31,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   final _phoneFocusNode = FocusNode();
   bool _isSendingOtp = false;
   bool _isGoogleLoading = false;
+  bool _isAppleLoading = false;
   String? _phoneError;
+
+  bool get _isSocialLoading => _isGoogleLoading || _isAppleLoading;
 
   @override
   void dispose() {
@@ -37,7 +44,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   }
 
   Future<void> _sendOtp() async {
-    if (_isSendingOtp || _isGoogleLoading) return;
+    if (_isSendingOtp || _isSocialLoading) return;
 
     final phone = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
     if (phone.length != 10) {
@@ -84,8 +91,68 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     }
   }
 
+  Future<void> _continueWithApple() async {
+    if (_isSocialLoading || _isSendingOtp) return;
+
+    final phone = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isAppleLoading = true;
+      _phoneError = null;
+    });
+
+    try {
+      final apple = await signInWithAppleAccount(ref);
+      if (apple == null) return;
+
+      final session = await completeAppleLoginSession(
+        ref,
+        idToken: apple.idToken,
+        phone: phone.length == 10 ? phone : null,
+        displayName: apple.displayName,
+        email: apple.email,
+      );
+      if (!mounted) return;
+
+      final linkedPhone = phone.length == 10
+          ? phone
+          : _tenDigitPhoneOrNull(session.phone);
+      if (linkedPhone != null) {
+        ref.read(onboardingProvider.notifier).setPhoneNumber(linkedPhone);
+      }
+
+      await ref
+          .read(onboardingProvider.notifier)
+          .markAuthenticated(fullName: session.name ?? apple.displayName);
+      if (!mounted) return;
+
+      final accessToken = ref.read(tokenStorageProvider).accessTokenOrNull;
+      context.go(
+        resolvePostSplashLocation(
+          onboarding: ref.read(onboardingProvider),
+          accessToken: accessToken,
+        ),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _phoneError = error.message);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _phoneError = error
+            .toString()
+            .replaceFirst('Exception: ', '')
+            .replaceFirst('Bad state: ', '');
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isAppleLoading = false);
+      }
+    }
+  }
+
   Future<void> _continueWithGoogle() async {
-    if (_isGoogleLoading || _isSendingOtp) return;
+    if (_isSocialLoading || _isSendingOtp) return;
 
     final phone = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
     FocusScope.of(context).unfocus();
@@ -282,9 +349,19 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                     ),
                     VGapPx(16),
                     _ContinueWithGoogleButton(
-                      onPressed: _continueWithGoogle,
+                      onPressed: _isAppleLoading || _isSendingOtp
+                          ? null
+                          : _continueWithGoogle,
                       isLoading: _isGoogleLoading,
                     ),
+                    if (!kIsWeb && Platform.isIOS) ...[
+                      VGapPx(12),
+                      _ContinueWithAppleButton(
+                        onPressed: _continueWithApple,
+                        isLoading: _isAppleLoading,
+                        enabled: !_isSendingOtp && !_isGoogleLoading,
+                      ),
+                    ],
                     VGapPx(16),
                     Center(
                       child: Text.rich(
@@ -494,13 +571,39 @@ class _SendOtpButton extends StatelessWidget {
   }
 }
 
+class _ContinueWithAppleButton extends StatelessWidget {
+  const _ContinueWithAppleButton({
+    required this.onPressed,
+    required this.isLoading,
+    required this.enabled,
+  });
+
+  final VoidCallback onPressed;
+  final bool isLoading;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return SizedBox(
+      width: double.infinity,
+      height: r.rh(54),
+      child: SignInWithAppleButton(
+        onPressed: enabled && !isLoading ? onPressed : () {},
+        style: SignInWithAppleButtonStyle.black,
+        borderRadius: BorderRadius.circular(r.radiusSm),
+      ),
+    );
+  }
+}
+
 class _ContinueWithGoogleButton extends StatelessWidget {
   const _ContinueWithGoogleButton({
     required this.onPressed,
     this.isLoading = false,
   });
 
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final bool isLoading;
 
   @override

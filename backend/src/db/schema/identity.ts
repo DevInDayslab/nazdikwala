@@ -14,6 +14,7 @@ export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   phone: varchar("phone", { length: 20 }).unique(),
   email: varchar("email", { length: 255 }),
+  appleSub: varchar("apple_sub", { length: 255 }),
   passwordHash: varchar("password_hash", { length: 255 }),
   name: varchar("name", { length: 255 }),
   profileImageUrl: text("profile_image_url"),
