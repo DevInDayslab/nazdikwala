@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -40,13 +43,30 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   CheckoutPaymentMethod _paymentMethod = CheckoutPaymentMethod.upi;
   bool _isProceeding = false;
+  String? _placeOrderStatus;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(profileProvider.notifier).refreshAddresses();
+      if (AppConfig.useApi) {
+        unawaited(_prewarmCheckoutCartSync());
+      }
     });
+  }
+
+  Future<void> _prewarmCheckoutCartSync() async {
+    if (!ref.read(onboardingProvider).isAuthenticated) {
+      return;
+    }
+    try {
+      await ref
+          .read(cartProvider.notifier)
+          .syncSellerCartIfNeeded(widget.sellerId);
+    } on Object {
+      // Place order retries sync if prewarm failed.
+    }
   }
 
   CartSellerGroup? _sellerGroup(CartState cart) {
@@ -141,7 +161,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       }
     }
 
-    setState(() => _isProceeding = true);
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _isProceeding = true;
+      _placeOrderStatus = 'Preparing…';
+    });
     try {
       if (!AppConfig.useApi) {
         await openCheckoutConfirmation(context, widget.sellerId);
@@ -152,10 +176,23 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       if (!onboarding.isAuthenticated) {
         throw const SessionExpiredException();
       }
-      await ensureApiSession(ref);
 
       final cartNotifier = ref.read(cartProvider.notifier);
-      await cartNotifier.syncSellerCart(widget.sellerId);
+      await Future.wait<void>([
+        ensureApiSession(ref),
+        () async {
+          if (!cartNotifier.isSellerCartServerSynced(widget.sellerId)) {
+            if (mounted) {
+              setState(() => _placeOrderStatus = 'Syncing cart…');
+            }
+          }
+          await cartNotifier.syncSellerCartIfNeeded(widget.sellerId);
+        }(),
+      ]);
+
+      if (mounted) {
+        setState(() => _placeOrderStatus = 'Placing order…');
+      }
 
       final syncedGroup = _sellerGroup(ref.read(cartProvider));
       if (syncedGroup == null) {
@@ -191,11 +228,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             fastDelivery: resolvedSelection.fastDeliveryEnabled,
             couponCode: couponCode,
           );
-      ref.read(profileProvider.notifier).recordPlacedOrder();
-
       var razorpayCaptured = !order.isRazorpay;
       String? paymentMessage;
       if (order.isRazorpay) {
+        if (mounted) {
+          setState(() => _placeOrderStatus = 'Opening payment…');
+        }
         try {
           final profile = ref.read(profileProvider);
           await collectRazorpayForOrder(
@@ -215,6 +253,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         } on ApiException catch (error) {
           paymentMessage = error.message;
         }
+      } else if (mounted) {
+        openPlacedOrder(order.id);
+        HapticFeedback.lightImpact();
       }
 
       if (shouldClearSellerCartAfterPlace(
@@ -223,8 +264,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       )) {
         cartNotifier.removeSellerItems(widget.sellerId);
       }
+      ref.read(profileProvider.notifier).recordPlacedOrder();
 
-      openPlacedOrder(order.id);
+      if (order.isRazorpay) {
+        openPlacedOrder(order.id);
+        HapticFeedback.lightImpact();
+      }
       if (paymentMessage != null) {
         _showMessage(paymentMessage);
       }
@@ -250,7 +295,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       ).showSnackBar(SnackBar(content: Text(message)));
     } finally {
       if (mounted) {
-        setState(() => _isProceeding = false);
+        setState(() {
+          _isProceeding = false;
+          _placeOrderStatus = null;
+        });
       }
     }
   }
@@ -301,6 +349,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 totalPayable: group.itemTotal,
                 selectedMethod: _paymentMethod,
                 isLoading: true,
+                loadingLabel: 'Loading…',
                 onProceed: () {},
               ),
             ],
@@ -452,6 +501,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               totalPayable: totalPayable,
               selectedMethod: _paymentMethod,
               isLoading: _isProceeding,
+              loadingLabel: _placeOrderStatus,
               onProceed: proceedToConfirmation,
             ),
           ],

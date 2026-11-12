@@ -26,6 +26,7 @@ class PushNotificationService {
   String? _currentToken;
   void Function(Map<String, String> payload)? onNotificationTap;
   void Function(Map<String, String> payload)? onForegroundMessage;
+  bool Function(Map<String, String> payload)? foregroundBannerFilter;
 
   String? get currentToken => _currentToken;
 
@@ -121,6 +122,10 @@ class PushNotificationService {
 
     final notification = message.notification;
     if (notification == null) return;
+
+    if (foregroundBannerFilter != null && !foregroundBannerFilter!(payload)) {
+      return;
+    }
 
     final encodedPayload = NotificationDeepLink.encodePayload(payload);
 

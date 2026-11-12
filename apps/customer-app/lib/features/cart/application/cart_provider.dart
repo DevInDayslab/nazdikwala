@@ -7,6 +7,7 @@ import '../../onboarding/application/onboarding_provider.dart';
 import '../../products/data/product_models.dart';
 import '../application/cart_repository_provider.dart';
 import '../application/coupon_repository_provider.dart';
+import '../data/cart_contents_hash.dart';
 import '../data/cart_formatters.dart';
 import '../data/cart_local_store.dart';
 import '../data/cart_mock_data.dart';
@@ -19,6 +20,9 @@ final cartProvider = NotifierProvider<CartNotifier, CartState>(
 
 class CartNotifier extends Notifier<CartState> {
   CartLocalStore get _store => ref.read(cartLocalStoreProvider);
+
+  /// In-memory only: last successful `PUT /v1/cart` payload per shop.
+  final Map<String, String> _serverCartHashBySeller = {};
 
   bool get isApiEnabled => AppConfig.useApi;
 
@@ -88,6 +92,7 @@ class CartNotifier extends Notifier<CartState> {
     }
 
     state = state.copyWith(items: items, clearSyncError: true);
+    _invalidateServerCartSync(product.seller.shopId);
     _persist();
   }
 
@@ -111,12 +116,19 @@ class CartNotifier extends Notifier<CartState> {
   }
 
   void removeItem(String lineKey) {
+    final existing = state.items
+        .where((item) => item.lineKey == lineKey)
+        .map((item) => item.sellerId)
+        .firstOrNull;
     final remaining =
         state.items.where((item) => item.lineKey != lineKey).toList();
     state = state.copyWith(
       items: remaining,
       clearSyncError: true,
     );
+    if (existing != null) {
+      _invalidateServerCartSync(existing);
+    }
     _persist();
   }
 
@@ -174,6 +186,19 @@ class CartNotifier extends Notifier<CartState> {
     _persist();
   }
 
+  bool isSellerCartServerSynced(String sellerId) {
+    final hash = cartContentsHashForSeller(state.items, sellerId);
+    return _serverCartHashBySeller[sellerId] == hash;
+  }
+
+  /// Skips the network round-trip when checkout already synced this cart.
+  Future<void> syncSellerCartIfNeeded(String sellerId) async {
+    if (isSellerCartServerSynced(sellerId)) {
+      return;
+    }
+    await syncSellerCart(sellerId);
+  }
+
   /// Pushes this shop's lines to the server so `POST /v1/orders` can read the cart.
   Future<void> syncSellerCart(String sellerId) async {
     if (!AppConfig.useApi) return;
@@ -200,6 +225,8 @@ class CartNotifier extends Notifier<CartState> {
         items: [...otherItems, ...syncedItems],
         appliedCoupon: state.appliedCoupon,
       );
+      _serverCartHashBySeller[sellerId] =
+          cartContentsHashForSeller(state.items, sellerId);
       _persist();
     } on Object catch (error) {
       state = state.copyWith(syncError: _errorMessage(error));
@@ -212,14 +239,20 @@ class CartNotifier extends Notifier<CartState> {
     return error.toString().replaceFirst('Exception: ', '');
   }
 
+  void _invalidateServerCartSync(String sellerId) {
+    _serverCartHashBySeller.remove(sellerId);
+  }
+
   void _updateQuantity(
     String lineKey,
     CartLineItem Function(CartLineItem item) transform,
   ) {
     var updated = false;
+    String? sellerId;
     final items = <CartLineItem>[];
     for (final item in state.items) {
       if (!updated && item.lineKey == lineKey) {
+        sellerId = item.sellerId;
         items.add(transform(item));
         updated = true;
       } else if (item.lineKey != lineKey) {
@@ -228,6 +261,9 @@ class CartNotifier extends Notifier<CartState> {
     }
 
     state = state.copyWith(items: items, clearSyncError: true);
+    if (sellerId != null) {
+      _invalidateServerCartSync(sellerId);
+    }
     _persist();
   }
 }

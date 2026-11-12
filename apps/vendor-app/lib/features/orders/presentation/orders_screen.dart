@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/customer_avatar.dart';
 import '../domain/vendor_order.dart';
+import 'vendor_order_status_chip_theme.dart';
 
 enum OrdersTab { pending, active, completed }
 
@@ -609,43 +610,13 @@ class _StatusStyle {
 }
 
 _StatusStyle _statusStyle(VendorOrder order) {
-  return switch (order.status) {
-    VendorListOrderStatus.pending => const _StatusStyle(
-      label: 'PENDING',
-      accent: AppColors.pending,
-      background: AppColors.pendingBg,
-    ),
-    VendorListOrderStatus.preparing => const _StatusStyle(
-      label: 'PREPARING',
-      accent: AppColors.vendorDark,
-      background: Color(0xFFEEF1F7),
-    ),
-    VendorListOrderStatus.outForDelivery => const _StatusStyle(
-      label: 'OUT FOR DELIVERY',
-      accent: AppColors.delivered,
-      background: AppColors.deliveredBg,
-    ),
-    VendorListOrderStatus.delivered => _StatusStyle(
-      label: vendorFulfilledChipLabel(isPickup: order.isPickup),
-      accent: AppColors.delivered,
-      background: AppColors.deliveredBg,
-    ),
-    VendorListOrderStatus.notAccepted => const _StatusStyle(
-      label: 'NOT ACCEPTED',
-      accent: AppColors.textSecondary,
-      background: Color(0xFFF3F4F6),
-    ),
-    VendorListOrderStatus.cancelled => const _StatusStyle(
-      label: 'CANCELLED',
-      accent: AppColors.textSecondary,
-      background: Color(0xFFF3F4F6),
-    ),
-    VendorListOrderStatus.rejected => const _StatusStyle(
-      label: 'REJECTED',
-      accent: AppColors.textSecondary,
-      background: Color(0xFFF3F4F6),
-    ),
-  };
+  final chip = order.statusChip;
+  final colors = vendorOrderStatusChipColors(chip.style);
+  return _StatusStyle(
+    label: chip.label,
+    accent: colors.accent,
+    background: colors.background,
+  );
 }
 
 class _StatusBadge extends StatelessWidget {

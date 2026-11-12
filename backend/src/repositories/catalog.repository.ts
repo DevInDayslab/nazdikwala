@@ -149,6 +149,22 @@ export class CatalogRepository {
     return rows[0] ?? null;
   }
 
+  async findProductsWithInventory(productIds: string[]) {
+    const unique = [...new Set(productIds)];
+    if (unique.length === 0) {
+      return new Map<string, { product: typeof products.$inferSelect; inventory: typeof inventory.$inferSelect | null }>();
+    }
+    const rows = await this.db
+      .select({
+        product: products,
+        inventory: inventory,
+      })
+      .from(products)
+      .leftJoin(inventory, eq(inventory.productId, products.id))
+      .where(inArray(products.id, unique));
+    return new Map(rows.map((row) => [row.product.id, row]));
+  }
+
   async listPriceHistory(productId: string, limit = 50) {
     return this.db
       .select()

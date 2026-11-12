@@ -9,6 +9,7 @@ import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/customer_avatar.dart';
 import '../../dashboard/domain/vendor_dashboard.dart';
 import '../../orders/domain/vendor_order.dart';
+import '../../orders/presentation/vendor_order_status_chip_theme.dart';
 import '../../store/domain/store_preview_images.dart';
 
 enum VendorOrderStatus {
@@ -27,8 +28,13 @@ class VendorRecentOrder {
     required this.orderNumber,
     required this.itemCount,
     required this.status,
+    required this.statusChip,
     this.customerPhotoUrl,
     this.fulfillmentType = 'VENDOR_DELIVERY',
+    this.orderStatus,
+    this.paymentStatus,
+    this.paymentMode,
+    this.needsPreparation = true,
   });
 
   final String orderId;
@@ -37,7 +43,12 @@ class VendorRecentOrder {
   final String orderNumber;
   final int itemCount;
   final VendorOrderStatus status;
+  final VendorOrderStatusChip statusChip;
   final String fulfillmentType;
+  final String? orderStatus;
+  final String? paymentStatus;
+  final String? paymentMode;
+  final bool needsPreparation;
 
   String get fulfillmentLabel => vendorFulfillmentLabel(fulfillmentType);
 
@@ -78,6 +89,10 @@ class VendorDashboardScreen extends StatelessWidget {
         orderNumber: '#1032',
         itemCount: 2,
         status: VendorOrderStatus.pending,
+        statusChip: VendorOrderStatusChip(
+          label: 'PENDING',
+          style: VendorOrderStatusChipStyle.pending,
+        ),
       ),
       VendorRecentOrder(
         orderId: 'preview-1031',
@@ -86,6 +101,10 @@ class VendorDashboardScreen extends StatelessWidget {
         orderNumber: '#1031',
         itemCount: 4,
         status: VendorOrderStatus.preparing,
+        statusChip: VendorOrderStatusChip(
+          label: 'PREPARING',
+          style: VendorOrderStatusChipStyle.preparing,
+        ),
       ),
       VendorRecentOrder(
         orderId: 'preview-1029',
@@ -94,6 +113,10 @@ class VendorDashboardScreen extends StatelessWidget {
         orderNumber: '#1029',
         itemCount: 1,
         status: VendorOrderStatus.delivered,
+        statusChip: VendorOrderStatusChip(
+          label: 'DELIVERED',
+          style: VendorOrderStatusChipStyle.delivered,
+        ),
       ),
     ],
     this.onReviewOrders,
@@ -810,10 +833,7 @@ class _RecentOrderTile extends StatelessWidget {
               ),
             ),
             HGapPx(10),
-            _OrderStatusChip(
-              status: order.status,
-              isPickup: vendorIsPickup(order.fulfillmentType),
-            ),
+            _OrderStatusChip(chip: order.statusChip),
           ],
         ),
       ),
@@ -822,60 +842,28 @@ class _RecentOrderTile extends StatelessWidget {
 }
 
 class _OrderStatusChip extends StatelessWidget {
-  const _OrderStatusChip({required this.status, required this.isPickup});
+  const _OrderStatusChip({required this.chip});
 
-  final VendorOrderStatus status;
-  final bool isPickup;
+  final VendorOrderStatusChip chip;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final (label, fg, bg) = switch (status) {
-      VendorOrderStatus.pending => (
-        'PENDING',
-        AppColors.pending,
-        AppColors.pendingBg,
-      ),
-      VendorOrderStatus.preparing => (
-        'PREPARING',
-        AppColors.preparing,
-        AppColors.preparingBg,
-      ),
-      VendorOrderStatus.delivered => (
-        vendorFulfilledChipLabel(isPickup: isPickup),
-        AppColors.delivered,
-        AppColors.deliveredBg,
-      ),
-      VendorOrderStatus.notAccepted => (
-        'NOT ACCEPTED',
-        AppColors.textSecondary,
-        const Color(0xFFF3F4F6),
-      ),
-      VendorOrderStatus.cancelled => (
-        'CANCELLED',
-        AppColors.textSecondary,
-        const Color(0xFFF3F4F6),
-      ),
-      VendorOrderStatus.rejected => (
-        'REJECTED',
-        AppColors.textSecondary,
-        const Color(0xFFF3F4F6),
-      ),
-    };
+    final colors = vendorOrderStatusChipColors(chip.style);
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: r.rw(10), vertical: r.rh(6)),
       decoration: BoxDecoration(
-        color: bg,
+        color: colors.background,
         borderRadius: BorderRadius.circular(r.rw(8)),
       ),
       child: Text(
-        label,
+        chip.label,
         style: GoogleFonts.inter(
           fontSize: r.sp(10),
           fontWeight: FontWeight.w800,
           letterSpacing: 0.3,
-          color: fg,
+          color: colors.accent,
         ),
       ),
     );

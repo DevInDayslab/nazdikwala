@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../cart/presentation/widgets/checkout_razorpay_pay_section.dart';
 import '../../cart/presentation/widgets/direct_upi_payment_section.dart';
@@ -85,34 +87,114 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     }
   }
 
-  Widget _cancelSection(OrderDetail order) {
+  Widget _orderActionsSection(OrderDetail order) {
+    final r = context.r;
     final canCancel = order.canCancelOrder;
+    final showDispute =
+        order.disputes.isEmpty &&
+        (order.paymentStatus == OrderPaymentStatus.disputed ||
+            order.paymentMode == OrderPaymentMode.directUpi);
+
+    final actionLabelStyle = GoogleFonts.inter(
+      fontSize: r.sp(13),
+      fontWeight: FontWeight.w700,
+    );
+    final outlinedStyle = OutlinedButton.styleFrom(
+      foregroundColor: AppColors.homeNavActive,
+      minimumSize: Size(0, r.rh(48)),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(8)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(r.radiusLg),
+      ),
+    );
+    final filledStyle = FilledButton.styleFrom(
+      backgroundColor: AppColors.homeNavActive,
+      foregroundColor: Colors.white,
+      disabledBackgroundColor: AppColors.homeNavActive.withValues(alpha: 0.45),
+      disabledForegroundColor: Colors.white.withValues(alpha: 0.85),
+      minimumSize: Size(0, r.rh(48)),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(8)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(r.radiusLg),
+      ),
+    );
+
+    Future<void> openDispute() async {
+      try {
+        await ref.read(ordersRepositoryProvider).createDispute(
+              orderId: order.id,
+              reason: 'Payment or order issue',
+            );
+        ref.invalidate(orderDetailProvider(widget.orderId));
+      } on Object catch (error) {
+        _showMessage(error.toString());
+      }
+    }
+
+    Widget disputeButton() {
+      return OutlinedButton.icon(
+        key: const Key('order-open-dispute-button'),
+        style: outlinedStyle,
+        onPressed: openDispute,
+        icon: Icon(LucideIcons.triangleAlert, size: r.sp(16)),
+        label: Text(
+          'Open dispute',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: actionLabelStyle,
+        ),
+      );
+    }
+
+    Widget cancelButton() {
+      return FilledButton.icon(
+        key: const Key('order-cancel-button'),
+        style: filledStyle,
+        onPressed:
+            canCancel && !_cancelling ? () => _cancelOrder(order) : null,
+        icon: _cancelling
+            ? SizedBox(
+                height: r.sp(16),
+                width: r.sp(16),
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : Icon(LucideIcons.circleX, size: r.sp(16)),
+        label: Text(
+          _cancelling ? 'Cancelling...' : 'Cancel order',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: actionLabelStyle,
+        ),
+      );
+    }
+
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: context.r.rw(16)),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          OutlinedButton(
-            key: const Key('order-cancel-button'),
-            onPressed: canCancel && !_cancelling
-                ? () => _cancelOrder(order)
-                : null,
-            child: _cancelling
-                ? const SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Cancel order'),
+          if (order.disputes.isNotEmpty) ...[
+            Text('Dispute: ${order.disputes.first.status}'),
+            SizedBox(height: r.rh(10)),
+          ],
+          Row(
+            children: [
+              if (showDispute) Expanded(child: disputeButton()),
+              if (showDispute) HGapPx(10),
+              Expanded(child: cancelButton()),
+            ],
           ),
           if (!canCancel) ...[
-            SizedBox(height: context.r.rh(6)),
+            SizedBox(height: r.rh(6)),
             Text(
               order.cancelBlockedReason,
               key: const Key('order-cancel-blocked-reason'),
               style: TextStyle(
                 color: AppColors.textSecondary,
-                fontSize: context.r.sp(12),
+                fontSize: r.sp(12),
               ),
             ),
           ],
@@ -273,43 +355,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                         ),
                         VGapPx(12),
                       ],
-                      if (order.disputes.isNotEmpty)
-                        Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: context.r.rw(16),
-                          ),
-                          child: Text(
-                            'Dispute: ${order.disputes.first.status}',
-                          ),
-                        )
-                      else if (order.paymentStatus ==
-                              OrderPaymentStatus.disputed ||
-                          order.paymentMode == OrderPaymentMode.directUpi)
-                        Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: context.r.rw(16),
-                          ),
-                          child: OutlinedButton(
-                            onPressed: () async {
-                              try {
-                                await ref
-                                    .read(ordersRepositoryProvider)
-                                    .createDispute(
-                                      orderId: order.id,
-                                      reason: 'Payment or order issue',
-                                    );
-                                ref.invalidate(
-                                  orderDetailProvider(widget.orderId),
-                                );
-                              } on Object catch (error) {
-                                _showMessage(error.toString());
-                              }
-                            },
-                            child: const Text('Open dispute'),
-                          ),
-                        ),
-                      VGapPx(12),
-                      _cancelSection(order),
+                      _orderActionsSection(order),
                       VGapPx(12),
                       OrderDetailsSection(
                         order: order,

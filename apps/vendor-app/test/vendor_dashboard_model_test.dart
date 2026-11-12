@@ -35,6 +35,21 @@ void main() {
     expect(dashboard.nextExpiryAt, isNotNull);
   });
 
+  test('direct UPI pending CONFIRMED recent order chip is awaiting payment', () {
+    final order = VendorDashboardRecentOrder.fromJson({
+      'id': 'order-upi',
+      'customerName': 'Saksham',
+      'orderNumber': '#NW-1',
+      'itemCount': 1,
+      'orderStatus': 'CONFIRMED',
+      'paymentMode': 'DIRECT_UPI',
+      'paymentStatus': 'PENDING',
+      'needsPreparation': false,
+      'fulfillmentType': 'SELF_PICKUP',
+    });
+    expect(order.statusChip.label, 'AWAITING PAYMENT');
+  });
+
   test('EXPIRED recent order maps to not accepted', () {
     final dashboard = VendorDashboard.fromJson({
       'todaySalesMinor': 29300,

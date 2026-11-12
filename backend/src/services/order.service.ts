@@ -425,17 +425,16 @@ export class OrderService {
       if (cached) return cached;
     }
 
-    const vendor = await this.repos.vendor.findVerifiedById(input.vendorId);
+    const [vendor, paymentProfile, cart] = await Promise.all([
+      this.repos.vendor.findVerifiedById(input.vendorId),
+      this.repos.vendor.getPaymentProfile(input.vendorId),
+      this.repos.cart.findActiveCart(userId, input.vendorId),
+    ]);
     if (!vendor) throw notFound("Vendor not found");
     if (vendor.vendorKind !== "SHOP") {
       throw forbidden("Orders are only supported for shop vendors");
     }
-
-    const paymentProfile = await this.repos.vendor.getPaymentProfile(
-      input.vendorId,
-    );
-
-    const cart = await this.repos.cart.findActiveCart(userId, input.vendorId);
+    const needsPrepPromise = this.needsPreparationForVendor(vendor);
     if (!cart) {
       throw badRequest("Cart is empty for this vendor");
     }
@@ -458,6 +457,9 @@ export class OrderService {
     }
 
     let deliveryAddressSnapshot: string | undefined;
+    let deliveryAddressForDistance: Awaited<
+      ReturnType<Repositories["user"]["getAddress"]>
+    > | undefined;
     if (
       input.fulfillmentType === "VENDOR_DELIVERY" ||
       input.fulfillmentType === "PARTNER_DELIVERY"
@@ -470,6 +472,7 @@ export class OrderService {
         input.customerAddressId,
       );
       if (!address) throw badRequest("Invalid delivery address");
+      deliveryAddressForDistance = address;
       deliveryAddressSnapshot = [
         address.addressLine,
         address.landmark,
@@ -480,13 +483,15 @@ export class OrderService {
         .join(", ");
     }
 
+    const productRows = await this.repos.catalog.findProductsWithInventory(
+      cartItems.map((item) => item.productId),
+    );
+
     let subtotalMinor = 0;
     const orderLineItems = [];
 
     for (const cartItem of cartItems) {
-      const row = await this.repos.catalog.findProductWithInventory(
-        cartItem.productId,
-      );
+      const row = productRows.get(cartItem.productId);
       if (!row || row.product.vendorId !== input.vendorId || !row.product.isActive) {
         throw unprocessable("One or more cart items are no longer available");
       }
@@ -677,9 +682,11 @@ export class OrderService {
       orderLineItems.map((item) => ({
         requiresPreparation: item.requiresPreparation,
       })),
-      await this.needsPreparationForVendor(vendor),
+      await needsPrepPromise,
     );
-    const distance = await this.shopCustomerDistance(order, vendor);
+    const distance = deliveryAddressForDistance
+      ? serializeShopCustomerDistance(vendor, deliveryAddressForDistance)
+      : null;
     const actions = this.buildActions(order, paymentProfile);
     const response = {
       order: {

@@ -324,9 +324,13 @@ export class CartService {
       return (await this.getCart(userId)) ?? emptyCart;
     }
 
+    const productRows = await this.repos.catalog.findProductsWithInventory(
+      items.map((item) => item.productId),
+    );
+
     const resolvedItems = [];
     for (const item of items) {
-      const row = await this.repos.catalog.findProductWithInventory(item.productId);
+      const row = productRows.get(item.productId);
       if (!row || row.product.vendorId !== vendorId || !row.product.isActive) {
         throw badRequest("Invalid product for vendor");
       }
