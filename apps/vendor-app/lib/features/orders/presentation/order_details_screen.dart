@@ -56,6 +56,7 @@ class OrderDetailsScreen extends StatefulWidget {
 
 class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   late OrderDetails _details;
+  late bool _hydratingTimeline;
 
   static const _whatsAppGreen = Color(0xFF128C7E);
   static const _whatsAppBg = Color(0xFFE8F8F5);
@@ -64,6 +65,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   void initState() {
     super.initState();
     _details = widget.details;
+    _hydratingTimeline = widget.detailsLoader != null;
     unawaited(_hydrate());
   }
 
@@ -73,8 +75,14 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     try {
       final next = await loader();
       if (!mounted) return;
-      setState(() => _details = next);
+      setState(() {
+        _details = next;
+        _hydratingTimeline = false;
+      });
     } catch (_) {
+      if (mounted) {
+        setState(() => _hydratingTimeline = false);
+      }
       // Keep the list shell if the detail fetch fails.
     }
   }
@@ -338,6 +346,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                       VGapPx(14),
                       _StatusTimelineCard(
                         details: _details,
+                        timelinePending: _hydratingTimeline,
                         onMarkReady: _markReadyForPickup,
                         onMarkOutForDelivery: _markOutForDelivery,
                       ),
@@ -629,13 +638,21 @@ class _StatusTimelineCard extends StatelessWidget {
     required this.details,
     required this.onMarkReady,
     required this.onMarkOutForDelivery,
+    this.timelinePending = false,
   });
 
   final OrderDetails details;
+  final bool timelinePending;
   final VoidCallback onMarkReady;
   final VoidCallback onMarkOutForDelivery;
 
   _StepVisualState _stateFor(OrderFulfillmentStep step) {
+    if (timelinePending) {
+      if (step == OrderFulfillmentStep.accepted) {
+        return _StepVisualState.active;
+      }
+      return _StepVisualState.upcoming;
+    }
     final current = details.currentStep.index;
     final index = step.index;
     if (index < current) return _StepVisualState.completed;

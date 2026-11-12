@@ -9,6 +9,7 @@ import '../../../core/cache/shop_image_memory_cache.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/media_upload_service.dart';
+import '../../../core/notifications/push_notification_service.dart';
 import '../../../core/notifications/vendor_push_navigation.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -45,11 +46,13 @@ import '../../orders/domain/new_order_request.dart';
 import '../../orders/domain/order_details.dart';
 import '../../orders/domain/rider_assignment.dart';
 import '../../orders/domain/vendor_order.dart';
+import '../../orders/presentation/new_order_in_app_popup.dart';
 import '../../orders/presentation/new_order_request_screen.dart';
 import '../../orders/presentation/order_details_screen.dart';
 import '../../orders/presentation/orders_screen.dart';
 import '../../orders/presentation/payment_claimed_screen.dart';
 import '../../store/application/operating_hours_provider.dart';
+import '../../store/application/vendor_notification_preferences_provider.dart';
 import '../../store/domain/operating_hours.dart';
 import '../../store/domain/shop_qr.dart';
 import '../../store/domain/store_preview_images.dart';
@@ -59,6 +62,7 @@ import '../../store/presentation/payment_fulfillment_screen.dart';
 import '../../store/presentation/shop_qr_screen.dart';
 import '../../store/presentation/store_edit_profile_screen.dart';
 import '../../store/presentation/store_screen.dart';
+import '../../store/presentation/vendor_preferences_screen.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
 import '../../vendor/data/vendor_profile_local_store.dart';
 import 'vendor_dashboard_screen.dart';
@@ -91,6 +95,10 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
   late VendorNavItem _selected;
   String? _cycledStatus;
   bool _updatingBranding = false;
+  final Set<String> _trackedPendingOrderKeys = {};
+  bool _pendingOrdersBaselineSet = false;
+  VendorOrder? _newOrderPopup;
+  final List<VendorOrder> _newOrderPopupQueue = [];
 
   String _resolvedShopName() {
     final profile = ref.read(myVendorProvider).asData?.value;
@@ -116,8 +124,19 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
       unawaited(ref.read(vendorOpsSyncProvider.notifier).start());
       VendorPushNavigation.onTap = _handlePushPayload;
       VendorPushNavigation.onForeground = _handleForegroundPush;
+      PushNotificationService.instance.foregroundBannerFilter =
+          _shouldShowForegroundPushBanner;
       unawaited(initializeVendorPushNotifications(ref));
     });
+  }
+
+  bool _shouldShowForegroundPushBanner(Map<String, String> payload) {
+    final prefs = ref.read(vendorNotificationPreferencesProvider);
+    if (prefs.newOrderPushNotifications) return true;
+    final type = payload['type']?.trim();
+    final orderId = payload['orderId']?.trim();
+    if (type == 'new_order') return false;
+    return orderId == null || orderId.isEmpty;
   }
 
   Future<void> _handlePushPayload(Map<String, String> payload) async {
@@ -194,12 +213,68 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
   void dispose() {
     VendorPushNavigation.onTap = null;
     VendorPushNavigation.onForeground = null;
+    PushNotificationService.instance.foregroundBannerFilter = null;
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
+  static String _orderTrackKey(VendorOrder order) {
+    final id = order.id?.trim();
+    if (id != null && id.isNotEmpty) return id;
+    return order.orderNumber.trim();
+  }
+
+  void _syncPendingOrderTracking(VendorOrdersState orders) {
+    for (final order in orders.pending) {
+      final key = _orderTrackKey(order);
+      if (key.isEmpty) continue;
+      if (!_pendingOrdersBaselineSet) {
+        _trackedPendingOrderKeys.add(key);
+        continue;
+      }
+      if (_trackedPendingOrderKeys.contains(key)) continue;
+      _trackedPendingOrderKeys.add(key);
+      _offerNewOrderPopup(order);
+    }
+    if (!_pendingOrdersBaselineSet) {
+      _pendingOrdersBaselineSet = true;
+    }
+  }
+
+  void _offerNewOrderPopup(VendorOrder order) {
+    if (!order.isPending) return;
+    if (!ref.read(vendorNotificationPreferencesProvider).newOrderInAppPopups) {
+      return;
+    }
+    if (_selected == VendorNavItem.orders) return;
+    if (_newOrderPopup != null) {
+      _newOrderPopupQueue.add(order);
+      return;
+    }
+    setState(() => _newOrderPopup = order);
+  }
+
+  void _dismissNewOrderPopup({bool showNext = true}) {
+    setState(() {
+      _newOrderPopup = null;
+      if (showNext && _newOrderPopupQueue.isNotEmpty) {
+        _newOrderPopup = _newOrderPopupQueue.removeAt(0);
+      }
+    });
+  }
+
+  Future<void> _viewNewOrderFromPopup() async {
+    final order = _newOrderPopup;
+    if (order == null) return;
+    _dismissNewOrderPopup();
+    await _openOrder(order);
+  }
+
   void _selectTab(VendorNavItem item) {
     if (_selected == item) return;
+    if (item == VendorNavItem.orders && _newOrderPopup != null) {
+      _dismissNewOrderPopup(showNext: false);
+    }
     setState(() => _selected = item);
   }
 
@@ -340,6 +415,10 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
                 ? VendorOrderDeliveryType.pickup
                 : VendorOrderDeliveryType.delivery,
             fulfillmentType: recentOrder.fulfillmentType,
+            orderStatus: recentOrder.orderStatus,
+            paymentStatus: recentOrder.paymentStatus,
+            paymentMode: recentOrder.paymentMode,
+            needsPreparation: recentOrder.needsPreparation,
           ),
     );
   }
@@ -381,6 +460,12 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
   Future<void> _openPaymentFulfillment() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(builder: (_) => const PaymentFulfillmentScreen()),
+    );
+  }
+
+  Future<void> _openPreferences() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const VendorPreferencesScreen()),
     );
   }
 
@@ -488,6 +573,8 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
         _openGrowthAds();
       case StoreMenuItem.offersHappyHour:
         _openOffersHappyHour();
+      case StoreMenuItem.preferences:
+        _openPreferences();
       case StoreMenuItem.storeProfileQr:
         _openStoreProfileQr();
       case StoreMenuItem.integrationsBillingBaba:
@@ -873,6 +960,17 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
   Widget build(BuildContext context) {
     final messagesBadgeCount = ref.watch(vendorMessagesUnreadBadgeProvider);
     ref.watch(billingBabaIntegrationProvider);
+    ref.listen(ordersProvider, (previous, next) {
+      next.whenData(_syncPendingOrderTracking);
+    });
+    ref.listen(vendorNotificationPreferencesProvider, (previous, next) {
+      if (previous?.newOrderInAppPopups == true &&
+          !next.newOrderInAppPopups &&
+          _newOrderPopup != null) {
+        _dismissNewOrderPopup(showNext: false);
+        _newOrderPopupQueue.clear();
+      }
+    });
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
@@ -880,7 +978,18 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
       ),
       child: Scaffold(
         backgroundColor: AppColors.background,
-        body: _buildBody(),
+        body: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            _buildBody(),
+            if (_newOrderPopup != null)
+              NewOrderInAppPopup(
+                order: _newOrderPopup!,
+                onViewOrder: () => unawaited(_viewNewOrderFromPopup()),
+                onDismiss: () => _dismissNewOrderPopup(),
+              ),
+          ],
+        ),
         bottomNavigationBar: VendorBottomNav(
           selected: _selected,
           messagesBadgeCount: messagesBadgeCount,
@@ -1095,7 +1204,12 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
         VendorDashboardOrderStatus.cancelled => VendorOrderStatus.cancelled,
         VendorDashboardOrderStatus.rejected => VendorOrderStatus.rejected,
       },
+      statusChip: order.statusChip,
       fulfillmentType: order.fulfillmentType,
+      orderStatus: order.orderStatus,
+      paymentStatus: order.paymentStatus,
+      paymentMode: order.paymentMode,
+      needsPreparation: order.needsPreparation,
     );
   }
 

@@ -20,6 +20,7 @@ enum StoreMenuItem {
   postedJobs,
   growthAds,
   offersHappyHour,
+  preferences,
   storeProfileQr,
   integrationsBillingBaba,
   logout,
@@ -185,6 +186,17 @@ class StoreScreen extends StatelessWidget {
                   _MenuSection(
                     title: 'ACCOUNT',
                     children: [
+                      _StoreMenuTile(
+                        key: const Key('store_menu_preferences'),
+                        title: 'Preferences',
+                        subtitle: 'Order alerts, pop-ups & notifications',
+                        icon: LucideIcons.slidersHorizontal,
+                        iconColor: const Color(0xFFEA580C),
+                        iconBackground: const Color(0xFFFFF7ED),
+                        onTap: () =>
+                            onMenuItemTap?.call(StoreMenuItem.preferences),
+                      ),
+                      VGapPx(10),
                       _StoreMenuTile(
                         key: const Key('store_menu_profile_qr'),
                         title: 'Store Profile & QR',

@@ -294,10 +294,16 @@ class OrderDetails {
   static OrderDetails forListOrder(VendorOrder order) {
     if (order.orderNumber == preview.orderNumber) {
       return preview.copyWith(
-        currentStep: _stepForListStatus(order.status),
+        currentStep: stepForOrderStatus(
+          order.orderStatus,
+          listFallback: order.status,
+        ),
         deliveryType: order.deliveryType,
         fulfillmentTypeCode: order.fulfillmentTypeCode,
         needsPreparation: order.needsPreparation,
+        orderStatus: order.orderStatus ?? _apiStatusForList(order.status),
+        paymentMode: order.paymentMode,
+        paymentStatus: order.paymentStatus,
       );
     }
 
@@ -322,23 +328,51 @@ class OrderDetails {
           .toList(growable: false),
       taxesLabel: '₹20',
       totalLabel: order.totalLabel,
-      currentStep: _stepForListStatus(order.status),
+      currentStep: stepForOrderStatus(
+        order.orderStatus,
+        listFallback: order.status,
+      ),
       deliveryType: order.deliveryType,
       fulfillmentTypeCode: order.fulfillmentTypeCode,
       needsPreparation: order.needsPreparation,
+      orderStatus: order.orderStatus ?? _apiStatusForList(order.status),
+      paymentMode: order.paymentMode,
+      paymentStatus: order.paymentStatus,
     );
+  }
+
+  static OrderFulfillmentStep stepForOrderStatus(
+    String? orderStatus, {
+    VendorListOrderStatus? listFallback,
+  }) {
+    if (orderStatus != null) {
+      return switch (orderStatus) {
+        'PENDING_VENDOR_ACCEPTANCE' => OrderFulfillmentStep.accepted,
+        'CONFIRMED' => OrderFulfillmentStep.accepted,
+        'PACKING' => OrderFulfillmentStep.preparing,
+        'OUT_FOR_DELIVERY' => OrderFulfillmentStep.outForDelivery,
+        'DELIVERED' || 'COMPLETED' => OrderFulfillmentStep.delivered,
+        'EXPIRED' || 'CANCELLED' || 'REJECTED' => OrderFulfillmentStep.accepted,
+        _ => OrderFulfillmentStep.preparing,
+      };
+    }
+    if (listFallback != null) {
+      return _stepForListStatus(listFallback);
+    }
+    return OrderFulfillmentStep.accepted;
   }
 
   static OrderDetails fromVendorOrder(VendorOrder order) {
     final name = order.customerName.trim().isEmpty
         ? 'Customer'
         : order.customerName.trim();
+    final apiStatus = order.orderStatus ?? _apiStatusForList(order.status);
     return OrderDetails(
       orderId: order.id,
       orderNumber: order.orderNumber.startsWith('#')
           ? order.orderNumber
           : '#${order.orderNumber}',
-      orderStatus: _apiStatusForList(order.status),
+      orderStatus: apiStatus,
       paymentMode: order.paymentMode,
       paymentStatus: order.paymentStatus,
       customerName: name,
@@ -354,7 +388,10 @@ class OrderDetails {
       ],
       taxesLabel: '—',
       totalLabel: order.totalLabel,
-      currentStep: _stepForListStatus(order.status),
+      currentStep: stepForOrderStatus(
+        order.orderStatus,
+        listFallback: order.status,
+      ),
       deliveryType: order.deliveryType,
       fulfillmentTypeCode: order.fulfillmentTypeCode,
       needsPreparation: order.needsPreparation,
@@ -364,7 +401,7 @@ class OrderDetails {
   static String _apiStatusForList(VendorListOrderStatus status) {
     return switch (status) {
       VendorListOrderStatus.pending => 'PENDING_VENDOR_ACCEPTANCE',
-      VendorListOrderStatus.preparing => 'PACKING',
+      VendorListOrderStatus.preparing => 'CONFIRMED',
       VendorListOrderStatus.outForDelivery => 'OUT_FOR_DELIVERY',
       VendorListOrderStatus.delivered => 'DELIVERED',
       VendorListOrderStatus.notAccepted => 'EXPIRED',

@@ -152,7 +152,7 @@ void main() {
       200,
     );
 
-    final button = tester.widget<OutlinedButton>(
+    final button = tester.widget<FilledButton>(
       find.byKey(const Key('order-cancel-button')),
     );
     expect(button.onPressed, isNotNull);
@@ -178,7 +178,7 @@ void main() {
       200,
     );
 
-    final button = tester.widget<OutlinedButton>(
+    final button = tester.widget<FilledButton>(
       find.byKey(const Key('order-cancel-button')),
     );
     expect(button.onPressed, isNull);

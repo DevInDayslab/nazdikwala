@@ -104,6 +104,7 @@ class VendorOrderApiSummary {
       expiresAt: expiresAt,
       paymentStatus: paymentStatus,
       paymentMode: paymentMode,
+      orderStatus: orderStatus,
       needsPreparation: needsPreparation,
     );
   }
@@ -351,7 +352,7 @@ class VendorOrderApiDetail {
       ],
       taxesLabel: VendorProduct.formatRupeeMinor(taxesMinor),
       totalLabel: VendorProduct.formatRupeeMinor(summary.totalAmountMinor),
-      currentStep: _stepForStatus(summary.orderStatus),
+      currentStep: OrderDetails.stepForOrderStatus(summary.orderStatus),
       deliveryType: VendorOrderApiSummary._deliveryType(
         summary.fulfillmentType,
       ),
@@ -375,17 +376,6 @@ class VendorOrderApiDetail {
     );
   }
 
-  static OrderFulfillmentStep _stepForStatus(String status) {
-    return switch (status) {
-      'PENDING_VENDOR_ACCEPTANCE' => OrderFulfillmentStep.accepted,
-      'CONFIRMED' => OrderFulfillmentStep.accepted,
-      'PACKING' => OrderFulfillmentStep.preparing,
-      'OUT_FOR_DELIVERY' => OrderFulfillmentStep.outForDelivery,
-      'DELIVERED' || 'COMPLETED' => OrderFulfillmentStep.delivered,
-      'EXPIRED' || 'CANCELLED' || 'REJECTED' => OrderFulfillmentStep.accepted,
-      _ => OrderFulfillmentStep.preparing,
-    };
-  }
 }
 
 class VendorOrderApiLineItem {

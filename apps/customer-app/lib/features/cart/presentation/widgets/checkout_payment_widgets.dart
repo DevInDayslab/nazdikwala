@@ -413,12 +413,14 @@ class CheckoutBottomBar extends StatelessWidget {
     required this.onProceed,
     required this.selectedMethod,
     this.isLoading = false,
+    this.loadingLabel,
   });
 
   final int totalPayable;
   final VoidCallback onProceed;
   final CheckoutPaymentMethod selectedMethod;
   final bool isLoading;
+  final String? loadingLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -502,13 +504,32 @@ class CheckoutBottomBar extends StatelessWidget {
                 ),
               ),
               child: isLoading
-                  ? SizedBox(
-                      width: r.rw(22),
-                      height: r.rw(22),
-                      child: const CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: Colors.white,
-                      ),
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: r.rw(18),
+                          height: r.rw(18),
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        ),
+                        if (loadingLabel != null && loadingLabel!.isNotEmpty) ...[
+                          HGapPx(8),
+                          Flexible(
+                            child: Text(
+                              loadingLabel!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: r.sp(13),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     )
                   : Text(
                       'Place order ${CartFormatters.inr(totalPayable)}',

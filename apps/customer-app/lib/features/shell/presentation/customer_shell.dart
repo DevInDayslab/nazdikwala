@@ -8,7 +8,10 @@ import '../../../core/network/api_connectivity_recovery.dart';
 import '../../../core/routing/app_back.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../cart/application/cart_provider.dart';
+import '../../cart/data/cart_formatters.dart';
+import '../../cart/presentation/cart_navigation.dart';
 import '../../home/presentation/widgets/home_bottom_nav.dart';
+import '../../shops/presentation/widgets/shop_catalogue_widgets.dart';
 import '../../notifications/application/push_notifications_provider.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../orders/application/orders_provider.dart';
@@ -91,9 +94,9 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
     final selected = branchIndex >= 0 && branchIndex < HomeNavItem.values.length
         ? HomeNavItem.values[branchIndex]
         : HomeNavItem.home;
-    final cartCount = ref.watch(
-      cartProvider.select((state) => state.totalItemCount),
-    );
+    final cart = ref.watch(cartProvider);
+    final showHomeViewCart =
+        selected == HomeNavItem.home && cart.totalItemCount > 0;
 
     ref.listen<String?>(
       ordersProvider.select((state) => state.pendingReviewOrderId),
@@ -112,21 +115,34 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
       child: Scaffold(
         backgroundColor: AppColors.homeBg,
         body: widget.navigationShell,
-        bottomNavigationBar: HomeBottomNav(
-          selected: selected,
-          cartBadgeCount: cartCount,
-          onItemSelected: (item) {
-            ref.read(customerMainTabIndexProvider.notifier).setTab(item);
-            final maxIndex = HomeNavItem.values.length - 1;
-            final index = item.index.clamp(0, maxIndex);
-            widget.navigationShell.goBranch(
-              index,
-              initialLocation: index == widget.navigationShell.currentIndex,
-            );
-            if (item == HomeNavItem.profile) {
-              unawaited(ref.read(profileProvider.notifier).refreshOrdersCount());
-            }
-          },
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (showHomeViewCart)
+              ShopCatalogueViewCartBar(
+                itemCount: cart.totalItemCount,
+                priceLabel: CartFormatters.inr(cart.subtotal),
+                onTap: () => goToCart(context),
+              ),
+            HomeBottomNav(
+              selected: selected,
+              cartBadgeCount: cart.totalItemCount,
+              onItemSelected: (item) {
+                ref.read(customerMainTabIndexProvider.notifier).setTab(item);
+                final maxIndex = HomeNavItem.values.length - 1;
+                final index = item.index.clamp(0, maxIndex);
+                widget.navigationShell.goBranch(
+                  index,
+                  initialLocation: index == widget.navigationShell.currentIndex,
+                );
+                if (item == HomeNavItem.profile) {
+                  unawaited(
+                    ref.read(profileProvider.notifier).refreshOrdersCount(),
+                  );
+                }
+              },
+            ),
+          ],
         ),
       ),
     );
