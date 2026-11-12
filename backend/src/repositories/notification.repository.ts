@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -43,6 +43,20 @@ export class NotificationRepository {
       .delete(notifications)
       .where(eq(notifications.userId, userId))
       .returning({ id: notifications.id });
+  }
+
+  async hasOrderNotificationEvent(orderId: string, event: string) {
+    const rows = await this.db
+      .select({ id: notifications.id })
+      .from(notifications)
+      .where(
+        and(
+          sql`${notifications.data}->>'orderId' = ${orderId}`,
+          sql`${notifications.data}->>'event' = ${event}`,
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
   }
 
   async create(input: {

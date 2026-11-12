@@ -1060,6 +1060,81 @@ describe("orders API", () => {
     ).toBe(true);
   }, 60000);
 
+  it("cancels confirmed orders when payment is not made before the deadline", async () => {
+    if (!hasDatabase || !app.repos) return;
+
+    const token = await loginCustomer("43220");
+    const me = await app.inject({
+      method: "GET",
+      url: "/v1/me",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(me.statusCode).toBe(200);
+    const userId = (me.json() as { id: string }).id;
+
+    const vendors = await app.repos.vendor.discoverCandidates({
+      minLat: -90,
+      maxLat: 90,
+      minLng: -180,
+      maxLng: 180,
+    });
+    let vendorId: string | undefined;
+    let product: { id: string; name: string } | undefined;
+    for (const candidate of vendors) {
+      const products = await app.repos.catalog.listAvailableProductsByVendor(
+        candidate.id,
+      );
+      if (products[0]?.product) {
+        vendorId = candidate.id;
+        product = products[0].product;
+        break;
+      }
+    }
+    expect(vendorId).toBeTruthy();
+    expect(product).toBeTruthy();
+
+    const order = await app.repos.order.createOrder({
+      orderNumber: `PAY-EXP-${Date.now()}`,
+      userId: userId!,
+      vendorId: vendorId!,
+      paymentMode: "DIRECT_UPI",
+      fulfillmentType: "SELF_PICKUP",
+      subtotal: "10.00",
+      taxAmount: "0.00",
+      deliveryFee: "0.00",
+      platformFee: "0.00",
+      discountAmount: "0.00",
+      totalAmount: "10.00",
+      expiresAt: new Date(Date.now() - 60_000),
+      orderStatus: "CONFIRMED",
+      paymentStatus: "PENDING",
+      items: [
+        {
+          productId: product!.id,
+          productNameSnapshot: product!.name,
+          quantity: 1,
+          unitPrice: "10.00",
+          mrp: "10.00",
+          discountAmount: "0.00",
+          taxAmount: "0.00",
+          lineTotal: "10.00",
+          requiresPreparation: true,
+        },
+      ],
+    });
+
+    const cancelled = await app.repos.order.cancelUnpaidPaymentExpired();
+    expect(cancelled.some((row) => row.id === order.id)).toBe(true);
+
+    const history = await app.repos.order.listStatusHistory(order.id);
+    expect(
+      history.some(
+        (row) =>
+          row.fromStatus === "CONFIRMED" && row.toStatus === "CANCELLED",
+      ),
+    ).toBe(true);
+  }, 60000);
+
   it("deletes a saved address after it was used on an order", async () => {
     if (!hasDatabase || !app.repos) return;
 

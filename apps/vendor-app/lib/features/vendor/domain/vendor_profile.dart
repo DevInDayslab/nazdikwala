@@ -152,6 +152,36 @@ class VendorProfile {
     );
   }
 
+  VendorProfile copyWith({
+    String? operationalStatus,
+    bool? isOpen,
+    bool? isLateNight,
+  }) {
+    return VendorProfile(
+      id: id,
+      name: name,
+      nazdikwalaId: nazdikwalaId,
+      category: category,
+      categorySlug: categorySlug,
+      description: description,
+      address: address,
+      locality: locality,
+      phone: phone,
+      coverImageUrl: coverImageUrl,
+      imageUrl: imageUrl,
+      isVerified: isVerified,
+      verificationStatus: verificationStatus,
+      operationalStatus: operationalStatus ?? this.operationalStatus,
+      isOpen: isOpen ?? this.isOpen,
+      isLateNight: isLateNight ?? this.isLateNight,
+      supportsDelivery: supportsDelivery,
+      supportsBooking: supportsBooking,
+      deliveryFeeMinor: deliveryFeeMinor,
+      operatingHours: operatingHours,
+      paymentProfile: paymentProfile,
+    );
+  }
+
   static VendorProfile preview({
     String id = 'preview-vendor',
     String name = 'Sharma General Store',

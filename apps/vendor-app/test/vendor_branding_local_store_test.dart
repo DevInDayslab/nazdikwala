@@ -67,6 +67,48 @@ void main() {
     expect(pickBrandingImage(), isNull);
   });
 
+  test('persistDurable marks cover pending when banner changes', () async {
+    final source = File('${docsDir.path}/banner.jpg');
+    await source.writeAsBytes(const [1, 2, 3, 4]);
+    final prefs = await SharedPreferences.getInstance();
+    final store = VendorBrandingLocalStore(prefs);
+
+    await store.persistDurable(VendorBrandingPaths(coverImagePath: source.path));
+    final state = await store.readState();
+    expect(state.coverPendingUpload, isTrue);
+    expect(state.profilePendingUpload, isFalse);
+  });
+
+  test('persistDurable marks profile pending when file changes', () async {
+    final source = File('${docsDir.path}/picked.jpg');
+    await source.writeAsBytes(const [1, 2, 3, 4]);
+    final prefs = await SharedPreferences.getInstance();
+    final store = VendorBrandingLocalStore(prefs);
+
+    await store.persistDurable(
+      VendorBrandingPaths(profileImagePath: source.path),
+    );
+    final state = await store.readState();
+    expect(state.profilePendingUpload, isTrue);
+    expect(state.coverPendingUpload, isFalse);
+  });
+
+  test('markSlotSynced clears pending without removing paths', () async {
+    final source = File('${docsDir.path}/picked.jpg');
+    await source.writeAsBytes(const [1, 2, 3, 4]);
+    final prefs = await SharedPreferences.getInstance();
+    final store = VendorBrandingLocalStore(prefs);
+
+    await store.persistDurable(
+      VendorBrandingPaths(profileImagePath: source.path),
+    );
+    await store.markSlotSynced(VendorBrandingSlot.profile);
+
+    final state = await store.readState();
+    expect(state.profilePendingUpload, isFalse);
+    expect(state.profileImagePath, isNotNull);
+  });
+
   test(
     'persistDurable copies a temp profile photo into app documents',
     () async {

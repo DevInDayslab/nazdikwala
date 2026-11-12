@@ -17,6 +17,7 @@ void main() {
       activityType: OrderActivityType.delivery,
       locality: 'Near you',
       totalAmount: 100,
+      placedAt: DateTime(2026, 11, 12),
     );
   }
 

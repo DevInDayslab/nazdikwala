@@ -259,6 +259,63 @@ export class OrderRepository {
     });
   }
 
+  async listUnpaidOrdersNeedingPaymentReminder(
+    now = new Date(),
+    reminderAfterMs: number,
+  ) {
+    const reminderCutoff = new Date(now.getTime() - reminderAfterMs);
+    return this.db
+      .select()
+      .from(orders)
+      .where(
+        and(
+          eq(orders.orderStatus, "CONFIRMED"),
+          eq(orders.paymentStatus, "PENDING"),
+          inArray(orders.paymentMode, ["DIRECT_UPI", "RAZORPAY"]),
+          sql`${orders.acceptedAt} IS NOT NULL`,
+          lte(orders.acceptedAt, reminderCutoff),
+          sql`${orders.expiresAt} IS NOT NULL`,
+          sql`${orders.expiresAt} > ${now}`,
+        ),
+      )
+      .limit(50);
+  }
+
+  async cancelUnpaidPaymentExpired(now = new Date()) {
+    return this.db.transaction(async (tx) => {
+      const rows = await tx
+        .update(orders)
+        .set({
+          orderStatus: "CANCELLED",
+          cancelledAt: now,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(orders.orderStatus, "CONFIRMED"),
+            eq(orders.paymentStatus, "PENDING"),
+            inArray(orders.paymentMode, ["DIRECT_UPI", "RAZORPAY"]),
+            sql`${orders.expiresAt} IS NOT NULL`,
+            lt(orders.expiresAt, now),
+          ),
+        )
+        .returning();
+
+      if (rows.length > 0) {
+        await tx.insert(orderStatusHistory).values(
+          rows.map((row) => ({
+            orderId: row.id,
+            fromStatus: "CONFIRMED" as const,
+            toStatus: "CANCELLED" as const,
+            reason: "Payment was not received within 30 minutes",
+          })),
+        );
+      }
+
+      return rows;
+    });
+  }
+
   async updateOrderStatus(input: {
     orderId: string;
     fromStatus: string | null;
@@ -273,6 +330,7 @@ export class OrderRepository {
       completedAt: Date;
       customerMarkedPaidAt: Date;
       disputeDeadlineAt: Date | null;
+      expiresAt: Date | null;
     }>;
     paymentStatus?: (typeof orders.$inferSelect)["paymentStatus"];
   }) {
@@ -288,6 +346,9 @@ export class OrderRepository {
         completedAt: input.timestamps?.completedAt,
         customerMarkedPaidAt: input.timestamps?.customerMarkedPaidAt,
         disputeDeadlineAt: input.timestamps?.disputeDeadlineAt,
+        ...(input.timestamps?.expiresAt !== undefined
+          ? { expiresAt: input.timestamps.expiresAt }
+          : {}),
         updatedAt: new Date(),
       })
       .where(eq(orders.id, input.orderId))

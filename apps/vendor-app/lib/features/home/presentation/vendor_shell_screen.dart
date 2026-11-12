@@ -119,7 +119,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!AppConfig.useApi) return;
-      syncPendingVendorBranding(ref);
+      unawaited(syncPendingVendorBrandingFromWidget(ref));
       unawaited(ref.read(vendorMessagesProvider.notifier).startInboxWatch());
       unawaited(ref.read(vendorOpsSyncProvider.notifier).start());
       VendorPushNavigation.onTap = _handlePushPayload;
@@ -206,6 +206,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
   Future<void> _resumeLiveData() async {
     await ref.read(apiClientProvider).probeHealth();
     if (!mounted) return;
+    unawaited(syncPendingVendorBrandingFromWidget(ref));
     _refreshLive();
   }
 
@@ -374,19 +375,21 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
     }
 
     setState(() => _cycledStatus = next);
-    await ref
-        .read(operatingHoursProvider.notifier)
-        .setManualAvailability(goingLive);
+    unawaited(
+      ref.read(operatingHoursProvider.notifier).setManualAvailability(goingLive),
+    );
     if (AppConfig.useApi) {
-      try {
-        await ref.read(vendorProfileProvider.notifier).setStatus(next);
-      } catch (error) {
-        if (!mounted) return;
-        setState(() => _cycledStatus = current);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.toString())));
-      }
+      unawaited(() async {
+        try {
+          await ref.read(vendorProfileProvider.notifier).setStatus(next);
+        } catch (error) {
+          if (!mounted) return;
+          setState(() => _cycledStatus = current);
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(error.toString())));
+        }
+      }());
     }
   }
 
@@ -625,7 +628,17 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
         path = cropped;
       }
 
-      await saveVendorBrandingImage(ref, slot: slot, filePath: path);
+      final saved = await saveVendorBrandingImage(ref, slot: slot, filePath: path);
+      if (!mounted) return;
+      if (!saved.uploaded) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Photo saved on this device. It will upload when you are online.',
+            ),
+          ),
+        );
+      }
     } on Object catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -832,8 +845,17 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
                 Navigator.of(routeContext).pop();
               }
             },
-            onReject: () async {
-              await ref.read(ordersProvider.notifier).rejectOrder(order);
+            onReject: () {
+              unawaited(() async {
+                try {
+                  await ref.read(ordersProvider.notifier).rejectOrder(order);
+                } catch (error) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(error.toString())),
+                  );
+                }
+              }());
               _refreshDashboard();
               if (routeContext.mounted) {
                 Navigator.of(routeContext).pop();
@@ -959,6 +981,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
   @override
   Widget build(BuildContext context) {
     final messagesBadgeCount = ref.watch(vendorMessagesUnreadBadgeProvider);
+    ref.watch(vendorBrandingSyncProvider);
     ref.watch(billingBabaIntegrationProvider);
     ref.listen(ordersProvider, (previous, next) {
       next.whenData(_syncPendingOrderTracking);

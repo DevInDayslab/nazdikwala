@@ -9,6 +9,7 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../messages/presentation/messages_navigation.dart';
 import '../../application/orders_provider.dart';
+import '../../data/orders_formatters.dart';
 import '../../data/orders_models.dart';
 import 'orders_shared_widgets.dart';
 
@@ -89,6 +90,7 @@ class ActiveOrderTrackingCard extends ConsumerWidget {
             placeholderIcon: order.placeholderIcon,
             imageUrl: order.imageUrl,
             savedAmount: order.savedAmount,
+            dateLabel: OrdersFormatters.ordinalDate(order.placedAt),
             onTap: onOpen,
           ),
           if (order.items.isNotEmpty) ...[
@@ -202,6 +204,7 @@ class ActiveOrderSummaryCard extends StatelessWidget {
             placeholderIcon: order.placeholderIcon,
             imageUrl: order.imageUrl,
             savedAmount: order.savedAmount,
+            dateLabel: OrdersFormatters.ordinalDate(order.placedAt),
             onTap: onOpen,
           ),
           if (order.items.isNotEmpty) ...[

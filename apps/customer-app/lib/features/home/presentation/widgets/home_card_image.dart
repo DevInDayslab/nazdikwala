@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -51,8 +53,7 @@ class HomeCardImage extends StatelessWidget {
   }
 
   Widget _buildImage(BuildContext context) {
-    final url = ApiUrlResolver.resolve(imageUrl);
-    if (url == null || url.isEmpty) {
+    Widget placeholder() {
       return _Placeholder(
         color: imageColor,
         icon: placeholderIcon,
@@ -61,13 +62,26 @@ class HomeCardImage extends StatelessWidget {
       );
     }
 
-    Widget placeholder() {
-      return _Placeholder(
-        color: imageColor,
-        icon: placeholderIcon,
-        width: width,
-        height: height,
-      );
+    final raw = imageUrl?.trim();
+    if (raw != null && raw.startsWith('file://')) {
+      final file = File.fromUri(Uri.parse(raw));
+      if (file.existsSync()) {
+        final pixelRatio = View.of(context).devicePixelRatio;
+        return Image.file(
+          file,
+          width: width,
+          height: height,
+          fit: BoxFit.cover,
+          cacheWidth: cachePx(width, pixelRatio),
+          cacheHeight: cachePx(height, pixelRatio),
+          errorBuilder: (context, error, stackTrace) => placeholder(),
+        );
+      }
+    }
+
+    final url = ApiUrlResolver.resolve(imageUrl);
+    if (url == null || url.isEmpty) {
+      return placeholder();
     }
 
     if (url.startsWith('assets/')) {

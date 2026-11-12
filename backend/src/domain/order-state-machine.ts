@@ -151,6 +151,12 @@ export const DIRECT_UPI_VENDOR_CONFIRM_WINDOW_MS = 15 * 60 * 1000;
 /** Minutes to resolve a disputed direct-UPI payment before auto-cancel. */
 export const DIRECT_UPI_DISPUTE_RESOLUTION_WINDOW_MS = 15 * 60 * 1000;
 
+/** Nudge customer to pay after the shop accepts (direct UPI / Razorpay). */
+export const UNPAID_PAYMENT_REMINDER_MS = 12 * 60 * 1000;
+
+/** Auto-cancel accepted orders when payment is still pending after this window. */
+export const UNPAID_PAYMENT_DEADLINE_MS = 30 * 60 * 1000;
+
 export function nextFulfillmentStatuses(
   fulfillmentType: FulfillmentType,
   needsPreparation = true,

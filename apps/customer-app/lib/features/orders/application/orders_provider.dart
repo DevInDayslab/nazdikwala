@@ -5,7 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../onboarding/application/onboarding_provider.dart';
+import '../../profile/application/profile_provider.dart';
+import '../../profile/data/wallet_local_store.dart';
 import '../application/orders_repository_provider.dart';
+import '../data/orders_local_store.dart';
 import '../data/orders_mock_data.dart';
 import '../data/orders_models.dart';
 
@@ -13,12 +16,8 @@ final ordersProvider = NotifierProvider<OrdersNotifier, OrdersState>(
   OrdersNotifier.new,
 );
 
-final pastOrdersProvider = FutureProvider<List<PastOrder>>((ref) async {
-  if (!AppConfig.useApi || !ref.watch(onboardingProvider).isAuthenticated) {
-    return OrdersMockData.pastOrders;
-  }
-  return ref.watch(ordersRepositoryProvider).listPastOrders();
-});
+final pastOrdersProvider =
+    NotifierProvider<PastOrdersNotifier, List<PastOrder>>(PastOrdersNotifier.new);
 
 final orderDetailProvider = FutureProvider.family<OrderDetail?, String>((
   ref,
@@ -109,8 +108,12 @@ class OrdersNotifier extends Notifier<OrdersState> {
     ref.keepAlive();
 
     if (AppConfig.useApi && ref.read(onboardingProvider).isAuthenticated) {
+      final cached = _readCachedOrders();
       Future.microtask(_loadFromApi);
-      return const OrdersState();
+      return OrdersState(
+        activeOrders: cached?.activeOrders ?? const [],
+        reviews: cached?.reviews ?? const {},
+      );
     }
 
     final initial = OrdersState(
@@ -140,8 +143,9 @@ class OrdersNotifier extends Notifier<OrdersState> {
         activeOrders: active,
         pendingReviewOrderId: pendingReviewOrderId,
       );
+      unawaited(_persistActiveOrders(active));
     } on Object {
-      // Keep empty state when orders API is unavailable.
+      // Keep cached orders when the API is unavailable.
     }
     _syncPolling();
   }
@@ -155,6 +159,11 @@ class OrdersNotifier extends Notifier<OrdersState> {
 
   void setOrdersScreenVisible(bool visible) {
     _ordersScreenVisible = visible;
+    if (visible &&
+        AppConfig.useApi &&
+        ref.read(onboardingProvider).isAuthenticated) {
+      unawaited(ref.read(pastOrdersProvider.notifier).refresh());
+    }
     _syncPolling();
   }
 
@@ -315,6 +324,105 @@ class OrdersNotifier extends Notifier<OrdersState> {
       comment: trimmed.isEmpty ? null : trimmed,
     );
     state = state.copyWith(reviews: next, clearPendingReview: true);
+    unawaited(_persistReviews(next));
+  }
+
+  CachedCustomerOrders? _readCachedOrders() {
+    try {
+      return ref.read(ordersLocalStoreProvider).loadForActiveSession();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _sessionUserId() {
+    final profileId = ref.read(profileProvider).userId;
+    if (profileId.isNotEmpty) {
+      return profileId;
+    }
+    try {
+      return ref.read(walletLocalStoreProvider).sessionUserId ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<void> _persistActiveOrders(List<ActiveOrder> active) async {
+    final userId = _sessionUserId();
+    if (userId.isEmpty) return;
+    try {
+      await ref.read(ordersLocalStoreProvider).saveSnapshot(
+            userId: userId,
+            activeOrders: active,
+            reviews: state.reviews,
+          );
+    } catch (_) {}
+  }
+
+  Future<void> _persistReviews(Map<String, OrderReview> reviews) async {
+    final userId = _sessionUserId();
+    if (userId.isEmpty) return;
+    try {
+      await ref.read(ordersLocalStoreProvider).saveSnapshot(
+            userId: userId,
+            reviews: reviews,
+          );
+    } catch (_) {}
+  }
+}
+
+class PastOrdersNotifier extends Notifier<List<PastOrder>> {
+  @override
+  List<PastOrder> build() {
+    if (!AppConfig.useApi || !ref.read(onboardingProvider).isAuthenticated) {
+      return OrdersMockData.pastOrders;
+    }
+    final cached = _readCachedOrders()?.pastOrders;
+    Future.microtask(_loadFromApi);
+    return cached ?? const [];
+  }
+
+  Future<void> refresh() => _loadFromApi();
+
+  Future<void> _loadFromApi() async {
+    try {
+      final past = await ref.read(ordersRepositoryProvider).listPastOrders();
+      state = past;
+      unawaited(_persistPastOrders(past));
+    } on Object {
+      // Keep cached past orders when the API is unavailable.
+    }
+  }
+
+  CachedCustomerOrders? _readCachedOrders() {
+    try {
+      return ref.read(ordersLocalStoreProvider).loadForActiveSession();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _sessionUserId() {
+    final profileId = ref.read(profileProvider).userId;
+    if (profileId.isNotEmpty) {
+      return profileId;
+    }
+    try {
+      return ref.read(walletLocalStoreProvider).sessionUserId ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<void> _persistPastOrders(List<PastOrder> past) async {
+    final userId = _sessionUserId();
+    if (userId.isEmpty) return;
+    try {
+      await ref.read(ordersLocalStoreProvider).saveSnapshot(
+            userId: userId,
+            pastOrders: past,
+          );
+    } catch (_) {}
   }
 }
 
