@@ -65,6 +65,17 @@ export const googleLoginBodySchema = z.object({
     .optional(),
 });
 
+export const appleLoginBodySchema = z.object({
+  idToken: z.string().trim().min(1, "idToken is required"),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\d{10}$/, "Phone must be a 10-digit mobile number")
+    .optional(),
+  name: z.string().trim().max(255).optional(),
+  email: z.string().trim().email().max(255).optional(),
+});
+
 export const adminPasswordLoginBodySchema = z.object({
   identifier: z.string().trim().min(1, "Email or username is required"),
   password: z.string().min(1, "Password is required"),

@@ -149,6 +149,10 @@ export function getConfig(): Env {
       .split(",")
       .map((id) => id.trim())
       .filter(Boolean),
+    appleClientIds: (process.env.APPLE_CLIENT_IDS ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean),
     devOtpCode: process.env.DEV_OTP_CODE ?? "123456",
     otpTtlSeconds: Number(process.env.OTP_TTL_SECONDS) || 300,
     otpResendCooldownSeconds:

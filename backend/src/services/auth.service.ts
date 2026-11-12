@@ -3,6 +3,7 @@ import type { Repositories } from "../repositories/index.js";
 import type { AuthUser } from "../types/auth.js";
 import { badRequest, conflict, unauthorized, isPgUniqueViolation } from "../utils/errors.js";
 import { generateRefreshToken, hashValue } from "../utils/crypto.js";
+import { verifyAppleIdToken, type AppleIdProfile } from "../utils/apple.js";
 import { verifyGoogleIdToken, type GoogleIdProfile } from "../utils/google.js";
 import { signAccessToken } from "../utils/jwt.js";
 import { verifyMsg91AccessToken } from "../utils/msg91.js";
@@ -15,6 +16,8 @@ type AppRole = "CUSTOMER" | "VENDOR" | "DELIVERY_PARTNER";
 const PHONE_ALREADY_REGISTERED = "Mobile number already registered";
 const GOOGLE_EMAIL_IN_USE =
   "This Google account is already linked to another user";
+const APPLE_EMAIL_IN_USE =
+  "This Apple account is already linked to another user";
 
 export class AuthService {
   constructor(
@@ -159,6 +162,127 @@ export class AuthService {
     }
   }
 
+  /**
+   * Sign in with Apple for customers.
+   * Name/email from the client are only applied when the user row has no value yet.
+   */
+  async loginWithApple(
+    idToken: string,
+    hints: { phone?: string; name?: string; email?: string } = {},
+  ) {
+    const tokenProfile = await verifyAppleIdToken(
+      idToken,
+      this.config.appleClientIds,
+    );
+
+    const hintName = hints.name?.trim() || undefined;
+    const hintEmail =
+      hints.email?.trim().toLowerCase() ||
+      tokenProfile.email ||
+      undefined;
+
+    const bySub = await this.repos.auth.findUserByAppleSub(tokenProfile.sub);
+    if (bySub) {
+      if (bySub.role !== "CUSTOMER") {
+        throw conflict(PHONE_ALREADY_REGISTERED);
+      }
+      if (!bySub.isActive) {
+        throw unauthorized("User not found");
+      }
+      const user = await this.attachAppleProfile(bySub.id, tokenProfile, {
+        name: hintName,
+        email: hintEmail,
+      });
+      return this.buildAuthResponse(user);
+    }
+
+    if (hints.phone?.trim()) {
+      const phone = toStoredPhone(hints.phone);
+      if (hintEmail) {
+        const emailOwner = await this.repos.auth.findUserByEmail(hintEmail);
+        if (emailOwner) {
+          if (emailOwner.role !== "CUSTOMER") {
+            throw conflict(PHONE_ALREADY_REGISTERED);
+          }
+          if (emailOwner.phone != null && emailOwner.phone !== phone) {
+            throw conflict(APPLE_EMAIL_IN_USE);
+          }
+          if (emailOwner.phone == null) {
+            await this.repos.auth.updateUserPhone(emailOwner.id, phone);
+          }
+          const user = await this.attachAppleProfile(
+            emailOwner.id,
+            tokenProfile,
+            { name: hintName, email: hintEmail },
+          );
+          return this.buildAuthResponse(user);
+        }
+      }
+
+      let user = await this.findOrCreateRoleUser(
+        phone,
+        "CUSTOMER",
+        hintName,
+        hintEmail,
+      );
+      user = await this.attachAppleProfile(user.id, tokenProfile, {
+        name: hintName,
+        email: hintEmail,
+      });
+      return this.buildAuthResponse(user);
+    }
+
+    if (hintEmail) {
+      const existing = await this.repos.auth.findUserByEmail(hintEmail);
+      if (existing) {
+        if (existing.role !== "CUSTOMER") {
+          throw conflict(PHONE_ALREADY_REGISTERED);
+        }
+        if (!existing.isActive) {
+          throw unauthorized("User not found");
+        }
+        const user = await this.attachAppleProfile(
+          existing.id,
+          tokenProfile,
+          { name: hintName, email: hintEmail },
+        );
+        return this.buildAuthResponse(user);
+      }
+    }
+
+    try {
+      const created = await this.repos.auth.createUser({
+        phone: null,
+        email: hintEmail,
+        name: hintName,
+        appleSub: tokenProfile.sub,
+        role: "CUSTOMER",
+      });
+      const user = await this.attachAppleProfile(created.id, tokenProfile, {
+        name: hintName,
+        email: hintEmail,
+      });
+      return this.buildAuthResponse(user);
+    } catch (error) {
+      if (!isPgUniqueViolation(error)) {
+        throw error;
+      }
+      const raced =
+        (await this.repos.auth.findUserByAppleSub(tokenProfile.sub)) ??
+        (hintEmail
+          ? await this.repos.auth.findUserByEmail(hintEmail)
+          : null);
+      if (!raced || raced.role !== "CUSTOMER") {
+        throw conflict(APPLE_EMAIL_IN_USE);
+      }
+      const user = await this.attachAppleProfile(raced.id, tokenProfile, {
+        name: hintName,
+        email: hintEmail,
+      });
+      return this.buildAuthResponse(user);
+    }
+  }
+
   async requestDeliveryOtp(_phone: string) {
     if (this.config.apiEnv === "production") {
       throw badRequest(
@@ -278,6 +402,41 @@ export class AuthService {
       authKey: this.config.msg91AuthKey,
       phoneHint,
     });
+  }
+
+  private async attachAppleProfile(
+    userId: string,
+    profile: AppleIdProfile,
+    hints: { name?: string; email?: string },
+  ) {
+    if (hints.email) {
+      const emailOwner = await this.repos.auth.findUserByEmail(hints.email);
+      if (emailOwner && emailOwner.id !== userId) {
+        throw conflict(APPLE_EMAIL_IN_USE);
+      }
+    }
+
+    const current = await this.repos.auth.findUserById(userId);
+    if (!current) {
+      throw unauthorized("User not found");
+    }
+
+    const name =
+      hints.name && (!current.name || !current.name.trim())
+        ? hints.name
+        : undefined;
+    const email =
+      hints.email && (!current.email || !current.email.trim())
+        ? hints.email
+        : undefined;
+
+    return (
+      (await this.repos.auth.updateUserAppleProfile(userId, {
+        appleSub: profile.sub,
+        name,
+        email,
+      })) ?? current
+    );
   }
 
   private async attachGoogleProfile(userId: string, profile: GoogleIdProfile) {

@@ -7,6 +7,7 @@ import '../data/auth_repository_impl.dart';
 import '../data/device_registration.dart';
 import '../domain/auth_session.dart';
 import '../repository/auth_repository.dart';
+import '../services/apple_auth_service.dart';
 import '../services/google_auth_service.dart';
 import '../services/otp_service.dart';
 
@@ -21,6 +22,10 @@ final otpServiceProvider = Provider<OtpService>((ref) => OtpService());
 
 final googleAuthServiceProvider = Provider<GoogleAuthService>(
   (ref) => GoogleAuthService(),
+);
+
+final appleAuthServiceProvider = Provider<AppleAuthService>(
+  (ref) => AppleAuthService(),
 );
 
 String _tenDigitPhone(String phone) {
@@ -145,6 +150,48 @@ Future<AuthSession> completeGoogleLoginSession(
   if (session.accessToken.isEmpty) {
     throw Exception(
       'Google login succeeded but no session token was returned.',
+    );
+  }
+
+  await registerDeviceIfSignedIn(ref);
+  return session;
+}
+
+Future<AppleSignInResult?> signInWithAppleAccount(WidgetRef ref) {
+  return ref.read(appleAuthServiceProvider).signIn();
+}
+
+Future<AuthSession> completeAppleLoginSession(
+  WidgetRef ref, {
+  required String idToken,
+  String? phone,
+  String? displayName,
+  String? email,
+}) async {
+  if (!AppConfig.useApi) {
+    return AuthSession(
+      accessToken: 'local-apple',
+      refreshToken: '',
+      userId: email ?? 'apple-user',
+      phone: phone ?? '',
+      name: displayName,
+    );
+  }
+
+  final normalizedPhone = phone == null || phone.trim().isEmpty
+      ? null
+      : _tenDigitPhone(phone);
+
+  final session = await ref.read(authRepositoryProvider).loginWithApple(
+        idToken: idToken,
+        phone: normalizedPhone,
+        name: displayName,
+        email: email,
+      );
+
+  if (session.accessToken.isEmpty) {
+    throw Exception(
+      'Apple login succeeded but no session token was returned.',
     );
   }
 

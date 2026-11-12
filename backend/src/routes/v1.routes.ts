@@ -36,6 +36,7 @@ import {
   otpVerifyBodySchema,
   phoneCheckBodySchema,
   authLoginBodySchema,
+  appleLoginBodySchema,
   googleLoginBodySchema,
   createVendorBodySchema,
   paginationQuerySchema,
@@ -161,6 +162,24 @@ export async function registerV1Routes(app: FastifyInstance) {
     async (request) => {
       const body = request.body as { idToken: string; phone?: string };
       return services.auth.loginWithGoogle(body.idToken, body.phone);
+    },
+  );
+
+  app.post(
+    "/auth/apple",
+    { preHandler: validateBody(appleLoginBodySchema) },
+    async (request) => {
+      const body = request.body as {
+        idToken: string;
+        phone?: string;
+        name?: string;
+        email?: string;
+      };
+      return services.auth.loginWithApple(body.idToken, {
+        phone: body.phone,
+        name: body.name,
+        email: body.email,
+      });
     },
   );
 
