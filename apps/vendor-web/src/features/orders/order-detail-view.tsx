@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 
 import { PaymentClaimedPanel } from "@/components/PaymentClaimedPanel";
@@ -39,7 +39,9 @@ export function OrderDetailView() {
   const [order, setOrder] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [deliveryRequested, setDeliveryRequested] = useState(false);
+  const [refundConfirmed, setRefundConfirmed] = useState(false);
+  const inflight = useRef(false);
 
   const load = useCallback(async () => {
     setError(null);
@@ -69,17 +71,41 @@ export function OrderDetailView() {
     (paymentMode === "DIRECT_UPI" &&
       (paymentStatus === "CUSTOMER_MARKED_PAID" || paymentStatus === "DISPUTED"));
 
-  async function run(action: () => Promise<unknown>) {
-    setBusy(true);
+  function run(nextStatus: string, action: () => Promise<unknown>) {
+    if (!order || inflight.current) return;
+    const previous = order;
+    inflight.current = true;
     setError(null);
-    try {
-      await action();
-      await load();
-    } catch (err) {
-      setError(getApiErrorMessage(err));
-    } finally {
-      setBusy(false);
-    }
+    setOrder({ ...previous, orderStatus: nextStatus });
+    void action()
+      .then(() => load())
+      .catch((err) => {
+        setOrder(previous);
+        setError(getApiErrorMessage(err));
+      })
+      .finally(() => {
+        inflight.current = false;
+      });
+  }
+
+  function runSideEffect(
+    apply: () => void,
+    undo: () => void,
+    action: () => Promise<unknown>,
+  ) {
+    if (inflight.current) return;
+    inflight.current = true;
+    setError(null);
+    apply();
+    void action()
+      .then(() => load())
+      .catch((err) => {
+        undo();
+        setError(getApiErrorMessage(err));
+      })
+      .finally(() => {
+        inflight.current = false;
+      });
   }
 
   if (loading) return <LoadingState />;
@@ -198,16 +224,14 @@ export function OrderDetailView() {
             <>
               <button
                 className="primary-button"
-                disabled={busy}
-                onClick={() => void run(() => acceptOrder(vendorId, orderId))}
+                onClick={() => run("CONFIRMED", () => acceptOrder(vendorId, orderId))}
                 type="button"
               >
                 Accept
               </button>
               <button
                 className="secondary-button"
-                disabled={busy}
-                onClick={() => void run(() => rejectOrder(vendorId, orderId))}
+                onClick={() => run("REJECTED", () => rejectOrder(vendorId, orderId))}
                 type="button"
               >
                 Reject
@@ -217,16 +241,10 @@ export function OrderDetailView() {
           {NEXT_STATUS[asString(order.orderStatus)] ? (
             <button
               className="primary-button"
-              disabled={busy}
-              onClick={() =>
-                void run(() =>
-                  updateOrderStatus(
-                    vendorId,
-                    orderId,
-                    NEXT_STATUS[asString(order.orderStatus)],
-                  ),
-                )
-              }
+              onClick={() => {
+                const nextStatus = NEXT_STATUS[asString(order.orderStatus)];
+                run(nextStatus, () => updateOrderStatus(vendorId, orderId, nextStatus));
+              }}
               type="button"
             >
               Mark {NEXT_STATUS[asString(order.orderStatus)].replaceAll("_", " ")}
@@ -234,19 +252,29 @@ export function OrderDetailView() {
           ) : null}
           <button
             className="secondary-button"
-            disabled={busy}
-            onClick={() => void run(() => assignPlatformDelivery(orderId))}
+            onClick={() =>
+              runSideEffect(
+                () => setDeliveryRequested(true),
+                () => setDeliveryRequested(false),
+                () => assignPlatformDelivery(orderId),
+              )
+            }
             type="button"
           >
-            Assign platform delivery
+            {deliveryRequested ? "Delivery requested" : "Assign platform delivery"}
           </button>
           <button
             className="secondary-button"
-            disabled={busy}
-            onClick={() => void run(() => confirmDirectUpiRefund(orderId))}
+            onClick={() =>
+              runSideEffect(
+                () => setRefundConfirmed(true),
+                () => setRefundConfirmed(false),
+                () => confirmDirectUpiRefund(orderId),
+              )
+            }
             type="button"
           >
-            Confirm refund
+            {refundConfirmed ? "Refund confirmed" : "Confirm refund"}
           </button>
         </div>
       </Panel>

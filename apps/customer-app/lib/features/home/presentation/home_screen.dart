@@ -66,7 +66,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void dispose() {
     _scrollController.removeListener(_onHomeScroll);
     _scrollController.dispose();
-    ref.read(homeScrollCartPeekProvider.notifier).reset();
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();

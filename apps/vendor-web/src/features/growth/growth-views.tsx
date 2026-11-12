@@ -18,6 +18,7 @@ import {
   StatusBadge,
 } from "@/components/vendor/ui";
 import { getApiErrorMessage, useAuth } from "@/features/auth/auth-context";
+import { paintThenSync } from "@/lib/optimistic";
 import { uploadImageFile } from "@/lib/media";
 import {
   createAdCampaign,
@@ -380,6 +381,18 @@ export function GrowthDetailView() {
     void load();
   }, [load]);
 
+  function setCampaignStatus(status: string, request: () => Promise<unknown>) {
+    if (!campaign) return;
+    const previous = campaign;
+    setError(null);
+    paintThenSync(
+      () => setCampaign({ ...previous, status }),
+      request,
+      () => setCampaign(previous),
+      (err) => setError(getApiErrorMessage(err)),
+    );
+  }
+
   if (!campaign) return error ? <ErrorState message={error} /> : <LoadingState />;
 
   return (
@@ -397,14 +410,14 @@ export function GrowthDetailView() {
         <div className="actions-row">
           <button
             className="secondary-button"
-            onClick={() => void pauseAdCampaign(params.id).then(load)}
+            onClick={() => setCampaignStatus("PAUSED", () => pauseAdCampaign(params.id))}
             type="button"
           >
             Pause
           </button>
           <button
             className="primary-button"
-            onClick={() => void resumeAdCampaign(params.id).then(load)}
+            onClick={() => setCampaignStatus("ACTIVE", () => resumeAdCampaign(params.id))}
             type="button"
           >
             Resume

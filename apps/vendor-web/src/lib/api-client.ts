@@ -23,7 +23,7 @@ export function resolveMediaUrl(url: string | null | undefined): string | null {
   if (!url) return null;
   const trimmed = url.trim();
   if (!trimmed) return null;
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^(https?:|blob:|data:)/i.test(trimmed)) return trimmed;
   const origin = getApiMediaOrigin();
   if (trimmed.startsWith("/")) return `${origin}${trimmed}`;
   return `${getApiBase()}/${trimmed}`;
@@ -192,18 +192,17 @@ export async function apiRequest<T>(
 
 export async function logoutVendor(): Promise<void> {
   const refreshToken = getStoredRefreshToken();
-  if (refreshToken) {
-    try {
-      await fetch(`${getApiBase()}/auth/logout`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refreshToken }),
-      });
-    } catch {
-      // Best-effort logout; local session is always cleared.
-    }
-  }
   clearAuthSession();
+  if (!refreshToken) return;
+  try {
+    await fetch(`${getApiBase()}/auth/logout`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken }),
+    });
+  } catch {
+    // Best-effort server logout. The local session is already cleared.
+  }
 }
 
 export async function fetchCurrentUser() {

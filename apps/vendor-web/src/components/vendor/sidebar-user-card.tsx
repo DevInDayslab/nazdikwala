@@ -14,16 +14,10 @@ type SidebarUserCardProps = {
 
 export function SidebarUserCard({ vendor, onSignOut }: SidebarUserCardProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
 
-  async function handleLogout() {
-    setBusy(true);
-    try {
-      await onSignOut();
-      setConfirmOpen(false);
-    } finally {
-      setBusy(false);
-    }
+  function handleLogout() {
+    setConfirmOpen(false);
+    void onSignOut();
   }
 
   return (
@@ -38,13 +32,12 @@ export function SidebarUserCard({ vendor, onSignOut }: SidebarUserCardProps) {
         Log out
       </button>
       <ConfirmDialog
-        busy={busy}
         cancelLabel="Stay signed in"
         confirmLabel="Log out"
         danger
         description="You will need to sign in again to manage orders, catalog, and integrations."
         onCancel={() => setConfirmOpen(false)}
-        onConfirm={() => void handleLogout()}
+        onConfirm={handleLogout}
         open={confirmOpen}
         title="Log out of Nazdikwala Vendor?"
       />

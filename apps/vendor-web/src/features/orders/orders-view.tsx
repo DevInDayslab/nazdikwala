@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import {
@@ -36,25 +36,31 @@ export function OrdersView() {
   const [orders, setOrders] = useState<Array<Record<string, unknown>>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const cache = useRef(new Map<VendorOrderListTab, Array<Record<string, unknown>>>());
+  const requestEpoch = useRef(0);
 
   const fetchOrders = useCallback(
     async (silent: boolean) => {
-      if (!silent) setLoading(true);
+      const epoch = ++requestEpoch.current;
+      if (!silent && !cache.current.has(status)) setLoading(true);
       setError(null);
       try {
         const result = await listOrders(status);
         const rows = result.data ?? [];
-        setOrders(
+        if (epoch !== requestEpoch.current) return;
+        const visible =
           status === "all"
             ? rows
             : rows.filter((item) =>
                 orderMatchesVendorListTab(asString(item.orderStatus), status),
-              ),
-        );
+              );
+        cache.current.set(status, visible);
+        setOrders(visible);
       } catch (err) {
-        if (!silent) setError(getApiErrorMessage(err));
+        if (epoch !== requestEpoch.current || silent) return;
+        setError(getApiErrorMessage(err));
       } finally {
-        if (!silent) setLoading(false);
+        if (epoch === requestEpoch.current) setLoading(false);
       }
     },
     [status],
@@ -80,6 +86,12 @@ export function OrdersView() {
             key={item.id}
             onClick={() => {
               setStatus(item.id);
+              const cached = cache.current.get(item.id);
+              if (cached) {
+                setOrders(cached);
+                setLoading(false);
+                return;
+              }
               setOrders([]);
               setLoading(true);
             }}

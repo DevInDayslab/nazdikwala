@@ -15,6 +15,7 @@ import '../data/vendor_branding_local_store.dart';
 import '../domain/onboarding_steps.dart';
 import '../domain/store_banner_image.dart';
 import 'business_category_screen.dart';
+import '../../../core/media/image_crop_spec.dart';
 import 'shop_photo_crop_screen.dart';
 
 class StoreBannerScreen extends ConsumerStatefulWidget {
@@ -91,7 +92,16 @@ class _StoreBannerScreenState extends ConsumerState<StoreBannerScreen> {
         return;
       }
 
-      setState(() => _bannerPath = picked);
+      final cropped = await Navigator.of(context).push<String>(
+        MaterialPageRoute(
+          builder: (_) => ShopPhotoCropScreen(
+            sourcePath: picked,
+            spec: ImageCropSpec.storeBanner,
+          ),
+        ),
+      );
+      if (!mounted || cropped == null) return;
+      setState(() => _bannerPath = cropped);
       await _persistCurrentBranding();
     } catch (_) {
       if (!mounted) return;

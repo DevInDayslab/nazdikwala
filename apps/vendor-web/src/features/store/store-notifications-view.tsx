@@ -10,27 +10,26 @@ import {
   ToggleSwitch,
 } from "@/components/vendor/ui";
 import { getApiErrorMessage, useAuth } from "@/features/auth/auth-context";
+import { paintThenSync } from "@/lib/optimistic";
 import { updateVendorProfile } from "@/lib/vendor-api";
 
 export function StoreNotificationsView() {
-  const { vendor, refreshVendor } = useAuth();
+  const { vendor, setVendorProfile } = useAuth();
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
 
-  async function patch(partial: {
+  function patch(partial: {
     orderPopupAlertsEnabled?: boolean;
     orderInboxNotificationsEnabled?: boolean;
   }) {
-    setSaving(true);
+    if (!vendor) return;
+    const previous = vendor;
     setError(null);
-    try {
-      await updateVendorProfile(partial);
-      await refreshVendor();
-    } catch (err) {
-      setError(getApiErrorMessage(err));
-    } finally {
-      setSaving(false);
-    }
+    paintThenSync(
+      () => setVendorProfile({ ...vendor, ...partial }),
+      () => updateVendorProfile(partial),
+      () => setVendorProfile(previous),
+      (err) => setError(getApiErrorMessage(err)),
+    );
   }
 
   const popupOn = vendor?.orderPopupAlertsEnabled !== false;
@@ -48,14 +47,12 @@ export function StoreNotificationsView() {
         <MotionPrefRow
           checked={popupOn}
           description="Shows a dialog on Overview and other pages when a customer places a new order that needs your acceptance."
-          disabled={saving}
           label="On-screen order alerts"
           onChange={(next) => void patch({ orderPopupAlertsEnabled: next })}
         />
         <MotionPrefRow
           checked={inboxOn}
           description="Adds new order and payment updates to the notification bell (and push, when configured)."
-          disabled={saving}
           label="Order notifications in bell"
           onChange={(next) => void patch({ orderInboxNotificationsEnabled: next })}
         />

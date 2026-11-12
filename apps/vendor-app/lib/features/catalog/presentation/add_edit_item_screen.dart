@@ -5,8 +5,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/media/image_crop_spec.dart';
 import '../../../core/media/picked_image.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../onboarding/presentation/shop_photo_crop_screen.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../onboarding/domain/vendor_business_category.dart';
 import '../domain/catalog_item.dart';
@@ -277,7 +279,17 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
         requestFullMetadata: false,
       );
       if (picked == null) return null;
-      return importPickedImage(picked.path);
+      final imported = await importPickedImage(picked.path);
+      if (!mounted) return null;
+      final cropped = await Navigator.of(context).push<String>(
+        MaterialPageRoute(
+          builder: (_) => ShopPhotoCropScreen(
+            sourcePath: imported,
+            spec: ImageCropSpec.catalogProduct,
+          ),
+        ),
+      );
+      return cropped;
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(

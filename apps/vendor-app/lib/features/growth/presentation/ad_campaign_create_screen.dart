@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/media/image_crop_spec.dart';
 import '../../../core/network/api_url_resolver.dart';
 import '../../../core/network/media_upload_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -14,6 +15,7 @@ import '../../catalog/application/catalog_provider.dart';
 import '../../catalog/domain/catalog_item.dart';
 import '../../onboarding/data/shop_photo_picker_service.dart';
 import '../../onboarding/domain/store_banner_image.dart';
+import '../../onboarding/presentation/shop_photo_crop_screen.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
 import '../application/growth_ads_provider.dart';
 import '../domain/growth_ads.dart';
@@ -122,7 +124,16 @@ class _AdCampaignCreateScreenState extends ConsumerState<AdCampaignCreateScreen>
         );
         return;
       }
-      setState(() => _posterPath = picked);
+      final cropped = await Navigator.of(context).push<String>(
+        MaterialPageRoute(
+          builder: (_) => ShopPhotoCropScreen(
+            sourcePath: picked,
+            spec: ImageCropSpec.storeBanner,
+          ),
+        ),
+      );
+      if (!mounted || cropped == null) return;
+      setState(() => _posterPath = cropped);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

@@ -6,17 +6,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/media/image_crop_spec.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../data/shop_photo_picker_service.dart';
-import '../domain/shop_panel_image.dart';
 
-/// Crops a picked storefront photo to [ShopPanelImage.aspectRatio] (1:1),
-/// matching the customer-app [TopRatedShopCard] shop panel.
+/// Fixed-aspect crop (zoom + pan) before upload — geometry from [ImageCropSpec].
 class ShopPhotoCropScreen extends ConsumerStatefulWidget {
-  const ShopPhotoCropScreen({super.key, required this.sourcePath});
+  const ShopPhotoCropScreen({
+    super.key,
+    required this.sourcePath,
+    this.spec = ImageCropSpec.shopPanel,
+  });
 
   final String sourcePath;
+  final ImageCropSpec spec;
 
   @override
   ConsumerState<ShopPhotoCropScreen> createState() =>
@@ -83,13 +87,12 @@ class _ShopPhotoCropScreenState extends ConsumerState<ShopPhotoCropScreen> {
     if (_saving || _rotating) return;
     setState(() => _saving = true);
     try {
-      final path = await ref
-          .read(shopPhotoPickerServiceProvider)
-          .cropToShopPanel(
+      final path = await ref.read(shopPhotoPickerServiceProvider).cropToSpec(
             sourcePath: _workingPath,
             scale: _scale,
             focalOffset: _offset,
             viewportSize: viewportSize,
+            spec: widget.spec,
           );
       if (!mounted) return;
       Navigator.of(context).pop(path);
@@ -134,8 +137,14 @@ class _ShopPhotoCropScreenState extends ConsumerState<ShopPhotoCropScreen> {
 
   Size _viewportSize(BuildContext context) {
     final r = context.r;
-    final side = MediaQuery.sizeOf(context).width - r.rw(48);
-    return Size(side, side);
+    final width = MediaQuery.sizeOf(context).width - r.rw(48);
+    final height = width / widget.spec.aspectRatio;
+    final maxBody = MediaQuery.sizeOf(context).height * 0.55;
+    if (height > maxBody) {
+      final scaledH = maxBody;
+      return Size(scaledH * widget.spec.aspectRatio, scaledH);
+    }
+    return Size(width, height);
   }
 
   @override
@@ -150,7 +159,7 @@ class _ShopPhotoCropScreenState extends ConsumerState<ShopPhotoCropScreen> {
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(
-          'Edit shop photo',
+          widget.spec.title,
           style: GoogleFonts.inter(
             fontSize: r.sp(17),
             fontWeight: FontWeight.w700,
@@ -185,7 +194,7 @@ class _ShopPhotoCropScreenState extends ConsumerState<ShopPhotoCropScreen> {
                 padding: EdgeInsets.symmetric(horizontal: r.rw(24)),
                 child: Center(
                   child: AspectRatio(
-                    aspectRatio: ShopPanelImage.aspectRatio,
+                    aspectRatio: widget.spec.aspectRatio,
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         final viewport = Size(
@@ -204,6 +213,7 @@ class _ShopPhotoCropScreenState extends ConsumerState<ShopPhotoCropScreen> {
                           scale: _scale,
                           offset: _offset,
                           coverFitSize: fitted,
+                          mask: widget.spec.mask,
                           onScaleStart: _onScaleStart,
                           onScaleUpdate: (details) =>
                               _onScaleUpdate(details, viewport),
@@ -222,7 +232,7 @@ class _ShopPhotoCropScreenState extends ConsumerState<ShopPhotoCropScreen> {
                 r.rh(8),
               ),
               child: Text(
-                'Pinch to zoom · drag to position · matches customer shop panel (1:1)',
+                widget.spec.hint,
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
                   fontSize: r.sp(12.5),
@@ -318,6 +328,7 @@ class _CropViewport extends StatelessWidget {
     required this.scale,
     required this.offset,
     required this.coverFitSize,
+    required this.mask,
     required this.onScaleStart,
     required this.onScaleUpdate,
   });
@@ -326,53 +337,68 @@ class _CropViewport extends StatelessWidget {
   final double scale;
   final Offset offset;
   final Size? coverFitSize;
+  final ImageCropMask mask;
   final GestureScaleStartCallback onScaleStart;
   final GestureScaleUpdateCallback onScaleUpdate;
 
   @override
   Widget build(BuildContext context) {
-    return ClipOval(
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: Color(0xFF1A2438),
-          shape: BoxShape.circle,
-        ),
-        child: GestureDetector(
-          onScaleStart: onScaleStart,
-          onScaleUpdate: onScaleUpdate,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (coverFitSize != null)
-                Center(
-                  child: Transform.translate(
-                    offset: offset,
-                    child: Transform.scale(
-                      scale: scale,
-                      child: Image.file(
-                        File(sourcePath),
-                        key: ValueKey(sourcePath),
-                        fit: BoxFit.cover,
-                        width: coverFitSize!.width,
-                        height: coverFitSize!.height,
-                      ),
+    final r = context.r;
+    final radius = r.rw(12);
+    final child = DecoratedBox(
+      decoration: const BoxDecoration(color: Color(0xFF1A2438)),
+      child: GestureDetector(
+        onScaleStart: onScaleStart,
+        onScaleUpdate: onScaleUpdate,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (coverFitSize != null)
+              Center(
+                child: Transform.translate(
+                  offset: offset,
+                  child: Transform.scale(
+                    scale: scale,
+                    child: Image.file(
+                      File(sourcePath),
+                      key: ValueKey(sourcePath),
+                      fit: BoxFit.cover,
+                      width: coverFitSize!.width,
+                      height: coverFitSize!.height,
                     ),
                   ),
-                )
-              else
-                const Center(
-                  child: CircularProgressIndicator(
-                    color: AppColors.brandOrange,
-                  ),
                 ),
-              const IgnorePointer(
-                child: CustomPaint(painter: _CircleGuidePainter()),
+              )
+            else
+              const Center(
+                child: CircularProgressIndicator(
+                  color: AppColors.brandOrange,
+                ),
               ),
-            ],
-          ),
+            IgnorePointer(
+              child: CustomPaint(
+                painter: switch (mask) {
+                  ImageCropMask.circle => const _CircleGuidePainter(),
+                  ImageCropMask.roundedSquare => _RoundedRectGuidePainter(
+                      radius: radius,
+                    ),
+                  ImageCropMask.rectangle => const _RectGuidePainter(),
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
+
+    return switch (mask) {
+      ImageCropMask.circle => ClipOval(child: child),
+      ImageCropMask.roundedSquare => ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: child,
+        ),
+      ImageCropMask.rectangle => ClipRect(child: child),
+    };
   }
 }
 
@@ -390,6 +416,46 @@ class _CircleGuidePainter extends CustomPainter {
       size.shortestSide / 2 - 1,
       paint,
     );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _RoundedRectGuidePainter extends CustomPainter {
+  const _RoundedRectGuidePainter({required this.radius});
+
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.35)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    final rect = Offset.zero & size;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect.deflate(1), Radius.circular(radius)),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _RoundedRectGuidePainter oldDelegate) {
+    return oldDelegate.radius != radius;
+  }
+}
+
+class _RectGuidePainter extends CustomPainter {
+  const _RectGuidePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.35)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    canvas.drawRect((Offset.zero & size).deflate(1), paint);
   }
 
   @override

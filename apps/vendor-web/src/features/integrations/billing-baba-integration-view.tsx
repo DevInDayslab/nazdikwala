@@ -345,9 +345,10 @@ export function BillingBabaIntegrationView() {
     ) {
       return;
     }
-    setBusyKind("disconnect");
+    const previous = status;
     setErrorMessage(null);
     setStatus({ connected: false });
+    setStep("dashboard");
     try {
       await disconnectBillingBaba();
       await refresh(true);
@@ -358,9 +359,8 @@ export function BillingBabaIntegrationView() {
         await refresh(true);
         return;
       }
+      setStatus(previous);
       setErrorMessage(text);
-    } finally {
-      setBusyKind("idle");
     }
   }
 

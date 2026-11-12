@@ -37,13 +37,14 @@ class CustomerShell extends ConsumerStatefulWidget {
 class _CustomerShellState extends ConsumerState<CustomerShell>
     with WidgetsBindingObserver {
   String? _shownReviewOrderId;
-  int? _lastSyncedBranchIndex;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _syncMainTabIndex();
       final profile = ref.read(onboardingProvider);
       if (profile.isAuthenticated) {
         unawaited(
@@ -53,6 +54,18 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
         ref.read(messagesProvider.notifier).setForegroundSync(true);
       }
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant CustomerShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.navigationShell.currentIndex !=
+        widget.navigationShell.currentIndex) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _syncMainTabIndex();
+      });
+    }
   }
 
   void _syncMainTabIndex() {
@@ -87,21 +100,9 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
     }
   }
 
-  void _syncMainTabIndexWhenBranchChanges(int branchIndex) {
-    if (_lastSyncedBranchIndex == branchIndex) {
-      return;
-    }
-    _lastSyncedBranchIndex = branchIndex;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _syncMainTabIndex();
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final branchIndex = widget.navigationShell.currentIndex;
-    _syncMainTabIndexWhenBranchChanges(branchIndex);
     final selected = branchIndex >= 0 && branchIndex < HomeNavItem.values.length
         ? HomeNavItem.values[branchIndex]
         : HomeNavItem.home;
@@ -160,45 +161,25 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
         bottomNavigationBar: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 340),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) {
-                return SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0, 1),
-                    end: Offset.zero,
-                  ).animate(animation),
-                  child: child,
-                );
-              },
-              child: !showActiveOrderPeek || activeOrder == null
-                  ? const SizedBox.shrink(
-                      key: ValueKey<String>('home-order-peek-empty'),
-                    )
-                  : Dismissible(
-                      key: ValueKey<String>('home-order-peek-${activeOrder.id}'),
-                      direction: DismissDirection.horizontal,
-                      onDismissed: (_) {
-                        ref
-                            .read(homeActiveOrderPeekDismissedProvider.notifier)
-                            .dismiss(activeOrder.id);
-                      },
-                      child: HomeActiveOrderPeekBar(
-                        key: ValueKey<String>(activeOrder.id),
-                        order: activeOrder,
-                        onOpen: () => openOrderDetail(activeOrder.id),
-                        onDismiss: () {
-                          ref
-                              .read(
-                                homeActiveOrderPeekDismissedProvider.notifier,
-                              )
-                              .dismiss(activeOrder.id);
-                        },
-                      ),
-                    ),
-            ),
+            if (showActiveOrderPeek && activeOrder != null)
+              Dismissible(
+                key: ValueKey<String>('home-order-peek-${activeOrder.id}'),
+                direction: DismissDirection.horizontal,
+                onDismissed: (_) {
+                  ref
+                      .read(homeActiveOrderPeekDismissedProvider.notifier)
+                      .dismiss(activeOrder.id);
+                },
+                child: HomeActiveOrderPeekBar(
+                  order: activeOrder,
+                  onOpen: () => openOrderDetail(activeOrder.id),
+                  onDismiss: () {
+                    ref
+                        .read(homeActiveOrderPeekDismissedProvider.notifier)
+                        .dismiss(activeOrder.id);
+                  },
+                ),
+              ),
             _HomeViewCartPeek(
               visible: showHomeViewCart,
               itemCount: cart.totalItemCount,

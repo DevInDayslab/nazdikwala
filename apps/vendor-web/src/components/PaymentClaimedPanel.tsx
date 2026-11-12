@@ -38,7 +38,7 @@ export function PaymentClaimedPanel({
   onConfirmed?: () => void;
   onDenied?: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const amountLabel = useMemo(() => {
@@ -53,31 +53,18 @@ export function PaymentClaimedPanel({
       : null,
   );
 
-  async function confirmReceived() {
-    setBusy(true);
+  function settle(received: boolean, onDone?: () => void) {
     setError(null);
-    try {
-      await confirmPayment(order.id, order.vendorId, true);
-      onConfirmed?.();
-    } catch (err) {
-      setError(getApiErrorMessage(err));
-    } finally {
-      setBusy(false);
-    }
+    setHidden(true);
+    void confirmPayment(order.id, order.vendorId, received)
+      .then(() => onDone?.())
+      .catch((err: unknown) => {
+        setHidden(false);
+        setError(getApiErrorMessage(err));
+      });
   }
 
-  async function denyPayment() {
-    setBusy(true);
-    setError(null);
-    try {
-      await confirmPayment(order.id, order.vendorId, false);
-      onDenied?.();
-    } catch (err) {
-      setError(getApiErrorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
+  if (hidden) return null;
 
   return (
     <section className="panel">
@@ -103,16 +90,14 @@ export function PaymentClaimedPanel({
       <div className="actions-row">
         <button
           className="primary-button"
-          disabled={busy}
-          onClick={() => void confirmReceived()}
+          onClick={() => settle(true, onConfirmed)}
           type="button"
         >
           Payment Received
         </button>
         <button
           className="secondary-button"
-          disabled={busy}
-          onClick={() => void denyPayment()}
+          onClick={() => settle(false, onDenied)}
           type="button"
         >
           Not received
