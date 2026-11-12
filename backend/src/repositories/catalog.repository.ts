@@ -340,6 +340,7 @@ export class CatalogRepository {
     description?: string | null;
     subtitle?: string | null;
     imageUrl?: string | null;
+    galleryUrls?: string[] | null;
     quantityLabel?: string | null;
     catalogSectionId?: string | null;
     isVeg?: boolean | null;
@@ -362,6 +363,7 @@ export class CatalogRepository {
         description: input.description ?? null,
         subtitle: input.subtitle ?? null,
         imageUrl: input.imageUrl ?? null,
+        galleryUrls: input.galleryUrls ?? null,
         quantityLabel: input.quantityLabel ?? null,
         catalogSectionId: input.catalogSectionId ?? null,
         isVeg: input.isVeg ?? null,
@@ -402,6 +404,7 @@ export class CatalogRepository {
       description: string | null;
       subtitle: string | null;
       imageUrl: string | null;
+      galleryUrls: string[] | null;
       quantityLabel: string | null;
       catalogSectionId: string | null;
       isVeg: boolean | null;

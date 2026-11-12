@@ -29,6 +29,7 @@ import '../data/checkout_delivery_models.dart';
 import '../data/checkout_razorpay_payment.dart';
 import 'checkout_navigation.dart';
 import 'widgets/cart_widgets.dart';
+import '../../shops/presentation/widgets/shop_busy_notice.dart';
 import 'widgets/checkout_payment_widgets.dart';
 import 'widgets/checkout_widgets.dart';
 
@@ -434,6 +435,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 physics: const BouncingScrollPhysics(),
                 children: [
                   CheckoutOrderSummaryCard(group: group),
+                  if (vendorFulfillment.isBusy) ...[
+                    VGapPx(12),
+                    const ShopHighDemandNotice(),
+                  ],
                   if (group.totalSavings > 0) ...[
                     VGapPx(12),
                     CheckoutSavingsBanner(savings: group.totalSavings),

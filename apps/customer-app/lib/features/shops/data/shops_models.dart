@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/copy/shop_operational_copy.dart';
 import '../../products/data/product_models.dart';
 import '../../products/data/products_mock_data.dart';
 
@@ -36,6 +37,7 @@ class ShopItem {
     this.reviewCount,
     this.distance,
     this.isOpen,
+    this.operationalStatus,
     this.openTill,
     this.opensAt,
     this.isVerified = false,
@@ -64,6 +66,7 @@ class ShopItem {
   final String? reviewCount;
   final String? distance;
   final bool? isOpen;
+  final String? operationalStatus;
   final String? openTill;
   final String? opensAt;
   final bool isVerified;
@@ -89,8 +92,12 @@ class ShopItem {
     return '$start – $end';
   }
 
-  String get statusLabel =>
-      isOpen == true ? 'Open now' : 'Closed at the moment';
+  bool get isBusy => vendorOperationalStatusIsBusy(operationalStatus);
+
+  String get statusLabel {
+    if (isBusy) return 'Busy • high demand';
+    return isOpen == true ? 'Open now' : 'Closed at the moment';
+  }
 
   String get reopenLabel => 'Opens at ${opensAt ?? '10:00 AM'}';
 

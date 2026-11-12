@@ -126,6 +126,7 @@ export function serializeVendorSummary(
         openTime: vendor.openTime,
         closeTime: vendor.closeTime,
       }),
+    operationalStatus: vendor.operationalStatus,
     openTill: vendor.closeTime,
     opensAt: vendor.openTime,
     isLateNight: vendor.isLateNight,
@@ -204,6 +205,9 @@ export function serializeProductSummary(
     name: product.name,
     subtitle: product.subtitle,
     imageUrl: toPublicMediaUrl(product.imageUrl),
+    galleryImageUrls: (product.galleryUrls ?? [])
+      .map((url) => toPublicMediaUrl(url))
+      .filter((url): url is string => Boolean(url)),
     priceMinor,
     mrpMinor,
     discountPercent,

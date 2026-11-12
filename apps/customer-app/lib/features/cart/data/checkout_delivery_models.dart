@@ -1,3 +1,4 @@
+import '../../../core/copy/shop_operational_copy.dart';
 import '../../products/data/product_models.dart';
 import '../../products/data/products_mock_data.dart';
 import 'cart_formatters.dart';
@@ -10,12 +11,16 @@ class VendorCheckoutFulfillment {
     this.deliveryFeeMinor = 0,
     this.supportsFastDelivery = false,
     this.fastDeliverySurchargeMinor = 0,
+    this.operationalStatus,
   });
 
   final bool supportsDelivery;
   final int deliveryFeeMinor;
   final bool supportsFastDelivery;
   final int fastDeliverySurchargeMinor;
+  final String? operationalStatus;
+
+  bool get isBusy => vendorOperationalStatusIsBusy(operationalStatus);
 
   int get deliveryFeeRupees => (deliveryFeeMinor / 100).round();
 

@@ -34,6 +34,7 @@ import '../data/shops_mock_data.dart';
 import '../data/shops_models.dart';
 import 'shop_catalogue_navigation.dart';
 import 'widgets/shop_catalogue_widgets.dart';
+import 'widgets/shop_busy_notice.dart';
 import 'widgets/shop_detail_content.dart';
 import 'widgets/shop_detail_header.dart';
 
@@ -447,6 +448,13 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                       ),
                     ),
                   ),
+                  if (shop.isBusy) ...[
+                    Padding(
+                      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+                      child: const ShopHighDemandNotice(),
+                    ),
+                    VGapPx(12),
+                  ],
                   if (detail.offers.isNotEmpty)
                     Padding(
                       padding: r.screenPadding.copyWith(top: 0, bottom: 0),

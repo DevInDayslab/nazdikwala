@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/cache/shop_image_memory_cache.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/copy/shop_operational_copy.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/media_upload_service.dart';
 import '../../../core/notifications/push_notification_service.dart';
@@ -60,6 +61,7 @@ import '../../store/presentation/offers_happy_hour_screen.dart';
 import '../../store/presentation/operating_hours_screen.dart';
 import '../../store/presentation/payment_fulfillment_screen.dart';
 import '../../store/presentation/shop_qr_screen.dart';
+import '../../store/presentation/store_riders_screen.dart';
 import '../../store/presentation/store_edit_profile_screen.dart';
 import '../../store/presentation/store_screen.dart';
 import '../../store/presentation/vendor_preferences_screen.dart';
@@ -336,10 +338,40 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
     );
   }
 
+  Future<void> _openRiders() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const StoreRidersScreen()),
+    );
+  }
+
   Future<void> _setOperationalStatus(String next) async {
     final profile = ref.read(myVendorProvider).asData?.value;
     final current = _cycledStatus ?? profile?.operationalStatus ?? 'CLOSED';
     if (next == current) return;
+
+    if (next == 'BUSY' && current != 'BUSY' && mounted) {
+      final busyConfirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Mark shop as busy?'),
+          content: Text(
+            'Customers will see this message on your shop and at checkout:\n\n'
+            '“$shopBusyCustomerNotice”',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Set as busy'),
+            ),
+          ],
+        ),
+      );
+      if (busyConfirmed != true) return;
+    }
 
     final hours = ref.read(operatingHoursProvider);
     final goingLive = next == 'OPEN' || next == 'BUSY';
@@ -566,6 +598,8 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
         _openOperatingHours();
       case StoreMenuItem.paymentFulfillment:
         _openPaymentFulfillment();
+      case StoreMenuItem.riders:
+        _openRiders();
       case StoreMenuItem.bookings:
         _openBookings();
       case StoreMenuItem.postJob:
