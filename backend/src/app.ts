@@ -133,6 +133,8 @@ export function buildApp() {
       cb(null, allowed ?? false);
     },
     credentials: true,
+    // @fastify/cors defaults to GET,HEAD,POST only — admin/vendor PATCH routes need PATCH.
+    methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
   });
 
   const staticRoot = resolve(
