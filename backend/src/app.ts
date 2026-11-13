@@ -20,7 +20,7 @@ import {
   registerWebhookRoutes,
 } from "./routes/admin.routes.js";
 import { IntegrationAppError } from "./integrations/integration-app-error.js";
-import { AppError, IntegrationError } from "./utils/errors.js";
+import { AccountDisabledError, AppError, IntegrationError } from "./utils/errors.js";
 
 function publicErrorMessage(
   message: string,
@@ -106,6 +106,8 @@ export function buildApp() {
     if (error instanceof IntegrationError || error instanceof IntegrationAppError) {
       payload.code = error.code;
       payload.retryable = error.retryable;
+    } else if (error instanceof AccountDisabledError) {
+      payload.code = error.code;
     }
     void reply.status(statusCode).send(payload);
   });

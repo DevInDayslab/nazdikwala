@@ -5,6 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/auth/access_token_lifetime.dart';
+import '../../../core/auth/account_disabled.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/routing/routes.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
@@ -31,12 +35,40 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   Future<void> _navigateNext() async {
     if (!mounted) return;
 
+    if (AppConfig.useApi) {
+      final storage = ref.read(tokenStorageProvider);
+      final accessToken = await storage.getAccessToken();
+      final refreshToken = await storage.getRefreshToken();
+      if (accessTokenNeedsRefresh(accessToken) &&
+          refreshToken != null &&
+          refreshToken.isNotEmpty) {
+        await ref.read(apiClientProvider).refreshSession();
+      }
+    }
+
+    if (!mounted) return;
+
     final accessToken = ref.read(tokenStorageProvider).accessTokenOrNull;
     final onboarding = ref.read(onboardingProvider);
     final hasSession = hasUsableAuthSession(
       onboarding: onboarding,
       accessToken: accessToken,
     );
+
+    if (AppConfig.useApi && hasSession) {
+      try {
+        await ref.read(apiClientProvider).getJson('/v1/me');
+      } on ApiException catch (error) {
+        if (error.isAccountDisabled) {
+          await ref.read(tokenStorageProvider).clear();
+          if (!mounted) return;
+          context.go(AppRoutes.accountDisabled, extra: error.message);
+          return;
+        }
+      }
+    }
+
+    if (!mounted) return;
 
     // Previous mock/local runs may have left onboarding marked complete without
     // a real auth token. Always prefer the session when USE_API is enabled.

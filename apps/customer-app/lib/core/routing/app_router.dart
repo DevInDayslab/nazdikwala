@@ -21,6 +21,7 @@ import '../../features/onboarding/presentation/location_denied_screen.dart';
 import '../../features/onboarding/presentation/location_screen.dart';
 import '../../features/onboarding/presentation/name_screen.dart';
 import '../../features/onboarding/presentation/notifications_screen.dart';
+import '../../core/auth/account_disabled.dart';
 import '../../features/onboarding/presentation/otp_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
 import '../../features/onboarding/presentation/welcome_screen.dart';
@@ -124,6 +125,14 @@ GoRouter createAppRouter({
       GoRoute(
         path: AppRoutes.splash,
         builder: (context, state) => wrap(const SplashScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.accountDisabled,
+        builder: (context, state) => wrap(
+          AccountDisabledScreen(
+            message: state.extra is String ? state.extra as String : null,
+          ),
+        ),
       ),
       GoRoute(
         path: AppRoutes.welcome,

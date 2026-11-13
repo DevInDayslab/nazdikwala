@@ -1,5 +1,6 @@
 abstract final class AppRoutes {
   static const splash = '/';
+  static const accountDisabled = '/account-disabled';
   static const welcome = '/welcome';
   static const otp = '/otp';
   static const name = '/onboarding/name';
