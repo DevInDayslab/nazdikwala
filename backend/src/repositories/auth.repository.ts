@@ -249,6 +249,27 @@ export class AuthRepository {
       .where(eq(authSessions.id, sessionId));
   }
 
+  async extendSession(sessionId: string, expiresAt: Date) {
+    await this.db
+      .update(authSessions)
+      .set({ expiresAt })
+      .where(
+        and(
+          eq(authSessions.id, sessionId),
+          isNull(authSessions.revokedAt),
+        ),
+      );
+  }
+
+  async revokeAllSessionsForUser(userId: string) {
+    await this.db
+      .update(authSessions)
+      .set({ revokedAt: new Date() })
+      .where(
+        and(eq(authSessions.userId, userId), isNull(authSessions.revokedAt)),
+      );
+  }
+
   async findUserById(userId: string) {
     const rows = await this.db
       .select()

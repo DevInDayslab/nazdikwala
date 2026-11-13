@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/auth/account_disabled.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -158,6 +159,16 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       navigated = true;
     } on Object catch (error) {
       if (!mounted) return;
+      if (isAccountDisabledError(error)) {
+        final message = error is ApiException ? error.message : null;
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute<void>(
+            builder: (_) => AccountDisabledScreen(message: message),
+          ),
+          (_) => false,
+        );
+        return;
+      }
       setState(() {
         _errorMessage = error is ApiException
             ? error.message

@@ -208,6 +208,10 @@ export class AdminService {
       throw notFound("User not found");
     }
 
+    if (!isActive) {
+      await this.repos.auth.revokeAllSessionsForUser(userId);
+    }
+
     return { id: updated.id, isActive: updated.isActive };
   }
 

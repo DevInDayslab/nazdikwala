@@ -179,6 +179,14 @@ describe("admin authentication", () => {
       };
       expect(refreshed.accessToken).toBeTruthy();
       expect(refreshed.accessToken).not.toBe(accessToken);
+      expect(refreshed.refreshToken).toBe(refreshToken);
+
+      const secondRefresh = await app.inject({
+        method: "POST",
+        url: "/v1/auth/refresh",
+        payload: { refreshToken },
+      });
+      expect(secondRefresh.statusCode).toBe(200);
 
       const logoutResponse = await app.inject({
         method: "POST",
@@ -262,5 +270,50 @@ describe("admin authentication", () => {
       expect(detailBody.user.shopName).toBe(shopName);
     },
     20000,
+  );
+
+  it(
+    "blocks a customer from signing in again",
+    async () => {
+      if (!hasDatabase) return;
+
+      const customerPhone = `91234${Date.now().toString().slice(-5)}`;
+      const verifyResponse = await app.inject({
+        method: "POST",
+        url: "/v1/auth/otp/verify",
+        payload: { phone: customerPhone, otp: "123456" },
+      });
+      expect(verifyResponse.statusCode).toBe(200);
+      const { user } = verifyResponse.json() as { user: { id: string } };
+
+      const loginResponse = await app.inject({
+        method: "POST",
+        url: "/v1/admin/auth/login",
+        payload: {
+          identifier: adminEmail,
+          password: adminPassword,
+        },
+      });
+      const { accessToken } = loginResponse.json() as { accessToken: string };
+
+      const blockResponse = await app.inject({
+        method: "PATCH",
+        url: `/v1/admin/users/${user.id}/status`,
+        headers: { authorization: `Bearer ${accessToken}` },
+        payload: { isActive: false },
+      });
+      expect(blockResponse.statusCode).toBe(200);
+
+      const blockedLogin = await app.inject({
+        method: "POST",
+        url: "/v1/auth/otp/verify",
+        payload: { phone: customerPhone, otp: "123456" },
+      });
+      expect(blockedLogin.statusCode).toBe(403);
+      const blockedBody = blockedLogin.json() as { code: string; message: string };
+      expect(blockedBody.code).toBe("ACCOUNT_DISABLED");
+      expect(blockedBody.message.toLowerCase()).toContain("disabled");
+    },
+    15000,
   );
 });

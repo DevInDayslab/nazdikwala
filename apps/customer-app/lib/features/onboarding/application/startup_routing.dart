@@ -5,6 +5,7 @@ import '../domain/onboarding_state.dart';
 /// Public entry routes that do not require an authenticated session.
 const authEntryRoutes = <String>{
   AppRoutes.splash,
+  AppRoutes.accountDisabled,
   AppRoutes.welcome,
   AppRoutes.otp,
   AppRoutes.name,
@@ -87,7 +88,9 @@ String? redirectForAuthGuard({
   );
 
   if (!authenticated) {
-    if (path == AppRoutes.welcome || path == AppRoutes.otp) {
+    if (path == AppRoutes.welcome ||
+        path == AppRoutes.otp ||
+        path == AppRoutes.accountDisabled) {
       return null;
     }
     if (isAuthEntryRoute(path)) {

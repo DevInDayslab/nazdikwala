@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../auth/access_token_lifetime.dart';
 import '../config/device_config.dart';
 import '../storage/local_preferences.dart';
 import '../storage/token_storage.dart';
@@ -10,13 +11,23 @@ import 'api_availability.dart';
 import 'api_error_mapper.dart';
 
 class ApiException implements Exception {
-  ApiException(this.message, {this.statusCode, this.isUnreachable = false});
+  ApiException(
+    this.message, {
+    this.statusCode,
+    this.isUnreachable = false,
+    this.code,
+  });
 
   final String message;
   final int? statusCode;
   final bool isUnreachable;
+  final String? code;
 
   bool get isUnauthorized => statusCode == 401;
+
+  bool get isAccountDisabled =>
+      code == 'ACCOUNT_DISABLED' ||
+      (statusCode == 403 && message.toLowerCase().contains('disabled'));
 
   @override
   String toString() => message;
@@ -46,7 +57,14 @@ class ApiClient {
     _dio.interceptors.add(
       QueuedInterceptorsWrapper(
         onRequest: (options, handler) async {
-          final token = await _tokenStorage.getAccessToken();
+          final isRefreshRequest = options.path.contains('/auth/refresh');
+          var token = await _tokenStorage.getAccessToken();
+          if (!isRefreshRequest &&
+              accessTokenNeedsRefresh(token) &&
+              (await _tokenStorage.getRefreshToken())?.isNotEmpty == true) {
+            await _refreshAccessToken();
+            token = await _tokenStorage.getAccessToken();
+          }
           if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
           }
@@ -88,6 +106,7 @@ class ApiClient {
                 error: ApiException(
                   data['message'] as String,
                   statusCode: error.response?.statusCode,
+                  code: data['code'] is String ? data['code'] as String : null,
                 ),
               ),
             );
@@ -145,6 +164,11 @@ class ApiClient {
       );
       return true;
     } on DioException catch (error) {
+      final status = error.response?.statusCode;
+      if (status == 401 || status == 403) {
+        await _tokenStorage.clear();
+        return false;
+      }
       final mapped = apiExceptionFromDio(error);
       if (mapped.isUnreachable) {
         availability.markUnreachable();

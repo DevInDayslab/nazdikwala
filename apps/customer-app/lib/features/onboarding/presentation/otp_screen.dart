@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/auth/account_disabled.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/routing/routes.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
@@ -183,6 +185,11 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       );
     } on Object catch (error) {
       if (!mounted) return;
+      if (isAccountDisabledError(error)) {
+        final message = error is ApiException ? error.message : null;
+        navigateToAccountDisabled(context, message: message);
+        return;
+      }
       setState(() {
         _errorMessage = error
             .toString()

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/auth/account_disabled.dart';
+import 'core/network/api_client.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/api_offline_banner.dart';
@@ -64,7 +66,13 @@ class VendorApp extends ConsumerWidget {
       },
       home: sessionAsync.when(
         loading: () => const _SplashGate(),
-        error: (_, _) => const AuthScreen(),
+        error: (error, _) {
+          if (isAccountDisabledError(error)) {
+            final message = error is ApiException ? error.message : null;
+            return AccountDisabledScreen(message: message);
+          }
+          return const AuthScreen();
+        },
         data: (session) {
           if (session == null) {
             return const AuthScreen();

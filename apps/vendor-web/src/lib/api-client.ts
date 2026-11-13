@@ -1,3 +1,4 @@
+import { accessTokenNeedsRefresh } from "./access-token";
 import {
   clearAuthSession,
   getStoredAccessToken,
@@ -80,7 +81,14 @@ async function refreshAccessToken(): Promise<string | null> {
 }
 
 async function getValidAccessToken(): Promise<string | null> {
-  return getStoredAccessToken();
+  const accessToken = getStoredAccessToken();
+  if (!accessToken) {
+    return null;
+  }
+  if (!accessTokenNeedsRefresh(accessToken)) {
+    return accessToken;
+  }
+  return refreshAccessToken();
 }
 
 async function readPayload(response: Response): Promise<unknown> {

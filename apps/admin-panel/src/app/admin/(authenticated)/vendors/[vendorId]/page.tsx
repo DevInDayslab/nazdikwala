@@ -120,6 +120,14 @@ export default function VendorDetailPage() {
             >
               Open shop
             </button>
+            {vendor?.ownerUserId ? (
+              <Link
+                className="secondary-button small"
+                href={`/admin/users/${vendor.ownerUserId as string}`}
+              >
+                Block vendor account
+              </Link>
+            ) : null}
           </div>
         }
       />
