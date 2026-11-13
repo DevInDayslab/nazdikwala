@@ -193,9 +193,10 @@ export function StoreHoursView() {
       {error ? <ErrorState message={error} /> : null}
       <Panel>
         {hours.map((day, index) => (
-          <div className="filters-row" key={day.dayOfWeek}>
-            <strong style={{ minWidth: 48 }}>{DAY_LABELS[day.dayOfWeek] ?? day.dayOfWeek}</strong>
+          <div className="filters-row store-hours-row" key={day.dayOfWeek}>
+            <span className="store-hours-day">{DAY_LABELS[day.dayOfWeek] ?? day.dayOfWeek}</span>
             <input
+              disabled={day.isClosed}
               onChange={(event) => {
                 const next = hours.slice();
                 next[index] = { ...next[index], opensAt: event.target.value };
@@ -205,6 +206,7 @@ export function StoreHoursView() {
               value={day.opensAt}
             />
             <input
+              disabled={day.isClosed}
               onChange={(event) => {
                 const next = hours.slice();
                 next[index] = { ...next[index], closesAt: event.target.value };
@@ -213,18 +215,18 @@ export function StoreHoursView() {
               type="time"
               value={day.closesAt}
             />
-            <label>
-              <input
+            <span className="store-hours-closed">
+              <span className="muted small">Closed</span>
+              <ToggleSwitch
                 checked={day.isClosed}
-                onChange={(event) => {
-                  const next = hours.slice();
-                  next[index] = { ...next[index], isClosed: event.target.checked };
-                  setHours(next);
+                label={`${DAY_LABELS[day.dayOfWeek] ?? day.dayOfWeek} closed`}
+                onChange={(next) => {
+                  const updated = hours.slice();
+                  updated[index] = { ...updated[index], isClosed: next };
+                  setHours(updated);
                 }}
-                type="checkbox"
-              />{" "}
-              Closed
-            </label>
+              />
+            </span>
           </div>
         ))}
         <button className="primary-button" onClick={save} type="button">

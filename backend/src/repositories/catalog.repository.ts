@@ -310,6 +310,56 @@ export class CatalogRepository {
     });
   }
 
+  async maxSectionSortOrder(vendorId: string) {
+    const rows = await this.db
+      .select({ sortOrder: catalogSections.sortOrder })
+      .from(catalogSections)
+      .where(eq(catalogSections.vendorId, vendorId))
+      .orderBy(desc(catalogSections.sortOrder))
+      .limit(1);
+    return rows[0]?.sortOrder ?? -1;
+  }
+
+  async updateSection(
+    sectionId: string,
+    vendorId: string,
+    patch: {
+      name?: string;
+      slug?: string;
+      imageUrl?: string | null;
+      sortOrder?: number;
+    },
+  ) {
+    const rows = await this.db
+      .update(catalogSections)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(
+        and(
+          eq(catalogSections.id, sectionId),
+          eq(catalogSections.vendorId, vendorId),
+        ),
+      )
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async reorderSections(vendorId: string, sectionIds: string[]) {
+    const now = new Date();
+    await this.db.transaction(async (tx) => {
+      for (let index = 0; index < sectionIds.length; index += 1) {
+        await tx
+          .update(catalogSections)
+          .set({ sortOrder: index, updatedAt: now })
+          .where(
+            and(
+              eq(catalogSections.id, sectionIds[index]!),
+              eq(catalogSections.vendorId, vendorId),
+            ),
+          );
+      }
+    });
+  }
+
   async createSection(input: {
     vendorId: string;
     name: string;

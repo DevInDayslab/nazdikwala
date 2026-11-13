@@ -286,11 +286,37 @@ export async function deleteProduct(productId: string) {
   return apiRequest(`/vendors/me/products/${productId}`, { method: "DELETE" });
 }
 
-export async function createCatalogSection(name: string) {
-  return apiRequest("/vendors/me/catalog-sections", {
+export async function createCatalogSection(name: string, imageUrl?: string) {
+  return apiRequest<Record<string, unknown>>("/vendors/me/catalog-sections", {
     method: "POST",
-    body: { name },
+    body: {
+      name,
+      ...(imageUrl ? { imageUrl } : {}),
+    },
   });
+}
+
+export async function updateCatalogSection(
+  sectionId: string,
+  body: { name?: string; imageUrl?: string | null },
+) {
+  return apiRequest<Record<string, unknown>>(
+    `/vendors/me/catalog-sections/${sectionId}`,
+    {
+      method: "PATCH",
+      body,
+    },
+  );
+}
+
+export async function reorderCatalogSections(sectionIds: string[]) {
+  return apiRequest<{ data: Array<Record<string, unknown>> }>(
+    "/vendors/me/catalog-sections/order",
+    {
+      method: "PUT",
+      body: { sectionIds },
+    },
+  );
 }
 
 export async function deleteCatalogSection(sectionId: string) {

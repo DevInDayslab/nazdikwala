@@ -1,6 +1,6 @@
 "use client";
 
-import { ImageIcon, Pencil } from "lucide-react";
+import { ImageIcon, Plus } from "lucide-react";
 import { useRef } from "react";
 
 import { resolveMediaUrl } from "@/lib/api-client";
@@ -30,7 +30,7 @@ export function CatalogItemPhotoPicker({
         type="file"
       />
       <button
-        aria-label="Change product photo"
+        aria-label={displayUrl ? "Change product photo" : "Add product photo"}
         className="catalog-item-photo-hit"
         onClick={() => inputRef.current?.click()}
         type="button"
@@ -47,9 +47,9 @@ export function CatalogItemPhotoPicker({
               <ImageIcon size={32} strokeWidth={1.5} />
             </span>
           )}
-        </span>
-        <span aria-hidden className="catalog-item-photo-edit">
-          <Pencil size={14} strokeWidth={2} />
+          <span aria-hidden className="catalog-item-photo-add-overlay">
+            <Plus size={28} strokeWidth={2} />
+          </span>
         </span>
       </button>
     </div>

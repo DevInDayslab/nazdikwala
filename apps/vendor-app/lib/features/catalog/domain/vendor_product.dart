@@ -161,15 +161,39 @@ class MasterProductHit {
 }
 
 class CatalogSection {
-  const CatalogSection({required this.id, required this.name});
+  const CatalogSection({
+    required this.id,
+    required this.name,
+    this.imageUrl,
+    this.sortOrder = 0,
+  });
 
   final String id;
   final String name;
+  final String? imageUrl;
+  final int sortOrder;
 
   factory CatalogSection.fromJson(Map<String, dynamic> json) {
     return CatalogSection(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
+      imageUrl: ApiUrlResolver.resolve(json['imageUrl'] as String?),
+      sortOrder: (json['sortOrder'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  CatalogSection copyWith({
+    String? id,
+    String? name,
+    String? imageUrl,
+    int? sortOrder,
+    bool clearImageUrl = false,
+  }) {
+    return CatalogSection(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      imageUrl: clearImageUrl ? null : imageUrl ?? this.imageUrl,
+      sortOrder: sortOrder ?? this.sortOrder,
     );
   }
 }

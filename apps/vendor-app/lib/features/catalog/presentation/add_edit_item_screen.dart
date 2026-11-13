@@ -35,7 +35,7 @@ class AddEditItemScreen extends StatefulWidget {
   final List<String>? categories;
   final ValueChanged<CatalogItem>? onSave;
   final VoidCallback? onBack;
-  final Future<void> Function(String name)? onAddCategory;
+  final Future<void> Function(String name, {String? imagePath})? onAddCategory;
 
   /// Test seam for photo picking. Defaults to [ImagePicker].
   final Future<String?> Function(ImageSource source)? onPickPhoto;

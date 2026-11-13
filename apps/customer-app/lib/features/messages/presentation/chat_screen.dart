@@ -45,6 +45,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    if (!isShopChatPlaceholderId(widget.conversationId)) {
+      ref
+          .read(messagesProvider.notifier)
+          .markConversationReadLocally(widget.conversationId);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _initializeThread());
   }
 
@@ -72,6 +77,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         conversationId = await notifier.openShopConversation(shopId);
         if (!mounted) return;
         setState(() => _resolvedConversationId = conversationId);
+        notifier.markConversationReadLocally(conversationId);
       } catch (error) {
         if (!mounted) return;
         setState(() {

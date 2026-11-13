@@ -66,12 +66,36 @@ class CatalogRepositoryImpl {
     await _apiClient.deleteJson('/v1/vendors/me/products/$productId');
   }
 
-  Future<CatalogSection> createSection(String name) async {
+  Future<CatalogSection> createSection(
+    String name, {
+    String? imageUrl,
+  }) async {
     final response = await _apiClient.postJson(
       '/v1/vendors/me/catalog-sections',
-      body: {'name': name},
+      body: {
+        'name': name,
+        if (imageUrl != null && imageUrl.isNotEmpty) 'imageUrl': imageUrl,
+      },
     );
     return CatalogSection.fromJson(response);
+  }
+
+  Future<CatalogSection> updateSection(
+    String sectionId,
+    Map<String, dynamic> body,
+  ) async {
+    final response = await _apiClient.patchJson(
+      '/v1/vendors/me/catalog-sections/$sectionId',
+      body: body,
+    );
+    return CatalogSection.fromJson(response);
+  }
+
+  Future<void> reorderSections(List<String> sectionIds) async {
+    await _apiClient.putJson(
+      '/v1/vendors/me/catalog-sections/order',
+      body: {'sectionIds': sectionIds},
+    );
   }
 
   Future<void> deleteSection(String sectionId) async {

@@ -222,6 +222,30 @@ describe("vendor catalog API", () => {
     expect(section.id).toBeTruthy();
     expect(section.name).toBe("Beverages");
 
+    const createSnacks = await app.inject({
+      method: "POST",
+      url: "/v1/vendors/me/catalog-sections",
+      headers: { authorization: `Bearer ${accessToken}` },
+      payload: { name: "Snacks" },
+    });
+    expect(createSnacks.statusCode).toBe(200);
+    const snacks = createSnacks.json() as { id: string; name: string };
+
+    const reorder = await app.inject({
+      method: "PUT",
+      url: "/v1/vendors/me/catalog-sections/order",
+      headers: { authorization: `Bearer ${accessToken}` },
+      payload: { sectionIds: [snacks.id, section.id] },
+    });
+    expect(reorder.statusCode).toBe(200);
+    const reorderBody = reorder.json() as {
+      data: Array<{ id: string; sortOrder: number }>;
+    };
+    expect(reorderBody.data.map((entry) => entry.id)).toEqual([
+      snacks.id,
+      section.id,
+    ]);
+
     const createProduct = await app.inject({
       method: "POST",
       url: "/v1/vendors/me/products",
