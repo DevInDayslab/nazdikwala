@@ -364,6 +364,21 @@ export const vendorProductParamsSchema = z.object({
 
 export const vendorCatalogSectionBodySchema = z.object({
   name: z.string().trim().min(1).max(255),
+  imageUrl: httpOrMediaPath.optional(),
+});
+
+export const vendorCatalogSectionUpdateBodySchema = z
+  .object({
+    name: z.string().trim().min(1).max(255).optional(),
+    imageUrl: httpOrMediaPath.nullable().optional(),
+  })
+  .refine(
+    (body) => body.name !== undefined || body.imageUrl !== undefined,
+    { message: "At least one field is required" },
+  );
+
+export const vendorCatalogSectionReorderBodySchema = z.object({
+  sectionIds: z.array(z.string().uuid()).min(1),
 });
 
 export const vendorCatalogSectionParamsSchema = z.object({

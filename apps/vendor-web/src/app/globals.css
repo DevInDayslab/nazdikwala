@@ -1923,6 +1923,19 @@ h2 {
   margin-bottom: 8px;
 }
 
+.confirm-dialog .field {
+  margin-top: 4px;
+}
+
+.confirm-dialog .field input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+
 .confirm-dialog-actions {
   margin-top: 18px;
 }
@@ -2089,35 +2102,345 @@ a.stat-card:hover {
   box-shadow: 0 0 0 1000px var(--surface) inset;
 }
 
-.catalog-status-select {
-  appearance: none;
+.catalog-status-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.catalog-status-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   border: 0;
   border-radius: 999px;
-  padding: 4px 26px 4px 10px;
+  padding: 5px 8px 5px 10px;
+  font: inherit;
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.02em;
+  line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
-  background-repeat: no-repeat;
-  background-position: right 8px center;
-  background-size: 12px 12px;
+  transition:
+    background 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-.catalog-status-select--on {
+.catalog-status-trigger--on {
   background-color: var(--success-bg);
   color: var(--success);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2316a34a' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
 }
 
-.catalog-status-select--off {
+.catalog-status-trigger--on .catalog-status-trigger-check,
+.catalog-status-trigger--on .catalog-status-trigger-chevron {
+  color: var(--success);
+}
+
+.catalog-status-trigger--off {
   background-color: color-mix(in srgb, var(--muted) 16%, transparent);
   color: var(--muted);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
 }
 
-.catalog-status-select:focus-visible {
+.catalog-status-trigger--off .catalog-status-trigger-chevron {
+  color: var(--muted);
+}
+
+.catalog-status-trigger:hover {
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.catalog-status-trigger:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--brand) 45%, transparent);
   outline-offset: 1px;
+}
+
+.catalog-status-trigger-chevron {
+  flex-shrink: 0;
+  opacity: 0.85;
+  transition: transform 0.15s ease;
+}
+
+.catalog-status-trigger-chevron--open {
+  transform: rotate(180deg);
+}
+
+.catalog-status-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: max-content;
+  min-width: 8.4rem;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.catalog-status-option {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: max-content;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: var(--foreground);
+}
+
+.catalog-status-option:hover,
+.catalog-status-option:focus-visible {
+  background: var(--background);
+}
+
+.catalog-status-option--selected {
+  background: color-mix(in srgb, var(--brand) 5%, var(--background));
+}
+
+.catalog-status-option-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.catalog-status-option-label--on {
+  background-color: var(--success-bg);
+  color: var(--success);
+}
+
+.catalog-status-option-label--off {
+  background-color: color-mix(in srgb, var(--muted) 16%, transparent);
+  color: var(--muted);
+}
+
+.catalog-status-option--selected.catalog-status-option--available {
+  color: var(--success);
+}
+
+.catalog-status-option--selected.catalog-status-option--unavailable {
+  color: var(--muted);
+}
+
+.catalog-section-menu {
+  position: relative;
+  display: inline-flex;
+  max-width: min(12rem, 100%);
+}
+
+.catalog-section-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 5px 8px 5px 10px;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--surface);
+  color: var(--foreground);
+  transition:
+    background 0.15s ease,
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.catalog-section-trigger-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.catalog-section-trigger--unassigned,
+.catalog-section-trigger--missing {
+  background-color: color-mix(in srgb, var(--muted) 12%, var(--surface));
+  color: var(--muted);
+  border-color: color-mix(in srgb, var(--muted) 22%, var(--border));
+}
+
+.catalog-section-trigger--missing {
+  color: color-mix(in srgb, var(--danger) 72%, var(--muted));
+  border-color: color-mix(in srgb, var(--danger) 28%, var(--border));
+}
+
+.catalog-section-trigger:hover {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 18%, transparent);
+  border-color: color-mix(in srgb, var(--brand) 35%, var(--border));
+}
+
+.catalog-section-trigger:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--brand) 45%, transparent);
+  outline-offset: 1px;
+}
+
+.catalog-section-trigger-chevron {
+  flex-shrink: 0;
+  opacity: 0.75;
+  transition: transform 0.15s ease;
+}
+
+.catalog-section-trigger-chevron--open {
+  transform: rotate(180deg);
+}
+
+.catalog-section-dropdown {
+  min-width: 10.5rem;
+  max-width: min(16rem, 85vw);
+}
+
+.catalog-section-option-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.catalog-section-option-label--muted {
+  color: var(--muted);
+}
+
+.catalog-section-board {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.catalog-section-card {
+  display: grid;
+  grid-template-columns: auto 72px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 18rem);
+  padding: 10px 10px 10px 6px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  cursor: grab;
+}
+
+.catalog-section-card--dragging {
+  opacity: 0.65;
+  box-shadow: 0 10px 28px rgb(15 23 42 / 12%);
+}
+
+.catalog-section-card-grip {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+}
+
+.catalog-section-card-photo {
+  width: 72px;
+  height: 56px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--background);
+  cursor: pointer;
+}
+
+.catalog-section-card-photo-img,
+.catalog-section-card-photo-placeholder {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.catalog-section-card-photo-placeholder {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.catalog-section-card-body {
+  min-width: 0;
+}
+
+.catalog-section-card-name {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.catalog-section-card-remove {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.catalog-section-card-remove:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.catalog-section-dialog-photo {
+  display: block;
+  width: 100%;
+  margin: 4px 0 12px;
+  padding: 0;
+  border: 1px dashed color-mix(in srgb, var(--border) 88%, var(--muted));
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.catalog-section-dialog-photo-img {
+  display: block;
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+}
+
+.catalog-section-dialog-photo-placeholder {
+  display: grid;
+  gap: 8px;
+  place-items: center;
+  min-height: 140px;
+  padding: 16px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.catalog-status-option-spacer {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
 }
 
 .actions-cell {

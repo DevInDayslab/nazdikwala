@@ -90,7 +90,9 @@ When `DATABASE_URL` is configured, it also performs `select 1` and returns `"dat
 | `GET /v1/vendors/{vendorId}/products` | public/customer | Visible catalogue with availability and price. |
 | `GET /v1/vendors/me/products` | vendor member | List the vendor's products. Response `{ data, sections }` includes `catalogSectionName` on each product and the vendor's catalog sections. |
 | `GET /v1/vendors/me/catalog-sections` | vendor member | List vendor catalog sections (menu categories such as Snacks). |
-| `POST /v1/vendors/me/catalog-sections` | vendor member | Create a catalog section. Body `{ name }`. Idempotent on the same name. |
+| `POST /v1/vendors/me/catalog-sections` | vendor member | Create a catalog section. Body `{ name, imageUrl? }`. Idempotent on the same name. |
+| `PUT /v1/vendors/me/catalog-sections/order` | vendor member | Reorder sections for the shop catalogue. Body `{ sectionIds: uuid[] }` (every active section once). |
+| `PATCH /v1/vendors/me/catalog-sections/{sectionId}` | vendor member | Update section `name` and/or `imageUrl`. |
 | `DELETE /v1/vendors/me/catalog-sections/{sectionId}` | vendor member | Soft-delete a section. Products and services stay listed and are unassigned. |
 | `POST /v1/visual-search/identify` | customer | Identify nearby in-stock products from an uploaded image. Body `{ imageAssetId, lat, lng, radiusMeters? }`. Gemini classifies the photo into a platform category, then matches live nearby shop products (exact name first, related labels to fill). Sponsored shops rank first. Response `{ matches: [{ productId, vendorId, name, confidence, imageUrl?, isSponsored }], providerAvailable, message }`. Returns empty matches with `providerAvailable: false` when `GEMINI_API_KEY` is unset. |
 | `GET /v1/master-products` | public | List master catalogue items. Query: `categorySlug`, `q`, `kind` (`product` \| `dish` \| `service`). Response `{ filters, data }` with `sku`, `section`, `quantityLabel`, `isVeg`, `suggestedMrpMinor`, `imageUrl`. |

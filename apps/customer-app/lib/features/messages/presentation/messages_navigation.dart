@@ -17,6 +17,11 @@ void openChat(
   String conversationId, {
   ShopChatLaunchHint? launchHint,
 }) {
+  if (!isShopChatPlaceholderId(conversationId)) {
+    ProviderScope.containerOf(context)
+        .read(messagesProvider.notifier)
+        .markConversationReadLocally(conversationId);
+  }
   context.push(
     AppRoutes.chatPath(conversationId),
     extra: launchHint,

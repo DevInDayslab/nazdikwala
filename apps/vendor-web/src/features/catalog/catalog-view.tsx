@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 import {
@@ -15,26 +15,37 @@ import {
 import { getApiErrorMessage } from "@/features/auth/auth-context";
 import { paintThenSync } from "@/lib/optimistic";
 import { MediaThumb } from "@/components/vendor/media-thumb";
+import { CatalogAddSectionDialog } from "@/features/catalog/catalog-add-section-dialog";
 import { CatalogProductActions } from "@/features/catalog/catalog-product-actions";
+import { CatalogSectionBoard } from "@/features/catalog/catalog-section-board";
+import { CatalogSectionMenu } from "@/features/catalog/catalog-section-menu";
+import { sortCatalogSections } from "@/features/catalog/catalog-section-sort";
 import { CatalogStatusMenu } from "@/features/catalog/catalog-status-menu";
 import {
   productGradient,
   productInitials,
   rupeesToMinor,
 } from "@/features/catalog/catalog-row";
+import { uploadImageFile } from "@/lib/media";
 import {
   createCatalogSection,
   deleteCatalogSection,
   deleteProduct,
   listProducts,
+  reorderCatalogSections,
+  updateCatalogSection,
   updateProduct,
   updateProductAvailability,
 } from "@/lib/vendor-api";
 
+function sectionNameKey(name: string) {
+  return name.trim().toLowerCase();
+}
+
 export function CatalogView() {
   const [products, setProducts] = useState<Array<Record<string, unknown>>>([]);
   const [sections, setSections] = useState<Array<Record<string, unknown>>>([]);
-  const [sectionName, setSectionName] = useState("");
+  const [sectionDialogOpen, setSectionDialogOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -54,6 +65,30 @@ export function CatalogView() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const sortedSections = useMemo(() => sortCatalogSections(sections), [sections]);
+
+  const sectionOptions = useMemo(
+    () =>
+      sortedSections
+        .map((row) => ({
+          id: asString(row.id),
+          name: asString(row.name),
+        }))
+        .filter((row) => row.id && row.name && !row.id.startsWith("local-")),
+    [sortedSections],
+  );
+
+  const sectionCards = useMemo(
+    () =>
+      sortedSections.map((row) => ({
+        id: asString(row.id),
+        name: asString(row.name),
+        imageUrl: asString(row.imageUrl) || null,
+        sortOrder: asNumber(row.sortOrder, 0),
+      })),
+    [sortedSections],
+  );
 
   function patchProduct(productId: string, patch: Record<string, unknown>, request: () => Promise<unknown>) {
     const previous = products.find((row) => asString(row.id) === productId);
@@ -93,20 +128,129 @@ export function CatalogView() {
     patchProduct(productId, patch, () => updateProduct(productId, body));
   }
 
-  function addSection() {
-    const name = sectionName.trim();
-    if (!name) return;
+  function setProductSection(
+    product: Record<string, unknown>,
+    nextSectionId: string | null,
+  ) {
+    const productId = asString(product.id);
+    const currentId = asString(product.catalogSectionId) || null;
+    if (currentId === nextSectionId) return;
+    const match = nextSectionId
+      ? sectionOptions.find((row) => row.id === nextSectionId)
+      : null;
+    const patch: Record<string, unknown> = {
+      catalogSectionId: nextSectionId,
+      catalogSectionName: match?.name ?? null,
+    };
+    patchProduct(productId, patch, () =>
+      updateProduct(productId, { catalogSectionId: nextSectionId }),
+    );
+  }
+
+  function addSection(payload: { name: string; imageFile: File | null }) {
+    const trimmed = payload.name.trim();
+    if (!trimmed) return;
+    if (
+      sections.some(
+        (row) => sectionNameKey(asString(row.name)) === sectionNameKey(trimmed),
+      )
+    ) {
+      setSectionDialogOpen(false);
+      return;
+    }
     const tempId = `local-${Date.now().toString(36)}`;
-    setSectionName("");
+    const previewUrl = payload.imageFile ? URL.createObjectURL(payload.imageFile) : null;
     setError(null);
-    setSections((rows) => [...rows, { id: tempId, name }]);
-    void createCatalogSection(name)
-      .then(() => load())
-      .catch((err) => {
+    setSectionDialogOpen(false);
+    setSections((rows) => [
+      ...rows,
+      {
+        id: tempId,
+        name: trimmed,
+        imageUrl: previewUrl,
+        sortOrder: rows.length,
+      },
+    ]);
+    void (async () => {
+      try {
+        let imageUrl: string | undefined;
+        if (payload.imageFile) {
+          const uploaded = await uploadImageFile(payload.imageFile, "product_image");
+          imageUrl = uploaded.url;
+        }
+        const saved = await createCatalogSection(trimmed, imageUrl);
+        const realId = asString(saved.id);
+        const savedName = asString(saved.name) || trimmed;
+        if (!realId) return;
+        setSections((rows) =>
+          rows.map((row) =>
+            asString(row.id) === tempId ? { ...saved, id: realId, name: savedName } : row,
+          ),
+        );
+      } catch (err) {
         setSections((rows) => rows.filter((row) => asString(row.id) !== tempId));
-        setSectionName(name);
         setError(getApiErrorMessage(err));
-      });
+      } finally {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+      }
+    })();
+  }
+
+  function reorderSections(orderedIds: string[]) {
+    const previous = sections;
+    const byId = new Map(sections.map((row) => [asString(row.id), row]));
+    const serverIds = orderedIds.filter((id) => !id.startsWith("local-"));
+    const allServerIds = sections
+      .map((row) => asString(row.id))
+      .filter((id) => id && !id.startsWith("local-"));
+    const canSync =
+      serverIds.length === allServerIds.length &&
+      serverIds.every((id) => allServerIds.includes(id));
+
+    setError(null);
+    paintThenSync(
+      () =>
+        setSections(
+          orderedIds.map((id, index) => {
+            const row = byId.get(id);
+            return row ? { ...row, sortOrder: index } : row;
+          }).filter(Boolean) as Array<Record<string, unknown>>,
+        ),
+      () => (canSync ? reorderCatalogSections(serverIds) : Promise.resolve()),
+      () => setSections(previous),
+      (err) => setError(getApiErrorMessage(err)),
+    );
+  }
+
+  function changeSectionImage(sectionId: string, file: File) {
+    if (sectionId.startsWith("local-")) return;
+    const previous = sections;
+    const previewUrl = URL.createObjectURL(file);
+    setError(null);
+    setSections((rows) =>
+      rows.map((row) =>
+        asString(row.id) === sectionId ? { ...row, imageUrl: previewUrl } : row,
+      ),
+    );
+    void uploadImageFile(file, "product_image")
+      .then((uploaded) =>
+        paintThenSync(
+          () =>
+            setSections((rows) =>
+              rows.map((row) =>
+                asString(row.id) === sectionId ? { ...row, imageUrl: uploaded.url } : row,
+              ),
+            ),
+          () => updateCatalogSection(sectionId, { imageUrl: uploaded.url }),
+          () => setSections(previous),
+          (err) => setError(getApiErrorMessage(err)),
+        ),
+      )
+      .catch((err) => {
+        setSections(previous);
+        setError(getApiErrorMessage(err));
+      })
+      .finally(() => URL.revokeObjectURL(previewUrl));
   }
 
   function removeSection(sectionId: string) {
@@ -145,42 +289,32 @@ export function CatalogView() {
         }
       />
       {error ? <ErrorState message={error} /> : null}
+      <CatalogAddSectionDialog
+        onCancel={() => setSectionDialogOpen(false)}
+        onSubmit={addSection}
+        open={sectionDialogOpen}
+      />
       <Panel
         action={
-          <div className="filters-row filters-row--inline-pair" style={{ marginBottom: 0 }}>
-            <input
-              onChange={(event) => setSectionName(event.target.value)}
-              placeholder="New section"
-              value={sectionName}
-            />
-            <button
-              className="secondary-button small"
-              onClick={addSection}
-              type="button"
-            >
-              Add section
-            </button>
-          </div>
+          <button
+            className="secondary-button small"
+            onClick={() => setSectionDialogOpen(true)}
+            type="button"
+          >
+            Add section
+          </button>
         }
         title="Sections"
       >
-        {sections.length === 0 ? (
+        {sectionCards.length === 0 ? (
           <EmptyState label="No sections yet." />
         ) : (
-          <div className="actions-row">
-            {sections.map((section) => (
-              <span className="badge" key={asString(section.id)}>
-                {asString(section.name)}{" "}
-                <button
-                  className="link-button"
-                  onClick={() => removeSection(asString(section.id))}
-                  type="button"
-                >
-                  ×
-                </button>
-              </span>
-            ))}
-          </div>
+          <CatalogSectionBoard
+            onImageChange={changeSectionImage}
+            onRemove={removeSection}
+            onReorder={reorderSections}
+            sections={sectionCards}
+          />
         )}
       </Panel>
       <Panel title="Products">
@@ -202,7 +336,8 @@ export function CatalogView() {
                 {products.map((product) => {
                   const productId = asString(product.id);
                   const name = asString(product.name || product.title);
-                  const section = asString(product.catalogSectionName);
+                  const sectionId = asString(product.catalogSectionId) || null;
+                  const sectionName = asString(product.catalogSectionName);
                   const available = product.isAvailable !== false;
                   const priceMinor = asNumber(product.priceMinor);
                   return (
@@ -228,7 +363,15 @@ export function CatalogView() {
                           onChange={(next) => setAvailability(product, next)}
                         />
                       </td>
-                      <td>{section || "—"}</td>
+                      <td>
+                        <CatalogSectionMenu
+                          onChange={(next) => setProductSection(product, next)}
+                          productName={name}
+                          sectionId={sectionId}
+                          sectionName={sectionName}
+                          sections={sectionOptions}
+                        />
+                      </td>
                       <td>
                         <label className="catalog-price-field">
                           <span aria-hidden>₹</span>

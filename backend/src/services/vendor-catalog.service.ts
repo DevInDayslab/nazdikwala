@@ -119,19 +119,79 @@ export class VendorCatalogService {
     return { data: sections.map(serializeCatalogSection) };
   }
 
-  async createCatalogSection(userId: string, name: string) {
+  async createCatalogSection(
+    userId: string,
+    input: { name: string; imageUrl?: string | null },
+  ) {
     const vendor = await this.requireOwnedVendor(userId);
-    const trimmed = name.trim();
+    const trimmed = input.name.trim();
     if (!trimmed) {
       throw badRequest("Category name is required");
     }
-    const sectionId = await this.findOrCreateSection(vendor.id, trimmed);
+    const sectionId = await this.findOrCreateSection(vendor.id, trimmed, {
+      imageUrl: input.imageUrl,
+    });
     const sections = await this.repos.catalog.listSectionsByVendor(vendor.id);
     const section = sections.find((entry) => entry.id === sectionId);
     if (!section) {
       throw conflict("Category could not be created");
     }
     return serializeCatalogSection(section);
+  }
+
+  async updateCatalogSection(
+    userId: string,
+    sectionId: string,
+    input: { name?: string; imageUrl?: string | null },
+  ) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const section = await this.repos.catalog.findSectionForVendor(
+      sectionId,
+      vendor.id,
+    );
+    if (!section || !section.isActive) {
+      throw notFound("Category not found");
+    }
+    const patch: {
+      name?: string;
+      slug?: string;
+      imageUrl?: string | null;
+    } = {};
+    if (input.name !== undefined) {
+      const trimmed = input.name.trim();
+      if (!trimmed) {
+        throw badRequest("Category name is required");
+      }
+      patch.name = trimmed;
+      patch.slug = slugify(trimmed);
+    }
+    if (input.imageUrl !== undefined) {
+      patch.imageUrl = input.imageUrl;
+    }
+    const updated = await this.repos.catalog.updateSection(
+      sectionId,
+      vendor.id,
+      patch,
+    );
+    if (!updated) {
+      throw notFound("Category not found");
+    }
+    return serializeCatalogSection(updated);
+  }
+
+  async reorderCatalogSections(userId: string, sectionIds: string[]) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const sections = await this.repos.catalog.listSectionsByVendor(vendor.id);
+    const activeIds = new Set(sections.map((entry) => entry.id));
+    if (
+      sectionIds.length !== activeIds.size ||
+      !sectionIds.every((id) => activeIds.has(id))
+    ) {
+      throw badRequest("sectionIds must list every active catalog section once");
+    }
+    await this.repos.catalog.reorderSections(vendor.id, sectionIds);
+    const next = await this.repos.catalog.listSectionsByVendor(vendor.id);
+    return { data: next.map(serializeCatalogSection) };
   }
 
   async deleteCatalogSection(userId: string, sectionId: string) {
@@ -447,7 +507,11 @@ export class VendorCatalogService {
     return master;
   }
 
-  private async findOrCreateSection(vendorId: string, name: string) {
+  private async findOrCreateSection(
+    vendorId: string,
+    name: string,
+    options?: { imageUrl?: string | null },
+  ) {
     const slug = slugify(name);
     const existing = await this.repos.catalog.findSectionByVendorSlug(
       vendorId,
@@ -457,12 +521,21 @@ export class VendorCatalogService {
       if (!existing.isActive) {
         await this.repos.catalog.setSectionActive(existing.id, true);
       }
+      if (options?.imageUrl) {
+        await this.repos.catalog.updateSection(existing.id, vendorId, {
+          imageUrl: options.imageUrl,
+        });
+      }
       return existing.id;
     }
+    const sortOrder =
+      (await this.repos.catalog.maxSectionSortOrder(vendorId)) + 1;
     const section = await this.repos.catalog.createSection({
       vendorId,
       name,
       slug,
+      imageUrl: options?.imageUrl ?? null,
+      sortOrder,
     });
     return section.id;
   }

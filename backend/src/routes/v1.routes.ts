@@ -66,6 +66,8 @@ import {
   vendorProductUpdateBodySchema,
   vendorCatalogSectionBodySchema,
   vendorCatalogSectionParamsSchema,
+  vendorCatalogSectionReorderBodySchema,
+  vendorCatalogSectionUpdateBodySchema,
   vendorDeliveryContactBodySchema,
   vendorDeliveryContactParamsSchema,
   vendorProductsQuerySchema,
@@ -636,8 +638,49 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
-      const body = request.body as { name: string };
-      return services.vendorCatalog.createCatalogSection(user.id, body.name);
+      const body = request.body as { name: string; imageUrl?: string };
+      return services.vendorCatalog.createCatalogSection(user.id, body);
+    },
+  );
+
+  app.put(
+    "/vendors/me/catalog-sections/order",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(vendorCatalogSectionReorderBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as { sectionIds: string[] };
+      return services.vendorCatalog.reorderCatalogSections(
+        user.id,
+        body.sectionIds,
+      );
+    },
+  );
+
+  app.patch(
+    "/vendors/me/catalog-sections/:sectionId",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(vendorCatalogSectionParamsSchema),
+        validateBody(vendorCatalogSectionUpdateBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { sectionId } = request.params as { sectionId: string };
+      const body = request.body as { name?: string; imageUrl?: string | null };
+      return services.vendorCatalog.updateCatalogSection(
+        user.id,
+        sectionId,
+        body,
+      );
     },
   );
 

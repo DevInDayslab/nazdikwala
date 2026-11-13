@@ -31,6 +31,7 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
   var _globalInboxSync = false;
   var _foregroundSync = false;
   Timer? _inboxPollTimer;
+  final _locallyReadConversationIds = <String>{};
 
   @override
   Future<MessagesState> build() async {
@@ -58,7 +59,13 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
   Future<MessagesState> _loadFromApi() async {
     final repository = ref.read(messagesRepositoryProvider);
     final summaries = await repository.listConversations();
-    final conversations = summaries.map(_mapConversation).toList();
+    final conversations =
+        _applyLocalReadOverrides(summaries.map(_mapConversation).toList());
+    for (final conversation in conversations) {
+      if (conversation.isRead && conversation.unreadCount == 0) {
+        _locallyReadConversationIds.remove(conversation.id);
+      }
+    }
     return MessagesState(conversations: conversations, threads: const {});
   }
 
@@ -67,9 +74,20 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     final previous = state.value;
     state = await AsyncValue.guard(_loadFromApi);
     final loaded = state.value;
-    if (previous != null && loaded != null && previous.threads.isNotEmpty) {
-      state = AsyncData(loaded.copyWith(threads: previous.threads));
+    if (loaded == null) return;
+    final conversations = _applyLocalReadOverrides(loaded.conversations);
+    for (final conversation in conversations) {
+      if (conversation.isRead && conversation.unreadCount == 0) {
+        _locallyReadConversationIds.remove(conversation.id);
+      }
     }
+    final threads =
+        previous != null && previous.threads.isNotEmpty
+            ? previous.threads
+            : loaded.threads;
+    state = AsyncData(
+      loaded.copyWith(conversations: conversations, threads: threads),
+    );
   }
 
   Future<void> ensureGlobalInboxSync() async {
@@ -337,6 +355,9 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     if (index >= 0) {
       final entry = conversations.removeAt(index);
       final shouldMarkUnread = !isOwn && markIncomingUnread;
+      if (shouldMarkUnread) {
+        _locallyReadConversationIds.remove(conversationId);
+      }
       conversations.insert(
         0,
         entry.copyWith(
@@ -356,7 +377,9 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     );
   }
 
-  Future<void> markConversationRead(String conversationId) async {
+  void markConversationReadLocally(String conversationId) {
+    _locallyReadConversationIds.add(conversationId);
+
     final current = state.value;
     if (current == null) return;
 
@@ -379,6 +402,10 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     state = AsyncData(
       current.copyWith(conversations: conversations, threads: threads),
     );
+  }
+
+  Future<void> markConversationRead(String conversationId) async {
+    markConversationReadLocally(conversationId);
 
     if (!AppConfig.useApi) return;
     try {
@@ -386,6 +413,19 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     } catch (_) {
       // Keep the optimistic read state; the next inbox refresh corrects it.
     }
+  }
+
+  List<Conversation> _applyLocalReadOverrides(List<Conversation> conversations) {
+    if (_locallyReadConversationIds.isEmpty) return conversations;
+    return conversations
+        .map(
+          (conversation) =>
+              _locallyReadConversationIds.contains(conversation.id) &&
+                      conversation.hasUnread
+                  ? conversation.copyWith(isRead: true, unreadCount: 0)
+                  : conversation,
+        )
+        .toList();
   }
 
   Future<void> sendMessage(String conversationId, String text) async {
