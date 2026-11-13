@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { VendorOtpInput } from "@/components/auth/vendor-otp-input";
+import { BrandLogo } from "@/components/brand-logo";
 import { useAuth } from "@/features/auth/auth-context";
 import {
   buildDevLoginRedirectUrl,
@@ -225,10 +226,7 @@ export function VendorLoginForm() {
     <main className="login-page">
       <section className="login-card">
         <header className="login-header">
-          <p className="login-logo" aria-label="Nazdikwala">
-            <span className="logo-nazdik">nazdik</span>
-            <span className="logo-wala">wala</span>
-          </p>
+          <BrandLogo className="login-logo brand-logo" height={48} />
           <p className="login-kicker">Vendor panel</p>
           <h1>Sign in</h1>
           <p className="login-lead">
@@ -398,7 +396,7 @@ export function VendorLoginForm() {
         )}
 
         <p className="login-footer-note">
-          Nazdikwala vendor accounts only. Need help? Contact support from the app.
+          Gloxal vendor accounts only. Need help? Contact support from the app.
         </p>
       </section>
     </main>

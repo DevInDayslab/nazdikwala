@@ -352,7 +352,7 @@ class CheckoutPaymentCard extends StatelessWidget {
                       CheckoutPaymentMethod.razorpay =>
                         'Pay now with Razorpay. The shop accepts next, then fulfills after capture.',
                       CheckoutPaymentMethod.upi =>
-                        'UPI opens only after the shop accepts. Nazdikwala does not hold this payment.',
+                        'UPI opens only after the shop accepts. Gloxal does not hold this payment.',
                     },
                     style: GoogleFonts.inter(
                       fontSize: r.sp(11),

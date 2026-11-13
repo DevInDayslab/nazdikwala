@@ -101,6 +101,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/branding/
     - assets/images/home/
     - assets/images/categories/
     - assets/config/

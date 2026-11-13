@@ -421,6 +421,14 @@ select option {
   margin-bottom: 8px;
 }
 
+.brand-logo {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  margin-bottom: 8px;
+}
+
 h1 {
   font-size: 2rem;
   margin-bottom: 8px;

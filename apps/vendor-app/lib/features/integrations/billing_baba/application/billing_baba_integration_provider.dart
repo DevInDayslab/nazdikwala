@@ -290,7 +290,7 @@ class BillingBabaIntegrationNotifier extends Notifier<BillingBabaIntegrationStat
     if (text.contains('503') ||
         text.toLowerCase().contains('not configured') ||
         text.contains('INTEGRATION_NOT_CONFIGURED')) {
-      return 'Billing Baba pairing is not configured on the Nazdikwala server yet. '
+      return 'Billing Baba pairing is not configured on the Gloxal server yet. '
           'Integration platform secrets need to be provisioned in production.';
     }
     if (text.contains('Internal Server Error') || text.contains('500')) {

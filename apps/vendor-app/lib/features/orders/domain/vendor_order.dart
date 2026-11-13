@@ -108,7 +108,7 @@ bool vendorIsPickup(String? fulfillmentType) =>
 String vendorFulfillmentLabel(String? fulfillmentType) {
   return switch (fulfillmentType) {
     'SELF_PICKUP' => 'Self-pickup',
-    'PARTNER_DELIVERY' => 'Nazdikwala delivery',
+    'PARTNER_DELIVERY' => 'Gloxal delivery',
     _ => 'Merchant delivery',
   };
 }

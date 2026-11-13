@@ -79,7 +79,7 @@ void main() {
     },
   );
 
-  testWidgets('product detail renders Nazdikwala PDP content', (tester) async {
+  testWidgets('product detail renders Gloxal PDP content', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);

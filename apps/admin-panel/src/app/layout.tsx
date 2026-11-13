@@ -16,8 +16,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Nazdikwala Admin",
-  description: "Nazdikwala operations and moderation dashboard",
+  title: "Gloxal Admin",
+  description: "Gloxal operations and moderation dashboard",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -15,7 +15,7 @@ void main() {
 
     expect(client.path, '/v1/me/subscription');
     expect(status.isPremium, isTrue);
-    expect(status.planName, 'Nazdikwala Premium');
+    expect(status.planName, 'Gloxal Premium');
     expect(status.priceMinor, 9900);
   });
 
@@ -78,10 +78,10 @@ class _RecordingApiClient extends ApiClient {
       'subscription': {
         'status': 'ACTIVE',
         'expiresAt': '2026-10-04T00:00:00.000Z',
-        'plan': {'name': 'Nazdikwala Premium', 'priceMinor': 9900},
+        'plan': {'name': 'Gloxal Premium', 'priceMinor': 9900},
       },
       'plans': [
-        {'name': 'Nazdikwala Premium', 'priceMinor': 9900},
+        {'name': 'Gloxal Premium', 'priceMinor': 9900},
       ],
     };
   }
@@ -101,10 +101,10 @@ class _RecordingApiClient extends ApiClient {
         'isPremium': true,
         'subscription': {
           'status': 'ACTIVE',
-          'plan': {'name': 'Nazdikwala Premium', 'priceMinor': 9900},
+          'plan': {'name': 'Gloxal Premium', 'priceMinor': 9900},
         },
         'plans': [
-          {'name': 'Nazdikwala Premium', 'priceMinor': 9900},
+          {'name': 'Gloxal Premium', 'priceMinor': 9900},
         ],
       };
     }

@@ -128,7 +128,7 @@ class _LocationDeniedScreenState extends ConsumerState<LocationDeniedScreen> {
                           VGapPx(16),
                           const _StepRow(
                             number: '1',
-                            text: 'Open phone Settings > Apps > Nazdikwala',
+                            text: 'Open phone Settings > Apps > Gloxal',
                           ),
                           VGapPx(12),
                           const _StepRow(

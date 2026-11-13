@@ -198,11 +198,11 @@ void main() {
         'provider': 'RAZORPAY',
         'startsAt': '2026-09-19T00:00:00.000Z',
         'expiresAt': '2026-10-04T00:00:00.000Z',
-        'plan': {'name': 'Nazdikwala Premium'},
+        'plan': {'name': 'Gloxal Premium'},
       },
     });
     expect(status.isPremium, isTrue);
-    expect(status.planName, 'Nazdikwala Premium');
+    expect(status.planName, 'Gloxal Premium');
     expect(status.status, 'ACTIVE');
     expect(status.provider, 'RAZORPAY');
     expect(status.isWallet, isFalse);
@@ -218,7 +218,7 @@ void main() {
     final wallet = _FakeWalletRepository(
       subscription: PremiumSubscriptionStatus(
         isPremium: true,
-        planName: 'Nazdikwala Premium',
+        planName: 'Gloxal Premium',
         status: 'ACTIVE',
         expiresAt: DateTime(2026, 10, 4),
       ),
@@ -233,7 +233,7 @@ void main() {
     expect(wallet.getCalls, 1);
     final profile = container.read(profileProvider);
     expect(profile.isPremium, isTrue);
-    expect(profile.premiumPlanName, 'Nazdikwala Premium');
+    expect(profile.premiumPlanName, 'Gloxal Premium');
   });
 
   test('UserProfile.fromJson reads stored ordersCount', () {
@@ -434,7 +434,7 @@ class _FakeWalletRepository extends WalletRepository {
     verifyCalls++;
     subscription = const PremiumSubscriptionStatus(
       isPremium: true,
-      planName: 'Nazdikwala Premium',
+      planName: 'Gloxal Premium',
       status: 'ACTIVE',
     );
     return subscription;
@@ -451,7 +451,7 @@ class _FakeWalletRepository extends WalletRepository {
     walletPayCalls++;
     subscription = const PremiumSubscriptionStatus(
       isPremium: true,
-      planName: 'Nazdikwala Premium',
+      planName: 'Gloxal Premium',
       status: 'ACTIVE',
       priceMinor: 9900,
     );

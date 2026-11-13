@@ -63,7 +63,7 @@ class PushNotificationService {
     if (Platform.isAndroid) {
       const channel = AndroidNotificationChannel(
         'nazdikwala_default',
-        'Nazdikwala',
+        'Gloxal',
         description: 'Order updates, delivery alerts, and announcements',
         importance: Importance.high,
       );
@@ -119,7 +119,7 @@ class PushNotificationService {
       const NotificationDetails(
         android: AndroidNotificationDetails(
           'nazdikwala_default',
-          'Nazdikwala',
+          'Gloxal',
           channelDescription:
               'Order updates, delivery alerts, and announcements',
           importance: Importance.high,
@@ -158,7 +158,7 @@ class PushNotificationService {
       const NotificationDetails(
         android: AndroidNotificationDetails(
           'nazdikwala_default',
-          'Nazdikwala',
+          'Gloxal',
           channelDescription:
               'Order updates, delivery alerts, and announcements',
           importance: Importance.high,

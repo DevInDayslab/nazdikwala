@@ -39,7 +39,7 @@ export function SidebarUserCard({ vendor, onSignOut }: SidebarUserCardProps) {
         onCancel={() => setConfirmOpen(false)}
         onConfirm={handleLogout}
         open={confirmOpen}
-        title="Log out of Nazdikwala Vendor?"
+        title="Log out of Gloxal Vendor?"
       />
     </footer>
   );

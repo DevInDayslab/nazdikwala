@@ -159,7 +159,7 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
   }
 
   Future<void> _share() async {
-    final text = '${product.name} from ${product.seller.name} on Nazdikwala';
+    final text = '${product.name} from ${product.seller.name} on Gloxal';
     await SharePlus.instance.share(ShareParams(text: text));
   }
 

@@ -351,7 +351,7 @@ class _DirectUpiPaymentSectionState
             timestamp: '',
             hideTimestamp: true,
             message:
-                'Payment is disputed. Nazdikwala has not confirmed this as paid.',
+                'Payment is disputed. Gloxal has not confirmed this as paid.',
           )
         else if (verificationPending)
           ConfirmationWaitingCard(

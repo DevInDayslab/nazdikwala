@@ -15,6 +15,7 @@ import '../../../core/widgets/app_back_button.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../messages/presentation/messages_navigation.dart';
 import '../../shops/presentation/shop_catalogue_navigation.dart';
+import '../../cart/application/pending_place_order_provider.dart';
 import '../application/orders_provider.dart';
 import '../application/orders_repository_provider.dart';
 import '../data/orders_models.dart';
@@ -229,6 +230,9 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final detailAsync = ref.watch(orderDetailProvider(widget.orderId));
+    final placeFailure = ref
+        .watch(pendingPlaceOrderProvider)
+        .failureFor(widget.orderId);
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -288,6 +292,31 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                   onChat: () =>
                       openOrderChat(context, order.id, vendorId: order.shopId),
                 ),
+                if (placeFailure != null) ...[
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      context.r.rw(16),
+                      8,
+                      context.r.rw(16),
+                      0,
+                    ),
+                    child: Material(
+                      color: AppColors.errorBg,
+                      borderRadius: BorderRadius.circular(context.r.radiusMd),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          placeFailure,
+                          style: TextStyle(
+                            color: AppColors.error,
+                            fontSize: context.r.sp(13),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 Expanded(
                   child: ListView(
                     physics: const BouncingScrollPhysics(),
@@ -372,7 +401,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                             ClipboardData(text: order.nazdikwalaId),
                           );
                           if (!mounted) return;
-                          _showMessage('Nazdikwala ID copied');
+                          _showMessage('Gloxal ID copied');
                         },
                         onReorder: () {
                           if (order.shopId.isEmpty) {

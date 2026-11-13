@@ -109,7 +109,7 @@ class _ReportCustomerSheetState extends State<_ReportCustomerSheet> {
             ),
             VGapPx(6),
             Text(
-              'Describe the issue. Reports are reviewed by the Nazdikwala team.',
+              'Describe the issue. Reports are reviewed by the Gloxal team.',
               style: GoogleFonts.inter(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w400,

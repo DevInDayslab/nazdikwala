@@ -83,7 +83,7 @@ export function paymentConfirmPayload({
 }
 
 export function shopQrPayload(shopId: string) {
-  return `https://nazdikwala.app/home/shops/${shopId}`;
+  return `https://gloxal.app/home/shops/${shopId}`;
 }
 
 export function tenDigitPhone(phone: string) {

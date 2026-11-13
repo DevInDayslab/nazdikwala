@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import { getApiErrorMessage, resolveMediaUrl } from "@/lib/api-client";
 import { confirmPayment } from "@/lib/vendor-api";
+import { paymentStatusLabel } from "@/lib/vendor-order-detail";
 
 type PaymentScreenshot = {
   assetId: string;
@@ -33,10 +34,14 @@ export function PaymentClaimedPanel({
   order,
   onConfirmed,
   onDenied,
+  onSettleFailed,
+  className,
 }: {
   order: VendorOrderPaymentView;
   onConfirmed?: () => void;
   onDenied?: () => void;
+  onSettleFailed?: () => void;
+  className?: string;
 }) {
   const [hidden, setHidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,39 +60,48 @@ export function PaymentClaimedPanel({
 
   function settle(received: boolean, onDone?: () => void) {
     setError(null);
+    onDone?.();
     setHidden(true);
-    void confirmPayment(order.id, order.vendorId, received)
-      .then(() => onDone?.())
-      .catch((err: unknown) => {
-        setHidden(false);
-        setError(getApiErrorMessage(err));
-      });
+    void confirmPayment(order.id, order.vendorId, received).catch((err: unknown) => {
+      setHidden(false);
+      setError(getApiErrorMessage(err));
+      onSettleFailed?.();
+    });
   }
 
   if (hidden) return null;
 
+  const panelClass = className
+    ? `panel payment-claimed-panel ${className}`
+    : "panel payment-claimed-panel";
+
   return (
-    <section className="panel">
-      <h2>Payment claimed</h2>
-      <p className="muted">
-        Order <strong>{order.orderNumber}</strong> • {amountLabel}
-      </p>
-      <p className="muted small">Status: {order.paymentStatus}</p>
-      {screenshotUrl ? (
-        <div style={{ margin: "16px 0" }}>
-          <p className="muted small">Customer screenshot</p>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            alt="Customer payment screenshot"
-            src={screenshotUrl}
-            style={{ maxHeight: 360, maxWidth: "100%", borderRadius: 8 }}
-          />
-        </div>
-      ) : (
-        <p className="muted small">No screenshot attached.</p>
-      )}
-      {error ? <p className="form-error">{error}</p> : null}
-      <div className="actions-row">
+    <section className={panelClass}>
+      <p className="panel-kicker">Payment verification</p>
+      <h2 className="payment-claimed-title">Payment claimed</h2>
+      <div className="payment-claimed-body">
+        <p className="muted payment-claimed-line">
+          Order <strong>{order.orderNumber}</strong> • {amountLabel}
+        </p>
+        <p className="muted small payment-claimed-line">
+          Status: {paymentStatusLabel(order.paymentStatus)}
+        </p>
+        {screenshotUrl ? (
+          <div className="payment-claimed-screenshot">
+            <p className="muted small">Customer screenshot</p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              alt="Customer payment screenshot"
+              className="payment-claimed-screenshot-img"
+              src={screenshotUrl}
+            />
+          </div>
+        ) : (
+          <p className="payment-claimed-empty muted small">No screenshot attached.</p>
+        )}
+        {error ? <p className="form-error">{error}</p> : null}
+      </div>
+      <div className="payment-claimed-actions">
         <button
           className="primary-button"
           onClick={() => settle(true, onConfirmed)}

@@ -1062,6 +1062,6 @@ Future<void> showCatalogueFiltersSheet({
 
 Future<void> copyCatalogueShareText(BuildContext context, String shopName) {
   return Clipboard.setData(
-    ClipboardData(text: 'Browse $shopName catalogue on Nazdikwala'),
+    ClipboardData(text: 'Browse $shopName catalogue on Gloxal'),
   );
 }

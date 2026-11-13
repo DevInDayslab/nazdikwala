@@ -699,7 +699,7 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
                 HGapPx(8),
                 Expanded(
                   child: Text(
-                    'Payment goes directly to the seller. Nazdikwala does not hold this payment.',
+                    'Payment goes directly to the seller. Gloxal does not hold this payment.',
                     style: GoogleFonts.inter(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w500,

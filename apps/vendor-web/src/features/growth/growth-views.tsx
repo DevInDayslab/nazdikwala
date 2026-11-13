@@ -100,7 +100,7 @@ export function GrowthView() {
         amount: amountMinor,
         currency: "INR",
         order_id: orderId,
-        name: "Nazdikwala Ads",
+        name: "Gloxal Ads",
         prefill: { contact: user?.phone },
         handler: async (response: {
           razorpay_order_id: string;
