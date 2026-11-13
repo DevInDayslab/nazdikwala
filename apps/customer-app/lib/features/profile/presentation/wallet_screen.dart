@@ -52,7 +52,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
         keyId: session.keyId,
         amountMinor: session.amountMinor,
         orderId: session.razorpayOrderId,
-        name: 'Nazdikwala Wallet',
+        name: 'Gloxal Wallet',
         contact: profile.phone.isNotEmpty
             ? profile.phone
             : onboarding.phoneNumber,

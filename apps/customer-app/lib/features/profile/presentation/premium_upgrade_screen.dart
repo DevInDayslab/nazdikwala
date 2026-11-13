@@ -141,7 +141,7 @@ class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
         keyId: session.keyId,
         amountMinor: session.amountMinor,
         subscriptionId: session.razorpaySubscriptionId,
-        name: 'Nazdikwala Premium',
+        name: 'Gloxal Premium',
         contact: profile.phone.isNotEmpty
             ? profile.phone
             : onboarding.phoneNumber,
@@ -543,7 +543,7 @@ class _PremiumHeroCard extends StatelessWidget {
                     HGapPx(8),
                     Expanded(
                       child: Text(
-                        'NAZDIKWALA PREMIUM',
+                        'GLOXAL PREMIUM',
                         style: GoogleFonts.inter(
                           fontSize: r.sp(11),
                           fontWeight: FontWeight.w700,

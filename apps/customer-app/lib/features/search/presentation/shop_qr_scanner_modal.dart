@@ -95,7 +95,7 @@ class _ShopQrScannerModalState extends ConsumerState<ShopQrScannerModal> {
     if (shop == null) {
       setState(() {
         _foundShop = null;
-        _errorMessage = 'This QR is not a Nazdikwala shop.';
+        _errorMessage = 'This QR is not a Gloxal shop.';
       });
       await Future<void>.delayed(const Duration(milliseconds: 1600));
       if (!mounted) return;
@@ -222,10 +222,10 @@ class _QrBottomSheet extends StatelessWidget {
               VGapPx(14),
               Text(
                 found
-                    ? 'Opening ${shop!.name} on Nazdikwala'
+                    ? 'Opening ${shop!.name} on Gloxal'
                     : hasError
                     ? errorMessage!
-                    : 'Scan any shop QR and find them on Nazdikwala',
+                    : 'Scan any shop QR and find them on Gloxal',
                 style: GoogleFonts.inter(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w400,

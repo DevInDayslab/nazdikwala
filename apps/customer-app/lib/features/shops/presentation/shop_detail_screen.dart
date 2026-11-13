@@ -165,7 +165,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
 
   Future<void> _shareShop(ShopItem shop) async {
     final id = shop.nazdikwalaId;
-    final text = id == null ? shop.name : '${shop.name} on Nazdikwala ($id)';
+    final text = id == null ? shop.name : '${shop.name} on Gloxal ($id)';
     await SharePlus.instance.share(ShareParams(text: text));
   }
 
@@ -203,7 +203,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
               if (shop.locality != null)
                 _InfoLine(label: 'Area', value: shop.locality!),
               if (shop.nazdikwalaId != null)
-                _InfoLine(label: 'Nazdikwala ID', value: shop.nazdikwalaId!),
+                _InfoLine(label: 'Gloxal ID', value: shop.nazdikwalaId!),
               _InfoLine(
                 label: 'Status',
                 value: shop.isVerified ? 'Verified shop' : 'Unverified',

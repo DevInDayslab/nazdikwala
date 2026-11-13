@@ -33,7 +33,7 @@ class RazorpayCheckout {
     required int amountMinor,
     String? orderId,
     String? subscriptionId,
-    String name = 'Nazdikwala',
+    String name = 'Gloxal',
     String? contact,
     String? email,
     String? customerName,
@@ -81,7 +81,7 @@ class RazorpayCheckout {
       'currency': 'INR',
       'name': name,
       'description': subscriptionId != null && subscriptionId.isNotEmpty
-          ? 'Nazdikwala Premium'
+          ? 'Gloxal Premium'
           : name,
       'order_id': ?orderId,
       'subscription_id': ?subscriptionId,

@@ -97,7 +97,7 @@ class _CustomerAppState extends ConsumerState<CustomerApp>
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Nazdikwala',
+      title: 'Gloxal',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       scaffoldMessengerKey: scaffoldMessengerKey,

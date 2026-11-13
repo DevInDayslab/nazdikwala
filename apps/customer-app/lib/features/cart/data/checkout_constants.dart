@@ -35,9 +35,9 @@ extension CheckoutPaymentMethodX on CheckoutPaymentMethod {
 
   String get optionHint => switch (this) {
         CheckoutPaymentMethod.upi =>
-          'Payment goes to the shop UPI ID. Nazdikwala does not hold this money.',
+          'Payment goes to the shop UPI ID. Gloxal does not hold this money.',
         CheckoutPaymentMethod.razorpay =>
-          'Nazdikwala collects this payment. The shop accepts, then fulfills after capture.',
+          'Gloxal collects this payment. The shop accepts, then fulfills after capture.',
         CheckoutPaymentMethod.cod =>
           'Pay the shop in cash at delivery or pickup. Keep exact change ready.',
       };

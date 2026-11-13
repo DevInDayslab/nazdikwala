@@ -4,7 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 /// Onboarding parent cards on Step 3.
 enum BusinessCategory { retail, food, services }
 
-/// Official Nazdikwala vendor taxonomy: shop vs service provider.
+/// Official Gloxal vendor taxonomy: shop vs service provider.
 enum VendorCategoryKind { shop, serviceProvider }
 
 class VendorBusinessCategory {

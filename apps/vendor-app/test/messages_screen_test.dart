@@ -30,7 +30,7 @@ void main() {
 
     expect(find.text('Customer Chats & Alerts'), findsOneWidget);
     expect(find.text('Search chats or customers...'), findsOneWidget);
-    expect(find.text('Nazdikwala System'), findsOneWidget);
+    expect(find.text('Gloxal System'), findsOneWidget);
     expect(find.text('Your ad campaign ended'), findsOneWidget);
     expect(find.text('View Details >'), findsOneWidget);
     expect(find.text('2h ago'), findsOneWidget);
@@ -71,7 +71,7 @@ void main() {
     await tester.tap(find.byKey(const Key('messages_filter_unread')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Nazdikwala System'), findsNothing);
+    expect(find.text('Gloxal System'), findsNothing);
     expect(find.text('Rahul Sharma'), findsOneWidget);
     expect(find.text('Priya Nair'), findsOneWidget);
     expect(find.text('Aman Verma'), findsNothing);
@@ -183,7 +183,7 @@ void main() {
     );
 
     expect(find.text('Customer Chats & Alerts'), findsOneWidget);
-    expect(find.text('Nazdikwala System'), findsOneWidget);
+    expect(find.text('Gloxal System'), findsOneWidget);
     expect(find.text('Messages'), findsWidgets);
   });
 }

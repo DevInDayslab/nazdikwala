@@ -16,7 +16,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
-  testWidgets('orders screen shows Nazdikwala categories and store cards', (
+  testWidgets('orders screen shows Gloxal categories and store cards', (
     tester,
   ) async {
     await setPhoneSize(tester);

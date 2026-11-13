@@ -252,7 +252,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'Welcome to Nazdikwala',
+                        'Welcome to Gloxal',
                         maxLines: 1,
                         softWrap: false,
                         style: GoogleFonts.inter(

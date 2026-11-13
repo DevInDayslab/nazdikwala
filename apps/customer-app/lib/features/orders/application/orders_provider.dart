@@ -7,6 +7,8 @@ import '../../../core/network/api_client.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../profile/application/profile_provider.dart';
 import '../../profile/data/wallet_local_store.dart';
+import '../../cart/application/optimistic_order_from_cart.dart';
+import '../../cart/application/pending_place_order_provider.dart';
 import '../application/orders_repository_provider.dart';
 import '../data/orders_local_store.dart';
 import '../data/orders_mock_data.dart';
@@ -28,6 +30,10 @@ final orderDetailProvider = FutureProvider.family<OrderDetail?, String>((
   }
   if (!ref.watch(onboardingProvider).isAuthenticated) {
     throw Exception('Please sign in to view this order');
+  }
+  final pending = ref.watch(pendingPlaceOrderProvider).details[orderId];
+  if (pending != null) {
+    return pending;
   }
   return ref.read(ordersRepositoryProvider).getOrderDetail(orderId);
 });
@@ -154,16 +160,20 @@ class OrdersNotifier extends Notifier<OrdersState> {
       final active = await ref
           .read(ordersRepositoryProvider)
           .listActiveOrders();
+      final staged = previous
+          .where((order) => isPendingPlaceOrderId(order.id))
+          .where((order) => !active.any((api) => api.id == order.id));
+      final merged = [...staged, ...active];
       final pendingReviewOrderId = newlyDeliveredOrderId(
         previous: previous,
-        next: active,
+        next: merged,
         reviewedOrderIds: state.reviews.keys.toSet(),
       );
       state = state.copyWith(
-        activeOrders: active,
+        activeOrders: merged,
         pendingReviewOrderId: pendingReviewOrderId,
       );
-      unawaited(_persistActiveOrders(active));
+      unawaited(_persistActiveOrders(merged));
     } on Object {
       // Keep cached orders when the API is unavailable.
     }
@@ -171,6 +181,34 @@ class OrdersNotifier extends Notifier<OrdersState> {
   }
 
   Future<void> refresh() => _loadFromApi();
+
+  void stageActiveOrder(ActiveOrder order) {
+    final rest =
+        state.activeOrders.where((existing) => existing.id != order.id);
+    final next = [order, ...rest];
+    state = state.copyWith(activeOrders: next);
+    unawaited(_persistActiveOrders(next));
+    _syncPolling();
+  }
+
+  void replaceStagedOrderId(String fromId, String toId) {
+    if (fromId == toId) return;
+    final next = state.activeOrders.map((order) {
+      if (order.id != fromId) return order;
+      return order.copyWith(id: toId);
+    }).toList();
+    state = state.copyWith(activeOrders: next);
+    unawaited(_persistActiveOrders(next));
+  }
+
+  void removeStagedOrder(String orderId) {
+    final next =
+        state.activeOrders.where((order) => order.id != orderId).toList();
+    if (next.length == state.activeOrders.length) return;
+    state = state.copyWith(activeOrders: next);
+    unawaited(_persistActiveOrders(next));
+    _syncPolling();
+  }
 
   void setForegroundPolling(bool foreground) {
     _foreground = foreground;
@@ -333,15 +371,8 @@ class OrdersNotifier extends Notifier<OrdersState> {
     final trimmed = comment.trim();
     final ratingValue = rating.clamp(1, 5);
 
-    if (AppConfig.useApi && ref.read(onboardingProvider).isAuthenticated) {
-      await ref
-          .read(ordersRepositoryProvider)
-          .submitReview(
-            orderId: orderId,
-            rating: ratingValue,
-            comment: trimmed.isEmpty ? null : trimmed,
-          );
-    }
+    final previousReview = state.reviews[orderId];
+    final restorePendingOnFailure = state.pendingReviewOrderId == orderId;
 
     final next = Map<String, OrderReview>.from(state.reviews);
     next[orderId] = OrderReview(
@@ -351,6 +382,48 @@ class OrdersNotifier extends Notifier<OrdersState> {
     );
     state = state.copyWith(reviews: next, clearPendingReview: true);
     unawaited(_persistReviews(next));
+
+    if (AppConfig.useApi && ref.read(onboardingProvider).isAuthenticated) {
+      unawaited(
+        _syncReviewToBackend(
+          orderId: orderId,
+          rating: ratingValue,
+          comment: trimmed.isEmpty ? null : trimmed,
+          previousReview: previousReview,
+          restorePendingOnFailure: restorePendingOnFailure,
+        ),
+      );
+    }
+  }
+
+  Future<void> _syncReviewToBackend({
+    required String orderId,
+    required int rating,
+    required String? comment,
+    required OrderReview? previousReview,
+    required bool restorePendingOnFailure,
+  }) async {
+    try {
+      await ref.read(ordersRepositoryProvider).submitReview(
+            orderId: orderId,
+            rating: rating,
+            comment: comment,
+          );
+    } on Object {
+      final rolled = Map<String, OrderReview>.from(state.reviews);
+      if (previousReview != null) {
+        rolled[orderId] = previousReview;
+      } else {
+        rolled.remove(orderId);
+      }
+      state = state.copyWith(
+        reviews: rolled,
+        pendingReviewOrderId:
+            restorePendingOnFailure ? orderId : state.pendingReviewOrderId,
+        clearPendingReview: !restorePendingOnFailure,
+      );
+      unawaited(_persistReviews(rolled));
+    }
   }
 
   CachedCustomerOrders? _readCachedOrders() {

@@ -465,7 +465,7 @@ class _AdWalletCardState extends ConsumerState<_AdWalletCard> {
         keyId: session.keyId,
         amountMinor: session.amountMinor,
         orderId: session.razorpayOrderId,
-        name: 'Nazdikwala Ad Wallet',
+        name: 'Gloxal Ad Wallet',
         contact: vendor?.phone,
         customerName: vendor?.name,
       );

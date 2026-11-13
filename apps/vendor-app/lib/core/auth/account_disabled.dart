@@ -5,7 +5,7 @@ import '../network/api_client.dart';
 import '../theme/app_colors.dart';
 
 /// Matches backend `ACCOUNT_DISABLED_APPEAL_EMAIL` until config is centralized.
-const accountDisabledAppealEmail = 'appeals@placeholder.nazdikwala.com';
+const accountDisabledAppealEmail = 'appeals@placeholder.gloxal.com';
 
 bool isAccountDisabledError(Object error) {
   if (error is! ApiException) return false;

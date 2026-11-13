@@ -139,7 +139,7 @@ export default function VendorDetailPage() {
         <Panel title="Profile">
           <dl className="detail-grid">
             <div className="detail-row">
-              <dt>Nazdikwala ID</dt>
+              <dt>Gloxal ID</dt>
               <dd>{vendor.uniqueNazdikwalaId as string}</dd>
             </div>
             <div className="detail-row">

@@ -10,9 +10,11 @@ import '../../../core/auth/account_disabled.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/app_logo.dart';
 import '../application/onboarding_provider.dart';
 import '../application/startup_routing.dart';
 
@@ -130,12 +132,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
               SizedBox(height: r.h(0.28)),
               const _SplashLogo(),
               VGapPx(28),
-              _SplashBrandTitle(),
+              const _SplashBrandTitle(),
               VGapPx(14),
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: r.w(0.103)),
                 child: Text(
-                  'Sab milega. Nazdik bhi, duniya bhar se bhi.',
+                  AppConstants.tagline,
                   textAlign: TextAlign.center,
                   style: GoogleFonts.inter(
                     color: Colors.white.withValues(alpha: 0.92),
@@ -183,95 +185,54 @@ class _SplashLogo extends StatelessWidget {
         borderRadius: BorderRadius.circular(r.rw(24)),
       ),
       child: Center(
-        child: _LocationPinIcon(size: size * 0.5),
+        child: AppLogo(size: size * 0.58),
       ),
     );
   }
 }
 
 class _SplashBrandTitle extends StatelessWidget {
+  const _SplashBrandTitle();
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
+    final fontSize = r.sp(38);
+    final base = GoogleFonts.inter(
+      fontSize: fontSize,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -0.8,
+      height: 1.0,
+      color: Colors.white,
+    );
+    const xGradient = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        Color(0xFFFFC56E),
+        AppColors.brandOrange,
+        Color(0xFFE85D04),
+      ],
+    );
+
     return Text.rich(
       TextSpan(
-        style: GoogleFonts.inter(
-          fontSize: r.sp(38),
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.8,
-          height: 1.0,
-        ),
-        children: const [
+        style: base,
+        children: [
+          const TextSpan(text: 'glo'),
           TextSpan(
-            text: 'nazdik',
-            style: TextStyle(color: AppColors.brandOrange),
+            text: 'x',
+            style: base.copyWith(
+              foreground: Paint()
+                ..shader = xGradient.createShader(
+                  Rect.fromLTWH(0, 0, fontSize * 0.62, fontSize),
+                ),
+            ),
           ),
-          TextSpan(
-            text: 'wala',
-            style: TextStyle(color: Colors.white),
-          ),
+          const TextSpan(text: 'al'),
         ],
       ),
     );
   }
-}
-
-class _LocationPinIcon extends StatelessWidget {
-  const _LocationPinIcon({required this.size});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size(size, size),
-      painter: _LocationPinPainter(),
-    );
-  }
-}
-
-class _LocationPinPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = AppColors.brandOrange
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * 0.075
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final fillPaint = Paint()
-      ..color = AppColors.brandOrange
-      ..style = PaintingStyle.fill;
-
-    final w = size.width;
-    final h = size.height;
-    final cx = w / 2;
-
-    final headRadius = w * 0.22;
-    final headCenterY = h * 0.34;
-
-    canvas.drawCircle(Offset(cx, headCenterY), headRadius, paint);
-
-    final tipY = h * 0.88;
-    final path = Path()
-      ..moveTo(cx - headRadius * 0.72, headCenterY + headRadius * 0.55)
-      ..quadraticBezierTo(
-        cx,
-        tipY,
-        cx + headRadius * 0.72,
-        headCenterY + headRadius * 0.55,
-      );
-    canvas.drawPath(path, paint);
-
-    canvas.drawCircle(
-      Offset(cx, headCenterY),
-      headRadius * 0.28,
-      fillPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

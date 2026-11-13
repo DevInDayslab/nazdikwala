@@ -426,7 +426,7 @@ abstract final class ProductsMockData {
       seller: _freshMartSeller,
       quantityLabel: '1 unit',
       highlights: _specs(
-        brand: 'Nazdikwala Picks',
+        brand: 'Gloxal Picks',
         type: 'Featured deal',
         warranty: 'Seller warranty as billed',
       ),

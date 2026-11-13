@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
+import { BrandLogo } from "@/components/brand-logo";
 import {
   getApiErrorMessage,
   useAuth,
@@ -46,7 +47,7 @@ export function AdminLoginForm() {
     <main className="login-page">
       <section className="login-card">
         <div className="login-header">
-          <p className="eyebrow">Nazdikwala</p>
+          <BrandLogo className="brand-logo" height={44} />
           <h1>Admin sign in</h1>
           <p className="muted">
             Use your admin email or username and password to access the
@@ -63,7 +64,7 @@ export function AdminLoginForm() {
               id="identifier"
               name="identifier"
               onChange={(event) => setIdentifier(event.target.value)}
-              placeholder="admin@nazdikwala.com"
+              placeholder="admin@gloxal.com"
               type="text"
               value={identifier}
             />

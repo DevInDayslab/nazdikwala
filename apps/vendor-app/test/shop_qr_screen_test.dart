@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:vendor_app/core/constants/app_constants.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:vendor_app/features/home/presentation/vendor_shell_screen.dart';
@@ -28,7 +29,10 @@ void main() {
     );
 
     expect(find.text('Shop QR'), findsOneWidget);
-    expect(find.text('nazdikwala'), findsOneWidget);
+    expect(
+      find.image(AssetImage(AppConstants.logoAsset)),
+      findsOneWidget,
+    );
     expect(find.text('Sharma General Store'), findsOneWidget);
     expect(find.text('SHOP ID'), findsOneWidget);
     expect(find.text('NZK-48213'), findsOneWidget);
@@ -111,7 +115,7 @@ void main() {
   test('preview payload matches customer shop URL shape', () {
     expect(
       ShopQr.payloadForShopId('NZK-48213'),
-      'https://nazdikwala.app/home/shops/NZK-48213',
+      'https://gloxal.app/home/shops/NZK-48213',
     );
     expect(ShopQrPreviewData.mock.shopId, 'NZK-48213');
     expect(ShopQrPreviewData.mock.shopName, 'Sharma General Store');

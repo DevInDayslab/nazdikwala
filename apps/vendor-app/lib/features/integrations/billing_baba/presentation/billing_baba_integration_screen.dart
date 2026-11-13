@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/widgets/app_logo.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../catalog/application/catalog_provider.dart';
@@ -82,15 +83,7 @@ class _Header extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: r.rw(8),
           children: [
-            Text(
-              'nazdikwala',
-              style: TextStyle(
-                fontSize: r.sp(18),
-                fontWeight: FontWeight.w800,
-                color: nazdikwalaOrange,
-                letterSpacing: -0.3,
-              ),
-            ),
+            AppLogo(size: r.sp(36)),
             Text(
               'Billing Baba POS',
               style: TextStyle(
@@ -228,7 +221,7 @@ class _DisconnectedPanel extends ConsumerWidget {
         children: [
           const _StepRow(
             number: 1,
-            text: 'On Billing Baba desktop: Settings → Nazdikwala → Connect.',
+            text: 'On Billing Baba desktop: Settings → Gloxal → Connect.',
           ),
           SizedBox(height: r.rh(10)),
           const _StepRow(
@@ -436,7 +429,7 @@ class _ConfirmPanel extends ConsumerWidget {
         SizedBox(height: r.rh(10)),
         _IdentityCard(
           accent: AppColors.brandOrange,
-          label: 'Nazdikwala',
+          label: 'Gloxal',
           name: vendorName,
         ),
         SizedBox(height: r.rh(18)),

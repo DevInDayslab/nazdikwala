@@ -186,6 +186,18 @@ class CartNotifier extends Notifier<CartState> {
     _persist();
   }
 
+  void restoreSellerItems(List<CartLineItem> items) {
+    if (items.isEmpty) return;
+    final sellerId = items.first.sellerId;
+    final remaining =
+        state.items.where((item) => item.sellerId != sellerId).toList();
+    state = state.copyWith(
+      items: [...remaining, ...items],
+      clearSyncError: true,
+    );
+    _persist();
+  }
+
   bool isSellerCartServerSynced(String sellerId) {
     final hash = cartContentsHashForSeller(state.items, sellerId);
     return _serverCartHashBySeller[sellerId] == hash;

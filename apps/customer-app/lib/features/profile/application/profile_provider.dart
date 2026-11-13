@@ -603,7 +603,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
     final now = DateTime.now();
     state = state.copyWith(
       isPremium: true,
-      premiumPlanName: 'Nazdikwala Premium',
+      premiumPlanName: 'Gloxal Premium',
       premiumStatus: 'ACTIVE',
       premiumProvider: provider,
       premiumStartsAt: now,

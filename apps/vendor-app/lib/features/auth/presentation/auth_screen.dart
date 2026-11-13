@@ -89,7 +89,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     VGapPx(16),
-                    AppLogo(fontSize: r.sp(22)),
+                    AppLogo(size: r.sp(44)),
                     VGapPx(8),
                     Text(
                       'VENDOR PARTNER',
@@ -192,7 +192,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             children: [
                               const TextSpan(
                                 text:
-                                    'By continuing you agree to the nazdikwala ',
+                                    'By continuing you agree to the Gloxal ',
                               ),
                               TextSpan(
                                 text: 'Partner Terms',

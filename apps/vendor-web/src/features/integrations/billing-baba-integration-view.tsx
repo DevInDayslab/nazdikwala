@@ -450,7 +450,7 @@ export function BillingBabaIntegrationView() {
               <PanelBusyOverlay message="Checking your pairing code…" />
             ) : null}
           <ol className="integration-steps">
-            <li>On Billing Baba desktop: Settings → Nazdikwala → Connect.</li>
+            <li>On Billing Baba desktop: Settings → Gloxal → Connect.</li>
             <li>Scan the QR code or enter the six-digit pairing code.</li>
           </ol>
           <div className="button-stack">
@@ -527,7 +527,7 @@ export function BillingBabaIntegrationView() {
               />
               <IdentityCard
                 accent="var(--nazdikwala-orange)"
-                label="Nazdikwala"
+                label="Gloxal"
                 name={vendorName}
               />
             </div>

@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 const apiUnreachableMessage =
-    "Can't reach Nazdikwala. Check your internet connection.";
+    "Can't reach Gloxal. Check your internet connection.";
 
 const apiConnectTimeout = Duration(seconds: 8);
 

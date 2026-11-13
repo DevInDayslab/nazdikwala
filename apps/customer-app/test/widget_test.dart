@@ -1,3 +1,4 @@
+import 'package:customer_app/core/constants/app_constants.dart';
 import 'package:customer_app/core/storage/local_preferences.dart';
 import 'package:customer_app/features/onboarding/presentation/splash_screen.dart';
 import 'package:flutter/material.dart';
@@ -22,7 +23,7 @@ void main() {
     );
 
     expect(
-      find.text('Sab milega. Nazdik bhi, duniya bhar se bhi.'),
+      find.text(AppConstants.tagline),
       findsOneWidget,
     );
 

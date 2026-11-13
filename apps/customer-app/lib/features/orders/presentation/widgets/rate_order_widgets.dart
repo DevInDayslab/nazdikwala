@@ -469,34 +469,21 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
 
     setState(() => _submitting = true);
     final messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref.read(ordersProvider.notifier).submitReview(
-            widget.orderId,
-            rating: rating,
-            comment: _commentController.text,
-          );
-      if (!mounted) return;
-      Navigator.of(context).pop();
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Thank you for your review'),
-            behavior: SnackBarBehavior.floating,
-          ),
+    await ref.read(ordersProvider.notifier).submitReview(
+          widget.orderId,
+          rating: rating,
+          comment: _commentController.text,
         );
-    } on Object catch (error) {
-      if (!mounted) return;
-      setState(() => _submitting = false);
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(error.toString()),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-    }
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Thank you for your review'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 
   @override

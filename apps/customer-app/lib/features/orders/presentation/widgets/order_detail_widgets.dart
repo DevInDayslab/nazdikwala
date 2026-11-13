@@ -792,7 +792,7 @@ class _ShopIdentityCard extends StatelessWidget {
                 GestureDetector(
                   onTap: onCopyShopId,
                   child: Text(
-                    'Nazdikwala ID: ${order.nazdikwalaId}',
+                    'Gloxal ID: ${order.nazdikwalaId}',
                     style: GoogleFonts.inter(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w700,

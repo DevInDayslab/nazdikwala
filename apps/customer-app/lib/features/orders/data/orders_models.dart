@@ -198,6 +198,7 @@ class ActiveOrder {
   };
 
   ActiveOrder copyWith({
+    String? id,
     OrderStage? currentStage,
     int? etaMinutes,
     bool clearEta = false,
@@ -207,7 +208,7 @@ class ActiveOrder {
     String? deliveredLabel,
   }) {
     return ActiveOrder(
-      id: id,
+      id: id ?? this.id,
       orderNumber: orderNumber,
       productName: productName,
       sellerName: sellerName,
@@ -516,7 +517,7 @@ class OrderDetail {
   String get fulfillmentLabel => switch (fulfillmentType) {
     OrderFulfillmentType.selfPickup => 'Self pickup',
     OrderFulfillmentType.vendorDelivery => 'Shop delivery',
-    OrderFulfillmentType.partnerDelivery => 'Nazdikwala delivery',
+    OrderFulfillmentType.partnerDelivery => 'Gloxal delivery',
     OrderFulfillmentType.serviceBooking => 'Service booking',
   };
 
