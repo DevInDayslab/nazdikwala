@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import {
   asNumber,
@@ -15,6 +15,7 @@ import {
 import { getApiErrorMessage } from "@/features/auth/auth-context";
 import { paintThenSync } from "@/lib/optimistic";
 import { MediaThumb } from "@/components/vendor/media-thumb";
+import { CatalogAddItemDialog } from "@/features/catalog/catalog-add-item-dialog";
 import { CatalogAddSectionDialog } from "@/features/catalog/catalog-add-section-dialog";
 import { CatalogProductActions } from "@/features/catalog/catalog-product-actions";
 import { CatalogSectionBoard } from "@/features/catalog/catalog-section-board";
@@ -26,6 +27,8 @@ import {
   productInitials,
   rupeesToMinor,
 } from "@/features/catalog/catalog-row";
+import { ImageCropDialog } from "@/components/vendor/image-crop-dialog";
+import { CATALOG_SECTION_CROP } from "@/features/catalog/catalog-section-crop-spec";
 import { uploadImageFile } from "@/lib/media";
 import {
   createCatalogSection,
@@ -43,9 +46,16 @@ function sectionNameKey(name: string) {
 }
 
 export function CatalogView() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [products, setProducts] = useState<Array<Record<string, unknown>>>([]);
   const [sections, setSections] = useState<Array<Record<string, unknown>>>([]);
+  const [itemDialogOpen, setItemDialogOpen] = useState(false);
   const [sectionDialogOpen, setSectionDialogOpen] = useState(false);
+  const [sectionCrop, setSectionCrop] = useState<{
+    sectionId: string;
+    src: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -65,6 +75,12 @@ export function CatalogView() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (searchParams.get("add") !== "item") return;
+    setItemDialogOpen(true);
+    router.replace("/catalog", { scroll: false });
+  }, [router, searchParams]);
 
   const sortedSections = useMemo(() => sortCatalogSections(sections), [sections]);
 
@@ -176,7 +192,7 @@ export function CatalogView() {
         let imageUrl: string | undefined;
         if (payload.imageFile) {
           const uploaded = await uploadImageFile(payload.imageFile, "product_image");
-          imageUrl = uploaded.url;
+          imageUrl = uploaded.storagePath;
         }
         const saved = await createCatalogSection(trimmed, imageUrl);
         const realId = asString(saved.id);
@@ -222,6 +238,25 @@ export function CatalogView() {
     );
   }
 
+  function beginSectionImageCrop(sectionId: string, file: File) {
+    if (sectionId.startsWith("local-")) return;
+    const src = URL.createObjectURL(file);
+    setSectionCrop({ sectionId, src });
+  }
+
+  function cancelSectionImageCrop() {
+    setSectionCrop((current) => {
+      if (current) URL.revokeObjectURL(current.src);
+      return null;
+    });
+  }
+
+  function confirmSectionImageCrop(file: File) {
+    const target = sectionCrop;
+    cancelSectionImageCrop();
+    if (target) changeSectionImage(target.sectionId, file);
+  }
+
   function changeSectionImage(sectionId: string, file: File) {
     if (sectionId.startsWith("local-")) return;
     const previous = sections;
@@ -238,10 +273,12 @@ export function CatalogView() {
           () =>
             setSections((rows) =>
               rows.map((row) =>
-                asString(row.id) === sectionId ? { ...row, imageUrl: uploaded.url } : row,
+                asString(row.id) === sectionId
+                  ? { ...row, imageUrl: uploaded.storagePath }
+                  : row,
               ),
             ),
-          () => updateCatalogSection(sectionId, { imageUrl: uploaded.url }),
+          () => updateCatalogSection(sectionId, { imageUrl: uploaded.storagePath }),
           () => setSections(previous),
           (err) => setError(getApiErrorMessage(err)),
         ),
@@ -278,17 +315,34 @@ export function CatalogView() {
   if (loading) return <LoadingState />;
 
   return (
-    <>
+    <div className="catalog-page">
       <PageHeader
         title="Catalog"
         description="Products, sections, and availability."
         action={
-          <Link className="primary-button small" href="/catalog/new">
+          <button
+            className="primary-button small"
+            onClick={() => setItemDialogOpen(true)}
+            type="button"
+          >
             Add item
-          </Link>
+          </button>
         }
       />
       {error ? <ErrorState message={error} /> : null}
+      <ImageCropDialog
+        imageSrc={sectionCrop?.src ?? null}
+        onCancel={cancelSectionImageCrop}
+        onConfirm={confirmSectionImageCrop}
+        open={Boolean(sectionCrop)}
+        spec={CATALOG_SECTION_CROP}
+      />
+      <CatalogAddItemDialog
+        onClose={() => setItemDialogOpen(false)}
+        onCreated={() => void load()}
+        onSectionsChanged={() => void load()}
+        open={itemDialogOpen}
+      />
       <CatalogAddSectionDialog
         onCancel={() => setSectionDialogOpen(false)}
         onSubmit={addSection}
@@ -304,20 +358,21 @@ export function CatalogView() {
             Add section
           </button>
         }
+        className="panel--catalog-sections"
         title="Sections"
       >
         {sectionCards.length === 0 ? (
           <EmptyState label="No sections yet." />
         ) : (
           <CatalogSectionBoard
-            onImageChange={changeSectionImage}
+            onImageChange={beginSectionImageCrop}
             onRemove={removeSection}
             onReorder={reorderSections}
             sections={sectionCards}
           />
         )}
       </Panel>
-      <Panel title="Products">
+      <Panel className="panel--catalog-products" title="Products">
         {products.length === 0 ? (
           <EmptyState label="No products yet." />
         ) : (
@@ -412,6 +467,6 @@ export function CatalogView() {
           </div>
         )}
       </Panel>
-    </>
+    </div>
   );
 }

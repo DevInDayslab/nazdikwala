@@ -743,8 +743,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
           categorySlug:
               ref.read(myVendorProvider).asData?.value?.categorySlug,
           categories: ref.read(catalogProvider.notifier).categories,
-          onAddCategory: (name) =>
-              ref.read(catalogProvider.notifier).addCategory(name),
+          onAddCategory: (name, {imagePath}) => ref
+              .read(catalogProvider.notifier)
+              .addCategory(name, imagePath: imagePath),
           onSearchMaster: AppConfig.useApi
               ? (query) =>
                     ref.read(catalogRepositoryProvider).searchMaster(query)
@@ -1178,6 +1179,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
           skipLoadingOnReload: true,
           loading: () => const _CatalogTabSkeleton(),
           error: (error, _) => CatalogScreen(
+            sections: ref.read(catalogProvider.notifier).sections,
             onAddTap: () => _openAddEditItem(),
             onItemTap: (item) => _openAddEditItem(item: item),
             onAvailabilityChanged: (id, isAvailable) {
@@ -1185,14 +1187,20 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
                   .read(catalogProvider.notifier)
                   .setAvailability(id, isAvailable);
             },
-            onAddCategory: (name) =>
-                ref.read(catalogProvider.notifier).addCategory(name),
+            onAddCategory: (name, {imagePath}) => ref
+                .read(catalogProvider.notifier)
+                .addCategory(name, imagePath: imagePath),
             onDeleteCategory: (name) =>
                 ref.read(catalogProvider.notifier).deleteCategory(name),
+            onReorderSections: (ids) =>
+                ref.read(catalogProvider.notifier).reorderSections(ids),
+            onMoveItemToCategory: (id, category) => ref
+                .read(catalogProvider.notifier)
+                .moveItemToCategory(id, category),
           ),
           data: (items) => CatalogScreen(
             items: items,
-            categories: ref.read(catalogProvider.notifier).categories,
+            sections: ref.read(catalogProvider.notifier).sections,
             onAddTap: () => _openAddEditItem(),
             onItemTap: (item) => _openAddEditItem(item: item),
             onAvailabilityChanged: (id, isAvailable) {
@@ -1200,10 +1208,16 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
                   .read(catalogProvider.notifier)
                   .setAvailability(id, isAvailable);
             },
-            onAddCategory: (name) =>
-                ref.read(catalogProvider.notifier).addCategory(name),
+            onAddCategory: (name, {imagePath}) => ref
+                .read(catalogProvider.notifier)
+                .addCategory(name, imagePath: imagePath),
             onDeleteCategory: (name) =>
                 ref.read(catalogProvider.notifier).deleteCategory(name),
+            onReorderSections: (ids) =>
+                ref.read(catalogProvider.notifier).reorderSections(ids),
+            onMoveItemToCategory: (id, category) => ref
+                .read(catalogProvider.notifier)
+                .moveItemToCategory(id, category),
           ),
         );
       case VendorNavItem.messages:

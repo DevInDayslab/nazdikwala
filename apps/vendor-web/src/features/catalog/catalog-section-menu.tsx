@@ -14,6 +14,10 @@ type CatalogSectionMenuProps = {
   sectionName: string;
   sections: CatalogSectionOption[];
   onChange: (sectionId: string | null) => void;
+  /** Label when no section is selected (defaults to "Not assigned"). */
+  emptyLabel?: string;
+  /** `compact` matches the catalog table; `field` fills a form row. */
+  layout?: "compact" | "field";
 };
 
 const UNASSIGNED = "__unassigned__";
@@ -22,9 +26,10 @@ function sectionLabel(
   sectionId: string | null,
   sectionName: string,
   sections: CatalogSectionOption[],
+  emptyLabel: string,
 ) {
   if (!sectionId) {
-    return { label: "Not assigned", tone: "unassigned" as const };
+    return { label: emptyLabel, tone: "unassigned" as const };
   }
   const trimmed = sectionName.trim();
   if (trimmed) {
@@ -43,23 +48,25 @@ export function CatalogSectionMenu({
   sectionName,
   sections,
   onChange,
+  emptyLabel = "Not assigned",
+  layout = "compact",
 }: CatalogSectionMenuProps) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
-  const current = sectionLabel(sectionId, sectionName, sections);
+  const current = sectionLabel(sectionId, sectionName, sections, emptyLabel);
   const selectedKey = sectionId ?? UNASSIGNED;
 
   const options = useMemo(
     () => [
-      { key: UNASSIGNED, label: "Not assigned", value: null as string | null },
+      { key: UNASSIGNED, label: emptyLabel, value: null as string | null },
       ...sections.map((section) => ({
         key: section.id,
         label: section.name,
         value: section.id,
       })),
     ],
-    [sections],
+    [emptyLabel, sections],
   );
 
   useEffect(() => {
@@ -81,7 +88,14 @@ export function CatalogSectionMenu({
   }, [open]);
 
   return (
-    <div className="catalog-section-menu" ref={rootRef}>
+    <div
+      className={
+        layout === "field"
+          ? "catalog-section-menu catalog-section-menu--field"
+          : "catalog-section-menu"
+      }
+      ref={rootRef}
+    >
       <button
         aria-controls={menuId}
         aria-expanded={open}

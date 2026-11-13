@@ -254,6 +254,7 @@ select option {
 }
 
 .catalog-item-photo-circle {
+  position: relative;
   display: block;
   width: 104px;
   height: 104px;
@@ -277,20 +278,22 @@ select option {
   background: var(--background);
 }
 
-.catalog-item-photo-edit {
+.catalog-item-photo-add-overlay {
   position: absolute;
-  top: 0;
-  right: -4px;
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--foreground);
+  inset: 0;
   display: grid;
   place-items: center;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--foreground) 48%, transparent);
+  color: #ffffff;
+  opacity: 0;
+  transition: opacity 0.15s ease;
   pointer-events: none;
+}
+
+.catalog-item-photo-hit:hover .catalog-item-photo-add-overlay,
+.catalog-item-photo-hit:focus-visible .catalog-item-photo-add-overlay {
+  opacity: 1;
 }
 
 .sidebar-store-meta {
@@ -850,6 +853,27 @@ select option {
   background: transparent;
   color: var(--foreground);
   min-width: 140px;
+}
+
+.filters-row input:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.store-hours-row {
+  align-items: center;
+}
+
+.store-hours-day {
+  min-width: 2.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.store-hours-closed {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .field textarea {
@@ -1940,6 +1964,40 @@ h2 {
   margin-top: 18px;
 }
 
+.catalog-add-item-dialog {
+  max-height: min(90vh, 920px);
+  overflow-y: auto;
+}
+
+.catalog-add-item-dialog-desc {
+  margin: 0 0 16px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.catalog-add-item-dialog .field input,
+.catalog-add-item-dialog .field textarea,
+.catalog-add-item-dialog .field select,
+.catalog-add-item-dialog select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.catalog-add-item-dialog-actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.catalog-add-item-dialog-actions .primary-button,
+.catalog-add-item-dialog-actions .secondary-button {
+  width: auto;
+  min-width: 7.5rem;
+}
+
 .secondary-button {
   background: var(--surface);
   color: var(--foreground);
@@ -2238,6 +2296,36 @@ a.stat-card:hover {
   position: relative;
   display: inline-flex;
   max-width: min(12rem, 100%);
+}
+
+.catalog-section-menu--field {
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: none;
+  display: flex;
+}
+
+.catalog-section-menu--field .catalog-section-trigger {
+  width: 100%;
+  justify-content: space-between;
+  min-height: 48px;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 0.875rem;
+}
+
+.catalog-section-menu--field .catalog-status-dropdown {
+  left: 0;
+  z-index: 40;
+  width: 100%;
+  min-width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.catalog-section-menu--field .catalog-status-option {
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .catalog-section-trigger {
@@ -2597,11 +2685,62 @@ a.stat-card:hover {
   color: var(--danger);
 }
 
-@media (max-width: 900px) {
-  .table-wrap.table-wrap--menus {
-    overflow: visible;
+/* Row menus/dropdowns must not sit inside a scroll clipping box (overflow-x: auto forces one). */
+.table-wrap.table-wrap--menus {
+  overflow: visible;
+}
+
+.vendor-page-frame:has(.catalog-page) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.catalog-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.catalog-page > .page-header,
+.catalog-page > .state-message {
+  flex-shrink: 0;
+}
+
+.catalog-page > .panel--catalog-sections {
+  flex-shrink: 0;
+}
+
+.catalog-page > .panel--catalog-products {
+  flex: 1;
+  min-height: 0;
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.catalog-page > .panel--catalog-products .table-wrap {
+  flex: 1;
+  min-height: 0;
+}
+
+@media (min-width: 901px) {
+  .vendor-main:has(.catalog-page) {
+    min-height: 100dvh;
+    height: 100dvh;
+    overflow: hidden;
   }
 
+  .vendor-content:has(.catalog-page) {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 900px) {
   .row-actions-dropdown {
     min-width: 10.5rem;
   }
@@ -2912,6 +3051,19 @@ a.stat-card:hover {
   background-color: var(--wa-wallpaper);
   background-image: radial-gradient(#d9d0c3 0.55px, transparent 0.55px);
   background-size: 22px 22px;
+}
+
+.wa-day-divider {
+  align-self: center;
+  margin: 10px 0 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #e8eaee;
+  box-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.08);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #54656f;
 }
 
 .wa-bubble {
@@ -3309,11 +3461,18 @@ a.stat-card:hover {
     font-size: 0.875rem;
   }
 
-  .panel .filters-row:not(.filters-row--inline-pair) {
+  .panel .filters-row:not(.filters-row--inline-pair):not(.store-hours-row) {
     display: grid;
     grid-template-columns: 2.75rem 1fr 1fr;
     gap: 8px 10px;
     align-items: center;
+  }
+
+  .panel .filters-row.store-hours-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
   }
 
   .panel .filters-row:not(.filters-row--inline-pair) > label {
@@ -4251,6 +4410,100 @@ a.stat-card:hover {
   padding: 16px;
 }
 
+.modal-backdrop-elevated {
+  z-index: 90;
+}
+
+.catalog-form-price-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.catalog-form-price-row .field {
+  flex: 1 1 calc(50% - 8px);
+  min-width: min(100%, 10rem);
+}
+
+.catalog-form-section-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.catalog-form-section-row .secondary-button {
+  flex: 0 0 auto;
+  min-height: 48px;
+  white-space: nowrap;
+}
+
+.image-crop-backdrop {
+  z-index: 100;
+}
+
+.image-crop-dialog {
+  width: min(440px, 100%);
+}
+
+.image-crop-viewport {
+  position: relative;
+  width: min(320px, 100%);
+  margin: 16px auto;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  background: #0f172a;
+  user-select: none;
+}
+
+.image-crop-viewport-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.image-crop-viewport:active {
+  cursor: grabbing;
+}
+
+.image-crop-viewport--circle {
+  border-radius: 50%;
+}
+
+.image-crop-viewport--rounded {
+  border-radius: 16px;
+}
+
+.image-crop-viewport--rectangle {
+  border-radius: 4px;
+}
+
+.image-crop-source {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  pointer-events: none;
+}
+
+.image-crop-zoom {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.image-crop-zoom input[type="range"] {
+  width: 100%;
+}
+
+.image-crop-toolbar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
 .modal-card {
   width: min(400px, 100%);
   background: var(--surface);
@@ -4258,6 +4511,11 @@ a.stat-card:hover {
   border-radius: 18px;
   padding: 24px;
   box-shadow: var(--shadow);
+}
+
+/* ponytail: beats .modal-card { 400px } — catalog add form needs a wide sheet */
+.modal-card.catalog-add-item-dialog {
+  width: min(1000px, 100%);
 }
 
 .modal-card h2 {

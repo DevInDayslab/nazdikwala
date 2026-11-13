@@ -574,7 +574,7 @@ class ShopDetailProductsSection extends ConsumerWidget {
           onSeeAll: isLoading ? null : onViewAll,
           padding: r.screenPadding.copyWith(top: 0, bottom: 0),
         ),
-        VGapPx(6),
+        VGapPx(2),
         if (isLoading)
           const _ShopProductsSkeleton()
         else if (carousel)
@@ -740,25 +740,42 @@ class _ShopProductsCompactGrid extends ConsumerWidget {
               (constraints.maxWidth - spacing * (columns - 1)) / columns;
           final tileHeight = HomeProductCard.tileHeightForWidth(tileWidth, r);
 
+          Widget tile(int index) => SizedBox(
+                height: tileHeight,
+                child: buildShopDetailProductCard(
+                  context,
+                  ref,
+                  shop: shop,
+                  product: products[index],
+                  quickAdd: quickAdd,
+                ),
+              );
+
+          final rowCount = (products.length / columns).ceil();
+          if (rowCount == 1) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < products.length; i++) ...[
+                  if (i > 0) HGapPx(10),
+                  Expanded(child: tile(i)),
+                ],
+              ],
+            );
+          }
+
           return GridView.builder(
             shrinkWrap: true,
+            padding: EdgeInsets.zero,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: products.length,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
               mainAxisExtent: tileHeight,
-              mainAxisSpacing: r.rh(14),
+              mainAxisSpacing: r.rh(8),
               crossAxisSpacing: spacing,
             ),
-            itemBuilder: (context, index) {
-              return buildShopDetailProductCard(
-                context,
-                ref,
-                shop: shop,
-                product: products[index],
-                quickAdd: quickAdd,
-              );
-            },
+            itemBuilder: (context, index) => tile(index),
           );
         },
       ),

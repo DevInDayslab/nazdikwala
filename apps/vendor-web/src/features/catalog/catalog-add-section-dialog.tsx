@@ -3,6 +3,9 @@
 import { ImageIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { ImageCropDialog } from "@/components/vendor/image-crop-dialog";
+import { CATALOG_SECTION_CROP } from "@/features/catalog/catalog-section-crop-spec";
+
 export type CatalogAddSectionPayload = {
   name: string;
   imageFile: File | null;
@@ -10,12 +13,14 @@ export type CatalogAddSectionPayload = {
 
 type CatalogAddSectionDialogProps = {
   open: boolean;
+  elevated?: boolean;
   onCancel: () => void;
   onSubmit: (payload: CatalogAddSectionPayload) => void;
 };
 
 export function CatalogAddSectionDialog({
   open,
+  elevated = false,
   onCancel,
   onSubmit,
 }: CatalogAddSectionDialogProps) {
@@ -26,12 +31,17 @@ export function CatalogAddSectionDialog({
   const [name, setName] = useState("");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
       setName("");
       setImageFile(null);
       setPreviewUrl((current) => {
+        if (current) URL.revokeObjectURL(current);
+        return null;
+      });
+      setCropSrc((current) => {
         if (current) URL.revokeObjectURL(current);
         return null;
       });
@@ -51,14 +61,28 @@ export function CatalogAddSectionDialog({
   if (!open) return null;
 
   function pickImage(file: File | null) {
+    if (!file) return;
+    setCropSrc((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return URL.createObjectURL(file);
+    });
+  }
+
+  function applyCropped(file: File) {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
-    if (!file) {
-      setImageFile(null);
-      setPreviewUrl(null);
-      return;
-    }
+    setCropSrc((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return null;
+    });
     setImageFile(file);
     setPreviewUrl(URL.createObjectURL(file));
+  }
+
+  function cancelCrop() {
+    setCropSrc((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return null;
+    });
   }
 
   function submit() {
@@ -68,7 +92,19 @@ export function CatalogAddSectionDialog({
   }
 
   return (
-    <div className="modal-backdrop" onClick={onCancel} role="presentation">
+    <>
+      <ImageCropDialog
+        imageSrc={cropSrc}
+        onCancel={cancelCrop}
+        onConfirm={applyCropped}
+        open={Boolean(cropSrc)}
+        spec={CATALOG_SECTION_CROP}
+      />
+    <div
+      className={elevated ? "modal-backdrop modal-backdrop-elevated" : "modal-backdrop"}
+      onClick={onCancel}
+      role="presentation"
+    >
       <div
         aria-labelledby={titleId}
         aria-modal="true"
@@ -139,5 +175,6 @@ export function CatalogAddSectionDialog({
         </div>
       </div>
     </div>
+    </>
   );
 }

@@ -453,7 +453,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                       padding: r.screenPadding.copyWith(top: 0, bottom: 0),
                       child: const ShopHighDemandNotice(),
                     ),
-                    VGapPx(12),
+                    VGapPx(6),
                   ],
                   if (detail.offers.isNotEmpty)
                     Padding(
@@ -462,7 +462,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           ShopDetailOffersSection(offers: detail.offers),
-                          VGapPx(16),
+                          VGapPx(10),
                         ],
                       ),
                     ),
@@ -497,7 +497,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        VGapPx(8),
+                        VGapPx(2),
                         ShopDetailLinkRow(
                           title: 'Hours & shop ID',
                           subtitle: shop.nazdikwalaId,
@@ -509,24 +509,24 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                               'If you notice fraud or a fake listing, please tell us.',
                           onTap: () => _showReportSheet(shop),
                         ),
-                        VGapPx(8),
+                        VGapPx(4),
                         if (detail.about != null) ...[
                           ShopDetailAboutSection(
                             shopName: shop.name,
                             about: detail.about!,
                           ),
-                          VGapPx(22),
+                          VGapPx(14),
                         ],
                         ShopDetailGallerySection(highlights: detail.highlights),
-                        VGapPx(22),
+                        VGapPx(14),
                         ShopDetailRatingsSection(
                           shop: shop,
                           reviews: detail.reviews,
                           reviewHighlight: detail.reviewHighlight,
                         ),
-                        VGapPx(22),
+                        VGapPx(14),
                         ShopDetailSimilarSection(shops: similar),
-                        VGapPx(32),
+                        VGapPx(20),
                       ],
                     ),
                   ),

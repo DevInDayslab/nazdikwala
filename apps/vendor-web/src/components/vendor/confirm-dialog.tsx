@@ -10,6 +10,7 @@ type ConfirmDialogProps = {
   cancelLabel?: string;
   danger?: boolean;
   busy?: boolean;
+  elevated?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -22,6 +23,7 @@ export function ConfirmDialog({
   cancelLabel = "Cancel",
   danger = false,
   busy = false,
+  elevated = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -41,7 +43,11 @@ export function ConfirmDialog({
   if (!open) return null;
 
   return (
-    <div className="modal-backdrop" onClick={onCancel} role="presentation">
+    <div
+      className={elevated ? "modal-backdrop modal-backdrop-elevated" : "modal-backdrop"}
+      onClick={onCancel}
+      role="presentation"
+    >
       <div
         aria-labelledby={titleId}
         aria-modal="true"

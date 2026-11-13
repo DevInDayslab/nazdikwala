@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   FormEvent,
   useCallback,
   useEffect,
@@ -24,6 +25,12 @@ import { asArray, asRecord, asString, ErrorState } from "@/components/vendor/ui"
 import { getApiErrorMessage } from "@/features/auth/auth-context";
 import { resolveMediaUrl } from "@/lib/api-client";
 import { uploadImageFile } from "@/lib/media";
+import {
+  CHAT_TIME_ZONE,
+  dayDividerLabel,
+  parseChatTimestamp,
+  shouldShowChatDayDivider,
+} from "@/lib/messages-formatters";
 import { subscribeSse } from "@/lib/sse";
 import {
   getConversation,
@@ -35,8 +42,6 @@ import {
 
 type ThreadRow = Record<string, unknown>;
 
-const INDIA_TIME_ZONE = "Asia/Kolkata";
-
 function formatMessageTimeIst(
   createdAt: string | null | undefined,
   fallback: string,
@@ -46,7 +51,7 @@ function formatMessageTimeIst(
   const instant = new Date(iso);
   if (Number.isNaN(instant.getTime())) return fallback;
   return new Intl.DateTimeFormat("en-IN", {
-    timeZone: INDIA_TIME_ZONE,
+    timeZone: CHAT_TIME_ZONE,
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
@@ -465,21 +470,28 @@ export function MessagesShell({
               <WaChatLogSkeleton />
             ) : (
               <div className="wa-chat__log" ref={chatLogRef}>
-                {asArray(messages).map((item) => {
+                {asArray(messages).map((item, index) => {
                   const row = asRecord(item);
                   if (!row) return null;
                   const mine = asString(row.senderRole) === "VENDOR";
                   const mediaUrl = resolveMediaUrl(asString(row.mediaUrl) || null);
                   const isRead = row.isRead === true;
+                  const createdAt = parseChatTimestamp(asString(row.createdAt));
+                  const showDayDivider = shouldShowChatDayDivider(messages, index);
                   return (
-                    <div
-                      className={
-                        mine
-                          ? "wa-bubble wa-bubble--out"
-                          : "wa-bubble wa-bubble--in"
-                      }
-                      key={asString(row.id)}
-                    >
+                    <Fragment key={asString(row.id)}>
+                      {showDayDivider && createdAt ? (
+                        <div className="wa-day-divider" role="separator">
+                          <span>{dayDividerLabel(createdAt)}</span>
+                        </div>
+                      ) : null}
+                      <div
+                        className={
+                          mine
+                            ? "wa-bubble wa-bubble--out"
+                            : "wa-bubble wa-bubble--in"
+                        }
+                      >
                       <div className="wa-bubble__tail">
                         {asString(row.body) ? (
                           <span className="wa-bubble__content">
@@ -506,7 +518,8 @@ export function MessagesShell({
                           src={mediaUrl}
                         />
                       ) : null}
-                    </div>
+                      </div>
+                    </Fragment>
                   );
                 })}
               </div>
