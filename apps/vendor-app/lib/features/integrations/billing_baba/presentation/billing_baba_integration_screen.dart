@@ -10,8 +10,23 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../catalog/application/catalog_provider.dart';
 import '../../../vendor/application/vendor_profile_provider.dart';
 import '../application/billing_baba_integration_provider.dart';
+import '../data/billing_baba_integration_repository.dart';
 import '../domain/billing_baba_pairing_parser.dart';
+import 'billing_baba_catalog_import_dialog.dart';
 import 'billing_baba_qr_scanner_screen.dart';
+
+Future<void> _resyncWithCatalogImport(
+  BuildContext context,
+  WidgetRef ref,
+  BillingBabaIntegrationNotifier notifier,
+) async {
+  await notifier.resync();
+  if (!context.mounted) return;
+  final repo = ref.read(billingBabaIntegrationRepositoryProvider);
+  await showBillingBabaCatalogImportFlow(context, repo);
+  if (!context.mounted) return;
+  ref.invalidate(catalogProvider);
+}
 
 class BillingBabaIntegrationScreen extends ConsumerWidget {
   const BillingBabaIntegrationScreen({super.key});
@@ -40,7 +55,9 @@ class BillingBabaIntegrationScreen extends ConsumerWidget {
           if (state.connected)
             IconButton(
               tooltip: 'Resync',
-              onPressed: state.isBusy ? null : notifier.resync,
+              onPressed: state.isBusy
+                  ? null
+                  : () => _resyncWithCatalogImport(context, ref, notifier),
               icon: Icon(LucideIcons.refreshCw, size: r.rw(20)),
             ),
         ],

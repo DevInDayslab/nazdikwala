@@ -1,8 +1,11 @@
 import type { Env } from "../config/env.js";
 import {
   billingBabaListCatalogItems,
+  fetchAllBbCatalogItems,
   type BbCatalogItem,
 } from "../clients/billing-baba-catalog.client.js";
+import { filterBbCatalogImportCandidates } from "./integration-catalog-import.js";
+import { fromMinorUnits, parseNumeric } from "../utils/money.js";
 import { billingBabaListAvailability } from "../clients/billing-baba-availability.client.js";
 import type { Repositories } from "../repositories/index.js";
 import type { ReconcileCounters } from "../repositories/integration-sync.repository.js";
@@ -609,5 +612,290 @@ export class IntegrationReconcileService {
     }
 
     return response;
+  }
+
+  async platformTriggerCatalogReconcile(vendorId: string) {
+    const integration = await this.repos.integration.findByVendorAndProvider(
+      vendorId,
+      PROVIDER,
+    );
+    if (
+      !integration?.integrationId ||
+      integration.status !== "CONNECTED"
+    ) {
+      throw notFound("Billing Baba integration is not connected");
+    }
+    const status = await this.getReconciliationStatusForVendor(vendorId);
+    if (status.reconciliation_status !== "IN_PROGRESS") {
+      this.scheduleInitialReconcile(integration.integrationId);
+    }
+    return status;
+  }
+
+  async listCatalogImportCandidates(
+    userId: string,
+    query: { cursor?: string; limit?: number },
+  ) {
+    const { integration, integrationId } =
+      await this.requireConnectedIntegration(userId);
+    return this.listImportCandidates(integration, integrationId, query);
+  }
+
+  async listCatalogImportCandidatesForPartner(
+    integrationId: string,
+    query: { cursor?: string; limit?: number },
+  ) {
+    const integration =
+      await this.repos.integration.findByIntegrationId(integrationId);
+    if (!integration || integration.status !== "CONNECTED") {
+      throw notFound("Billing Baba integration is not connected");
+    }
+    return this.listImportCandidates(integration, integrationId, query);
+  }
+
+  private async listImportCandidates(
+    integration: NonNullable<
+      Awaited<ReturnType<Repositories["integration"]["findByIntegrationId"]>>
+    >,
+    integrationId: string,
+    query: { cursor?: string; limit?: number },
+  ) {
+    const secret = await this.billingBaba.decryptPartnerSecret(integration);
+    if (!secret) {
+      throw integrationError(
+        "Partner credentials unavailable",
+        503,
+        "PARTNER_CREDENTIALS_UNAVAILABLE",
+        true,
+      );
+    }
+    const partner = { integrationId, secret };
+    const { items } = await fetchAllBbCatalogItems(this.config, partner);
+    const mappedIds =
+      await this.repos.integrationSync.listMappedBillingBabaItemIds(
+        integrationId,
+      );
+    const page = filterBbCatalogImportCandidates(items, mappedIds, query);
+  const unmappedCount = items.filter(
+      (row) => !row.is_deleted && !mappedIds.has(row.id),
+    ).length;
+    return {
+      schema_version: 1 as const,
+      unmapped_count: unmappedCount,
+      ...page,
+    };
+  }
+
+  async importCatalogProducts(
+    userId: string,
+    body: {
+      schema_version: number;
+      idempotency_key: string;
+      items: Array<{
+        billing_baba_item_id: string;
+        price_minor?: number;
+        mrp_minor?: number;
+        is_available?: boolean;
+      }>;
+    },
+    headerIdempotencyKey?: string,
+  ) {
+    const { vendor, integration, integrationId } =
+      await this.requireConnectedIntegration(userId);
+    const idempotencyKey =
+      headerIdempotencyKey?.trim() || body.idempotency_key;
+    return this.runCatalogImport({
+      vendorId: vendor.id,
+      vendorIntegrationRowId: integration.id,
+      integrationId,
+      integration,
+      idempotencyKey,
+      storageUserId: userId,
+      items: body.items,
+    });
+  }
+
+  async importCatalogProductsForPartner(
+    integrationId: string,
+    body: {
+      schema_version: number;
+      idempotency_key: string;
+      items: Array<{
+        billing_baba_item_id: string;
+        price_minor?: number;
+        mrp_minor?: number;
+        is_available?: boolean;
+      }>;
+    },
+  ) {
+    const integration =
+      await this.repos.integration.findByIntegrationId(integrationId);
+    if (!integration || integration.status !== "CONNECTED") {
+      throw notFound("Billing Baba integration is not connected");
+    }
+    const vendor = await this.repos.vendor.findById(integration.vendorId);
+    if (!vendor) {
+      throw notFound("Vendor not found");
+    }
+    return this.runCatalogImport({
+      vendorId: vendor.id,
+      vendorIntegrationRowId: integration.id,
+      integrationId,
+      integration,
+      idempotencyKey: body.idempotency_key,
+      storageUserId: vendor.ownerUserId ?? vendor.id,
+      items: body.items,
+    });
+  }
+
+  private async runCatalogImport(input: {
+    vendorId: string;
+    vendorIntegrationRowId: string;
+    integrationId: string;
+    integration: NonNullable<
+      Awaited<ReturnType<Repositories["integration"]["findByIntegrationId"]>>
+    >;
+    idempotencyKey: string;
+    storageUserId: string;
+    items: Array<{
+      billing_baba_item_id: string;
+      price_minor?: number;
+      mrp_minor?: number;
+      is_available?: boolean;
+    }>;
+  }) {
+    const storageKey = `bb-catalog-import:${input.vendorId}:${input.idempotencyKey}`;
+    const existing = await this.repos.order.getIdempotency(storageKey);
+    if (existing?.responseBody) {
+      return JSON.parse(existing.responseBody);
+    }
+
+    const secret = await this.billingBaba.decryptPartnerSecret(input.integration);
+    if (!secret) {
+      throw integrationError(
+        "Partner credentials unavailable",
+        503,
+        "PARTNER_CREDENTIALS_UNAVAILABLE",
+        true,
+      );
+    }
+    const partner = {
+      integrationId: input.integrationId,
+      secret,
+    };
+    const { items: bbItems } = await fetchAllBbCatalogItems(this.config, partner);
+    const bbById = new Map(bbItems.map((row) => [row.id, row]));
+    const mappedIds =
+      await this.repos.integrationSync.listMappedBillingBabaItemIds(
+        input.integrationId,
+      );
+    const defaultSource = parseDefaultPricingSource(
+      input.integration.settings as Record<string, unknown>,
+    );
+
+    const created: Array<{
+      billing_baba_item_id: string;
+      nazdikwala_product_id: string;
+    }> = [];
+    const skipped: Array<{
+      billing_baba_item_id: string;
+      reason: string;
+    }> = [];
+
+    for (const line of input.items) {
+      if (mappedIds.has(line.billing_baba_item_id)) {
+        skipped.push({
+          billing_baba_item_id: line.billing_baba_item_id,
+          reason: "ALREADY_MAPPED",
+        });
+        continue;
+      }
+      const bbItem = bbById.get(line.billing_baba_item_id);
+      if (!bbItem || bbItem.is_deleted) {
+        skipped.push({
+          billing_baba_item_id: line.billing_baba_item_id,
+          reason: "BB_ITEM_NOT_FOUND",
+        });
+        continue;
+      }
+      const saleMinor =
+        line.price_minor ??
+        Math.round(parseNumeric(bbItem.sale_price) * 100);
+      const mrpMinor =
+        line.mrp_minor ??
+        Math.round(parseNumeric(bbItem.mrp ?? bbItem.sale_price) * 100);
+      if (mrpMinor < saleMinor) {
+        skipped.push({
+          billing_baba_item_id: line.billing_baba_item_id,
+          reason: "INVALID_PRICE",
+        });
+        continue;
+      }
+
+      const product = await this.repos.catalog.createProduct({
+        vendorId: input.vendorId,
+        name: bbItem.name.trim() || "Untitled",
+        price: fromMinorUnits(saleMinor),
+        mrp: fromMinorUnits(mrpMinor),
+        quantityLabel: bbItem.base_unit || null,
+        imageUrl: bbItem.media?.[0]?.url?.trim() || null,
+        isAvailable: line.is_available ?? true,
+        needsReview: true,
+        supportsPickup: true,
+        supportsDelivery: true,
+      });
+
+      const metadata = buildPricingMetadata({
+        defaultSource,
+        nwPrice: product.price,
+        bbItem,
+      });
+
+      await this.repos.integrationSync.upsertProductMapping({
+        integrationId: input.integrationId,
+        vendorIntegrationId: input.vendorIntegrationRowId,
+        nazdikwalaProductId: product.id,
+        billingBabaItemId: bbItem.id,
+        mappingStatus: "ACTIVE",
+        matchMethod: "MANUAL",
+        metadata,
+        matchedAt: new Date(),
+      });
+
+      mappedIds.add(bbItem.id);
+      created.push({
+        billing_baba_item_id: bbItem.id,
+        nazdikwala_product_id: product.id,
+      });
+    }
+
+    await this.syncAvailabilityFromBb(input.integrationId, partner);
+    await this.repos.integration.updateById(input.vendorIntegrationRowId, {
+      lastSyncAt: new Date(),
+      linkHealth: "ok",
+    });
+
+    const response = {
+      schema_version: 1,
+      imported_count: created.length,
+      skipped,
+      created,
+    };
+    await this.repos.order.saveIdempotency(
+      storageKey,
+      input.storageUserId,
+      "billing_baba_catalog_import",
+      input.vendorId,
+      JSON.stringify(response),
+    );
+    return response;
+  }
+
+  private async getReconciliationStatusForVendor(vendorId: string) {
+    const vendor = await this.repos.vendor.findById(vendorId);
+    if (!vendor?.ownerUserId) {
+      throw notFound("Vendor profile not found");
+    }
+    return this.getReconciliationStatus(vendor.ownerUserId);
   }
 }

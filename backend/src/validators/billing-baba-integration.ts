@@ -102,6 +102,24 @@ export const catalogReconcileRunBodySchema = z.object({
   idempotency_key: uuidSchema,
 });
 
+export const catalogImportCandidatesQuerySchema = z.object({
+  cursor: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+const catalogImportLineSchema = z.object({
+  billing_baba_item_id: uuidSchema,
+  price_minor: z.number().int().min(0).optional(),
+  mrp_minor: z.number().int().min(0).optional(),
+  is_available: z.boolean().optional(),
+});
+
+export const catalogImportBodySchema = z.object({
+  schema_version: z.literal(1),
+  idempotency_key: uuidSchema,
+  items: z.array(catalogImportLineSchema).min(1).max(100),
+});
+
 export const entityMappingPatchBodySchema = z.object({
   schema_version: z.literal(1),
   mapping_status: mappingStatusSchema.optional(),

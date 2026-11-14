@@ -144,6 +144,9 @@ export class BillingBabaIntegrationService {
     } catch {
       // ponytail: peer refresh is best-effort; linked business display already updated
     }
+    if (row.integrationId) {
+      this.onConnected?.(row.integrationId);
+    }
     return this.getStatus(vendorId);
   }
 

@@ -1,0 +1,71 @@
+import type { BbCatalogItem } from "../clients/billing-baba-catalog.client.js";
+import { parseNumeric } from "../utils/money.js";
+
+export type BbImportCandidate = {
+  billing_baba_item_id: string;
+  name: string;
+  barcode: string | null;
+  sku: string | null;
+  base_unit: string;
+  bb_sale_price_minor: number;
+  bb_mrp_minor: number;
+  suggested_price_minor: number;
+  suggested_mrp_minor: number;
+  image_url: string | null;
+  already_mapped: false;
+};
+
+export function filterBbCatalogImportCandidates(
+  bbItems: BbCatalogItem[],
+  mappedBbItemIds: ReadonlySet<string>,
+  options?: { cursor?: string | null; limit?: number },
+): { data: BbImportCandidate[]; next_cursor: string | null } {
+  const limit = Math.min(Math.max(options?.limit ?? 50, 1), 100);
+  const cursor = options?.cursor?.trim() || null;
+  const eligible = bbItems.filter((item) => {
+    if (item.is_deleted) {
+      return false;
+    }
+    if (mappedBbItemIds.has(item.id)) {
+      return false;
+    }
+    if (item.status && item.status.toLowerCase() !== "active") {
+      return false;
+    }
+    return true;
+  });
+  eligible.sort((a, b) => a.id.localeCompare(b.id));
+  let startIndex = 0;
+  if (cursor) {
+    const idx = eligible.findIndex((row) => row.id > cursor);
+    startIndex = idx === -1 ? eligible.length : idx;
+  }
+  const sliced = eligible.slice(startIndex, startIndex + limit);
+  const data = sliced.map((item) => serializeCandidate(item));
+  const next_cursor =
+    startIndex + limit < eligible.length
+      ? (sliced[sliced.length - 1]?.billing_baba_item_id ?? null)
+      : null;
+  return { data, next_cursor };
+}
+
+function serializeCandidate(item: BbCatalogItem): BbImportCandidate {
+  const saleMinor = Math.round(parseNumeric(item.sale_price) * 100);
+  const mrpMinor = Math.round(
+    parseNumeric(item.mrp ?? item.sale_price) * 100,
+  );
+  const imageUrl = item.media?.[0]?.url?.trim() || null;
+  return {
+    billing_baba_item_id: item.id,
+    name: item.name,
+    barcode: item.barcode ?? null,
+    sku: item.sku ?? null,
+    base_unit: item.base_unit,
+    bb_sale_price_minor: saleMinor,
+    bb_mrp_minor: mrpMinor,
+    suggested_price_minor: saleMinor,
+    suggested_mrp_minor: Math.max(mrpMinor, saleMinor),
+    image_url: imageUrl,
+    already_mapped: false,
+  };
+}

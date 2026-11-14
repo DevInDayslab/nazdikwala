@@ -132,6 +132,8 @@ import {
   billingBabaCredentialsRotateBodySchema,
   billingBabaPartnerPingBodySchema,
   catalogReconcileRunBodySchema,
+  catalogImportBodySchema,
+  catalogImportCandidatesQuerySchema,
   entityMappingIdParamsSchema,
   entityMappingPatchBodySchema,
   entityMappingsListQuerySchema,
@@ -2815,6 +2817,50 @@ export async function registerV1Routes(app: FastifyInstance) {
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       return services.integrationReconcile.triggerCatalogReconcile(user.id);
+    },
+  );
+
+  app.get(
+    "/vendors/me/integrations/billing-baba/catalog/import-candidates",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateQuery(catalogImportCandidatesQuerySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const query = request.query as z.infer<
+        typeof catalogImportCandidatesQuerySchema
+      >;
+      return services.integrationReconcile.listCatalogImportCandidates(user.id, {
+        cursor: query.cursor,
+        limit: query.limit,
+      });
+    },
+  );
+
+  app.post(
+    "/vendors/me/integrations/billing-baba/catalog/import",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(catalogImportBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as z.infer<typeof catalogImportBodySchema>;
+      const idempotencyKey = request.headers["idempotency-key"] as
+        | string
+        | undefined;
+      return services.integrationReconcile.importCatalogProducts(
+        user.id,
+        body,
+        idempotencyKey,
+      );
     },
   );
 

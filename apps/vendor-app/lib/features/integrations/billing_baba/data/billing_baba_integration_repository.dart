@@ -138,6 +138,37 @@ class BillingBabaIntegrationRepository {
     return BillingBabaIntegrationStatus.fromJson(_normalize(body));
   }
 
+  Future<Map<String, dynamic>> listCatalogImportCandidates({
+    int limit = 100,
+    String? cursor,
+  }) async {
+    final query = <String, String>{'limit': '$limit'};
+    if (cursor != null) {
+      query['cursor'] = cursor;
+    }
+    final body = await _apiClient.getJson(
+      '/v1/vendors/me/integrations/billing-baba/catalog/import-candidates',
+      queryParameters: query,
+    );
+    return _normalize(body);
+  }
+
+  Future<Map<String, dynamic>> importCatalogProducts({
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final key = _uuid.v4();
+    final body = await _apiClient.postJson(
+      '/v1/vendors/me/integrations/billing-baba/catalog/import',
+      body: {
+        'schema_version': 1,
+        'idempotency_key': key,
+        'items': items,
+      },
+      headers: {'Idempotency-Key': key},
+    );
+    return _normalize(body);
+  }
+
   Future<BillingBabaIntegrationStatus> resync() async {
     final key = _uuid.v4();
     final body = await _apiClient.postJson(
