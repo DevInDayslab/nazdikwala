@@ -17,10 +17,17 @@ class BillingBabaCatalogImportCandidate {
   int suggestedPriceMinor;
   int suggestedMrpMinor;
 
+  static String _idFromJson(dynamic raw) {
+    if (raw == null) return '';
+    return raw.toString().trim();
+  }
+
   factory BillingBabaCatalogImportCandidate.fromJson(Map<String, dynamic> json) {
     return BillingBabaCatalogImportCandidate(
-      billingBabaItemId: json['billing_baba_item_id'] as String,
-      name: json['name'] as String? ?? 'Item',
+      billingBabaItemId: _idFromJson(json['billing_baba_item_id']),
+      name: (json['name'] as String?)?.trim().isNotEmpty == true
+          ? (json['name'] as String).trim()
+          : 'Item',
       suggestedPriceMinor:
           (json['suggested_price_minor'] as num?)?.toInt() ?? 0,
       suggestedMrpMinor: (json['suggested_mrp_minor'] as num?)?.toInt() ?? 0,
@@ -37,8 +44,15 @@ Future<void> showBillingBabaCatalogImportFlow(
     payload = await repository.listCatalogImportCandidates(limit: 100);
   } on ApiException catch (e) {
     if (!context.mounted) return;
+    final code = e.code;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(e.message)),
+      SnackBar(
+        content: Text(
+          code != null && code.isNotEmpty
+              ? '${e.message} ($code)'
+              : e.message,
+        ),
+      ),
     );
     return;
   } on Object catch (e) {
@@ -51,21 +65,31 @@ Future<void> showBillingBabaCatalogImportFlow(
 
   final unmapped = (payload['unmapped_count'] as num?)?.toInt() ?? 0;
   final raw = payload['data'];
-  final candidates = raw is List
-      ? raw
-          .whereType<Map>()
-          .map((row) => BillingBabaCatalogImportCandidate.fromJson(
-                Map<String, dynamic>.from(row),
-              ))
-          .toList()
-      : <BillingBabaCatalogImportCandidate>[];
+  final candidates = <BillingBabaCatalogImportCandidate>[];
+  if (raw is List) {
+    for (final row in raw) {
+      if (row is! Map) continue;
+      try {
+        final parsed = BillingBabaCatalogImportCandidate.fromJson(
+          Map<String, dynamic>.from(row),
+        );
+        if (parsed.billingBabaItemId.isEmpty) continue;
+        candidates.add(parsed);
+      } on Object {
+        continue;
+      }
+    }
+  }
 
   if (candidates.isEmpty) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(
-          'Catalog is up to date — no new Billing Baba items to import.',
+          unmapped > 0
+              ? 'Found $unmapped Billing Baba item(s) but could not load the list. '
+                  'Try again in a moment or contact support.'
+              : 'Catalog is up to date — no new Billing Baba items to import.',
         ),
       ),
     );

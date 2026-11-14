@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/network/api_client.dart';
 import '../../../../core/widgets/app_logo.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
@@ -20,12 +21,36 @@ Future<void> _resyncWithCatalogImport(
   WidgetRef ref,
   BillingBabaIntegrationNotifier notifier,
 ) async {
-  await notifier.resync();
-  if (!context.mounted) return;
-  final repo = ref.read(billingBabaIntegrationRepositoryProvider);
-  await showBillingBabaCatalogImportFlow(context, repo);
-  if (!context.mounted) return;
-  ref.invalidate(catalogProvider);
+  try {
+    await notifier.resync();
+    if (!context.mounted) return;
+    final err = ref.read(billingBabaIntegrationProvider).errorMessage;
+    if (err != null && err.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+      return;
+    }
+    final repo = ref.read(billingBabaIntegrationRepositoryProvider);
+    await showBillingBabaCatalogImportFlow(context, repo);
+    if (!context.mounted) return;
+    ref.invalidate(catalogProvider);
+  } on ApiException catch (e) {
+    if (!context.mounted) return;
+    final code = e.code;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          code != null && code.isNotEmpty
+              ? '${e.message} ($code)'
+              : e.message,
+        ),
+      ),
+    );
+  } on Object catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Resync failed: $e')),
+    );
+  }
 }
 
 class BillingBabaIntegrationScreen extends ConsumerWidget {

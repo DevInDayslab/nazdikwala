@@ -339,6 +339,14 @@ class BillingBabaIntegrationNotifier extends Notifier<BillingBabaIntegrationStat
           'signing secrets or a Billing Baba API misconfiguration). Try again after '
           'ops fixes Railway integration env/DB seeding.';
     }
+    if (text.toLowerCase().contains('an unexpected error occurred')) {
+      return 'Billing Baba returned a server error while loading your catalog. '
+          'Deploy the latest Billing Baba API (GET catalog/items fix), then tap Resync again.';
+    }
+    if (text.contains('BILLING_BABA_CATALOG_ERROR') ||
+        text.contains('Billing Baba catalog API failed')) {
+      return text.replaceFirst('ApiException: ', '');
+    }
     return text.replaceFirst('ApiException: ', '').replaceFirst('Exception: ', '');
   }
 }

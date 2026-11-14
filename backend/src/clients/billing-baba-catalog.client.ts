@@ -71,8 +71,13 @@ export async function billingBabaListCatalogItems(
           await sleep(250 * attempt);
           continue;
         }
+        const peerMessage = json.error?.message?.trim();
+        const detail =
+          peerMessage === "An unexpected error occurred"
+            ? "Billing Baba catalog API failed (often a GET body handling bug on an older Billing Baba deploy). Update Billing Baba production and retry."
+            : (peerMessage ?? "Billing Baba catalog request failed");
         throw integrationError(
-          json.error?.message ?? "Billing Baba catalog request failed",
+          detail,
           response.status >= 500 ? 503 : response.status,
           json.error?.code ?? "BILLING_BABA_CATALOG_ERROR",
           retryable,
