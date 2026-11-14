@@ -14,7 +14,8 @@ export default defineRailway(() => {
     start: "bun run start",
     healthcheck: "/health",
     healthcheckTimeout: 100,
-    deploy: { sleepApplication: true },
+    // Sleep breaks Railway deploy healthchecks (/health never answers while asleep).
+    deploy: { sleepApplication: false },
     env: {
       API_ENV: preserve(),
       BILLING_BABA_API_BASE_URL: preserve(),
