@@ -2,6 +2,7 @@ import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
 import type { VendorIntegrationRow } from "../repositories/platform.repository.js";
 import { decryptIntegrationSecret } from "../utils/integration-credentials.js";
+import { decryptPartnerSecret as decryptStoredPartnerSecret } from "../integrations/integration-partner-crypto.js";
 import { integrationError, notFound } from "../utils/errors.js";
 
 const PROVIDER = "BILLING_BABA" as const;
@@ -197,6 +198,31 @@ export class BillingBabaService {
 
   /** Outbound secret for signed calls to Billing Baba. */
   async decryptPartnerSecret(row: VendorIntegrationRow): Promise<string | null> {
-    return this.decryptOutboundPartnerSecret(row);
+    const fromColumn = await this.decryptOutboundPartnerSecret(row);
+    if (fromColumn) {
+      return fromColumn;
+    }
+    if (!row.integrationId) {
+      return null;
+    }
+    const integration = this.config.integration;
+    if (!integration) {
+      return null;
+    }
+    const ciphertexts =
+      await this.repos.integration.listActivePartnerCredentialCiphertexts(
+        row.integrationId,
+      );
+    for (const ciphertext of ciphertexts) {
+      try {
+        const secret = decryptStoredPartnerSecret(integration, ciphertext);
+        if (secret.trim().length > 0) {
+          return secret;
+        }
+      } catch {
+        continue;
+      }
+    }
+    return null;
   }
 }

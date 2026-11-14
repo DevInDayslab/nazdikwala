@@ -16,6 +16,7 @@ import {
   serviceBookings,
   userDevices,
   integrationPartnerNonces,
+  integrationPartnerCredentials,
   vendorIntegrations,
   whatsappEvents,
 } from "../db/schema/index.js";
@@ -879,6 +880,20 @@ export class IntegrationRepository {
       }
       throw error;
     }
+  }
+
+  async listActivePartnerCredentialCiphertexts(integrationId: string) {
+    const rows = await this.db
+      .select({ secretCiphertext: integrationPartnerCredentials.secretCiphertext })
+      .from(integrationPartnerCredentials)
+      .where(
+        and(
+          eq(integrationPartnerCredentials.integrationId, integrationId),
+          inArray(integrationPartnerCredentials.status, ["active", "rotating"]),
+        ),
+      )
+      .orderBy(asc(integrationPartnerCredentials.createdAt));
+    return rows.map((row) => row.secretCiphertext);
   }
 }
 

@@ -27,11 +27,18 @@ import { IntegrationAppError } from "./integrations/integration-app-error.js";
 import { AccountDisabledError, AppError, IntegrationError } from "./utils/errors.js";
 
 function publicErrorMessage(
+  error: unknown,
   message: string,
   statusCode: number,
   nodeEnv: string,
 ) {
   if (statusCode < 500) {
+    return message;
+  }
+  if (
+    error instanceof IntegrationError ||
+    error instanceof IntegrationAppError
+  ) {
     return message;
   }
   if (nodeEnv === "production" || message.includes("Failed query:")) {
@@ -106,7 +113,12 @@ export function buildApp() {
     const payload: Record<string, unknown> = {
       statusCode,
       error: statusCode >= 500 ? "Internal Server Error" : error.name,
-      message: publicErrorMessage(error.message, statusCode, config.nodeEnv),
+      message: publicErrorMessage(
+        error,
+        error.message,
+        statusCode,
+        config.nodeEnv,
+      ),
     };
     if (error instanceof IntegrationError || error instanceof IntegrationAppError) {
       payload.code = error.code;

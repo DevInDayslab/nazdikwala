@@ -220,7 +220,10 @@ export function getConfig(): Env {
     integrationNonceCleanupMarginSec: Number(
       process.env.INTEGRATION_NONCE_CLEANUP_MARGIN_SEC ?? 60,
     ),
-    integrationCredentialsKey: process.env.INTEGRATION_CREDENTIALS_KEY ?? "",
+    integrationCredentialsKey:
+      process.env.INTEGRATION_CREDENTIALS_KEY?.trim() ||
+      process.env.INTEGRATION_SECRET_ENCRYPTION_KEY?.trim() ||
+      "",
     billingBabaVendorRotateEnabled:
       resolveBillingBabaVendorRotateEnabled(apiEnv),
     integration: loadIntegrationConfig(process.env),

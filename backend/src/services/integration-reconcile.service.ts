@@ -23,6 +23,7 @@ import {
 } from "./integration-mapping.service.js";
 import {
   badRequest,
+  IntegrationError,
   integrationError,
   isPgUniqueViolation,
   notFound,
@@ -663,14 +664,29 @@ export class IntegrationReconcileService {
     const secret = await this.billingBaba.decryptPartnerSecret(integration);
     if (!secret) {
       throw integrationError(
-        "Partner credentials unavailable",
-        503,
+        "Billing Baba partner credentials are missing. Disconnect and link again from Integrations.",
+        400,
         "PARTNER_CREDENTIALS_UNAVAILABLE",
-        true,
+        false,
       );
     }
     const partner = { integrationId, secret };
-    const { items } = await fetchAllBbCatalogItems(this.config, partner);
+    let items: BbCatalogItem[];
+    try {
+      ({ items } = await fetchAllBbCatalogItems(this.config, partner));
+    } catch (error) {
+      if (error instanceof IntegrationError) {
+        throw error;
+      }
+      throw integrationError(
+        error instanceof Error
+          ? error.message
+          : "Billing Baba catalog request failed",
+        503,
+        "BILLING_BABA_CATALOG_ERROR",
+        true,
+      );
+    }
     const mappedIds =
       await this.repos.integrationSync.listMappedBillingBabaItemIds(
         integrationId,

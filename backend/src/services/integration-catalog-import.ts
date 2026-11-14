@@ -1,5 +1,4 @@
 import type { BbCatalogItem } from "../clients/billing-baba-catalog.client.js";
-import { parseNumeric } from "../utils/money.js";
 
 export type BbImportCandidate = {
   billing_baba_item_id: string;
@@ -49,11 +48,20 @@ export function filterBbCatalogImportCandidates(
   return { data, next_cursor };
 }
 
+function moneyMinor(value: string | number | null | undefined): number {
+  if (value == null || value === "") {
+    return 0;
+  }
+  const amount = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(amount)) {
+    return 0;
+  }
+  return Math.round(amount * 100);
+}
+
 function serializeCandidate(item: BbCatalogItem): BbImportCandidate {
-  const saleMinor = Math.round(parseNumeric(item.sale_price) * 100);
-  const mrpMinor = Math.round(
-    parseNumeric(item.mrp ?? item.sale_price) * 100,
-  );
+  const saleMinor = moneyMinor(item.sale_price);
+  const mrpMinor = moneyMinor(item.mrp ?? item.sale_price);
   const imageUrl = item.media?.[0]?.url?.trim() || null;
   return {
     billing_baba_item_id: item.id,

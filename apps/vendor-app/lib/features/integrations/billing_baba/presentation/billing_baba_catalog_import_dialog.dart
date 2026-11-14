@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/network/api_client.dart';
 import '../data/billing_baba_integration_repository.dart';
 
 class BillingBabaCatalogImportCandidate {
@@ -33,7 +34,13 @@ Future<void> showBillingBabaCatalogImportFlow(
 ) async {
   Map<String, dynamic> payload;
   try {
-    payload = await repository.listCatalogImportCandidates(limit: 200);
+    payload = await repository.listCatalogImportCandidates(limit: 100);
+  } on ApiException catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(e.message)),
+    );
+    return;
   } on Object catch (e) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
