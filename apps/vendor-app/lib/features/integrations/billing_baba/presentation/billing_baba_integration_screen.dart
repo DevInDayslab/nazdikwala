@@ -735,6 +735,39 @@ class _ConnectedPanel extends ConsumerWidget {
         SizedBox(height: r.rh(20)),
         SizedBox(
           width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: state.isBusy
+                ? null
+                : () async {
+                    final ok = await notifier.pingPartner();
+                    if (!context.mounted) return;
+                    if (ok) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Connection to Billing Baba is working.'),
+                        ),
+                      );
+                    }
+                  },
+            icon: const Icon(LucideIcons.activity),
+            label: const Text('Test connection'),
+          ),
+        ),
+        if (status?.vendorRotateEnabled == true) ...[
+          SizedBox(height: r.rh(10)),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed:
+                  state.isBusy ? null : () => _confirmRotate(context),
+              icon: const Icon(LucideIcons.keyRound),
+              label: const Text('Rotate credentials'),
+            ),
+          ),
+        ],
+        SizedBox(height: r.rh(12)),
+        SizedBox(
+          width: double.infinity,
           height: r.rh(52),
           child: OutlinedButton.icon(
             onPressed:
@@ -793,6 +826,72 @@ class _ConnectedPanel extends ConsumerWidget {
       if (fromEnd > 0 && fromEnd % 3 == 0) buf.write(',');
     }
     return buf.toString();
+  }
+
+  Future<void> _confirmRotate(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Rotate partner credentials?'),
+        content: const Text(
+          'This updates only Nazdikwala\'s inbound verification for Billing Baba '
+          'traffic. Billing Baba must receive the new secret separately (or rotate '
+          'on the Billing Baba side). Otherwise Billing Baba → Nazdikwala webhooks '
+          'may be rejected after the 24-hour grace window.\n\n'
+          'Outbound calls from Nazdikwala to Billing Baba keep the existing outbound '
+          'secret until both sides coordinate.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Rotate'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final result = await notifier.rotateCredentials();
+    if (!context.mounted || result == null) return;
+    final grace = DateTime.tryParse(result.graceExpiresAt);
+    final graceLabel = grace != null
+        ? grace.toLocal().toString()
+        : result.graceExpiresAt;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Credentials rotated'),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Grace window ends: $graceLabel'),
+              const SizedBox(height: 12),
+              const Text(
+                'Share the new secret with Billing Baba operators if they must sign '
+                'inbound traffic to Nazdikwala. This dialog will not show the secret again.',
+              ),
+              if (result.partnerSecret != null) ...[
+                const SizedBox(height: 16),
+                const Text('One-time partner secret'),
+                const SizedBox(height: 8),
+                SelectableText(result.partnerSecret!),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _confirmDisconnect(BuildContext context) async {

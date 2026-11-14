@@ -45,6 +45,7 @@ class BillingBabaIntegrationStatus {
     this.lastError,
     this.linkHealth,
     this.syncStatusMessage,
+    this.vendorRotateEnabled = false,
   });
 
   final bool connected;
@@ -59,6 +60,7 @@ class BillingBabaIntegrationStatus {
   final String? lastError;
   final String? linkHealth;
   final String? syncStatusMessage;
+  final bool vendorRotateEnabled;
 
   String? get displayBusinessName {
     final name = billingBabaBusinessName?.trim();
@@ -100,8 +102,19 @@ class BillingBabaIntegrationStatus {
       lastError: json['last_error'] as String? ?? json['lastError'] as String?,
       linkHealth: json['link_health'] as String?,
       syncStatusMessage: json['sync_status_message'] as String?,
+      vendorRotateEnabled: json['vendor_rotate_enabled'] == true,
     );
   }
+}
+
+class BillingBabaCredentialsRotateResult {
+  const BillingBabaCredentialsRotateResult({
+    required this.graceExpiresAt,
+    this.partnerSecret,
+  });
+
+  final String graceExpiresAt;
+  final String? partnerSecret;
 }
 
 class BillingBabaIntegrationRepository {
@@ -196,6 +209,30 @@ class BillingBabaIntegrationRepository {
         'schema_version': 1,
         'idempotency_key': key,
       },
+    );
+  }
+
+  Future<void> pingPartner() async {
+    await _apiClient.postJson(
+      '/v1/vendors/me/integrations/billing-baba/partner/ping',
+      body: {'schema_version': 1},
+    );
+  }
+
+  Future<BillingBabaCredentialsRotateResult> rotateCredentials() async {
+    final key = _uuid.v4();
+    final body = await _apiClient.postJson(
+      '/v1/vendors/me/integrations/billing-baba/credentials/rotate',
+      body: {
+        'schema_version': 1,
+        'idempotency_key': key,
+      },
+      headers: {'Idempotency-Key': key},
+    );
+    final json = _normalize(body);
+    return BillingBabaCredentialsRotateResult(
+      graceExpiresAt: json['grace_expires_at'] as String? ?? '',
+      partnerSecret: json['partner_secret'] as String?,
     );
   }
 }
