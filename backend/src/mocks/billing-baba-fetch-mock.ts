@@ -31,6 +31,7 @@ export type MockBbCatalogItem = {
 const catalogItems: MockBbCatalogItem[] = [];
 let catalogFailMode: "none" | "timeout" | "503" = "none";
 let webhookFailCode: string | null = null;
+let partnerPingHttpStatus = 200;
 const recordedWebhooks: Array<{ path: string; body: unknown }> = [];
 const recordedPlatformPosts: string[] = [];
 export const MOCK_BB_ITEMS_PATH =
@@ -44,6 +45,7 @@ export function resetBillingBabaMock() {
   catalogItems.length = 0;
   catalogFailMode = "none";
   webhookFailCode = null;
+  partnerPingHttpStatus = 200;
   recordedWebhooks.length = 0;
   recordedPlatformPosts.length = 0;
 }
@@ -54,6 +56,10 @@ export function getRecordedPlatformPosts() {
 
 export function setBillingBabaWebhookFailCode(code: string | null) {
   webhookFailCode = code;
+}
+
+export function setBillingBabaPartnerPingHttpStatus(status: number) {
+  partnerPingHttpStatus = status;
 }
 
 export function getRecordedWebhooks() {
@@ -271,6 +277,23 @@ export function installBillingBabaFetchMock(apiBaseUrl: string) {
         }),
         { status: 200 },
       );
+    }
+
+    if (
+      path === "/integrations/nazdikwala/partner/ping" ||
+      path.endsWith("/integrations/nazdikwala/partner/ping")
+    ) {
+      if (partnerPingHttpStatus !== 200) {
+        return new Response(
+          JSON.stringify({
+            error: { code: "MOCK_PEER_PING", message: "mock partner ping failure" },
+          }),
+          { status: partnerPingHttpStatus },
+        );
+      }
+      return new Response(JSON.stringify({ data: { ok: true } }), {
+        status: 200,
+      });
     }
 
     if (

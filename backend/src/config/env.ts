@@ -64,6 +64,8 @@ export interface Env {
   integrationOrderOutboxGraceMs: number;
   integrationNonceCleanupMarginSec: number;
   integrationCredentialsKey: string;
+  /** Vendor JWT partner credential rotate (NW-INT-012); default off in production. */
+  billingBabaVendorRotateEnabled: boolean;
   /** Platform / inbound BB→NW auth; null when integration env vars are unset. */
   integration: IntegrationConfig | null;
 }

@@ -66,6 +66,15 @@ export const billingBabaResyncBodySchema = z.object({
   idempotency_key: uuidSchema,
 });
 
+export const billingBabaCredentialsRotateBodySchema = z.object({
+  schema_version: z.literal(1),
+  idempotency_key: uuidSchema,
+});
+
+export const billingBabaPartnerPingBodySchema = z.object({
+  schema_version: z.literal(1),
+});
+
 const mappingStatusSchema = z.enum([
   "PENDING",
   "ACTIVE",

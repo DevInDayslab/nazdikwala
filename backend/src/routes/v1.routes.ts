@@ -129,6 +129,8 @@ import {
   billingBabaLinkPreviewBodySchema,
   billingBabaReconnectBodySchema,
   billingBabaResyncBodySchema,
+  billingBabaCredentialsRotateBodySchema,
+  billingBabaPartnerPingBodySchema,
   entityMappingIdParamsSchema,
   entityMappingPatchBodySchema,
   entityMappingsListQuerySchema,
@@ -2715,6 +2717,79 @@ export async function registerV1Routes(app: FastifyInstance) {
         throw forbidden("Only the vendor owner can reconnect Billing Baba");
       }
       return integration.reconnect(vendor.id, user.id, body.idempotency_key);
+    },
+  );
+
+  app.post(
+    "/vendors/me/integrations/billing-baba/credentials/rotate",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(billingBabaCredentialsRotateBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      const body = request.body as z.infer<
+        typeof billingBabaCredentialsRotateBodySchema
+      >;
+      if (!app.config.billingBabaVendorRotateEnabled) {
+        const { IntegrationErrors } = await import(
+          "../integrations/integration-app-error.js"
+        );
+        throw IntegrationErrors.vendorRotateDisabled();
+      }
+      const integration = services.billingBabaIntegration;
+      if (!integration) {
+        const { integrationError } = await import("../utils/errors.js");
+        throw integrationError(
+          "Integration is not configured",
+          503,
+          "INTEGRATION_NOT_CONFIGURED",
+          false,
+        );
+      }
+      if (!vendor.ownerUserId || vendor.ownerUserId !== user.id) {
+        const { forbidden } = await import("../utils/errors.js");
+        throw forbidden("Only the vendor owner can rotate Billing Baba credentials");
+      }
+      return integration.rotateCredentials(
+        vendor.id,
+        user.id,
+        body.idempotency_key,
+      );
+    },
+  );
+
+  app.post(
+    "/vendors/me/integrations/billing-baba/partner/ping",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(billingBabaPartnerPingBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      const integration = services.billingBabaIntegration;
+      if (!integration) {
+        const { integrationError } = await import("../utils/errors.js");
+        throw integrationError(
+          "Integration is not configured",
+          503,
+          "INTEGRATION_NOT_CONFIGURED",
+          false,
+        );
+      }
+      if (!vendor.ownerUserId || vendor.ownerUserId !== user.id) {
+        const { forbidden } = await import("../utils/errors.js");
+        throw forbidden("Only the vendor owner can test the Billing Baba connection");
+      }
+      return integration.pingBillingBabaPeer(vendor.id, app.config);
     },
   );
 

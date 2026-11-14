@@ -148,6 +148,7 @@ export class BillingBabaService {
       last_sync_at: integration?.lastSyncAt?.toISOString() ?? null,
       last_error: integration?.lastError ?? null,
       link_health: serializeLinkHealth(integration),
+      vendor_rotate_enabled: this.config.billingBabaVendorRotateEnabled,
     };
   }
 

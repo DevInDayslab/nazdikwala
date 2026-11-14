@@ -1,5 +1,6 @@
 import { GEMINI_IMAGE_URL } from "../utils/gemini-image.js";
 import { loadIntegrationConfig } from "./integration.config.js";
+import { resolveBillingBabaVendorRotateEnabled } from "./billing-baba-vendor-rotate.js";
 import type { Env } from "./env.js";
 
 const LOG_LEVELS = new Set(["debug", "info", "warn", "error"]);
@@ -225,6 +226,8 @@ export function getConfig(): Env {
       process.env.INTEGRATION_NONCE_CLEANUP_MARGIN_SEC ?? 60,
     ),
     integrationCredentialsKey: process.env.INTEGRATION_CREDENTIALS_KEY ?? "",
+    billingBabaVendorRotateEnabled:
+      resolveBillingBabaVendorRotateEnabled(apiEnv),
     integration: loadIntegrationConfig(process.env),
   };
 }

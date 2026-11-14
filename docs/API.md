@@ -204,6 +204,13 @@ Provider callbacks are not client APIs:
 | `POST /v1/webhooks/whatsapp` | Meta/WhatsApp | Verify handshake/signature; process interactive vendor action idempotently. |
 | `POST /v1/webhooks/billing-baba` | Billing Baba | Verify partner authentication and inventory event identity. |
 
+### Billing Baba vendor integration (JWT, owner on mutate)
+
+| Method and path | Auth | Purpose |
+|---|---|---|
+| `POST /v1/vendors/me/integrations/billing-baba/credentials/rotate` | vendor owner | NW-INT-012. Idempotent body `{ schema_version: 1, idempotency_key }`. Returns `partner_secret` once plus `grace_expires_at`; replay omits secret. Disabled when `BILLING_BABA_VENDOR_ROTATE_ENABLED` is off (`403` `BILLING_BABA_VENDOR_ROTATE_DISABLED`). |
+| `POST /v1/vendors/me/integrations/billing-baba/partner/ping` | vendor owner | Server tests NW→BB Partner-HMAC using the stored **outbound** secret. Body `{ schema_version: 1 }`. Success `{ schema_version: 1, ok: true }`. Vendor-safe error codes: `BILLING_BABA_PEER_UNREACHABLE` (503), `BILLING_BABA_PEER_NOT_READY` (503, BB returned 404), `BILLING_BABA_PEER_CREDENTIALS_REJECTED` (401). |
+
 ### Jobs, services, bookings, trust, and admin
 
 | Method and path | Auth | Purpose |
