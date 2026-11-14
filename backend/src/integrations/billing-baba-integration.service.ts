@@ -292,13 +292,16 @@ export class BillingBabaIntegrationService {
       billing_baba_business_logo_url: businessLogoUrl,
       linked_at: activeRow.linkedAt?.toISOString() ?? null,
       last_sync_at: activeRow.lastSyncAt?.toISOString() ?? null,
-      last_error: connected ? null : activeRow.lastError,
+      last_error: activeRow.lastError,
       settings: {
         default_marketplace_pricing_source:
           settings.default_marketplace_pricing_source ?? "BILLING_BABA",
       },
-      link_health: connected ? "ok" : row.lastError ? "error" : "degraded",
-      sync_status_message: connected ? "Linked" : null,
+      link_health:
+        activeRow.linkHealth ??
+        (connected ? "ok" : activeRow.lastError ? "error" : "degraded"),
+      sync_status_message:
+        connected && activeRow.linkHealth !== "error" ? "Linked" : null,
     };
   }
 
@@ -489,12 +492,14 @@ export class BillingBabaIntegrationService {
       });
 
       const vendorDisplay = await this.vendorPublicDisplay(input.vendorId);
+      const nazdikwalaPartnerSecret = generatePartnerSecret();
       const complete = await this.bbClient.linkComplete({
         schema_version: 1,
         authorization_code: authorizationCode,
         nazdikwala_vendor_id: input.vendorId,
         integration_id: integrationId,
         idempotency_key: input.idempotencyKey,
+        nazdikwala_partner_secret: nazdikwalaPartnerSecret,
         ...(vendorDisplay.vendor_display_name ?
           { nazdikwala_vendor_display_name: vendorDisplay.vendor_display_name }
         : {}),
@@ -547,6 +552,7 @@ export class BillingBabaIntegrationService {
         integrationId,
         billingBabaBusinessId: complete.billing_baba_business_id,
         partnerSecret,
+        nazdikwalaPartnerSecret,
         idempotencyKey: input.idempotencyKey,
         requestHash,
         correlationId: input.correlationId,
@@ -583,6 +589,7 @@ export class BillingBabaIntegrationService {
     integrationId: string;
     billingBabaBusinessId: string;
     partnerSecret?: string;
+    nazdikwalaPartnerSecret?: string;
     idempotencyKey: string;
     requestHash: string;
     correlationId?: string;
@@ -647,18 +654,26 @@ export class BillingBabaIntegrationService {
           { aad: input.integrationId },
         );
       }
-      // ASSUMPTION: not confirmed by Ishu — NW-issued inbound secret for BB→NW until BB publishes exchange.
+      const inboundSecret =
+        input.nazdikwalaPartnerSecret ?? generatePartnerSecret();
       if (
         this.integrationCredentialsKey &&
         input.integrationId &&
         !row.inboundPartnerSecretCiphertext
       ) {
+        await txRepo.insertPartnerCredential({
+          integrationId: row.integrationId!,
+          secretCiphertext: encryptPartnerSecret(
+            this.integration,
+            inboundSecret,
+          ),
+          keyVersion: Math.floor(Date.now() / 1000),
+          status: "active",
+        });
         integrationPatch.inboundPartnerSecretCiphertext =
-          encryptIntegrationSecret(
-            generatePartnerSecret(),
-            this.integrationCredentialsKey,
-            { aad: input.integrationId },
-          );
+          encryptIntegrationSecret(inboundSecret, this.integrationCredentialsKey, {
+            aad: input.integrationId,
+          });
       }
       await txRepo.updateIntegration(row.id, integrationPatch);
     });

@@ -27,7 +27,7 @@ schema_versions:
 | Environment | Nazdikwala API | Billing Baba API |
 |-------------|----------------|------------------|
 | Local | `http://localhost:8080/v1` | `http://localhost:3000/api/v1` |
-| Production | `{{NAZDIKWALA_API}}/v1` | `{{BILLING_BABA_API}}/api/v1` |
+| Production | `{{NAZDIKWALA_API}}/v1` | `{{BILLING_BABA_API_BASE_URL}}` |
 
 ### Authentication
 

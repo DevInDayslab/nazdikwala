@@ -3,7 +3,7 @@ import { bbFetch } from "./billing-baba.client.js";
 import { integrationError } from "../utils/errors.js";
 
 function assertOutboundConfigured(config: Env, path: string) {
-  if (!config.billingBabaFetchMock && (!config.billingBabaApi || !path)) {
+  if (!config.billingBabaApi || !path) {
     throw integrationError(
       "Billing Baba outbound webhook is not configured",
       503,

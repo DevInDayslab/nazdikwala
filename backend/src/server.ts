@@ -2,6 +2,7 @@ import { buildApp } from "./app.js";
 import { closeDb } from "./db/index.js";
 import {
   getConfig,
+  validateBillingBabaIntegrationConfig,
   validateProductionConfig,
   warnNonProductionConfig,
 } from "./config/index.js";
@@ -11,6 +12,7 @@ const config = getConfig();
 async function start() {
   const config = getConfig();
   validateProductionConfig(config);
+  validateBillingBabaIntegrationConfig(config);
   warnNonProductionConfig(config);
   const app = buildApp();
 

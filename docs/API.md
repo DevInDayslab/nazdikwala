@@ -17,6 +17,8 @@ Successful responses return the resource or `{ "data": ... }` for list/meta resu
 { "statusCode": 400, "error": "Bad Request", "message": "Validation failed" }
 ```
 
+Integration and auth failures add a top-level machine-readable `code` (for example `LINK_CHALLENGE_INVALID`, `BILLING_BABA_PEER_UNREACHABLE`). Some integration errors also include `retryable` (boolean).
+
 Clients should supply `Idempotency-Key` for order/payment/wallet/refund mutations and `X-Request-Id` for tracing. Pagination uses `limit` (1-100), `cursor`, and a response `nextCursor`.
 
 ## Authentication and authorization - planned target
@@ -101,7 +103,6 @@ When `DATABASE_URL` is configured, it also performs `select 1` and returns `"dat
 | `PATCH /v1/vendors/{vendorId}/products/{productId}` | vendor member | Update product, price, stock state, images, or discount. |
 | `POST /v1/vendors/me/services` | vendor member | Create a service offering (`name`, `priceMinor`, `imageUrl?`, `sectionName?`, `masterProductId?`). Custom adds set `needsReview: true`; master picks do not. |
 | `PATCH /v1/vendors/me/services/{serviceId}` | vendor member | Update a vendor service. |
-| `POST /v1/vendors/{vendorId}/catalogue-syncs/billing-baba` | vendor/admin | Create or run an authorized Billing Baba sync. |
 | `GET /v1/products/{productId}` | public/customer | Product detail. Optional `lat`, `lng`, `radiusMeters`. `priceHistory` and `nearbySellers` are returned only for Premium customers; other callers get empty arrays. Nearby same-SKU prices use the Premium radius when coordinates are sent. |
 | `POST /v1/products/{productId}/restock-requests` | customer | Register a restock interest. |
 | `GET /v1/admin/categories` | admin | List platform categories, ordered by name. Includes `icon`, `imageUrl`, `isActive`. |

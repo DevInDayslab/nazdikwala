@@ -3,6 +3,7 @@ import {
   billingBabaListCatalogItems,
   type BbCatalogItem,
 } from "../clients/billing-baba-catalog.client.js";
+import { billingBabaListAvailability } from "../clients/billing-baba-availability.client.js";
 import type { Repositories } from "../repositories/index.js";
 import type { ReconcileCounters } from "../repositories/integration-sync.repository.js";
 import type { BillingBabaService } from "./billing-baba-integration.service.js";
@@ -45,6 +46,15 @@ export class IntegrationReconcileService {
     void this.startInitialReconcile(integrationId).catch(() => {
       /* errors recorded on sync run */
     });
+  }
+
+  async triggerCatalogReconcile(userId: string) {
+    const { integrationId } = await this.requireConnectedIntegration(userId);
+    if (await this.repos.integrationSync.findRunningSyncRun(integrationId)) {
+      return this.getReconciliationStatus(userId);
+    }
+    this.scheduleInitialReconcile(integrationId);
+    return this.getReconciliationStatus(userId);
   }
 
   private async startInitialReconcile(integrationId: string) {
@@ -248,10 +258,70 @@ export class IntegrationReconcileService {
         linkHealth: "ok",
         lastError: null,
       });
+      await this.syncAvailabilityFromBb(integration.integrationId, partner);
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Reconcile failed";
       await this.failRun(run.id, integration.id, message, error);
+    }
+  }
+
+  private async syncAvailabilityFromBb(
+    integrationId: string,
+    partner: { integrationId: string; secret: string },
+  ) {
+    const itemIds: string[] = [];
+    let mapCursor: string | undefined;
+    for (;;) {
+      const mappings = await this.repos.integrationSync.listMappings({
+        integrationId,
+        entityType: "PRODUCT_ITEM",
+        mappingStatus: "ACTIVE",
+        cursor: mapCursor,
+        limit: 100,
+      });
+      for (const row of mappings.data) {
+        if (row.billingBabaItemId) {
+          itemIds.push(row.billingBabaItemId);
+        }
+      }
+      if (!mappings.nextCursor) {
+        break;
+      }
+      mapCursor = mappings.nextCursor;
+    }
+    const uniqueIds = [...new Set(itemIds)];
+    for (let i = 0; i < uniqueIds.length; i += 50) {
+      const chunk = uniqueIds.slice(i, i + 50);
+      if (chunk.length === 0) {
+        continue;
+      }
+      let page;
+      try {
+        page = await billingBabaListAvailability(this.config, partner, {
+          billingBabaItemIds: chunk,
+          limit: chunk.length,
+        });
+      } catch {
+        return;
+      }
+      for (const row of page.data) {
+        const mapping = await this.repos.integrationOps.findActiveProductMappingByBbItem(
+          integrationId,
+          row.billing_baba_item_id,
+        );
+        if (!mapping?.nazdikwalaProductId) {
+          continue;
+        }
+        const computedAt = new Date(row.computed_at);
+        await this.repos.integrationOps.upsertInventoryAvailability({
+          productId: mapping.nazdikwalaProductId,
+          availableToSell: row.available_to_sell_quantity,
+          baseUnit: row.base_unit,
+          computedAt,
+          staleAfter: null,
+        });
+      }
     }
   }
 
@@ -333,7 +403,7 @@ export class IntegrationReconcileService {
     } else {
       reconciliationStatus = "IDLE";
     }
-  if (integration.linkHealth === "error" && !running) {
+    if (integration.linkHealth === "error" && !running) {
       reconciliationStatus = "FAILED";
     }
 
@@ -353,6 +423,8 @@ export class IntegrationReconcileService {
       entity_type: "PRODUCT_ITEM" as const,
       phase: run?.phase ?? "MATCH",
       counters,
+      last_error:
+        integration.lastError ?? latest?.errorMessage ?? run?.errorMessage ?? null,
       occurred_at: new Date().toISOString(),
     };
   }

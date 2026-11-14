@@ -51,7 +51,6 @@ export interface Env {
   adminPhones: string[];
   devRelocateSecret: string;
   billingBabaApi: string;
-  billingBabaFetchMock: boolean;
   billingBabaWebhookOrdersPath: string;
   billingBabaWebhookMovementPath: string;
   integrationOutboxPeerNotReadyBackoffMs: number;

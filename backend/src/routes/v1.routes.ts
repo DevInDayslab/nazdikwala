@@ -131,6 +131,7 @@ import {
   billingBabaResyncBodySchema,
   billingBabaCredentialsRotateBodySchema,
   billingBabaPartnerPingBodySchema,
+  catalogReconcileRunBodySchema,
   entityMappingIdParamsSchema,
   entityMappingPatchBodySchema,
   entityMappingsListQuerySchema,
@@ -2799,6 +2800,21 @@ export async function registerV1Routes(app: FastifyInstance) {
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       return services.integrationReconcile.getReconciliationStatus(user.id);
+    },
+  );
+
+  app.post(
+    "/vendors/me/integrations/billing-baba/reconciliation/run",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(catalogReconcileRunBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.integrationReconcile.triggerCatalogReconcile(user.id);
     },
   );
 

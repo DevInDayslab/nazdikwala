@@ -128,6 +128,7 @@ export class BillingBabaApiClient {
     nazdikwala_vendor_image_url?: string | null;
     nazdikwala_vendor_verified?: boolean;
     nazdikwala_business_type?: string | null;
+    nazdikwala_partner_secret?: string;
   }): Promise<BbLinkCompleteResponse> {
     return this.postPlatform<BbLinkCompleteResponse>(
       "/integrations/nazdikwala/link/complete",

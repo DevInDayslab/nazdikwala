@@ -140,6 +140,12 @@ export class BillingBabaService {
       PROVIDER,
     );
     const base = integrationStatusDto(integration);
+    const outboxPeerNotReady =
+      integration?.integrationId && integration.status === "CONNECTED"
+        ? await this.repos.integrationOps.countPeerNotReadyOutbound(
+            integration.integrationId,
+          )
+        : 0;
     return {
       ...base,
       integration_id: integration?.integrationId ?? null,
@@ -148,6 +154,7 @@ export class BillingBabaService {
       last_sync_at: integration?.lastSyncAt?.toISOString() ?? null,
       last_error: integration?.lastError ?? null,
       link_health: serializeLinkHealth(integration),
+      outbox_peer_not_ready_count: outboxPeerNotReady,
       vendor_rotate_enabled: this.config.billingBabaVendorRotateEnabled,
     };
   }

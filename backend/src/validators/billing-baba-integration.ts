@@ -97,6 +97,11 @@ export const entityMappingIdParamsSchema = z.object({
   entityMappingId: uuidSchema,
 });
 
+export const catalogReconcileRunBodySchema = z.object({
+  schema_version: z.literal(1),
+  idempotency_key: uuidSchema,
+});
+
 export const entityMappingPatchBodySchema = z.object({
   schema_version: z.literal(1),
   mapping_status: mappingStatusSchema.optional(),

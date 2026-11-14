@@ -31,16 +31,13 @@ export function collectBillingBabaConfigIssues(config: Env): {
     return { errors, warnings };
   }
 
-  const legacyApi = normalizeBbApiUrl(process.env.BILLING_BABA_API ?? "");
-  const baseUrl = normalizeBbApiUrl(
-    process.env.BILLING_BABA_API_BASE_URL ?? "",
-  );
-
-  if (config.apiEnv === "production") {
-    if (config.billingBabaFetchMock) {
-      errors.push(
-        "BILLING_BABA_FETCH_MOCK must not be enabled in production",
-      );
+  const removedBbApiMsg =
+    "BILLING_BABA_API was removed; use BILLING_BABA_API_BASE_URL only";
+  if (process.env.BILLING_BABA_API?.trim()) {
+    if (config.apiEnv === "local" || config.nodeEnv === "test") {
+      warnings.push(removedBbApiMsg);
+    } else {
+      errors.push(removedBbApiMsg);
     }
   }
 
@@ -53,29 +50,19 @@ export function collectBillingBabaConfigIssues(config: Env): {
     );
   }
 
-  if (!config.billingBabaFetchMock) {
-    const resolved = config.billingBabaApi || config.integration.billingBabaApiBaseUrl;
-    if (!resolved) {
-      errors.push(
-        "BILLING_BABA_API or BILLING_BABA_API_BASE_URL is required when Billing Baba integration is enabled and mock is off",
-      );
-    }
-    if (legacyApi && baseUrl && legacyApi !== baseUrl) {
-      const msg =
-        "BILLING_BABA_API and BILLING_BABA_API_BASE_URL differ after normalizing trailing slashes";
-      if (config.apiEnv === "production") {
-        errors.push(msg);
-      } else {
-        warnings.push(msg);
-      }
-    }
-    const apiForSuffix =
-      config.integration.billingBabaApiBaseUrl || config.billingBabaApi;
-    if (apiForSuffix && !apiForSuffix.endsWith("/api/v1")) {
-      warnings.push(
-        "Billing Baba API base URL does not end with /api/v1 (ASSUMPTION: not confirmed by Ishu)",
-      );
-    }
+  const resolved =
+    config.billingBabaApi || config.integration.billingBabaApiBaseUrl;
+  if (!resolved) {
+    errors.push(
+      "BILLING_BABA_API_BASE_URL is required when Billing Baba integration is enabled",
+    );
+  }
+  const apiForSuffix =
+    config.integration.billingBabaApiBaseUrl || config.billingBabaApi;
+  if (apiForSuffix && !apiForSuffix.endsWith("/api/v1")) {
+    warnings.push(
+      "Billing Baba API base URL does not end with /api/v1 (ASSUMPTION: not confirmed by Ishu)",
+    );
   }
 
   return { errors, warnings };
@@ -88,6 +75,19 @@ export function warnNonProductionConfig(config: Env) {
   const { warnings } = collectBillingBabaConfigIssues(config);
   for (const warning of warnings) {
     console.warn(`[config] ${warning}`);
+  }
+}
+
+/** Fail fast when integration is enabled, mock is off, and BB URL env is invalid (non-local). */
+export function validateBillingBabaIntegrationConfig(config: Env) {
+  if (config.apiEnv === "local" || config.nodeEnv === "test") {
+    return;
+  }
+  const { errors } = collectBillingBabaConfigIssues(config);
+  if (errors.length > 0) {
+    throw new Error(
+      `Invalid Billing Baba integration configuration:\n- ${errors.join("\n- ")}`,
+    );
   }
 }
 
@@ -128,9 +128,7 @@ export function validateProductionConfig(config: Env) {
 export function getConfig(): Env {
   const apiEnv = process.env.API_ENV ?? "local";
   const billingBabaApi = normalizeBbApiUrl(
-    process.env.BILLING_BABA_API ??
-      process.env.BILLING_BABA_API_BASE_URL ??
-      "",
+    process.env.BILLING_BABA_API_BASE_URL ?? "",
   );
   return {
     port: Number(process.env.PORT) || 8080,
@@ -194,9 +192,6 @@ export function getConfig(): Env {
       .filter(Boolean),
     devRelocateSecret: process.env.DEV_RELOCATE_SECRET ?? "",
     billingBabaApi,
-    billingBabaFetchMock:
-      process.env.BILLING_BABA_FETCH_MOCK === "1" ||
-      process.env.BILLING_BABA_FETCH_MOCK === "true",
     billingBabaWebhookOrdersPath: (
       process.env.BILLING_BABA_WEBHOOK_ORDERS_PATH ?? "/webhooks/nazdikwala/orders"
     ).replace(/^\//, ""),

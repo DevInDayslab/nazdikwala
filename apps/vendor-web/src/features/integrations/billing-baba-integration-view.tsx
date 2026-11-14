@@ -26,6 +26,7 @@ import {
 } from "@/lib/billing-baba-integration-types";
 import { parseBillingBabaPairingPayload } from "@/lib/billing-baba-pairing";
 import { BillingBabaConnectedPanel } from "@/features/integrations/billing-baba-connected-panel";
+import { BillingBabaCatalogPanel } from "@/features/integrations/billing-baba-catalog-panel";
 import { BillingBabaConnectedToolbar } from "@/features/integrations/billing-baba-connected-toolbar";
 import { BillingBabaQrScanDialog } from "@/features/integrations/billing-baba-qr-scan-dialog";
 import {
@@ -478,6 +479,7 @@ export function BillingBabaIntegrationView() {
             status={status}
             vendor={vendor}
           />
+          <BillingBabaCatalogPanel />
         </>
       ) : null}
 

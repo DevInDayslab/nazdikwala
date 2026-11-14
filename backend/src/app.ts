@@ -6,7 +6,11 @@ import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { getConfig, validateProductionConfig } from "./config/index.js";
+import {
+  getConfig,
+  validateBillingBabaIntegrationConfig,
+  validateProductionConfig,
+} from "./config/index.js";
 import { resolveAllowedCorsOrigin } from "./http/cors-origin.js";
 import { getDb } from "./db/index.js";
 import * as schema from "./db/schema/index.js";
@@ -39,6 +43,7 @@ function publicErrorMessage(
 export function buildApp() {
   const config = getConfig();
   validateProductionConfig(config);
+  validateBillingBabaIntegrationConfig(config);
 
   const app = Fastify({
     logger:

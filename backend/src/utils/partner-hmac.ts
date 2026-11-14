@@ -19,11 +19,6 @@ export function buildIntegrationHmacPayload(
   return `${timestamp}.${rawBody}`;
 }
 
-/** @deprecated use buildIntegrationHmacPayload */
-export function buildSignedPayload(timestamp: string, rawBody: string): string {
-  return buildIntegrationHmacPayload(timestamp, rawBody);
-}
-
 export function computeIntegrationHmac(
   secret: string,
   timestamp: string,

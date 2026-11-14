@@ -254,6 +254,19 @@ export class IntegrationOpsRepository {
     }
   }
 
+  async countPeerNotReadyOutbound(integrationId: string): Promise<number> {
+    const rows = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(integrationOutboundDeliveries)
+      .where(
+        and(
+          eq(integrationOutboundDeliveries.integrationId, integrationId),
+          eq(integrationOutboundDeliveries.status, "PEER_NOT_READY"),
+        ),
+      );
+    return Number(rows[0]?.count ?? 0);
+  }
+
   async findOutboundById(id: string) {
     const rows = await this.db
       .select()
