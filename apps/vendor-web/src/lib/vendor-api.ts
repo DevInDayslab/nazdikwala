@@ -454,6 +454,57 @@ export async function reconnectBillingBaba(): Promise<BillingBabaIntegrationStat
   return parseIntegrationStatus(body);
 }
 
+function normalizeMutationBody(body: unknown): Record<string, unknown> {
+  if (body && typeof body === "object" && "data" in body) {
+    const data = (body as { data: unknown }).data;
+    if (data && typeof data === "object") {
+      return data as Record<string, unknown>;
+    }
+  }
+  return (body ?? {}) as Record<string, unknown>;
+}
+
+export async function pingBillingBabaPartner(): Promise<{ ok: true }> {
+  const body = await apiRequest<unknown>(
+    "/vendors/me/integrations/billing-baba/partner/ping",
+    {
+      method: "POST",
+      body: { schema_version: 1 },
+    },
+  );
+  const json = normalizeMutationBody(body);
+  if (json.ok === true) {
+    return { ok: true };
+  }
+  return { ok: true };
+}
+
+export async function rotateBillingBabaCredentials(): Promise<{
+  integrationId: string;
+  graceExpiresAt: string;
+  partnerSecret?: string;
+}> {
+  const key = newIdempotencyKey();
+  const body = await apiRequest<unknown>(
+    "/vendors/me/integrations/billing-baba/credentials/rotate",
+    {
+      method: "POST",
+      headers: { "Idempotency-Key": key },
+      body: {
+        schema_version: 1,
+        idempotency_key: key,
+      },
+    },
+  );
+  const json = normalizeMutationBody(body);
+  return {
+    integrationId: String(json.integration_id ?? ""),
+    graceExpiresAt: String(json.grace_expires_at ?? ""),
+    partnerSecret:
+      typeof json.partner_secret === "string" ? json.partner_secret : undefined,
+  };
+}
+
 export async function listConversations() {
   return apiRequest<{ data: Array<Record<string, unknown>> }>(
     "/vendors/me/conversations",

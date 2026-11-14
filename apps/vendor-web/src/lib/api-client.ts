@@ -38,7 +38,7 @@ type RequestOptions = Omit<RequestInit, "body"> & {
 let refreshPromise: Promise<string | null> | null = null;
 
 function parseError(response: Response, body: unknown): ApiError {
-  const payload = body as { message?: string };
+  const payload = body as { message?: string; code?: string };
   const message = payload.message ?? response.statusText ?? "Request failed";
   if (response.status === 404 && message.includes("Route POST:")) {
     console.error("[api]", message, { apiBase: getConfiguredApiBase() });
@@ -46,6 +46,7 @@ function parseError(response: Response, body: unknown): ApiError {
   return {
     statusCode: response.status,
     message,
+    code: payload.code,
   };
 }
 
