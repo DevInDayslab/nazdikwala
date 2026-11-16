@@ -9,6 +9,7 @@ import { validateBody, validateQuery } from "../middleware/validate.js";
 import {
   catalogImportBodySchema,
   catalogImportCandidatesQuerySchema,
+  partnerOrderFulfillmentBodySchema,
 } from "../validators/billing-baba-integration.js";
 import { requestPublicOrigin } from "../utils/integration-public-url.js";
 
@@ -245,6 +246,39 @@ export async function registerBillingBabaIntegrationRoutes(
           const data = await reconcile.importCatalogProductsForPartner(
             integrationId,
             body,
+          );
+          return reply.send({ data });
+        },
+      );
+    }
+
+    const orderBridge = app.services?.integrationOrderBridge;
+    const orderSvc = app.services?.order;
+    const deliverySvc = app.services?.delivery;
+  if (orderBridge && orderSvc && deliverySvc) {
+      app.post(
+        "/integrations/billing-baba/partner/orders/:orderId/fulfillment",
+        {
+          preHandler: [partnerHmac, validateBody(partnerOrderFulfillmentBodySchema)],
+        },
+        async (request, reply) => {
+          const integrationId = (request as { integrationId?: string })
+            .integrationId;
+          if (!integrationId) {
+            return reply.status(401).send({ message: "Unauthorized" });
+          }
+          const { orderId } = request.params as { orderId: string };
+          const body = request.body as z.infer<
+            typeof partnerOrderFulfillmentBodySchema
+          >;
+          const data = await orderBridge.applyPartnerFulfillment(
+            integrationId,
+            orderId,
+            {
+              to_status: body.to_status,
+              assign_platform_delivery: body.assign_platform_delivery,
+            },
+            { order: orderSvc, delivery: deliverySvc },
           );
           return reply.send({ data });
         },

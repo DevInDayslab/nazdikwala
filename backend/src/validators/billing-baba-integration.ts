@@ -135,3 +135,26 @@ export const entityMappingPatchBodySchema = z.object({
     .optional(),
   idempotency_key: uuidSchema,
 });
+
+export const partnerOrderFulfillmentBodySchema = z
+  .object({
+    schema_version: z.literal(1),
+    to_status: z.enum(["PACKING", "OUT_FOR_DELIVERY", "DELIVERED"]).optional(),
+    assign_platform_delivery: z.boolean().optional(),
+  })
+  .superRefine((data, ctx) => {
+    const hasStatus = Boolean(data.to_status);
+    const hasAssign = data.assign_platform_delivery === true;
+    if (!hasStatus && !hasAssign) {
+      ctx.addIssue({
+        code: "custom",
+        message: "to_status or assign_platform_delivery is required",
+      });
+    }
+    if (hasStatus && hasAssign) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Provide only one of to_status or assign_platform_delivery",
+      });
+    }
+  });
