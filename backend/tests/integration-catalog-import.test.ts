@@ -1,7 +1,10 @@
 import { describe, expect, it } from "bun:test";
 
 import type { BbCatalogItem } from "../src/clients/billing-baba-catalog.client.js";
-import { filterBbCatalogImportCandidates } from "../src/services/integration-catalog-import.js";
+import {
+  filterBbCatalogImportCandidates,
+  resolveBbCatalogImageUrl,
+} from "../src/services/integration-catalog-import.js";
 
 const item = (id: string): BbCatalogItem => ({
   id,
@@ -12,6 +15,23 @@ const item = (id: string): BbCatalogItem => ({
   updated_at: "2026-01-01T00:00:00.000Z",
   status: "active",
   is_deleted: false,
+});
+
+describe("resolveBbCatalogImageUrl", () => {
+  it("prefixes relative paths with the Billing Baba API base", () => {
+    expect(
+      resolveBbCatalogImageUrl(
+        "https://bb.example/api/v1",
+        "/storage/item-thumb.jpg",
+      ),
+    ).toBe("https://bb.example/api/v1/storage/item-thumb.jpg");
+    expect(
+      resolveBbCatalogImageUrl(
+        "https://bb.example/api/v1/",
+        "https://cdn.example/x.png",
+      ),
+    ).toBe("https://cdn.example/x.png");
+  });
 });
 
 describe("filterBbCatalogImportCandidates", () => {

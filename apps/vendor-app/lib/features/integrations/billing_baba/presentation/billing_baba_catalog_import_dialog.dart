@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/network/api_client.dart';
+import '../../../../core/network/api_url_resolver.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../catalog/presentation/catalog_product_image.dart';
 import '../data/billing_baba_integration_repository.dart';
 
 class BillingBabaCatalogImportCandidate {
@@ -13,12 +15,14 @@ class BillingBabaCatalogImportCandidate {
     required this.name,
     required this.suggestedPriceMinor,
     required this.suggestedMrpMinor,
+    this.imageUrl,
   });
 
   final String billingBabaItemId;
   final String name;
   int suggestedPriceMinor;
   int suggestedMrpMinor;
+  final String? imageUrl;
 
   static String _idFromJson(dynamic raw) {
     if (raw == null) return '';
@@ -36,8 +40,50 @@ class BillingBabaCatalogImportCandidate {
       suggestedPriceMinor:
           (json['suggested_price_minor'] as num?)?.toInt() ?? 0,
       suggestedMrpMinor: (json['suggested_mrp_minor'] as num?)?.toInt() ?? 0,
+      imageUrl: ApiUrlResolver.resolve(json['image_url'] as String?),
     );
   }
+}
+
+List<BillingBabaCatalogImportCandidate> _parseCatalogImportCandidates(
+  List<Map<String, dynamic>> rows,
+) {
+  final candidates = <BillingBabaCatalogImportCandidate>[];
+  for (final row in rows) {
+    try {
+      final parsed = BillingBabaCatalogImportCandidate.fromJson(row);
+      if (parsed.billingBabaItemId.isEmpty) continue;
+      candidates.add(parsed);
+    } on Object {
+      continue;
+    }
+  }
+  return candidates;
+}
+
+Future<int> _importCatalogCandidates(
+  BillingBabaIntegrationRepository repository,
+  List<BillingBabaCatalogImportCandidate> candidates,
+) async {
+  if (candidates.isEmpty) return 0;
+  var imported = 0;
+  for (var offset = 0; offset < candidates.length; offset += 100) {
+    final end = (offset + 100).clamp(0, candidates.length);
+    final chunk = candidates.sublist(offset, end);
+    final items = chunk
+        .map(
+          (row) => {
+            'billing_baba_item_id': row.billingBabaItemId,
+            'price_minor': row.suggestedPriceMinor,
+            'mrp_minor': row.suggestedMrpMinor,
+            'is_available': true,
+          },
+        )
+        .toList();
+    final result = await repository.importCatalogProducts(items: items);
+    imported += billingBabaCatalogImportCount(result, items.length);
+  }
+  return imported;
 }
 
 /// Authoritative count for catalog import success messaging (`created` wins over
@@ -58,11 +104,18 @@ int billingBabaCatalogImportCount(
 
 Future<void> showBillingBabaCatalogImportFlow(
   BuildContext context,
-  BillingBabaIntegrationRepository repository,
-) async {
+  BillingBabaIntegrationRepository repository, {
+  bool autoImportAll = false,
+}) async {
   Map<String, dynamic> payload;
+  List<BillingBabaCatalogImportCandidate> candidates;
   try {
-    payload = await repository.listCatalogImportCandidates(limit: 100);
+    final rows = await repository.fetchAllCatalogImportCandidateRows();
+    candidates = _parseCatalogImportCandidates(rows);
+    payload = {
+      'unmapped_count': candidates.length,
+      'data': rows,
+    };
   } on ApiException catch (e) {
     if (!context.mounted) return;
     final code = e.code;
@@ -82,23 +135,8 @@ Future<void> showBillingBabaCatalogImportFlow(
     return;
   }
 
-  final unmapped = (payload['unmapped_count'] as num?)?.toInt() ?? 0;
-  final raw = payload['data'];
-  final candidates = <BillingBabaCatalogImportCandidate>[];
-  if (raw is List) {
-    for (final row in raw) {
-      if (row is! Map) continue;
-      try {
-        final parsed = BillingBabaCatalogImportCandidate.fromJson(
-          Map<String, dynamic>.from(row),
-        );
-        if (parsed.billingBabaItemId.isEmpty) continue;
-        candidates.add(parsed);
-      } on Object {
-        continue;
-      }
-    }
-  }
+  final unmapped =
+      (payload['unmapped_count'] as num?)?.toInt() ?? candidates.length;
 
   if (candidates.isEmpty) {
     if (!context.mounted) return;
@@ -112,6 +150,29 @@ Future<void> showBillingBabaCatalogImportFlow(
         ),
       ),
     );
+    return;
+  }
+
+  if (autoImportAll) {
+    if (!context.mounted) return;
+    try {
+      final count = await _importCatalogCandidates(repository, candidates);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            count > 0
+                ? 'Imported $count item(s) from Billing Baba.'
+                : 'Catalog is up to date — no new Billing Baba items to import.',
+          ),
+        ),
+      );
+    } on Object catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Catalog import failed: $e')),
+      );
+    }
     return;
   }
 
@@ -788,18 +849,11 @@ class _ImportItemRow extends StatelessWidget {
             onChanged: busy ? null : (value) => onToggle(value == true),
           ),
           SizedBox(width: r.rw(8)),
-          Container(
-            width: r.rw(36),
-            height: r.rw(36),
-            decoration: BoxDecoration(
-              color: AppColors.pendingBg,
-              borderRadius: BorderRadius.circular(r.radiusSm),
-            ),
-            child: Icon(
-              Icons.inventory_2_outlined,
-              size: r.iconSm,
-              color: AppColors.primary,
-            ),
+          CatalogProductImage(
+            name: row.name,
+            size: r.rw(36),
+            radius: r.radiusSm,
+            imageUrl: row.imageUrl,
           ),
           SizedBox(width: r.rw(8)),
           Expanded(

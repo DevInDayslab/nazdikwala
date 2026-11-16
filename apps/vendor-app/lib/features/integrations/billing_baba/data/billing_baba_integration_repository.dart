@@ -138,6 +138,33 @@ class BillingBabaIntegrationRepository {
     return BillingBabaIntegrationStatus.fromJson(_normalize(body));
   }
 
+  Future<List<Map<String, dynamic>>> fetchAllCatalogImportCandidateRows({
+    int pageSize = 100,
+  }) async {
+    final rows = <Map<String, dynamic>>[];
+    String? cursor;
+    for (;;) {
+      final payload = await listCatalogImportCandidates(
+        limit: pageSize,
+        cursor: cursor,
+      );
+      final raw = payload['data'];
+      if (raw is List) {
+        for (final row in raw) {
+          if (row is Map) {
+            rows.add(Map<String, dynamic>.from(row));
+          }
+        }
+      }
+      final next = (payload['next_cursor'] as String?)?.trim();
+      if (next == null || next.isEmpty) {
+        break;
+      }
+      cursor = next;
+    }
+    return rows;
+  }
+
   Future<Map<String, dynamic>> listCatalogImportCandidates({
     int limit = 100,
     String? cursor,

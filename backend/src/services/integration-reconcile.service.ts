@@ -4,7 +4,10 @@ import {
   fetchAllBbCatalogItems,
   type BbCatalogItem,
 } from "../clients/billing-baba-catalog.client.js";
-import { filterBbCatalogImportCandidates } from "./integration-catalog-import.js";
+import {
+  filterBbCatalogImportCandidates,
+  resolveBbCatalogImageUrl,
+} from "./integration-catalog-import.js";
 import { fromMinorUnits, parseNumeric } from "../utils/money.js";
 import { billingBabaListAvailability } from "../clients/billing-baba-availability.client.js";
 import type { Repositories } from "../repositories/index.js";
@@ -41,6 +44,14 @@ export class IntegrationReconcileService {
     private readonly config: Env,
     private readonly billingBaba: BillingBabaService,
   ) {}
+
+  private bbApiBaseUrl(): string {
+    return (
+      this.config.integration?.billingBabaApiBaseUrl ??
+      this.config.billingBabaApi ??
+      ""
+    ).replace(/\/$/, "");
+  }
 
   setPricingService(pricing: IntegrationPricingService) {
     this.pricing = pricing;
@@ -691,7 +702,10 @@ export class IntegrationReconcileService {
       await this.repos.integrationSync.listMappedBillingBabaItemIds(
         integrationId,
       );
-    const page = filterBbCatalogImportCandidates(items, mappedIds, query);
+    const page = filterBbCatalogImportCandidates(items, mappedIds, {
+      ...query,
+      billingBabaApiBaseUrl: this.bbApiBaseUrl(),
+    });
   const unmappedCount = items.filter(
       (row) => !row.is_deleted && !mappedIds.has(row.id),
     ).length;
@@ -854,7 +868,10 @@ export class IntegrationReconcileService {
         price: fromMinorUnits(saleMinor),
         mrp: fromMinorUnits(mrpMinor),
         quantityLabel: bbItem.base_unit || null,
-        imageUrl: bbItem.media?.[0]?.url?.trim() || null,
+        imageUrl: resolveBbCatalogImageUrl(
+          this.bbApiBaseUrl(),
+          bbItem.media?.[0]?.url,
+        ),
         isAvailable: line.is_available ?? true,
         needsReview: true,
         supportsPickup: true,

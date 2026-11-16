@@ -23,8 +23,10 @@ void main() {
       'name': 'Rice 1kg',
       'suggested_price_minor': 12000,
       'suggested_mrp_minor': 15000,
+      'image_url': '/v1/media/00000000-0000-4000-8000-000000000001/content',
     });
     expect(row.billingBabaItemId, '99123');
+    expect(row.imageUrl, isNotNull);
     expect(row.suggestedPriceMinor, 12000);
   });
 }

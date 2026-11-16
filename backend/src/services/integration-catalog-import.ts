@@ -1,5 +1,24 @@
 import type { BbCatalogItem } from "../clients/billing-baba-catalog.client.js";
 
+/** Absolute URLs pass through; API-relative paths are rooted at the Billing Baba API base. */
+export function resolveBbCatalogImageUrl(
+  billingBabaApiBaseUrl: string,
+  url: string | null | undefined,
+): string | null {
+  const trimmed = url?.trim();
+  if (!trimmed) {
+    return null;
+  }
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    return trimmed;
+  }
+  const base = billingBabaApiBaseUrl.replace(/\/$/, "");
+  if (trimmed.startsWith("/")) {
+    return `${base}${trimmed}`;
+  }
+  return `${base}/${trimmed}`;
+}
+
 export type BbImportCandidate = {
   billing_baba_item_id: string;
   name: string;
@@ -17,7 +36,11 @@ export type BbImportCandidate = {
 export function filterBbCatalogImportCandidates(
   bbItems: BbCatalogItem[],
   mappedBbItemIds: ReadonlySet<string>,
-  options?: { cursor?: string | null; limit?: number },
+  options?: {
+    cursor?: string | null;
+    limit?: number;
+    billingBabaApiBaseUrl?: string;
+  },
 ): { data: BbImportCandidate[]; next_cursor: string | null } {
   const limit = Math.min(Math.max(options?.limit ?? 50, 1), 100);
   const cursor = options?.cursor?.trim() || null;
@@ -40,7 +63,9 @@ export function filterBbCatalogImportCandidates(
     startIndex = idx === -1 ? eligible.length : idx;
   }
   const sliced = eligible.slice(startIndex, startIndex + limit);
-  const data = sliced.map((item) => serializeCandidate(item));
+  const data = sliced.map((item) =>
+    serializeCandidate(item, options?.billingBabaApiBaseUrl),
+  );
   const next_cursor =
     startIndex + limit < eligible.length
       ? (sliced[sliced.length - 1]?.billing_baba_item_id ?? null)
@@ -59,10 +84,17 @@ function moneyMinor(value: string | number | null | undefined): number {
   return Math.round(amount * 100);
 }
 
-function serializeCandidate(item: BbCatalogItem): BbImportCandidate {
+function serializeCandidate(
+  item: BbCatalogItem,
+  billingBabaApiBaseUrl?: string,
+): BbImportCandidate {
   const saleMinor = moneyMinor(item.sale_price);
   const mrpMinor = moneyMinor(item.mrp ?? item.sale_price);
-  const imageUrl = item.media?.[0]?.url?.trim() || null;
+  const rawImage = item.media?.[0]?.url?.trim() || null;
+  const imageUrl =
+    rawImage && billingBabaApiBaseUrl
+      ? resolveBbCatalogImageUrl(billingBabaApiBaseUrl, rawImage)
+      : rawImage;
   return {
     billing_baba_item_id: item.id,
     name: item.name,

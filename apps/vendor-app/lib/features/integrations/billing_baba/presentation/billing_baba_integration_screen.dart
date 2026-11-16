@@ -16,6 +16,21 @@ import '../domain/billing_baba_pairing_parser.dart';
 import 'billing_baba_catalog_import_dialog.dart';
 import 'billing_baba_qr_scanner_screen.dart';
 
+Future<void> _afterBillingBabaCatalogSync(
+  BuildContext context,
+  WidgetRef ref, {
+  bool autoImportAll = false,
+}) async {
+  final repo = ref.read(billingBabaIntegrationRepositoryProvider);
+  await showBillingBabaCatalogImportFlow(
+    context,
+    repo,
+    autoImportAll: autoImportAll,
+  );
+  if (!context.mounted) return;
+  ref.invalidate(catalogProvider);
+}
+
 Future<void> _resyncWithCatalogImport(
   BuildContext context,
   WidgetRef ref,
@@ -29,10 +44,7 @@ Future<void> _resyncWithCatalogImport(
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
       return;
     }
-    final repo = ref.read(billingBabaIntegrationRepositoryProvider);
-    await showBillingBabaCatalogImportFlow(context, repo);
-    if (!context.mounted) return;
-    ref.invalidate(catalogProvider);
+    await _afterBillingBabaCatalogSync(context, ref);
   } on ApiException catch (e) {
     if (!context.mounted) return;
     final code = e.code;
@@ -480,7 +492,19 @@ class _ConfirmPanel extends ConsumerWidget {
           child: FilledButton(
             onPressed: state.isBusy || state.completeInFlight
                 ? null
-                : notifier.confirmAndConnect,
+                : () async {
+                    await notifier.confirmAndConnect();
+                    if (!context.mounted) return;
+                    final linked = ref.read(billingBabaIntegrationProvider);
+                    if (!linked.connected || linked.errorMessage != null) {
+                      return;
+                    }
+                    await _afterBillingBabaCatalogSync(
+                      context,
+                      ref,
+                      autoImportAll: true,
+                    );
+                  },
             child: state.isBusy
                 ? SizedBox(
                     height: r.rh(22),
