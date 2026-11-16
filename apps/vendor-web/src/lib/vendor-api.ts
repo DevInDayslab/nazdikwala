@@ -563,18 +563,26 @@ export async function patchBillingBabaEntityMapping(
   );
 }
 
-export async function patchBillingBabaIntegrationSettings(
-  defaultMarketplacePricingSource: "BILLING_BABA" | "NAZDIKWALA",
-): Promise<void> {
+export async function patchBillingBabaIntegrationSettings(input: {
+  defaultMarketplacePricingSource?: "BILLING_BABA" | "NAZDIKWALA";
+  autoMarkOutOfStockWhenZero?: boolean;
+}): Promise<void> {
   const key = newIdempotencyKey();
+  const body: Record<string, unknown> = {
+    schema_version: 1,
+    idempotency_key: key,
+  };
+  if (input.defaultMarketplacePricingSource !== undefined) {
+    body.default_marketplace_pricing_source =
+      input.defaultMarketplacePricingSource;
+  }
+  if (input.autoMarkOutOfStockWhenZero !== undefined) {
+    body.auto_mark_out_of_stock_when_zero = input.autoMarkOutOfStockWhenZero;
+  }
   await apiRequest("/vendors/me/integrations/billing-baba/settings", {
     method: "PATCH",
     headers: { "Idempotency-Key": key },
-    body: {
-      schema_version: 1,
-      default_marketplace_pricing_source: defaultMarketplacePricingSource,
-      idempotency_key: key,
-    },
+    body,
   });
 }
 

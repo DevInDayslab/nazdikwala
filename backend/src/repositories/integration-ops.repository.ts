@@ -27,6 +27,9 @@ import {
 } from "../db/schema/index.js";
 import { vendorIntegrations } from "../db/schema/platform.js";
 import { isPgUniqueViolation } from "../utils/errors.js";
+import {
+  parseAutoMarkOutOfStockWhenZero,
+} from "../services/integration-mapping.service.js";
 
 export type IntegrationEventRow = typeof integrationEvents.$inferSelect;
 export type OutboundDeliveryRow = typeof integrationOutboundDeliveries.$inferSelect;
@@ -198,31 +201,56 @@ export class IntegrationOpsRepository {
     baseUnit: string | null;
     computedAt: Date;
     staleAfter: Date | null;
+    integrationUuid?: string | null;
   }) {
     const existing = await this.db
       .select()
       .from(inventory)
       .where(eq(inventory.productId, input.productId))
       .limit(1);
-    const patch = {
+    const bbQty = Number(input.availableToSell);
+    const inStockFromBb =
+      Number.isFinite(bbQty) && bbQty > 0;
+  const patch = {
       availableToSellQuantity: input.availableToSell,
       bbBaseUnit: input.baseUnit,
       availabilityComputedAt: input.computedAt,
       availabilityStaleAfter: input.staleAfter,
       updatedAt: new Date(),
     };
+    let autoMark = false;
+    if (input.integrationUuid) {
+      const rows = await this.db
+        .select({ settings: vendorIntegrations.settings })
+        .from(vendorIntegrations)
+        .where(eq(vendorIntegrations.integrationId, input.integrationUuid))
+        .limit(1);
+      autoMark = parseAutoMarkOutOfStockWhenZero(
+        rows[0]?.settings as Record<string, unknown> | undefined,
+      );
+    }
     if (existing[0]) {
       await this.db
         .update(inventory)
-        .set(patch)
+        .set(
+          autoMark
+            ? { ...patch, isAvailable: inStockFromBb }
+            : patch,
+        )
         .where(eq(inventory.id, existing[0].id));
-      return;
+    } else {
+      await this.db.insert(inventory).values({
+        productId: input.productId,
+        isAvailable: autoMark ? inStockFromBb : true,
+        ...patch,
+      });
     }
-    await this.db.insert(inventory).values({
-      productId: input.productId,
-      isAvailable: true,
-      ...patch,
-    });
+    if (autoMark) {
+      await this.db
+        .update(products)
+        .set({ isAvailable: inStockFromBb, updatedAt: new Date() })
+        .where(eq(products.id, input.productId));
+    }
   }
 
   async enqueueOutbound(input: typeof integrationOutboundDeliveries.$inferInsert) {

@@ -191,11 +191,19 @@ export function serializeProductSummary(
   const discountPercent =
     mrpMinor > 0 ? Math.round(((mrpMinor - priceMinor) / mrpMinor) * 100) : 0;
 
-  const stockQuantity = options?.inventory?.quantity ?? null;
+  const bbStockRaw = options?.inventory?.availableToSellQuantity;
+  const bbStock =
+    bbStockRaw != null && bbStockRaw !== "" ? Number(bbStockRaw) : null;
+  const stockQuantity =
+    bbStock != null && Number.isFinite(bbStock)
+      ? Math.max(0, Math.floor(bbStock))
+      : (options?.inventory?.quantity ?? null);
   const isAvailable =
     product.isAvailable &&
     (options?.inventory?.isAvailable ?? true) &&
-    (stockQuantity == null || stockQuantity > 0);
+    (bbStock != null && Number.isFinite(bbStock)
+      ? bbStock > 0
+      : stockQuantity == null || stockQuantity > 0);
 
   return {
     id: product.id,

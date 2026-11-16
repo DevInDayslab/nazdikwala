@@ -799,6 +799,12 @@ class _ConnectedPanel extends ConsumerWidget {
           ],
         ),
         SizedBox(height: r.rh(20)),
+        _AutoOutOfStockSetting(
+          enabled: status?.autoMarkOutOfStockWhenZero ?? false,
+          isBusy: state.isBusy,
+          onChanged: notifier.setAutoMarkOutOfStockWhenZero,
+        ),
+        SizedBox(height: r.rh(16)),
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
@@ -1159,6 +1165,65 @@ class _SyncChip extends StatelessWidget {
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AutoOutOfStockSetting extends StatelessWidget {
+  const _AutoOutOfStockSetting({
+    required this.enabled,
+    required this.isBusy,
+    required this.onChanged,
+  });
+
+  final bool enabled;
+  final bool isBusy;
+  final Future<void> Function(bool value) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Container(
+      padding: EdgeInsets.all(r.rw(14)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.rw(14)),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Mark out of stock at zero',
+                  style: TextStyle(
+                    fontSize: r.sp(15),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: r.rh(6)),
+                Text(
+                  'When enabled, items synced from Billing Baba are marked '
+                  'out of stock on Gloxal when available quantity reaches zero, '
+                  'and back in stock when quantity is restored.',
+                  style: TextStyle(
+                    fontSize: r.sp(13),
+                    color: AppColors.textSecondary,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            value: enabled,
+            onChanged: isBusy ? null : (next) => onChanged(next),
           ),
         ],
       ),

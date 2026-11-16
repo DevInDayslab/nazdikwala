@@ -246,6 +246,7 @@ export class IntegrationEventIngestService {
         baseUnit: String(inventoryPayload?.base_unit ?? data.base_unit ?? "") || null,
         computedAt,
         staleAfter,
+        integrationUuid: body.integration_id,
       });
       const meta = (mapping.metadata ?? {}) as Record<string, unknown>;
       if (revision) {

@@ -2,6 +2,7 @@ import type { Env } from "../config/env.js";
 import {
   billingBabaListCatalogItems,
   fetchAllBbCatalogItems,
+  fetchBbCatalogItemsCached,
   type BbCatalogItem,
 } from "../clients/billing-baba-catalog.client.js";
 import {
@@ -285,7 +286,17 @@ export class IntegrationReconcileService {
     integrationId: string,
     partner: { integrationId: string; secret: string },
   ) {
-    const itemIds: string[] = [];
+    const nwProductByBbItem =
+      await this.listActiveBbItemProductMap(integrationId);
+    await this.syncAvailabilityForBbItems(
+      integrationId,
+      partner,
+      nwProductByBbItem,
+    );
+  }
+
+  private async listActiveBbItemProductMap(integrationId: string) {
+    const nwProductByBbItem = new Map<string, string>();
     let mapCursor: string | undefined;
     for (;;) {
       const mappings = await this.repos.integrationSync.listMappings({
@@ -296,8 +307,8 @@ export class IntegrationReconcileService {
         limit: 100,
       });
       for (const row of mappings.data) {
-        if (row.billingBabaItemId) {
-          itemIds.push(row.billingBabaItemId);
+        if (row.billingBabaItemId && row.nazdikwalaProductId) {
+          nwProductByBbItem.set(row.billingBabaItemId, row.nazdikwalaProductId);
         }
       }
       if (!mappings.nextCursor) {
@@ -305,12 +316,21 @@ export class IntegrationReconcileService {
       }
       mapCursor = mappings.nextCursor;
     }
-    const uniqueIds = [...new Set(itemIds)];
+    return nwProductByBbItem;
+  }
+
+  /** Availability for the given BB item IDs only (used after catalog import). */
+  private async syncAvailabilityForBbItems(
+    integrationId: string,
+    partner: { integrationId: string; secret: string },
+    nwProductByBbItem: Map<string, string>,
+  ) {
+    const uniqueIds = [...new Set(nwProductByBbItem.keys())];
+    if (uniqueIds.length === 0) {
+      return;
+    }
     for (let i = 0; i < uniqueIds.length; i += 50) {
       const chunk = uniqueIds.slice(i, i + 50);
-      if (chunk.length === 0) {
-        continue;
-      }
       let page;
       try {
         page = await billingBabaListAvailability(this.config, partner, {
@@ -321,20 +341,18 @@ export class IntegrationReconcileService {
         return;
       }
       for (const row of page.data) {
-        const mapping = await this.repos.integrationOps.findActiveProductMappingByBbItem(
-          integrationId,
-          row.billing_baba_item_id,
-        );
-        if (!mapping?.nazdikwalaProductId) {
+        const productId = nwProductByBbItem.get(row.billing_baba_item_id);
+        if (!productId) {
           continue;
         }
         const computedAt = new Date(row.computed_at);
         await this.repos.integrationOps.upsertInventoryAvailability({
-          productId: mapping.nazdikwalaProductId,
+          productId,
           availableToSell: row.available_to_sell_quantity,
           baseUnit: row.base_unit,
           computedAt,
           staleAfter: null,
+          integrationUuid: integrationId,
         });
       }
     }
@@ -684,7 +702,7 @@ export class IntegrationReconcileService {
     const partner = { integrationId, secret };
     let items: BbCatalogItem[];
     try {
-      ({ items } = await fetchAllBbCatalogItems(this.config, partner));
+      items = await fetchBbCatalogItemsCached(this.config, partner);
     } catch (error) {
       if (error instanceof IntegrationError) {
         throw error;
@@ -706,7 +724,7 @@ export class IntegrationReconcileService {
       ...query,
       billingBabaApiBaseUrl: this.bbApiBaseUrl(),
     });
-  const unmappedCount = items.filter(
+    const unmappedCount = items.filter(
       (row) => !row.is_deleted && !mappedIds.has(row.id),
     ).length;
     return {
@@ -813,8 +831,13 @@ export class IntegrationReconcileService {
       integrationId: input.integrationId,
       secret,
     };
-    const { items: bbItems } = await fetchAllBbCatalogItems(this.config, partner);
-    const bbById = new Map(bbItems.map((row) => [row.id, row]));
+    const bbItems = await fetchBbCatalogItemsCached(this.config, partner);
+    const neededIds = new Set(input.items.map((line) => line.billing_baba_item_id));
+    const bbById = new Map(
+      bbItems
+        .filter((row) => neededIds.has(row.id))
+        .map((row) => [row.id, row]),
+    );
     const mappedIds =
       await this.repos.integrationSync.listMappedBillingBabaItemIds(
         input.integrationId,
@@ -835,19 +858,6 @@ export class IntegrationReconcileService {
     for (const line of input.items) {
       const bbItemId = line.billing_baba_item_id;
       if (mappedIds.has(bbItemId)) {
-        skipped.push({
-          billing_baba_item_id: bbItemId,
-          reason: "ALREADY_MAPPED",
-        });
-        continue;
-      }
-      const activeMapping =
-        await this.repos.integrationSync.findActiveMappingByBbItem(
-          input.integrationId,
-          bbItemId,
-        );
-      if (activeMapping) {
-        mappedIds.add(bbItemId);
         skipped.push({
           billing_baba_item_id: bbItemId,
           reason: "ALREADY_MAPPED",
@@ -916,7 +926,19 @@ export class IntegrationReconcileService {
       });
     }
 
-    await this.syncAvailabilityFromBb(input.integrationId, partner);
+    if (created.length > 0) {
+      const nwProductByBbItem = new Map(
+        created.map((row) => [
+          row.billing_baba_item_id,
+          row.nazdikwala_product_id,
+        ]),
+      );
+      await this.syncAvailabilityForBbItems(
+        input.integrationId,
+        partner,
+        nwProductByBbItem,
+      );
+    }
     await this.repos.integration.updateById(input.vendorIntegrationRowId, {
       lastSyncAt: new Date(),
       linkHealth: "ok",

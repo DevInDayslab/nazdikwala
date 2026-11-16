@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { BusyButtonLabel, ErrorState, LoadingState, Panel } from "@/components/vendor/ui";
 import {
+  getBillingBabaIntegrationStatus,
   getBillingBabaReconciliation,
   listBillingBabaEntityMappings,
   patchBillingBabaEntityMapping,
@@ -26,9 +27,10 @@ export function BillingBabaCatalogPanel({
   const [pricingSource, setPricingSource] = useState<"BILLING_BABA" | "NAZDIKWALA">(
     "BILLING_BABA",
   );
+  const [autoMarkOutOfStock, setAutoMarkOutOfStock] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<
-    "idle" | "reconcile" | "pricing" | "mapping"
+    "idle" | "reconcile" | "pricing" | "mapping" | "stock"
   >("idle");
   const [error, setError] = useState<string | null>(null);
 
@@ -36,11 +38,20 @@ export function BillingBabaCatalogPanel({
     setLoading(true);
     setError(null);
     try {
-      const page = await listBillingBabaEntityMappings({
-        entity_type: "PRODUCT_ITEM",
-        limit: 50,
-      });
+      const [page, integration] = await Promise.all([
+        listBillingBabaEntityMappings({
+          entity_type: "PRODUCT_ITEM",
+          limit: 50,
+        }),
+        getBillingBabaIntegrationStatus(),
+      ]);
       setMappings(page.data);
+      const settings = integration.settings;
+      const rawPricing = settings?.default_marketplace_pricing_source;
+      if (rawPricing === "NAZDIKWALA" || rawPricing === "BILLING_BABA") {
+        setPricingSource(rawPricing);
+      }
+      setAutoMarkOutOfStock(settings?.auto_mark_out_of_stock_when_zero === true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load mappings");
     } finally {
@@ -79,11 +90,28 @@ export function BillingBabaCatalogPanel({
     }
   }
 
+  async function handleAutoStockToggle(next: boolean) {
+    setBusy("stock");
+    setError(null);
+    try {
+      await patchBillingBabaIntegrationSettings({
+        autoMarkOutOfStockWhenZero: next,
+      });
+      setAutoMarkOutOfStock(next);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Settings update failed");
+    } finally {
+      setBusy("idle");
+    }
+  }
+
   async function handlePricingSave() {
     setBusy("pricing");
     setError(null);
     try {
-      await patchBillingBabaIntegrationSettings(pricingSource);
+      await patchBillingBabaIntegrationSettings({
+        defaultMarketplacePricingSource: pricingSource,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Settings update failed");
     } finally {
@@ -116,6 +144,24 @@ export function BillingBabaCatalogPanel({
   return (
     <Panel title="Catalog links & pricing" className="mt-6">
       {error ? <ErrorState message={error} className="mb-4" /> : null}
+
+      <label className="mb-4 flex cursor-pointer items-start justify-between gap-4 rounded border border-border bg-muted/30 p-3 text-sm">
+        <span>
+          <span className="font-medium">Mark out of stock at zero</span>
+          <span className="mt-1 block text-muted-foreground">
+            When enabled, synced Billing Baba items are marked out of stock on
+            Gloxal when available quantity reaches zero, and marked in stock
+            again when quantity is restored.
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          className="mt-1 h-4 w-4 shrink-0"
+          checked={autoMarkOutOfStock}
+          disabled={busy !== "idle"}
+          onChange={(e) => void handleAutoStockToggle(e.target.checked)}
+        />
+      </label>
 
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-sm">

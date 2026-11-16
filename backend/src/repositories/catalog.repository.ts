@@ -220,7 +220,12 @@ export class CatalogRepository {
     if (!stock.isAvailable) {
       return false;
     }
-    if (stock.quantity != null && stock.quantity <= 0) {
+    if (stock.availableToSellQuantity != null) {
+      const bbQty = Number(stock.availableToSellQuantity);
+      if (Number.isFinite(bbQty) && bbQty <= 0) {
+        return false;
+      }
+    } else if (stock.quantity != null && stock.quantity <= 0) {
       return false;
     }
     return true;

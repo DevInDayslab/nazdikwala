@@ -46,6 +46,7 @@ class BillingBabaIntegrationStatus {
     this.linkHealth,
     this.syncStatusMessage,
     this.vendorRotateEnabled = false,
+    this.autoMarkOutOfStockWhenZero = false,
   });
 
   final bool connected;
@@ -61,6 +62,7 @@ class BillingBabaIntegrationStatus {
   final String? linkHealth;
   final String? syncStatusMessage;
   final bool vendorRotateEnabled;
+  final bool autoMarkOutOfStockWhenZero;
 
   String? get displayBusinessName {
     final name = billingBabaBusinessName?.trim();
@@ -80,6 +82,11 @@ class BillingBabaIntegrationStatus {
     final raw = settings['billing_baba_business_logo_url'];
     if (raw is String && raw.trim().isNotEmpty) return raw.trim();
     return null;
+  }
+
+  static bool _autoMarkFromSettings(dynamic settings) {
+    if (settings is! Map) return false;
+    return settings['auto_mark_out_of_stock_when_zero'] == true;
   }
 
   factory BillingBabaIntegrationStatus.fromJson(Map<String, dynamic> json) {
@@ -103,6 +110,7 @@ class BillingBabaIntegrationStatus {
       linkHealth: json['link_health'] as String?,
       syncStatusMessage: json['sync_status_message'] as String?,
       vendorRotateEnabled: json['vendor_rotate_enabled'] == true,
+      autoMarkOutOfStockWhenZero: _autoMarkFromSettings(settings),
     );
   }
 }
@@ -297,6 +305,29 @@ class BillingBabaIntegrationRepository {
       '/v1/vendors/me/integrations/billing-baba/partner/ping',
       body: {'schema_version': 1},
     );
+  }
+
+  Future<Map<String, dynamic>> patchSettings({
+    bool? autoMarkOutOfStockWhenZero,
+    String? defaultMarketplacePricingSource,
+  }) async {
+    final key = _uuid.v4();
+    final body = <String, dynamic>{
+      'schema_version': 1,
+      'idempotency_key': key,
+    };
+    if (autoMarkOutOfStockWhenZero != null) {
+      body['auto_mark_out_of_stock_when_zero'] = autoMarkOutOfStockWhenZero;
+    }
+    if (defaultMarketplacePricingSource != null) {
+      body['default_marketplace_pricing_source'] =
+          defaultMarketplacePricingSource;
+    }
+    final response = await _apiClient.patchJson(
+      '/v1/vendors/me/integrations/billing-baba/settings',
+      body: body,
+    );
+    return _normalize(response);
   }
 
   Future<BillingBabaCredentialsRotateResult> rotateCredentials() async {

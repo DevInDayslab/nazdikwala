@@ -134,3 +134,28 @@ export async function fetchAllBbCatalogItems(
   }
   return { items, lastCursor };
 }
+
+// ponytail: per-process TTL cache; multi-instance deploy can serve catalog up to TTL stale — shorten TTL or external cache if that matters.
+const bbCatalogCache = new Map<
+  string,
+  { items: BbCatalogItem[]; fetchedAt: number }
+>();
+const BB_CATALOG_CACHE_TTL_MS = 90_000;
+
+export async function fetchBbCatalogItemsCached(
+  config: Env,
+  partner: { integrationId: string; secret: string },
+): Promise<BbCatalogItem[]> {
+  const now = Date.now();
+  const cached = bbCatalogCache.get(partner.integrationId);
+  if (cached && now - cached.fetchedAt < BB_CATALOG_CACHE_TTL_MS) {
+    return cached.items;
+  }
+  const { items } = await fetchAllBbCatalogItems(config, partner);
+  bbCatalogCache.set(partner.integrationId, { items, fetchedAt: now });
+  return items;
+}
+
+export function invalidateBbCatalogCache(integrationId: string) {
+  bbCatalogCache.delete(integrationId);
+}

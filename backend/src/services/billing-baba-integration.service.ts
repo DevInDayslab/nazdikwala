@@ -6,7 +6,10 @@ import { decryptPartnerSecret as decryptStoredPartnerSecret } from "../integrati
 import { integrationError, notFound } from "../utils/errors.js";
 
 const PROVIDER = "BILLING_BABA" as const;
-const DEFAULT_SETTINGS = { default_marketplace_pricing_source: "BILLING_BABA" };
+const DEFAULT_SETTINGS = {
+  default_marketplace_pricing_source: "BILLING_BABA",
+  auto_mark_out_of_stock_when_zero: false,
+};
 
 function defaultSettings(
   row: VendorIntegrationRow | null | undefined,

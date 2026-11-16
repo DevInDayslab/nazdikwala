@@ -304,6 +304,17 @@ class BillingBabaIntegrationNotifier extends Notifier<BillingBabaIntegrationStat
     }
   }
 
+  Future<void> setAutoMarkOutOfStockWhenZero(bool enabled) async {
+    state = state.copyWith(isBusy: true, clearError: true);
+    try {
+      await _repo.patchSettings(autoMarkOutOfStockWhenZero: enabled);
+      await refresh();
+      state = state.copyWith(isBusy: false);
+    } on Object catch (e) {
+      state = state.copyWith(isBusy: false, errorMessage: _message(e));
+    }
+  }
+
   String _pingMessage(Object e) {
     final code = e is ApiException ? e.code : null;
     switch (code) {
