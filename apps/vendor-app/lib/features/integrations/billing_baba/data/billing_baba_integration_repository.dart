@@ -192,6 +192,7 @@ class BillingBabaIntegrationRepository {
         'items': items,
       },
       headers: {'Idempotency-Key': key},
+      receiveTimeout: const Duration(seconds: 120),
     );
     return _normalizeCatalogImportResult(body);
   }

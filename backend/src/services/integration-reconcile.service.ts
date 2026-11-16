@@ -833,9 +833,23 @@ export class IntegrationReconcileService {
     }> = [];
 
     for (const line of input.items) {
-      if (mappedIds.has(line.billing_baba_item_id)) {
+      const bbItemId = line.billing_baba_item_id;
+      if (mappedIds.has(bbItemId)) {
         skipped.push({
-          billing_baba_item_id: line.billing_baba_item_id,
+          billing_baba_item_id: bbItemId,
+          reason: "ALREADY_MAPPED",
+        });
+        continue;
+      }
+      const activeMapping =
+        await this.repos.integrationSync.findActiveMappingByBbItem(
+          input.integrationId,
+          bbItemId,
+        );
+      if (activeMapping) {
+        mappedIds.add(bbItemId);
+        skipped.push({
+          billing_baba_item_id: bbItemId,
           reason: "ALREADY_MAPPED",
         });
         continue;

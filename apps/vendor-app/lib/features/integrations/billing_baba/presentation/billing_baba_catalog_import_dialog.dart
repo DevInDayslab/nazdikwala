@@ -167,6 +167,11 @@ Future<void> showBillingBabaCatalogImportFlow(
           ),
         ),
       );
+    } on ApiException catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
     } on Object catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -287,32 +292,27 @@ class _BillingBabaCatalogImportSheetState
     if (_selected.isEmpty) return;
     setState(() => _busy = true);
     try {
-      final items = widget.candidates
+      final selected = widget.candidates
           .where((row) => _selected.contains(row.billingBabaItemId))
-          .map(
-            (row) => {
-              'billing_baba_item_id': row.billingBabaItemId,
-              'price_minor': row.suggestedPriceMinor,
-              'mrp_minor': row.suggestedMrpMinor,
-              'is_available': true,
-            },
-          )
           .toList();
-      final result = await widget.repository.importCatalogProducts(
-        items: items,
-      );
+      final count = await _importCatalogCandidates(widget.repository, selected);
       if (!mounted) return;
-      final count = billingBabaCatalogImportCount(result, items.length);
       Navigator.pop(context);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Imported $count item(s).')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Imported $count item(s).')),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
     } on Object catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Import failed: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Import failed: $e')),
+      );
     }
   }
 
