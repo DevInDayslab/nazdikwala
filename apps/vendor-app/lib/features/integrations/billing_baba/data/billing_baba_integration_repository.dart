@@ -166,7 +166,28 @@ class BillingBabaIntegrationRepository {
       },
       headers: {'Idempotency-Key': key},
     );
-    return _normalize(body);
+    return _normalizeCatalogImportResult(body);
+  }
+
+  /// Merges `{ data: … }` envelopes without dropping top-level `created` /
+  /// `imported_count` fields some gateways echo alongside the wrapper.
+  Map<String, dynamic> _normalizeCatalogImportResult(Map<String, dynamic> body) {
+    final wrapped = body['data'];
+    if (wrapped is! Map<String, dynamic>) {
+      return body;
+    }
+    final merged = Map<String, dynamic>.from(wrapped);
+    final topCreated = body['created'];
+    if (topCreated is List) {
+      merged['created'] = topCreated;
+    }
+    final created = merged['created'];
+    if (created is List) {
+      merged['imported_count'] = created.length;
+    } else if (merged['imported_count'] == null && body['imported_count'] != null) {
+      merged['imported_count'] = body['imported_count'];
+    }
+    return merged;
   }
 
   Future<BillingBabaIntegrationStatus> resync() async {

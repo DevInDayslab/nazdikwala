@@ -544,41 +544,39 @@ export function OrderDetailView() {
         </footer>
       </section>
       </div>
+    </div>
 
       {needsPayment ? (
-        <div className="order-detail-payment-wrap">
-          <PaymentClaimedPanel
-            className="order-detail-payment-panel"
-            onConfirmed={() => onPaymentSettled(true)}
-            onDenied={() => onPaymentSettled(false)}
-            onSettleFailed={syncOrderInBackground}
-            order={{
-              id: asString(order.id),
-              orderNumber: asString(order.orderNumber),
-              vendorId,
-              paymentStatus,
-              totalAmountMinor: asNumber(order.totalAmountMinor),
-              paymentConfirmation: confirmation
-                ? {
-                    status: asString(confirmation.status),
-                    screenshotAssetId: asString(confirmation.screenshotAssetId) || null,
-                    screenshot: screenshot
-                      ? {
-                          assetId: asString(screenshot.assetId),
-                          url: asString(screenshot.url) || null,
-                          mimeType: asString(screenshot.mimeType),
-                          status: asString(screenshot.status),
-                        }
-                      : null,
-                    claimedAt: asString(confirmation.claimedAt),
-                    capturedAt: asString(confirmation.capturedAt) || null,
-                  }
-                : null,
-            }}
-          />
-        </div>
+        <PaymentClaimedPanel
+          floating
+          onConfirmed={() => onPaymentSettled(true)}
+          onDenied={() => onPaymentSettled(false)}
+          onSettleFailed={syncOrderInBackground}
+          order={{
+            id: asString(order.id),
+            orderNumber: asString(order.orderNumber),
+            vendorId,
+            paymentStatus,
+            totalAmountMinor: asNumber(order.totalAmountMinor),
+            paymentConfirmation: confirmation
+              ? {
+                  status: asString(confirmation.status),
+                  screenshotAssetId: asString(confirmation.screenshotAssetId) || null,
+                  screenshot: screenshot
+                    ? {
+                        assetId: asString(screenshot.assetId),
+                        url: asString(screenshot.url) || null,
+                        mimeType: asString(screenshot.mimeType),
+                        status: asString(screenshot.status),
+                      }
+                    : null,
+                  claimedAt: asString(confirmation.claimedAt),
+                  capturedAt: asString(confirmation.capturedAt) || null,
+                }
+              : null,
+          }}
+        />
       ) : null}
-    </div>
 
       {!terminal ? (
         <footer className="order-detail-dock" role="toolbar" aria-label="Order actions">

@@ -1696,10 +1696,6 @@ a.stat-card:focus-visible {
   min-height: 0;
 }
 
-.order-detail-layout:has(.order-detail-payment-wrap) {
-  padding-bottom: 7.25rem;
-}
-
 .order-detail-progress-panel {
   padding: 18px 22px;
   margin-bottom: 0;
@@ -1802,13 +1798,19 @@ a.stat-card:focus-visible {
   flex: 1;
 }
 
-.order-detail-payment-wrap {
-  width: 100%;
-  margin-top: 0;
+.payment-claimed-backdrop {
+  padding-bottom: max(16px, 5.5rem);
 }
 
-.order-detail-payment-panel {
-  margin-bottom: 0;
+.payment-claimed-modal {
+  width: min(440px, 100%);
+  max-height: min(90vh, 720px);
+  overflow: auto;
+  margin: 0;
+}
+
+.payment-claimed-modal .payment-claimed-screenshot-img {
+  max-height: min(40vh, 280px);
 }
 
 .payment-claimed-panel {
