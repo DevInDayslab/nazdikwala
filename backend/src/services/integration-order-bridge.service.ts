@@ -10,7 +10,10 @@ import {
 import type { orders } from "../db/schema/index.js";
 
 type OrderStatus = (typeof orders.$inferSelect)["orderStatus"];
-import { mapNwOrderStatusToBb } from "../utils/integration-order-status.js";
+import {
+  mapNwOrderStatusToBb,
+  shouldEnqueueBillingBabaStockOnFulfillment,
+} from "../utils/integration-order-status.js";
 import { toMinorUnits } from "../utils/money.js";
 import { integrationError, notFound, unprocessable } from "../utils/errors.js";
 import type { OrderService } from "./order.service.js";
@@ -70,10 +73,8 @@ export class IntegrationOrderBridgeService {
       integration.integrationId,
       order.id,
     );
-    const bbStatus = mapNwOrderStatusToBb(
-      order.orderStatus,
-      Boolean(invoiceMapping),
-    );
+    const hasInvoice = Boolean(invoiceMapping);
+    const bbStatus = mapNwOrderStatusToBb(order.orderStatus, hasInvoice);
     if (!bbStatus) {
       return;
     }
@@ -125,6 +126,14 @@ export class IntegrationOrderBridgeService {
       order.orderStatus === "EXPIRED"
     ) {
       await this.releaseReservationsForOrder(order.id);
+    }
+
+    if (shouldEnqueueBillingBabaStockOnFulfillment(order.orderStatus, hasInvoice)) {
+      await this.enqueueMovementForOrder(
+        integration.integrationId,
+        integration.id,
+        order.id,
+      );
     }
   }
 

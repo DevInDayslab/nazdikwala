@@ -1,3 +1,14 @@
+/** NW vendor fulfillment — enqueue BB stock movement (no invoice yet). */
+export function shouldEnqueueBillingBabaStockOnFulfillment(
+  orderStatus: string,
+  hasInvoice: boolean,
+): boolean {
+  if (hasInvoice) {
+    return false;
+  }
+  return orderStatus === "DELIVERED" || orderStatus === "COMPLETED";
+}
+
 export function mapNwOrderStatusToBb(
   orderStatus: string,
   hasInvoice: boolean,
