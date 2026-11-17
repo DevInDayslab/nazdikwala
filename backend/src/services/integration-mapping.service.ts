@@ -203,3 +203,20 @@ export function parseDefaultPricingSource(
   }
   return "BILLING_BABA";
 }
+
+export function parseAutoMarkOutOfStockWhenZero(
+  settings: Record<string, unknown> | null | undefined,
+): boolean {
+  return settings?.auto_mark_out_of_stock_when_zero === true;
+}
+
+export function billingBabaAvailableToSellQuantity(
+  stock: { availableToSellQuantity?: string | null } | null | undefined,
+): number | null {
+  const raw = stock?.availableToSellQuantity;
+  if (raw == null || raw === "") {
+    return null;
+  }
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}

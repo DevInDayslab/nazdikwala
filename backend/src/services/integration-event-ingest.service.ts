@@ -96,12 +96,19 @@ export class IntegrationEventIngestService {
   private async applyProductEvent(body: SyncEventBody, eventRecordId: string) {
     const data = body.data as Record<string, unknown>;
     const entityMappingId = String(data.entity_mapping_id ?? "");
-    const mapping = entityMappingId
+    const bbItemId = String(data.billing_baba_item_id ?? "");
+    let mapping = entityMappingId
       ? await this.repos.integrationOps.findProductMapping(
           body.integration_id,
           entityMappingId,
         )
       : null;
+    if (!mapping && bbItemId) {
+      mapping = await this.repos.integrationOps.findActiveProductMappingByBbItem(
+        body.integration_id,
+        bbItemId,
+      );
+    }
 
     if (!mapping || mapping.mappingStatus !== "ACTIVE") {
       await this.repos.integrationOps.updateEvent(eventRecordId, {
@@ -239,6 +246,7 @@ export class IntegrationEventIngestService {
         baseUnit: String(inventoryPayload?.base_unit ?? data.base_unit ?? "") || null,
         computedAt,
         staleAfter,
+        integrationUuid: body.integration_id,
       });
       const meta = (mapping.metadata ?? {}) as Record<string, unknown>;
       if (revision) {

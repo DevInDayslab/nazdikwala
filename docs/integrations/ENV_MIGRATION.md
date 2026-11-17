@@ -20,4 +20,6 @@ INTEGRATION_PLATFORM_SECRET=
 BILLING_BABA_API_BASE_URL=
 ```
 
+Removed (do not set): `BILLING_BABA_API` — use `BILLING_BABA_API_BASE_URL` only.
+
 See the Billing Baba doc for old→new mapping, Railway steps, and rotation notes.

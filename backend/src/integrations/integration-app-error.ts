@@ -85,4 +85,30 @@ export const IntegrationErrors = {
       429,
       true,
     ),
+  vendorRotateDisabled: () =>
+    new IntegrationAppError(
+      "BILLING_BABA_VENDOR_ROTATE_DISABLED",
+      "Partner credential rotation is not enabled on this environment",
+      403,
+    ),
+  peerUnreachable: () =>
+    new IntegrationAppError(
+      "BILLING_BABA_PEER_UNREACHABLE",
+      "Billing Baba is unreachable",
+      503,
+      true,
+    ),
+  peerNotReady: () =>
+    new IntegrationAppError(
+      "BILLING_BABA_PEER_NOT_READY",
+      "Billing Baba integration endpoint is not available yet",
+      503,
+      false,
+    ),
+  peerCredentialsRejected: () =>
+    new IntegrationAppError(
+      "BILLING_BABA_PEER_CREDENTIALS_REJECTED",
+      "Billing Baba rejected the partner credentials",
+      401,
+    ),
 };

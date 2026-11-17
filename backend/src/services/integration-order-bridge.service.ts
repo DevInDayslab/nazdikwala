@@ -10,9 +10,14 @@ import {
 import type { orders } from "../db/schema/index.js";
 
 type OrderStatus = (typeof orders.$inferSelect)["orderStatus"];
-import { mapNwOrderStatusToBb } from "../utils/integration-order-status.js";
+import {
+  mapNwOrderStatusToBb,
+  shouldEnqueueBillingBabaStockOnFulfillment,
+} from "../utils/integration-order-status.js";
 import { toMinorUnits } from "../utils/money.js";
-import { integrationError, notFound } from "../utils/errors.js";
+import { integrationError, notFound, unprocessable } from "../utils/errors.js";
+import type { OrderService } from "./order.service.js";
+import type { DeliveryService } from "./delivery.service.js";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type * as schema from "../db/schema/index.js";
 import { IntegrationOpsRepository } from "../repositories/integration-ops.repository.js";
@@ -68,10 +73,8 @@ export class IntegrationOrderBridgeService {
       integration.integrationId,
       order.id,
     );
-    const bbStatus = mapNwOrderStatusToBb(
-      order.orderStatus,
-      Boolean(invoiceMapping),
-    );
+    const hasInvoice = Boolean(invoiceMapping);
+    const bbStatus = mapNwOrderStatusToBb(order.orderStatus, hasInvoice);
     if (!bbStatus) {
       return;
     }
@@ -123,6 +126,14 @@ export class IntegrationOrderBridgeService {
       order.orderStatus === "EXPIRED"
     ) {
       await this.releaseReservationsForOrder(order.id);
+    }
+
+    if (shouldEnqueueBillingBabaStockOnFulfillment(order.orderStatus, hasInvoice)) {
+      await this.enqueueMovementForOrder(
+        integration.integrationId,
+        integration.id,
+        order.id,
+      );
     }
   }
 
@@ -409,6 +420,65 @@ export class IntegrationOrderBridgeService {
       metadata: body,
     });
     return { schema_version: 1, ok: true };
+  }
+
+  async applyPartnerFulfillment(
+    integrationId: string,
+    nazdikwalaOrderId: string,
+    input: {
+      to_status?: "PACKING" | "OUT_FOR_DELIVERY" | "DELIVERED";
+      assign_platform_delivery?: boolean;
+    },
+    deps: { order: OrderService; delivery: DeliveryService },
+  ) {
+    const integration =
+      await this.repos.integration.findByIntegrationId(integrationId);
+    if (!integration?.integrationId || integration.status !== "CONNECTED") {
+      throw notFound("Integration not connected");
+    }
+
+    const vendor = await this.repos.vendor.findById(integration.vendorId);
+    if (!vendor?.ownerUserId) {
+      throw unprocessable("Vendor owner account is not configured");
+    }
+
+    const existing = await this.repos.order.findByIdForVendor(
+      nazdikwalaOrderId,
+      integration.vendorId,
+    );
+    if (!existing) {
+      throw notFound("Order not found");
+    }
+
+    if (input.assign_platform_delivery) {
+      await deps.delivery.assignOrder(
+        vendor.ownerUserId,
+        nazdikwalaOrderId,
+        undefined,
+        `bb-assign-${randomUUID()}`,
+      );
+    } else if (input.to_status) {
+      await deps.order.updateOrderStatus(
+        integration.vendorId,
+        nazdikwalaOrderId,
+        input.to_status,
+        vendor.ownerUserId,
+      );
+    } else {
+      throw integrationError(
+        "No fulfillment mutation requested",
+        400,
+        "VALIDATION_ERROR",
+      );
+    }
+
+    const refreshed = await this.repos.order.findById(nazdikwalaOrderId);
+    return {
+      schema_version: 1,
+      order_id: nazdikwalaOrderId,
+      order_status: refreshed?.orderStatus ?? existing.orderStatus,
+      platform_delivery_status: refreshed?.platformDeliveryStatus ?? null,
+    };
   }
 
   linesFinalizeGuard(

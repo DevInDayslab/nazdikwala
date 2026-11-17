@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/api_client.dart';
 import '../data/billing_baba_integration_repository.dart';
 import '../domain/billing_baba_pairing_parser.dart';
 
@@ -269,6 +270,30 @@ class BillingBabaIntegrationNotifier extends Notifier<BillingBabaIntegrationStat
     }
   }
 
+  Future<bool> pingPartner() async {
+    state = state.copyWith(isBusy: true, clearError: true);
+    try {
+      await _repo.pingPartner();
+      state = state.copyWith(isBusy: false);
+      return true;
+    } on Object catch (e) {
+      state = state.copyWith(isBusy: false, errorMessage: _pingMessage(e));
+      return false;
+    }
+  }
+
+  Future<BillingBabaCredentialsRotateResult?> rotateCredentials() async {
+    state = state.copyWith(isBusy: true, clearError: true);
+    try {
+      final result = await _repo.rotateCredentials();
+      state = state.copyWith(isBusy: false);
+      return result;
+    } on Object catch (e) {
+      state = state.copyWith(isBusy: false, errorMessage: _message(e));
+      return null;
+    }
+  }
+
   Future<void> reconnect() async {
     state = state.copyWith(isBusy: true, clearError: true);
     try {
@@ -279,7 +304,34 @@ class BillingBabaIntegrationNotifier extends Notifier<BillingBabaIntegrationStat
     }
   }
 
+  Future<void> setAutoMarkOutOfStockWhenZero(bool enabled) async {
+    state = state.copyWith(isBusy: true, clearError: true);
+    try {
+      await _repo.patchSettings(autoMarkOutOfStockWhenZero: enabled);
+      await refresh();
+      state = state.copyWith(isBusy: false);
+    } on Object catch (e) {
+      state = state.copyWith(isBusy: false, errorMessage: _message(e));
+    }
+  }
+
+  String _pingMessage(Object e) {
+    final code = e is ApiException ? e.code : null;
+    switch (code) {
+      case 'BILLING_BABA_PEER_UNREACHABLE':
+        return 'Billing Baba is unreachable. Check your connection and try again.';
+      case 'BILLING_BABA_PEER_NOT_READY':
+        return 'Billing Baba integration is not ready yet (endpoint missing).';
+      case 'BILLING_BABA_PEER_CREDENTIALS_REJECTED':
+        return 'Billing Baba rejected the connection credentials.';
+    }
+    return _message(e);
+  }
+
   String _message(Object e) {
+    if (e is ApiException && e.code == 'BILLING_BABA_VENDOR_ROTATE_DISABLED') {
+      return 'Credential rotation is not enabled on this server.';
+    }
     final text = e.toString();
     if (text.contains('401') || text.toLowerCase().contains('invalid')) {
       return 'Invalid or expired pairing code. Generate a new code on Billing Baba.';
@@ -297,6 +349,14 @@ class BillingBabaIntegrationNotifier extends Notifier<BillingBabaIntegrationStat
       return 'Billing Baba pairing failed on the server (often missing platform '
           'signing secrets or a Billing Baba API misconfiguration). Try again after '
           'ops fixes Railway integration env/DB seeding.';
+    }
+    if (text.toLowerCase().contains('an unexpected error occurred')) {
+      return 'Billing Baba returned a server error while loading your catalog. '
+          'Deploy the latest Billing Baba API (GET catalog/items fix), then tap Resync again.';
+    }
+    if (text.contains('BILLING_BABA_CATALOG_ERROR') ||
+        text.contains('Billing Baba catalog API failed')) {
+      return text.replaceFirst('ApiException: ', '');
     }
     return text.replaceFirst('ApiException: ', '').replaceFirst('Exception: ', '');
   }

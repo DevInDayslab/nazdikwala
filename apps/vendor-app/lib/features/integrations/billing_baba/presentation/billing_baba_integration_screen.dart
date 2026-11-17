@@ -4,14 +4,66 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/network/api_client.dart';
 import '../../../../core/widgets/app_logo.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../catalog/application/catalog_provider.dart';
 import '../../../vendor/application/vendor_profile_provider.dart';
 import '../application/billing_baba_integration_provider.dart';
+import '../data/billing_baba_integration_repository.dart';
 import '../domain/billing_baba_pairing_parser.dart';
+import 'billing_baba_catalog_import_dialog.dart';
 import 'billing_baba_qr_scanner_screen.dart';
+
+Future<void> _afterBillingBabaCatalogSync(
+  BuildContext context,
+  WidgetRef ref, {
+  bool autoImportAll = false,
+}) async {
+  final repo = ref.read(billingBabaIntegrationRepositoryProvider);
+  await showBillingBabaCatalogImportFlow(
+    context,
+    repo,
+    autoImportAll: autoImportAll,
+  );
+  if (!context.mounted) return;
+  ref.invalidate(catalogProvider);
+}
+
+Future<void> _resyncWithCatalogImport(
+  BuildContext context,
+  WidgetRef ref,
+  BillingBabaIntegrationNotifier notifier,
+) async {
+  try {
+    await notifier.resync();
+    if (!context.mounted) return;
+    final err = ref.read(billingBabaIntegrationProvider).errorMessage;
+    if (err != null && err.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+      return;
+    }
+    await _afterBillingBabaCatalogSync(context, ref);
+  } on ApiException catch (e) {
+    if (!context.mounted) return;
+    final code = e.code;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          code != null && code.isNotEmpty
+              ? '${e.message} ($code)'
+              : e.message,
+        ),
+      ),
+    );
+  } on Object catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Resync failed: $e')),
+    );
+  }
+}
 
 class BillingBabaIntegrationScreen extends ConsumerWidget {
   const BillingBabaIntegrationScreen({super.key});
@@ -40,7 +92,9 @@ class BillingBabaIntegrationScreen extends ConsumerWidget {
           if (state.connected)
             IconButton(
               tooltip: 'Resync',
-              onPressed: state.isBusy ? null : notifier.resync,
+              onPressed: state.isBusy
+                  ? null
+                  : () => _resyncWithCatalogImport(context, ref, notifier),
               icon: Icon(LucideIcons.refreshCw, size: r.rw(20)),
             ),
         ],
@@ -438,7 +492,19 @@ class _ConfirmPanel extends ConsumerWidget {
           child: FilledButton(
             onPressed: state.isBusy || state.completeInFlight
                 ? null
-                : notifier.confirmAndConnect,
+                : () async {
+                    await notifier.confirmAndConnect();
+                    if (!context.mounted) return;
+                    final linked = ref.read(billingBabaIntegrationProvider);
+                    if (!linked.connected || linked.errorMessage != null) {
+                      return;
+                    }
+                    await _afterBillingBabaCatalogSync(
+                      context,
+                      ref,
+                      autoImportAll: true,
+                    );
+                  },
             child: state.isBusy
                 ? SizedBox(
                     height: r.rh(22),
@@ -733,6 +799,45 @@ class _ConnectedPanel extends ConsumerWidget {
           ],
         ),
         SizedBox(height: r.rh(20)),
+        _AutoOutOfStockSetting(
+          enabled: status?.autoMarkOutOfStockWhenZero ?? false,
+          isBusy: state.isBusy,
+          onChanged: notifier.setAutoMarkOutOfStockWhenZero,
+        ),
+        SizedBox(height: r.rh(16)),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: state.isBusy
+                ? null
+                : () async {
+                    final ok = await notifier.pingPartner();
+                    if (!context.mounted) return;
+                    if (ok) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Connection to Billing Baba is working.'),
+                        ),
+                      );
+                    }
+                  },
+            icon: const Icon(LucideIcons.activity),
+            label: const Text('Test connection'),
+          ),
+        ),
+        if (status?.vendorRotateEnabled == true) ...[
+          SizedBox(height: r.rh(10)),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed:
+                  state.isBusy ? null : () => _confirmRotate(context),
+              icon: const Icon(LucideIcons.keyRound),
+              label: const Text('Rotate credentials'),
+            ),
+          ),
+        ],
+        SizedBox(height: r.rh(12)),
         SizedBox(
           width: double.infinity,
           height: r.rh(52),
@@ -793,6 +898,72 @@ class _ConnectedPanel extends ConsumerWidget {
       if (fromEnd > 0 && fromEnd % 3 == 0) buf.write(',');
     }
     return buf.toString();
+  }
+
+  Future<void> _confirmRotate(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Rotate partner credentials?'),
+        content: const Text(
+          'This updates only Nazdikwala\'s inbound verification for Billing Baba '
+          'traffic. Billing Baba must receive the new secret separately (or rotate '
+          'on the Billing Baba side). Otherwise Billing Baba → Nazdikwala webhooks '
+          'may be rejected after the 24-hour grace window.\n\n'
+          'Outbound calls from Nazdikwala to Billing Baba keep the existing outbound '
+          'secret until both sides coordinate.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Rotate'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final result = await notifier.rotateCredentials();
+    if (!context.mounted || result == null) return;
+    final grace = DateTime.tryParse(result.graceExpiresAt);
+    final graceLabel = grace != null
+        ? grace.toLocal().toString()
+        : result.graceExpiresAt;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Credentials rotated'),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Grace window ends: $graceLabel'),
+              const SizedBox(height: 12),
+              const Text(
+                'Share the new secret with Billing Baba operators if they must sign '
+                'inbound traffic to Nazdikwala. This dialog will not show the secret again.',
+              ),
+              if (result.partnerSecret != null) ...[
+                const SizedBox(height: 16),
+                const Text('One-time partner secret'),
+                const SizedBox(height: 8),
+                SelectableText(result.partnerSecret!),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _confirmDisconnect(BuildContext context) async {
@@ -994,6 +1165,65 @@ class _SyncChip extends StatelessWidget {
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AutoOutOfStockSetting extends StatelessWidget {
+  const _AutoOutOfStockSetting({
+    required this.enabled,
+    required this.isBusy,
+    required this.onChanged,
+  });
+
+  final bool enabled;
+  final bool isBusy;
+  final Future<void> Function(bool value) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Container(
+      padding: EdgeInsets.all(r.rw(14)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.rw(14)),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Mark out of stock at zero',
+                  style: TextStyle(
+                    fontSize: r.sp(15),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: r.rh(6)),
+                Text(
+                  'When enabled, items synced from Billing Baba are marked '
+                  'out of stock on Gloxal when available quantity reaches zero, '
+                  'and back in stock when quantity is restored.',
+                  style: TextStyle(
+                    fontSize: r.sp(13),
+                    color: AppColors.textSecondary,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            value: enabled,
+            onChanged: isBusy ? null : (next) => onChanged(next),
           ),
         ],
       ),

@@ -48,6 +48,30 @@ export class IntegrationSyncRepository {
     return rows[0] ?? null;
   }
 
+  async listMappedBillingBabaItemIds(integrationId: string) {
+    const ids = new Set<string>();
+    let cursor: string | undefined;
+    for (;;) {
+      const page = await this.listMappings({
+        integrationId,
+        entityType: "PRODUCT_ITEM",
+        mappingStatus: "ACTIVE",
+        cursor,
+        limit: 200,
+      });
+      for (const row of page.data) {
+        if (row.billingBabaItemId) {
+          ids.add(row.billingBabaItemId);
+        }
+      }
+      if (!page.nextCursor) {
+        break;
+      }
+      cursor = page.nextCursor;
+    }
+    return ids;
+  }
+
   async findActiveMappingByBbItem(
     integrationId: string,
     billingBabaItemId: string,

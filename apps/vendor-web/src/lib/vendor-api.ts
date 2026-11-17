@@ -454,6 +454,164 @@ export async function reconnectBillingBaba(): Promise<BillingBabaIntegrationStat
   return parseIntegrationStatus(body);
 }
 
+function normalizeMutationBody(body: unknown): Record<string, unknown> {
+  if (body && typeof body === "object" && "data" in body) {
+    const data = (body as { data: unknown }).data;
+    if (data && typeof data === "object") {
+      return data as Record<string, unknown>;
+    }
+  }
+  return (body ?? {}) as Record<string, unknown>;
+}
+
+export async function pingBillingBabaPartner(): Promise<{ ok: true }> {
+  const body = await apiRequest<unknown>(
+    "/vendors/me/integrations/billing-baba/partner/ping",
+    {
+      method: "POST",
+      body: { schema_version: 1 },
+    },
+  );
+  const json = normalizeMutationBody(body);
+  if (json.ok === true) {
+    return { ok: true };
+  }
+  return { ok: true };
+}
+
+export type BillingBabaEntityMapping = {
+  entity_mapping_id: string;
+  entity_type: string;
+  billing_baba_item_id: string | null;
+  nazdikwala_product_id: string | null;
+  mapping_status: string;
+  match_method: string | null;
+  pricing?: {
+    marketplace_pricing_source_override?: string | null;
+    effective_marketplace_pricing_source?: string;
+  };
+};
+
+export type BillingBabaReconciliationStatus = {
+  integration_id: string;
+  reconciliation_status: string;
+  percent_complete?: number;
+  counters?: { linked: number; created: number; conflicts: number };
+};
+
+export async function getBillingBabaReconciliation(): Promise<BillingBabaReconciliationStatus> {
+  const body = await apiRequest<unknown>(
+    "/vendors/me/integrations/billing-baba/reconciliation",
+  );
+  return normalizeMutationBody(body) as BillingBabaReconciliationStatus;
+}
+
+export async function runBillingBabaCatalogReconcile(): Promise<BillingBabaReconciliationStatus> {
+  const key = newIdempotencyKey();
+  const body = await apiRequest<unknown>(
+    "/vendors/me/integrations/billing-baba/reconciliation/run",
+    {
+      method: "POST",
+      headers: { "Idempotency-Key": key },
+      body: { schema_version: 1, idempotency_key: key },
+    },
+  );
+  return normalizeMutationBody(body) as BillingBabaReconciliationStatus;
+}
+
+export async function listBillingBabaEntityMappings(query?: {
+  entity_type?: string;
+  mapping_status?: string;
+  cursor?: string;
+  limit?: number;
+}): Promise<{ data: BillingBabaEntityMapping[]; next_cursor: string | null }> {
+  const params = new URLSearchParams();
+  if (query?.entity_type) params.set("entity_type", query.entity_type);
+  if (query?.mapping_status) params.set("mapping_status", query.mapping_status);
+  if (query?.cursor) params.set("cursor", query.cursor);
+  if (query?.limit) params.set("limit", String(query.limit));
+  const qs = params.toString();
+  const body = await apiRequest<unknown>(
+    `/vendors/me/integrations/billing-baba/entity-mappings${qs ? `?${qs}` : ""}`,
+  );
+  const json = normalizeMutationBody(body);
+  return {
+    data: (json.data as BillingBabaEntityMapping[]) ?? [],
+    next_cursor: (json.next_cursor as string | null) ?? null,
+  };
+}
+
+export async function patchBillingBabaEntityMapping(
+  entityMappingId: string,
+  patch: {
+    mapping_status?: string;
+    pricing?: { marketplace_pricing_source_override?: "BILLING_BABA" | "NAZDIKWALA" | null };
+  },
+): Promise<void> {
+  const key = newIdempotencyKey();
+  await apiRequest(
+    `/vendors/me/integrations/billing-baba/entity-mappings/${entityMappingId}`,
+    {
+      method: "PATCH",
+      headers: { "Idempotency-Key": key },
+      body: {
+        schema_version: 1,
+        idempotency_key: key,
+        ...patch,
+      },
+    },
+  );
+}
+
+export async function patchBillingBabaIntegrationSettings(input: {
+  defaultMarketplacePricingSource?: "BILLING_BABA" | "NAZDIKWALA";
+  autoMarkOutOfStockWhenZero?: boolean;
+}): Promise<void> {
+  const key = newIdempotencyKey();
+  const body: Record<string, unknown> = {
+    schema_version: 1,
+    idempotency_key: key,
+  };
+  if (input.defaultMarketplacePricingSource !== undefined) {
+    body.default_marketplace_pricing_source =
+      input.defaultMarketplacePricingSource;
+  }
+  if (input.autoMarkOutOfStockWhenZero !== undefined) {
+    body.auto_mark_out_of_stock_when_zero = input.autoMarkOutOfStockWhenZero;
+  }
+  await apiRequest("/vendors/me/integrations/billing-baba/settings", {
+    method: "PATCH",
+    headers: { "Idempotency-Key": key },
+    body,
+  });
+}
+
+export async function rotateBillingBabaCredentials(): Promise<{
+  integrationId: string;
+  graceExpiresAt: string;
+  partnerSecret?: string;
+}> {
+  const key = newIdempotencyKey();
+  const body = await apiRequest<unknown>(
+    "/vendors/me/integrations/billing-baba/credentials/rotate",
+    {
+      method: "POST",
+      headers: { "Idempotency-Key": key },
+      body: {
+        schema_version: 1,
+        idempotency_key: key,
+      },
+    },
+  );
+  const json = normalizeMutationBody(body);
+  return {
+    integrationId: String(json.integration_id ?? ""),
+    graceExpiresAt: String(json.grace_expires_at ?? ""),
+    partnerSecret:
+      typeof json.partner_secret === "string" ? json.partner_secret : undefined,
+  };
+}
+
 export async function listConversations() {
   return apiRequest<{ data: Array<Record<string, unknown>> }>(
     "/vendors/me/conversations",

@@ -20,6 +20,7 @@ export type AuthSession = {
 export type ApiError = {
   statusCode: number;
   message: string;
+  code?: string;
 };
 
 export type VendorOperatingHour = {

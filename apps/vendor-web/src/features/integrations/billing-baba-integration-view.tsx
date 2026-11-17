@@ -20,21 +20,29 @@ import {
 } from "@/components/vendor/ui";
 import { getApiErrorMessage, useAuth } from "@/features/auth/auth-context";
 import {
+  billingBabaPartnerPingErrorMessage,
   type BillingBabaIntegrationStatus,
   type BillingBabaLinkPreview,
 } from "@/lib/billing-baba-integration-types";
 import { parseBillingBabaPairingPayload } from "@/lib/billing-baba-pairing";
 import { BillingBabaConnectedPanel } from "@/features/integrations/billing-baba-connected-panel";
+import { BillingBabaCatalogPanel } from "@/features/integrations/billing-baba-catalog-panel";
 import { BillingBabaConnectedToolbar } from "@/features/integrations/billing-baba-connected-toolbar";
 import { BillingBabaQrScanDialog } from "@/features/integrations/billing-baba-qr-scan-dialog";
+import {
+  BillingBabaRotateConfirmDialog,
+  BillingBabaRotateRevealDialog,
+} from "@/features/integrations/billing-baba-rotate-dialogs";
 import {
   completeBillingBabaLink,
   disconnectBillingBaba,
   getBillingBabaIntegrationStatus,
   listProducts,
+  pingBillingBabaPartner,
   previewBillingBabaLink,
   reconnectBillingBaba,
   resyncBillingBaba,
+  rotateBillingBabaCredentials,
 } from "@/lib/vendor-api";
 
 type IntegrationStep = "dashboard" | "chooseMethod" | "confirm";
@@ -47,7 +55,9 @@ type BusyKind =
   | "resync"
   | "reconnect"
   | "disconnect"
-  | "refresh";
+  | "refresh"
+  | "ping"
+  | "rotate";
 
 const CONNECTED_POLL_MS = 12_000;
 
@@ -67,6 +77,10 @@ function busyMessage(kind: BusyKind): string | null {
       return "Disconnecting Billing Baba…";
     case "refresh":
       return "Refreshing status…";
+    case "ping":
+      return "Testing Billing Baba connection…";
+    case "rotate":
+      return "Rotating partner credentials…";
     default:
       return null;
   }
@@ -131,6 +145,14 @@ export function BillingBabaIntegrationView() {
   const [itemCount, setItemCount] = useState<number | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [codeModalOpen, setCodeModalOpen] = useState(false);
+  const [rotateConfirmOpen, setRotateConfirmOpen] = useState(false);
+  const [rotateReveal, setRotateReveal] = useState<{
+    graceExpiresAt: string;
+    partnerSecret?: string;
+  } | null>(null);
+  const [pingSuccessMessage, setPingSuccessMessage] = useState<string | null>(
+    null,
+  );
 
   const pairingEpoch = useRef(0);
   const completeInFlightRef = useRef(false);
@@ -337,6 +359,41 @@ export function BillingBabaIntegrationView() {
     }
   }
 
+  async function handleTestConnection() {
+    setBusyKind("ping");
+    setErrorMessage(null);
+    setPingSuccessMessage(null);
+    try {
+      await pingBillingBabaPartner();
+      setPingSuccessMessage("Connection to Billing Baba is working.");
+    } catch (err) {
+      setErrorMessage(billingBabaPartnerPingErrorMessage(err));
+    } finally {
+      setBusyKind("idle");
+    }
+  }
+
+  function openRotateConfirm() {
+    setRotateConfirmOpen(true);
+  }
+
+  async function handleRotateConfirm() {
+    setBusyKind("rotate");
+    setErrorMessage(null);
+    try {
+      const result = await rotateBillingBabaCredentials();
+      setRotateConfirmOpen(false);
+      setRotateReveal({
+        graceExpiresAt: result.graceExpiresAt,
+        partnerSecret: result.partnerSecret,
+      });
+    } catch (err) {
+      setErrorMessage(apiMessage(err));
+    } finally {
+      setBusyKind("idle");
+    }
+  }
+
   async function handleDisconnect() {
     if (
       !window.confirm(
@@ -381,7 +438,10 @@ export function BillingBabaIntegrationView() {
       {progressMessage ? (
         <IntegrationProgressBanner message={progressMessage} />
       ) : null}
-      {errorMessage && !connected ? <ErrorState message={errorMessage} /> : null}
+      {pingSuccessMessage && connected ? (
+        <IntegrationProgressBanner message={pingSuccessMessage} />
+      ) : null}
+      {errorMessage ? <ErrorState message={errorMessage} /> : null}
 
       <article className="integration-product-card">
         <div className="integration-product-copy">
@@ -397,6 +457,9 @@ export function BillingBabaIntegrationView() {
             isBusy={isBusy}
             onDisconnect={() => void handleDisconnect()}
             onResync={() => void handleResync()}
+            onTestConnection={() => void handleTestConnection()}
+            onRotateCredentials={openRotateConfirm}
+            showRotate={status?.vendorRotateEnabled === true}
           />
         ) : !loading ? (
           <StatusBadge value="Not linked" />
@@ -416,6 +479,7 @@ export function BillingBabaIntegrationView() {
             status={status}
             vendor={vendor}
           />
+          <BillingBabaCatalogPanel />
         </>
       ) : null}
 
@@ -625,6 +689,19 @@ export function BillingBabaIntegrationView() {
           </form>
         </div>
       ) : null}
+
+      <BillingBabaRotateConfirmDialog
+        busy={busyKind === "rotate"}
+        onCancel={() => setRotateConfirmOpen(false)}
+        onConfirm={() => void handleRotateConfirm()}
+        open={rotateConfirmOpen}
+      />
+      <BillingBabaRotateRevealDialog
+        graceExpiresAt={rotateReveal?.graceExpiresAt ?? ""}
+        onClose={() => setRotateReveal(null)}
+        open={rotateReveal !== null}
+        partnerSecret={rotateReveal?.partnerSecret}
+      />
         </>
       )}
   </div>

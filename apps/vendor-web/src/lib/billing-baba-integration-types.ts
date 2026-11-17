@@ -1,3 +1,5 @@
+import { getApiErrorMessage } from "@/lib/api-client";
+
 export type BillingBabaLinkPreview = {
   linkChallengeId: string;
   challengeCode: string;
@@ -20,6 +22,13 @@ export type BillingBabaIntegrationStatus = {
   linkHealth?: string;
   syncStatusMessage?: string;
   settings?: Record<string, unknown>;
+  vendorRotateEnabled?: boolean;
+};
+
+export type BillingBabaCredentialsRotateResult = {
+  integrationId: string;
+  graceExpiresAt: string;
+  partnerSecret?: string;
 };
 
 function businessNameFromSettings(
@@ -93,7 +102,24 @@ export function parseIntegrationStatus(
     linkHealth: json.link_health as string | undefined,
     syncStatusMessage: json.sync_status_message as string | undefined,
     settings,
+    vendorRotateEnabled: json.vendor_rotate_enabled === true,
   };
+}
+
+export function billingBabaPartnerPingErrorMessage(error: unknown): string {
+  if (typeof error === "object" && error !== null && "code" in error) {
+    const code = (error as { code?: string }).code;
+    if (code === "BILLING_BABA_PEER_UNREACHABLE") {
+      return "Billing Baba is unreachable. Check your connection and try again.";
+    }
+    if (code === "BILLING_BABA_PEER_NOT_READY") {
+      return "Billing Baba integration is not ready yet (endpoint missing).";
+    }
+    if (code === "BILLING_BABA_PEER_CREDENTIALS_REJECTED") {
+      return "Billing Baba rejected the connection credentials.";
+    }
+  }
+  return getApiErrorMessage(error);
 }
 
 export function displayBusinessName(

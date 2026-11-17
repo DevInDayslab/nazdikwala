@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
 import {
@@ -69,8 +71,8 @@ export type UpdateVendorInput = {
 };
 
 function generateNazdikwalaId(): string {
-  const suffix = Math.floor(1000 + Math.random() * 9000);
-  return `NW-VN-${suffix}`;
+  // ponytail: was 9k numeric suffixes — integration tests exhaust UNIQUE(unique_nazdikwala_id)
+  return `NW-VN-${randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
 }
 
 export class VendorService {

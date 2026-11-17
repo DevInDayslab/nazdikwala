@@ -36,12 +36,14 @@ export function PaymentClaimedPanel({
   onDenied,
   onSettleFailed,
   className,
+  floating = false,
 }: {
   order: VendorOrderPaymentView;
   onConfirmed?: () => void;
   onDenied?: () => void;
   onSettleFailed?: () => void;
   className?: string;
+  floating?: boolean;
 }) {
   const [hidden, setHidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,14 +73,26 @@ export function PaymentClaimedPanel({
 
   if (hidden) return null;
 
-  const panelClass = className
-    ? `panel payment-claimed-panel ${className}`
-    : "panel payment-claimed-panel";
+  const panelClass = floating
+    ? `modal-card payment-claimed-panel payment-claimed-modal${
+        className ? ` ${className}` : ""
+      }`
+    : className
+      ? `panel payment-claimed-panel ${className}`
+      : "panel payment-claimed-panel";
 
-  return (
-    <section className={panelClass}>
+  const panel = (
+    <section
+      aria-labelledby={floating ? "payment-claimed-title" : undefined}
+      aria-modal={floating ? true : undefined}
+      className={panelClass}
+      onClick={floating ? (event) => event.stopPropagation() : undefined}
+      role={floating ? "dialog" : undefined}
+    >
       <p className="panel-kicker">Payment verification</p>
-      <h2 className="payment-claimed-title">Payment claimed</h2>
+      <h2 className="payment-claimed-title" id={floating ? "payment-claimed-title" : undefined}>
+        Payment claimed
+      </h2>
       <div className="payment-claimed-body">
         <p className="muted payment-claimed-line">
           Order <strong>{order.orderNumber}</strong> • {amountLabel}
@@ -118,5 +132,16 @@ export function PaymentClaimedPanel({
         </button>
       </div>
     </section>
+  );
+
+  if (!floating) return panel;
+
+  return (
+    <div
+      className="modal-backdrop modal-backdrop-elevated payment-claimed-backdrop"
+      role="presentation"
+    >
+      {panel}
+    </div>
   );
 }

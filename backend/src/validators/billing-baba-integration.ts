@@ -66,6 +66,15 @@ export const billingBabaResyncBodySchema = z.object({
   idempotency_key: uuidSchema,
 });
 
+export const billingBabaCredentialsRotateBodySchema = z.object({
+  schema_version: z.literal(1),
+  idempotency_key: uuidSchema,
+});
+
+export const billingBabaPartnerPingBodySchema = z.object({
+  schema_version: z.literal(1),
+});
+
 const mappingStatusSchema = z.enum([
   "PENDING",
   "ACTIVE",
@@ -88,6 +97,29 @@ export const entityMappingIdParamsSchema = z.object({
   entityMappingId: uuidSchema,
 });
 
+export const catalogReconcileRunBodySchema = z.object({
+  schema_version: z.literal(1),
+  idempotency_key: uuidSchema,
+});
+
+export const catalogImportCandidatesQuerySchema = z.object({
+  cursor: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+const catalogImportLineSchema = z.object({
+  billing_baba_item_id: uuidSchema,
+  price_minor: z.number().int().min(0).optional(),
+  mrp_minor: z.number().int().min(0).optional(),
+  is_available: z.boolean().optional(),
+});
+
+export const catalogImportBodySchema = z.object({
+  schema_version: z.literal(1),
+  idempotency_key: uuidSchema,
+  items: z.array(catalogImportLineSchema).min(1).max(100),
+});
+
 export const entityMappingPatchBodySchema = z.object({
   schema_version: z.literal(1),
   mapping_status: mappingStatusSchema.optional(),
@@ -103,3 +135,26 @@ export const entityMappingPatchBodySchema = z.object({
     .optional(),
   idempotency_key: uuidSchema,
 });
+
+export const partnerOrderFulfillmentBodySchema = z
+  .object({
+    schema_version: z.literal(1),
+    to_status: z.enum(["PACKING", "OUT_FOR_DELIVERY", "DELIVERED"]).optional(),
+    assign_platform_delivery: z.boolean().optional(),
+  })
+  .superRefine((data, ctx) => {
+    const hasStatus = Boolean(data.to_status);
+    const hasAssign = data.assign_platform_delivery === true;
+    if (!hasStatus && !hasAssign) {
+      ctx.addIssue({
+        code: "custom",
+        message: "to_status or assign_platform_delivery is required",
+      });
+    }
+    if (hasStatus && hasAssign) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Provide only one of to_status or assign_platform_delivery",
+      });
+    }
+  });
