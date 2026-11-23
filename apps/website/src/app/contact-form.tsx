@@ -1,0 +1,2 @@
+'use client';
+export default function ContactForm(){return <form className="form" onSubmit={e=>e.preventDefault()}><label>Name<input className="input" required placeholder="Your name"/></label><label>Email<input className="input" type="email" required placeholder="you@example.com"/></label><label>Message<textarea className="input textarea" required placeholder="How can we help?"/></label><button className="button" type="submit">Send message</button></form>}

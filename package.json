@@ -2,6 +2,7 @@
   "name": "nazdikwala",
   "private": true,
   "workspaces": [
+    "apps/website",
     "apps/vendor-web",
     "apps/admin-panel",
     "backend"
@@ -11,6 +12,7 @@
     "dev:backend": "bun run --filter backend dev",
     "dev:vendor-web": "bun run --filter vendor-web dev",
     "dev:admin": "bun run --filter admin-panel dev",
+    "dev:website": "bun run --filter website dev",
     "dev:customer": "cd apps/customer-app && flutter run",
     "dev:vendor": "cd apps/vendor-app && flutter run",
     "start": "bun run --filter backend start",
