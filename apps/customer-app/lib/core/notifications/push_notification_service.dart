@@ -63,7 +63,7 @@ class PushNotificationService {
     if (Platform.isAndroid) {
       const channel = AndroidNotificationChannel(
         'nazdikwala_default',
-        'Nazdikwala',
+        'Gloxal',
         description: 'Order updates, delivery alerts, and announcements',
         importance: Importance.high,
       );
@@ -104,6 +104,33 @@ class PushNotificationService {
     return _currentToken != null;
   }
 
+  Future<void> showLocalBanner({
+    required int id,
+    required String title,
+    required String body,
+    required Map<String, String> payload,
+  }) async {
+    if (!_initialized) return;
+    final encodedPayload = NotificationDeepLink.encodePayload(payload);
+    await _localNotifications.show(
+      id,
+      title,
+      body,
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'nazdikwala_default',
+          'Gloxal',
+          channelDescription:
+              'Order updates, delivery alerts, and announcements',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+        iOS: DarwinNotificationDetails(),
+      ),
+      payload: encodedPayload,
+    );
+  }
+
   Future<void> clearTokenRegistration() async {
     await FirebaseConfig.load();
     if (!DefaultFirebaseOptions.isConfigured) return;
@@ -131,7 +158,7 @@ class PushNotificationService {
       const NotificationDetails(
         android: AndroidNotificationDetails(
           'nazdikwala_default',
-          'Nazdikwala',
+          'Gloxal',
           channelDescription:
               'Order updates, delivery alerts, and announcements',
           importance: Importance.high,

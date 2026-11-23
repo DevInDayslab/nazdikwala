@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
@@ -95,7 +96,7 @@ class HomeLandingSection extends StatelessWidget {
               iconColor: AppColors.categoryFun,
               iconBgColor: AppColors.categoryFunBg,
               imageAsset: HomeCategoryAssets.fun,
-              onTap: () => onComingSoon?.call('Fun & events'),
+              onTap: () => context.push(AppRoutes.localEvents),
             ),
             HomeCategoryItem(
               icon: LucideIcons.building2,
@@ -240,7 +241,7 @@ class _LandingHeader extends StatelessWidget {
           const HomeBrandTitle(fontSizeDesign: 30),
           VGapPx(6),
           Text(
-            'Sab milega. Nazdik bhi, duniya bhar se bhi.',
+            AppConstants.tagline,
             textAlign: TextAlign.center,
             style: GoogleFonts.inter(
               fontSize: r.sp(13),

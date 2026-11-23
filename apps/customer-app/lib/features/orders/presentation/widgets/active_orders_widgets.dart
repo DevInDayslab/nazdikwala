@@ -9,8 +9,29 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../messages/presentation/messages_navigation.dart';
 import '../../application/orders_provider.dart';
+import '../../data/orders_formatters.dart';
 import '../../data/orders_models.dart';
 import 'orders_shared_widgets.dart';
+
+String activeOrderStatusMessage(ActiveOrder order) {
+  if (order.statusLabel != null && order.statusLabel!.isNotEmpty) {
+    return order.statusLabel!;
+  }
+  if (order.currentStage == OrderStage.delivered) {
+    if (order.activityType == OrderActivityType.pickup) {
+      return order.deliveredLabel ?? 'Picked up';
+    }
+    return order.deliveredLabel ?? 'Delivered';
+  }
+  return switch (order.currentStage) {
+    OrderStage.initiated => 'Requested',
+    OrderStage.confirmed => 'Confirmed',
+    OrderStage.packing => 'Packing',
+    OrderStage.outForDelivery => 'Out for delivery',
+    OrderStage.delivered =>
+      order.activityType == OrderActivityType.pickup ? 'Picked up' : 'Delivered',
+  };
+}
 
 class ActiveOrdersSliver extends StatelessWidget {
   const ActiveOrdersSliver({
@@ -89,6 +110,7 @@ class ActiveOrderTrackingCard extends ConsumerWidget {
             placeholderIcon: order.placeholderIcon,
             imageUrl: order.imageUrl,
             savedAmount: order.savedAmount,
+            dateLabel: OrdersFormatters.ordinalDate(order.placedAt),
             onTap: onOpen,
           ),
           if (order.items.isNotEmpty) ...[
@@ -127,14 +149,11 @@ class ActiveOrderTrackingCard extends ConsumerWidget {
           VGapPx(12),
           OrderFulfillmentStatusRow(
             activityType: order.activityType,
-            statusMessage: _statusMessage(order),
+            statusMessage: activeOrderStatusMessage(order),
           ),
           VGapPx(14),
           if (_delivered && alreadyReviewed)
-            OrderCenteredAction(
-              label: 'Order Again',
-              onTap: onReorder ?? () {},
-            )
+            OrderCenteredAction(label: 'Order Again', onTap: onReorder ?? () {})
           else if (_delivered)
             OrderCardActions(
               leftLabel: 'Rate Order',
@@ -154,27 +173,6 @@ class ActiveOrderTrackingCard extends ConsumerWidget {
         ],
       ),
     );
-  }
-
-  static String _statusMessage(ActiveOrder order) {
-    if (order.statusLabel != null && order.statusLabel!.isNotEmpty) {
-      return order.statusLabel!;
-    }
-    if (order.currentStage == OrderStage.delivered) {
-      if (order.activityType == OrderActivityType.pickup) {
-        return order.deliveredLabel ?? 'Picked up';
-      }
-      return order.deliveredLabel ?? 'Delivered';
-    }
-    return switch (order.currentStage) {
-      OrderStage.initiated => 'Requested',
-      OrderStage.confirmed => 'Confirmed',
-      OrderStage.packing => 'Packing',
-      OrderStage.outForDelivery => 'Out for delivery',
-      OrderStage.delivered => order.activityType == OrderActivityType.pickup
-          ? 'Picked up'
-          : 'Delivered',
-    };
   }
 }
 
@@ -204,6 +202,7 @@ class ActiveOrderSummaryCard extends StatelessWidget {
             placeholderIcon: order.placeholderIcon,
             imageUrl: order.imageUrl,
             savedAmount: order.savedAmount,
+            dateLabel: OrdersFormatters.ordinalDate(order.placedAt),
             onTap: onOpen,
           ),
           if (order.items.isNotEmpty) ...[
@@ -243,62 +242,65 @@ class OrderProgressTracker extends StatelessWidget {
   final bool needsPreparation;
 
   List<CustomerFulfillmentStep> get _steps => customerFulfillmentSteps(
-        activityType: activityType,
-        needsPreparation: needsPreparation,
-      );
+    activityType: activityType,
+    needsPreparation: needsPreparation,
+  );
 
-  int get _currentIndex =>
-      customerFulfillmentIndex(_steps, currentStage);
+  int get _currentIndex => customerFulfillmentIndex(_steps, currentStage);
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final current = _currentIndex;
-    final labels = _steps.map((step) => step.label).toList();
+    final steps = _steps;
+    final dotSize = r.rw(22);
+    final connectorColor = AppColors.success.withValues(alpha: 0.35);
 
-    return Column(
-      children: [
-        SizedBox(
-          height: r.rw(24),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final stepWidth = constraints.maxWidth / (labels.length - 1);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: List.generate(steps.length, (index) {
+        final isCompleted = index < current;
+        final isCurrent = index == current;
+        final showLeadingConnector = customerFulfillmentLeadingConnector(
+          index,
+          current,
+        );
+        final showTrailingConnector = customerFulfillmentTrailingConnector(
+          index,
+          current,
+          steps.length,
+        );
 
-              return Stack(
-                alignment: Alignment.centerLeft,
-                children: [
-                  Positioned(
-                    left: stepWidth * 0.5,
-                    right: stepWidth * 0.5,
-                    top: r.rw(11),
-                    child: Container(
-                      height: 2,
-                      color: AppColors.success.withValues(alpha: 0.35),
+        return Expanded(
+          child: Column(
+            children: [
+              SizedBox(
+                height: dotSize,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: showLeadingConnector
+                            ? Container(height: 2, color: connectorColor)
+                            : const SizedBox.shrink(),
+                      ),
                     ),
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: List.generate(labels.length, (index) {
-                      final isCompleted = index < current;
-                      final isCurrent = index == current;
-                      return _StageDot(
-                        isCompleted: isCompleted,
-                        isCurrent: isCurrent,
-                      );
-                    }),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-        VGapPx(8),
-        Row(
-          children: List.generate(labels.length, (index) {
-            final isCurrent = index == current;
-            return Expanded(
-              child: Text(
-                labels[index],
+                    _StageDot(isCompleted: isCompleted, isCurrent: isCurrent),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: showTrailingConnector
+                            ? Container(height: 2, color: connectorColor)
+                            : const SizedBox.shrink(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              VGapPx(8),
+              Text(
+                steps[index].label,
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -311,10 +313,10 @@ class OrderProgressTracker extends StatelessWidget {
                   height: 1.2,
                 ),
               ),
-            );
-          }),
-        ),
-      ],
+            ],
+          ),
+        );
+      }),
     );
   }
 }
@@ -421,9 +423,9 @@ class _DriverRow extends StatelessWidget {
           onTap: () => launchPhoneCall(
             driver.phone,
             onError: (message) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(message)),
-              );
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(message)));
             },
           ),
         ),

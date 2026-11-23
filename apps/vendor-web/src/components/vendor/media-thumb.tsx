@@ -1,7 +1,7 @@
 "use client";
 
 import { ImageIcon } from "lucide-react";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 
 import { resolveMediaUrl } from "@/lib/api-client";
 
@@ -11,6 +11,8 @@ type MediaThumbProps = {
   className: string;
   /** When the image is missing or fails to load, show initials or a generic icon. */
   fallback?: "initials" | "icon";
+  /** Applied only to the fallback, for example a gradient behind initials. */
+  fallbackStyle?: CSSProperties;
 };
 
 export function MediaThumb({
@@ -18,6 +20,7 @@ export function MediaThumb({
   initials,
   className,
   fallback = "initials",
+  fallbackStyle,
 }: MediaThumbProps) {
   const resolved = resolveMediaUrl(imageUrl);
   const [broken, setBroken] = useState(false);
@@ -40,6 +43,7 @@ export function MediaThumb({
       <span
         aria-hidden
         className={[className, "media-thumb-placeholder"].filter(Boolean).join(" ")}
+        style={fallbackStyle}
       >
         <ImageIcon size={20} strokeWidth={1.75} />
       </span>
@@ -50,6 +54,7 @@ export function MediaThumb({
     <span
       aria-hidden
       className={[className, "initials"].filter(Boolean).join(" ")}
+      style={fallbackStyle}
     >
       {initials?.trim() || "?"}
     </span>

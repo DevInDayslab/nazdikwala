@@ -27,6 +27,27 @@ function slugify(value: string) {
   return `c-${Math.abs(hash).toString(16)}`;
 }
 
+function normalizeProductPhotos(input: {
+  imageUrl?: string;
+  galleryImageUrls?: string[];
+}): { imageUrl: string | null; galleryUrls: string[] | null } {
+  const rawGallery =
+    input.galleryImageUrls?.map((url) => url.trim()).filter(Boolean) ?? [];
+  const primary = input.imageUrl?.trim();
+  const merged = [...rawGallery];
+  if (primary && !merged.includes(primary)) {
+    merged.unshift(primary);
+  }
+  if (merged.length === 0 && primary) {
+    merged.push(primary);
+  }
+  const galleryUrls = merged.slice(0, 5);
+  if (galleryUrls.length === 0) {
+    return { imageUrl: null, galleryUrls: null };
+  }
+  return { imageUrl: galleryUrls[0] ?? null, galleryUrls };
+}
+
 export class VendorCatalogService {
   constructor(
     private readonly repos: Repositories,
@@ -98,19 +119,79 @@ export class VendorCatalogService {
     return { data: sections.map(serializeCatalogSection) };
   }
 
-  async createCatalogSection(userId: string, name: string) {
+  async createCatalogSection(
+    userId: string,
+    input: { name: string; imageUrl?: string | null },
+  ) {
     const vendor = await this.requireOwnedVendor(userId);
-    const trimmed = name.trim();
+    const trimmed = input.name.trim();
     if (!trimmed) {
       throw badRequest("Category name is required");
     }
-    const sectionId = await this.findOrCreateSection(vendor.id, trimmed);
+    const sectionId = await this.findOrCreateSection(vendor.id, trimmed, {
+      imageUrl: input.imageUrl,
+    });
     const sections = await this.repos.catalog.listSectionsByVendor(vendor.id);
     const section = sections.find((entry) => entry.id === sectionId);
     if (!section) {
       throw conflict("Category could not be created");
     }
     return serializeCatalogSection(section);
+  }
+
+  async updateCatalogSection(
+    userId: string,
+    sectionId: string,
+    input: { name?: string; imageUrl?: string | null },
+  ) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const section = await this.repos.catalog.findSectionForVendor(
+      sectionId,
+      vendor.id,
+    );
+    if (!section || !section.isActive) {
+      throw notFound("Category not found");
+    }
+    const patch: {
+      name?: string;
+      slug?: string;
+      imageUrl?: string | null;
+    } = {};
+    if (input.name !== undefined) {
+      const trimmed = input.name.trim();
+      if (!trimmed) {
+        throw badRequest("Category name is required");
+      }
+      patch.name = trimmed;
+      patch.slug = slugify(trimmed);
+    }
+    if (input.imageUrl !== undefined) {
+      patch.imageUrl = input.imageUrl;
+    }
+    const updated = await this.repos.catalog.updateSection(
+      sectionId,
+      vendor.id,
+      patch,
+    );
+    if (!updated) {
+      throw notFound("Category not found");
+    }
+    return serializeCatalogSection(updated);
+  }
+
+  async reorderCatalogSections(userId: string, sectionIds: string[]) {
+    const vendor = await this.requireOwnedVendor(userId);
+    const sections = await this.repos.catalog.listSectionsByVendor(vendor.id);
+    const activeIds = new Set(sections.map((entry) => entry.id));
+    if (
+      sectionIds.length !== activeIds.size ||
+      !sectionIds.every((id) => activeIds.has(id))
+    ) {
+      throw badRequest("sectionIds must list every active catalog section once");
+    }
+    await this.repos.catalog.reorderSections(vendor.id, sectionIds);
+    const next = await this.repos.catalog.listSectionsByVendor(vendor.id);
+    return { data: next.map(serializeCatalogSection) };
   }
 
   async deleteCatalogSection(userId: string, sectionId: string) {
@@ -135,6 +216,7 @@ export class VendorCatalogService {
       description?: string;
       subtitle?: string;
       imageUrl?: string;
+      galleryImageUrls?: string[];
       quantityLabel?: string;
       catalogSectionId?: string;
       sectionName?: string;
@@ -152,6 +234,8 @@ export class VendorCatalogService {
     if (vendor.vendorKind !== "SHOP") {
       throw badRequest("Products can only be added to shop vendors");
     }
+
+    const photos = normalizeProductPhotos(input);
 
     let catalogSectionId = input.catalogSectionId ?? null;
     if (input.sectionName?.trim()) {
@@ -182,7 +266,8 @@ export class VendorCatalogService {
       mrp: fromMinorUnits(input.mrpMinor),
       description: input.description ?? master?.description ?? null,
       subtitle: input.subtitle ?? master?.brand ?? null,
-      imageUrl: input.imageUrl ?? master?.imageUrl ?? null,
+      imageUrl: photos.imageUrl ?? master?.imageUrl ?? null,
+      galleryUrls: photos.galleryUrls,
       quantityLabel: input.quantityLabel ?? master?.quantityLabel ?? null,
       catalogSectionId,
       isVeg: input.isVeg ?? master?.isVeg ?? null,
@@ -217,6 +302,7 @@ export class VendorCatalogService {
       description?: string;
       subtitle?: string;
       imageUrl?: string;
+      galleryImageUrls?: string[];
       quantityLabel?: string;
       catalogSectionId?: string | null;
       sectionName?: string;
@@ -230,6 +316,17 @@ export class VendorCatalogService {
     },
   ) {
     const { vendor, product } = await this.requireProduct(userId, productId);
+
+    const photos =
+      input.imageUrl !== undefined || input.galleryImageUrls !== undefined
+        ? normalizeProductPhotos({
+            imageUrl: input.imageUrl ?? product.imageUrl ?? undefined,
+            galleryImageUrls:
+              input.galleryImageUrls ??
+              product.galleryUrls ??
+              (product.imageUrl ? [product.imageUrl] : undefined),
+          })
+        : null;
 
     let catalogSectionId = input.catalogSectionId;
     if (input.sectionName !== undefined) {
@@ -268,7 +365,11 @@ export class VendorCatalogService {
         ? { description: input.description }
         : {}),
       ...(input.subtitle !== undefined ? { subtitle: input.subtitle } : {}),
-      ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
+      ...(photos
+        ? { imageUrl: photos.imageUrl, galleryUrls: photos.galleryUrls }
+        : input.imageUrl !== undefined
+          ? { imageUrl: input.imageUrl }
+          : {}),
       ...(input.quantityLabel !== undefined
         ? { quantityLabel: input.quantityLabel }
         : {}),
@@ -406,7 +507,11 @@ export class VendorCatalogService {
     return master;
   }
 
-  private async findOrCreateSection(vendorId: string, name: string) {
+  private async findOrCreateSection(
+    vendorId: string,
+    name: string,
+    options?: { imageUrl?: string | null },
+  ) {
     const slug = slugify(name);
     const existing = await this.repos.catalog.findSectionByVendorSlug(
       vendorId,
@@ -416,12 +521,21 @@ export class VendorCatalogService {
       if (!existing.isActive) {
         await this.repos.catalog.setSectionActive(existing.id, true);
       }
+      if (options?.imageUrl) {
+        await this.repos.catalog.updateSection(existing.id, vendorId, {
+          imageUrl: options.imageUrl,
+        });
+      }
       return existing.id;
     }
+    const sortOrder =
+      (await this.repos.catalog.maxSectionSortOrder(vendorId)) + 1;
     const section = await this.repos.catalog.createSection({
       vendorId,
       name,
       slug,
+      imageUrl: options?.imageUrl ?? null,
+      sortOrder,
     });
     return section.id;
   }

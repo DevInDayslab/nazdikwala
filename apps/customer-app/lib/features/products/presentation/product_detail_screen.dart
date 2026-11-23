@@ -159,7 +159,7 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
   }
 
   Future<void> _share() async {
-    final text = '${product.name} from ${product.seller.name} on Nazdikwala';
+    final text = '${product.name} from ${product.seller.name} on Gloxal';
     await SharePlus.instance.share(ShareParams(text: text));
   }
 
@@ -184,12 +184,6 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
       ..showSnackBar(
         SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
       );
-  }
-
-  void _openSearch() {
-    if (GoRouter.maybeOf(context) != null) {
-      context.go(AppRoutes.search);
-    }
   }
 
   void _openShop() {
@@ -293,17 +287,6 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ListTile(
-                  leading: Icon(
-                    LucideIcons.search,
-                    color: AppColors.homeNavActive,
-                  ),
-                  title: const Text('Search'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _openSearch();
-                  },
-                ),
                 ListTile(
                   leading: Icon(
                     LucideIcons.info,

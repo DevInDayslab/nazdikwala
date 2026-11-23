@@ -1,6 +1,6 @@
 "use client";
 
-import { RefreshCw, Unplug } from "lucide-react";
+import { Activity, KeyRound, RefreshCw, Unplug } from "lucide-react";
 
 import { BusyButtonLabel } from "@/components/vendor/ui";
 
@@ -12,15 +12,59 @@ export function BillingBabaConnectedToolbar({
   isBusy,
   onDisconnect,
   onResync,
+  onTestConnection,
+  onRotateCredentials,
+  showRotate,
 }: {
   busyKind: BusyKind;
   className?: string;
   isBusy: boolean;
   onDisconnect: () => void;
   onResync: () => void;
+  onTestConnection: () => void;
+  onRotateCredentials: () => void;
+  showRotate: boolean;
 }) {
   return (
     <div className={className}>
+      <button
+        className="integration-action-btn integration-action-btn--info"
+        disabled={isBusy}
+        onClick={onTestConnection}
+        type="button"
+      >
+        <Activity
+          aria-hidden
+          className="integration-action-btn-icon"
+          size={15}
+          strokeWidth={1.75}
+        />
+        <BusyButtonLabel
+          busy={busyKind === "ping"}
+          busyLabel="Testing…"
+          label="Test connection"
+        />
+      </button>
+      {showRotate ? (
+        <button
+          className="integration-action-btn integration-action-btn--info"
+          disabled={isBusy}
+          onClick={onRotateCredentials}
+          type="button"
+        >
+          <KeyRound
+            aria-hidden
+            className="integration-action-btn-icon"
+            size={15}
+            strokeWidth={1.75}
+          />
+          <BusyButtonLabel
+            busy={busyKind === "rotate"}
+            busyLabel="Rotating…"
+            label="Rotate credentials"
+          />
+        </button>
+      ) : null}
       <button
         className="integration-action-btn integration-action-btn--info"
         disabled={isBusy}

@@ -1,17 +1,19 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/media/image_crop_spec.dart';
 import '../../../core/media/picked_image.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../onboarding/presentation/shop_photo_crop_screen.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../onboarding/domain/vendor_business_category.dart';
 import '../domain/catalog_item.dart';
 import '../domain/vendor_product.dart';
+import 'catalog_product_image.dart';
 
 /// Add or edit a catalogue item (local preview until product APIs exist).
 class AddEditItemScreen extends StatefulWidget {
@@ -33,7 +35,7 @@ class AddEditItemScreen extends StatefulWidget {
   final List<String>? categories;
   final ValueChanged<CatalogItem>? onSave;
   final VoidCallback? onBack;
-  final Future<void> Function(String name)? onAddCategory;
+  final Future<void> Function(String name, {String? imagePath})? onAddCategory;
 
   /// Test seam for photo picking. Defaults to [ImagePicker].
   final Future<String?> Function(ImageSource source)? onPickPhoto;
@@ -54,7 +56,8 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
   late String _category;
   late bool _isActive;
   late bool _requiresPreparation;
-  String? _photoPath;
+  List<String> _photoPaths = [];
+  int _selectedPhotoIndex = 0;
   String? _masterProductId;
   String? _masterProductName;
   late final TextEditingController _masterSearchController;
@@ -89,6 +92,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
         VendorBusinessCategories.requiresPreparationDefault(widget.categorySlug);
     _masterProductId = item?.masterProductId;
     _masterProductName = item?.masterProductName;
+    _photoPaths = photoUrlsForCatalogItem(item);
     _masterSearchController = TextEditingController();
     _titleController.addListener(_onFormChanged);
     _priceController.addListener(_onFormChanged);
@@ -146,7 +150,10 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
       priceLabel: '₹$price',
       category: _category,
       isAvailable: _isActive,
-      imageUrl: _photoPath ?? existing?.imageUrl,
+      imageUrl: _photoPaths.isNotEmpty
+          ? _photoPaths.first
+          : existing?.imageUrl,
+      galleryImageUrls: _photoPaths,
       masterProductId: _masterProductId,
       masterProductName: _masterProductName,
       mrpRupees: mrp,
@@ -160,7 +167,13 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
     Navigator.of(context).pop(item);
   }
 
-  Future<void> _openPhotoPicker() async {
+  String get _productDisplayName {
+    final title = _titleController.text.trim();
+    if (title.isNotEmpty) return title;
+    return widget.initialItem?.name ?? 'Item';
+  }
+
+  Future<void> _openPhotoPicker({int? replaceIndex}) async {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       backgroundColor: AppColors.surface,
@@ -247,7 +260,16 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
         : await _pickAndImportPhoto(source);
 
     if (!mounted || path == null) return;
-    setState(() => _photoPath = path);
+    setState(() {
+      if (replaceIndex != null && replaceIndex < _photoPaths.length) {
+        _photoPaths[replaceIndex] = path;
+        _selectedPhotoIndex = replaceIndex;
+        return;
+      }
+      if (_photoPaths.length >= kMaxCatalogProductPhotos) return;
+      _photoPaths = [..._photoPaths, path];
+      _selectedPhotoIndex = _photoPaths.length - 1;
+    });
   }
 
   Future<String?> _pickAndImportPhoto(ImageSource source) async {
@@ -257,7 +279,17 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
         requestFullMetadata: false,
       );
       if (picked == null) return null;
-      return importPickedImage(picked.path);
+      final imported = await importPickedImage(picked.path);
+      if (!mounted) return null;
+      final cropped = await Navigator.of(context).push<String>(
+        MaterialPageRoute(
+          builder: (_) => ShopPhotoCropScreen(
+            sourcePath: imported,
+            spec: ImageCropSpec.catalogProduct,
+          ),
+        ),
+      );
+      return cropped;
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -424,15 +456,17 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
   }
 
   Future<void> _enhancePhoto() async {
-    final path = _photoPath;
+    if (_photoPaths.isEmpty || _enhancing) return;
+    final index = _selectedPhotoIndex.clamp(0, _photoPaths.length - 1);
+    final path = _photoPaths[index];
     final enhance = widget.onEnhancePhoto;
-    if (path == null || enhance == null || _enhancing) return;
+    if (enhance == null) return;
     setState(() => _enhancing = true);
     try {
       final next = await enhance(path);
       if (!mounted) return;
       if (next != null && next.isNotEmpty) {
-        setState(() => _photoPath = next);
+        setState(() => _photoPaths[index] = next);
       }
     } catch (error) {
       if (!mounted) return;
@@ -489,12 +523,28 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _PhotoUploadCard(
-                        photoPath: _photoPath,
-                        onTap: _openPhotoPicker,
+                      _ProductPhotoGallery(
+                        productName: _productDisplayName,
+                        photoPaths: _photoPaths,
+                        selectedIndex: _selectedPhotoIndex,
+                        onSelect: (index) =>
+                            setState(() => _selectedPhotoIndex = index),
+                        onAddPhoto: _photoPaths.length >= kMaxCatalogProductPhotos
+                            ? null
+                            : () => _openPhotoPicker(),
+                        onEditPhoto: _photoPaths.isEmpty
+                            ? null
+                            : () => _openPhotoPicker(
+                                replaceIndex: _selectedPhotoIndex.clamp(
+                                  0,
+                                  _photoPaths.length - 1,
+                                ),
+                              ),
+                        onTapEmpty: () => _openPhotoPicker(),
                         enhancing: _enhancing,
                         onEnhance:
-                            widget.onEnhancePhoto == null || _photoPath == null
+                            widget.onEnhancePhoto == null ||
+                                _photoPaths.isEmpty
                             ? null
                             : _enhancePhoto,
                       ),
@@ -724,51 +774,67 @@ class _BackButton extends StatelessWidget {
   }
 }
 
-class _PhotoUploadCard extends StatelessWidget {
-  const _PhotoUploadCard({
-    required this.photoPath,
-    required this.onTap,
+class _ProductPhotoGallery extends ConsumerWidget {
+  const _ProductPhotoGallery({
+    required this.productName,
+    required this.photoPaths,
+    required this.selectedIndex,
+    required this.onSelect,
+    required this.onTapEmpty,
+    this.onAddPhoto,
+    this.onEditPhoto,
     this.onEnhance,
     this.enhancing = false,
   });
 
-  final String? photoPath;
-  final VoidCallback onTap;
+  final String productName;
+  final List<String> photoPaths;
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onTapEmpty;
+  final VoidCallback? onAddPhoto;
+  final VoidCallback? onEditPhoto;
   final VoidCallback? onEnhance;
   final bool enhancing;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final r = context.r;
-    final hasPhoto = photoPath != null;
+    final radius = BorderRadius.circular(r.rw(18));
+    final hasPhotos = photoPaths.isNotEmpty;
+    final safeIndex = hasPhotos
+        ? selectedIndex.clamp(0, photoPaths.length - 1)
+        : 0;
+    final activeUrl = hasPhotos ? photoPaths[safeIndex] : null;
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Material(
           color: const Color(0xFFF3F4F7),
-          borderRadius: BorderRadius.circular(r.rw(18)),
+          borderRadius: radius,
           child: InkWell(
             key: const Key('item_photo_picker'),
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(r.rw(18)),
+            onTap: hasPhotos ? null : onTapEmpty,
+            borderRadius: radius,
             child: Ink(
               height: r.rh(168),
               decoration: BoxDecoration(
                 color: const Color(0xFFF3F4F7),
-                borderRadius: BorderRadius.circular(r.rw(18)),
+                borderRadius: radius,
                 border: Border.all(color: AppColors.border),
               ),
-              child: hasPhoto
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(r.rw(18)),
-                      child: Image.file(
-                        File(photoPath!),
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                        height: double.infinity,
-                      ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (hasPhotos)
+                    CatalogProductImageFill(
+                      name: productName,
+                      imageUrl: activeUrl,
+                      borderRadius: radius,
                     )
-                  : Column(
+                  else
+                    Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
@@ -787,7 +853,7 @@ class _PhotoUploadCard extends StatelessWidget {
                         ),
                         VGapPx(4),
                         Text(
-                          'AI Camera or Gallery',
+                          'AI Camera or Gallery · up to $kMaxCatalogProductPhotos',
                           style: GoogleFonts.inter(
                             fontSize: r.sp(12),
                             fontWeight: FontWeight.w500,
@@ -796,9 +862,65 @@ class _PhotoUploadCard extends StatelessWidget {
                         ),
                       ],
                     ),
+                  if (onEditPhoto != null)
+                    Positioned(
+                      top: r.rh(10),
+                      right: r.rw(10),
+                      child: _PhotoOverlayButton(
+                        key: const Key('item_photo_edit'),
+                        icon: LucideIcons.pencil,
+                        onTap: onEditPhoto!,
+                      ),
+                    ),
+                  if (onAddPhoto != null)
+                    Positioned(
+                      bottom: r.rh(10),
+                      right: r.rw(10),
+                      child: _PhotoOverlayButton(
+                        key: const Key('item_photo_add'),
+                        icon: LucideIcons.plus,
+                        onTap: onAddPhoto!,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
+        if (photoPaths.length > 1) ...[
+          VGapPx(10),
+          SizedBox(
+            height: r.rh(56),
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: photoPaths.length,
+              separatorBuilder: (_, _) => HGapPx(8),
+              itemBuilder: (context, index) {
+                final selected = index == safeIndex;
+                return GestureDetector(
+                  onTap: () => onSelect(index),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(r.rw(10)),
+                      border: Border.all(
+                        color: selected
+                            ? AppColors.brandOrange
+                            : AppColors.border,
+                        width: selected ? 2 : 1,
+                      ),
+                    ),
+                    child: CatalogProductImage(
+                      name: productName,
+                      imageUrl: photoPaths[index],
+                      size: r.rw(54),
+                      radius: r.rw(9),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
         if (onEnhance != null) ...[
           VGapPx(8),
           TextButton(
@@ -807,6 +929,35 @@ class _PhotoUploadCard extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _PhotoOverlayButton extends StatelessWidget {
+  const _PhotoOverlayButton({
+    super.key,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Material(
+      color: Colors.black.withValues(alpha: 0.45),
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Padding(
+          padding: EdgeInsets.all(r.rw(8)),
+          child: Icon(icon, size: r.sp(18), color: Colors.white),
+        ),
+      ),
     );
   }
 }

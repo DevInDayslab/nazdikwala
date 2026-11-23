@@ -10,6 +10,7 @@ import {
   TableLoadingSkeleton,
   ContentLoadingSkeleton,
 } from "@/components/vendor/loading-skeletons";
+import { BrandLogo } from "@/components/brand-logo";
 import { VENDOR_NAV_ITEMS } from "@/lib/vendor-nav";
 import { loadingVariantForPath, type LoadingVariant } from "@/lib/loading-variant";
 
@@ -82,10 +83,11 @@ export function VendorShellSkeleton() {
     <div className="vendor-layout" aria-busy="true">
       <aside aria-hidden className="vendor-sidebar skeleton-sidebar">
         <div className="sidebar-brand">
-          <p className="sidebar-logo">
-            <span className="logo-nazdik">nazdik</span>
-            <span className="logo-wala">wala</span>
-          </p>
+          <BrandLogo
+            className="sidebar-logo brand-logo"
+            height={40}
+            variant="wordmark"
+          />
         </div>
         <nav className="sidebar-nav">
           {VENDOR_NAV_ITEMS.map((item) => (

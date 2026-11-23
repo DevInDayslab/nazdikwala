@@ -1,13 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/location/location_provider.dart';
 import '../../../core/routing/app_back.dart';
-import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
@@ -18,7 +18,13 @@ import '../../discovery/application/discovery_provider.dart';
 import '../../discovery/application/discovery_radius.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
 import '../../discovery/presentation/premium_radius_chips.dart';
+import '../../home/presentation/widgets/home_search_bar.dart';
+import '../../home/presentation/widgets/home_search_overlay.dart';
+import '../../products/presentation/product_navigation.dart';
 import '../../profile/application/profile_provider.dart';
+import '../../search/application/search_provider.dart';
+import '../../search/data/search_models.dart';
+import '../../visual_search/presentation/visual_search_camera_modal.dart';
 import '../data/shops_mock_data.dart';
 import '../data/shops_models.dart';
 import 'widgets/shops_cards.dart';
@@ -47,14 +53,67 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
   bool _underOneKmSelected = false;
   bool _minRatingSelected = false;
   bool _didAutoRetry = false;
+  late final TextEditingController _searchController;
+  late final FocusNode _searchFocus;
+  final LayerLink _searchLayerLink = LayerLink();
 
   @override
   void initState() {
     super.initState();
+    _searchController = TextEditingController();
+    _searchFocus = FocusNode();
     if (widget.initialLateNight) {
       _lateNightSelected = true;
     }
     Future.microtask(() => ref.read(geoLocationProvider.future));
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    ref.read(homeDebouncedSearchQueryProvider.notifier).setQuery(value);
+  }
+
+  Future<void> _submitSearch(String query) {
+    final trimmed = query.trim();
+    _searchController
+      ..text = trimmed
+      ..selection = TextSelection.collapsed(offset: trimmed.length);
+    ref
+        .read(homeDebouncedSearchQueryProvider.notifier)
+        .setQueryImmediate(trimmed);
+    if (trimmed.isEmpty) {
+      return Future.value();
+    }
+    _searchFocus.unfocus();
+    return ref.read(searchProvider.notifier).rememberRecent(trimmed);
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    _searchFocus.unfocus();
+    ref.read(homeDebouncedSearchQueryProvider.notifier).clear();
+  }
+
+  void _onSearchResultTap(SearchResultItem item) {
+    _searchFocus.unfocus();
+    if (item.adId != null) {
+      unawaited(ref.read(adTrackingProvider).trackClick(item.adId!));
+    }
+    final productId = item.productId;
+    if (productId != null && productId.isNotEmpty) {
+      openProductDetail(context, productId);
+      return;
+    }
+    final shopId = item.shopId;
+    if (shopId != null && shopId.isNotEmpty) {
+      openShopDetail(context, shopId);
+    }
   }
 
   Set<ShopsQuickFilterType> get _selectedQuickFilters {
@@ -117,17 +176,21 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
     return refreshDiscovery(ref, params: _queryParams);
   }
 
-  void _openSearch() {
-    context.go(AppRoutes.search);
-  }
-
   Widget _buildHeader(AppResponsive r) {
     return Padding(
       padding: r.headerPadding(),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const AppBackButton(),
+          AppBackButton(
+            onPressed: () {
+              if (_searchController.text.trim().isNotEmpty) {
+                _clearSearch();
+                return;
+              }
+              popOrGoHome(context);
+            },
+          ),
           SizedBox(width: r.headerBackGap),
           Expanded(
             child: Column(
@@ -273,29 +336,54 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
       backgroundColor: AppColors.homeBg,
       body: SafeArea(
         bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildHeader(r),
-            VGapPx(12),
-            ShopsSearchBar(onTap: _openSearch),
-            VGapPx(12),
-            ShopsFilterChips(
-              selected: _selectedFilter,
-              onSelected: (value) => setState(() => _selectedFilter = value),
-            ),
-            if (ref.watch(isPremiumProvider)) ...[
-              VGapPx(10),
-              PremiumRadiusChips(
-                selectedMeters: ref.watch(premiumRadiusMetersProvider),
-                onSelected: (meters) => ref
-                    .read(premiumRadiusMetersProvider.notifier)
-                    .setRadiusMeters(meters),
-              ),
-            ],
-            VGapPx(12),
-            Expanded(
-              child: discovery.when(
+        child: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _searchController,
+          builder: (context, value, _) {
+            final showResults = value.text.trim().isNotEmpty;
+            return PopScope(
+              canPop: !showResults,
+              onPopInvokedWithResult: (didPop, _) {
+                if (!didPop) {
+                  _clearSearch();
+                }
+              },
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildHeader(r),
+                      VGapPx(12),
+                      CompositedTransformTarget(
+                        link: _searchLayerLink,
+                        child: HomeSearchBar(
+                          controller: _searchController,
+                          focusNode: _searchFocus,
+                          onSubmitted: _submitSearch,
+                          onChanged: _onSearchChanged,
+                          onCameraTap: () =>
+                              VisualSearchCameraModal.show(context),
+                        ),
+                      ),
+                      VGapPx(12),
+                      ShopsFilterChips(
+                        selected: _selectedFilter,
+                        onSelected: (value) =>
+                            setState(() => _selectedFilter = value),
+                      ),
+                      if (ref.watch(isPremiumProvider)) ...[
+                        VGapPx(10),
+                        PremiumRadiusChips(
+                          selectedMeters: ref.watch(premiumRadiusMetersProvider),
+                          onSelected: (meters) => ref
+                              .read(premiumRadiusMetersProvider.notifier)
+                              .setRadiusMeters(meters),
+                        ),
+                      ],
+                      VGapPx(12),
+                      Expanded(
+                        child: discovery.when(
                 skipLoadingOnReload: true,
                 loading: () => const SkeletonListBody(),
                 error: (error, _) {
@@ -416,9 +504,27 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
                     allShops: allShops,
                   );
                 },
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (showResults)
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _clearSearch,
+                      ),
+                    ),
+                  HomeSearchOverlay(
+                    layerLink: _searchLayerLink,
+                    controller: _searchController,
+                    onClose: _clearSearch,
+                    onResultTap: _onSearchResultTap,
+                  ),
+                ],
               ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );

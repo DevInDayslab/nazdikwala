@@ -45,7 +45,7 @@ void main() {
     expect(find.text('Credit / Debit Card'), findsNothing);
     expect(find.text('Netbanking'), findsNothing);
     expect(
-      find.textContaining('Nazdikwala does not hold this money'),
+      find.textContaining('Gloxal does not hold this money'),
       findsOneWidget,
     );
   });

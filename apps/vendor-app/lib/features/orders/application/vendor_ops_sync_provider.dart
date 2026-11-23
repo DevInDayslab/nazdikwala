@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_connectivity_recovery.dart';
 import '../../../core/network/chat_sse_client.dart';
 import '../../dashboard/application/dashboard_provider.dart';
 import '../application/orders_provider.dart';
@@ -41,6 +42,7 @@ class VendorOpsSyncNotifier extends Notifier<bool> {
   }
 
   Future<void> refreshAll() async {
+    await ensureApiReachable(ref);
     await Future.wait([
       ref.read(ordersProvider.notifier).refresh(),
       ref.read(dashboardProvider.notifier).refresh(),

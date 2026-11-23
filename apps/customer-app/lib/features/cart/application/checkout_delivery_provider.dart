@@ -32,6 +32,7 @@ final checkoutVendorFulfillmentProvider =
       deliveryFeeMinor: vendor.deliveryFeeMinor,
       supportsFastDelivery: vendor.supportsFastDelivery,
       fastDeliverySurchargeMinor: vendor.fastDeliverySurchargeMinor,
+      operationalStatus: vendor.operationalStatus,
     );
   },
 );

@@ -39,7 +39,7 @@ void main() {
     await tester.pump(apiOfflineBannerDebounce);
     expect(find.byKey(const Key('api_offline_banner')), findsOneWidget);
     expect(
-      find.text("Can't reach Nazdikwala. Check your internet connection."),
+      find.text("Can't reach Gloxal. Check your internet connection."),
       findsOneWidget,
     );
 

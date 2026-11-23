@@ -15,7 +15,7 @@ Future<void> collectRazorpayForOrder({
       keyId: session.keyId,
       amountMinor: session.amountMinor,
       orderId: session.razorpayOrderId,
-      name: 'Nazdikwala',
+      name: 'Gloxal',
       contact: contact,
       email: email,
       customerName: customerName,

@@ -469,34 +469,21 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
 
     setState(() => _submitting = true);
     final messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref.read(ordersProvider.notifier).submitReview(
-            widget.orderId,
-            rating: rating,
-            comment: _commentController.text,
-          );
-      if (!mounted) return;
-      Navigator.of(context).pop();
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Thank you for your review'),
-            behavior: SnackBarBehavior.floating,
-          ),
+    await ref.read(ordersProvider.notifier).submitReview(
+          widget.orderId,
+          rating: rating,
+          comment: _commentController.text,
         );
-    } on Object catch (error) {
-      if (!mounted) return;
-      setState(() => _submitting = false);
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(error.toString()),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-    }
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Thank you for your review'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 
   @override
@@ -603,6 +590,19 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
             ),
           ),
           VGapPx(16),
+          TextButton(
+            key: const Key('rate-order-sheet-skip'),
+            onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+            child: Text(
+              'Not now',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                fontWeight: FontWeight.w600,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ),
+          VGapPx(4),
           SizedBox(
             width: double.infinity,
             height: r.rh(48),

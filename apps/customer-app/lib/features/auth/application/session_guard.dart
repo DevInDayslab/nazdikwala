@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/auth/access_token_lifetime.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/routing/routes.dart';
 import '../../onboarding/application/onboarding_provider.dart';
@@ -10,9 +11,17 @@ import 'auth_provider.dart';
 /// Ensures the app has a usable API session before protected mutations.
 Future<void> ensureApiSession(WidgetRef ref) async {
   final tokenStorage = ref.read(tokenStorageProvider);
-  final accessToken = tokenStorage.accessTokenOrNull;
-  if (accessToken != null && accessToken.isNotEmpty) {
+  final accessToken = await tokenStorage.getAccessToken();
+  final refreshToken = await tokenStorage.getRefreshToken();
+  final hasRefresh = refreshToken != null && refreshToken.isNotEmpty;
+
+  if (!accessTokenNeedsRefresh(accessToken) ||
+      (!hasRefresh && accessToken != null && accessToken.isNotEmpty)) {
     return;
+  }
+
+  if (!hasRefresh) {
+    throw const SessionExpiredException();
   }
 
   final refreshed = await ref.read(apiClientProvider).refreshSession();

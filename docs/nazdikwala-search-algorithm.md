@@ -16,7 +16,7 @@ WHERE vendor.verification_status = 'VERIFIED'
 
 **Distance**: bounding-box first (cheap index-friendly filter on lat/lng ranges), then haversine on the surviving rows for exact distance + final sort. Don't reach for PostGIS — not needed at this scale, per the architecture doc.
 
-**Open Now filter**: check `vendor_operating_hours` for today's row against current time. **Handle overnight hours** — a vendor with `closes_at < opens_at` (e.g. opens 6PM, closes 2AM) is open right now if either (a) today's row and current time is between `opens_at` and midnight, or (b) yesterday's row and current time is between midnight and its `closes_at`. A plain `BETWEEN opens_at AND closes_at` breaks for exactly this case — test it explicitly with a late-night vendor, not just a normal 9-to-9 one.
+**Open Now filter**: `operational_status IN ('OPEN', 'BUSY')` is authoritative — vendors can go live outside configured hours from the home screen (with an in-app warning). Weekly `vendor_operating_hours` are for display, defaults, and the outside-hours prompt only, not a hard gate once the vendor picks Open or Busy. **Closed** always drops the shop from this filter. Overnight-hour math still applies when computing schedule context for warnings.
 
 ---
 

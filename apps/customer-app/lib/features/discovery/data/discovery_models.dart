@@ -42,6 +42,7 @@ class DiscoveryVendor {
     this.distance,
     this.distanceMeters,
     this.isOpen = false,
+    this.operationalStatus,
     this.openTill,
     this.opensAt,
     this.isLateNight = false,
@@ -85,6 +86,7 @@ class DiscoveryVendor {
       distance: json['distance'] as String?,
       distanceMeters: (json['distanceMeters'] as num?)?.round(),
       isOpen: json['isOpen'] as bool? ?? false,
+      operationalStatus: json['operationalStatus'] as String?,
       openTill: json['openTill'] as String?,
       opensAt: json['opensAt'] as String?,
       isLateNight: json['isLateNight'] as bool? ?? false,
@@ -131,6 +133,7 @@ class DiscoveryVendor {
   final String? distance;
   final int? distanceMeters;
   final bool isOpen;
+  final String? operationalStatus;
   final String? openTill;
   final String? opensAt;
   final bool isLateNight;

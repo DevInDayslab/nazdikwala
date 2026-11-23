@@ -97,6 +97,33 @@ class SavedAddress {
       if (longitude != null) 'longitude': longitude,
     };
   }
+
+  static String _norm(String value) =>
+      value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+  /// Same delivery location (ignores label and default flag).
+  bool isDuplicateOf(SavedAddress other) {
+    return _norm(houseNumber) == _norm(other.houseNumber) &&
+        _norm(street) == _norm(other.street) &&
+        _norm(city) == _norm(other.city) &&
+        _norm(pincode) == _norm(other.pincode);
+  }
+
+  /// One entry per physical address for profile UI lists.
+  static List<SavedAddress> dedupe(List<SavedAddress> addresses) {
+    final kept = <SavedAddress>[];
+    for (final address in addresses) {
+      final index = kept.indexWhere((item) => item.isDuplicateOf(address));
+      if (index >= 0) {
+        if (address.isDefault && !kept[index].isDefault) {
+          kept[index] = address;
+        }
+        continue;
+      }
+      kept.add(address);
+    }
+    return kept;
+  }
 }
 
 class FavoriteShop {

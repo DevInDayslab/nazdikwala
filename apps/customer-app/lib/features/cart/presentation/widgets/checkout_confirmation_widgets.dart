@@ -622,6 +622,19 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
   final bool isMarkingPaid;
   final String? qrUrl;
 
+  bool get _hasSellerQr => qrUrl != null && qrUrl!.trim().isNotEmpty;
+
+  SellerTokenPaymentTab get _effectiveTab {
+    return switch (selectedTab) {
+      SellerTokenPaymentTab.qrCode when !_hasSellerQr => SellerTokenPaymentTab.upi,
+      SellerTokenPaymentTab.bankTransfer when bankDetails.isEmpty =>
+        SellerTokenPaymentTab.upi,
+      _ => selectedTab,
+    };
+  }
+
+  bool get _showPaymentTabs => _hasSellerQr || bankDetails.isNotEmpty;
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
@@ -637,28 +650,30 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              _PaymentTab(
-                label: 'UPI',
-                selected: selectedTab == SellerTokenPaymentTab.upi,
-                onTap: () => onTabSelected(SellerTokenPaymentTab.upi),
-              ),
-              _PaymentTab(
-                label: 'QR Code',
-                selected: selectedTab == SellerTokenPaymentTab.qrCode,
-                onTap: () => onTabSelected(SellerTokenPaymentTab.qrCode),
-              ),
-              if (bankDetails.isNotEmpty)
+          if (_showPaymentTabs)
+            Row(
+              children: [
                 _PaymentTab(
-                  label: 'Bank Transfer',
-                  selected: selectedTab == SellerTokenPaymentTab.bankTransfer,
-                  onTap: () => onTabSelected(SellerTokenPaymentTab.bankTransfer),
+                  label: 'UPI',
+                  selected: _effectiveTab == SellerTokenPaymentTab.upi,
+                  onTap: () => onTabSelected(SellerTokenPaymentTab.upi),
                 ),
-            ],
-          ),
-          VGapPx(14),
-          _buildTabContent(context),
+                if (_hasSellerQr)
+                  _PaymentTab(
+                    label: 'QR Code',
+                    selected: _effectiveTab == SellerTokenPaymentTab.qrCode,
+                    onTap: () => onTabSelected(SellerTokenPaymentTab.qrCode),
+                  ),
+                if (bankDetails.isNotEmpty)
+                  _PaymentTab(
+                    label: 'Bank Transfer',
+                    selected: _effectiveTab == SellerTokenPaymentTab.bankTransfer,
+                    onTap: () => onTabSelected(SellerTokenPaymentTab.bankTransfer),
+                  ),
+              ],
+            ),
+          if (_showPaymentTabs) VGapPx(14),
+          _buildTabContent(context, _effectiveTab),
           VGapPx(14),
           Container(
             width: double.infinity,
@@ -684,7 +699,7 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
                 HGapPx(8),
                 Expanded(
                   child: Text(
-                    'Payment goes directly to the seller. Nazdikwala does not hold this payment.',
+                    'Payment goes directly to the seller. Gloxal does not hold this payment.',
                     style: GoogleFonts.inter(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w500,
@@ -750,10 +765,13 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
     );
   }
 
-  Widget _buildTabContent(BuildContext context) {
+  Widget _buildTabContent(
+    BuildContext context,
+    SellerTokenPaymentTab tab,
+  ) {
     final r = context.r;
 
-    return switch (selectedTab) {
+    return switch (tab) {
       SellerTokenPaymentTab.upi => Container(
           width: double.infinity,
           padding: EdgeInsets.symmetric(
@@ -827,13 +845,7 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
                   border: Border.all(color: AppColors.border),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: qrUrl != null && qrUrl!.isNotEmpty
-                    ? Image.network(qrUrl!, fit: BoxFit.cover)
-                    : Icon(
-                        LucideIcons.qrCode,
-                        size: r.sp(56),
-                        color: AppColors.textMuted,
-                      ),
+                child: Image.network(qrUrl!, fit: BoxFit.cover),
               ),
               VGapPx(10),
               Text(

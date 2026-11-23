@@ -209,17 +209,6 @@ class ChatMessageBubble extends StatelessWidget {
           crossAxisAlignment:
               isOutgoing ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
-            if (!isGroupedWithPrevious) ...[
-              Text(
-                isOutgoing ? 'You' : 'Seller',
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(10),
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textMuted,
-                ),
-              ),
-              VGapPx(4),
-            ],
             Container(
               padding: EdgeInsets.symmetric(
                 horizontal: message.mediaUrl == null ? r.rw(14) : r.rw(6),
@@ -296,15 +285,7 @@ class ChatMessageBubble extends StatelessWidget {
                   ),
                   if (isOutgoing) ...[
                     HGapPx(4),
-                    Icon(
-                      message.isRead
-                          ? LucideIcons.checkCheck
-                          : LucideIcons.check,
-                      size: r.sp(12),
-                      color: message.isRead
-                          ? AppColors.homeNavActive
-                          : AppColors.textMuted,
-                    ),
+                    _OutgoingMessageReceipt(message: message),
                   ],
                 ],
               ),
@@ -313,6 +294,34 @@ class ChatMessageBubble extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _OutgoingMessageReceipt extends StatelessWidget {
+  const _OutgoingMessageReceipt({required this.message});
+
+  static const _seenTickColor = Color(0xFF53BDEB);
+
+  final ChatMessage message;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final receipt = MessagesFormatters.outgoingReceipt(message);
+
+    final (IconData icon, Color color) = switch (receipt) {
+      OutgoingMessageReceipt.sending => (
+          LucideIcons.check,
+          AppColors.textMuted,
+        ),
+      OutgoingMessageReceipt.delivered => (
+          LucideIcons.checkCheck,
+          AppColors.textMuted,
+        ),
+      OutgoingMessageReceipt.seen => (LucideIcons.checkCheck, _seenTickColor),
+    };
+
+    return Icon(icon, size: r.sp(12), color: color);
   }
 }
 

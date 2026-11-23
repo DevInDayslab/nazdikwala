@@ -39,11 +39,21 @@ export const reservationCreateBodySchema = z.object({
   idempotency_key: uuidSchema,
 });
 
-export const pricingSettingsPatchSchema = z.object({
-  schema_version: z.literal(1),
-  default_marketplace_pricing_source: z.enum(["BILLING_BABA", "NAZDIKWALA"]),
-  idempotency_key: uuidSchema,
-});
+export const pricingSettingsPatchSchema = z
+  .object({
+    schema_version: z.literal(1),
+    default_marketplace_pricing_source: z
+      .enum(["BILLING_BABA", "NAZDIKWALA"])
+      .optional(),
+    auto_mark_out_of_stock_when_zero: z.boolean().optional(),
+    idempotency_key: uuidSchema,
+  })
+  .refine(
+    (data) =>
+      data.default_marketplace_pricing_source !== undefined ||
+      data.auto_mark_out_of_stock_when_zero !== undefined,
+    { message: "At least one settings field required" },
+  );
 
 export const priceReconcileBodySchema = z.object({
   schema_version: z.literal(1),

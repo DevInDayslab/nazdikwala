@@ -24,6 +24,22 @@ class CategoriesScreen extends ConsumerStatefulWidget {
   ConsumerState<CategoriesScreen> createState() => _CategoriesScreenState();
 }
 
+bool _categoriesInitialLoading({
+  required bool useApi,
+  required AsyncValue<dynamic> shopCategories,
+  required AsyncValue<dynamic> serviceCategories,
+  required AsyncValue<dynamic> shopsDiscovery,
+}) {
+  if (!useApi) {
+    return false;
+  }
+  bool pending(AsyncValue<dynamic> value) =>
+      value.isLoading && !value.hasValue;
+  return pending(shopCategories) ||
+      pending(serviceCategories) ||
+      pending(shopsDiscovery);
+}
+
 class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   static const _foodCategorySlugs = {
     'restaurant-food',
@@ -58,7 +74,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       return;
     }
     if (route != null && route.isNotEmpty) {
-      context.go(route);
+      context.push(route);
       return;
     }
     _showComingSoon(comingSoon ?? 'This category');
@@ -225,6 +241,12 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
           ? const <CategorySpotlightStore>[]
           : CategoriesMockData.lifestylePicks,
     );
+    final initialLoading = _categoriesInitialLoading(
+      useApi: AppConfig.useApi,
+      shopCategories: shopCategories,
+      serviceCategories: serviceCategories,
+      shopsDiscovery: shopsDiscovery,
+    );
     final sections = _sections(shopTiles, serviceTiles, foodTiles);
     final experienceItems = CategoriesMockData.experiences.items;
     final visibleChips = CategoriesMockData.chips.where((chip) {
@@ -247,6 +269,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
           return true;
       }
     }).toList();
+    final headerChips = initialLoading ? CategoriesMockData.chips : visibleChips;
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -271,72 +294,85 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
             SliverPersistentHeader(
               pinned: true,
               delegate: CategoriesChipHeaderDelegate(
-                chips: visibleChips,
+                chips: headerChips,
                 selectedSectionId: _selectedSectionId,
-                onSelected: _scrollToSection,
+                onSelected: initialLoading ? (_) {} : _scrollToSection,
                 maxExtent: CategoriesChipHeaderDelegate.maxExtentFor(context),
                 minExtent: CategoriesChipHeaderDelegate.minExtentFor(context),
               ),
             ),
-            for (final section in sections)
-              if (section.items.isNotEmpty) ...[
-                SliverToBoxAdapter(
-                  key: _sectionKeys[section.id],
-                  child: CategoriesSectionTitle(title: section.title),
-                ),
-                SliverToBoxAdapter(
-                  child: CategoriesTileRow(
-                    items: section.items,
-                    onTap: _openTile,
-                    rows: section.items.length >= 6 ? 2 : 1,
-                  ),
-                ),
-              ],
-            if (spotlightStores.isNotEmpty) ...[
-              SliverToBoxAdapter(
-                key: _sectionKeys['spotlight'],
-                child: const CategoriesSectionTitle(
-                  title: 'Stores in spotlight',
-                ),
+            SliverToBoxAdapter(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 280),
+                switchInCurve: Curves.easeOut,
+                switchOutCurve: Curves.easeIn,
+                transitionBuilder: (child, animation) =>
+                    FadeTransition(opacity: animation, child: child),
+                child: initialLoading
+                    ? const CategoriesBrowseSkeleton(
+                        key: ValueKey('categories-browse-loading'),
+                      )
+                    : Column(
+                        key: const ValueKey('categories-browse-loaded'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final section in sections)
+                            if (section.items.isNotEmpty) ...[
+                              KeyedSubtree(
+                                key: _sectionKeys[section.id],
+                                child: CategoriesSectionTitle(
+                                  title: section.title,
+                                ),
+                              ),
+                              CategoriesTileRow(
+                                items: section.items,
+                                onTap: _openTile,
+                                rows: section.items.length >= 6 ? 2 : 1,
+                              ),
+                            ],
+                          if (spotlightStores.isNotEmpty) ...[
+                            KeyedSubtree(
+                              key: _sectionKeys['spotlight'],
+                              child: const CategoriesSectionTitle(
+                                title: 'Stores in spotlight',
+                              ),
+                            ),
+                            CategoriesSpotlightRow(
+                              key: const Key('spotlight-stores'),
+                              stores: spotlightStores,
+                              onTap: _openSpotlight,
+                            ),
+                          ],
+                          if (lifestylePicks.isNotEmpty) ...[
+                            KeyedSubtree(
+                              key: _sectionKeys['lifestyle'],
+                              child: const CategoriesSectionTitle(
+                                title: 'Picks for your lifestyle',
+                              ),
+                            ),
+                            CategoriesSpotlightRow(
+                              key: const Key('lifestyle-picks'),
+                              stores: lifestylePicks,
+                              onTap: _openSpotlight,
+                            ),
+                          ],
+                          if (experienceItems.isNotEmpty) ...[
+                            KeyedSubtree(
+                              key: _sectionKeys['experiences'],
+                              child: CategoriesSectionTitle(
+                                title: CategoriesMockData.experiences.title,
+                              ),
+                            ),
+                            CategoriesTileRow(
+                              items: experienceItems,
+                              onTap: _openTile,
+                            ),
+                          ],
+                          VGapPx(28),
+                        ],
+                      ),
               ),
-              SliverToBoxAdapter(
-                child: CategoriesSpotlightRow(
-                  key: const Key('spotlight-stores'),
-                  stores: spotlightStores,
-                  onTap: _openSpotlight,
-                ),
-              ),
-            ],
-            if (lifestylePicks.isNotEmpty) ...[
-              SliverToBoxAdapter(
-                key: _sectionKeys['lifestyle'],
-                child: const CategoriesSectionTitle(
-                  title: 'Picks for your lifestyle',
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: CategoriesSpotlightRow(
-                  key: const Key('lifestyle-picks'),
-                  stores: lifestylePicks,
-                  onTap: _openSpotlight,
-                ),
-              ),
-            ],
-            if (experienceItems.isNotEmpty) ...[
-              SliverToBoxAdapter(
-                key: _sectionKeys['experiences'],
-                child: CategoriesSectionTitle(
-                  title: CategoriesMockData.experiences.title,
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: CategoriesTileRow(
-                  items: experienceItems,
-                  onTap: _openTile,
-                ),
-              ),
-            ],
-            SliverToBoxAdapter(child: VGapPx(28)),
+            ),
           ],
         ),
       ),

@@ -1,6 +1,7 @@
 import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
 import {
+  parseAutoMarkOutOfStockWhenZero,
   parseDefaultPricingSource,
 } from "./integration-mapping.service.js";
 import {
@@ -43,7 +44,8 @@ export class IntegrationPricingService {
   async patchSettings(
     userId: string,
     body: {
-      default_marketplace_pricing_source: string;
+      default_marketplace_pricing_source?: string;
+      auto_mark_out_of_stock_when_zero?: boolean;
       idempotency_key: string;
     },
     headerIdempotencyKey?: string,
@@ -60,14 +62,23 @@ export class IntegrationPricingService {
 
     const priorSettings = (integration.settings ?? {}) as Record<string, unknown>;
     const priorDefault = parseDefaultPricingSource(priorSettings);
-    const settings = {
-      ...priorSettings,
-      default_marketplace_pricing_source: body.default_marketplace_pricing_source,
-    };
+    const settings = { ...priorSettings };
+    if (body.default_marketplace_pricing_source !== undefined) {
+      settings.default_marketplace_pricing_source =
+        body.default_marketplace_pricing_source;
+    }
+    if (body.auto_mark_out_of_stock_when_zero !== undefined) {
+      settings.auto_mark_out_of_stock_when_zero =
+        body.auto_mark_out_of_stock_when_zero;
+    }
     await this.repos.integration.updateById(integration.id, { settings });
 
     let pricePolicyReconcileRunId: string | null = null;
-    if (priorDefault !== body.default_marketplace_pricing_source) {
+    const nextDefault = parseDefaultPricingSource(settings);
+    if (
+      body.default_marketplace_pricing_source !== undefined &&
+      priorDefault !== nextDefault
+    ) {
       const running = await this.repos.integrationSync.findRunningSyncRun(
         integrationId,
       );
@@ -85,8 +96,9 @@ export class IntegrationPricingService {
     const response = {
       schema_version: 1,
       settings: {
-        default_marketplace_pricing_source:
-          body.default_marketplace_pricing_source,
+        default_marketplace_pricing_source: nextDefault,
+        auto_mark_out_of_stock_when_zero:
+          parseAutoMarkOutOfStockWhenZero(settings),
       },
       price_policy_reconcile_run_id: pricePolicyReconcileRunId,
     };

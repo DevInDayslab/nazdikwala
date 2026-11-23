@@ -66,7 +66,7 @@ abstract final class ProfileMockData {
           'Yes. Open Profile > Saved Addresses to add, edit, or set a default address before checkout.',
     ),
     FaqItem(
-      question: 'How does Nazdikwala Premium work?',
+      question: 'How does Gloxal Premium work?',
       answer:
           'Premium unlocks city-wide search, unlimited results, and price history across sellers.',
     ),
@@ -81,10 +81,10 @@ abstract final class ProfileMockData {
 Last updated: August 2026
 
 1. Acceptance of Terms
-By using Nazdikwala, you agree to these terms and our privacy practices.
+By using Gloxal, you agree to these terms and our privacy practices.
 
 2. Marketplace Services
-Nazdikwala connects buyers with local sellers. Product availability, pricing, and delivery timelines are set by sellers unless stated otherwise.
+Gloxal connects buyers with local sellers. Product availability, pricing, and delivery timelines are set by sellers unless stated otherwise.
 
 3. Orders and Payments
 All payments are processed securely. Order totals, taxes, and fees are confirmed at checkout. Refunds follow seller and platform policies.
@@ -96,9 +96,9 @@ You agree to provide accurate account information, use the app lawfully, and not
 Premium features may change over time. Subscription benefits are described in-app at the time of purchase.
 
 6. Limitation of Liability
-Nazdikwala is not liable for indirect damages arising from seller delays, product quality issues, or third-party service interruptions beyond reasonable control.
+Gloxal is not liable for indirect damages arising from seller delays, product quality issues, or third-party service interruptions beyond reasonable control.
 
 7. Contact
-For support, use Help Center in the app or email support@nazdikwala.com.
+For support, use Help Center in the app or email support@gloxal.com.
 ''';
 }

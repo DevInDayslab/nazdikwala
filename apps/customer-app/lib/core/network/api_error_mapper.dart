@@ -54,6 +54,7 @@ ApiException apiExceptionFromDio(DioException error) {
               : message,
           statusCode: statusCode,
           isUnreachable: unreachable,
+          code: data['code'] is String ? data['code'] as String : null,
         );
       }
       return ApiException(

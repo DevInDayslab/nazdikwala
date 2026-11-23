@@ -17,6 +17,8 @@ Successful responses return the resource or `{ "data": ... }` for list/meta resu
 { "statusCode": 400, "error": "Bad Request", "message": "Validation failed" }
 ```
 
+Integration and auth failures add a top-level machine-readable `code` (for example `LINK_CHALLENGE_INVALID`, `BILLING_BABA_PEER_UNREACHABLE`). Some integration errors also include `retryable` (boolean).
+
 Clients should supply `Idempotency-Key` for order/payment/wallet/refund mutations and `X-Request-Id` for tracing. Pagination uses `limit` (1-100), `cursor`, and a response `nextCursor`.
 
 ## Authentication and authorization - planned target
@@ -90,7 +92,9 @@ When `DATABASE_URL` is configured, it also performs `select 1` and returns `"dat
 | `GET /v1/vendors/{vendorId}/products` | public/customer | Visible catalogue with availability and price. |
 | `GET /v1/vendors/me/products` | vendor member | List the vendor's products. Response `{ data, sections }` includes `catalogSectionName` on each product and the vendor's catalog sections. |
 | `GET /v1/vendors/me/catalog-sections` | vendor member | List vendor catalog sections (menu categories such as Snacks). |
-| `POST /v1/vendors/me/catalog-sections` | vendor member | Create a catalog section. Body `{ name }`. Idempotent on the same name. |
+| `POST /v1/vendors/me/catalog-sections` | vendor member | Create a catalog section. Body `{ name, imageUrl? }`. Idempotent on the same name. |
+| `PUT /v1/vendors/me/catalog-sections/order` | vendor member | Reorder sections for the shop catalogue. Body `{ sectionIds: uuid[] }` (every active section once). |
+| `PATCH /v1/vendors/me/catalog-sections/{sectionId}` | vendor member | Update section `name` and/or `imageUrl`. |
 | `DELETE /v1/vendors/me/catalog-sections/{sectionId}` | vendor member | Soft-delete a section. Products and services stay listed and are unassigned. |
 | `POST /v1/visual-search/identify` | customer | Identify nearby in-stock products from an uploaded image. Body `{ imageAssetId, lat, lng, radiusMeters? }`. Gemini classifies the photo into a platform category, then matches live nearby shop products (exact name first, related labels to fill). Sponsored shops rank first. Response `{ matches: [{ productId, vendorId, name, confidence, imageUrl?, isSponsored }], providerAvailable, message }`. Returns empty matches with `providerAvailable: false` when `GEMINI_API_KEY` is unset. |
 | `GET /v1/master-products` | public | List master catalogue items. Query: `categorySlug`, `q`, `kind` (`product` \| `dish` \| `service`). Response `{ filters, data }` with `sku`, `section`, `quantityLabel`, `isVeg`, `suggestedMrpMinor`, `imageUrl`. |
@@ -99,7 +103,6 @@ When `DATABASE_URL` is configured, it also performs `select 1` and returns `"dat
 | `PATCH /v1/vendors/{vendorId}/products/{productId}` | vendor member | Update product, price, stock state, images, or discount. |
 | `POST /v1/vendors/me/services` | vendor member | Create a service offering (`name`, `priceMinor`, `imageUrl?`, `sectionName?`, `masterProductId?`). Custom adds set `needsReview: true`; master picks do not. |
 | `PATCH /v1/vendors/me/services/{serviceId}` | vendor member | Update a vendor service. |
-| `POST /v1/vendors/{vendorId}/catalogue-syncs/billing-baba` | vendor/admin | Create or run an authorized Billing Baba sync. |
 | `GET /v1/products/{productId}` | public/customer | Product detail. Optional `lat`, `lng`, `radiusMeters`. `priceHistory` and `nearbySellers` are returned only for Premium customers; other callers get empty arrays. Nearby same-SKU prices use the Premium radius when coordinates are sent. |
 | `POST /v1/products/{productId}/restock-requests` | customer | Register a restock interest. |
 | `GET /v1/admin/categories` | admin | List platform categories, ordered by name. Includes `icon`, `imageUrl`, `isActive`. |
@@ -201,6 +204,13 @@ Provider callbacks are not client APIs:
 | `POST /v1/webhooks/razorpay` | Razorpay | Verify raw-body signature and deduplicate event ID. |
 | `POST /v1/webhooks/whatsapp` | Meta/WhatsApp | Verify handshake/signature; process interactive vendor action idempotently. |
 | `POST /v1/webhooks/billing-baba` | Billing Baba | Verify partner authentication and inventory event identity. |
+
+### Billing Baba vendor integration (JWT, owner on mutate)
+
+| Method and path | Auth | Purpose |
+|---|---|---|
+| `POST /v1/vendors/me/integrations/billing-baba/credentials/rotate` | vendor owner | NW-INT-012. Idempotent body `{ schema_version: 1, idempotency_key }`. Returns `partner_secret` once plus `grace_expires_at`; replay omits secret. Disabled when `BILLING_BABA_VENDOR_ROTATE_ENABLED` is off (`403` `BILLING_BABA_VENDOR_ROTATE_DISABLED`). |
+| `POST /v1/vendors/me/integrations/billing-baba/partner/ping` | vendor owner | Server tests NW→BB Partner-HMAC using the stored **outbound** secret. Body `{ schema_version: 1 }`. Success `{ schema_version: 1, ok: true }`. Vendor-safe error codes: `BILLING_BABA_PEER_UNREACHABLE` (503), `BILLING_BABA_PEER_NOT_READY` (503, BB returned 404), `BILLING_BABA_PEER_CREDENTIALS_REJECTED` (401). |
 
 ### Jobs, services, bookings, trust, and admin
 

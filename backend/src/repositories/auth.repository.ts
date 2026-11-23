@@ -26,6 +26,15 @@ export class AuthRepository {
     return rows[0] ?? null;
   }
 
+  async findUserByAppleSub(appleSub: string) {
+    const rows = await this.db
+      .select()
+      .from(users)
+      .where(eq(users.appleSub, appleSub))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
   async findUserByIdentifier(identifier: string) {
     const normalized = identifier.trim();
     if (normalized.includes("@")) {
@@ -40,6 +49,7 @@ export class AuthRepository {
     phone?: string | null;
     name?: string;
     email?: string;
+    appleSub?: string;
     passwordHash?: string;
     role?: "CUSTOMER" | "VENDOR" | "DELIVERY_PARTNER" | "ADMIN";
   }) {
@@ -49,6 +59,7 @@ export class AuthRepository {
         phone: input.phone ?? null,
         name: input.name,
         email: input.email?.trim().toLowerCase(),
+        appleSub: input.appleSub,
         passwordHash: input.passwordHash,
         role: input.role ?? "CUSTOMER",
         isVerified: true,
@@ -120,6 +131,23 @@ export class AuthRepository {
         ...(input.profileImageUrl
           ? { profileImageUrl: input.profileImageUrl }
           : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, userId))
+      .returning();
+    return rows[0];
+  }
+
+  async updateUserAppleProfile(
+    userId: string,
+    input: { appleSub: string; email?: string; name?: string },
+  ) {
+    const rows = await this.db
+      .update(users)
+      .set({
+        appleSub: input.appleSub,
+        ...(input.email ? { email: input.email.trim().toLowerCase() } : {}),
+        ...(input.name ? { name: input.name } : {}),
         updatedAt: new Date(),
       })
       .where(eq(users.id, userId))
@@ -219,6 +247,27 @@ export class AuthRepository {
       .update(authSessions)
       .set({ revokedAt: new Date() })
       .where(eq(authSessions.id, sessionId));
+  }
+
+  async extendSession(sessionId: string, expiresAt: Date) {
+    await this.db
+      .update(authSessions)
+      .set({ expiresAt })
+      .where(
+        and(
+          eq(authSessions.id, sessionId),
+          isNull(authSessions.revokedAt),
+        ),
+      );
+  }
+
+  async revokeAllSessionsForUser(userId: string) {
+    await this.db
+      .update(authSessions)
+      .set({ revokedAt: new Date() })
+      .where(
+        and(eq(authSessions.userId, userId), isNull(authSessions.revokedAt)),
+      );
   }
 
   async findUserById(userId: string) {

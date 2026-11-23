@@ -250,13 +250,15 @@ export function Panel({
   title,
   children,
   action,
+  className,
 }: {
   title?: string;
   children: React.ReactNode;
   action?: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <section className="panel">
+    <section className={className ? `panel ${className}` : "panel"}>
       {title ? (
         <div className="panel-header">
           <h2>{title}</h2>

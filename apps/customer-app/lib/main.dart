@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/app_messenger.dart';
+import 'core/auth/access_token_lifetime.dart';
+import 'core/config/app_config.dart';
 import 'core/config/device_config.dart';
 import 'core/routing/app_router.dart';
 import 'core/network/api_client.dart';
@@ -49,24 +51,53 @@ class CustomerApp extends ConsumerStatefulWidget {
   ConsumerState<CustomerApp> createState() => _CustomerAppState();
 }
 
-class _CustomerAppState extends ConsumerState<CustomerApp> {
+class _CustomerAppState extends ConsumerState<CustomerApp>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_initDeferred());
     });
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshSessionIfNeeded());
+    }
+  }
+
+  Future<void> _refreshSessionIfNeeded() async {
+    if (!AppConfig.useApi || !mounted) return;
+    final storage = ref.read(tokenStorageProvider);
+    final accessToken = await storage.getAccessToken();
+    final refreshToken = await storage.getRefreshToken();
+    if (!accessTokenNeedsRefresh(accessToken) ||
+        refreshToken == null ||
+        refreshToken.isEmpty) {
+      return;
+    }
+    await ref.read(apiClientProvider).refreshSession();
+  }
+
   Future<void> _initDeferred() async {
     await FcmRuntime.initialize();
     if (mounted) FcmRuntime.bind(ref);
+    await _refreshSessionIfNeeded();
   }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Nazdikwala',
+      title: 'Gloxal',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       scaffoldMessengerKey: scaffoldMessengerKey,

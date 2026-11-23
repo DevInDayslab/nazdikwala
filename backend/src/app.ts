@@ -6,7 +6,11 @@ import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { getConfig, validateProductionConfig } from "./config/index.js";
+import {
+  getConfig,
+  validateBillingBabaIntegrationConfig,
+  validateProductionConfig,
+} from "./config/index.js";
 import { resolveAllowedCorsOrigin } from "./http/cors-origin.js";
 import { getDb } from "./db/index.js";
 import * as schema from "./db/schema/index.js";
@@ -20,14 +24,21 @@ import {
   registerWebhookRoutes,
 } from "./routes/admin.routes.js";
 import { IntegrationAppError } from "./integrations/integration-app-error.js";
-import { AppError, IntegrationError } from "./utils/errors.js";
+import { AccountDisabledError, AppError, IntegrationError } from "./utils/errors.js";
 
 function publicErrorMessage(
+  error: unknown,
   message: string,
   statusCode: number,
   nodeEnv: string,
 ) {
   if (statusCode < 500) {
+    return message;
+  }
+  if (
+    error instanceof IntegrationError ||
+    error instanceof IntegrationAppError
+  ) {
     return message;
   }
   if (nodeEnv === "production" || message.includes("Failed query:")) {
@@ -39,6 +50,7 @@ function publicErrorMessage(
 export function buildApp() {
   const config = getConfig();
   validateProductionConfig(config);
+  validateBillingBabaIntegrationConfig(config);
 
   const app = Fastify({
     logger:
@@ -101,11 +113,18 @@ export function buildApp() {
     const payload: Record<string, unknown> = {
       statusCode,
       error: statusCode >= 500 ? "Internal Server Error" : error.name,
-      message: publicErrorMessage(error.message, statusCode, config.nodeEnv),
+      message: publicErrorMessage(
+        error,
+        error.message,
+        statusCode,
+        config.nodeEnv,
+      ),
     };
     if (error instanceof IntegrationError || error instanceof IntegrationAppError) {
       payload.code = error.code;
       payload.retryable = error.retryable;
+    } else if (error instanceof AccountDisabledError) {
+      payload.code = error.code;
     }
     void reply.status(statusCode).send(payload);
   });
@@ -131,6 +150,8 @@ export function buildApp() {
       cb(null, allowed ?? false);
     },
     credentials: true,
+    // @fastify/cors defaults to GET,HEAD,POST only — admin/vendor PATCH routes need PATCH.
+    methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
   });
 
   const staticRoot = resolve(

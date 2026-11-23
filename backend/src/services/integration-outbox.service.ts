@@ -176,11 +176,24 @@ export class IntegrationOutboxService {
   ) {
     const max = this.config.integrationOutboxPeerNotReadyMaxAttempts;
     if (attempts >= max) {
+      const row = await this.repos.integrationOps.findOutboundById(id);
       await this.repos.integrationOps.updateOutbound(id, {
         status: "PEER_NOT_READY",
         attempts,
         lastErrorCode: "PEER_NOT_READY",
       });
+      if (row?.integrationId) {
+        const integration = await this.repos.integration.findByIntegrationId(
+          row.integrationId,
+        );
+        if (integration) {
+          await this.repos.integration.updateById(integration.id, {
+            linkHealth: "degraded",
+            lastError:
+              "Billing Baba peer webhooks are not available (PEER_NOT_READY).",
+          });
+        }
+      }
       return;
     }
     const backoff = this.config.integrationOutboxPeerNotReadyBackoffMs;

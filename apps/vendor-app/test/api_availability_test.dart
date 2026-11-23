@@ -34,19 +34,16 @@ void main() {
     expect(availability.isUnreachable, isTrue);
   });
 
-  test('open circuit fails fast without running the request', () async {
+  test('stale circuit still runs the request and clears on success', () async {
     final availability = ApiAvailability()..markUnreachable();
     var calls = 0;
-    await expectLater(
-      runApiRequest(() async {
-        calls += 1;
-        return 1;
-      }, availability: availability),
-      throwsA(
-        isA<ApiException>().having((e) => e.isUnreachable, 'unreachable', true),
-      ),
-    );
-    expect(calls, 0);
+    final value = await runApiRequest(() async {
+      calls += 1;
+      return 1;
+    }, availability: availability);
+    expect(calls, 1);
+    expect(value, 1);
+    expect(availability.isUnreachable, isFalse);
   });
 
   test('success after retry closes the circuit', () async {

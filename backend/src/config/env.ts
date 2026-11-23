@@ -13,6 +13,8 @@ export interface Env {
   msg91AuthKey: string;
   /** OAuth client IDs allowed as Google ID token audiences (web + Android). */
   googleClientIds: string[];
+  /** Apple bundle IDs allowed as Apple identity token audiences (iOS app). */
+  appleClientIds: string[];
   devOtpCode: string;
   otpTtlSeconds: number;
   otpResendCooldownSeconds: number;
@@ -49,7 +51,6 @@ export interface Env {
   adminPhones: string[];
   devRelocateSecret: string;
   billingBabaApi: string;
-  billingBabaFetchMock: boolean;
   billingBabaWebhookOrdersPath: string;
   billingBabaWebhookMovementPath: string;
   integrationOutboxPeerNotReadyBackoffMs: number;
@@ -62,6 +63,8 @@ export interface Env {
   integrationOrderOutboxGraceMs: number;
   integrationNonceCleanupMarginSec: number;
   integrationCredentialsKey: string;
+  /** Vendor JWT partner credential rotate (NW-INT-012); default off in production. */
+  billingBabaVendorRotateEnabled: boolean;
   /** Platform / inbound BB→NW auth; null when integration env vars are unset. */
   integration: IntegrationConfig | null;
 }

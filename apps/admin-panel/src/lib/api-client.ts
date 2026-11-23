@@ -1,3 +1,4 @@
+import { accessTokenNeedsRefresh } from "./access-token";
 import {
   clearAuthSession,
   getStoredAccessToken,
@@ -62,7 +63,10 @@ async function getValidAccessToken(): Promise<string | null> {
   if (!accessToken) {
     return null;
   }
-  return accessToken;
+  if (!accessTokenNeedsRefresh(accessToken)) {
+    return accessToken;
+  }
+  return refreshAccessToken();
 }
 
 export async function apiRequest<T>(

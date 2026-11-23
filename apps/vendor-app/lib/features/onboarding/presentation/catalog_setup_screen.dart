@@ -12,6 +12,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../catalog/data/vendor_integrations_repository.dart';
 import '../../integrations/billing_baba/data/billing_baba_integration_repository.dart';
+import '../../integrations/billing_baba/presentation/billing_baba_catalog_import_dialog.dart';
 import '../../integrations/billing_baba/presentation/billing_baba_integration_screen.dart';
 import '../../catalog/application/catalog_provider.dart';
 import '../application/vendor_onboarding_provider.dart';
@@ -159,6 +160,16 @@ class _CatalogSetupScreenState extends ConsumerState<CatalogSetupScreen> {
           await ref.read(billingBabaIntegrationRepositoryProvider).getStatus();
       if (!mounted) return;
       setState(() => _billingBabaConnected = status.connected);
+      if (status.connected) {
+        final repo = ref.read(billingBabaIntegrationRepositoryProvider);
+        await showBillingBabaCatalogImportFlow(
+          context,
+          repo,
+          autoImportAll: true,
+        );
+        if (!mounted) return;
+        ref.invalidate(catalogProvider);
+      }
     } on ApiException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

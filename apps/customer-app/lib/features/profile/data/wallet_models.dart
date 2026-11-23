@@ -2,7 +2,7 @@ import '../../profile/data/profile_models.dart';
 
 class CustomerWallet {
   const CustomerWallet({
-    required this.balanceRupees,
+    required this.balanceMinor,
     this.transactions = const [],
   });
 
@@ -10,7 +10,7 @@ class CustomerWallet {
     final balanceMinor = json['balanceMinor'] as int? ?? 0;
     final rows = json['transactions'] as List<dynamic>? ?? [];
     return CustomerWallet(
-      balanceRupees: (balanceMinor / 100).round(),
+      balanceMinor: balanceMinor,
       transactions: rows
           .map(
             (item) => WalletTransaction.fromApi(item as Map<String, dynamic>),
@@ -19,8 +19,10 @@ class CustomerWallet {
     );
   }
 
-  final int balanceRupees;
+  final int balanceMinor;
   final List<WalletTransaction> transactions;
+
+  int get balanceRupees => (balanceMinor / 100).round();
 }
 
 class WalletTopUpSession {

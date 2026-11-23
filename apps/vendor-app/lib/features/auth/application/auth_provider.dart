@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/access_token_lifetime.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/config/device_config.dart';
 import '../../../core/network/api_client.dart';
@@ -23,7 +24,12 @@ final authSessionProvider = FutureProvider<AuthSession?>((ref) async {
   final api = ref.watch(apiClientProvider);
 
   var accessToken = await storage.getAccessToken();
-  if (accessToken == null || accessToken.isEmpty) {
+  final refreshToken = await storage.getRefreshToken();
+  final hasRefresh = refreshToken != null && refreshToken.isNotEmpty;
+  if (accessTokenNeedsRefresh(accessToken)) {
+    if (!hasRefresh) {
+      return null;
+    }
     final refreshed = await api.refreshSession();
     if (!refreshed) {
       return null;
@@ -34,10 +40,22 @@ final authSessionProvider = FutureProvider<AuthSession?>((ref) async {
     }
   }
 
-  final refreshToken = await storage.getRefreshToken() ?? '';
+  if (accessToken == null || accessToken.isEmpty) {
+    return null;
+  }
+
+  try {
+    await api.getJson('/v1/me');
+  } on ApiException catch (error) {
+    if (error.isAccountDisabled) {
+      await storage.clear();
+      rethrow;
+    }
+  }
+
   return AuthSession(
     accessToken: accessToken,
-    refreshToken: refreshToken,
+    refreshToken: refreshToken ?? '',
     userId: '',
     phone: '',
   );

@@ -1,8 +1,16 @@
 import type { Env } from "../config/env.js";
 import {
   billingBabaListCatalogItems,
+  fetchAllBbCatalogItems,
+  fetchBbCatalogItemsCached,
   type BbCatalogItem,
 } from "../clients/billing-baba-catalog.client.js";
+import {
+  filterBbCatalogImportCandidates,
+  resolveBbCatalogImageUrl,
+} from "./integration-catalog-import.js";
+import { fromMinorUnits, parseNumeric } from "../utils/money.js";
+import { billingBabaListAvailability } from "../clients/billing-baba-availability.client.js";
 import type { Repositories } from "../repositories/index.js";
 import type { ReconcileCounters } from "../repositories/integration-sync.repository.js";
 import type { BillingBabaService } from "./billing-baba-integration.service.js";
@@ -19,6 +27,7 @@ import {
 } from "./integration-mapping.service.js";
 import {
   badRequest,
+  IntegrationError,
   integrationError,
   isPgUniqueViolation,
   notFound,
@@ -37,6 +46,14 @@ export class IntegrationReconcileService {
     private readonly billingBaba: BillingBabaService,
   ) {}
 
+  private bbApiBaseUrl(): string {
+    return (
+      this.config.integration?.billingBabaApiBaseUrl ??
+      this.config.billingBabaApi ??
+      ""
+    ).replace(/\/$/, "");
+  }
+
   setPricingService(pricing: IntegrationPricingService) {
     this.pricing = pricing;
   }
@@ -45,6 +62,15 @@ export class IntegrationReconcileService {
     void this.startInitialReconcile(integrationId).catch(() => {
       /* errors recorded on sync run */
     });
+  }
+
+  async triggerCatalogReconcile(userId: string) {
+    const { integrationId } = await this.requireConnectedIntegration(userId);
+    if (await this.repos.integrationSync.findRunningSyncRun(integrationId)) {
+      return this.getReconciliationStatus(userId);
+    }
+    this.scheduleInitialReconcile(integrationId);
+    return this.getReconciliationStatus(userId);
   }
 
   private async startInitialReconcile(integrationId: string) {
@@ -248,10 +274,87 @@ export class IntegrationReconcileService {
         linkHealth: "ok",
         lastError: null,
       });
+      await this.syncAvailabilityFromBb(integration.integrationId, partner);
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Reconcile failed";
       await this.failRun(run.id, integration.id, message, error);
+    }
+  }
+
+  private async syncAvailabilityFromBb(
+    integrationId: string,
+    partner: { integrationId: string; secret: string },
+  ) {
+    const nwProductByBbItem =
+      await this.listActiveBbItemProductMap(integrationId);
+    await this.syncAvailabilityForBbItems(
+      integrationId,
+      partner,
+      nwProductByBbItem,
+    );
+  }
+
+  private async listActiveBbItemProductMap(integrationId: string) {
+    const nwProductByBbItem = new Map<string, string>();
+    let mapCursor: string | undefined;
+    for (;;) {
+      const mappings = await this.repos.integrationSync.listMappings({
+        integrationId,
+        entityType: "PRODUCT_ITEM",
+        mappingStatus: "ACTIVE",
+        cursor: mapCursor,
+        limit: 100,
+      });
+      for (const row of mappings.data) {
+        if (row.billingBabaItemId && row.nazdikwalaProductId) {
+          nwProductByBbItem.set(row.billingBabaItemId, row.nazdikwalaProductId);
+        }
+      }
+      if (!mappings.nextCursor) {
+        break;
+      }
+      mapCursor = mappings.nextCursor;
+    }
+    return nwProductByBbItem;
+  }
+
+  /** Availability for the given BB item IDs only (used after catalog import). */
+  private async syncAvailabilityForBbItems(
+    integrationId: string,
+    partner: { integrationId: string; secret: string },
+    nwProductByBbItem: Map<string, string>,
+  ) {
+    const uniqueIds = [...new Set(nwProductByBbItem.keys())];
+    if (uniqueIds.length === 0) {
+      return;
+    }
+    for (let i = 0; i < uniqueIds.length; i += 50) {
+      const chunk = uniqueIds.slice(i, i + 50);
+      let page;
+      try {
+        page = await billingBabaListAvailability(this.config, partner, {
+          billingBabaItemIds: chunk,
+          limit: chunk.length,
+        });
+      } catch {
+        return;
+      }
+      for (const row of page.data) {
+        const productId = nwProductByBbItem.get(row.billing_baba_item_id);
+        if (!productId) {
+          continue;
+        }
+        const computedAt = new Date(row.computed_at);
+        await this.repos.integrationOps.upsertInventoryAvailability({
+          productId,
+          availableToSell: row.available_to_sell_quantity,
+          baseUnit: row.base_unit,
+          computedAt,
+          staleAfter: null,
+          integrationUuid: integrationId,
+        });
+      }
     }
   }
 
@@ -333,7 +436,7 @@ export class IntegrationReconcileService {
     } else {
       reconciliationStatus = "IDLE";
     }
-  if (integration.linkHealth === "error" && !running) {
+    if (integration.linkHealth === "error" && !running) {
       reconciliationStatus = "FAILED";
     }
 
@@ -353,6 +456,8 @@ export class IntegrationReconcileService {
       entity_type: "PRODUCT_ITEM" as const,
       phase: run?.phase ?? "MATCH",
       counters,
+      last_error:
+        integration.lastError ?? latest?.errorMessage ?? run?.errorMessage ?? null,
       occurred_at: new Date().toISOString(),
     };
   }
@@ -537,5 +642,329 @@ export class IntegrationReconcileService {
     }
 
     return response;
+  }
+
+  async platformTriggerCatalogReconcile(vendorId: string) {
+    const integration = await this.repos.integration.findByVendorAndProvider(
+      vendorId,
+      PROVIDER,
+    );
+    if (
+      !integration?.integrationId ||
+      integration.status !== "CONNECTED"
+    ) {
+      throw notFound("Billing Baba integration is not connected");
+    }
+    const status = await this.getReconciliationStatusForVendor(vendorId);
+    if (status.reconciliation_status !== "IN_PROGRESS") {
+      this.scheduleInitialReconcile(integration.integrationId);
+    }
+    return status;
+  }
+
+  async listCatalogImportCandidates(
+    userId: string,
+    query: { cursor?: string; limit?: number },
+  ) {
+    const { integration, integrationId } =
+      await this.requireConnectedIntegration(userId);
+    return this.listImportCandidates(integration, integrationId, query);
+  }
+
+  async listCatalogImportCandidatesForPartner(
+    integrationId: string,
+    query: { cursor?: string; limit?: number },
+  ) {
+    const integration =
+      await this.repos.integration.findByIntegrationId(integrationId);
+    if (!integration || integration.status !== "CONNECTED") {
+      throw notFound("Billing Baba integration is not connected");
+    }
+    return this.listImportCandidates(integration, integrationId, query);
+  }
+
+  private async listImportCandidates(
+    integration: NonNullable<
+      Awaited<ReturnType<Repositories["integration"]["findByIntegrationId"]>>
+    >,
+    integrationId: string,
+    query: { cursor?: string; limit?: number },
+  ) {
+    const secret = await this.billingBaba.decryptPartnerSecret(integration);
+    if (!secret) {
+      throw integrationError(
+        "Billing Baba partner credentials are missing. Disconnect and link again from Integrations.",
+        400,
+        "PARTNER_CREDENTIALS_UNAVAILABLE",
+        false,
+      );
+    }
+    const partner = { integrationId, secret };
+    let items: BbCatalogItem[];
+    try {
+      items = await fetchBbCatalogItemsCached(this.config, partner);
+    } catch (error) {
+      if (error instanceof IntegrationError) {
+        throw error;
+      }
+      throw integrationError(
+        error instanceof Error
+          ? error.message
+          : "Billing Baba catalog request failed",
+        503,
+        "BILLING_BABA_CATALOG_ERROR",
+        true,
+      );
+    }
+    const mappedIds =
+      await this.repos.integrationSync.listMappedBillingBabaItemIds(
+        integrationId,
+      );
+    const page = filterBbCatalogImportCandidates(items, mappedIds, {
+      ...query,
+      billingBabaApiBaseUrl: this.bbApiBaseUrl(),
+    });
+    const unmappedCount = items.filter(
+      (row) => !row.is_deleted && !mappedIds.has(row.id),
+    ).length;
+    return {
+      schema_version: 1 as const,
+      unmapped_count: unmappedCount,
+      ...page,
+    };
+  }
+
+  async importCatalogProducts(
+    userId: string,
+    body: {
+      schema_version: number;
+      idempotency_key: string;
+      items: Array<{
+        billing_baba_item_id: string;
+        price_minor?: number;
+        mrp_minor?: number;
+        is_available?: boolean;
+      }>;
+    },
+    headerIdempotencyKey?: string,
+  ) {
+    const { vendor, integration, integrationId } =
+      await this.requireConnectedIntegration(userId);
+    const idempotencyKey =
+      headerIdempotencyKey?.trim() || body.idempotency_key;
+    return this.runCatalogImport({
+      vendorId: vendor.id,
+      vendorIntegrationRowId: integration.id,
+      integrationId,
+      integration,
+      idempotencyKey,
+      storageUserId: userId,
+      items: body.items,
+    });
+  }
+
+  async importCatalogProductsForPartner(
+    integrationId: string,
+    body: {
+      schema_version: number;
+      idempotency_key: string;
+      items: Array<{
+        billing_baba_item_id: string;
+        price_minor?: number;
+        mrp_minor?: number;
+        is_available?: boolean;
+      }>;
+    },
+  ) {
+    const integration =
+      await this.repos.integration.findByIntegrationId(integrationId);
+    if (!integration || integration.status !== "CONNECTED") {
+      throw notFound("Billing Baba integration is not connected");
+    }
+    const vendor = await this.repos.vendor.findById(integration.vendorId);
+    if (!vendor) {
+      throw notFound("Vendor not found");
+    }
+    return this.runCatalogImport({
+      vendorId: vendor.id,
+      vendorIntegrationRowId: integration.id,
+      integrationId,
+      integration,
+      idempotencyKey: body.idempotency_key,
+      storageUserId: vendor.ownerUserId ?? vendor.id,
+      items: body.items,
+    });
+  }
+
+  private async runCatalogImport(input: {
+    vendorId: string;
+    vendorIntegrationRowId: string;
+    integrationId: string;
+    integration: NonNullable<
+      Awaited<ReturnType<Repositories["integration"]["findByIntegrationId"]>>
+    >;
+    idempotencyKey: string;
+    storageUserId: string;
+    items: Array<{
+      billing_baba_item_id: string;
+      price_minor?: number;
+      mrp_minor?: number;
+      is_available?: boolean;
+    }>;
+  }) {
+    const storageKey = `bb-catalog-import:${input.vendorId}:${input.idempotencyKey}`;
+    const existing = await this.repos.order.getIdempotency(storageKey);
+    if (existing?.responseBody) {
+      return JSON.parse(existing.responseBody);
+    }
+
+    const secret = await this.billingBaba.decryptPartnerSecret(input.integration);
+    if (!secret) {
+      throw integrationError(
+        "Partner credentials unavailable",
+        503,
+        "PARTNER_CREDENTIALS_UNAVAILABLE",
+        true,
+      );
+    }
+    const partner = {
+      integrationId: input.integrationId,
+      secret,
+    };
+    const bbItems = await fetchBbCatalogItemsCached(this.config, partner);
+    const neededIds = new Set(input.items.map((line) => line.billing_baba_item_id));
+    const bbById = new Map(
+      bbItems
+        .filter((row) => neededIds.has(row.id))
+        .map((row) => [row.id, row]),
+    );
+    const mappedIds =
+      await this.repos.integrationSync.listMappedBillingBabaItemIds(
+        input.integrationId,
+      );
+    const defaultSource = parseDefaultPricingSource(
+      input.integration.settings as Record<string, unknown>,
+    );
+
+    const created: Array<{
+      billing_baba_item_id: string;
+      nazdikwala_product_id: string;
+    }> = [];
+    const skipped: Array<{
+      billing_baba_item_id: string;
+      reason: string;
+    }> = [];
+
+    for (const line of input.items) {
+      const bbItemId = line.billing_baba_item_id;
+      if (mappedIds.has(bbItemId)) {
+        skipped.push({
+          billing_baba_item_id: bbItemId,
+          reason: "ALREADY_MAPPED",
+        });
+        continue;
+      }
+      const bbItem = bbById.get(line.billing_baba_item_id);
+      if (!bbItem || bbItem.is_deleted) {
+        skipped.push({
+          billing_baba_item_id: line.billing_baba_item_id,
+          reason: "BB_ITEM_NOT_FOUND",
+        });
+        continue;
+      }
+      const saleMinor =
+        line.price_minor ??
+        Math.round(parseNumeric(bbItem.sale_price) * 100);
+      const mrpMinor =
+        line.mrp_minor ??
+        Math.round(parseNumeric(bbItem.mrp ?? bbItem.sale_price) * 100);
+      if (mrpMinor < saleMinor) {
+        skipped.push({
+          billing_baba_item_id: line.billing_baba_item_id,
+          reason: "INVALID_PRICE",
+        });
+        continue;
+      }
+
+      const product = await this.repos.catalog.createProduct({
+        vendorId: input.vendorId,
+        name: bbItem.name.trim() || "Untitled",
+        price: fromMinorUnits(saleMinor),
+        mrp: fromMinorUnits(mrpMinor),
+        quantityLabel: bbItem.base_unit || null,
+        imageUrl: resolveBbCatalogImageUrl(
+          this.bbApiBaseUrl(),
+          bbItem.media?.[0]?.url,
+        ),
+        isAvailable: line.is_available ?? true,
+        needsReview: true,
+        supportsPickup: true,
+        supportsDelivery: true,
+      });
+
+      const metadata = buildPricingMetadata({
+        defaultSource,
+        nwPrice: product.price,
+        bbItem,
+      });
+
+      await this.repos.integrationSync.upsertProductMapping({
+        integrationId: input.integrationId,
+        vendorIntegrationId: input.vendorIntegrationRowId,
+        nazdikwalaProductId: product.id,
+        billingBabaItemId: bbItem.id,
+        mappingStatus: "ACTIVE",
+        matchMethod: "MANUAL",
+        metadata,
+        matchedAt: new Date(),
+      });
+
+      mappedIds.add(bbItem.id);
+      created.push({
+        billing_baba_item_id: bbItem.id,
+        nazdikwala_product_id: product.id,
+      });
+    }
+
+    if (created.length > 0) {
+      const nwProductByBbItem = new Map(
+        created.map((row) => [
+          row.billing_baba_item_id,
+          row.nazdikwala_product_id,
+        ]),
+      );
+      await this.syncAvailabilityForBbItems(
+        input.integrationId,
+        partner,
+        nwProductByBbItem,
+      );
+    }
+    await this.repos.integration.updateById(input.vendorIntegrationRowId, {
+      lastSyncAt: new Date(),
+      linkHealth: "ok",
+    });
+
+    const response = {
+      schema_version: 1,
+      imported_count: created.length,
+      skipped,
+      created,
+    };
+    await this.repos.order.saveIdempotency(
+      storageKey,
+      input.storageUserId,
+      "billing_baba_catalog_import",
+      input.vendorId,
+      JSON.stringify(response),
+    );
+    return response;
+  }
+
+  private async getReconciliationStatusForVendor(vendorId: string) {
+    const vendor = await this.repos.vendor.findById(vendorId);
+    if (!vendor?.ownerUserId) {
+      throw notFound("Vendor profile not found");
+    }
+    return this.getReconciliationStatus(vendor.ownerUserId);
   }
 }

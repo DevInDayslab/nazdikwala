@@ -16,6 +16,12 @@ void handleCustomerPushNavigation(
     return;
   }
 
+  final conversationId = payload['conversationId']?.trim();
+  if (conversationId != null && conversationId.isNotEmpty) {
+    router.go(AppRoutes.chatPath(conversationId));
+    return;
+  }
+
   final screen = payload['screen']?.trim().toLowerCase();
   switch (screen) {
     case 'orders':

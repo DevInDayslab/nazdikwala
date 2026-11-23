@@ -2,6 +2,15 @@
 
 This file records gaps between the frozen Nazdikwala ↔ Billing Baba integration contracts (`API_CONTRACTS.md`, `DATA_MODELS.md`) and decisions confirmed with the Billing Baba team. It does **not** amend those frozen documents.
 
+## Billing Baba P0 (required for non-mock catalog / orders / inventory)
+
+Until these ship on Billing Baba `apps/api`, Nazdikwala stays **CONNECTED** after pairing but reconcile and outbox hit catalog 404 or `PEER_NOT_READY`:
+
+1. `GET /api/v1/integrations/nazdikwala/catalog/items` (Partner-HMAC, paginated).
+2. `POST /api/v1/webhooks/nazdikwala/orders` and movement path aligned with NW `BILLING_BABA_WEBHOOK_*_PATH`.
+3. Post-commit emitters to `POST {NAZDIKWALA}/v1/webhooks/billing-baba` (`sync.product_item.*`, inventory).
+4. `online_orders` ingest + operator accept/finalize (B7–B8).
+
 ## Summary
 
 | Topic | Frozen contract (`API_CONTRACTS.md`) | BB team decision |
@@ -13,7 +22,7 @@ This file records gaps between the frozen Nazdikwala ↔ Billing Baba integratio
 | Secrets | Single secret at link complete; rotate INT-012 | **Dual** secrets (each platform issues inbound for peer); revocation + rotation |
 | HMAC | `timestamp + "." + body` | NW aligned to **BB implemented code**: `{unix_seconds}.{raw_utf8_body}` (nonce header only, not in MAC). **ASSUMPTION: not confirmed by Ishu.** |
 | Catalog | `BB-INT-020 .../catalog/items` | Existing BB items list fields: `id`, `barcode`, `sku`, `name`, `updated_at`, `status`, `base_unit`, `sale_price`, optional `media` |
-| Base URL | `BILLING_BABA_API` = `/api/v1` | NW uses same origin: `{BILLING_BABA_API_BASE_URL}/integrations/nazdikwala/...` |
+| Base URL | `BILLING_BABA_API_BASE_URL` = `…/api/v1` | Link, catalog, outbox share this origin |
 
 ## Amendment log (NW implementation)
 
@@ -30,7 +39,7 @@ This file records gaps between the frozen Nazdikwala ↔ Billing Baba integratio
 - **Reconnect:** `POST .../reconnect` returns `409` `RECONNECT_REQUIRES_RELINK` (no local credential restore). Re-link uses normal `link/complete` and preserves `integration_id` + entity mappings when BB returns the same id.
 - **Disconnect (NW local):** Does not call BB (v5.3 deferred). Retains `integration_id` for re-link; ops note that BB may stay connected until BB owner disconnects there.
 - **Outbox:** BB webhook HTTP 404/405/501 → retryable `PEER_NOT_READY` with long backoff; admin `POST .../outbox/requeue-peer-not-ready`.
-- **Env:** Removed unused `BILLING_BABA_WEBHOOK_ENTITY_PATH`; movement default `webhooks/nazdikwala/movement`. Production rejects `BILLING_BABA_FETCH_MOCK` and `BILLING_BABA_OUTBOUND_PLATFORM_SECRET`.
+- **Env:** Removed unused `BILLING_BABA_WEBHOOK_ENTITY_PATH`; movement default `webhooks/nazdikwala/movement`. Production rejects `BILLING_BABA_OUTBOUND_PLATFORM_SECRET` (use `INTEGRATION_PLATFORM_SECRET`).
 
 ## Action for contract owners
 
@@ -42,7 +51,7 @@ This file records gaps between the frozen Nazdikwala ↔ Billing Baba integratio
 
 | Topic | Frozen contract | NW Phase C/D note |
 |-------|-------------------|-------------------|
-| Outbound webhook paths | BB routes not implemented | Env `BILLING_BABA_WEBHOOK_*_PATH` on `BILLING_BABA_API`; **ASSUMPTION: not confirmed by Ishu Sir** |
+| Outbound webhook paths | BB routes not implemented | Env `BILLING_BABA_WEBHOOK_*_PATH` relative to `BILLING_BABA_API_BASE_URL`; **ASSUMPTION: not confirmed by Ishu Sir** |
 | Order status push after create | Only `sync.order.marketplace_created` documented | NW re-sends same event type with updated `order_payload.order_status` on NW status changes |
 | `BB_NOT_CONFIGURED` | Some docs use `BILLING_BABA_UNAVAILABLE` | NW uses `BB_NOT_CONFIGURED` when API base/paths unset (mock off) |
 

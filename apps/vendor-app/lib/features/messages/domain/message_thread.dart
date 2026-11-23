@@ -74,7 +74,7 @@ abstract final class MessageThreadPreviewData {
   static const threads = <MessageThread>[
     MessageThread(
       id: 'system-ad-ended',
-      title: 'Nazdikwala System',
+      title: 'Gloxal System',
       preview: 'Your ad campaign ended',
       timeLabel: '2h ago',
       kind: MessageThreadKind.systemAlert,

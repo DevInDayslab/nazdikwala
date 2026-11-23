@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   FormEvent,
   useCallback,
   useEffect,
@@ -24,6 +25,12 @@ import { asArray, asRecord, asString, ErrorState } from "@/components/vendor/ui"
 import { getApiErrorMessage } from "@/features/auth/auth-context";
 import { resolveMediaUrl } from "@/lib/api-client";
 import { uploadImageFile } from "@/lib/media";
+import {
+  CHAT_TIME_ZONE,
+  dayDividerLabel,
+  parseChatTimestamp,
+  shouldShowChatDayDivider,
+} from "@/lib/messages-formatters";
 import { subscribeSse } from "@/lib/sse";
 import {
   getConversation,
@@ -35,8 +42,6 @@ import {
 
 type ThreadRow = Record<string, unknown>;
 
-const INDIA_TIME_ZONE = "Asia/Kolkata";
-
 function formatMessageTimeIst(
   createdAt: string | null | undefined,
   fallback: string,
@@ -46,7 +51,7 @@ function formatMessageTimeIst(
   const instant = new Date(iso);
   if (Number.isNaN(instant.getTime())) return fallback;
   return new Intl.DateTimeFormat("en-IN", {
-    timeZone: INDIA_TIME_ZONE,
+    timeZone: CHAT_TIME_ZONE,
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
@@ -143,6 +148,7 @@ export function MessagesShell({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const chatLogRef = useRef<HTMLDivElement>(null);
   const chatLoadGeneration = useRef(0);
+  const ackedLocalIds = useRef(new Set<string>());
 
   const loadThreads = useCallback(async () => {
     try {
@@ -157,7 +163,10 @@ export function MessagesShell({
   }, []);
 
   const loadConversation = useCallback(
-    async (conversationId: string, options?: { silent?: boolean }) => {
+    async (
+      conversationId: string,
+      options?: { silent?: boolean; dropLocalIds?: string[] },
+    ) => {
       const generation = ++chatLoadGeneration.current;
       if (!options?.silent) {
         setChatLoading(true);
@@ -172,8 +181,20 @@ export function MessagesShell({
         ]);
         if (generation !== chatLoadGeneration.current) return;
 
+        const serverMessages = nextMessages.data ?? [];
+        const dropLocalIds = new Set(options?.dropLocalIds ?? []);
         setDetail(nextDetail);
-        setMessages(nextMessages.data ?? []);
+        setMessages((current) => {
+          const pending = current.filter((row) => {
+            const id = asString(row.id);
+            return (
+              id.startsWith("local-") &&
+              !dropLocalIds.has(id) &&
+              !ackedLocalIds.current.has(id)
+            );
+          });
+          return pending.length === 0 ? serverMessages : [...serverMessages, ...pending];
+        });
         setChatError(null);
         await markConversationRead(conversationId);
         void loadThreads();
@@ -265,27 +286,71 @@ export function MessagesShell({
           ? "Loading…"
           : "Customer chat";
 
-  async function onSubmit(event: FormEvent) {
+  function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!selectedConversationId || !text.trim()) return;
-    try {
-      await sendMessage(selectedConversationId, text);
-      setText("");
-      await loadConversation(selectedConversationId, { silent: true });
-    } catch (err) {
-      setChatError(getApiErrorMessage(err));
-    }
+    const body = text.trim();
+    if (!selectedConversationId || !body) return;
+    const conversationId = selectedConversationId;
+    const tempId = `local-${Date.now().toString(36)}`;
+    setText("");
+    setChatError(null);
+    setMessages((current) => [
+      ...current,
+      {
+        id: tempId,
+        body,
+        senderRole: "VENDOR",
+        createdAt: new Date().toISOString(),
+        isRead: false,
+      },
+    ]);
+    setThreads((current) =>
+      current.map((thread) =>
+        asString(thread.id) === conversationId
+          ? { ...thread, lastMessagePreview: body }
+          : thread,
+      ),
+    );
+    void sendMessage(conversationId, body)
+      .then(() => {
+        ackedLocalIds.current.add(tempId);
+        return loadConversation(conversationId, { silent: true, dropLocalIds: [tempId] });
+      })
+      .catch((err: unknown) => {
+        setMessages((current) => current.filter((row) => asString(row.id) !== tempId));
+        setText(body);
+        setChatError(getApiErrorMessage(err));
+      });
   }
 
-  async function attachImage(file: File) {
+  function attachImage(file: File) {
     if (!selectedConversationId) return;
-    try {
-      const uploaded = await uploadImageFile(file, "chat_image");
-      await sendMessage(selectedConversationId, "", uploaded.assetId);
-      await loadConversation(selectedConversationId, { silent: true });
-    } catch (err) {
-      setChatError(getApiErrorMessage(err));
-    }
+    const conversationId = selectedConversationId;
+    const tempId = `local-${Date.now().toString(36)}`;
+    const preview = URL.createObjectURL(file);
+    setChatError(null);
+    setMessages((current) => [
+      ...current,
+      {
+        id: tempId,
+        body: "",
+        senderRole: "VENDOR",
+        mediaUrl: preview,
+        createdAt: new Date().toISOString(),
+        isRead: false,
+      },
+    ]);
+    void uploadImageFile(file, "chat_image")
+      .then((uploaded) => sendMessage(conversationId, "", uploaded.assetId))
+      .then(() => {
+        ackedLocalIds.current.add(tempId);
+        return loadConversation(conversationId, { silent: true, dropLocalIds: [tempId] });
+      })
+      .catch((err: unknown) => {
+        URL.revokeObjectURL(preview);
+        setMessages((current) => current.filter((row) => asString(row.id) !== tempId));
+        setChatError(getApiErrorMessage(err));
+      });
   }
 
   const showChatLogSkeleton = Boolean(
@@ -405,21 +470,28 @@ export function MessagesShell({
               <WaChatLogSkeleton />
             ) : (
               <div className="wa-chat__log" ref={chatLogRef}>
-                {asArray(messages).map((item) => {
+                {asArray(messages).map((item, index) => {
                   const row = asRecord(item);
                   if (!row) return null;
                   const mine = asString(row.senderRole) === "VENDOR";
                   const mediaUrl = resolveMediaUrl(asString(row.mediaUrl) || null);
                   const isRead = row.isRead === true;
+                  const createdAt = parseChatTimestamp(asString(row.createdAt));
+                  const showDayDivider = shouldShowChatDayDivider(messages, index);
                   return (
-                    <div
-                      className={
-                        mine
-                          ? "wa-bubble wa-bubble--out"
-                          : "wa-bubble wa-bubble--in"
-                      }
-                      key={asString(row.id)}
-                    >
+                    <Fragment key={asString(row.id)}>
+                      {showDayDivider && createdAt ? (
+                        <div className="wa-day-divider" role="separator">
+                          <span>{dayDividerLabel(createdAt)}</span>
+                        </div>
+                      ) : null}
+                      <div
+                        className={
+                          mine
+                            ? "wa-bubble wa-bubble--out"
+                            : "wa-bubble wa-bubble--in"
+                        }
+                      >
                       <div className="wa-bubble__tail">
                         {asString(row.body) ? (
                           <span className="wa-bubble__content">
@@ -446,7 +518,8 @@ export function MessagesShell({
                           src={mediaUrl}
                         />
                       ) : null}
-                    </div>
+                      </div>
+                    </Fragment>
                   );
                 })}
               </div>
@@ -456,7 +529,6 @@ export function MessagesShell({
               <button
                 aria-label="Attach image"
                 className="wa-icon-btn"
-                disabled={chatLoading}
                 onClick={() => fileInputRef.current?.click()}
                 type="button"
               >
@@ -475,7 +547,6 @@ export function MessagesShell({
               />
               <input
                 className="wa-composer__input"
-                disabled={chatLoading}
                 onChange={(event) => setText(event.target.value)}
                 placeholder="Type a message"
                 value={text}
@@ -483,7 +554,7 @@ export function MessagesShell({
               <button
                 aria-label="Send message"
                 className="wa-composer__send"
-                disabled={!text.trim() || chatLoading}
+                disabled={!text.trim()}
                 type="submit"
               >
                 <Send size={20} strokeWidth={1.75} />

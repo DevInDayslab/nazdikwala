@@ -65,6 +65,17 @@ export const googleLoginBodySchema = z.object({
     .optional(),
 });
 
+export const appleLoginBodySchema = z.object({
+  idToken: z.string().trim().min(1, "idToken is required"),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\d{10}$/, "Phone must be a 10-digit mobile number")
+    .optional(),
+  name: z.string().trim().max(255).optional(),
+  email: z.string().trim().email().max(255).optional(),
+});
+
 export const adminPasswordLoginBodySchema = z.object({
   identifier: z.string().trim().min(1, "Email or username is required"),
   password: z.string().min(1, "Password is required"),
@@ -353,6 +364,21 @@ export const vendorProductParamsSchema = z.object({
 
 export const vendorCatalogSectionBodySchema = z.object({
   name: z.string().trim().min(1).max(255),
+  imageUrl: httpOrMediaPath.optional(),
+});
+
+export const vendorCatalogSectionUpdateBodySchema = z
+  .object({
+    name: z.string().trim().min(1).max(255).optional(),
+    imageUrl: httpOrMediaPath.nullable().optional(),
+  })
+  .refine(
+    (body) => body.name !== undefined || body.imageUrl !== undefined,
+    { message: "At least one field is required" },
+  );
+
+export const vendorCatalogSectionReorderBodySchema = z.object({
+  sectionIds: z.array(z.string().uuid()).min(1),
 });
 
 export const vendorCatalogSectionParamsSchema = z.object({
@@ -414,6 +440,7 @@ export const vendorProductCreateBodySchema = z.object({
   description: z.string().trim().max(2000).optional(),
   subtitle: z.string().trim().max(255).optional(),
   imageUrl: httpOrMediaPath.optional(),
+  galleryImageUrls: z.array(httpOrMediaPath).max(5).optional(),
   quantityLabel: z.string().trim().max(64).optional(),
   catalogSectionId: z.string().uuid().optional(),
   sectionName: z.string().trim().max(255).optional(),

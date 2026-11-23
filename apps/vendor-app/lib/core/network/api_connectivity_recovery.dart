@@ -14,6 +14,14 @@ void recoverApiConnectivity(WidgetRef ref) {
   unawaited(ref.read(apiClientProvider).probeHealth());
 }
 
+/// Clears a stale offline circuit before user-initiated or resume refreshes.
+Future<void> ensureApiReachable(Ref ref) async {
+  if (!AppConfig.useApi) return;
+  final availability = ref.read(apiAvailabilityProvider);
+  if (!availability.isUnreachable) return;
+  await ref.read(apiClientProvider).probeHealth();
+}
+
 /// When the API circuit opens, debounce a background probe without user Retry.
 final apiConnectivityRecoveryProvider = Provider<void>((ref) {
   if (!AppConfig.useApi) return;

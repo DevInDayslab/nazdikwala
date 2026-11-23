@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   asString,
@@ -12,6 +12,7 @@ import {
   StatusBadge,
 } from "@/components/vendor/ui";
 import { getApiErrorMessage } from "@/features/auth/auth-context";
+import { paintThenSync } from "@/lib/optimistic";
 import {
   listServiceBookings,
   listTableBookings,
@@ -24,32 +25,56 @@ export function BookingsView() {
   const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const cache = useRef<Partial<Record<"table" | "service", Array<Record<string, unknown>>>>>({});
+  const requestEpoch = useRef(0);
 
   const load = useCallback(async () => {
+    const epoch = ++requestEpoch.current;
     setError(null);
-    setLoading(true);
+    if (!cache.current[tab]) setLoading(true);
     try {
       const result =
         tab === "table" ? await listTableBookings() : await listServiceBookings();
-      setRows(result.data ?? []);
+      if (epoch !== requestEpoch.current) return;
+      const next = result.data ?? [];
+      cache.current[tab] = next;
+      setRows(next);
     } catch (err) {
+      if (epoch !== requestEpoch.current) return;
       setError(getApiErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (epoch === requestEpoch.current) setLoading(false);
     }
   }, [tab]);
 
   useEffect(() => {
+    const cached = cache.current[tab];
+    if (cached) {
+      setRows(cached);
+      setLoading(false);
+    }
     void load();
   }, [tab, load]);
 
-  async function updateStatus(id: string, status: string) {
-    if (tab === "table") {
-      await updateTableBookingStatus(id, status);
-    } else {
-      await updateServiceBookingStatus(id, status);
-    }
-    await load();
+  function updateStatus(id: string, status: string) {
+    const previous = rows;
+    setError(null);
+    const next = rows.map((row) => (asString(row.id) === id ? { ...row, status } : row));
+    paintThenSync(
+      () => {
+        cache.current[tab] = next;
+        setRows(next);
+      },
+      () =>
+        tab === "table"
+          ? updateTableBookingStatus(id, status)
+          : updateServiceBookingStatus(id, status),
+      () => {
+        cache.current[tab] = previous;
+        setRows(previous);
+      },
+      (err) => setError(getApiErrorMessage(err)),
+    );
   }
 
   return (
@@ -99,14 +124,14 @@ export function BookingsView() {
                     <td className="actions-cell">
                       <button
                         className="link-button"
-                        onClick={() => void updateStatus(asString(row.id), "CONFIRMED")}
+                        onClick={() => updateStatus(asString(row.id), "CONFIRMED")}
                         type="button"
                       >
                         Confirm
                       </button>
                       <button
                         className="link-button"
-                        onClick={() => void updateStatus(asString(row.id), "CANCELLED")}
+                        onClick={() => updateStatus(asString(row.id), "CANCELLED")}
                         type="button"
                       >
                         Cancel

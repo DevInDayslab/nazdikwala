@@ -58,6 +58,7 @@ abstract final class VendorUiMapper {
       reviewCount: vendor.reviewCount.toString(),
       distance: vendor.distance,
       isOpen: vendor.isOpen,
+      operationalStatus: vendor.operationalStatus,
       openTill: vendor.openTill,
       opensAt: vendor.opensAt,
       isVerified: vendor.isVerified,
@@ -102,6 +103,7 @@ abstract final class VendorUiMapper {
       imageColor: _colorFor(product.id),
       placeholderIcon: LucideIcons.package,
       imageUrl: product.imageUrl,
+      shopId: product.vendorId,
     );
   }
 

@@ -36,6 +36,7 @@ import {
   otpVerifyBodySchema,
   phoneCheckBodySchema,
   authLoginBodySchema,
+  appleLoginBodySchema,
   googleLoginBodySchema,
   createVendorBodySchema,
   paginationQuerySchema,
@@ -65,6 +66,8 @@ import {
   vendorProductUpdateBodySchema,
   vendorCatalogSectionBodySchema,
   vendorCatalogSectionParamsSchema,
+  vendorCatalogSectionReorderBodySchema,
+  vendorCatalogSectionUpdateBodySchema,
   vendorDeliveryContactBodySchema,
   vendorDeliveryContactParamsSchema,
   vendorProductsQuerySchema,
@@ -126,6 +129,11 @@ import {
   billingBabaLinkPreviewBodySchema,
   billingBabaReconnectBodySchema,
   billingBabaResyncBodySchema,
+  billingBabaCredentialsRotateBodySchema,
+  billingBabaPartnerPingBodySchema,
+  catalogReconcileRunBodySchema,
+  catalogImportBodySchema,
+  catalogImportCandidatesQuerySchema,
   entityMappingIdParamsSchema,
   entityMappingPatchBodySchema,
   entityMappingsListQuerySchema,
@@ -161,6 +169,24 @@ export async function registerV1Routes(app: FastifyInstance) {
     async (request) => {
       const body = request.body as { idToken: string; phone?: string };
       return services.auth.loginWithGoogle(body.idToken, body.phone);
+    },
+  );
+
+  app.post(
+    "/auth/apple",
+    { preHandler: validateBody(appleLoginBodySchema) },
+    async (request) => {
+      const body = request.body as {
+        idToken: string;
+        phone?: string;
+        name?: string;
+        email?: string;
+      };
+      return services.auth.loginWithApple(body.idToken, {
+        phone: body.phone,
+        name: body.name,
+        email: body.email,
+      });
     },
   );
 
@@ -617,8 +643,49 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
-      const body = request.body as { name: string };
-      return services.vendorCatalog.createCatalogSection(user.id, body.name);
+      const body = request.body as { name: string; imageUrl?: string };
+      return services.vendorCatalog.createCatalogSection(user.id, body);
+    },
+  );
+
+  app.put(
+    "/vendors/me/catalog-sections/order",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(vendorCatalogSectionReorderBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as { sectionIds: string[] };
+      return services.vendorCatalog.reorderCatalogSections(
+        user.id,
+        body.sectionIds,
+      );
+    },
+  );
+
+  app.patch(
+    "/vendors/me/catalog-sections/:sectionId",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(vendorCatalogSectionParamsSchema),
+        validateBody(vendorCatalogSectionUpdateBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { sectionId } = request.params as { sectionId: string };
+      const body = request.body as { name?: string; imageUrl?: string | null };
+      return services.vendorCatalog.updateCatalogSection(
+        user.id,
+        sectionId,
+        body,
+      );
     },
   );
 
@@ -2656,12 +2723,144 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
   );
 
+  app.post(
+    "/vendors/me/integrations/billing-baba/credentials/rotate",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(billingBabaCredentialsRotateBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      const body = request.body as z.infer<
+        typeof billingBabaCredentialsRotateBodySchema
+      >;
+      if (!app.config.billingBabaVendorRotateEnabled) {
+        const { IntegrationErrors } = await import(
+          "../integrations/integration-app-error.js"
+        );
+        throw IntegrationErrors.vendorRotateDisabled();
+      }
+      const integration = services.billingBabaIntegration;
+      if (!integration) {
+        const { integrationError } = await import("../utils/errors.js");
+        throw integrationError(
+          "Integration is not configured",
+          503,
+          "INTEGRATION_NOT_CONFIGURED",
+          false,
+        );
+      }
+      if (!vendor.ownerUserId || vendor.ownerUserId !== user.id) {
+        const { forbidden } = await import("../utils/errors.js");
+        throw forbidden("Only the vendor owner can rotate Billing Baba credentials");
+      }
+      return integration.rotateCredentials(
+        vendor.id,
+        user.id,
+        body.idempotency_key,
+      );
+    },
+  );
+
+  app.post(
+    "/vendors/me/integrations/billing-baba/partner/ping",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(billingBabaPartnerPingBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      const integration = services.billingBabaIntegration;
+      if (!integration) {
+        const { integrationError } = await import("../utils/errors.js");
+        throw integrationError(
+          "Integration is not configured",
+          503,
+          "INTEGRATION_NOT_CONFIGURED",
+          false,
+        );
+      }
+      if (!vendor.ownerUserId || vendor.ownerUserId !== user.id) {
+        const { forbidden } = await import("../utils/errors.js");
+        throw forbidden("Only the vendor owner can test the Billing Baba connection");
+      }
+      return integration.pingBillingBabaPeer(vendor.id, app.config);
+    },
+  );
+
   app.get(
     "/vendors/me/integrations/billing-baba/reconciliation",
     { preHandler: [authenticate, requireVendor] },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
       return services.integrationReconcile.getReconciliationStatus(user.id);
+    },
+  );
+
+  app.post(
+    "/vendors/me/integrations/billing-baba/reconciliation/run",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(catalogReconcileRunBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.integrationReconcile.triggerCatalogReconcile(user.id);
+    },
+  );
+
+  app.get(
+    "/vendors/me/integrations/billing-baba/catalog/import-candidates",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateQuery(catalogImportCandidatesQuerySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const query = request.query as z.infer<
+        typeof catalogImportCandidatesQuerySchema
+      >;
+      return services.integrationReconcile.listCatalogImportCandidates(user.id, {
+        cursor: query.cursor,
+        limit: query.limit,
+      });
+    },
+  );
+
+  app.post(
+    "/vendors/me/integrations/billing-baba/catalog/import",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(catalogImportBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as z.infer<typeof catalogImportBodySchema>;
+      const idempotencyKey = request.headers["idempotency-key"] as
+        | string
+        | undefined;
+      return services.integrationReconcile.importCatalogProducts(
+        user.id,
+        body,
+        idempotencyKey,
+      );
     },
   );
 

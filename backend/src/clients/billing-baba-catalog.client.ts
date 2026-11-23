@@ -1,8 +1,6 @@
 import type { Env } from "../config/env.js";
 import { bbFetch } from "./billing-baba.client.js";
 import { IntegrationError, integrationError } from "../utils/errors.js";
-import { MOCK_BB_ITEMS_PATH } from "../mocks/billing-baba-fetch-mock.js";
-import { signPartnerPayload } from "../utils/partner-hmac.js";
 
 export type BbCatalogItem = {
   id: string;
@@ -30,45 +28,9 @@ export type BbCatalogPage = {
 };
 
 const MAX_ATTEMPTS = 3;
-const BB_TIMEOUT_MS = 30_000;
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function integrationsCatalogUrl(config: Env, query: string): string {
-  const base = config.billingBabaApi || "http://billing-baba.test/api/v1";
-  return `${base.replace(/\/$/, "")}${MOCK_BB_ITEMS_PATH}?${query}`;
-}
-
-async function mockBbCatalogFetch(
-  config: Env,
-  partner: { integrationId: string; secret: string },
-  query: string,
-): Promise<Response> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), BB_TIMEOUT_MS);
-  try {
-    const headers: Record<string, string> = {
-      "content-type": "application/json",
-    };
-    const body = "";
-    const { timestamp, signature, nonce } = signPartnerPayload(
-      partner.secret,
-      body,
-    );
-    headers["X-Integration-Timestamp"] = timestamp;
-    headers["X-Integration-Signature"] = signature;
-    headers["X-Integration-Nonce"] = nonce;
-    headers["X-Integration-Integration-Id"] = partner.integrationId;
-    return await fetch(integrationsCatalogUrl(config, query), {
-      method: "GET",
-      headers,
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timeout);
-  }
 }
 
 export async function billingBabaListCatalogItems(
@@ -85,19 +47,17 @@ export async function billingBabaListCatalogItems(
     params.set("updated_since", query.updatedSince);
   }
 
-  const frozenPath = `/integrations/nazdikwala/catalog/items?${params.toString()}`;
+  const path = `/integrations/nazdikwala/catalog/items?${params.toString()}`;
 
   let lastError: unknown;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
-      const response = config.billingBabaFetchMock
-        ? await mockBbCatalogFetch(config, partner, params.toString())
-        : await bbFetch(
-            config,
-            frozenPath,
-            { method: "GET" },
-            partner,
-          );
+      const response = await bbFetch(
+        config,
+        path,
+        { method: "GET" },
+        partner,
+      );
       const json = (await response.json().catch(() => ({}))) as {
         data?: BbCatalogItem[];
         next_cursor?: string | null;
@@ -111,8 +71,13 @@ export async function billingBabaListCatalogItems(
           await sleep(250 * attempt);
           continue;
         }
+        const peerMessage = json.error?.message?.trim();
+        const detail =
+          peerMessage === "An unexpected error occurred"
+            ? "Billing Baba catalog API failed (often a GET body handling bug on an older Billing Baba deploy). Update Billing Baba production and retry."
+            : (peerMessage ?? "Billing Baba catalog request failed");
         throw integrationError(
-          json.error?.message ?? "Billing Baba catalog request failed",
+          detail,
           response.status >= 500 ? 503 : response.status,
           json.error?.code ?? "BILLING_BABA_CATALOG_ERROR",
           retryable,
@@ -168,4 +133,29 @@ export async function fetchAllBbCatalogItems(
     cursor = page.nextCursor;
   }
   return { items, lastCursor };
+}
+
+// ponytail: per-process TTL cache; multi-instance deploy can serve catalog up to TTL stale — shorten TTL or external cache if that matters.
+const bbCatalogCache = new Map<
+  string,
+  { items: BbCatalogItem[]; fetchedAt: number }
+>();
+const BB_CATALOG_CACHE_TTL_MS = 90_000;
+
+export async function fetchBbCatalogItemsCached(
+  config: Env,
+  partner: { integrationId: string; secret: string },
+): Promise<BbCatalogItem[]> {
+  const now = Date.now();
+  const cached = bbCatalogCache.get(partner.integrationId);
+  if (cached && now - cached.fetchedAt < BB_CATALOG_CACHE_TTL_MS) {
+    return cached.items;
+  }
+  const { items } = await fetchAllBbCatalogItems(config, partner);
+  bbCatalogCache.set(partner.integrationId, { items, fetchedAt: now });
+  return items;
+}
+
+export function invalidateBbCatalogCache(integrationId: string) {
+  bbCatalogCache.delete(integrationId);
 }

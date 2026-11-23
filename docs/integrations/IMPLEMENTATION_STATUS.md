@@ -1,7 +1,7 @@
 # Billing Baba × Nazdikwala — Implementation Status (Nazdikwala)
 
 ```yaml
-status_document_version: "2026-11-10"
+status_document_version: "2026-11-14"
 integration_contract_version: "2026-11-09.5"
 nazdikwala_repo: nazdikwala
 billing_baba_repo: billing-baba (sibling at ../Billing_baba/billing-baba)
@@ -29,14 +29,14 @@ billing_baba_repo: billing-baba (sibling at ../Billing_baba/billing-baba)
 |------|------------|------------------|
 | **Pairing / link** | Implemented end-to-end (Platform-HMAC to BB) | Implemented (`/integrations/nazdikwala/link/*`, status, JWT disconnect on BB) |
 | **Partner credentials** | DB + encrypt at link complete; inbound/outbound for HMAC | Issued at link complete; partner ping |
-| **Product reconcile** | INITIAL_RECONCILE / MATCH phase; entity mappings API | **No** `GET .../catalog/items` in `apps/api/src` |
-| **Inbound webhooks (BB → NW)** | `POST /v1/webhooks/billing-baba*` + Partner-HMAC | **No** outbound webhook worker to NW in repo |
-| **Outbound webhooks (NW → BB)** | Outbox worker + env paths | **No** `POST /webhooks/nazdikwala*` handlers in repo |
-| **Reservations** | NW-local atomic reservation API | No BB availability integration |
-| **Orders** | Outbox `sync.order.marketplace_created`; ingest status + invoice events | Online order HTTP + inbound webhook **not in integration module** |
-| **B1.1 pricing policy** | PATCH settings, pricing reconcile, ingest price apply rules | Settings JSON default on BB link; no full mirror API |
+| **Product reconcile** | INITIAL_RECONCILE / MATCH phase; entity mappings API | ✅ `GET .../catalog/items` (Partner-HMAC) |
+| **Inbound webhooks (BB → NW)** | `POST /v1/webhooks/billing-baba*` + Partner-HMAC | ✅ `nazdikwala-event-emitter.ts` → NW (price, availability, order, invoice) |
+| **Outbound webhooks (NW → BB)** | Outbox worker + env paths | ✅ `POST /webhooks/nazdikwala/orders` + `/movement` |
+| **Reservations** | NW-local atomic reservation API | No aggregate `GET .../availability` (NW client exists; BB route optional) |
+| **Orders** | Outbox `sync.order.marketplace_created`; ingest status + invoice events | ✅ Inbound webhook + `GET/PATCH .../online-orders` + Flutter operator UI |
+| **B1.1 pricing policy** | PATCH settings, pricing reconcile, ingest rules | Settings JSON on link; no `PATCH .../settings` mirror API |
 | **Vendor Flutter** | Full pairing UX (QR, code, preview, disconnect, reconnect) | — |
-| **Vendor Web** | Optional `connect` with store id on onboarding only | — |
+| **Vendor Web** | Full pairing dashboard (`/integrations`), rotate, ping, resync | — |
 
 **Doc drift:** `README.md` still states `implementation_status: PROPOSED` and “connect/status stubs.” **Backend Phases A–D exist** (migrations `0031`–`0037`, seven integration test files). Treat **this file** plus **tests** as the implementation truth until `API_CONTRACTS.md` status labels are updated.
 
@@ -51,7 +51,7 @@ Service registration: `backend/src/services/index.ts`.
 | Service | Class | Responsibility |
 |---------|-------|----------------|
 | Vendor facade | `BillingBabaService` (`services/billing-baba-integration.service.ts`) | `connect`, `getStatus`, `getLinkStatus`; decrypt outbound partner secret |
-| Link + lifecycle | `BillingBabaIntegrationService` (`integrations/billing-baba-integration.service.ts`) | `linkPreview`, `linkComplete`, disconnect, reconnect, rotate (no public vendor route), `verifyPartnerRequest`, `partnerPing` |
+| Link + lifecycle | `BillingBabaIntegrationService` (`integrations/billing-baba-integration.service.ts`) | `linkPreview`, `linkComplete`, disconnect, reconnect, rotate, `getStatus`, `verifyPartnerRequest`, `partnerPing` |
 | Reconcile | `IntegrationReconcileService` | Initial sync run, list/patch entity mappings, reconciliation status |
 | Event ingest | `IntegrationEventIngestService` | Inbound `sync.product_item.*`, inventory events |
 | Pricing | `IntegrationPricingService` | PATCH integration settings, `PRICE_POLICY_RECONCILE` |
@@ -69,7 +69,7 @@ Service registration: `backend/src/services/index.ts`.
 | Client | Auth | Targets |
 |--------|------|---------|
 | `BillingBabaApiClient` | Platform-HMAC (`billing-baba-platform-client.ts`) | `{BILLING_BABA_API_BASE_URL}/integrations/nazdikwala/link/{preview,authorize,complete}` |
-| `bbFetch` / `billing-baba.client.ts` | Partner-HMAC | Relative paths on `BILLING_BABA_API` (catalog, webhooks) |
+| `bbFetch` / `billing-baba.client.ts` | Partner-HMAC | Relative paths on `BILLING_BABA_API_BASE_URL` (catalog, webhooks) |
 | `billing-baba-catalog.client.ts` | Partner-HMAC GET | `/integrations/nazdikwala/catalog/items` (live) or mock `/items` |
 | `billing-baba-outbound.client.ts` | Partner-HMAC POST | `BILLING_BABA_WEBHOOK_*_PATH` env segments |
 
@@ -83,7 +83,7 @@ Service registration: `backend/src/services/index.ts`.
 |--------|------|-------------------|
 | POST | `/vendors/me/integrations/billing-baba/connect` | `BillingBabaService.connect` |
 | GET | `/vendors/me/integrations/billing-baba` | `BillingBabaService.getStatus` |
-| GET | `/vendors/me/integrations/billing-baba/status` | `BillingBabaService.getLinkStatus` |
+| GET | `/vendors/me/integrations/billing-baba/status` | `BillingBabaIntegrationService.getStatus` (includes `link_health`) |
 | POST | `/vendors/me/integrations/billing-baba/link/preview` | `BillingBabaIntegrationService.linkPreview` (owner) |
 | POST | `/vendors/me/integrations/billing-baba/link/complete` | `BillingBabaIntegrationService.linkComplete` (owner) |
 | POST | `/vendors/me/integrations/billing-baba/disconnect` | `BillingBabaIntegrationService.disconnect` |
@@ -98,7 +98,9 @@ Service registration: `backend/src/services/index.ts`.
 | POST | `/vendors/me/integrations/billing-baba/reservations/:id/consume` | `consumeReservation` |
 | GET | `/vendors/me/orders/:orderId/billing-baba` | `IntegrationOrderBridgeService.getOrderBillingBabaRef` |
 
-**Not exposed on vendor JWT:** `BillingBabaIntegrationService.rotateCredentials` (contract NW-INT-012).
+| POST | `/vendors/me/integrations/billing-baba/credentials/rotate` | `BillingBabaIntegrationService.rotateCredentials` |
+| POST | `/vendors/me/integrations/billing-baba/partner/ping` | Partner verify (vendor-initiated) |
+| POST | `/vendors/me/integrations/billing-baba/resync` | Vendor display / peer refresh |
 
 #### Integration / admin (`billing-baba-integration.routes.ts`)
 
@@ -136,8 +138,14 @@ Mounted under API prefix + `/integrations/nazdikwala`:
 | POST | `/platform-secret/rotate` | BB user JWT |
 | POST | `/reconnect` | BB user JWT |
 | POST | `/partner/ping` | Partner-HMAC |
+| GET | `/catalog/items` | Partner-HMAC |
+| GET | `/availability` | Partner-HMAC |
+| GET | `/online-orders` | BB JWT |
+| PATCH | `/online-orders/:id` | BB JWT (accept / reject / finalize) |
 
-**Not found in BB `apps/api/src`:** catalog items, availability, entity-mappings mirror, webhooks/nazdikwala, integration events list, reconciliation GET on BB side.
+**Webhooks:** `{apiPrefix}/webhooks/nazdikwala/orders` and `/movement` (Partner-HMAC).
+
+**Not found in BB `apps/api/src`:** entity-mappings mirror, reconciliation GET mirror, integration events list/retry, `PATCH .../settings` (B1.1 mirror).
 
 ### 2.5 Link sequence (implemented)
 
@@ -247,7 +255,7 @@ Rotation grace: `INTEGRATION_OPERATIONAL_DEFAULTS.credentialRotationGraceHours` 
 |----|----------|----|----|-------|
 | NW-INT-011 | disconnect | ✅ | ✅ BB | JWT disconnect + Platform-HMAC `platform/disconnect`; notifies BB best-effort |
 | BB-INT-011 | disconnect | ✅ BB | ✅ BB | JWT + `platform/disconnect`; notifies NW; idempotent; status reconciles via `platform/link-state` |
-| NW-INT-012 | credentials/rotate | ⚠️ | ✅ BB | NW **service only**; no vendor HTTP route |
+| NW-INT-012 | credentials/rotate | ✅ | ✅ BB | Vendor JWT on NW + BB |
 | SYNC-070 | reconnect | ✅ | ✅ BB | `RECONNECT_REQUIRES_RELINK`; re-link via `link/complete` |
 | — | platform-secret rotate | ✅ | ✅ BB | Admin / BB owner |
 
@@ -255,12 +263,12 @@ Rotation grace: `INTEGRATION_OPERATIONAL_DEFAULTS.credentialRotationGraceHours` 
 
 | ID | Behavior | NW | BB | Notes |
 |----|----------|----|----|-------|
-| BB-INT-020 | GET catalog/items | ⚠️ | ❌ | NW + mock use `/integrations/nazdikwala/catalog/items` |
+| BB-INT-020 | GET catalog/items | ✅ | ✅ BB | Live path + mock use same URL |
 | NW-INT-020 | products/import | ❌ | — | Superseded by SYNC-001 in contract |
 | NW-INT-021 | product-links GET | ❌ | — | Use entity-mappings instead |
 | NW-INT-022 | product-links PATCH | ❌ | — | Use SYNC-004 |
-| BB-INT-023 | catalog webhook | ⚠️ | ❌ | NW ingests via same handler as SYNC-010 on `/catalog` path |
-| SYNC-001 | initial reconcile | ⚠️ | ❌ | MATCH only; no progress webhooks to BB |
+| BB-INT-023 | catalog webhook | ⚠️ | ⚠️ | BB emits price/availability events; not every item mutation |
+| SYNC-001 | initial reconcile | ⚠️ | ✅ BB | MATCH only; NW pulls BB catalog API |
 
 ### 4.4 Entity sync and mappings
 
@@ -269,9 +277,9 @@ Rotation grace: `INTEGRATION_OPERATIONAL_DEFAULTS.credentialRotationGraceHours` 
 | SYNC-002 | GET reconciliation | ✅ | ❌ | No BB mirror route |
 | SYNC-003 | GET entity-mappings | ✅ | ❌ | |
 | SYNC-004 | PATCH entity-mappings | ✅ | ❌ | Pricing override in metadata |
-| SYNC-010 | POST webhooks/billing-baba | ✅ | ❌ | BB must emit |
+| SYNC-010 | POST webhooks/billing-baba | ✅ | ✅ BB | Emitter in `nazdikwala-event-emitter.ts` |
 | SYNC-011 | GET sync/cursor | ❌ | ❌ | |
-| SYNC-020 | sync.product_item.* | ⚠️ | ❌ | Ingest in NW; emitter on BB missing |
+| SYNC-020 | sync.product_item.* | ⚠️ | ⚠️ | NW ingest; BB emits on sale_price change primarily |
 | SYNC-021 | POST pricing/reconcile | ✅ | — | |
 | SYNC-040 | media | ❌ | ❌ | B6 HYBRID not built |
 | SYNC-060 | conflicts API | ❌ | ❌ | CONFLICT status in mappings only |
@@ -280,20 +288,20 @@ Rotation grace: `INTEGRATION_OPERATIONAL_DEFAULTS.credentialRotationGraceHours` 
 
 | ID | Behavior | NW | BB | Notes |
 |----|----------|----|----|-------|
-| BB-INT-030 | GET availability | ❌ | ❌ | |
+| BB-INT-030 | GET availability | ✅ client | ✅ BB | `GET .../availability` |
 | NW-INT-030 | POST reservations | ✅ | — | NW DB; no BB stock read |
 | NW-INT-031 | release | ✅ | — | |
 | NW-INT-032 | consume | ✅ | — | |
-| SYNC-030 | movement / availability events | ⚠️ | ❌ | Ingest partial; outbox movement ⚠️ |
+| SYNC-030 | movement / availability events | ⚠️ | ⚠️ | Partial B10 on BB stock paths |
 
 ### 4.6 Orders and invoices
 
 | ID | Behavior | NW | BB | Notes |
 |----|----------|----|----|-------|
-| NW-INT-040 | NW → BB order webhook | ⚠️ | ❌ | Outbox; env path assumption |
-| BB-INT-040 | GET online-orders | ❌ | ❌ | |
-| BB-INT-041 | PATCH online-orders | ❌ | ❌ | B8 manual accept |
-| BB-INT-042 | BB → NW orders webhook | ⚠️ | ❌ | NW ingest ✅; BB sender missing |
+| NW-INT-040 | NW → BB order webhook | ⚠️ | ✅ BB | Outbox; requires live `BILLING_BABA_API_BASE_URL` |
+| BB-INT-040 | GET online-orders | — | ✅ BB | Flutter inbox |
+| BB-INT-041 | PATCH online-orders | — | ✅ BB | B8 manual accept + finalize |
+| BB-INT-042 | BB → NW orders webhook | ✅ | ✅ BB | Status + invoice events |
 | NW-INT-043 | GET order billing-baba ref | ✅ | — | |
 | NW-INT-044 | PATCH order billing-baba | ⚠️ | — | `patchOrderBillingBabaInternal` only (tests) |
 | SYNC-050 | invoice ref | ⚠️ | — | `sync.invoice.created` handled in ingest |
@@ -431,7 +439,7 @@ Risk: BB may still show CONNECTED until operator uses BB disconnect — document
 
 | Code | When |
 |------|------|
-| `BB_NOT_CONFIGURED` | Live mode: missing `BILLING_BABA_API` or webhook path |
+| `BB_NOT_CONFIGURED` | Live mode: missing `BILLING_BABA_API_BASE_URL` or webhook path |
 | `BILLING_BABA_UNAVAILABLE` | Mock / peer 503 |
 | `INTEGRATION_ALREADY_LINKED` | connect or link while CONNECTED |
 | `INTEGRATION_SIGNATURE_INVALID` | Partner HMAC failure |
@@ -483,10 +491,8 @@ From `backend/.env.example` and `integration.config.ts`:
 |----------|----------------------------------|---------|
 | `INTEGRATION_SECRET_ENCRYPTION_KEY` | Yes (base64 32 bytes) | Integration config crypto |
 | `BILLING_BABA_INTEGRATION_PLATFORM_SECRET` | Yes | Verify BB→NW Platform-HMAC |
-| `BILLING_BABA_API_BASE_URL` | Yes | NW→BB link client base |
+| `BILLING_BABA_API_BASE_URL` | Yes | NW→BB base (`/api/v1`): Platform-HMAC link + Partner-HMAC catalog/outbox |
 | `BILLING_BABA_OUTBOUND_PLATFORM_SECRET` | Dev bootstrap | NW→BB Platform-HMAC if DB outbound empty |
-| `BILLING_BABA_API` | Live catalog/outbox | Used by `bbFetch` (may equal base URL) |
-| `BILLING_BABA_FETCH_MOCK` | Dev/test | `1` → `installBillingBabaFetchMock` |
 | `BILLING_BABA_WEBHOOK_ORDERS_PATH` | Live outbox | Default `webhooks/nazdikwala/orders` |
 | `BILLING_BABA_WEBHOOK_MOVEMENT_PATH` | Live outbox | Default `webhooks/nazdikwala/movement` |
 | `INTEGRATION_OUTBOX_PEER_NOT_READY_*` | Outbox | Long backoff when BB webhooks 404 |
@@ -517,33 +523,16 @@ If `loadIntegrationConfig` returns null, `BillingBabaIntegrationService` is not 
 
 | File | Phase | Covers |
 |------|-------|--------|
-| `billing-baba-integration.test.ts` | A | Link, QR payload, partner self-check webhook |
-| `billing-baba-reconcile.test.ts` | B | Mappings, catalog mock failures |
-| `billing-baba-phase-c.test.ts` | C | Entity webhooks, pricing, reservations |
-| `billing-baba-phase-d.test.ts` | D | Orders, HMAC, replay, authz |
 | `billing-baba-platform-auth.test.ts` | Auth | Platform secret rotation |
 | `billing-baba-integration-idempotency.test.ts` | A | Idempotency keys |
-| `billing-baba-bilateral.acceptance.test.ts` | E2E | Optional live BB |
-
-Helpers: `backend/tests/helpers/billing-baba-mock.ts`, `backend/src/mocks/billing-baba-fetch-mock.ts`.
+| `billing-baba-bilateral.acceptance.test.ts` | E2E | Live BB + NW (`REQUIRE_INTEGRATION_ACCEPTANCE=1`) |
+| `billing-baba-production-config.test.ts` | Config | Env validation |
 
 **Billing Baba:** `apps/api/tests/integration/nazdikwala-integration-auth.integration.test.ts`, `nazdikwala-bilateral.acceptance.test.ts`.
 
 ---
 
-## 10. Mock layer (development)
-
-When `BILLING_BABA_FETCH_MOCK=1`:
-
-| Simulated endpoint | Mock path | Notes |
-|--------------------|-----------|-------|
-| Link preview/authorize/complete | Under `BILLING_BABA_API` | In-memory challenges |
-| Catalog GET | `/items?...` | Not frozen `/integrations/nazdikwala/catalog/items` path |
-| Outbound webhooks | Records body in `getRecordedWebhooks()` | Can force 503 via `setBillingBabaWebhookFailCode` |
-
----
-
-## 11. Lifecycle scenarios (contract vs NW code)
+## 10. Lifecycle scenarios (contract vs NW code)
 
 | Scenario | Contract expectation | NW implementation |
 |----------|----------------------|-------------------|
@@ -557,7 +546,7 @@ When `BILLING_BABA_FETCH_MOCK=1`:
 
 ---
 
-## 12. Open assumptions and amendments
+## 11. Open assumptions and amendments
 
 See [PROPOSED_AMENDMENTS_BB_TEAM.md](./PROPOSED_AMENDMENTS_BB_TEAM.md) for:
 
@@ -574,19 +563,19 @@ Peer lifecycle: [AMENDMENT_v5.3_peer_lifecycle.md](./AMENDMENT_v5.3_peer_lifecyc
 
 ---
 
-## 13. Go-live checklist
+## 12. Go-live checklist
 
 ### Billing Baba team
 
-1. Ship `GET /api/v1/integrations/nazdikwala/catalog/items` matching `BbCatalogItem` in `billing-baba-catalog.client.ts`.
-2. Ship `POST /api/v1/webhooks/nazdikwala` (+ orders) with Partner-HMAC verification matching NW `partner-hmac.ts`.
-3. Emit `sync.product_item.updated` (and inventory events) post server commit (B10).
-4. Implement online order create from NW webhook + operator accept/finalize (B7–B8).
-5. Confirm HMAC and webhook paths with NW team; update frozen `API_CONTRACTS.md`.
+1. ~~Catalog + inbound webhooks + online orders~~ (**done in `apps/api`**); deploy to staging/production with `NAZDIKWALA_API_BASE_URL`.
+2. Broaden B10: emit availability on all server-committed stock changes (not only NW movement echo paths).
+3. Emit `sync.product_item.*` on item create and non-price field updates where contract requires.
+4. Optional: `PATCH .../integrations/nazdikwala/settings` for B1.1 mirror.
+5. Confirm HMAC test vectors with NW; update frozen `API_CONTRACTS.md` status labels.
 
 ### Nazdikwala team
 
-1. Disable `BILLING_BABA_FETCH_MOCK` in staging; configure real secrets (platform inbound/outbound, partner at link).
+1. Configure real `BILLING_BABA_API_BASE_URL` and bilateral secrets (platform + partner at link).
 2. Align `BILLING_BABA_WEBHOOK_*_PATH` with BB deployed routes.
 3. Expose `POST .../credentials/rotate` if vendors must rotate without admin.
 4. Build vendor UI for entity mappings and B1.1 pricing (or defer with ops process).
@@ -596,7 +585,7 @@ Peer lifecycle: [AMENDMENT_v5.3_peer_lifecycle.md](./AMENDMENT_v5.3_peer_lifecyc
 
 ---
 
-## 14. Source file index (Nazdikwala)
+## 13. Source file index (Nazdikwala)
 
 ### Backend — routes
 
@@ -639,7 +628,6 @@ Peer lifecycle: [AMENDMENT_v5.3_peer_lifecycle.md](./AMENDMENT_v5.3_peer_lifecyc
 - `backend/src/utils/partner-hmac.ts`
 - `backend/src/utils/parse-pairing-qr.ts`
 - `backend/src/validators/billing-baba-integration.ts`
-- `backend/src/mocks/billing-baba-fetch-mock.ts`
 - `backend/src/config/integration.config.ts`
 
 ### Backend — wiring
@@ -666,7 +654,7 @@ Peer lifecycle: [AMENDMENT_v5.3_peer_lifecycle.md](./AMENDMENT_v5.3_peer_lifecyc
 
 ---
 
-## 15. Maintenance
+## 14. Maintenance
 
 When implementation changes:
 

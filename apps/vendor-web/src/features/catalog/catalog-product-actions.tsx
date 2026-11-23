@@ -6,15 +6,11 @@ import Link from "next/link";
 
 type CatalogProductActionsProps = {
   productId: string;
-  isAvailable: boolean;
-  onToggle: () => void;
   onDelete: () => void;
 };
 
 export function CatalogProductActions({
   productId,
-  isAvailable,
-  onToggle,
   onDelete,
 }: CatalogProductActionsProps) {
   const [open, setOpen] = useState(false);
@@ -66,17 +62,6 @@ export function CatalogProductActions({
       </button>
       {open ? (
         <div className="row-actions-dropdown" id={menuId} role="menu">
-          <button
-            className="row-actions-item"
-            onClick={() => {
-              onToggle();
-              setOpen(false);
-            }}
-            role="menuitem"
-            type="button"
-          >
-            {isAvailable ? "Mark unavailable" : "Mark available"}
-          </button>
           <Link
             className="row-actions-item"
             href={`/catalog/${productId}`}

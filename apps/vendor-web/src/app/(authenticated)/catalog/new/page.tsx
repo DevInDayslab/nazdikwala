@@ -1,5 +1,5 @@
-import { CatalogForm } from "@/features/catalog/catalog-form";
+import { redirect } from "next/navigation";
 
 export default function NewCatalogPage() {
-  return <CatalogForm mode="create" />;
+  redirect("/catalog?add=item");
 }

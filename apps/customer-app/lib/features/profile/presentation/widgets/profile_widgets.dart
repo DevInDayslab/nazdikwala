@@ -60,43 +60,16 @@ class ProfileHeroCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(16),
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                          height: 1.2,
-                        ),
-                      ),
-                    ),
-                    if (isPremium) ...[
-                      HGapPx(6),
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: r.rw(7),
-                          vertical: r.rh(3),
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.warningBg,
-                          borderRadius: BorderRadius.circular(r.rw(999)),
-                        ),
-                        child: Text(
-                          'Premium',
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(10),
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.brandOrange,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(16),
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                    height: 1.2,
+                  ),
                 ),
                 VGapPx(4),
                 Text(
@@ -107,6 +80,27 @@ class ProfileHeroCard extends StatelessWidget {
                     color: AppColors.textSecondary,
                   ),
                 ),
+                if (isPremium) ...[
+                  VGapPx(8),
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: r.rw(7),
+                      vertical: r.rh(3),
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.warningBg,
+                      borderRadius: BorderRadius.circular(r.rw(999)),
+                    ),
+                    child: Text(
+                      'Premium',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(10),
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.brandOrange,
+                      ),
+                    ),
+                  ),
+                ],
                 VGapPx(2),
                 Text(
                   email,

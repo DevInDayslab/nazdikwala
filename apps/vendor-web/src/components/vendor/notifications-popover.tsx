@@ -32,7 +32,6 @@ export function NotificationsPopover() {
   const [items, setItems] = useState<InboxNotification[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [actionBusy, setActionBusy] = useState(false);
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const viewedMarkedRef = useRef(false);
@@ -169,36 +168,29 @@ export function NotificationsPopover() {
     }
   }
 
-  async function handleMarkAllRead() {
-    if (unreadCount === 0 || actionBusy) return;
-    setActionBusy(true);
+  function handleMarkAllRead() {
+    if (unreadCount === 0) return;
+    const previous = items;
     const readAt = new Date().toISOString();
     setItems((current) => applyReadAt(current, readAt));
-    try {
-      await markAllNotificationsRead();
-    } catch {
-      void refresh(true);
-    } finally {
-      setActionBusy(false);
-    }
+    void markAllNotificationsRead().catch(() => {
+      setItems(previous);
+    });
   }
 
-  async function handleClear() {
-    if (items.length === 0 || actionBusy) return;
-    setActionBusy(true);
-    try {
-      await clearAllNotifications();
-      setItems([]);
-      setError(null);
-    } catch (e) {
+  function handleClear() {
+    if (items.length === 0) return;
+    const previous = items;
+    setItems([]);
+    setError(null);
+    void clearAllNotifications().catch((e: unknown) => {
+      setItems(previous);
       const message =
         e && typeof e === "object" && "message" in e
           ? String((e as { message: unknown }).message)
           : "Could not clear notifications";
       setError(message);
-    } finally {
-      setActionBusy(false);
-    }
+    });
   }
 
   const showActions = !error && items.length > 0;
@@ -294,16 +286,15 @@ export function NotificationsPopover() {
             <div className="notifications-panel-footer">
               <button
                 className="secondary-button notifications-panel-action"
-                disabled={actionBusy || unreadCount === 0}
-                onClick={() => void handleMarkAllRead()}
+                disabled={unreadCount === 0}
+                onClick={handleMarkAllRead}
                 type="button"
               >
                 Mark all read
               </button>
               <button
                 className="secondary-button notifications-panel-action notifications-panel-action--danger"
-                disabled={actionBusy}
-                onClick={() => void handleClear()}
+                onClick={handleClear}
                 type="button"
               >
                 Clear

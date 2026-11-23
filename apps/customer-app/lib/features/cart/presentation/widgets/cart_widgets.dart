@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -7,15 +6,11 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
-import '../../../../core/widgets/skeleton.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../shops/data/shops_mock_data.dart';
-import '../../../shops/data/shops_models.dart';
 import '../../../shops/presentation/shop_navigation.dart';
-import '../../application/checkout_delivery_provider.dart';
 import '../../data/cart_formatters.dart';
 import '../../data/cart_models.dart';
-import '../../data/checkout_delivery_models.dart';
 
 const _cartAccent = AppColors.promoGreen;
 
@@ -266,7 +261,7 @@ class CartCardChrome extends StatelessWidget {
   }
 }
 
-class CartSellerSection extends ConsumerWidget {
+class CartSellerSection extends StatelessWidget {
   const CartSellerSection({
     super.key,
     required this.group,
@@ -274,8 +269,6 @@ class CartSellerSection extends ConsumerWidget {
     required this.onDecrement,
     required this.onRemove,
     required this.onCheckout,
-    required this.addressLabel,
-    required this.addressLine,
   });
 
   final CartSellerGroup group;
@@ -283,80 +276,10 @@ class CartSellerSection extends ConsumerWidget {
   final ValueChanged<String> onDecrement;
   final ValueChanged<String> onRemove;
   final VoidCallback onCheckout;
-  final String addressLabel;
-  final String addressLine;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final r = context.r;
+  Widget build(BuildContext context) {
     final shop = ShopsMockData.shopById(group.sellerId);
-    final fulfillmentAsync =
-        ref.watch(checkoutVendorFulfillmentProvider(group.sellerId));
-    return fulfillmentAsync.when(
-      skipLoadingOnReload: true,
-      loading: () => CartCardChrome(
-        child: SizedBox(
-          height: r.rh(120),
-          child: SkeletonPulse(
-            child: Padding(
-              padding: EdgeInsets.all(r.rw(12)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SkeletonBar(height: r.rh(14), width: r.rw(160), radius: 4),
-                  SizedBox(height: r.rh(10)),
-                  SkeletonBar(height: r.rh(12), radius: 4),
-                  SizedBox(height: r.rh(10)),
-                  SkeletonBar(height: r.rh(12), width: r.rw(120), radius: 4),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-      error: (_, _) => const SizedBox.shrink(),
-      data: (vendorFulfillment) => _buildContent(
-        context,
-        ref,
-        r,
-        shop,
-        vendorFulfillment,
-      ),
-    );
-  }
-
-  Widget _buildContent(
-    BuildContext context,
-    WidgetRef ref,
-    AppResponsive r,
-    ShopItem? shop,
-    VendorCheckoutFulfillment vendorFulfillment,
-  ) {
-    final deliveryConfig = checkoutDeliveryConfigFor(
-      group,
-      vendorFulfillment: vendorFulfillment,
-    );
-    final deliverySelection = watchCheckoutDeliverySelection(
-      ref,
-      group.sellerId,
-    );
-    final deliveryNotifier = checkoutDeliveryNotifier(ref, group.sellerId);
-    final resolvedSelection = resolvedDeliverySelectionFor(
-      group,
-      deliverySelection,
-      vendorFulfillment: vendorFulfillment,
-    );
-    final deliveryFee = checkoutDeliveryFee(
-      group: group,
-      selection: resolvedSelection,
-      vendorFulfillment: vendorFulfillment,
-    );
-    final sellerTotal = checkoutTotalPayable(
-      group: group,
-      selection: resolvedSelection,
-      vendorFulfillment: vendorFulfillment,
-    );
-    final isDelivery = resolvedSelection.isDelivery;
     final locality = shop?.locality ?? shop?.distance ?? group.sellerName;
 
     return CartCardChrome(
@@ -366,7 +289,6 @@ class CartSellerSection extends ConsumerWidget {
           _CartStoreHeader(
             sellerName: group.sellerName,
             locality: locality,
-            totalAmount: sellerTotal,
             imageColor:
                 shop?.imageColor ??
                 AppColors.homeNavActive.withValues(alpha: 0.15),
@@ -382,50 +304,14 @@ class CartSellerSection extends ConsumerWidget {
             onDecrement: onDecrement,
             onRemove: onRemove,
           ),
-          if (deliveryConfig.supportsPickup ||
-              deliveryConfig.supportsDelivery) ...[
-            VGapPx(12),
-            CartSellerDeliverySelector(
-              config: deliveryConfig,
-              selection: resolvedSelection,
-              onModeSelected: deliveryNotifier.setMode,
-            ),
-          ],
-          if (isDelivery) ...[
-            VGapPx(10),
-            Row(
-              children: [
-                Icon(
-                  LucideIcons.mapPin,
-                  size: r.sp(13),
-                  color: AppColors.homeNavActive,
-                ),
-                HGapPx(8),
-                Expanded(
-                  child: Text(
-                    '$addressLabel · $addressLine',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(12),
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textMuted,
-                      height: 1.35,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          VGapPx(12),
+          VGapPx(10),
           Divider(height: 1, color: AppColors.border.withValues(alpha: 0.85)),
-          VGapPx(12),
-          _CartFulfillmentStatusRow(
-            isDelivery: isDelivery,
+          VGapPx(10),
+          _CartSellerOrderSummary(
             itemCount: group.itemCount,
-            deliveryFee: deliveryFee,
+            itemTotal: group.itemTotal,
           ),
-          VGapPx(14),
+          VGapPx(10),
           CartCheckoutButton(onTap: onCheckout),
         ],
       ),
@@ -437,7 +323,6 @@ class _CartStoreHeader extends StatelessWidget {
   const _CartStoreHeader({
     required this.sellerName,
     required this.locality,
-    required this.totalAmount,
     required this.imageColor,
     required this.placeholderIcon,
     required this.onTap,
@@ -447,7 +332,6 @@ class _CartStoreHeader extends StatelessWidget {
 
   final String sellerName;
   final String locality;
-  final int totalAmount;
   final Color imageColor;
   final IconData placeholderIcon;
   final String? imageUrl;
@@ -490,15 +374,6 @@ class _CartStoreHeader extends StatelessWidget {
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
                         ),
-                      ),
-                    ),
-                    HGapPx(8),
-                    Text(
-                      CartFormatters.inr(totalAmount),
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(15),
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.homeNavy,
                       ),
                     ),
                     Icon(
@@ -609,69 +484,104 @@ class _CartLineItemsBox extends StatelessWidget {
   }
 }
 
-class _CartFulfillmentStatusRow extends StatelessWidget {
-  const _CartFulfillmentStatusRow({
-    required this.isDelivery,
+class _CartSellerOrderSummary extends StatelessWidget {
+  const _CartSellerOrderSummary({
     required this.itemCount,
-    required this.deliveryFee,
+    required this.itemTotal,
   });
 
-  final bool isDelivery;
   final int itemCount;
-  final int deliveryFee;
+  final int itemTotal;
+
+  @override
+  Widget build(BuildContext context) {
+    final itemLabel = itemCount == 1 ? 'item' : 'items';
+
+    return Row(
+      children: [
+        Expanded(
+          child: _CartSummaryChip(
+            icon: LucideIcons.shoppingBag,
+            label: 'Total items',
+            value: '$itemCount $itemLabel',
+          ),
+        ),
+        HGapPx(8),
+        Expanded(
+          child: _CartSummaryChip(
+            icon: LucideIcons.receipt,
+            label: 'Items total',
+            value: CartFormatters.inr(itemTotal),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CartSummaryChip extends StatelessWidget {
+  const _CartSummaryChip({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final label = isDelivery ? 'home delivery' : 'self pickup';
-    final icon = isDelivery ? LucideIcons.bike : LucideIcons.store;
-    final status = deliveryFee > 0
-        ? 'incl. ${CartFormatters.inr(deliveryFee)} delivery'
-        : '$itemCount ${itemCount == 1 ? 'item' : 'items'}';
 
-    return Row(
-      children: [
-        Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: r.rw(10),
-            vertical: r.rh(5),
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.searchChipBg,
-            borderRadius: BorderRadius.circular(r.rw(999)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: r.sp(12), color: AppColors.searchChipText),
-              HGapPx(6),
-              Text(
-                label,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(11),
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.searchChipText,
-                ),
-              ),
-            ],
-          ),
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: r.rw(10),
+        vertical: r.rh(8),
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.homeNavActive.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(r.rw(999)),
+        border: Border.all(
+          color: AppColors.homeNavActive.withValues(alpha: 0.14),
         ),
-        const Spacer(),
-        Icon(LucideIcons.circleCheck, size: r.sp(14), color: AppColors.success),
-        HGapPx(6),
-        Flexible(
-          child: Text(
-            status,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(12),
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: r.sp(12), color: AppColors.homeNavActive),
+          HGapPx(6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(10),
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textMuted,
+                    height: 1.1,
+                  ),
+                ),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(12),
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.homeNavy,
+                    height: 1.15,
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -709,137 +619,6 @@ class CartCheckoutButton extends StatelessWidget {
               color: color,
               letterSpacing: -0.1,
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class CartSellerDeliverySelector extends StatelessWidget {
-  const CartSellerDeliverySelector({
-    super.key,
-    required this.config,
-    required this.selection,
-    required this.onModeSelected,
-  });
-
-  final CheckoutDeliveryConfig config;
-  final CheckoutDeliverySelection selection;
-  final ValueChanged<CheckoutDeliveryMode> onModeSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final options = <_SellerDeliveryChipData>[
-      if (config.supportsPickup)
-        _SellerDeliveryChipData(
-          mode: CheckoutDeliveryMode.pickup,
-          label: config.pickupLabel,
-          icon: LucideIcons.store,
-        ),
-      if (config.supportsDelivery)
-        _SellerDeliveryChipData(
-          mode: CheckoutDeliveryMode.deliveryToAddress,
-          label: config.deliveryLabel,
-          icon: LucideIcons.truck,
-        ),
-    ];
-
-    if (options.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return Row(
-      children: [
-        for (var i = 0; i < options.length; i++) ...[
-          if (i > 0) HGapPx(8),
-          Expanded(
-            child: _SellerDeliveryChip(
-              data: options[i],
-              selected: selection.mode == options[i].mode,
-              onTap: () => onModeSelected(options[i].mode),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _SellerDeliveryChipData {
-  const _SellerDeliveryChipData({
-    required this.mode,
-    required this.label,
-    required this.icon,
-  });
-
-  final CheckoutDeliveryMode mode;
-  final String label;
-  final IconData icon;
-}
-
-class _SellerDeliveryChip extends StatelessWidget {
-  const _SellerDeliveryChip({
-    required this.data,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final _SellerDeliveryChipData data;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(r.radiusMd),
-        child: Ink(
-          padding: EdgeInsets.symmetric(
-            horizontal: r.rw(8),
-            vertical: r.rh(10),
-          ),
-          decoration: BoxDecoration(
-            color: selected
-                ? AppColors.homeNavActive.withValues(alpha: 0.08)
-                : AppColors.homeBg,
-            borderRadius: BorderRadius.circular(r.radiusMd),
-            border: Border.all(
-              color: selected
-                  ? AppColors.homeNavActive.withValues(alpha: 0.18)
-                  : AppColors.border.withValues(alpha: 0.9),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                data.icon,
-                size: r.sp(13),
-                color: selected ? AppColors.homeNavActive : AppColors.textMuted,
-              ),
-              HGapPx(6),
-              Flexible(
-                child: Text(
-                  data.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(11),
-                    fontWeight: FontWeight.w700,
-                    color: selected
-                        ? AppColors.homeNavActive
-                        : AppColors.textSecondary,
-                    height: 1.2,
-                  ),
-                ),
-              ),
-            ],
           ),
         ),
       ),

@@ -9,6 +9,7 @@ import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/customer_avatar.dart';
 import '../../dashboard/domain/vendor_dashboard.dart';
 import '../../orders/domain/vendor_order.dart';
+import '../../orders/presentation/vendor_order_status_chip_theme.dart';
 import '../../store/domain/store_preview_images.dart';
 
 enum VendorOrderStatus {
@@ -27,8 +28,13 @@ class VendorRecentOrder {
     required this.orderNumber,
     required this.itemCount,
     required this.status,
+    required this.statusChip,
     this.customerPhotoUrl,
     this.fulfillmentType = 'VENDOR_DELIVERY',
+    this.orderStatus,
+    this.paymentStatus,
+    this.paymentMode,
+    this.needsPreparation = true,
   });
 
   final String orderId;
@@ -37,7 +43,12 @@ class VendorRecentOrder {
   final String orderNumber;
   final int itemCount;
   final VendorOrderStatus status;
+  final VendorOrderStatusChip statusChip;
   final String fulfillmentType;
+  final String? orderStatus;
+  final String? paymentStatus;
+  final String? paymentMode;
+  final bool needsPreparation;
 
   String get fulfillmentLabel => vendorFulfillmentLabel(fulfillmentType);
 
@@ -78,6 +89,10 @@ class VendorDashboardScreen extends StatelessWidget {
         orderNumber: '#1032',
         itemCount: 2,
         status: VendorOrderStatus.pending,
+        statusChip: VendorOrderStatusChip(
+          label: 'PENDING',
+          style: VendorOrderStatusChipStyle.pending,
+        ),
       ),
       VendorRecentOrder(
         orderId: 'preview-1031',
@@ -86,6 +101,10 @@ class VendorDashboardScreen extends StatelessWidget {
         orderNumber: '#1031',
         itemCount: 4,
         status: VendorOrderStatus.preparing,
+        statusChip: VendorOrderStatusChip(
+          label: 'PREPARING',
+          style: VendorOrderStatusChipStyle.preparing,
+        ),
       ),
       VendorRecentOrder(
         orderId: 'preview-1029',
@@ -94,6 +113,10 @@ class VendorDashboardScreen extends StatelessWidget {
         orderNumber: '#1029',
         itemCount: 1,
         status: VendorOrderStatus.delivered,
+        statusChip: VendorOrderStatusChip(
+          label: 'DELIVERED',
+          style: VendorOrderStatusChipStyle.delivered,
+        ),
       ),
     ],
     this.onReviewOrders,
@@ -102,7 +125,7 @@ class VendorDashboardScreen extends StatelessWidget {
     this.onBuyAd,
     this.onTimings,
     this.onOrderTap,
-    this.onOnlineToggle,
+    this.onOperationalStatusSelected,
   }) : shopName = _normalizeShopName(shopName);
 
   final String shopName;
@@ -123,7 +146,7 @@ class VendorDashboardScreen extends StatelessWidget {
   final VoidCallback? onBuyAd;
   final VoidCallback? onTimings;
   final ValueChanged<VendorRecentOrder>? onOrderTap;
-  final VoidCallback? onOnlineToggle;
+  final ValueChanged<String>? onOperationalStatusSelected;
 
   static String _normalizeShopName(String? value) {
     if (value == null) return 'Sharma General Store';
@@ -159,7 +182,7 @@ class VendorDashboardScreen extends StatelessWidget {
             ownerPhotoUrl: ownerPhotoUrl,
             isOnline: isOnline,
             operationalStatus: operationalStatus,
-            onOnlineToggle: onOnlineToggle,
+            onOperationalStatusSelected: onOperationalStatusSelected,
           ),
           Expanded(
             child: SingleChildScrollView(
@@ -210,7 +233,7 @@ class _DashboardHeader extends StatelessWidget {
     required this.isOnline,
     this.operationalStatus,
     this.ownerPhotoUrl,
-    this.onOnlineToggle,
+    this.onOperationalStatusSelected,
   });
 
   final String initials;
@@ -218,7 +241,7 @@ class _DashboardHeader extends StatelessWidget {
   final String? ownerPhotoUrl;
   final bool isOnline;
   final String? operationalStatus;
-  final VoidCallback? onOnlineToggle;
+  final ValueChanged<String>? onOperationalStatusSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -252,11 +275,11 @@ class _DashboardHeader extends StatelessWidget {
               ),
             ),
           ),
-          HGapPx(8),
-          _OnlineStatusButton(
-            isOnline: isOnline,
-            operationalStatus: operationalStatus,
-            onPressed: onOnlineToggle,
+          HGapPx(4),
+          _ShopStatusSelector(
+            operationalStatus:
+                operationalStatus ?? (isOnline ? 'OPEN' : 'CLOSED'),
+            onSelected: onOperationalStatusSelected,
           ),
         ],
       ),
@@ -264,75 +287,94 @@ class _DashboardHeader extends StatelessWidget {
   }
 }
 
-class _OnlineStatusButton extends StatelessWidget {
-  const _OnlineStatusButton({
-    required this.isOnline,
-    this.operationalStatus,
-    this.onPressed,
+class _ShopStatusSelector extends StatelessWidget {
+  const _ShopStatusSelector({
+    required this.operationalStatus,
+    this.onSelected,
   });
 
-  final bool isOnline;
-  final String? operationalStatus;
-  final VoidCallback? onPressed;
+  final String operationalStatus;
+  final ValueChanged<String>? onSelected;
+
+  static const _options = [
+    ('OPEN', 'Open'),
+    ('BUSY', 'Busy'),
+    ('CLOSED', 'Closed'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < _options.length; i++) ...[
+          if (i > 0) HGapPx(4),
+          _ShopStatusChip(
+            statusCode: _options[i].$1,
+            label: _options[i].$2,
+            selected: operationalStatus == _options[i].$1,
+            onTap: onSelected == null
+                ? null
+                : () => onSelected!(_options[i].$1),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ShopStatusChip extends StatelessWidget {
+  const _ShopStatusChip({
+    required this.statusCode,
+    required this.label,
+    required this.selected,
+    this.onTap,
+  });
+
+  final String statusCode;
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final status = operationalStatus ?? (isOnline ? 'OPEN' : 'CLOSED');
-    final label = switch (status) {
-      'OPEN' => 'Open',
-      'BUSY' => 'Busy',
-      _ => 'Closed',
-    };
-    final accent = switch (status) {
+    final accent = switch (statusCode) {
       'OPEN' => AppColors.success,
       'BUSY' => AppColors.warning,
+      'CLOSED' => AppColors.error,
       _ => AppColors.textMuted,
     };
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        key: const Key('dashboard_online_toggle'),
-        onTap: onPressed,
+        key: Key('dashboard_status_${statusCode.toLowerCase()}'),
+        onTap: onTap,
         borderRadius: BorderRadius.circular(r.rw(999)),
         child: Ink(
           padding: EdgeInsets.symmetric(
-            horizontal: r.rw(12),
-            vertical: r.rh(8),
+            horizontal: r.rw(8),
+            vertical: r.rh(7),
           ),
           decoration: BoxDecoration(
-            color: status == 'CLOSED'
-                ? Colors.white.withValues(alpha: 0.08)
-                : accent.withValues(alpha: 0.18),
+            color: selected
+                ? accent.withValues(alpha: 0.22)
+                : Colors.white.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(r.rw(999)),
             border: Border.all(
-              color: status == 'CLOSED'
-                  ? Colors.white.withValues(alpha: 0.14)
-                  : accent.withValues(alpha: 0.45),
+              color: selected
+                  ? accent.withValues(alpha: 0.55)
+                  : Colors.white.withValues(alpha: 0.12),
             ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: r.rw(7),
-                height: r.rw(7),
-                decoration: BoxDecoration(
-                  color: accent,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              HGapPx(6),
-              Text(
-                label,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(12),
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
-              ),
-            ],
+          child: Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(11),
+              fontWeight: FontWeight.w700,
+              color: selected ? Colors.white : Colors.white.withValues(alpha: 0.72),
+            ),
           ),
         ),
       ),
@@ -736,7 +778,9 @@ class _RecentOrderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final itemLabel = order.itemCount == 1
+    final itemLabel = order.itemCount <= 0
+        ? null
+        : order.itemCount == 1
         ? '1 item'
         : '${order.itemCount} items';
     final subtitleStyle = GoogleFonts.inter(
@@ -786,16 +830,15 @@ class _RecentOrderTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: subtitleStyle,
                   ),
-                  VGapPx(2),
-                  Text(itemLabel, style: subtitleStyle),
+                  if (itemLabel != null) ...[
+                    VGapPx(2),
+                    Text(itemLabel, style: subtitleStyle),
+                  ],
                 ],
               ),
             ),
             HGapPx(10),
-            _OrderStatusChip(
-              status: order.status,
-              isPickup: vendorIsPickup(order.fulfillmentType),
-            ),
+            _OrderStatusChip(chip: order.statusChip),
           ],
         ),
       ),
@@ -804,60 +847,28 @@ class _RecentOrderTile extends StatelessWidget {
 }
 
 class _OrderStatusChip extends StatelessWidget {
-  const _OrderStatusChip({required this.status, required this.isPickup});
+  const _OrderStatusChip({required this.chip});
 
-  final VendorOrderStatus status;
-  final bool isPickup;
+  final VendorOrderStatusChip chip;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final (label, fg, bg) = switch (status) {
-      VendorOrderStatus.pending => (
-        'PENDING',
-        AppColors.pending,
-        AppColors.pendingBg,
-      ),
-      VendorOrderStatus.preparing => (
-        'PREPARING',
-        AppColors.preparing,
-        AppColors.preparingBg,
-      ),
-      VendorOrderStatus.delivered => (
-        vendorFulfilledChipLabel(isPickup: isPickup),
-        AppColors.delivered,
-        AppColors.deliveredBg,
-      ),
-      VendorOrderStatus.notAccepted => (
-        'NOT ACCEPTED',
-        AppColors.textSecondary,
-        const Color(0xFFF3F4F6),
-      ),
-      VendorOrderStatus.cancelled => (
-        'CANCELLED',
-        AppColors.textSecondary,
-        const Color(0xFFF3F4F6),
-      ),
-      VendorOrderStatus.rejected => (
-        'REJECTED',
-        AppColors.textSecondary,
-        const Color(0xFFF3F4F6),
-      ),
-    };
+    final colors = vendorOrderStatusChipColors(chip.style);
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: r.rw(10), vertical: r.rh(6)),
       decoration: BoxDecoration(
-        color: bg,
+        color: colors.background,
         borderRadius: BorderRadius.circular(r.rw(8)),
       ),
       child: Text(
-        label,
+        chip.label,
         style: GoogleFonts.inter(
           fontSize: r.sp(10),
           fontWeight: FontWeight.w800,
           letterSpacing: 0.3,
-          color: fg,
+          color: colors.accent,
         ),
       ),
     );

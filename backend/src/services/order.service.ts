@@ -13,6 +13,8 @@ import {
   isTerminalStatus,
   isVendorPaymentConfirmed,
   orderNeedsPreparationFromLines,
+  requiresPaymentBeforeFulfillment,
+  UNPAID_PAYMENT_DEADLINE_MS,
   vendorNeedsPreparation,
 } from "../domain/order-state-machine.js";
 import {
@@ -425,17 +427,16 @@ export class OrderService {
       if (cached) return cached;
     }
 
-    const vendor = await this.repos.vendor.findVerifiedById(input.vendorId);
+    const [vendor, paymentProfile, cart] = await Promise.all([
+      this.repos.vendor.findVerifiedById(input.vendorId),
+      this.repos.vendor.getPaymentProfile(input.vendorId),
+      this.repos.cart.findActiveCart(userId, input.vendorId),
+    ]);
     if (!vendor) throw notFound("Vendor not found");
     if (vendor.vendorKind !== "SHOP") {
       throw forbidden("Orders are only supported for shop vendors");
     }
-
-    const paymentProfile = await this.repos.vendor.getPaymentProfile(
-      input.vendorId,
-    );
-
-    const cart = await this.repos.cart.findActiveCart(userId, input.vendorId);
+    const needsPrepPromise = this.needsPreparationForVendor(vendor);
     if (!cart) {
       throw badRequest("Cart is empty for this vendor");
     }
@@ -458,6 +459,9 @@ export class OrderService {
     }
 
     let deliveryAddressSnapshot: string | undefined;
+    let deliveryAddressForDistance: Awaited<
+      ReturnType<Repositories["user"]["getAddress"]>
+    > | undefined;
     if (
       input.fulfillmentType === "VENDOR_DELIVERY" ||
       input.fulfillmentType === "PARTNER_DELIVERY"
@@ -470,6 +474,7 @@ export class OrderService {
         input.customerAddressId,
       );
       if (!address) throw badRequest("Invalid delivery address");
+      deliveryAddressForDistance = address;
       deliveryAddressSnapshot = [
         address.addressLine,
         address.landmark,
@@ -480,13 +485,15 @@ export class OrderService {
         .join(", ");
     }
 
+    const productRows = await this.repos.catalog.findProductsWithInventory(
+      cartItems.map((item) => item.productId),
+    );
+
     let subtotalMinor = 0;
     const orderLineItems = [];
 
     for (const cartItem of cartItems) {
-      const row = await this.repos.catalog.findProductWithInventory(
-        cartItem.productId,
-      );
+      const row = productRows.get(cartItem.productId);
       if (!row || row.product.vendorId !== input.vendorId || !row.product.isActive) {
         throw unprocessable("One or more cart items are no longer available");
       }
@@ -677,9 +684,11 @@ export class OrderService {
       orderLineItems.map((item) => ({
         requiresPreparation: item.requiresPreparation,
       })),
-      await this.needsPreparationForVendor(vendor),
+      await needsPrepPromise,
     );
-    const distance = await this.shopCustomerDistance(order, vendor);
+    const distance = deliveryAddressForDistance
+      ? serializeShopCustomerDistance(vendor, deliveryAddressForDistance)
+      : null;
     const actions = this.buildActions(order, paymentProfile);
     const response = {
       order: {
@@ -821,12 +830,26 @@ export class OrderService {
         ? order
         : await this.applyAcceptDeliveryFee(order, input.deliveryFeeMinor);
 
+    const acceptedAt = new Date();
+    const timestamps: {
+      acceptedAt: Date;
+      expiresAt?: Date;
+    } = { acceptedAt };
+    if (
+      requiresPaymentBeforeFulfillment(billed.paymentMode) &&
+      billed.paymentStatus === "PENDING"
+    ) {
+      timestamps.expiresAt = new Date(
+        acceptedAt.getTime() + UNPAID_PAYMENT_DEADLINE_MS,
+      );
+    }
+
     const updated = await this.repos.order.updateOrderStatus({
       orderId,
       fromStatus: billed.orderStatus,
       toStatus: "CONFIRMED",
       changedByUserId: userId,
-      timestamps: { acceptedAt: new Date() },
+      timestamps,
     });
 
     await this.notifyUser({
@@ -1330,6 +1353,35 @@ export class OrderService {
     }
   }
 
+  private async cancelUnpaidPaymentIfNeeded(orderId: string) {
+    const order = await this.repos.order.findById(orderId);
+    if (!order) return;
+    if (order.orderStatus !== "CONFIRMED" || order.paymentStatus !== "PENDING") {
+      return;
+    }
+    if (!requiresPaymentBeforeFulfillment(order.paymentMode)) return;
+    if (!order.expiresAt || order.expiresAt.getTime() > Date.now()) return;
+
+    const updated = await this.repos.order.updateOrderStatus({
+      orderId,
+      fromStatus: order.orderStatus,
+      toStatus: "CANCELLED",
+      reason: "Payment was not received within 30 minutes",
+      timestamps: { cancelledAt: new Date(), expiresAt: null },
+    });
+
+    if (!updated) return;
+
+    await this.notifyUser({
+      userId: order.userId,
+      type: "ORDER_UPDATE",
+      title: "Order cancelled",
+      body: `Order ${order.orderNumber} was cancelled because payment was not completed in time.`,
+      data: { orderId: order.id, event: "payment_timeout_cancelled" },
+    });
+    publishVendorOrderEvent("order.updated", updated);
+  }
+
   private async expireOrderIfNeeded(orderId: string) {
     const order = await this.repos.order.findById(orderId);
     if (!order) return;
@@ -1439,6 +1491,7 @@ export class OrderService {
       ) {
         await this.escalateDirectUpiIfNeeded(order.id);
       }
+      await this.cancelUnpaidPaymentIfNeeded(order.id);
       if (order.orderStatus === "DELIVERED") {
         await this.repos.order.completeIfDelivered(order.id);
       }

@@ -25,8 +25,11 @@ import { BillingBabaIntegrationRepository } from "./billing-baba-integration.rep
 import { toAbsolutePublicMediaUrl } from "../utils/integration-public-url.js";
 import { toPublicMediaUrl } from "../utils/media-url.js";
 import { assertVendorLinkPreviewRateLimits } from "./integration-preview-rate-limit.js";
-import { encryptIntegrationSecret } from "../utils/integration-credentials.js";
+import { encryptIntegrationSecret, decryptIntegrationSecret } from "../utils/integration-credentials.js";
 import { shouldNwDisconnectForBillingBabaLinkState } from "./integration-peer-reconcile.js";
+import { bbFetch } from "../clients/billing-baba.client.js";
+import type { Env } from "../config/env.js";
+import { IntegrationError } from "../utils/errors.js";
 
 type Db = PostgresJsDatabase<typeof schema>;
 
@@ -140,6 +143,9 @@ export class BillingBabaIntegrationService {
       });
     } catch {
       // ponytail: peer refresh is best-effort; linked business display already updated
+    }
+    if (row.integrationId) {
+      this.onConnected?.(row.integrationId);
     }
     return this.getStatus(vendorId);
   }
@@ -289,13 +295,16 @@ export class BillingBabaIntegrationService {
       billing_baba_business_logo_url: businessLogoUrl,
       linked_at: activeRow.linkedAt?.toISOString() ?? null,
       last_sync_at: activeRow.lastSyncAt?.toISOString() ?? null,
-      last_error: connected ? null : activeRow.lastError,
+      last_error: activeRow.lastError,
       settings: {
         default_marketplace_pricing_source:
           settings.default_marketplace_pricing_source ?? "BILLING_BABA",
       },
-      link_health: connected ? "ok" : row.lastError ? "error" : "degraded",
-      sync_status_message: connected ? "Linked" : null,
+      link_health:
+        activeRow.linkHealth ??
+        (connected ? "ok" : activeRow.lastError ? "error" : "degraded"),
+      sync_status_message:
+        connected && activeRow.linkHealth !== "error" ? "Linked" : null,
     };
   }
 
@@ -486,12 +495,14 @@ export class BillingBabaIntegrationService {
       });
 
       const vendorDisplay = await this.vendorPublicDisplay(input.vendorId);
+      const nazdikwalaPartnerSecret = generatePartnerSecret();
       const complete = await this.bbClient.linkComplete({
         schema_version: 1,
         authorization_code: authorizationCode,
         nazdikwala_vendor_id: input.vendorId,
         integration_id: integrationId,
         idempotency_key: input.idempotencyKey,
+        nazdikwala_partner_secret: nazdikwalaPartnerSecret,
         ...(vendorDisplay.vendor_display_name ?
           { nazdikwala_vendor_display_name: vendorDisplay.vendor_display_name }
         : {}),
@@ -544,6 +555,7 @@ export class BillingBabaIntegrationService {
         integrationId,
         billingBabaBusinessId: complete.billing_baba_business_id,
         partnerSecret,
+        nazdikwalaPartnerSecret,
         idempotencyKey: input.idempotencyKey,
         requestHash,
         correlationId: input.correlationId,
@@ -580,6 +592,7 @@ export class BillingBabaIntegrationService {
     integrationId: string;
     billingBabaBusinessId: string;
     partnerSecret?: string;
+    nazdikwalaPartnerSecret?: string;
     idempotencyKey: string;
     requestHash: string;
     correlationId?: string;
@@ -644,18 +657,26 @@ export class BillingBabaIntegrationService {
           { aad: input.integrationId },
         );
       }
-      // ASSUMPTION: not confirmed by Ishu — NW-issued inbound secret for BB→NW until BB publishes exchange.
+      const inboundSecret =
+        input.nazdikwalaPartnerSecret ?? generatePartnerSecret();
       if (
         this.integrationCredentialsKey &&
         input.integrationId &&
         !row.inboundPartnerSecretCiphertext
       ) {
+        await txRepo.insertPartnerCredential({
+          integrationId: row.integrationId!,
+          secretCiphertext: encryptPartnerSecret(
+            this.integration,
+            inboundSecret,
+          ),
+          keyVersion: Math.floor(Date.now() / 1000),
+          status: "active",
+        });
         integrationPatch.inboundPartnerSecretCiphertext =
-          encryptIntegrationSecret(
-            generatePartnerSecret(),
-            this.integrationCredentialsKey,
-            { aad: input.integrationId },
-          );
+          encryptIntegrationSecret(inboundSecret, this.integrationCredentialsKey, {
+            aad: input.integrationId,
+          });
       }
       await txRepo.updateIntegration(row.id, integrationPatch);
     });
@@ -898,6 +919,10 @@ export class BillingBabaIntegrationService {
 
     await this.db.transaction(async (tx) => {
       const txRepo = new BillingBabaIntegrationRepository(tx);
+      const locked = await txRepo.lockVendorIntegrationRow(vendorId);
+      if (!locked?.integrationId) {
+        throw IntegrationErrors.integrationNotFound();
+      }
       const newCred = await txRepo.insertPartnerCredential({
         integrationId: row.integrationId!,
         secretCiphertext: ciphertext,
@@ -909,6 +934,20 @@ export class BillingBabaIntegrationService {
         newCred.id,
         graceExpiresAt,
       );
+      if (this.integrationCredentialsKey) {
+        const inboundPatch: Partial<typeof vendorIntegrations.$inferInsert> = {};
+        if (locked.inboundPartnerSecretCiphertext) {
+          inboundPatch.inboundPartnerSecretPreviousCiphertext =
+            locked.inboundPartnerSecretCiphertext;
+          inboundPatch.inboundPartnerSecretRotatedAt = new Date();
+        }
+        inboundPatch.inboundPartnerSecretCiphertext = encryptIntegrationSecret(
+          partnerSecret,
+          this.integrationCredentialsKey,
+          { aad: locked.integrationId },
+        );
+        await txRepo.updateIntegration(locked.id, inboundPatch);
+      }
     });
 
     const response = {
@@ -986,5 +1025,81 @@ export class BillingBabaIntegrationService {
 
   partnerPing() {
     return { ok: true };
+  }
+
+  private decryptOutboundPartnerSecretForRow(
+    row: NonNullable<Awaited<ReturnType<BillingBabaIntegrationRepository["findVendorIntegration"]>>>,
+  ): string | null {
+    if (!this.integrationCredentialsKey || !row.integrationId) {
+      return null;
+    }
+    if (!row.outboundPartnerSecretCiphertext) {
+      return null;
+    }
+    try {
+      return decryptIntegrationSecret(
+        row.outboundPartnerSecretCiphertext,
+        this.integrationCredentialsKey,
+        { aad: row.integrationId },
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  async pingBillingBabaPeer(vendorId: string, appConfig: Env) {
+    const row = await this.repo.findVendorIntegration(vendorId);
+    if (!row?.integrationId || row.status !== "CONNECTED") {
+      throw IntegrationErrors.invalidState(
+        "Integration must be connected to test the Billing Baba connection",
+      );
+    }
+    const secret = this.decryptOutboundPartnerSecretForRow(row);
+    if (!secret) {
+      throw IntegrationErrors.notConfigured();
+    }
+
+    const body = JSON.stringify({ schema_version: 1 });
+    let response: Response;
+    try {
+      response = await bbFetch(
+        appConfig,
+        "/integrations/nazdikwala/partner/ping",
+        { method: "POST", body },
+        { integrationId: row.integrationId, secret },
+      );
+    } catch (error) {
+      if (error instanceof IntegrationError) {
+        if (
+          error.code === "BILLING_BABA_UNAVAILABLE" ||
+          error.code === "BILLING_BABA_TIMEOUT"
+        ) {
+          throw IntegrationErrors.peerUnreachable();
+        }
+        throw error;
+      }
+      throw IntegrationErrors.peerUnreachable();
+    }
+
+    if (response.status === 200) {
+      await this.repo.updateIntegration(row.id, {
+        lastBbContactAt: new Date(),
+      });
+      return { schema_version: 1 as const, ok: true as const };
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw IntegrationErrors.peerCredentialsRejected();
+    }
+    if (response.status === 404) {
+      throw IntegrationErrors.peerNotReady();
+    }
+    if (response.status === 503 || response.status === 502) {
+      throw IntegrationErrors.peerUnreachable();
+    }
+    throw IntegrationErrors.peerError(
+      "Billing Baba connection test failed",
+      response.status >= 500 ? 503 : response.status,
+      response.status >= 500,
+    );
   }
 }

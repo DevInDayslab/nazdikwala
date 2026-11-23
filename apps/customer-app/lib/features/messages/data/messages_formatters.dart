@@ -1,11 +1,45 @@
 import '../data/messages_models.dart';
 
+enum OutgoingMessageReceipt {
+  sending,
+  delivered,
+  seen,
+}
+
 abstract final class MessagesFormatters {
   /// Parses API ISO-8601 timestamps (often UTC with `Z`) into local [DateTime].
   static DateTime? parseApiTimestamp(String? raw) {
     if (raw == null || raw.trim().isEmpty) return null;
     final parsed = DateTime.tryParse(raw);
     return parsed?.toLocal();
+  }
+
+  /// Inbox list relative labels (aligned with API `timeLabel` formatting).
+  static String relativeListTime(DateTime timestamp) {
+    final local = timestamp.toLocal();
+    final diffMs = DateTime.now().difference(local).inMilliseconds;
+    final diffMinutes = diffMs ~/ 60000;
+    if (diffMinutes < 1) return 'now';
+    if (diffMinutes < 60) return '${diffMinutes}m';
+    final diffHours = diffMinutes ~/ 60;
+    if (diffHours < 24) return '${diffHours}h';
+    final diffDays = diffHours ~/ 24;
+    if (diffDays < 7) return '${diffDays}d';
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${local.day} ${months[local.month - 1]}';
   }
 
   static String bubbleTimeLabel(DateTime timestamp) {
@@ -84,5 +118,16 @@ abstract final class MessagesFormatters {
     if (current.sender != next.sender) return false;
     if (current.sender == MessageSender.system) return false;
     return next.timestamp.difference(current.timestamp).inMinutes < 5;
+  }
+
+  /// WhatsApp-style delivery ticks for outgoing customer messages.
+  static OutgoingMessageReceipt outgoingReceipt(ChatMessage message) {
+    if (message.id.startsWith('local-')) {
+      return OutgoingMessageReceipt.sending;
+    }
+    if (message.isRead) {
+      return OutgoingMessageReceipt.seen;
+    }
+    return OutgoingMessageReceipt.delivered;
   }
 }

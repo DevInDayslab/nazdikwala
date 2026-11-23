@@ -56,6 +56,7 @@ class OrderDetailsScreen extends StatefulWidget {
 
 class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   late OrderDetails _details;
+  late bool _awaitingConfirmedDetails;
 
   static const _whatsAppGreen = Color(0xFF128C7E);
   static const _whatsAppBg = Color(0xFFE8F8F5);
@@ -64,6 +65,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   void initState() {
     super.initState();
     _details = widget.details;
+    _awaitingConfirmedDetails = widget.detailsLoader != null;
     unawaited(_hydrate());
   }
 
@@ -73,8 +75,14 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     try {
       final next = await loader();
       if (!mounted) return;
-      setState(() => _details = next);
+      setState(() {
+        _details = next;
+        _awaitingConfirmedDetails = false;
+      });
     } catch (_) {
+      if (mounted) {
+        setState(() => _awaitingConfirmedDetails = false);
+      }
       // Keep the list shell if the detail fetch fails.
     }
   }
@@ -112,15 +120,37 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  OrderDetails _optimisticFulfillmentStep(
+    OrderDetails prior, {
+    RiderAssignment? rider,
+  }) {
+    final advanced = prior.advanceStep(rider: rider);
+    final apiStatus = prior.markReadyApiStatus ?? prior.dispatchApiStatus;
+    if (apiStatus == null) return advanced;
+    return advanced.copyWith(orderStatus: apiStatus, rider: rider);
+  }
+
+  OrderDetails _optimisticPaymentConfirmation(
+    OrderDetails prior, {
+    required bool received,
+  }) {
+    return prior.copyWith(
+      paymentStatus: received ? 'VENDOR_PAYMENT_CONFIRMED' : 'DISPUTED',
+    );
+  }
+
   Future<void> _markReadyForPickup() async {
     if (!_details.canMarkReadyForPickup) return;
     if (widget.onMarkReadyForPickup != null) {
+      final prior = _details;
+      setState(() => _details = _optimisticFulfillmentStep(prior));
       try {
-        final next = await widget.onMarkReadyForPickup!(_details);
+        final next = await widget.onMarkReadyForPickup!(prior);
         if (!mounted) return;
         setState(() => _details = next);
       } catch (error) {
         if (!mounted) return;
+        setState(() => _details = prior);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(error.toString())),
         );
@@ -140,12 +170,15 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     }
 
     if (widget.onMarkOutForDelivery != null) {
+      final prior = _details;
+      setState(() => _details = _optimisticFulfillmentStep(prior, rider: rider));
       try {
-        final next = await widget.onMarkOutForDelivery!(_details, rider);
+        final next = await widget.onMarkOutForDelivery!(prior, rider);
         if (!mounted) return;
         setState(() => _details = next);
       } catch (error) {
         if (!mounted) return;
+        setState(() => _details = prior);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(error.toString())),
         );
@@ -159,8 +192,12 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   Future<void> _confirmPaymentReceived() async {
     if (!_details.needsVendorPaymentConfirmation) return;
     if (widget.onConfirmPaymentReceived == null) return;
+    final prior = _details;
+    setState(
+      () => _details = _optimisticPaymentConfirmation(prior, received: true),
+    );
     try {
-      final next = await widget.onConfirmPaymentReceived!(_details);
+      final next = await widget.onConfirmPaymentReceived!(prior);
       if (!mounted) return;
       setState(() => _details = next);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -168,6 +205,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       );
     } catch (error) {
       if (!mounted) return;
+      setState(() => _details = prior);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.toString())),
       );
@@ -177,8 +215,12 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   Future<void> _denyPayment() async {
     if (!_details.needsVendorPaymentConfirmation) return;
     if (widget.onDenyPayment == null) return;
+    final prior = _details;
+    setState(
+      () => _details = _optimisticPaymentConfirmation(prior, received: false),
+    );
     try {
-      final next = await widget.onDenyPayment!(_details);
+      final next = await widget.onDenyPayment!(prior);
       if (!mounted) return;
       setState(() => _details = next);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -186,6 +228,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       );
     } catch (error) {
       if (!mounted) return;
+      setState(() => _details = prior);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.toString())),
       );
@@ -281,7 +324,9 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                 ),
               ),
               Expanded(
-                child: SingleChildScrollView(
+                child: _awaitingConfirmedDetails
+                    ? const Center(child: CircularProgressIndicator())
+                    : SingleChildScrollView(
                   padding: r.screenInsets(top: r.rh(4), bottom: r.rh(28)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -338,6 +383,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                       VGapPx(14),
                       _StatusTimelineCard(
                         details: _details,
+                        timelinePending: false,
                         onMarkReady: _markReadyForPickup,
                         onMarkOutForDelivery: _markOutForDelivery,
                       ),
@@ -629,13 +675,21 @@ class _StatusTimelineCard extends StatelessWidget {
     required this.details,
     required this.onMarkReady,
     required this.onMarkOutForDelivery,
+    this.timelinePending = false,
   });
 
   final OrderDetails details;
+  final bool timelinePending;
   final VoidCallback onMarkReady;
   final VoidCallback onMarkOutForDelivery;
 
   _StepVisualState _stateFor(OrderFulfillmentStep step) {
+    if (timelinePending) {
+      if (step == OrderFulfillmentStep.accepted) {
+        return _StepVisualState.active;
+      }
+      return _StepVisualState.upcoming;
+    }
     final current = details.currentStep.index;
     final index = step.index;
     if (index < current) return _StepVisualState.completed;

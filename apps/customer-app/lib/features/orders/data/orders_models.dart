@@ -50,8 +50,8 @@ List<CustomerFulfillmentStep> customerFulfillmentSteps({
             : 'Packed',
         subtitle: pickup
             ? (needsPreparation
-                ? 'Shop is preparing your order'
-                : 'Items are ready for pickup')
+                  ? 'Shop is preparing your order'
+                  : 'Items are ready for pickup')
             : 'Items are being packed',
       ),
     if (!pickup)
@@ -85,6 +85,15 @@ int customerFulfillmentIndex(
   }
   return 0;
 }
+
+bool customerFulfillmentLeadingConnector(int stepIndex, int currentIndex) =>
+    stepIndex > 0 && currentIndex >= stepIndex;
+
+bool customerFulfillmentTrailingConnector(
+  int stepIndex,
+  int currentIndex,
+  int stepCount,
+) => stepIndex < stepCount - 1 && currentIndex > stepIndex;
 
 enum PastOrderStatus { delivered, cancelled, completed }
 
@@ -143,6 +152,7 @@ class ActiveOrder {
     required this.activityType,
     required this.locality,
     required this.totalAmount,
+    required this.placedAt,
     this.imageUrl,
     this.itemCount,
     this.etaMinutes,
@@ -175,6 +185,7 @@ class ActiveOrder {
   final OrderActivityType activityType;
   final String locality;
   final int totalAmount;
+  final DateTime placedAt;
   final int? savedAmount;
   final bool isFood;
   final List<OrderLineItem> items;
@@ -187,6 +198,7 @@ class ActiveOrder {
   };
 
   ActiveOrder copyWith({
+    String? id,
     OrderStage? currentStage,
     int? etaMinutes,
     bool clearEta = false,
@@ -196,7 +208,7 @@ class ActiveOrder {
     String? deliveredLabel,
   }) {
     return ActiveOrder(
-      id: id,
+      id: id ?? this.id,
       orderNumber: orderNumber,
       productName: productName,
       sellerName: sellerName,
@@ -206,6 +218,7 @@ class ActiveOrder {
       activityType: activityType,
       locality: locality,
       totalAmount: totalAmount,
+      placedAt: placedAt,
       imageUrl: imageUrl,
       itemCount: itemCount,
       etaMinutes: clearEta ? null : etaMinutes ?? this.etaMinutes,
@@ -504,7 +517,7 @@ class OrderDetail {
   String get fulfillmentLabel => switch (fulfillmentType) {
     OrderFulfillmentType.selfPickup => 'Self pickup',
     OrderFulfillmentType.vendorDelivery => 'Shop delivery',
-    OrderFulfillmentType.partnerDelivery => 'Nazdikwala delivery',
+    OrderFulfillmentType.partnerDelivery => 'Gloxal delivery',
     OrderFulfillmentType.serviceBooking => 'Service booking',
   };
 
@@ -545,8 +558,7 @@ class OrderDetail {
   }
 
   bool get canPayRazorpay =>
-      paymentMode == OrderPaymentMode.razorpay &&
-      actions.contains('pay_now');
+      paymentMode == OrderPaymentMode.razorpay && actions.contains('pay_now');
 
   bool get canPayDirectUpi =>
       paymentMode == OrderPaymentMode.directUpi &&
@@ -559,9 +571,10 @@ class OrderDetail {
       paymentStatus == OrderPaymentStatus.customerMarkedPaid;
 
   String get paymentLabel => switch (paymentMode) {
-    OrderPaymentMode.razorpay => paymentStatus == OrderPaymentStatus.captured
-        ? 'Paid via Razorpay'
-        : 'Pay via Razorpay',
+    OrderPaymentMode.razorpay =>
+      paymentStatus == OrderPaymentStatus.captured
+          ? 'Paid via Razorpay'
+          : 'Pay via Razorpay',
     OrderPaymentMode.directUpi => switch (paymentStatus) {
       OrderPaymentStatus.vendorConfirmed => 'Paid via UPI to shop',
       OrderPaymentStatus.customerMarkedPaid =>
@@ -573,9 +586,8 @@ class OrderDetail {
   };
 
   String get paymentStatusLabel => switch (paymentStatus) {
-    OrderPaymentStatus.pending => canPayDirectUpi
-        ? 'Pay via UPI'
-        : 'Payment pending',
+    OrderPaymentStatus.pending =>
+      canPayDirectUpi ? 'Pay via UPI' : 'Payment pending',
     OrderPaymentStatus.customerMarkedPaid => 'Waiting for shop confirmation',
     OrderPaymentStatus.captured => 'Payment captured',
     OrderPaymentStatus.vendorConfirmed => 'Shop confirmed payment',
@@ -607,12 +619,14 @@ class OrderDetail {
       return 'Order Picked Up';
     }
     return switch (currentStage) {
-      OrderStage.initiated => rawOrderStatus == 'PENDING_VENDOR_ACCEPTANCE'
-          ? 'Waiting for Shop'
-          : 'Order Requested',
-      OrderStage.confirmed => isPaymentVerificationPending
-          ? 'Payment Verification Pending'
-          : 'Order Confirmed',
+      OrderStage.initiated =>
+        rawOrderStatus == 'PENDING_VENDOR_ACCEPTANCE'
+            ? 'Waiting for Shop'
+            : 'Order Requested',
+      OrderStage.confirmed =>
+        isPaymentVerificationPending
+            ? 'Payment Verification Pending'
+            : 'Order Confirmed',
       OrderStage.packing => 'Packing',
       OrderStage.outForDelivery => 'Out for Delivery',
       OrderStage.delivered => 'Order Delivered',

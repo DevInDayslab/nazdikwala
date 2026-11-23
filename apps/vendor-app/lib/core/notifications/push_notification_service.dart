@@ -26,6 +26,7 @@ class PushNotificationService {
   String? _currentToken;
   void Function(Map<String, String> payload)? onNotificationTap;
   void Function(Map<String, String> payload)? onForegroundMessage;
+  bool Function(Map<String, String> payload)? foregroundBannerFilter;
 
   String? get currentToken => _currentToken;
 
@@ -63,7 +64,7 @@ class PushNotificationService {
     if (Platform.isAndroid) {
       const channel = AndroidNotificationChannel(
         'nazdikwala_default',
-        'Nazdikwala',
+        'Gloxal',
         description: 'Order requests, updates, and announcements',
         importance: Importance.high,
       );
@@ -122,6 +123,10 @@ class PushNotificationService {
     final notification = message.notification;
     if (notification == null) return;
 
+    if (foregroundBannerFilter != null && !foregroundBannerFilter!(payload)) {
+      return;
+    }
+
     final encodedPayload = NotificationDeepLink.encodePayload(payload);
 
     await _localNotifications.show(
@@ -131,7 +136,7 @@ class PushNotificationService {
       const NotificationDetails(
         android: AndroidNotificationDetails(
           'nazdikwala_default',
-          'Nazdikwala',
+          'Gloxal',
           channelDescription: 'Order requests, updates, and announcements',
           importance: Importance.high,
           priority: Priority.high,

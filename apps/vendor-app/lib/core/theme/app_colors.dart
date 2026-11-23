@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
 abstract final class AppColors {
-  // Brand accent — nazdikwala orange for active states, CTAs, progress.
+  // Brand accent — Gloxal orange for active states, CTAs, progress.
   static const brandOrange = Color(0xFFFF6A2B);
   static const primary = brandOrange;
+
+  static const splashBg = Color(0xFF323896);
+  static const splashCircle = Color(0xFF4A52B8);
 
   // Vendor chrome — navy-led surfaces and primary actions (Next, headers).
   static const vendorDark = Color(0xFF0E1C36);

@@ -15,11 +15,13 @@ import '../domain/store_preview_images.dart';
 enum StoreMenuItem {
   operatingHours,
   paymentFulfillment,
+  riders,
   bookings,
   postJob,
   postedJobs,
   growthAds,
   offersHappyHour,
+  preferences,
   storeProfileQr,
   integrationsBillingBaba,
   logout,
@@ -122,6 +124,16 @@ class StoreScreen extends StatelessWidget {
                       ),
                       VGapPx(10),
                       _StoreMenuTile(
+                        key: const Key('store_menu_riders'),
+                        title: 'Riders',
+                        subtitle: 'Saved delivery partners for self-delivery',
+                        icon: LucideIcons.bike,
+                        iconColor: const Color(0xFF2563EB),
+                        iconBackground: const Color(0xFFEFF6FF),
+                        onTap: () => onMenuItemTap?.call(StoreMenuItem.riders),
+                      ),
+                      VGapPx(10),
+                      _StoreMenuTile(
                         key: const Key('store_menu_bookings'),
                         title: 'Bookings',
                         subtitle: 'Table & service booking requests',
@@ -185,6 +197,17 @@ class StoreScreen extends StatelessWidget {
                   _MenuSection(
                     title: 'ACCOUNT',
                     children: [
+                      _StoreMenuTile(
+                        key: const Key('store_menu_preferences'),
+                        title: 'Preferences',
+                        subtitle: 'Order alerts, pop-ups & notifications',
+                        icon: LucideIcons.slidersHorizontal,
+                        iconColor: const Color(0xFFEA580C),
+                        iconBackground: const Color(0xFFFFF7ED),
+                        onTap: () =>
+                            onMenuItemTap?.call(StoreMenuItem.preferences),
+                      ),
+                      VGapPx(10),
                       _StoreMenuTile(
                         key: const Key('store_menu_profile_qr'),
                         title: 'Store Profile & QR',

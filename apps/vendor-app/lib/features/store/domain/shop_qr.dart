@@ -17,7 +17,7 @@ class ShopQr {
 
   /// Builds a customer-app-compatible deep link for [shopId].
   static String payloadForShopId(String shopId) =>
-      'https://nazdikwala.app/home/shops/$shopId';
+      'https://gloxal.app/home/shops/$shopId';
 }
 
 /// Preview shop QR matching the Shop QR design mock.

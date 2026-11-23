@@ -11,7 +11,7 @@ import '../../../core/widgets/skeleton.dart';
 import '../../discovery/application/discovery_provider.dart';
 import '../../shops/presentation/shop_detail_screen.dart';
 
-/// Seed Nazdikwala ID for Punjabi Dhaba (see backend seed).
+/// Seed Gloxal ID for Punjabi Dhaba (see backend seed).
 const _punjabiDhabaCode = 'NW-PD-4412';
 
 const foodDiscoveryParams = DiscoveryQueryParams(

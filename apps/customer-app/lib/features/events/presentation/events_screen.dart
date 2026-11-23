@@ -1,46 +1,179 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
+import 'package:geolocator/geolocator.dart';
+
+import '../../../core/location/geo_distance.dart';
+import '../../../core/location/location_provider.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
-import '../../../core/widgets/app_back_button.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../home/presentation/location_picker_sheet.dart';
+import '../../home/presentation/widgets/location_picker_widgets.dart';
+import '../../onboarding/application/onboarding_provider.dart';
 import '../application/events_provider.dart';
 import '../data/events_repository.dart';
+import 'events_filters.dart';
+import 'widgets/events_discovery_widgets.dart';
 
-class EventsScreen extends ConsumerWidget {
+class EventsScreen extends ConsumerStatefulWidget {
   const EventsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<EventsScreen> createState() => _EventsScreenState();
+}
+
+class _EventsScreenState extends ConsumerState<EventsScreen> {
+  final _listKey = GlobalKey();
+  final _scrollController = ScrollController();
+  EventDiscoveryCategory _category = EventDiscoveryCategory.all;
+  EventsDateFilter _dateFilter = EventsDateFilter.any;
+  EventsPriceFilter _priceFilter = EventsPriceFilter.any;
+  int _radiusKm = 5;
+  final _savedIds = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() => ref.read(geoLocationProvider.future));
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToEvents() {
+    final ctx = _listKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
+      return;
+    }
+    _scrollController.animateTo(
+      _scrollController.position.maxScrollExtent * 0.45,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  List<LocalEvent> _filterEvents(List<LocalEvent> events) {
+    final coords = ref.read(currentCoordinatesProvider);
+    return events.where((event) {
+      if (!matchesEventCategory(event, _category)) return false;
+      if (!matchesDateFilter(event, _dateFilter)) return false;
+      if (!matchesPriceFilter(event, _priceFilter)) return false;
+      final lat = event.latitude;
+      final lng = event.longitude;
+      if (lat != null && lng != null) {
+        final meters = Geolocator.distanceBetween(
+          coords.latitude,
+          coords.longitude,
+          lat,
+          lng,
+        );
+        if (meters > _radiusKm * 1000) return false;
+      }
+      return true;
+    }).toList()
+      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+  }
+
+  String _distanceLabel(LocalEvent event) {
+    final lat = event.latitude;
+    final lng = event.longitude;
+  if (lat == null || lng == null) {
+      return event.city ?? '';
+    }
+    final coords = ref.watch(currentCoordinatesProvider);
+    return distanceLabelBetween(
+      originLatitude: coords.latitude,
+      originLongitude: coords.longitude,
+      destinationLatitude: lat,
+      destinationLongitude: lng,
+    );
+  }
+
+  Future<void> _pickOptionSheet({
+    required String title,
+    required List<(String, VoidCallback)> options,
+  }) {
+    final r = context.r;
+    return showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(r.radiusXl)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(12), r.rw(16), r.rh(8)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: r.sp(16),
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                VGapPx(12),
+                for (final option in options)
+                  ListTile(
+                    title: Text(option.$1),
+                    onTap: () {
+                      Navigator.pop(context);
+                      option.$2();
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  String get _dateFilterLabel => switch (_dateFilter) {
+        EventsDateFilter.any => 'Any Date',
+        EventsDateFilter.today => 'Today',
+        EventsDateFilter.thisWeek => 'This Week',
+      };
+
+  String get _priceFilterLabel => switch (_priceFilter) {
+        EventsPriceFilter.any => 'Price',
+        EventsPriceFilter.free => 'Free',
+        EventsPriceFilter.under500 => 'Under ₹500',
+        EventsPriceFilter.paid => 'Paid',
+      };
+
+  @override
+  Widget build(BuildContext context) {
     final r = context.r;
     final eventsAsync = ref.watch(localEventsProvider);
+    final onboarding = ref.watch(onboardingProvider);
+    final locationLabel = locationPickerTitle(onboarding);
+    final shortLocation =
+        locationLabel.length > 10 ? 'Nearby' : locationLabel;
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
       body: SafeArea(
+        bottom: false,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(r.rw(8), r.rh(8), r.rw(16), 0),
-              child: Row(
-                children: [
-                  const AppBackButton(),
-                  HGapPx(8),
-                  Text(
-                    'Fun & Events',
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(18),
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
+            EventsDiscoveryHeader(
+              locationLabel: shortLocation,
+              onLocationTap: () => showLocationPickerSheet(context),
             ),
             Expanded(
               child: eventsAsync.when(
@@ -48,21 +181,148 @@ class EventsScreen extends ConsumerWidget {
                 loading: () => const SkeletonListBody(),
                 error: (error, _) => Center(child: Text(error.toString())),
                 data: (events) {
-                  if (events.isEmpty) {
-                    return Center(
-                      child: Text(
-                        'No local events right now.',
-                        style: GoogleFonts.inter(color: AppColors.textMuted),
+                  final filtered = _filterEvents(events);
+                  return RefreshIndicator(
+                    color: AppColors.homeNavActive,
+                    onRefresh: () => ref.refresh(localEventsProvider.future),
+                    child: CustomScrollView(
+                      controller: _scrollController,
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
                       ),
-                    );
-                  }
-                  return ListView.separated(
-                    padding: EdgeInsets.all(r.rw(16)),
-                    itemCount: events.length,
-                    separatorBuilder: (_, _) => VGapPx(12),
-                    itemBuilder: (context, index) {
-                      return _EventCard(event: events[index]);
-                    },
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: EventsHeroCard(onExplore: _scrollToEvents),
+                        ),
+                        SliverToBoxAdapter(
+                          child: EventsCategoryCarousel(
+                            selected: _category,
+                            onSelected: (value) =>
+                                setState(() => _category = value),
+                          ),
+                        ),
+                        SliverToBoxAdapter(
+                          child: EventsFilterBar(
+                            distanceLabel: 'Within $_radiusKm km',
+                            dateLabel: _dateFilterLabel,
+                            priceLabel: _priceFilterLabel,
+                            onDistanceTap: () => _pickOptionSheet(
+                              title: 'Distance',
+                              options: [
+                                for (final km in [2, 5, 10, 25])
+                                  (
+                                    'Within $km km',
+                                    () => setState(() => _radiusKm = km),
+                                  ),
+                              ],
+                            ),
+                            onDateTap: () => _pickOptionSheet(
+                              title: 'Date',
+                              options: [
+                                (
+                                  'Any Date',
+                                  () => setState(
+                                    () => _dateFilter = EventsDateFilter.any,
+                                  ),
+                                ),
+                                (
+                                  'Today',
+                                  () => setState(
+                                    () => _dateFilter = EventsDateFilter.today,
+                                  ),
+                                ),
+                                (
+                                  'This Week',
+                                  () => setState(
+                                    () =>
+                                        _dateFilter = EventsDateFilter.thisWeek,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            onPriceTap: () => _pickOptionSheet(
+                              title: 'Price',
+                              options: [
+                                (
+                                  'Any',
+                                  () => setState(
+                                    () => _priceFilter = EventsPriceFilter.any,
+                                  ),
+                                ),
+                                (
+                                  'Free',
+                                  () => setState(
+                                    () => _priceFilter = EventsPriceFilter.free,
+                                  ),
+                                ),
+                                (
+                                  'Under ₹500',
+                                  () => setState(
+                                    () => _priceFilter =
+                                        EventsPriceFilter.under500,
+                                  ),
+                                ),
+                                (
+                                  'Paid',
+                                  () => setState(
+                                    () => _priceFilter = EventsPriceFilter.paid,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        SliverToBoxAdapter(
+                          key: _listKey,
+                          child: const EventsSectionTitle(),
+                        ),
+                        if (filtered.isEmpty)
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Center(
+                              child: Padding(
+                                padding: r.screenPadding,
+                                child: Text(
+                                  'No events match your filters. Try widening distance or date.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: AppColors.textMuted,
+                                    fontSize: r.sp(14),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          SliverList(
+                            delegate: SliverChildBuilderDelegate(
+                              (context, index) {
+                                final event = filtered[index];
+                                return EventDiscoveryCard(
+                                  event: event,
+                                  distanceLabel: _distanceLabel(event),
+                                  saved: _savedIds.contains(event.id),
+                                  onTap: () => context.push(
+                                    AppRoutes.eventDetailPath(event.id),
+                                    extra: event,
+                                  ),
+                                  onSaveToggle: () {
+                                    setState(() {
+                                      if (_savedIds.contains(event.id)) {
+                                        _savedIds.remove(event.id);
+                                      } else {
+                                        _savedIds.add(event.id);
+                                      }
+                                    });
+                                  },
+                                );
+                              },
+                              childCount: filtered.length,
+                            ),
+                          ),
+                        SliverToBoxAdapter(child: VGapPx(24)),
+                      ],
+                    ),
                   );
                 },
               ),
@@ -72,116 +332,4 @@ class EventsScreen extends ConsumerWidget {
       ),
     );
   }
-}
-
-class _EventCard extends StatelessWidget {
-  const _EventCard({required this.event});
-
-  final LocalEvent event;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    final formatter = _formatEventDate(event.startsAt.toLocal());
-
-    return InkWell(
-      onTap: () => context.push(
-        AppRoutes.eventDetailPath(event.id),
-        extra: event,
-      ),
-      borderRadius: BorderRadius.circular(r.rw(14)),
-      child: Container(
-      padding: EdgeInsets.all(r.rw(14)),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(r.rw(14)),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  event.title,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(15),
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              Text(
-                event.statusLabel,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(11),
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.homeNavActive,
-                ),
-              ),
-            ],
-          ),
-          VGapPx(6),
-          Text(
-            '${event.venueName}${event.city != null ? ' · ${event.city}' : ''}',
-            style: GoogleFonts.inter(
-              fontSize: r.sp(12),
-              color: AppColors.textMuted,
-            ),
-          ),
-          VGapPx(4),
-          Text(
-            formatter,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(12),
-              fontWeight: FontWeight.w600,
-              color: AppColors.homeNavActive,
-            ),
-          ),
-          if (event.description != null && event.description!.isNotEmpty) ...[
-            VGapPx(8),
-            Text(
-              event.description!,
-              style: GoogleFonts.inter(
-                fontSize: r.sp(12),
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ],
-      ),
-      ),
-    );
-  }
-}
-
-class HGapPx extends SizedBox {
-  const HGapPx(double width, {super.key}) : super(width: width);
-}
-
-class VGapPx extends SizedBox {
-  const VGapPx(double height, {super.key}) : super(height: height);
-}
-
-String _formatEventDate(DateTime date) {
-  const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
-  final minute = date.minute.toString().padLeft(2, '0');
-  final suffix = date.hour >= 12 ? 'PM' : 'AM';
-  return '${weekdays[date.weekday - 1]}, ${date.day} ${months[date.month - 1]} · $hour:$minute $suffix';
 }

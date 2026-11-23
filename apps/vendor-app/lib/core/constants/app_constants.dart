@@ -1,5 +1,7 @@
 abstract final class AppConstants {
-  static const appName = 'Nazdikwala';
+  static const appName = 'Gloxal';
+  static const logoAsset = 'assets/branding/gloxal_logo.png';
+  static const tagline = 'Find nearby. Grow everywhere.';
   static const countryCode = '+91';
   static const otpLength = 6;
   static const defaultOtp = '123456';

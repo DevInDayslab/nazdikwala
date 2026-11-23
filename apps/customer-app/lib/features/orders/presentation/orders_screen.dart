@@ -11,7 +11,6 @@ import '../../../core/theme/app_responsive.dart';
 import '../../shops/presentation/shop_catalogue_navigation.dart';
 import '../application/orders_provider.dart';
 import '../data/orders_filters.dart';
-import '../data/orders_mock_data.dart';
 import '../data/orders_models.dart';
 import 'order_detail_navigation.dart';
 import 'widgets/active_orders_widgets.dart';
@@ -64,17 +63,12 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   @override
   Widget build(BuildContext context) {
     final ordersState = ref.watch(ordersProvider);
-    final pastOrdersAsync = ref.watch(pastOrdersProvider);
-    final activeOrders = OrdersFilters.active(
-      ordersState.activeOrders,
+    final pastOrders = OrdersFilters.past(
+      ref.watch(pastOrdersProvider),
       _filter,
     );
-    final pastOrders = OrdersFilters.past(
-      pastOrdersAsync.maybeWhen(
-        data: (orders) => orders,
-        orElse: () =>
-            AppConfig.useApi ? const <PastOrder>[] : OrdersMockData.pastOrders,
-      ),
+    final activeOrders = OrdersFilters.active(
+      ordersState.activeOrders,
       _filter,
     );
     final isEmpty = activeOrders.isEmpty && pastOrders.isEmpty;

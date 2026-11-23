@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/location/location_provider.dart';
 import '../../../core/location/save_chosen_place.dart';
+import '../../../core/routing/app_back.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -96,7 +97,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
             OnboardingHeader(
               currentStep: 2,
               totalSteps: 3,
-              onBack: () => context.pop(),
+              onBack: () => popOrGoHome(context),
             ),
             Expanded(
               child: SingleChildScrollView(

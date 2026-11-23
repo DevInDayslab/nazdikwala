@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -12,18 +15,22 @@ import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../auth/application/session_guard.dart';
 import '../../onboarding/application/onboarding_provider.dart';
+import '../../orders/application/orders_provider.dart';
 import '../../orders/presentation/order_detail_navigation.dart';
 import '../../profile/application/profile_provider.dart';
 import '../../profile/data/profile_models.dart';
 import '../application/cart_provider.dart';
 import '../application/checkout_delivery_provider.dart';
-import '../application/checkout_order_repository_provider.dart';
+import '../application/checkout_place_order_task.dart';
+import '../application/optimistic_order_from_cart.dart';
+import '../application/pending_place_order_provider.dart';
 import '../data/cart_models.dart';
 import '../data/checkout_address_format.dart';
 import '../data/checkout_constants.dart';
 import '../data/checkout_delivery_models.dart';
-import '../data/checkout_razorpay_payment.dart';
 import 'checkout_navigation.dart';
+import 'widgets/cart_widgets.dart';
+import '../../shops/presentation/widgets/shop_busy_notice.dart';
 import 'widgets/checkout_payment_widgets.dart';
 import 'widgets/checkout_widgets.dart';
 
@@ -39,13 +46,30 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   CheckoutPaymentMethod _paymentMethod = CheckoutPaymentMethod.upi;
   bool _isProceeding = false;
+  String? _placeOrderStatus;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(profileProvider.notifier).refreshAddresses();
+      if (AppConfig.useApi) {
+        unawaited(_prewarmCheckoutCartSync());
+      }
     });
+  }
+
+  Future<void> _prewarmCheckoutCartSync() async {
+    if (!ref.read(onboardingProvider).isAuthenticated) {
+      return;
+    }
+    try {
+      await ref
+          .read(cartProvider.notifier)
+          .syncSellerCartIfNeeded(widget.sellerId);
+    } on Object {
+      // Place order retries sync if prewarm failed.
+    }
   }
 
   CartSellerGroup? _sellerGroup(CartState cart) {
@@ -140,120 +164,100 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       }
     }
 
-    setState(() => _isProceeding = true);
-    try {
-      if (!AppConfig.useApi) {
+    if (!AppConfig.useApi) {
+      HapticFeedback.mediumImpact();
+      setState(() => _isProceeding = true);
+      try {
         await openCheckoutConfirmation(context, widget.sellerId);
-        return;
-      }
-
-      final onboarding = ref.read(onboardingProvider);
-      if (!onboarding.isAuthenticated) {
-        throw const SessionExpiredException();
-      }
-      await ensureApiSession(ref);
-
-      final cartNotifier = ref.read(cartProvider.notifier);
-      if (cartNotifier.hasUnsyncedChanges) {
-        await cartNotifier.syncSellerCart(widget.sellerId);
-      }
-
-      final syncedGroup = _sellerGroup(ref.read(cartProvider));
-      if (syncedGroup == null) {
-        throw Exception('No items found for this seller');
-      }
-      resolvedSelection = _resolvedSelection(syncedGroup);
-
-      String? addressId;
-      if (resolvedSelection.isDelivery) {
-        addressId = _selectedAddress()?.id;
-        if (addressId == null || addressId.isEmpty) {
-          if (!mounted) return;
-          await _openSavedAddresses();
-          return;
+      } finally {
+        if (mounted) {
+          setState(() => _isProceeding = false);
         }
       }
+      return;
+    }
 
-      final cart = ref.read(cartProvider);
-      final coupon = cart.appliedCoupon;
-      final couponCode =
-          coupon != null && coupon.vendorId == widget.sellerId
-              ? coupon.code
-              : null;
-
-      final order = await ref
-          .read(checkoutOrderRepositoryProvider)
-          .createOrder(
-            vendorId: widget.sellerId,
-            cartItems: syncedGroup.items,
-            fulfillmentType: _fulfillmentType(resolvedSelection),
-            paymentMode: _paymentMode(),
-            customerAddressId: addressId,
-            fastDelivery: resolvedSelection.fastDeliveryEnabled,
-            couponCode: couponCode,
-          );
-      ref.read(profileProvider.notifier).recordPlacedOrder();
-
-      var razorpayCaptured = !order.isRazorpay;
-      String? paymentMessage;
-      if (order.isRazorpay) {
-        try {
-          final profile = ref.read(profileProvider);
-          await collectRazorpayForOrder(
-            repository: ref.read(checkoutOrderRepositoryProvider),
-            orderId: order.id,
-            contact: profile.phone.isNotEmpty
-                ? profile.phone
-                : onboarding.phoneNumber,
-            email: profile.email,
-            customerName: profile.name.isNotEmpty
-                ? profile.name
-                : onboarding.fullName,
-          );
-          razorpayCaptured = true;
-        } on StateError catch (error) {
-          paymentMessage = error.message;
-        } on ApiException catch (error) {
-          paymentMessage = error.message;
-        }
-      }
-
-      if (shouldClearSellerCartAfterPlace(
-        isRazorpay: order.isRazorpay,
-        razorpayCaptured: razorpayCaptured,
-      )) {
-        cartNotifier.removeSellerItems(widget.sellerId);
-      }
-
-      openPlacedOrder(order.id);
-      if (paymentMessage != null) {
-        _showMessage(paymentMessage);
-      }
-    } on SessionExpiredException catch (_) {
+    if (!ref.read(onboardingProvider).isAuthenticated) {
       if (!mounted) return;
       await handleSessionExpired(ref, context);
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      if (error.isUnauthorized) {
-        await handleSessionExpired(ref, context);
-        return;
-      }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.message)));
-    } on Object catch (error) {
-      if (!mounted) return;
-      final message = error is ApiException
-          ? error.message
-          : error.toString().replaceFirst('Exception: ', '');
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
-    } finally {
-      if (mounted) {
-        setState(() => _isProceeding = false);
-      }
+      return;
     }
+
+    final vendorFulfillment = ref
+        .read(checkoutVendorFulfillmentProvider(widget.sellerId))
+        .maybeWhen(data: (value) => value, orElse: () => null);
+    final deliveryFee = checkoutDeliveryFee(
+      group: group,
+      selection: resolvedSelection,
+      vendorFulfillment: vendorFulfillment,
+    );
+    final appliedCoupon = ref.read(cartProvider).appliedCoupon;
+    final couponForSeller = appliedCoupon?.vendorId == widget.sellerId
+        ? appliedCoupon
+        : null;
+    final couponDiscount = couponForSeller?.discountRupees ?? 0;
+    final totalPayable = checkoutTotalPayable(
+      group: group,
+      selection: resolvedSelection,
+      vendorFulfillment: vendorFulfillment,
+      couponDiscountRupees: couponDiscount,
+    );
+
+    String? addressId;
+    if (resolvedSelection.isDelivery) {
+      addressId = _selectedAddress()?.id;
+    }
+
+    final fulfillmentType = _fulfillmentType(resolvedSelection);
+    final paymentMode = _paymentMode();
+    final couponCode = couponForSeller?.code;
+    final cartLines = List<CartLineItem>.from(group.items);
+    final pendingOrderId = newPendingPlaceOrderId();
+    final deliveryAddress = resolvedSelection.isDelivery
+        ? _formatAddress()
+        : null;
+
+    final optimisticDetail = buildOptimisticOrderDetail(
+      pendingOrderId: pendingOrderId,
+      group: group,
+      paymentMethod: _paymentMethod,
+      fulfillmentTypeApi: fulfillmentType,
+      totalPayable: totalPayable,
+      deliveryFee: deliveryFee,
+      couponDiscountRupees: couponDiscount,
+      deliveryAddress: deliveryAddress,
+      couponLabel: couponForSeller?.label,
+    );
+    final optimisticActive = buildOptimisticActiveOrder(
+      pendingOrderId: pendingOrderId,
+      group: group,
+      fulfillmentTypeApi: fulfillmentType,
+      totalPayable: totalPayable,
+    );
+
+    HapticFeedback.mediumImpact();
+    ref.read(pendingPlaceOrderProvider.notifier).stage(pendingOrderId, optimisticDetail);
+    ref.read(ordersProvider.notifier).stageActiveOrder(optimisticActive);
+    ref.read(cartProvider.notifier).removeSellerItems(widget.sellerId);
+    ref.read(profileProvider.notifier).recordPlacedOrder();
+    openPlacedOrder(pendingOrderId);
+    HapticFeedback.lightImpact();
+
+    unawaited(
+      completeCheckoutPlaceOrder(
+        ref,
+        pendingOrderId: pendingOrderId,
+        payload: CheckoutPlacePayload(
+          sellerId: widget.sellerId,
+          cartLines: cartLines,
+          fulfillmentType: fulfillmentType,
+          paymentMode: paymentMode,
+          customerAddressId: addressId,
+          fastDelivery: resolvedSelection.fastDeliveryEnabled,
+          couponCode: couponCode,
+        ),
+      ),
+    );
   }
 
   @override
@@ -302,6 +306,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 totalPayable: group.itemTotal,
                 selectedMethod: _paymentMethod,
                 isLoading: true,
+                loadingLabel: 'Loading…',
                 onProceed: () {},
               ),
             ],
@@ -359,9 +364,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       selection: resolvedSelection,
       vendorFulfillment: vendorFulfillment,
     );
-    final couponDiscount =
-        ((ref.watch(cartProvider).appliedCoupon?.discountMinor ?? 0) / 100)
-            .round();
+    final appliedCoupon = ref.watch(cartProvider).appliedCoupon;
+    final couponForSeller = appliedCoupon?.vendorId == widget.sellerId
+        ? appliedCoupon
+        : null;
+    final couponDiscount = couponForSeller?.discountRupees ?? 0;
     final totalPayable = checkoutTotalPayable(
       group: group,
       selection: resolvedSelection,
@@ -382,6 +389,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 physics: const BouncingScrollPhysics(),
                 children: [
                   CheckoutOrderSummaryCard(group: group),
+                  if (vendorFulfillment.isBusy) ...[
+                    VGapPx(12),
+                    const ShopHighDemandNotice(),
+                  ],
                   if (group.totalSavings > 0) ...[
                     VGapPx(12),
                     CheckoutSavingsBanner(savings: group.totalSavings),
@@ -419,12 +430,22 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     ],
                   ],
                   VGapPx(12),
-                  CheckoutTotalCard(
-                    itemTotal: group.itemTotal,
-                    deliveryFee: deliveryFee,
-                    totalPayable: totalPayable,
-                    savings: group.totalSavings,
-                    couponDiscount: couponDiscount,
+                  CartCouponCard(
+                    applied: couponForSeller != null,
+                    couponLabel: couponForSeller?.label,
+                    onApply: () => _handleCouponTap(
+                      couponForSeller != null,
+                      deliveryFee,
+                    ),
+                  ),
+                  VGapPx(14),
+                  CartBillDetails(
+                    totalMrp: group.totalMrp,
+                    subtotal: group.itemTotal,
+                    totalSavings: group.totalSavings,
+                    deliveryFees: deliveryFee,
+                    grandTotal: totalPayable,
+                    itemCount: group.itemCount,
                   ),
                   VGapPx(12),
                   CheckoutPaymentCard(
@@ -441,11 +462,66 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               totalPayable: totalPayable,
               selectedMethod: _paymentMethod,
               isLoading: _isProceeding,
+              loadingLabel: _placeOrderStatus,
               onProceed: proceedToConfirmation,
             ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _handleCouponTap(bool couponApplied, int deliveryFee) async {
+    final notifier = ref.read(cartProvider.notifier);
+    if (couponApplied) {
+      notifier.clearCoupon();
+      return;
+    }
+
+    if (!AppConfig.useApi) {
+      _showMessage('Coupons require API mode');
+      return;
+    }
+
+    final code = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        final controller = TextEditingController();
+        return AlertDialog(
+          title: const Text('Apply coupon'),
+          content: TextField(
+            controller: controller,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(hintText: 'Enter coupon code'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, controller.text.trim()),
+              child: const Text('Apply'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (code == null || code.isEmpty) return;
+
+    try {
+      await notifier.applyCoupon(
+        code: code,
+        vendorId: widget.sellerId,
+        paymentMode: _paymentMethod.apiValue,
+        deliveryFeeMinor: deliveryFee * 100,
+      );
+      _showMessage('Coupon applied');
+    } on ApiException catch (error) {
+      _showMessage(error.message);
+    } on Object catch (error) {
+      _showMessage(error.toString());
+    }
   }
 }

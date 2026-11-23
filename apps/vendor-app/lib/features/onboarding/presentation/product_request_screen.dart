@@ -7,12 +7,14 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/media/image_crop_spec.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/media_upload_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../application/vendor_onboarding_provider.dart';
 import '../data/shop_photo_picker_service.dart';
+import 'shop_photo_crop_screen.dart';
 
 const _descriptionMaxChars = 2000;
 
@@ -96,7 +98,16 @@ class _ProductRequestScreenState extends ConsumerState<ProductRequestScreen> {
           .read(shopPhotoPickerServiceProvider)
           .pickImage(source);
       if (!mounted || picked == null) return;
-      setState(() => _photoPath = picked);
+      final cropped = await Navigator.of(context).push<String>(
+        MaterialPageRoute(
+          builder: (_) => ShopPhotoCropScreen(
+            sourcePath: picked,
+            spec: ImageCropSpec.catalogProduct,
+          ),
+        ),
+      );
+      if (!mounted || cropped == null) return;
+      setState(() => _photoPath = cropped);
     } finally {
       if (mounted) setState(() => _picking = false);
     }

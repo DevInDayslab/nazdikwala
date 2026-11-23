@@ -5,6 +5,7 @@ import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
+import { BrandLogo } from "@/components/brand-logo";
 import { OrderAlertHost } from "@/components/vendor/order-alert-host";
 import { PageHeaderToolbar } from "@/components/vendor/page-header-toolbar";
 import { VendorNavLucideIcon } from "@/components/vendor/vendor-nav-lucide";
@@ -88,10 +89,11 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
         id="vendor-sidebar"
       >
         <div className="sidebar-brand">
-          <p className="sidebar-logo" aria-label="Nazdikwala">
-            <span className="logo-nazdik">nazdik</span>
-            <span className="logo-wala">wala</span>
-          </p>
+          <BrandLogo
+            className="sidebar-logo brand-logo"
+            height={40}
+            variant="wordmark"
+          />
           <button
             aria-label="Close menu"
             className="sidebar-close-btn"
@@ -137,10 +139,12 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
           >
             <Menu size={22} strokeWidth={1.75} />
           </button>
-          <p className="vendor-mobile-title sidebar-logo" aria-hidden>
-            <span className="logo-nazdik">nazdik</span>
-            <span className="logo-wala">wala</span>
-          </p>
+          <BrandLogo
+            aria-hidden
+            className="vendor-mobile-title sidebar-logo brand-logo"
+            height={32}
+            variant="wordmark"
+          />
           <PageHeaderToolbar />
         </header>
         <div className="vendor-content">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import {
@@ -18,7 +18,10 @@ import {
 import { getApiErrorMessage, useAuth } from "@/features/auth/auth-context";
 import { subscribeSse } from "@/lib/sse";
 import { fetchDashboard, updateVendorStatus } from "@/lib/vendor-api";
-import { resolveShopOperationalStatus } from "@/lib/vendor-home";
+import {
+  isWithinVendorScheduledHours,
+  resolveShopOperationalStatus,
+} from "@/lib/vendor-home";
 
 const SHOP_STATUSES = ["OPEN", "BUSY", "CLOSED"] as const;
 
@@ -36,8 +39,8 @@ export function DashboardView() {
   const [dashboard, setDashboard] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
-  const [statusSaving, setStatusSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const statusEpoch = useRef(0);
   const activeOperationalStatus = resolveShopOperationalStatus(vendor);
 
   const load = useCallback(async (options?: { silent?: boolean }) => {
@@ -69,11 +72,22 @@ export function DashboardView() {
   }, [load]);
 
   async function setStatus(operationalStatus: string) {
-    if (statusSaving || operationalStatus === activeOperationalStatus) {
+    if (operationalStatus === activeOperationalStatus) {
       return;
     }
+    const goingLive =
+      operationalStatus === "OPEN" || operationalStatus === "BUSY";
+    if (
+      goingLive &&
+      !isWithinVendorScheduledHours(vendor?.operatingHours)
+    ) {
+      const ok = window.confirm(
+        "You are outside your usual working hours. Customers will still see your shop as live. Continue?",
+      );
+      if (!ok) return;
+    }
+    const epoch = ++statusEpoch.current;
     setStatusError(null);
-    setStatusSaving(true);
     const previousProfile = vendor;
     if (vendor) {
       setVendorProfile({ ...vendor, operationalStatus });
@@ -81,12 +95,11 @@ export function DashboardView() {
 
     try {
       const updated = await updateVendorStatus(operationalStatus);
-      setVendorProfile(updated);
+      if (epoch === statusEpoch.current) setVendorProfile(updated);
     } catch (err) {
+      if (epoch !== statusEpoch.current) return;
       setVendorProfile(previousProfile);
       setStatusError(getApiErrorMessage(err));
-    } finally {
-      setStatusSaving(false);
     }
   }
 
@@ -113,7 +126,6 @@ export function DashboardView() {
                     ? "primary-button small"
                     : "secondary-button small"
                 }
-                disabled={statusSaving}
                 key={status}
                 onClick={() => void setStatus(status)}
                 type="button"

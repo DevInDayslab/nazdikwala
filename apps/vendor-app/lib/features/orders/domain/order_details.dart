@@ -1,5 +1,4 @@
 import '../../../core/constants/customer_preview_photos.dart';
-import 'new_order_request.dart';
 import 'rider_assignment.dart';
 import 'vendor_order.dart';
 
@@ -294,51 +293,59 @@ class OrderDetails {
   static OrderDetails forListOrder(VendorOrder order) {
     if (order.orderNumber == preview.orderNumber) {
       return preview.copyWith(
-        currentStep: _stepForListStatus(order.status),
+        currentStep: stepForOrderStatus(
+          order.orderStatus,
+          listFallback: order.status,
+          needsPreparation: order.needsPreparation,
+        ),
         deliveryType: order.deliveryType,
         fulfillmentTypeCode: order.fulfillmentTypeCode,
         needsPreparation: order.needsPreparation,
+        orderStatus: order.orderStatus ?? _apiStatusForList(order.status),
+        paymentMode: order.paymentMode,
+        paymentStatus: order.paymentStatus,
       );
     }
 
-    return OrderDetails(
-      orderNumber: order.orderNumber,
-      customerName: order.customerName,
-      customerInitials: _initialsFor(order.customerName),
-      customerPhotoUrl:
-          order.customerPhotoUrl ??
-          CustomerPreviewPhotos.forName(order.customerName),
-      distanceLabel: '1.0 km',
-      phoneLabel: '+91 98000 00000',
-      phoneE164: '+919800000000',
-      items: NewOrderRequest.preview.items
-          .map(
-            (item) => OrderDetailsLineItem(
-              quantity: item.quantity,
-              name: item.name,
-              priceLabel: item.priceLabel,
-            ),
-          )
-          .toList(growable: false),
-      taxesLabel: '₹20',
-      totalLabel: order.totalLabel,
-      currentStep: _stepForListStatus(order.status),
-      deliveryType: order.deliveryType,
-      fulfillmentTypeCode: order.fulfillmentTypeCode,
-      needsPreparation: order.needsPreparation,
-    );
+    return fromVendorOrder(order);
+  }
+
+  static OrderFulfillmentStep stepForOrderStatus(
+    String? orderStatus, {
+    VendorListOrderStatus? listFallback,
+    bool needsPreparation = true,
+  }) {
+    if (orderStatus != null) {
+      return switch (orderStatus) {
+        'PENDING_VENDOR_ACCEPTANCE' => OrderFulfillmentStep.accepted,
+        'CONFIRMED' => OrderFulfillmentStep.accepted,
+        'PACKING' => OrderFulfillmentStep.preparing,
+        'OUT_FOR_DELIVERY' => OrderFulfillmentStep.outForDelivery,
+        'DELIVERED' || 'COMPLETED' => OrderFulfillmentStep.delivered,
+        'EXPIRED' || 'CANCELLED' || 'REJECTED' => OrderFulfillmentStep.accepted,
+        _ => OrderFulfillmentStep.accepted,
+      };
+    }
+    if (listFallback != null) {
+      return _stepForListStatus(
+        listFallback,
+        needsPreparation: needsPreparation,
+      );
+    }
+    return OrderFulfillmentStep.accepted;
   }
 
   static OrderDetails fromVendorOrder(VendorOrder order) {
     final name = order.customerName.trim().isEmpty
         ? 'Customer'
         : order.customerName.trim();
+    final apiStatus = order.orderStatus ?? _apiStatusForList(order.status);
     return OrderDetails(
       orderId: order.id,
       orderNumber: order.orderNumber.startsWith('#')
           ? order.orderNumber
           : '#${order.orderNumber}',
-      orderStatus: _apiStatusForList(order.status),
+      orderStatus: apiStatus,
       paymentMode: order.paymentMode,
       paymentStatus: order.paymentStatus,
       customerName: name,
@@ -354,7 +361,11 @@ class OrderDetails {
       ],
       taxesLabel: '—',
       totalLabel: order.totalLabel,
-      currentStep: _stepForListStatus(order.status),
+      currentStep: stepForOrderStatus(
+        order.orderStatus,
+        listFallback: order.status,
+        needsPreparation: order.needsPreparation,
+      ),
       deliveryType: order.deliveryType,
       fulfillmentTypeCode: order.fulfillmentTypeCode,
       needsPreparation: order.needsPreparation,
@@ -364,7 +375,7 @@ class OrderDetails {
   static String _apiStatusForList(VendorListOrderStatus status) {
     return switch (status) {
       VendorListOrderStatus.pending => 'PENDING_VENDOR_ACCEPTANCE',
-      VendorListOrderStatus.preparing => 'PACKING',
+      VendorListOrderStatus.preparing => 'CONFIRMED',
       VendorListOrderStatus.outForDelivery => 'OUT_FOR_DELIVERY',
       VendorListOrderStatus.delivered => 'DELIVERED',
       VendorListOrderStatus.notAccepted => 'EXPIRED',
@@ -385,10 +396,15 @@ class OrderDetails {
     );
   }
 
-  static OrderFulfillmentStep _stepForListStatus(VendorListOrderStatus status) {
+  static OrderFulfillmentStep _stepForListStatus(
+    VendorListOrderStatus status, {
+    bool needsPreparation = true,
+  }) {
     return switch (status) {
       VendorListOrderStatus.pending => OrderFulfillmentStep.accepted,
-      VendorListOrderStatus.preparing => OrderFulfillmentStep.preparing,
+      VendorListOrderStatus.preparing => needsPreparation
+          ? OrderFulfillmentStep.preparing
+          : OrderFulfillmentStep.accepted,
       VendorListOrderStatus.outForDelivery =>
         OrderFulfillmentStep.outForDelivery,
       VendorListOrderStatus.delivered => OrderFulfillmentStep.delivered,

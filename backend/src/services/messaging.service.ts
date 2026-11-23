@@ -263,8 +263,45 @@ export class MessagingService {
     });
 
     const mapped = this.mapMessage(message, false);
+    await this.notifyCustomerOfVendorMessage(conversation, mapped);
     this.publishMessageCreated(conversation, mapped);
     return mapped;
+  }
+
+  private async notifyCustomerOfVendorMessage(
+    conversation: NonNullable<
+      Awaited<ReturnType<MessagingRepository["findConversationById"]>>
+    >,
+    message: ReturnType<MessagingService["mapMessage"]>,
+  ) {
+    const vendor = await this.repos.vendor.findById(conversation.vendorId);
+    const vendorName = vendor?.name?.trim() || "Store";
+    const preview = message.mediaUrl
+      ? message.body.trim() || "Photo"
+      : message.body.trim();
+
+    const input = {
+      userId: conversation.customerUserId,
+      type: "SYSTEM" as const,
+      title: vendorName,
+      body: preview.slice(0, 240),
+      data: {
+        type: "customer_message",
+        conversationId: conversation.id,
+        vendorId: conversation.vendorId,
+        screen: "messages",
+      },
+    };
+
+    try {
+      if (this.notify) {
+        await this.notify.notify(input);
+      } else {
+        await this.repos.notification.create(input);
+      }
+    } catch {
+      // Inbox notification must not break chat delivery.
+    }
   }
 
   private async resolveStoredBody(
