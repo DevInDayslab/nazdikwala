@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, like, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, like, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -98,9 +98,28 @@ export class MessagingRepository {
       .from(conversations)
       .innerJoin(vendors, eq(vendors.id, conversations.vendorId))
       .leftJoin(orders, eq(orders.id, conversations.orderId))
-      .where(eq(conversations.customerUserId, customerUserId))
+      .where(
+        and(
+          eq(conversations.customerUserId, customerUserId),
+          isNull(conversations.blockedByCustomerAt),
+        ),
+      )
       .orderBy(desc(conversations.lastMessageAt), desc(conversations.createdAt))
       .limit(limit);
+  }
+
+  async setBlocked(conversationId: string, side: "CUSTOMER" | "VENDOR") {
+    const now = new Date();
+    const rows = await this.db
+      .update(conversations)
+      .set(
+        side === "CUSTOMER"
+          ? { blockedByCustomerAt: now }
+          : { blockedByVendorAt: now },
+      )
+      .where(eq(conversations.id, conversationId))
+      .returning();
+    return rows[0] ?? null;
   }
 
   async listForVendor(vendorId: string, limit = 50) {
@@ -132,7 +151,12 @@ export class MessagingRepository {
       .from(conversations)
       .innerJoin(users, eq(users.id, conversations.customerUserId))
       .leftJoin(orders, eq(orders.id, conversations.orderId))
-      .where(eq(conversations.vendorId, vendorId))
+      .where(
+        and(
+          eq(conversations.vendorId, vendorId),
+          isNull(conversations.blockedByVendorAt),
+        ),
+      )
       .orderBy(desc(conversations.lastMessageAt), desc(conversations.createdAt))
       .limit(limit);
   }

@@ -30,6 +30,12 @@ export const conversations = pgTable(
       withTimezone: true,
     }),
     vendorLastReadAt: timestamp("vendor_last_read_at", { withTimezone: true }),
+    blockedByCustomerAt: timestamp("blocked_by_customer_at", {
+      withTimezone: true,
+    }),
+    blockedByVendorAt: timestamp("blocked_by_vendor_at", {
+      withTimezone: true,
+    }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

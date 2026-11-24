@@ -2019,6 +2019,39 @@ export async function registerV1Routes(app: FastifyInstance) {
   );
 
   app.post(
+    "/conversations/:conversationId/block",
+    {
+      preHandler: [authenticate, validateParams(conversationIdParamsSchema)],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { conversationId } = request.params as { conversationId: string };
+      return services.messaging.blockAsCustomer(user.id, conversationId);
+    },
+  );
+
+  app.post(
+    "/vendors/me/conversations/:conversationId/block",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(conversationIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const vendor = (request as VendorAuthenticatedRequest).vendor;
+      const { conversationId } = request.params as { conversationId: string };
+      return services.messaging.blockAsVendor(
+        user.id,
+        vendor.id,
+        conversationId,
+      );
+    },
+  );
+
+  app.post(
     "/vendors/me/conversations/:conversationId/read",
     {
       preHandler: [

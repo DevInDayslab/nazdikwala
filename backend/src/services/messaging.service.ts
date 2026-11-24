@@ -122,6 +122,10 @@ export class MessagingService {
         vendorId,
       );
 
+    if (conversation?.blockedByCustomerAt) {
+      throw forbidden("You have blocked this shop");
+    }
+
     if (!conversation) {
       conversation = await this.repos.messaging.createConversation({
         customerUserId: userId,
@@ -151,6 +155,7 @@ export class MessagingService {
     if (!detail || detail.customerUserId !== userId) {
       throw notFound("Conversation not found");
     }
+    await this.assertNotBlockedBySelf(conversationId, "CUSTOMER");
     return this.mapCustomerConversationDetail(detail);
   }
 
@@ -160,6 +165,7 @@ export class MessagingService {
     if (!detail || detail.vendorId !== vendorId) {
       throw notFound("Conversation not found");
     }
+    await this.assertNotBlockedBySelf(conversationId, "VENDOR");
     return this.mapVendorConversationDetail(detail);
   }
 
@@ -185,7 +191,11 @@ export class MessagingService {
     const conversation = await this.repos.messaging.findConversationById(
       conversationId,
     );
-    if (!conversation || conversation.customerUserId !== userId) {
+    if (
+      !conversation ||
+      conversation.customerUserId !== userId ||
+      conversation.blockedByCustomerAt
+    ) {
       throw notFound("Conversation not found");
     }
     return this.mapMessages(
@@ -202,7 +212,11 @@ export class MessagingService {
     const conversation = await this.repos.messaging.findConversationById(
       conversationId,
     );
-    if (!conversation || conversation.vendorId !== vendorId) {
+    if (
+      !conversation ||
+      conversation.vendorId !== vendorId ||
+      conversation.blockedByVendorAt
+    ) {
       throw notFound("Conversation not found");
     }
     return this.mapMessages(
@@ -213,6 +227,78 @@ export class MessagingService {
       },
       "VENDOR",
     );
+  }
+
+  /** Either side having blocked the other ends messaging in both directions. */
+  private assertCanSend(conversation: {
+    blockedByCustomerAt: Date | null;
+    blockedByVendorAt: Date | null;
+  }) {
+    if (conversation.blockedByCustomerAt || conversation.blockedByVendorAt) {
+      throw forbidden("You can no longer send messages in this conversation");
+    }
+  }
+
+  private async assertNotBlockedBySelf(
+    conversationId: string,
+    side: "CUSTOMER" | "VENDOR",
+  ) {
+    const conversation =
+      await this.repos.messaging.findConversationById(conversationId);
+    const blockedAt =
+      side === "CUSTOMER"
+        ? conversation?.blockedByCustomerAt
+        : conversation?.blockedByVendorAt;
+    if (!conversation || blockedAt) {
+      throw notFound("Conversation not found");
+    }
+  }
+
+  /**
+   * Customer blocks a shop: the conversation disappears for the customer and
+   * messaging stops both ways. A report is filed so the moderation team is
+   * notified (App Store guideline 1.2).
+   */
+  async blockAsCustomer(userId: string, conversationId: string) {
+    const conversation =
+      await this.repos.messaging.findConversationById(conversationId);
+    if (!conversation || conversation.customerUserId !== userId) {
+      throw notFound("Conversation not found");
+    }
+    if (!conversation.blockedByCustomerAt) {
+      await this.repos.messaging.setBlocked(conversationId, "CUSTOMER");
+      await this.repos.report.create({
+        reporterUserId: userId,
+        vendorId: conversation.vendorId,
+        reason: "harassment",
+        details: `Blocked by customer from chat (conversation ${conversationId}).`,
+      });
+    }
+    return { blocked: true };
+  }
+
+  /** Vendor blocks a customer; mirrors [blockAsCustomer]. */
+  async blockAsVendor(
+    userId: string,
+    vendorId: string,
+    conversationId: string,
+  ) {
+    const conversation =
+      await this.repos.messaging.findConversationById(conversationId);
+    if (!conversation || conversation.vendorId !== vendorId) {
+      throw notFound("Conversation not found");
+    }
+    if (!conversation.blockedByVendorAt) {
+      await this.repos.messaging.setBlocked(conversationId, "VENDOR");
+      await this.repos.report.create({
+        reporterUserId: userId,
+        vendorId,
+        reportedUserId: conversation.customerUserId,
+        reason: "harassment",
+        details: `Blocked by vendor from chat (conversation ${conversationId}).`,
+      });
+    }
+    return { blocked: true };
   }
 
   async sendMessageAsCustomer(
@@ -226,6 +312,7 @@ export class MessagingService {
     if (!conversation || conversation.customerUserId !== userId) {
       throw notFound("Conversation not found");
     }
+    this.assertCanSend(conversation);
 
     const storedBody = await this.resolveStoredBody(userId, input);
     const message = await this.repos.messaging.insertMessage({
@@ -253,6 +340,7 @@ export class MessagingService {
     if (!conversation || conversation.vendorId !== vendorId) {
       throw notFound("Conversation not found");
     }
+    this.assertCanSend(conversation);
 
     const storedBody = await this.resolveStoredBody(userId, input);
     const message = await this.repos.messaging.insertMessage({
