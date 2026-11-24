@@ -1,1 +1,1 @@
-import {Home} from './components'; export default Home;
+import {Home} from './home'; export default Home;

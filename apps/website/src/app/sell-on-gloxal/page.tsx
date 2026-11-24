@@ -1,1 +1,1 @@
-import {SimplePage} from '../components'; export const metadata={title:'Sell on Gloxal'}; export default ()=> <SimplePage kind="partners"/>;
+import {Sell} from '../pages'; export const metadata={title:'Sell on Gloxal'}; export default Sell;

@@ -1,1 +1,1 @@
-import {FAQ} from '../components'; export const metadata={title:'Help Center'}; export default FAQ;
+import {Help} from '../components'; export const metadata={title:'Help Center'}; export default Help;
