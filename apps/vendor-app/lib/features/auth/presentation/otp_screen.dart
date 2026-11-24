@@ -17,11 +17,7 @@ import '../../vendor/domain/vendor_profile.dart';
 import '../application/auth_provider.dart';
 
 class OtpScreen extends ConsumerStatefulWidget {
-  const OtpScreen({
-    super.key,
-    required this.phone,
-    required this.reqId,
-  });
+  const OtpScreen({super.key, required this.phone, required this.reqId});
 
   final String phone;
   final String reqId;
@@ -31,10 +27,11 @@ class OtpScreen extends ConsumerStatefulWidget {
 }
 
 class _OtpScreenState extends ConsumerState<OtpScreen> {
-  final _controllers =
-      List.generate(AppConstants.otpLength, (_) => TextEditingController());
-  final _focusNodes =
-      List.generate(AppConstants.otpLength, (_) => FocusNode());
+  final _controllers = List.generate(
+    AppConstants.otpLength,
+    (_) => TextEditingController(),
+  );
+  final _focusNodes = List.generate(AppConstants.otpLength, (_) => FocusNode());
   int _secondsRemaining = 30;
   Timer? _timer;
   String? _errorMessage;
@@ -104,12 +101,22 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   void _onDigitChanged(int index, String value) {
     if (value.length > 1) {
       final digits = value.replaceAll(RegExp(r'\D'), '');
-      for (var i = 0; i < digits.length && index + i < AppConstants.otpLength; i++) {
-        _controllers[index + i].text = digits[i];
+      if (digits.isEmpty) {
+        _controllers[index].clear();
+        return;
       }
-      final nextIndex =
-          (index + digits.length).clamp(0, AppConstants.otpLength - 1);
-      _focusNodes[nextIndex].requestFocus();
+      if (digits.length < AppConstants.otpLength) {
+        // Typing over a filled box: keep only the newly typed digit.
+        _controllers[index].text = digits[digits.length - 1];
+        if (index < AppConstants.otpLength - 1)
+          _focusNodes[index + 1].requestFocus();
+      } else {
+        // Autofill / paste of the full code: spread across every box.
+        for (var i = 0; i < AppConstants.otpLength; i++) {
+          _controllers[i].text = digits[i];
+        }
+        _focusNodes[AppConstants.otpLength - 1].requestFocus();
+      }
       setState(() => _errorMessage = null);
       if (_otp.length == AppConstants.otpLength) _verifyOtp();
       return;
@@ -185,9 +192,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     if (cached != null) {
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute<void>(
-          builder: (_) => vendorHomeOrSetup(cached),
-        ),
+        MaterialPageRoute<void>(builder: (_) => vendorHomeOrSetup(cached)),
         (_) => false,
       );
       unawaited(() async {
@@ -204,9 +209,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     } catch (_) {}
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(
-        builder: (_) => vendorHomeOrSetup(vendor),
-      ),
+      MaterialPageRoute<void>(builder: (_) => vendorHomeOrSetup(vendor)),
       (_) => false,
     );
   }
@@ -289,12 +292,14 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   ),
                 ),
                 VGapPx(36),
-                _OtpBoxRow(
-                  r: r,
-                  controllers: _controllers,
-                  focusNodes: _focusNodes,
-                  hasError: _errorMessage != null,
-                  onChanged: _onDigitChanged,
+                AutofillGroup(
+                  child: _OtpBoxRow(
+                    r: r,
+                    controllers: _controllers,
+                    focusNodes: _focusNodes,
+                    hasError: _errorMessage != null,
+                    onChanged: _onDigitChanged,
+                  ),
                 ),
                 if (_errorMessage != null) ...[
                   VGapPx(12),
@@ -400,8 +405,9 @@ class _OtpBoxRow extends StatelessWidget {
           focusNode: focusNodes[index],
           hasError: hasError,
           onChanged: (v) => onChanged(index, v),
-          onTap: () => controllers[index].selection =
-              TextSelection.collapsed(offset: controllers[index].text.length),
+          onTap: () => controllers[index].selection = TextSelection.collapsed(
+            offset: controllers[index].text.length,
+          ),
         );
       }),
     );
@@ -495,7 +501,7 @@ class _OtpBoxState extends State<_OtpBox> {
         textAlign: TextAlign.center,
         textAlignVertical: TextAlignVertical.center,
         keyboardType: TextInputType.number,
-        maxLength: 1,
+        autofillHints: const [AutofillHints.oneTimeCode],
         cursorColor: AppColors.brandOrange,
         cursorWidth: 2,
         cursorHeight: digitSize,
@@ -505,7 +511,10 @@ class _OtpBoxState extends State<_OtpBox> {
           height: 1,
           color: widget.hasError ? AppColors.error : AppColors.vendorDark,
         ),
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(AppConstants.otpLength),
+        ],
         decoration: const InputDecoration(
           counterText: '',
           border: InputBorder.none,

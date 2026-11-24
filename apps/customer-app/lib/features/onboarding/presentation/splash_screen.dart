@@ -185,7 +185,7 @@ class _SplashLogo extends StatelessWidget {
         borderRadius: BorderRadius.circular(r.rw(24)),
       ),
       child: Center(
-        child: AppLogo(size: size * 0.58),
+        child: AppLogo(size: size * 0.56),
       ),
     );
   }

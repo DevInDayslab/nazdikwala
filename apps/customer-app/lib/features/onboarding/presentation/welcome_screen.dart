@@ -261,8 +261,18 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
         backgroundColor: AppColors.surface,
         body: ClipRRect(
           borderRadius: BorderRadius.circular(r.rw(32)),
-          child: ColoredBox(
-            color: AppColors.surface,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0, 0.38],
+                colors: [
+                  AppColors.welcomeButton.withValues(alpha: 0.08),
+                  AppColors.surface,
+                ],
+              ),
+            ),
             child: SafeArea(
               child: SingleChildScrollView(
                 keyboardDismissBehavior:
@@ -272,8 +282,24 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     VGapPx(20),
-                    const AppLogo(sizeFraction: 0.154),
-                    VGapPx(28),
+                    Container(
+                      padding: EdgeInsets.all(r.rw(14)),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(r.rw(20)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.welcomeButton.withValues(
+                              alpha: 0.14,
+                            ),
+                            blurRadius: r.rw(20),
+                            offset: Offset(0, r.rh(8)),
+                          ),
+                        ],
+                      ),
+                      child: const AppLogo(sizeFraction: 0.12),
+                    ),
+                    VGapPx(32),
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
@@ -282,7 +308,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                         maxLines: 1,
                         softWrap: false,
                         style: GoogleFonts.inter(
-                          fontSize: r.sp(26),
+                          fontSize: r.sp(28),
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
                           height: 1.2,
@@ -349,17 +375,25 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                           height: 24,
                           child: Checkbox(
                             key: const Key('terms_agreement_checkbox'),
+                            activeColor: AppColors.welcomeButton,
+                            side: const BorderSide(
+                              color: AppColors.inputBorder,
+                              width: 1.5,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(6),
+                            ),
                             value: _agreedToTerms,
                             onChanged: (v) =>
                                 setState(() => _agreedToTerms = v ?? false),
                           ),
                         ),
-                        HGapPx(10),
+                        HGapPx(12),
                         Expanded(
                           child: Text.rich(
                             TextSpan(
                               style: GoogleFonts.inter(
-                                fontSize: r.sp(12),
+                                fontSize: r.sp(13),
                                 color: AppColors.textSecondary,
                                 height: 1.4,
                               ),
@@ -369,7 +403,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                                   text: 'Terms',
                                   recognizer: _termsTap,
                                   style: GoogleFonts.inter(
-                                    fontSize: r.sp(12),
+                                    fontSize: r.sp(13),
                                     fontWeight: FontWeight.w700,
                                     color: AppColors.welcomeLink,
                                   ),
@@ -379,16 +413,12 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                                   text: 'Privacy Policy',
                                   recognizer: _privacyTap,
                                   style: GoogleFonts.inter(
-                                    fontSize: r.sp(12),
+                                    fontSize: r.sp(13),
                                     fontWeight: FontWeight.w700,
                                     color: AppColors.welcomeLink,
                                   ),
                                 ),
-                                const TextSpan(
-                                  text:
-                                      ', including zero tolerance for '
-                                      'objectionable content and abusive users.',
-                                ),
+                                const TextSpan(text: '.'),
                               ],
                             ),
                           ),
@@ -633,11 +663,12 @@ class _ContinueWithAppleButton extends StatelessWidget {
     final r = context.r;
     return SizedBox(
       width: double.infinity,
-      height: r.rh(54),
+      height: r.buttonHeight,
       child: SignInWithAppleButton(
         onPressed: enabled && !isLoading ? onPressed : () {},
         style: SignInWithAppleButtonStyle.black,
-        borderRadius: BorderRadius.circular(r.radiusSm),
+        height: r.buttonHeight,
+        borderRadius: BorderRadius.circular(r.buttonHeight / 2),
       ),
     );
   }
