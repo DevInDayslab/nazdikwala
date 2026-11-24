@@ -27,10 +27,14 @@ class OtpScreen extends ConsumerStatefulWidget {
 class _OtpScreenState extends ConsumerState<OtpScreen> {
   static const _otpLength = AppConstants.otpLength;
 
-  late final List<TextEditingController> _controllers =
-      List.generate(_otpLength, (_) => TextEditingController());
-  late final List<FocusNode> _focusNodes =
-      List.generate(_otpLength, (_) => FocusNode());
+  late final List<TextEditingController> _controllers = List.generate(
+    _otpLength,
+    (_) => TextEditingController(),
+  );
+  late final List<FocusNode> _focusNodes = List.generate(
+    _otpLength,
+    (_) => FocusNode(),
+  );
   int _secondsRemaining = 30;
   Timer? _timer;
   String? _errorMessage;
@@ -101,15 +105,23 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   void _onDigitChanged(int index, String value) {
     if (value.length > 1) {
       final digits = value.replaceAll(RegExp(r'\D'), '');
-      for (var i = 0; i < digits.length && index + i < _otpLength; i++) {
-        _controllers[index + i].text = digits[i];
+      if (digits.isEmpty) {
+        _controllers[index].clear();
+        return;
       }
-      final nextIndex = (index + digits.length).clamp(0, _otpLength - 1);
-      _focusNodes[nextIndex].requestFocus();
+      if (digits.length < _otpLength) {
+        // Typing over a filled box: keep only the newly typed digit.
+        _controllers[index].text = digits[digits.length - 1];
+        if (index < _otpLength - 1) _focusNodes[index + 1].requestFocus();
+      } else {
+        // Autofill / paste of the full code: spread across every box.
+        for (var i = 0; i < _otpLength; i++) {
+          _controllers[i].text = digits[i];
+        }
+        _focusNodes[_otpLength - 1].requestFocus();
+      }
       setState(() => _errorMessage = null);
-      if (_otp.length == _otpLength) {
-        _verifyOtp();
-      }
+      if (_otp.length == _otpLength) _verifyOtp();
       return;
     }
 
@@ -172,9 +184,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
         return;
       }
 
-      await ref.read(onboardingProvider.notifier).markAuthenticated(
-            fullName: session?.name,
-          );
+      await ref
+          .read(onboardingProvider.notifier)
+          .markAuthenticated(fullName: session?.name);
       if (!mounted) return;
       final accessToken = ref.read(tokenStorageProvider).accessTokenOrNull;
       context.go(
@@ -275,9 +287,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                 TextSpan(
                   style: r.bodyLarge,
                   children: [
-                    TextSpan(
-                      text: "We've sent a $_otpLength-digit code to ",
-                    ),
+                    TextSpan(text: "We've sent a $_otpLength-digit code to "),
                     TextSpan(
                       text: formattedPhone,
                       style: r.bodyLarge.copyWith(
@@ -289,64 +299,67 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                 ),
               ),
               VGapPx(32),
-              Row(
-                children: List.generate(_otpLength, (index) {
-                  final hasError = _errorMessage != null;
+              AutofillGroup(
+                child: Row(
+                  children: List.generate(_otpLength, (index) {
+                    final hasError = _errorMessage != null;
 
-                  return Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        right: index < _otpLength - 1 ? boxGap : 0,
-                      ),
-                      child: TextField(
-                        controller: _controllers[index],
-                        focusNode: _focusNodes[index],
-                        textAlign: TextAlign.center,
-                        keyboardType: TextInputType.number,
-                        maxLength: 1,
-                        style: TextStyle(
-                          fontSize: r.sp(22),
-                          fontWeight: FontWeight.w700,
-                          color: hasError
-                              ? AppColors.error
-                              : AppColors.textPrimary,
+                    return Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          right: index < _otpLength - 1 ? boxGap : 0,
                         ),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        decoration: InputDecoration(
-                          counterText: '',
-                          contentPadding: EdgeInsets.symmetric(
-                            vertical: r.rh(16),
+                        child: TextField(
+                          controller: _controllers[index],
+                          focusNode: _focusNodes[index],
+                          textAlign: TextAlign.center,
+                          keyboardType: TextInputType.number,
+                          autofillHints: const [AutofillHints.oneTimeCode],
+                          style: TextStyle(
+                            fontSize: r.sp(22),
+                            fontWeight: FontWeight.w700,
+                            color: hasError
+                                ? AppColors.error
+                                : AppColors.textPrimary,
                           ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(r.radiusSm),
-                            borderSide: BorderSide(
-                              color: hasError
-                                  ? AppColors.error
-                                  : AppColors.inputBorder,
-                              width: hasError ? 1.5 : 1,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(_otpLength),
+                          ],
+                          decoration: InputDecoration(
+                            counterText: '',
+                            contentPadding: EdgeInsets.symmetric(
+                              vertical: r.rh(16),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(r.radiusSm),
+                              borderSide: BorderSide(
+                                color: hasError
+                                    ? AppColors.error
+                                    : AppColors.inputBorder,
+                                width: hasError ? 1.5 : 1,
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(r.radiusSm),
+                              borderSide: BorderSide(
+                                color: hasError
+                                    ? AppColors.error
+                                    : AppColors.welcomeButton,
+                                width: 2,
+                              ),
                             ),
                           ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(r.radiusSm),
-                            borderSide: BorderSide(
-                              color: hasError
-                                  ? AppColors.error
-                                  : AppColors.welcomeButton,
-                              width: 2,
-                            ),
-                          ),
-                        ),
-                        onChanged: (value) => _onDigitChanged(index, value),
-                        onTap: () => _controllers[index].selection =
-                            TextSelection.collapsed(
-                          offset: _controllers[index].text.length,
+                          onChanged: (value) => _onDigitChanged(index, value),
+                          onTap: () => _controllers[index].selection =
+                              TextSelection.collapsed(
+                                offset: _controllers[index].text.length,
+                              ),
                         ),
                       ),
-                    ),
-                  );
-                }),
+                    );
+                  }),
+                ),
               ),
               if (_errorMessage != null) ...[
                 VGapPx(12),
@@ -397,7 +410,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Text('Resend code'),
                       ),
@@ -405,8 +420,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
               const Spacer(),
               PrimaryButton(
                 label: 'Verify & Continue',
-                onPressed:
-                    _otp.length == _otpLength && !_isVerifying ? _verifyOtp : null,
+                onPressed: _otp.length == _otpLength && !_isVerifying
+                    ? _verifyOtp
+                    : null,
                 isLoading: _isVerifying,
               ),
               VGapPx(16),

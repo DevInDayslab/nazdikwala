@@ -247,11 +247,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                       color: AppColors.brandOrange,
                                     ),
                                   ),
-                                  const TextSpan(
-                                    text:
-                                        ', including zero tolerance for '
-                                        'objectionable content and abusive users.',
-                                  ),
+                                  const TextSpan(text: '.'),
                                 ],
                               ),
                             ),
