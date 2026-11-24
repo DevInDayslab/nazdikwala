@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>https://gloxal.example/</loc></url>
-<url><loc>https://gloxal.example/about</loc></url>
-<url><loc>https://gloxal.example/contact</loc></url>
-<url><loc>https://gloxal.example/help</loc></url>
-<url><loc>https://gloxal.example/faq</loc></url>
-<url><loc>https://gloxal.example/sell-on-gloxal</loc></url>
-<url><loc>https://gloxal.example/partners</loc></url>
+<url><loc>https://gloxal.vercel.app/</loc></url>
+<url><loc>https://gloxal.vercel.app/about/</loc></url>
+<url><loc>https://gloxal.vercel.app/partners/</loc></url>
+<url><loc>https://gloxal.vercel.app/sell-on-gloxal/</loc></url>
+<url><loc>https://gloxal.vercel.app/faq/</loc></url>
+<url><loc>https://gloxal.vercel.app/help/</loc></url>
+<url><loc>https://gloxal.vercel.app/contact/</loc></url>
+<url><loc>https://gloxal.vercel.app/report-an-issue/</loc></url>
+<url><loc>https://gloxal.vercel.app/privacy-policy/</loc></url>
+<url><loc>https://gloxal.vercel.app/terms-and-conditions/</loc></url>
+<url><loc>https://gloxal.vercel.app/vendor-terms/</loc></url>
+<url><loc>https://gloxal.vercel.app/refund-policy/</loc></url>
+<url><loc>https://gloxal.vercel.app/delivery-policy/</loc></url>
+<url><loc>https://gloxal.vercel.app/cookie-policy/</loc></url>
+<url><loc>https://gloxal.vercel.app/community-guidelines/</loc></url>
 </urlset>

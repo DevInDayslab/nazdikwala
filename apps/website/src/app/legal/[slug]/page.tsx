@@ -1,6 +1,52 @@
-import {Layout} from '../../components';
-import {notFound} from 'next/navigation';
-const titles:Record<string,string>={'privacy-policy':'Privacy Policy','terms-and-conditions':'Terms & Conditions','vendor-terms':'Vendor Terms','refund-policy':'Refund & Cancellation Policy','delivery-policy':'Delivery Policy','cookie-policy':'Cookie Policy','community-guidelines':'Community Guidelines'};
-export function generateStaticParams(){return Object.keys(titles).map(slug=>({slug}));}
-export function LegalDoc({slug}:{slug:string}){return <Layout><section className="page-hero"><div className="shell"><div className="eyebrow">Draft for review · Gloxal</div><h1 className="h1">{titles[slug]||'Policy'}</h1><p className="lead">This document is a working draft and is not legal advice.</p></div></section><section className="section"><article className="prose"><p><strong>Important:</strong> This draft contains placeholders for company identity, contact details, jurisdiction, effective dates and other facts that have not been provided. It must be reviewed and completed before publication.</p><h2>1. Purpose</h2><p>This page describes the intended policy area for Gloxal. Final language will be added after the operating model, legal entity and applicable jurisdictions are confirmed.</p><h2>2. Information to be confirmed</h2><ul><li>Legal entity name and registered address</li><li>Support and privacy contact details</li><li>Applicable jurisdiction and dispute process</li><li>Effective date, revision history and retention periods</li></ul><h2>3. Contact</h2><p>Please contact the Gloxal team through the <a href="/contact" style={{color:'var(--blue)'}}>contact page</a> while this draft is under review.</p></article></section></Layout>}
-export default async function Legal({params}:{params:Promise<{slug:string}>}){const {slug}=await params; if(!titles[slug]) return notFound(); return <LegalDoc slug={slug}/>}
+import { notFound } from 'next/navigation';
+import { Layout, PageHero } from '../../components';
+import { SUPPORT_EMAIL, legalDocs } from '../../legal-content';
+
+export function generateStaticParams() {
+  return Object.keys(legalDocs).map((slug) => ({ slug }));
+}
+
+const slugId = (h: string) => h.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+export function LegalDoc({ slug }: { slug: string }) {
+  const doc = legalDocs[slug];
+  if (!doc) return notFound();
+  return (
+    <Layout>
+      <PageHero eyebrow={`Legal · Last updated ${doc.updated}`} title={doc.title} lead={doc.summary} />
+      <section className="section">
+        <div className="shell legal-grid">
+          <nav className="toc" aria-label="On this page">
+            <b>On this page</b>
+            {doc.sections.map((s) => (
+              <a key={s.h} href={`#${slugId(s.h)}`}>
+                {s.h}
+              </a>
+            ))}
+          </nav>
+          <article className="prose legal">
+            {doc.sections.map((s) => (
+              <section key={s.h} id={slugId(s.h)}>
+                <h2>{s.h}</h2>
+                {s.p?.map((t) => <p key={t}>{t}</p>)}
+                {s.ul && (
+                  <ul>
+                    {s.ul.map((t) => <li key={t}>{t}</li>)}
+                  </ul>
+                )}
+              </section>
+            ))}
+            <p className="legal-foot">
+              Questions? Email <a className="link" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+            </p>
+          </article>
+        </div>
+      </section>
+    </Layout>
+  );
+}
+
+export default async function Legal({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  return <LegalDoc slug={slug} />;
+}

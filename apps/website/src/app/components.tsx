@@ -1,14 +1,253 @@
 import Link from 'next/link';
 import ContactForm from './contact-form';
-export function Header(){return <header className="header shell"><Link href="/"><img className="logo" src="/gloxal-logo.jpeg" alt="Gloxal"/></Link><nav className="nav"><Link href="/about">Why Gloxal</Link><Link href="/sell-on-gloxal">For businesses</Link><Link href="/help">Help</Link><Link className="button" href="/contact">Talk to us</Link></nav><span className="mobile-menu">☰</span></header>}
-export function Footer(){return <footer className="footer"><div className="shell"><div className="footer-grid"><div><img className="logo" src="/gloxal-logo.jpeg" alt="Gloxal"/><p className="muted" style={{maxWidth:260,lineHeight:1.6}}>The local layer for a more connected, more discoverable world.</p></div><div><h4>Explore</h4><Link href="/about">About</Link><Link href="/partners">Partners</Link><Link href="/faq">FAQ</Link><Link href="/help">Help center</Link></div><div><h4>For business</h4><Link href="/sell-on-gloxal">Sell on Gloxal</Link><Link href="/contact">Contact</Link><Link href="/report-an-issue">Report an issue</Link></div><div><h4>Legal</h4><Link href="/privacy-policy">Privacy</Link><Link href="/terms-and-conditions">Terms</Link><Link href="/community-guidelines">Guidelines</Link></div></div><div className="copyright"><span>© 2026 Gloxal. Find Nearby. Grow Everywhere.</span><span>Built for local discovery.</span></div></div></footer>}
-export function Layout({children}:{children:React.ReactNode}){return <><Header/>{children}<Footer/></>}
-const categories=[['01','Eat & drink','Find the little places worth talking about.'],['02','Shop nearby','Discover products from businesses around you.'],['03','Services','Get things done by people you can actually reach.']];
-export function Home(){return <Layout><main><section className="hero"><div className="shell hero-grid"><div><div className="eyebrow">Local, with a bigger point of view</div><h1 className="h1">Good things are closer than you think.</h1><p className="lead">Gloxal brings nearby businesses, products and people into one beautifully simple place.</p><div className="actions"><Link className="button" href="/about">Discover Gloxal <span>↗</span></Link><Link className="button outline" href="/sell-on-gloxal">For your business</Link></div></div><div className="hero-art"><div className="orb"/><div className="float-card one">✦ Made for nearby</div><div className="phone"><div className="phone-top"/><h3>Good morning.</h3><p>See what’s happening around you.</p><div className="search">⌕  Search your neighbourhood</div><div className="chips"><span className="chip">All nearby</span><span className="chip">Open now</span></div><div className="store"><div className="store-icon"/><div><b>Common Ground</b><small>☕ Coffee · 0.4 km</small></div></div><div className="store"><div className="store-icon" style={{background:'linear-gradient(135deg,#ffbf73,#ff7592)'}}/><div><b>Fresh & Found</b><small>✦ Groceries · 0.7 km</small></div></div></div><div className="float-card two">●  Your corner, connected</div></div></div></section><section className="section"><div className="shell center"><div className="eyebrow">A little closer to home</div><h2 className="h2">Your neighbourhood,<br/>with more possibility.</h2><p className="lead">Gloxal makes local discovery feel natural — for the people looking, and the people building something worth finding.</p><div className="cards">{categories.map(([n,t,d])=><div className="card" key={n}><div className="number">{n}</div><h3>{t}</h3><p className="muted">{d}</p></div>)}</div></div></section><section className="section dark"><div className="shell split"><div><div className="eyebrow" style={{color:'var(--cyan)'}}>For the people who make places special</div><h2 className="h2">Small can go far.</h2><p className="lead muted">Your business has a story, a craft and a community. Gloxal gives it a place to be discovered on its own terms.</p><Link className="button light" href="/sell-on-gloxal">Explore business tools ↗</Link></div><div className="steps"><div className="step"><div className="number">1</div><div><h3>Be discoverable</h3><p className="muted">Show up where your future regulars are already looking.</p></div></div><div className="step"><div className="number">2</div><div><h3>Share what’s new</h3><p className="muted">Put your offers, products and point of view in front of locals.</p></div></div><div className="step"><div className="number">3</div><div><h3>Grow your way</h3><p className="muted">Build lasting local relationships without losing your character.</p></div></div></div></div></section><section className="section"><div className="shell center"><div className="eyebrow">Coming soon</div><h2 className="h2">Your everyday local,<br/>in your pocket.</h2><p className="lead">The Gloxal app is on its way. Leave your email and we’ll let you know when it’s ready.</p><div className="actions" style={{justifyContent:'center'}}><Link href="/contact" className="button">Keep me posted</Link></div></div></section></main></Layout>}
-export const pageCopy:Record<string,{title:string;intro:string;body:string[]}>={
-about:{title:'A more human way to find nearby.',intro:'Gloxal is building the connective layer between people and the places that make a neighbourhood feel like home.',body:['We believe local discovery should be useful, joyful and full of character. The best recommendation is often the one a few streets away — a new favourite café, a brilliant independent shop, a person who can help.','Gloxal is an evolving project. Product details, availability and launch plans will be shared as they become real. We are focused on making local visibility feel fair, clear and genuinely valuable.']},
-partners:{title:'Let’s make local more visible.',intro:'We partner with people and organisations who care about stronger, more connected communities.',body:['From neighbourhood groups to thoughtful brands, partnerships help us bring more useful local context to the people who need it.','Tell us what you are building and what a meaningful partnership could look like.']},
-};
-export function SimplePage({kind}:{kind:string}){const p=pageCopy[kind]||pageCopy.about;return <Layout><section className="page-hero"><div className="shell"><div className="eyebrow">Gloxal / {kind}</div><h1 className="h1" style={{maxWidth:800}}>{p.title}</h1><p className="lead">{p.intro}</p></div></section><section className="section"><div className="prose">{p.body.map(x=><p key={x}>{x}</p>)}{kind==='partners'&&<Link href="/contact" className="button">Start a conversation</Link>}</div></section></Layout>}
-export function Contact(){return <Layout><section className="page-hero"><div className="shell"><div className="eyebrow">Get in touch</div><h1 className="h1">We’d love to hear from you.</h1><p className="lead">Questions, ideas or a thoughtful hello? Send a note. This form is a demo and does not submit to a server yet.</p></div></section><section className="section"><div className="shell"><ContactForm/></div></section></Layout>}
-export function FAQ(){const qs=['What is Gloxal?','When will Gloxal launch?','Can my business join?','Is Gloxal available everywhere?','How can I report an issue?'];return <Layout><section className="page-hero"><div className="shell"><div className="eyebrow">Questions, answered</div><h1 className="h1">The useful stuff.</h1><p className="lead">A small starting point. We’ll keep this page updated as Gloxal takes shape.</p></div></section><section className="section"><div className="prose">{qs.map((q,i)=><details className="faq" key={q}><summary>{q}</summary><p>{i===0?'Gloxal is a local discovery platform concept for finding nearby businesses, products and services.':i===2?'We’ll share more about joining as the business experience becomes available.':'We are still shaping this part of the experience. Check back here for the latest confirmed information.'}</p></details>)}</div></section></Layout>}
+import SiteHeader from './site-header';
+import { SUPPORT_EMAIL } from './legal-content';
+
+export function Footer() {
+  return (
+    <footer className="footer">
+      <div className="shell">
+        <div className="footer-grid">
+          <div>
+            <img className="logo" src="/gloxal-logo.jpeg" alt="Gloxal" />
+            <p className="muted footer-blurb">
+              The local layer for a more connected, more discoverable world. Find nearby. Grow
+              everywhere.
+            </p>
+            <a className="footer-mail" href={`mailto:${SUPPORT_EMAIL}`}>
+              {SUPPORT_EMAIL}
+            </a>
+          </div>
+          <div>
+            <h4>Explore</h4>
+            <Link href="/about">About</Link>
+            <Link href="/partners">Partners</Link>
+            <Link href="/faq">FAQ</Link>
+            <Link href="/help">Help center</Link>
+          </div>
+          <div>
+            <h4>For business</h4>
+            <Link href="/sell-on-gloxal">Sell on Gloxal</Link>
+            <Link href="/vendor-terms">Partner terms</Link>
+            <Link href="/contact">Contact</Link>
+            <Link href="/report-an-issue">Report an issue</Link>
+          </div>
+          <div>
+            <h4>Legal</h4>
+            <Link href="/privacy-policy">Privacy policy</Link>
+            <Link href="/terms-and-conditions">Terms &amp; conditions</Link>
+            <Link href="/refund-policy">Refunds &amp; cancellations</Link>
+            <Link href="/delivery-policy">Delivery</Link>
+            <Link href="/cookie-policy">Cookies</Link>
+            <Link href="/community-guidelines">Community guidelines</Link>
+          </div>
+        </div>
+        <div className="copyright">
+          <span>© 2026 Gloxal. All rights reserved.</span>
+          <span>Built for local discovery in India.</span>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+export function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <SiteHeader />
+      <main>{children}</main>
+      <Footer />
+    </>
+  );
+}
+
+export function PageHero({
+  eyebrow,
+  title,
+  lead,
+  children,
+}: {
+  eyebrow: string;
+  title: string;
+  lead?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <section className="page-hero">
+      <div className="shell">
+        <div className="eyebrow">{eyebrow}</div>
+        <h1 className="h1 narrow">{title}</h1>
+        {lead && <p className="lead">{lead}</p>}
+        {children}
+      </div>
+    </section>
+  );
+}
+
+export function CtaBand({
+  title,
+  text,
+  href = '/contact',
+  label = 'Talk to us',
+}: {
+  title: string;
+  text: string;
+  href?: string;
+  label?: string;
+}) {
+  return (
+    <section className="section">
+      <div className="shell">
+        <div className="cta-band">
+          <div>
+            <h2 className="h2 on-dark">{title}</h2>
+            <p className="lead on-dark-muted">{text}</p>
+          </div>
+          <Link className="button light" href={href}>
+            {label} <span>↗</span>
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function Contact({ title = 'We’d love to hear from you.', topic = 'General enquiry' }) {
+  return (
+    <Layout>
+      <PageHero
+        eyebrow="Get in touch"
+        title={title}
+        lead="Questions, feedback or something to report? Send us a note and we’ll get back to you."
+      />
+      <section className="section">
+        <div className="shell contact-grid">
+          <ContactForm topic={topic} />
+          <aside className="contact-aside">
+            <div className="card">
+              <h3>Email</h3>
+              <p className="muted">
+                <a className="link" href={`mailto:${SUPPORT_EMAIL}`}>
+                  {SUPPORT_EMAIL}
+                </a>
+              </p>
+              <h3>Reporting abuse</h3>
+              <p className="muted">
+                In the app, open a chat and tap the report button, or block the user. Our team
+                reviews reports within 24 hours.
+              </p>
+              <h3>Account deletion</h3>
+              <p className="muted">
+                You can delete your account any time from Profile (customers) or Store profile
+                settings (shops).
+              </p>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </Layout>
+  );
+}
+
+export const faqs: [string, string][] = [
+  [
+    'What is Gloxal?',
+    'Gloxal is a local marketplace that helps you discover nearby shops, order products, book services and dining, join events and chat with businesses around you — all in one app.',
+  ],
+  [
+    'Is Gloxal free to use?',
+    'Browsing and discovering shops is free for customers. Shops see applicable fees in the Gloxal Partner app before they commit to anything.',
+  ],
+  [
+    'How do I list my shop?',
+    'Download the Gloxal Partner app, sign in with your phone number, add your shop details and catalogue, and start receiving orders. See “Sell on Gloxal” for details, or contact us if you need a hand.',
+  ],
+  [
+    'How do payments work?',
+    'Online payments are processed securely by our payment partner, Razorpay. Gloxal never stores your card, UPI or bank details. Some shops also offer pay-on-delivery.',
+  ],
+  [
+    'What if something is wrong with my order?',
+    'Report it from the order screen with a photo if you can. The shop or our support team will arrange a replacement or refund. See our Refund & Cancellation Policy.',
+  ],
+  [
+    'How do I report or block someone?',
+    'Open the chat and use the report or block button. Blocking removes the conversation immediately. Our team reviews reports within 24 hours and removes abusive users and content.',
+  ],
+  [
+    'How do I delete my account?',
+    'Customers: Profile → Delete account. Shops: Store profile settings → Delete account. Deletion permanently removes your personal data, except records we must keep by law.',
+  ],
+  [
+    'Where is Gloxal available?',
+    'Gloxal is built for local discovery in India. Availability depends on the shops active in your area.',
+  ],
+];
+
+export function FAQList({ items = faqs }: { items?: [string, string][] }) {
+  return (
+    <div className="prose">
+      {items.map(([q, a]) => (
+        <details className="faq" key={q}>
+          <summary>{q}</summary>
+          <p>{a}</p>
+        </details>
+      ))}
+    </div>
+  );
+}
+
+export function FAQ() {
+  return (
+    <Layout>
+      <PageHero
+        eyebrow="Questions, answered"
+        title="The useful stuff."
+        lead="Quick answers about using Gloxal as a customer or a shop."
+      />
+      <section className="section">
+        <FAQList />
+      </section>
+      <CtaBand title="Still need a hand?" text="Our team is happy to help." />
+    </Layout>
+  );
+}
+
+export function Help() {
+  const topics: [string, string, string][] = [
+    ['Orders & delivery', 'Track an order, change an address or report a missing item.', '/delivery-policy'],
+    ['Refunds & cancellations', 'How cancellations and refunds work.', '/refund-policy'],
+    ['Account & privacy', 'Your data, permissions and deleting your account.', '/privacy-policy'],
+    ['Safety', 'Report abuse, block users and our community standards.', '/community-guidelines'],
+    ['Selling on Gloxal', 'Set up a shop, manage orders and grow.', '/sell-on-gloxal'],
+    ['Report an issue', 'Something broken or unsafe? Tell us.', '/report-an-issue'],
+  ];
+  return (
+    <Layout>
+      <PageHero
+        eyebrow="Help center"
+        title="How can we help?"
+        lead="Find answers fast, or reach our team directly."
+      />
+      <section className="section">
+        <div className="shell">
+          <div className="cards two-row">
+            {topics.map(([t, d, href]) => (
+              <Link className="card" href={href} key={t}>
+                <h3>{t}</h3>
+                <p className="muted">{d}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+      <section className="section tight">
+        <div className="shell center">
+          <h2 className="h2">Popular questions</h2>
+        </div>
+        <FAQList items={faqs.slice(0, 5)} />
+      </section>
+      <CtaBand title="Talk to a person." text={`Write to ${SUPPORT_EMAIL} or use the contact page.`} />
+    </Layout>
+  );
+}
