@@ -69,6 +69,12 @@ class VendorMessagesRepositoryImpl {
     );
   }
 
+  Future<void> blockConversation(String conversationId) async {
+    await _apiClient.postJson(
+      '/v1/vendors/me/conversations/$conversationId/block',
+    );
+  }
+
   MessageThread _toThread(Map<String, dynamic> json) {
     final orderNumber = json['orderNumber'] as String?;
     return MessageThread(

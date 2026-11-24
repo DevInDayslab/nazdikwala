@@ -15,12 +15,14 @@ class ChatHeader extends StatelessWidget {
     required this.onBack,
     this.onCall,
     this.onInfo,
+    this.onMore,
   });
 
   final Conversation conversation;
   final VoidCallback onBack;
   final VoidCallback? onCall;
   final VoidCallback? onInfo;
+  final VoidCallback? onMore;
 
   @override
   Widget build(BuildContext context) {
@@ -96,16 +98,14 @@ class ChatHeader extends StatelessWidget {
             ),
           ),
           if (onCall != null)
-            _HeaderActionButton(
-              icon: LucideIcons.phone,
-              onTap: onCall!,
-            ),
+            _HeaderActionButton(icon: LucideIcons.phone, onTap: onCall!),
           if (onInfo != null) ...[
             HGapPx(4),
-            _HeaderActionButton(
-              icon: LucideIcons.info,
-              onTap: onInfo!,
-            ),
+            _HeaderActionButton(icon: LucideIcons.info, onTap: onInfo!),
+          ],
+          if (onMore != null) ...[
+            HGapPx(4),
+            _HeaderActionButton(icon: LucideIcons.flag, onTap: onMore!),
           ],
         ],
       ),
@@ -114,10 +114,7 @@ class ChatHeader extends StatelessWidget {
 }
 
 class _HeaderActionButton extends StatelessWidget {
-  const _HeaderActionButton({
-    required this.icon,
-    required this.onTap,
-  });
+  const _HeaderActionButton({required this.icon, required this.onTap});
 
   final IconData icon;
   final VoidCallback onTap;

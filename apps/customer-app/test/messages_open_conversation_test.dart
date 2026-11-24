@@ -58,6 +58,9 @@ class _FakeMessagesRepository implements MessagesRepository {
 
   @override
   Future<void> markRead(String conversationId) async {}
+
+  @override
+  Future<void> blockConversation(String conversationId) async {}
 }
 
 void main() {

@@ -14,16 +14,13 @@ import '../../../core/widgets/app_back_button.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../application/messages_provider.dart';
 import '../data/messages_models.dart';
+import 'chat_safety_sheet.dart';
 import 'widgets/chat_header.dart';
 import 'widgets/chat_input_bar.dart';
 import 'widgets/chat_message_bubble.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
-  const ChatScreen({
-    super.key,
-    required this.conversationId,
-    this.launchHint,
-  });
+  const ChatScreen({super.key, required this.conversationId, this.launchHint});
 
   final String conversationId;
   final ShopChatLaunchHint? launchHint;
@@ -84,9 +81,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           _resolveFailed = true;
           _isLoadingThread = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not open chat: $error')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not open chat: $error')));
         return;
       }
     }
@@ -201,6 +198,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     )
                   : null,
               onInfo: _headerInfoAction(context, conversation),
+              onMore:
+                  conversation.shopId == null ||
+                      isShopChatPlaceholderId(_activeConversationId)
+                  ? null
+                  : () => showChatSafetySheet(
+                      context,
+                      ref,
+                      conversationId: _activeConversationId,
+                      shopId: conversation.shopId!,
+                      shopName: conversation.title,
+                    ),
             ),
             Expanded(
               child: loadingMessages

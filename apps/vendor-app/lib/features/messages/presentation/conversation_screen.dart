@@ -306,6 +306,47 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     );
   }
 
+  Future<void> _blockCustomer() async {
+    final name = _conversation.customerName;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Block $name?'),
+        content: const Text(
+          'You will no longer see this chat or receive messages from this '
+          'customer. Our team is notified and will review the account.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(
+              'Block',
+              style: TextStyle(color: AppColors.error),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    try {
+      await ref
+          .read(vendorMessagesProvider.notifier)
+          .blockConversation(widget.thread.id);
+      messenger.showSnackBar(SnackBar(content: Text('$name blocked.')));
+      navigator.maybePop();
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not block. Try again.')),
+      );
+    }
+  }
+
   void _openOrder() {
     final orderContext = _conversation.order;
     if (orderContext == null) return;
@@ -387,6 +428,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                 onBack: () => Navigator.of(context).maybePop(),
                 onCall: _callCustomer,
                 onReport: _reportCustomer,
+                onBlock: _blockCustomer,
               ),
               if (_conversation.order != null)
                 Padding(
@@ -466,6 +508,7 @@ class _ConversationHeader extends StatelessWidget {
     required this.onBack,
     required this.onCall,
     required this.onReport,
+    required this.onBlock,
   });
 
   final VendorConversation conversation;
@@ -474,6 +517,7 @@ class _ConversationHeader extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onCall;
   final VoidCallback onReport;
+  final VoidCallback onBlock;
 
   @override
   Widget build(BuildContext context) {
@@ -575,6 +619,16 @@ class _ConversationHeader extends StatelessWidget {
             tooltip: 'Report customer',
             icon: Icon(
               LucideIcons.flag,
+              size: r.sp(20),
+              color: AppColors.textSecondary,
+            ),
+          ),
+          IconButton(
+            key: const Key('conversation_block'),
+            onPressed: onBlock,
+            tooltip: 'Block customer',
+            icon: Icon(
+              LucideIcons.ban,
               size: r.sp(20),
               color: AppColors.textSecondary,
             ),

@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/legal/legal_document_screen.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -277,6 +278,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   label: 'Terms & Conditions',
                   icon: LucideIcons.shieldCheck,
                   onTap: () => context.push(AppRoutes.profileTerms),
+                ),
+                ProfileMenuItem(
+                  label: 'Privacy Policy',
+                  icon: LucideIcons.lock,
+                  onTap: () => LegalDocumentScreen.open(
+                    context,
+                    LegalDocument.privacy,
+                  ),
                 ),
               ],
             ),

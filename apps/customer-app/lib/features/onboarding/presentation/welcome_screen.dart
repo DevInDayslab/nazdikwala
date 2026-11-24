@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/legal/legal_document_screen.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -33,6 +35,25 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   bool _isGoogleLoading = false;
   bool _isAppleLoading = false;
   String? _phoneError;
+  bool _agreedToTerms = false;
+  late final TapGestureRecognizer _termsTap = TapGestureRecognizer()
+    ..onTap = () => LegalDocumentScreen.open(context, LegalDocument.terms);
+  late final TapGestureRecognizer _privacyTap = TapGestureRecognizer()
+    ..onTap = () => LegalDocumentScreen.open(context, LegalDocument.privacy);
+
+  /// App Store 1.2: users must explicitly accept the terms (zero tolerance for
+  /// objectionable content / abusive users) before creating an account.
+  bool _requireTermsAgreement() {
+    if (_agreedToTerms) return true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Please agree to the Terms & Privacy Policy to continue.',
+        ),
+      ),
+    );
+    return false;
+  }
 
   bool get _isSocialLoading => _isGoogleLoading || _isAppleLoading;
 
@@ -40,11 +61,14 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   void dispose() {
     _phoneController.dispose();
     _phoneFocusNode.dispose();
+    _termsTap.dispose();
+    _privacyTap.dispose();
     super.dispose();
   }
 
   Future<void> _sendOtp() async {
     if (_isSendingOtp || _isSocialLoading) return;
+    if (!_requireTermsAgreement()) return;
 
     final phone = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
     if (phone.length != 10) {
@@ -93,6 +117,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
 
   Future<void> _continueWithApple() async {
     if (_isSocialLoading || _isSendingOtp) return;
+    if (!_requireTermsAgreement()) return;
 
     final phone = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
     FocusScope.of(context).unfocus();
@@ -153,6 +178,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
 
   Future<void> _continueWithGoogle() async {
     if (_isSocialLoading || _isSendingOtp) return;
+    if (!_requireTermsAgreement()) return;
 
     final phone = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
     FocusScope.of(context).unfocus();
@@ -314,7 +340,62 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                         ),
                       ),
                     ],
-                    VGapPx(24),
+                    VGapPx(16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: Checkbox(
+                            key: const Key('terms_agreement_checkbox'),
+                            value: _agreedToTerms,
+                            onChanged: (v) =>
+                                setState(() => _agreedToTerms = v ?? false),
+                          ),
+                        ),
+                        HGapPx(10),
+                        Expanded(
+                          child: Text.rich(
+                            TextSpan(
+                              style: GoogleFonts.inter(
+                                fontSize: r.sp(12),
+                                color: AppColors.textSecondary,
+                                height: 1.4,
+                              ),
+                              children: [
+                                const TextSpan(text: 'I agree to the '),
+                                TextSpan(
+                                  text: 'Terms',
+                                  recognizer: _termsTap,
+                                  style: GoogleFonts.inter(
+                                    fontSize: r.sp(12),
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.welcomeLink,
+                                  ),
+                                ),
+                                const TextSpan(text: ' and '),
+                                TextSpan(
+                                  text: 'Privacy Policy',
+                                  recognizer: _privacyTap,
+                                  style: GoogleFonts.inter(
+                                    fontSize: r.sp(12),
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.welcomeLink,
+                                  ),
+                                ),
+                                const TextSpan(
+                                  text:
+                                      ', including zero tolerance for '
+                                      'objectionable content and abusive users.',
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    VGapPx(16),
                     _SendOtpButton(
                       onPressed: _sendOtp,
                       isLoading: _isSendingOtp,
@@ -362,41 +443,6 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                         enabled: !_isSendingOtp && !_isGoogleLoading,
                       ),
                     ],
-                    VGapPx(16),
-                    Center(
-                      child: Text.rich(
-                        TextSpan(
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(13),
-                            color: AppColors.textSecondary,
-                            height: 1.4,
-                          ),
-                          children: [
-                            const TextSpan(
-                              text: 'By continuing, you agree to our ',
-                            ),
-                            TextSpan(
-                              text: 'Terms',
-                              style: GoogleFonts.inter(
-                                fontSize: r.sp(13),
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.welcomeLink,
-                              ),
-                            ),
-                            const TextSpan(text: ' & '),
-                            TextSpan(
-                              text: 'Privacy Policy',
-                              style: GoogleFonts.inter(
-                                fontSize: r.sp(13),
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.welcomeLink,
-                              ),
-                            ),
-                          ],
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
                     VGapPx(24),
                   ],
                 ),

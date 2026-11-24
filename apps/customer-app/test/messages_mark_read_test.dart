@@ -17,6 +17,9 @@ class _FakeMessagesRepository implements MessagesRepository {
   Future<void> markRead(String conversationId) async {}
 
   @override
+  Future<void> blockConversation(String conversationId) async {}
+
+  @override
   Future<ApiConversationDetail> getOrCreateConversation({
     String? vendorId,
     String? orderId,

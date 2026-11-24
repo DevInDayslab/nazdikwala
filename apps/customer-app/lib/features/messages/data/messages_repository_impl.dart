@@ -11,9 +11,7 @@ class MessagesRepositoryImpl implements MessagesRepository {
     final body = await _apiClient.getJson('/v1/conversations');
     final data = body['data'] as List<dynamic>? ?? [];
     return data
-        .map(
-          (item) => _toConversationSummary(item as Map<String, dynamic>),
-        )
+        .map((item) => _toConversationSummary(item as Map<String, dynamic>))
         .toList();
   }
 
@@ -24,10 +22,7 @@ class MessagesRepositoryImpl implements MessagesRepository {
   }) async {
     final body = await _apiClient.postJson(
       '/v1/conversations',
-      body: {
-        'vendorId': ?vendorId,
-        'orderId': ?orderId,
-      },
+      body: {'vendorId': ?vendorId, 'orderId': ?orderId},
     );
     return _toConversationDetail(body);
   }
@@ -61,6 +56,11 @@ class MessagesRepositoryImpl implements MessagesRepository {
   @override
   Future<void> markRead(String conversationId) async {
     await _apiClient.postJson('/v1/conversations/$conversationId/read');
+  }
+
+  @override
+  Future<void> blockConversation(String conversationId) async {
+    await _apiClient.postJson('/v1/conversations/$conversationId/block');
   }
 
   ApiConversationSummary _toConversationSummary(Map<String, dynamic> json) {

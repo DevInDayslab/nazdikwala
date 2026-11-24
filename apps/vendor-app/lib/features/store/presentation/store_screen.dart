@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/legal/legal_document_screen.dart';
 import '../../../core/network/api_url_resolver.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -228,6 +229,30 @@ class StoreScreen extends StatelessWidget {
                         iconBackground: const Color(0xFFE6FFFA),
                         onTap: () => onMenuItemTap?.call(
                           StoreMenuItem.integrationsBillingBaba,
+                        ),
+                      ),
+                      VGapPx(10),
+                      _StoreMenuTile(
+                        key: const Key('store_menu_terms'),
+                        title: 'Partner Terms',
+                        icon: LucideIcons.fileText,
+                        iconColor: const Color(0xFF4B5563),
+                        iconBackground: const Color(0xFFF3F4F6),
+                        onTap: () => LegalDocumentScreen.open(
+                          context,
+                          LegalDocument.terms,
+                        ),
+                      ),
+                      VGapPx(10),
+                      _StoreMenuTile(
+                        key: const Key('store_menu_privacy'),
+                        title: 'Privacy Policy',
+                        icon: LucideIcons.lock,
+                        iconColor: const Color(0xFF4B5563),
+                        iconBackground: const Color(0xFFF3F4F6),
+                        onTap: () => LegalDocumentScreen.open(
+                          context,
+                          LegalDocument.privacy,
                         ),
                       ),
                       VGapPx(10),

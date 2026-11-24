@@ -375,6 +375,24 @@ class VendorMessagesNotifier extends AsyncNotifier<VendorMessagesState> {
     return conversation;
   }
 
+  /// Blocks the customer in [conversationId] (App Store guideline 1.2). The
+  /// backend hides the thread and files a report for moderation.
+  Future<void> blockConversation(String conversationId) async {
+    await ref
+        .read(vendorMessagesRepositoryProvider)
+        .blockConversation(conversationId);
+    final current = state.value;
+    if (current != null) {
+      state = AsyncData(
+        current.copyWith(
+          threads: current.threads
+              .where((thread) => thread.id != conversationId)
+              .toList(),
+        ),
+      );
+    }
+  }
+
   Future<void> markRead(String conversationId) async {
     final current = state.value;
     if (current != null) {

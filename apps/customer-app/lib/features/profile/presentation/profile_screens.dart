@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/legal/legal_content.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -501,7 +502,7 @@ class TermsScreen extends StatelessWidget {
       child: SingleChildScrollView(
         padding: r.screenPadding.copyWith(top: r.rh(12), bottom: r.rh(24)),
         child: Text(
-          ProfileMockData.termsText,
+          LegalContent.terms,
           style: GoogleFonts.inter(
             fontSize: r.sp(13),
             height: 1.6,

@@ -59,8 +59,9 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
   Future<MessagesState> _loadFromApi() async {
     final repository = ref.read(messagesRepositoryProvider);
     final summaries = await repository.listConversations();
-    final conversations =
-        _applyLocalReadOverrides(summaries.map(_mapConversation).toList());
+    final conversations = _applyLocalReadOverrides(
+      summaries.map(_mapConversation).toList(),
+    );
     for (final conversation in conversations) {
       if (conversation.isRead && conversation.unreadCount == 0) {
         _locallyReadConversationIds.remove(conversation.id);
@@ -81,10 +82,9 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
         _locallyReadConversationIds.remove(conversation.id);
       }
     }
-    final threads =
-        previous != null && previous.threads.isNotEmpty
-            ? previous.threads
-            : loaded.threads;
+    final threads = previous != null && previous.threads.isNotEmpty
+        ? previous.threads
+        : loaded.threads;
     state = AsyncData(
       loaded.copyWith(conversations: conversations, threads: threads),
     );
@@ -404,6 +404,15 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     );
   }
 
+  /// Blocks the shop behind [conversationId]; the thread disappears from the
+  /// inbox once the refreshed list no longer contains it.
+  Future<void> blockConversation(String conversationId) async {
+    await ref
+        .read(messagesRepositoryProvider)
+        .blockConversation(conversationId);
+    await refresh();
+  }
+
   Future<void> markConversationRead(String conversationId) async {
     markConversationReadLocally(conversationId);
 
@@ -415,15 +424,17 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     }
   }
 
-  List<Conversation> _applyLocalReadOverrides(List<Conversation> conversations) {
+  List<Conversation> _applyLocalReadOverrides(
+    List<Conversation> conversations,
+  ) {
     if (_locallyReadConversationIds.isEmpty) return conversations;
     return conversations
         .map(
           (conversation) =>
               _locallyReadConversationIds.contains(conversation.id) &&
-                      conversation.hasUnread
-                  ? conversation.copyWith(isRead: true, unreadCount: 0)
-                  : conversation,
+                  conversation.hasUnread
+              ? conversation.copyWith(isRead: true, unreadCount: 0)
+              : conversation,
         )
         .toList();
   }
@@ -613,7 +624,9 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       unreadCount: summary.unreadCount,
       isOnline: summary.peerIsOnline,
       shopIsOpen: summary.shopIsOpen,
-      lastMessageAt: MessagesFormatters.parseApiTimestamp(summary.lastMessageAt),
+      lastMessageAt: MessagesFormatters.parseApiTimestamp(
+        summary.lastMessageAt,
+      ),
       peerPhone: summary.vendorPhone,
       orderId: summary.orderId,
     );
@@ -626,7 +639,9 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
   ) {
     final messages = threads[conversationId];
     if (messages == null || messages.isEmpty) return;
-    final index = conversations.indexWhere((entry) => entry.id == conversationId);
+    final index = conversations.indexWhere(
+      (entry) => entry.id == conversationId,
+    );
     if (index < 0) return;
     final last = messages.last;
     conversations[index] = conversations[index].copyWith(
@@ -649,10 +664,7 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       id: conversationId.hashCode,
       title: title,
       body: body,
-      payload: {
-        'conversationId': conversationId,
-        'screen': 'messages',
-      },
+      payload: {'conversationId': conversationId, 'screen': 'messages'},
     );
   }
 
