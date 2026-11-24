@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -146,11 +147,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               onWishlistTap: () => context.push(AppRoutes.profileWishlist),
             ),
             VGapPx(14),
-            ProfilePremiumBanner(
-              isPremium: profile.isPremium,
-              onUpgrade: () => context.push(AppRoutes.profilePremium),
-            ),
-            if (!profile.isPremium) VGapPx(14),
+            // Premium is a digital subscription paid via Razorpay; on iOS App
+            // Store guideline 3.1.1 requires In-App Purchase, so hide it there.
+            if (defaultTargetPlatform != TargetPlatform.iOS) ...[
+              ProfilePremiumBanner(
+                isPremium: profile.isPremium,
+                onUpgrade: () => context.push(AppRoutes.profilePremium),
+              ),
+              if (!profile.isPremium) VGapPx(14),
+            ],
             const ProfileSectionTitle(title: 'Account'),
             ProfileMenuGroup(
               items: [
@@ -168,12 +173,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     icon: LucideIcons.calendarCheck,
                     onTap: () => context.push(AppRoutes.profileBookings),
                   ),
-                ProfileMenuItem(
-                  label: 'Wallet',
-                  subtitle: '₹${profile.walletBalance}',
-                  icon: LucideIcons.wallet,
-                  onTap: () => context.push(AppRoutes.profileWallet),
-                ),
+                // Wallet top-ups also fund Premium (digital); hidden on iOS
+                // until StoreKit purchases are implemented (3.1.1).
+                if (defaultTargetPlatform != TargetPlatform.iOS)
+                  ProfileMenuItem(
+                    label: 'Wallet',
+                    subtitle: '₹${profile.walletBalance}',
+                    icon: LucideIcons.wallet,
+                    onTap: () => context.push(AppRoutes.profileWallet),
+                  ),
                 ProfileMenuItem(
                   label: 'Saved Addresses',
                   subtitle: '${profile.addresses.length} saved',
