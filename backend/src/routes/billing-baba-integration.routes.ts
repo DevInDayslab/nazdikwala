@@ -400,7 +400,10 @@ export async function registerBillingBabaIntegrationRoutes(
       `${base}/conversations`,
       { preHandler: [partnerHmac] },
       async (request, reply) => {
-        const data = await chats.listConversations(partnerId(request));
+        const data = await chats.listConversations(
+          partnerId(request),
+          requestPublicOrigin(request),
+        );
         return reply.send({ data });
       },
     );
@@ -412,6 +415,7 @@ export async function registerBillingBabaIntegrationRoutes(
         const data = await chats.getThread(
           partnerId(request),
           conversationIdOf(request),
+          requestPublicOrigin(request),
         );
         return reply.send({ data });
       },

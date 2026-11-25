@@ -3,6 +3,7 @@ import type { z } from "zod";
 import type { Repositories } from "../repositories/index.js";
 import type { partnerSendMessageBodySchema } from "../validators/billing-baba-integration.js";
 import { badRequest, notFound } from "../utils/errors.js";
+import { toAbsolutePublicMediaUrl } from "../utils/integration-public-url.js";
 import type { MediaService } from "./media.service.js";
 import type { MessagingService } from "./messaging.service.js";
 import { requirePartnerShop } from "./integration-partner-shop.js";
@@ -21,21 +22,32 @@ export class IntegrationMessagingPartnerService {
     },
   ) {}
 
-  async listConversations(integrationId: string) {
+  async listConversations(integrationId: string, publicOrigin?: string) {
     const { vendorId } = await this.shop(integrationId);
+    const conversations = await this.deps.messaging.listForVendor(vendorId);
     return {
       schema_version: 1,
-      conversations: await this.deps.messaging.listForVendor(vendorId),
+      conversations: conversations.map((conversation) =>
+        withFullPhotoUrl(conversation, publicOrigin),
+      ),
     };
   }
 
-  async getThread(integrationId: string, conversationId: string) {
+  async getThread(
+    integrationId: string,
+    conversationId: string,
+    publicOrigin?: string,
+  ) {
     const { vendorId } = await this.shop(integrationId);
     const [conversation, messages] = await Promise.all([
       this.deps.messaging.getConversationForVendor(vendorId, conversationId),
       this.deps.messaging.listMessagesAsVendor(vendorId, conversationId),
     ]);
-    return { schema_version: 1, conversation, messages };
+    return {
+      schema_version: 1,
+      conversation: withFullPhotoUrl(conversation, publicOrigin),
+      messages,
+    };
   }
 
   async sendMessage(
@@ -144,4 +156,21 @@ export class IntegrationMessagingPartnerService {
     );
     return intent.assetId;
   }
+}
+
+/**
+ * Uploaded photos are stored as `/v1/media/…` paths. Our own apps know this
+ * server's address, but Billing Baba does not, so it needs the full URL.
+ */
+function withFullPhotoUrl<T extends { customerImageUrl: string | null }>(
+  conversation: T,
+  publicOrigin: string | undefined,
+): T {
+  return {
+    ...conversation,
+    customerImageUrl: toAbsolutePublicMediaUrl(
+      publicOrigin,
+      conversation.customerImageUrl,
+    ),
+  };
 }
