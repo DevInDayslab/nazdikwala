@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, isNull, like, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, like, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -161,13 +161,15 @@ export class MessagingRepository {
       .limit(limit);
   }
 
+  /** The newest `limit` messages, oldest first. */
   async listMessages(conversationId: string, limit = 100) {
-    return this.db
+    const newestFirst = await this.db
       .select()
       .from(messages)
       .where(eq(messages.conversationId, conversationId))
-      .orderBy(asc(messages.createdAt))
+      .orderBy(desc(messages.createdAt))
       .limit(limit);
+    return newestFirst.reverse();
   }
 
   async insertMessage(input: {

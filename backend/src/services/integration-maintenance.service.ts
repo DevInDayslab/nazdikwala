@@ -4,9 +4,11 @@ import type { IntegrationPricingService } from "./integration-pricing.service.js
 import type { IntegrationReconcileService } from "./integration-reconcile.service.js";
 import type { IntegrationOrderBridgeService } from "./integration-order-bridge.service.js";
 import { PARTNER_HMAC_REPLAY_WINDOW_SECONDS } from "../utils/partner-hmac.js";
+import { vendorOpsHub } from "../realtime/vendor-ops-hub.js";
 
 export class IntegrationMaintenanceService {
   private timer: ReturnType<typeof setInterval> | null = null;
+  private unsubscribeOrderEvents: (() => void) | null = null;
 
   constructor(
     private readonly repos: Repositories,
@@ -25,6 +27,11 @@ export class IntegrationMaintenanceService {
     if (this.timer) {
       return;
     }
+    // Push order changes to Billing Baba as they happen; the sweep below
+    // catches anything that changes an order without publishing an event.
+    this.unsubscribeOrderEvents = vendorOpsHub.subscribeAll((event) => {
+      void this.syncOrder(event.orderId);
+    });
     this.timer = setInterval(() => {
       void this.cleanupNonces().catch(() => undefined);
       void this.repos.integrationOps.expireReservationsBefore(new Date()).catch(
@@ -35,6 +42,8 @@ export class IntegrationMaintenanceService {
   }
 
   stop() {
+    this.unsubscribeOrderEvents?.();
+    this.unsubscribeOrderEvents = null;
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
@@ -65,12 +74,20 @@ export class IntegrationMaintenanceService {
     const cutoff = new Date(
       Date.now() - this.config.integrationOrderOutboxGraceMs,
     );
-    const orderIds = await this.repos.integrationOps.listOrdersMissingBbSync(
+    const orderIds = await this.repos.integrationOps.listOrdersNeedingBbSync(
       cutoff,
       25,
     );
     for (const orderId of orderIds) {
+      await this.syncOrder(orderId);
+    }
+  }
+
+  private async syncOrder(orderId: string) {
+    try {
       await this.orderBridge.onOrderChanged(orderId);
+    } catch (error) {
+      console.error("Billing Baba order sync failed", { orderId, error });
     }
   }
 

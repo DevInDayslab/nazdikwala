@@ -14,10 +14,13 @@ type Listener = (event: VendorOpsEvent) => void;
  */
 class VendorOpsHub {
   private readonly vendorListeners = new Map<string, Set<Listener>>();
+  private readonly globalListeners = new Set<Listener>();
 
   publish(event: VendorOpsEvent) {
-    const listeners = this.vendorListeners.get(event.vendorId);
-    if (!listeners) return;
+    const listeners = [
+      ...this.globalListeners,
+      ...(this.vendorListeners.get(event.vendorId) ?? []),
+    ];
     for (const listener of listeners) {
       try {
         listener(event);
@@ -25,6 +28,14 @@ class VendorOpsHub {
         // Ignore subscriber errors so one bad client does not break fan-out.
       }
     }
+  }
+
+  /** Server-side consumers that care about every vendor's orders. */
+  subscribeAll(listener: Listener) {
+    this.globalListeners.add(listener);
+    return () => {
+      this.globalListeners.delete(listener);
+    };
   }
 
   subscribeVendor(vendorId: string, listener: Listener) {
