@@ -158,3 +158,72 @@ export const partnerOrderFulfillmentBodySchema = z
       });
     }
   });
+
+export const partnerOrderActionBodySchema = z.discriminatedUnion("action", [
+  z.object({ schema_version: z.literal(1), action: z.literal("accept") }),
+  z.object({
+    schema_version: z.literal(1),
+    action: z.literal("reject"),
+    reason: z.string().trim().max(500).optional(),
+  }),
+  z.object({
+    schema_version: z.literal(1),
+    action: z.literal("set_status"),
+    to_status: z.enum(["PACKING", "OUT_FOR_DELIVERY", "DELIVERED"]),
+  }),
+  z.object({
+    schema_version: z.literal(1),
+    action: z.literal("assign_delivery_partner"),
+  }),
+  z.object({
+    schema_version: z.literal(1),
+    action: z.literal("assign_rider"),
+    rider_name: z.string().trim().min(1).max(100),
+    rider_phone: z.string().trim().min(10).max(20),
+  }),
+  z.object({
+    schema_version: z.literal(1),
+    action: z.literal("confirm_payment"),
+  }),
+  z.object({
+    schema_version: z.literal(1),
+    action: z.literal("deny_payment"),
+    reason: z.string().trim().max(500).optional(),
+  }),
+  z.object({
+    schema_version: z.literal(1),
+    action: z.literal("confirm_refund"),
+  }),
+]);
+
+export const partnerOrderSnapshotsBodySchema = z.object({
+  schema_version: z.literal(1),
+  order_ids: z.array(z.string().uuid()).min(1).max(50),
+});
+
+/** 5 MB of image data once base64 encoded. */
+const MAX_PARTNER_IMAGE_BASE64 = Math.ceil((5 * 1024 * 1024) / 3) * 4;
+
+export const partnerSendMessageBodySchema = z
+  .object({
+    schema_version: z.literal(1),
+    body: z.string().trim().max(2000).optional(),
+    image: z
+      .object({
+        content_type: z.enum(["image/jpeg", "image/png", "image/webp"]),
+        content_base64: z.string().min(1).max(MAX_PARTNER_IMAGE_BASE64),
+      })
+      .optional(),
+  })
+  .refine((data) => Boolean(data.body) || Boolean(data.image), {
+    message: "body or image is required",
+  });
+
+export const partnerConversationParamsSchema = z.object({
+  conversationId: z.string().uuid(),
+});
+
+export const partnerMessageImageParamsSchema = z.object({
+  conversationId: z.string().uuid(),
+  assetId: z.string().uuid(),
+});

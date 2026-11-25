@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  desc,
   eq,
   inArray,
   isNotNull,
@@ -720,7 +721,11 @@ export class IntegrationOpsRepository {
       );
   }
 
-  async listOrdersMissingBbSync(graceCutoff: Date, limit = 50) {
+  /**
+   * Orders of connected shops that changed since Billing Baba was last told
+   * about them (or that it has never been told about).
+   */
+  async listOrdersNeedingBbSync(graceCutoff: Date, limit = 50) {
     const rows = await this.db
       .select({ orderId: orders.id })
       .from(orders)
@@ -733,20 +738,21 @@ export class IntegrationOpsRepository {
           isNotNull(vendorIntegrations.integrationId),
         ),
       )
-      .leftJoin(
-        integrationEntityMappings,
+      .where(
         and(
-          eq(integrationEntityMappings.nazdikwalaOrderId, orders.id),
-          eq(integrationEntityMappings.entityType, "ORDER"),
-          eq(
-            integrationEntityMappings.integrationId,
-            vendorIntegrations.integrationId,
-          ),
+          lte(orders.updatedAt, graceCutoff),
+          sql`${orders.orderStatus} <> 'INITIATED'`,
+          sql`not exists (
+            select 1 from ${integrationEntityMappings}
+            where ${integrationEntityMappings.nazdikwalaOrderId} = ${orders.id}
+              and ${integrationEntityMappings.entityType} = 'ORDER'
+              and ${integrationEntityMappings.integrationId} = ${vendorIntegrations.integrationId}
+              and (${integrationEntityMappings.metadata} ->> 'synced_order_updated_at')::timestamptz
+                >= date_trunc('milliseconds', ${orders.updatedAt})
+          )`,
         ),
       )
-      .where(
-        and(lte(orders.createdAt, graceCutoff), isNull(integrationEntityMappings.id)),
-      )
+      .orderBy(desc(orders.updatedAt))
       .limit(limit);
     return rows.map((row) => row.orderId);
   }

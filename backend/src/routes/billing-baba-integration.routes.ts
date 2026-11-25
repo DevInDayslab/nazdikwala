@@ -5,12 +5,23 @@ import { requireRoles } from "../middleware/authorize.js";
 import { createPlatformHmacPreHandler } from "../integrations/platform-hmac.middleware.js";
 import { PlatformSecretService } from "../integrations/platform-secret.service.js";
 import { createPartnerHmacPreHandler } from "../integrations/partner-hmac.middleware.js";
-import { validateBody, validateQuery } from "../middleware/validate.js";
+import {
+  validateBody,
+  validateParams,
+  validateQuery,
+} from "../middleware/validate.js";
 import {
   catalogImportBodySchema,
   catalogImportCandidatesQuerySchema,
+  partnerOrderActionBodySchema,
   partnerOrderFulfillmentBodySchema,
+  partnerOrderSnapshotsBodySchema,
+  partnerConversationParamsSchema,
+  partnerMessageImageParamsSchema,
+  partnerSendMessageBodySchema,
 } from "../validators/billing-baba-integration.js";
+import { IntegrationOrderPartnerService } from "../services/integration-order-partner.service.js";
+import { IntegrationMessagingPartnerService } from "../services/integration-messaging-partner.service.js";
 import { requestPublicOrigin } from "../utils/integration-public-url.js";
 
 export async function registerBillingBabaIntegrationRoutes(
@@ -255,7 +266,89 @@ export async function registerBillingBabaIntegrationRoutes(
     const orderBridge = app.services?.integrationOrderBridge;
     const orderSvc = app.services?.order;
     const deliverySvc = app.services?.delivery;
-  if (orderBridge && orderSvc && deliverySvc) {
+    const mediaSvc = app.services?.media;
+    if (orderBridge && orderSvc && deliverySvc && mediaSvc && app.repos) {
+      const partnerOrders = new IntegrationOrderPartnerService(app.repos, {
+        order: orderSvc,
+        delivery: deliverySvc,
+        media: mediaSvc,
+        orderBridge,
+      });
+      const partnerId = (request: object) =>
+        (request as { integrationId?: string }).integrationId!;
+      const orderIdOf = (request: { params: unknown }) =>
+        (request.params as { orderId: string }).orderId;
+
+      app.get(
+        "/integrations/billing-baba/partner/orders/:orderId",
+        { preHandler: [partnerHmac] },
+        async (request, reply) => {
+          const data = await partnerOrders.getSnapshot(
+            partnerId(request),
+            orderIdOf(request),
+          );
+          return reply.send({ data });
+        },
+      );
+
+      app.post(
+        "/integrations/billing-baba/partner/order-snapshots",
+        {
+          preHandler: [partnerHmac, validateBody(partnerOrderSnapshotsBodySchema)],
+        },
+        async (request, reply) => {
+          const body = request.body as z.infer<
+            typeof partnerOrderSnapshotsBodySchema
+          >;
+          const data = await partnerOrders.listSnapshots(
+            partnerId(request),
+            body.order_ids,
+          );
+          return reply.send({ data });
+        },
+      );
+
+      app.post(
+        "/integrations/billing-baba/partner/orders/:orderId/actions",
+        {
+          preHandler: [partnerHmac, validateBody(partnerOrderActionBodySchema)],
+        },
+        async (request, reply) => {
+          const body = request.body as z.infer<
+            typeof partnerOrderActionBodySchema
+          >;
+          const data = await partnerOrders.applyAction(
+            partnerId(request),
+            orderIdOf(request),
+            body,
+          );
+          return reply.send({ data });
+        },
+      );
+
+      app.get(
+        "/integrations/billing-baba/partner/orders/:orderId/payment-screenshot",
+        { preHandler: [partnerHmac] },
+        async (request, reply) => {
+          const data = await partnerOrders.getPaymentScreenshot(
+            partnerId(request),
+            orderIdOf(request),
+          );
+          return reply.send({ data });
+        },
+      );
+
+      app.get(
+        "/integrations/billing-baba/partner/delivery-contacts",
+        { preHandler: [partnerHmac] },
+        async (request, reply) => {
+          const data = await partnerOrders.listDeliveryContacts(
+            partnerId(request),
+          );
+          return reply.send({ data });
+        },
+      );
+
       app.post(
         "/integrations/billing-baba/partner/orders/:orderId/fulfillment",
         {
@@ -284,6 +377,106 @@ export async function registerBillingBabaIntegrationRoutes(
         },
       );
     }
+  }
+
+  const messagingSvc = app.services?.messaging;
+  const chatMediaSvc = app.services?.media;
+  if (partnerHmac && messagingSvc && chatMediaSvc && app.repos) {
+    const chats = new IntegrationMessagingPartnerService(app.repos, {
+      messaging: messagingSvc,
+      media: chatMediaSvc,
+    });
+    const base = "/integrations/billing-baba/partner";
+    const partnerId = (request: object) =>
+      (request as { integrationId?: string }).integrationId!;
+    const conversationIdOf = (request: { params: unknown }) =>
+      (request.params as { conversationId: string }).conversationId;
+    const conversationRoute = [
+      partnerHmac,
+      validateParams(partnerConversationParamsSchema),
+    ];
+
+    app.get(
+      `${base}/conversations`,
+      { preHandler: [partnerHmac] },
+      async (request, reply) => {
+        const data = await chats.listConversations(partnerId(request));
+        return reply.send({ data });
+      },
+    );
+
+    app.get(
+      `${base}/conversations/:conversationId`,
+      { preHandler: conversationRoute },
+      async (request, reply) => {
+        const data = await chats.getThread(
+          partnerId(request),
+          conversationIdOf(request),
+        );
+        return reply.send({ data });
+      },
+    );
+
+    app.post(
+      `${base}/conversations/:conversationId/messages`,
+      {
+        preHandler: [
+          ...conversationRoute,
+          validateBody(partnerSendMessageBodySchema),
+        ],
+      },
+      async (request, reply) => {
+        const data = await chats.sendMessage(
+          partnerId(request),
+          conversationIdOf(request),
+          request.body as z.infer<typeof partnerSendMessageBodySchema>,
+        );
+        return reply.send({ data });
+      },
+    );
+
+    app.post(
+      `${base}/conversations/:conversationId/read`,
+      { preHandler: conversationRoute },
+      async (request, reply) => {
+        const data = await chats.markRead(
+          partnerId(request),
+          conversationIdOf(request),
+        );
+        return reply.send({ data });
+      },
+    );
+
+    app.get(
+      `${base}/conversations/:conversationId/media/:assetId`,
+      {
+        preHandler: [
+          partnerHmac,
+          validateParams(partnerMessageImageParamsSchema),
+        ],
+      },
+      async (request, reply) => {
+        const { conversationId, assetId } = request.params as {
+          conversationId: string;
+          assetId: string;
+        };
+        const data = await chats.getMessageImage(
+          partnerId(request),
+          conversationId,
+          assetId,
+        );
+        return reply.send({ data });
+      },
+    );
+
+    app.get(
+      `${base}/notifications`,
+      { preHandler: [partnerHmac] },
+      async (request, reply) => {
+        const data = await chats.listNotifications(partnerId(request));
+        return reply.send({ data });
+      },
+    );
   }
 
   app.post(

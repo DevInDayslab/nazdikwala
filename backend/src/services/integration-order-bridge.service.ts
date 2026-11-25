@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import type { Repositories } from "../repositories/index.js";
 import type { IntegrationOutboxService } from "./integration-outbox.service.js";
@@ -6,11 +6,18 @@ import {
   canVendorTransition,
   isBbInboundImmutableOrderStatus,
   isTerminalStatus,
+  orderNeedsPreparationFromLines,
+  vendorNeedsPreparation,
 } from "../domain/order-state-machine.js";
+import {
+  resolveVendorOrderActions,
+  vendorFulfillmentBlockedReason,
+} from "../domain/vendor-order-actions.js";
 import type { orders } from "../db/schema/index.js";
 
 type OrderStatus = (typeof orders.$inferSelect)["orderStatus"];
 import {
+  isWithinStockBackfillWindow,
   mapNwOrderStatusToBb,
   shouldEnqueueBillingBabaStockOnFulfillment,
 } from "../utils/integration-order-status.js";
@@ -31,6 +38,8 @@ type BbOrderWebhook = {
 };
 
 export class IntegrationOrderBridgeService {
+  private readonly pendingSyncs = new Map<string, Promise<void>>();
+
   constructor(
     private readonly repos: Repositories,
     private readonly outbox: IntegrationOutboxService,
@@ -40,7 +49,25 @@ export class IntegrationOrderBridgeService {
     void this.outbox.processPending(limit);
   }
 
-  async onOrderChanged(orderId: string) {
+  /**
+   * Syncs of one order run one at a time, so two triggers for the same change
+   * cannot both create its mapping row.
+   */
+  onOrderChanged(orderId: string): Promise<void> {
+    const previous = this.pendingSyncs.get(orderId) ?? Promise.resolve();
+    const next: Promise<void> = previous
+      .catch(() => undefined)
+      .then(() => this.syncOrder(orderId))
+      .finally(() => {
+        if (this.pendingSyncs.get(orderId) === next) {
+          this.pendingSyncs.delete(orderId);
+        }
+      });
+    this.pendingSyncs.set(orderId, next);
+    return next;
+  }
+
+  private async syncOrder(orderId: string) {
     const order = await this.repos.order.findById(orderId);
     if (!order) {
       return;
@@ -83,6 +110,43 @@ export class IntegrationOrderBridgeService {
       order,
       integration.integrationId,
     );
+    // Everything Billing Baba shows, minus the timestamp: an unchanged order
+    // is not re-sent, while a payment, rider or delivery change is.
+    const syncHash = createHash("sha256")
+      .update(JSON.stringify({ ...payload, snapshot_at: undefined, bbStatus }))
+      .digest("hex")
+      .slice(0, 32);
+    const mapping = await ops.findOrderMapping(
+      integration.integrationId,
+      order.id,
+    );
+    // Inside the order's own transaction its items are not readable yet, so
+    // that first sync is not marked complete and will be checked again.
+    const provisional = ops !== this.repos.integrationOps;
+    const metadata = {
+      last_bb_status: bbStatus,
+      last_enqueued_at: new Date().toISOString(),
+      sync_hash: syncHash,
+      synced_order_updated_at: provisional
+        ? null
+        : order.updatedAt.toISOString(),
+    };
+    const integrationId = integration.integrationId;
+    const saveMapping = () =>
+      ops.upsertOrderMapping({
+        integrationId,
+        vendorIntegrationId: integration.id,
+        nazdikwalaOrderId: order.id,
+        metadata,
+      });
+    const previous = (mapping?.metadata ?? {}) as Record<string, unknown>;
+    if (previous.sync_hash === syncHash) {
+      if (previous.synced_order_updated_at !== metadata.synced_order_updated_at) {
+        await saveMapping();
+      }
+      return;
+    }
+
     const envelope = {
       schema_version: 1,
       event_id: randomUUID(),
@@ -93,7 +157,7 @@ export class IntegrationOrderBridgeService {
       data: {
         external_order_id: order.id,
         business_id: integration.billingBabaBusinessId,
-        order_payload: { ...payload, order_status: order.orderStatus },
+        order_payload: payload,
         bb_online_order_status: bbStatus,
       },
     };
@@ -102,7 +166,7 @@ export class IntegrationOrderBridgeService {
       integrationId: integration.integrationId,
       vendorIntegrationId: integration.id,
       kind: "ORDER_WEBHOOK",
-      idempotencyKey: `order:${order.id}:${order.orderStatus}`,
+      idempotencyKey: `order:${order.id}:${syncHash}:${order.updatedAt.getTime()}`,
       movementIntentId: null,
       payload: envelope,
       status: "PENDING",
@@ -110,15 +174,7 @@ export class IntegrationOrderBridgeService {
       nextRetryAt: new Date(),
     });
 
-    await ops.upsertOrderMapping({
-      integrationId: integration.integrationId,
-      vendorIntegrationId: integration.id,
-      nazdikwalaOrderId: order.id,
-      metadata: {
-        last_bb_status: bbStatus,
-        last_enqueued_at: new Date().toISOString(),
-      },
-    });
+    await saveMapping();
 
     if (
       order.orderStatus === "CANCELLED" ||
@@ -128,7 +184,10 @@ export class IntegrationOrderBridgeService {
       await this.releaseReservationsForOrder(order.id);
     }
 
-    if (shouldEnqueueBillingBabaStockOnFulfillment(order.orderStatus, hasInvoice)) {
+    if (
+      shouldEnqueueBillingBabaStockOnFulfillment(order.orderStatus, hasInvoice) &&
+      isWithinStockBackfillWindow(order.deliveredAt ?? order.completedAt)
+    ) {
       await this.enqueueMovementForOrder(
         integration.integrationId,
         integration.id,
@@ -183,8 +242,42 @@ export class IntegrationOrderBridgeService {
         address = { formatted: order.deliveryAddressSnapshot };
       }
     }
+    const [customer, vendor, delivery, payments, refunds] = await Promise.all([
+      this.repos.user.getById(order.userId),
+      this.repos.vendor.findById(order.vendorId),
+      this.repos.delivery.findCurrentDeliveryForOrder(order.id),
+      this.repos.order.listPayments(order.id),
+      this.repos.payment.listRefundsForOrder(order.id),
+    ]);
+    const category = vendor?.categoryId
+      ? await this.repos.vendor.findCategoryById(vendor.categoryId)
+      : null;
+    const needsPreparation = orderNeedsPreparationFromLines(
+      items.map((item) => ({ requiresPreparation: item.requiresPreparation })),
+      vendorNeedsPreparation(category?.slug),
+    );
+    const partner = delivery?.deliveryPartnerId
+      ? await this.repos.delivery.findPartnerById(delivery.deliveryPartnerId)
+      : null;
+    const upiPayment = payments.find((row) => row.paymentMode === "DIRECT_UPI");
+    const actionsInput = {
+      orderStatus: order.orderStatus,
+      fulfillmentType: order.fulfillmentType,
+      paymentMode: order.paymentMode,
+      paymentStatus: order.paymentStatus,
+      needsPreparation,
+      expiresAt: order.expiresAt,
+      platformDeliveryStatus: delivery?.status ?? null,
+      hasRider: Boolean(order.riderName?.trim()),
+      hasPendingDirectRefund: refunds.some(
+        (refund) =>
+          refund.status === "PENDING" && refund.provider === "DIRECT_UPI",
+      ),
+    };
+
     return {
       schema_version: 1,
+      snapshot_at: new Date().toISOString(),
       nazdikwala_order_id: order.id,
       order_number: order.orderNumber,
       vendor_id: order.vendorId,
@@ -196,10 +289,40 @@ export class IntegrationOrderBridgeService {
       placed_at: order.createdAt.toISOString(),
       expires_at: order.expiresAt?.toISOString() ?? null,
       customer_snapshot: {
-        name: String(address?.name ?? address?.recipient_name ?? ""),
-        phone: String(address?.phone ?? ""),
-        address: String(address?.formatted ?? address?.line1 ?? ""),
+        name: String(
+          customer?.name || address?.name || address?.recipient_name || "",
+        ),
+        phone: String(customer?.phone || address?.phone || ""),
+        address: String(
+          address?.formatted ??
+            address?.line1 ??
+            order.deliveryAddressSnapshot ??
+            "",
+        ),
       },
+      customer_notes: order.customerNotes ?? null,
+      needs_preparation: needsPreparation,
+      allowed_actions: resolveVendorOrderActions(actionsInput),
+      fulfillment_blocked_reason: vendorFulfillmentBlockedReason(actionsInput),
+      rider_name: order.riderName || null,
+      rider_phone: order.riderPhone || null,
+      platform_delivery_status: delivery?.status ?? null,
+      delivery_partner: partner
+        ? { name: partner.name, phone: partner.phone }
+        : null,
+      payment_confirmation: upiPayment
+        ? {
+            status: upiPayment.status,
+            claimed_at: upiPayment.createdAt.toISOString(),
+            has_screenshot: Boolean(upiPayment.screenshotAssetId),
+          }
+        : null,
+      refunds: refunds.map((refund) => ({
+        id: refund.id,
+        amount: refund.amount,
+        status: refund.status,
+        provider: refund.provider,
+      })),
       totals: {
         subtotal_minor: toMinorUnits(order.subtotal),
         delivery_fee_minor: toMinorUnits(order.deliveryFee),
@@ -477,7 +600,9 @@ export class IntegrationOrderBridgeService {
       schema_version: 1,
       order_id: nazdikwalaOrderId,
       order_status: refreshed?.orderStatus ?? existing.orderStatus,
-      platform_delivery_status: refreshed?.platformDeliveryStatus ?? null,
+      platform_delivery_status:
+        (await this.repos.delivery.findCurrentDeliveryForOrder(nazdikwalaOrderId))
+          ?.status ?? null,
     };
   }
 
