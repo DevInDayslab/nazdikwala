@@ -592,7 +592,7 @@ export class BillingBabaIntegrationService {
     integrationId: string;
     billingBabaBusinessId: string;
     partnerSecret?: string;
-    nazdikwalaPartnerSecret?: string;
+    nazdikwalaPartnerSecret: string;
     idempotencyKey: string;
     requestHash: string;
     correlationId?: string;
@@ -612,19 +612,22 @@ export class BillingBabaIntegrationService {
         throw IntegrationErrors.integrationNotFound();
       }
 
+      // Billing Baba returns partner_secret only when it has just stored both
+      // new keys, so every key from an earlier pairing must be replaced here.
+      // A replayed completion returns none and leaves the stored keys alone.
       if (input.partnerSecret) {
         await txRepo.revokeAllCredentials(row.integrationId);
-        const ciphertext = encryptPartnerSecret(
-          this.integration,
+        for (const secret of [
           input.partnerSecret,
-        );
-        // ASSUMPTION: not confirmed by Ishu — inbound BB→NW verify only; NW→BB uses outbound_partner_secret_ciphertext.
-        await txRepo.insertPartnerCredential({
-          integrationId: row.integrationId,
-          secretCiphertext: ciphertext,
-          keyVersion: Math.floor(Date.now() / 1000),
-          status: "active",
-        });
+          input.nazdikwalaPartnerSecret,
+        ]) {
+          await txRepo.insertPartnerCredential({
+            integrationId: row.integrationId,
+            secretCiphertext: encryptPartnerSecret(this.integration, secret),
+            keyVersion: Math.floor(Date.now() / 1000),
+            status: "active",
+          });
+        }
       }
 
       assertTransition(
@@ -651,32 +654,25 @@ export class BillingBabaIntegrationService {
         this.integrationCredentialsKey &&
         input.integrationId
       ) {
+        // Signs our calls to Billing Baba.
         integrationPatch.outboundPartnerSecretCiphertext = encryptIntegrationSecret(
           input.partnerSecret,
           this.integrationCredentialsKey,
           { aad: input.integrationId },
         );
-      }
-      const inboundSecret =
-        input.nazdikwalaPartnerSecret ?? generatePartnerSecret();
-      if (
-        this.integrationCredentialsKey &&
-        input.integrationId &&
-        !row.inboundPartnerSecretCiphertext
-      ) {
-        await txRepo.insertPartnerCredential({
-          integrationId: row.integrationId!,
-          secretCiphertext: encryptPartnerSecret(
-            this.integration,
-            inboundSecret,
-          ),
-          keyVersion: Math.floor(Date.now() / 1000),
-          status: "active",
-        });
+        integrationPatch.outboundPartnerSecretPreviousCiphertext = null;
+        integrationPatch.outboundPartnerSecretRotatedAt = null;
+        integrationPatch.outboundPartnerSecretRevokedAt = null;
+        // Verifies Billing Baba's calls to us.
         integrationPatch.inboundPartnerSecretCiphertext =
-          encryptIntegrationSecret(inboundSecret, this.integrationCredentialsKey, {
-            aad: input.integrationId,
-          });
+          encryptIntegrationSecret(
+            input.nazdikwalaPartnerSecret,
+            this.integrationCredentialsKey,
+            { aad: input.integrationId },
+          );
+        integrationPatch.inboundPartnerSecretPreviousCiphertext = null;
+        integrationPatch.inboundPartnerSecretRotatedAt = null;
+        integrationPatch.inboundPartnerSecretRevokedAt = null;
       }
       await txRepo.updateIntegration(row.id, integrationPatch);
     });
@@ -841,7 +837,13 @@ export class BillingBabaIntegrationService {
         lastError: null,
         settings: preservedSettings,
         outboundPartnerSecretCiphertext: null,
+        outboundPartnerSecretPreviousCiphertext: null,
+        outboundPartnerSecretRotatedAt: null,
         outboundPartnerSecretRevokedAt: new Date(),
+        inboundPartnerSecretCiphertext: null,
+        inboundPartnerSecretPreviousCiphertext: null,
+        inboundPartnerSecretRotatedAt: null,
+        inboundPartnerSecretRevokedAt: new Date(),
       });
     });
     return integrationId;
