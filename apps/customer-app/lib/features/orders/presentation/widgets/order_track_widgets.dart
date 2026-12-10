@@ -41,27 +41,28 @@ class OrderTrackHeader extends StatelessWidget {
 }
 
 class OrderTrackSummaryCard extends StatelessWidget {
-  const OrderTrackSummaryCard({super.key, required this.order});
+  const OrderTrackSummaryCard({super.key, required this.order, this.onTap});
 
   final ActiveOrder order;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final imageSize = r.rw(72);
+    final imageSize = r.rw(56);
 
-    return Container(
+    final card = Container(
       margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-      padding: EdgeInsets.all(r.rw(14)),
+      padding: EdgeInsets.all(r.rw(16)),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
+        borderRadius: BorderRadius.circular(r.radiusXl),
+        border: Border.all(color: AppColors.navySoft),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: r.rw(10),
-            offset: Offset(0, r.rh(3)),
+            color: AppColors.cardShadow,
+            blurRadius: r.rw(14),
+            offset: Offset(0, r.rh(4)),
           ),
         ],
       ),
@@ -113,8 +114,24 @@ class OrderTrackSummaryCard extends StatelessWidget {
               ],
             ),
           ),
+          if (onTap != null)
+            Padding(
+              padding: EdgeInsets.only(left: r.rw(8), top: r.rh(18)),
+              child: Icon(
+                LucideIcons.chevronRight,
+                size: r.sp(18),
+                color: AppColors.textMuted,
+              ),
+            ),
         ],
       ),
+    );
+
+    if (onTap == null) return card;
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: card,
     );
   }
 }
@@ -128,78 +145,79 @@ class OrderTrackStatusBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
     final isDelivered = order.currentStage == OrderStage.delivered;
-    final accentColor =
-        isDelivered ? AppColors.promoGreen : AppColors.brandOrange;
-    final backgroundColor =
-        isDelivered ? AppColors.successBg : AppColors.warningBg;
+    final eta = order.etaMinutes;
+    final showEta = eta != null && !isDelivered;
 
     return Container(
       margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-      padding: EdgeInsets.all(r.rw(14)),
+      padding: EdgeInsets.all(r.rw(18)),
       decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: accentColor.withValues(alpha: 0.2)),
+        gradient: const LinearGradient(
+          colors: [AppColors.navy, Color(0xFF1E2A78)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(r.radiusXl),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.22),
+            blurRadius: r.rw(18),
+            offset: Offset(0, r.rh(6)),
+          ),
+        ],
       ),
       child: Row(
         children: [
-          Container(
-            width: r.rw(40),
-            height: r.rw(40),
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              isDelivered ? LucideIcons.circleCheck : LucideIcons.truck,
-              size: r.sp(20),
-              color: accentColor,
-            ),
-          ),
-          HGapPx(12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  activeOrderStatusLabel(order),
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(15),
-                    fontWeight: FontWeight.w800,
-                    color: accentColor,
-                  ),
-                ),
-                VGapPx(2),
-                Text(
-                  activeOrderStatusSubtitle(order),
+                  showEta ? 'Estimated arrival' : activeOrderStatusLabel(order),
                   style: GoogleFonts.inter(
                     fontSize: r.sp(12),
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white.withValues(alpha: 0.75),
                   ),
                 ),
+                VGapPx(4),
+                Text(
+                  showEta ? '$eta min' : activeOrderStatusSubtitle(order),
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(showEta ? 26 : 15),
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    height: 1.2,
+                  ),
+                ),
+                if (showEta) ...[
+                  VGapPx(4),
+                  Text(
+                    activeOrderStatusLabel(order),
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(12),
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.brandOrange,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
-          if (order.etaMinutes != null && !isDelivered)
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: r.rw(10),
-                vertical: r.rh(6),
-              ),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(r.rw(999)),
-              ),
-              child: Text(
-                '${order.etaMinutes} min',
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(12),
-                  fontWeight: FontWeight.w800,
-                  color: accentColor,
-                ),
-              ),
+          HGapPx(12),
+          Container(
+            width: r.rw(52),
+            height: r.rw(52),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
             ),
+            child: Icon(
+              isDelivered ? LucideIcons.circleCheck : LucideIcons.truck,
+              size: r.sp(24),
+              color: isDelivered ? AppColors.promoGreen : Colors.white,
+            ),
+          ),
         ],
       ),
     );
@@ -239,11 +257,18 @@ class OrderTrackTimeline extends StatelessWidget {
 
     return Container(
       margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-      padding: EdgeInsets.all(r.rw(14)),
+      padding: EdgeInsets.all(r.rw(16)),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
+        borderRadius: BorderRadius.circular(r.radiusXl),
+        border: Border.all(color: AppColors.navySoft),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.cardShadow,
+            blurRadius: r.rw(14),
+            offset: Offset(0, r.rh(4)),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -251,7 +276,7 @@ class OrderTrackTimeline extends StatelessWidget {
           Text(
             'Order updates',
             style: GoogleFonts.inter(
-              fontSize: r.sp(14),
+              fontSize: r.sp(15),
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
             ),
@@ -298,8 +323,10 @@ class _TimelineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final dotColor = isCompleted || isCurrent
+    final dotColor = isCompleted
         ? AppColors.promoGreen
+        : isCurrent
+        ? AppColors.navy
         : AppColors.border;
     final titleColor = isCurrent || isCompleted
         ? AppColors.textPrimary
@@ -358,8 +385,7 @@ class _TimelineRow extends StatelessWidget {
                     title,
                     style: GoogleFonts.inter(
                       fontSize: r.sp(13),
-                      fontWeight:
-                          isCurrent ? FontWeight.w800 : FontWeight.w600,
+                      fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600,
                       color: titleColor,
                     ),
                   ),
@@ -383,10 +409,7 @@ class _TimelineRow extends StatelessWidget {
 }
 
 class OrderTrackMapPreview extends StatelessWidget {
-  const OrderTrackMapPreview({
-    super.key,
-    required this.imageUrl,
-  });
+  const OrderTrackMapPreview({super.key, required this.imageUrl});
 
   final String imageUrl;
 
@@ -542,9 +565,9 @@ class OrderDriverSection extends StatelessWidget {
             onTap: () => launchPhoneCall(
               driver.phone,
               onError: (message) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(message)),
-                );
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(message)));
               },
             ),
           ),

@@ -9,29 +9,25 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/skeleton.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../home/presentation/widgets/home_category_row.dart';
+import '../../../home/presentation/widgets/home_folder_tabs.dart';
 import '../../data/categories_models.dart';
 
-HomeCategoryItem _categoryItemFor(
+/// Folder tab for a categories section, sharing Home's tab artwork.
+HomeFolderTab categoriesFolderTabFor(
   CategoryChipData chip, {
   VoidCallback? onTap,
 }) {
   final visual = _visualFor(chip.sectionId);
-  return HomeCategoryItem(
-    icon: visual.icon,
+  return HomeFolderTab(
     label: chip.label,
-    iconColor: visual.color,
-    iconBgColor: visual.background,
     imageAsset: visual.asset,
     onTap: onTap,
   );
 }
 
-({
-  IconData icon,
-  Color color,
-  Color background,
-  String asset,
-}) _visualFor(String sectionId) {
+({IconData icon, Color color, Color background, String asset}) _visualFor(
+  String sectionId,
+) {
   switch (sectionId) {
     case 'shop':
       return (
@@ -143,14 +139,14 @@ class _CategoriesSearchBarState extends State<CategoriesSearchBar> {
     );
 
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: r.homePadding.left),
+      padding: EdgeInsets.symmetric(horizontal: r.screenPadding.left),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: widget.onTap,
           borderRadius: BorderRadius.circular(r.rw(28)),
           child: Ink(
-            padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(10), r.rw(6), r.rh(10)),
+            padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(2), r.rw(6), r.rh(2)),
             decoration: BoxDecoration(
               color: AppColors.surface,
               borderRadius: BorderRadius.circular(r.rw(28)),
@@ -228,112 +224,6 @@ class _CategoriesSearchBarState extends State<CategoriesSearchBar> {
         ),
       ),
     );
-  }
-}
-
-class CategoriesChipHeaderDelegate extends SliverPersistentHeaderDelegate {
-  CategoriesChipHeaderDelegate({
-    required this.chips,
-    required this.selectedSectionId,
-    required this.onSelected,
-    required this.maxExtent,
-    required this.minExtent,
-  });
-
-  final List<CategoryChipData> chips;
-  final String selectedSectionId;
-  final ValueChanged<String> onSelected;
-
-  @override
-  final double maxExtent;
-
-  @override
-  final double minExtent;
-
-  static double maxExtentFor(BuildContext context) {
-    final r = context.r;
-    return HomeCategoryRow.heightFor(context, showSelection: true) +
-        r.rh(8) +
-        r.rh(8);
-  }
-
-  static double minExtentFor(BuildContext context) {
-    return HomeCategoryStrip.heightFor(context);
-  }
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    final range = (maxExtent - minExtent).clamp(1.0, double.infinity);
-    final t = (shrinkOffset / range).clamp(0.0, 1.0);
-    final largeOpacity = (1.0 - t / 0.55).clamp(0.0, 1.0);
-    final compactOpacity = ((t - 0.38) / 0.42).clamp(0.0, 1.0);
-
-    final selectedIndex = chips.indexWhere(
-      (c) => c.sectionId == selectedSectionId,
-    );
-    final resolvedIndex = selectedIndex < 0 ? null : selectedIndex;
-    final items = [
-      for (final chip in chips)
-        _categoryItemFor(chip, onTap: () => onSelected(chip.sectionId)),
-    ];
-
-    return ClipRect(
-      child: ColoredBox(
-        color: AppColors.homeBg,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            IgnorePointer(
-              ignoring: largeOpacity < 0.2,
-              child: Opacity(
-                opacity: largeOpacity,
-                child: Transform.scale(
-                  alignment: Alignment.topCenter,
-                  scale: 1.0 - (0.1 * t),
-                  child: OverflowBox(
-                    alignment: Alignment.topCenter,
-                    maxHeight: double.infinity,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const VGapPx(8),
-                        HomeCategoryRow(items: items, selectedIndex: resolvedIndex),
-                        const VGapPx(8),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            IgnorePointer(
-              ignoring: compactOpacity < 0.5,
-              child: Opacity(
-                opacity: compactOpacity,
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: HomeCategoryStrip(
-                    items: items,
-                    selectedIndex: resolvedIndex,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  bool shouldRebuild(covariant CategoriesChipHeaderDelegate oldDelegate) {
-    return maxExtent != oldDelegate.maxExtent ||
-        minExtent != oldDelegate.minExtent ||
-        selectedSectionId != oldDelegate.selectedSectionId ||
-        chips.length != oldDelegate.chips.length;
   }
 }
 
@@ -420,50 +310,27 @@ class CategoriesTileRow extends StatelessWidget {
     }
 
     final r = context.r;
-    final itemWidth = itemWidthFor(context, rows: rows);
-    final itemHeight = itemHeightFor(context, rows: rows);
-    final height = heightFor(context, rows: rows);
-    final rowCount = rows <= 1 ? 1 : rows;
-    final columns = rowCount <= 1
-        ? items.length
-        : (items.length / rowCount).ceil();
+    final gap = r.rw(12);
 
-    return SizedBox(
-      height: height,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.symmetric(horizontal: r.homePadding.left),
-        itemCount: columns,
-        separatorBuilder: (_, _) => HGapPx(10),
-        itemBuilder: (context, col) {
-          return SizedBox(
-            width: itemWidth,
-            height: height,
-            child: Column(
-              children: [
-                for (var row = 0; row < rowCount; row++) ...[
-                  if (row > 0) VGapPx(_rowGap),
-                  SizedBox(
-                    width: itemWidth,
-                    height: itemHeight,
-                    child: _tileAt(row * columns + col),
-                  ),
-                ],
-              ],
-            ),
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: r.homePadding.left),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final tileWidth = (constraints.maxWidth - gap * 2) / 3;
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (final item in items)
+                SizedBox(
+                  width: tileWidth,
+                  child: CategoryGridTile(item: item, onTap: () => onTap(item)),
+                ),
+            ],
           );
         },
       ),
     );
-  }
-
-  Widget _tileAt(int index) {
-    if (index < 0 || index >= items.length) {
-      return const SizedBox.shrink();
-    }
-    final item = items[index];
-    return CategoryGridTile(item: item, onTap: () => onTap(item));
   }
 }
 
@@ -477,48 +344,68 @@ class CategoryGridTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        children: [
-          Expanded(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: item.backgroundColor,
-                borderRadius: BorderRadius.circular(r.rw(16)),
-              ),
-              child: Padding(
-                padding: EdgeInsets.all(r.rw(6)),
-                child: _CategoryFillImage(
-                  imageUrl: item.imageUrl,
-                  imageColor: item.backgroundColor,
-                  placeholderIcon: item.placeholderIcon,
-                  borderRadius: r.rw(12),
-                ),
-              ),
-            ),
-          ),
-          VGapPx(CategoriesTileRow._labelGap),
-          SizedBox(
-            width: double.infinity,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                item.label,
-                maxLines: 1,
-                softWrap: false,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(CategoriesTileRow._labelFontSize),
-                  height: CategoriesTileRow._labelHeightFactor,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.homeNavy,
-                ),
-              ),
-            ),
+    final radius = BorderRadius.circular(r.radiusLg);
+    final labelHeight =
+        MediaQuery.textScalerOf(context).scale(r.sp(12)) * 1.25 * 2;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.cardShadow,
+            blurRadius: r.rw(16),
+            offset: Offset(0, r.rh(6)),
           ),
         ],
+      ),
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            children: [
+              AspectRatio(
+                aspectRatio: 1,
+                child: ColoredBox(
+                  color: item.backgroundColor,
+                  child: _CategoryFillImage(
+                    imageUrl: item.imageUrl,
+                    imageColor: item.backgroundColor,
+                    placeholderIcon: item.placeholderIcon,
+                    borderRadius: 0,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: r.rw(6),
+                  vertical: r.rh(8),
+                ),
+                child: SizedBox(
+                  height: labelHeight,
+                  child: Center(
+                    child: Text(
+                      item.label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(12),
+                        height: 1.25,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.1,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

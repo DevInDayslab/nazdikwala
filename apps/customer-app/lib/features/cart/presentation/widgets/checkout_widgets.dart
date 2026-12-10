@@ -11,10 +11,7 @@ import '../../data/cart_models.dart';
 import '../../data/checkout_delivery_models.dart';
 
 class CheckoutHeader extends StatelessWidget {
-  const CheckoutHeader({
-    super.key,
-    required this.onBack,
-  });
+  const CheckoutHeader({super.key, required this.onBack});
 
   final VoidCallback onBack;
 
@@ -53,10 +50,7 @@ class CheckoutSecureBadge extends StatelessWidget {
     final r = context.r;
 
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(8),
-        vertical: r.rh(5),
-      ),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(8), vertical: r.rh(5)),
       decoration: BoxDecoration(
         color: AppColors.homeBg,
         borderRadius: BorderRadius.circular(r.radiusSm),
@@ -86,11 +80,7 @@ class CheckoutSecureBadge extends StatelessWidget {
 }
 
 class CheckoutCard extends StatelessWidget {
-  const CheckoutCard({
-    super.key,
-    required this.child,
-    this.padding,
-  });
+  const CheckoutCard({super.key, required this.child, this.padding});
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
@@ -105,13 +95,13 @@ class CheckoutCard extends StatelessWidget {
       padding: padding ?? EdgeInsets.all(r.rw(16)),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
+        borderRadius: BorderRadius.circular(r.radiusXl),
+        border: Border.all(color: AppColors.navySoft),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: r.rw(8),
-            offset: Offset(0, r.rh(2)),
+            color: AppColors.cardShadow,
+            blurRadius: r.rw(14),
+            offset: Offset(0, r.rh(4)),
           ),
         ],
       ),
@@ -121,10 +111,7 @@ class CheckoutCard extends StatelessWidget {
 }
 
 class CheckoutOrderSummaryCard extends StatelessWidget {
-  const CheckoutOrderSummaryCard({
-    super.key,
-    required this.group,
-  });
+  const CheckoutOrderSummaryCard({super.key, required this.group});
 
   final CartSellerGroup group;
 
@@ -247,10 +234,7 @@ class CheckoutOrderSummaryCard extends StatelessWidget {
 }
 
 class CheckoutSavingsBanner extends StatelessWidget {
-  const CheckoutSavingsBanner({
-    super.key,
-    required this.savings,
-  });
+  const CheckoutSavingsBanner({super.key, required this.savings});
 
   final int savings;
 
@@ -260,16 +244,11 @@ class CheckoutSavingsBanner extends StatelessWidget {
 
     return Container(
       margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(14),
-        vertical: r.rh(10),
-      ),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(14), vertical: r.rh(10)),
       decoration: BoxDecoration(
         color: AppColors.promoGreenBg,
         borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(
-          color: AppColors.promoGreen.withValues(alpha: 0.25),
-        ),
+        border: Border.all(color: AppColors.promoGreen.withValues(alpha: 0.25)),
       ),
       child: Row(
         children: [
@@ -365,44 +344,55 @@ class _CheckoutDeliveryOptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final hasSplit = options.length > 1;
-    final anySelected = options.any((o) => selection.mode == o.mode);
+    _DeliveryOptionData? selected;
+    for (final option in options) {
+      if (option.mode == selection.mode) selected = option;
+    }
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(r.radiusMd),
-        border: Border.all(
-          color: anySelected
-              ? AppColors.homeNavActive
-              : AppColors.border.withValues(alpha: 0.85),
-          width: anySelected ? 1.5 : 1,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(r.radiusMd),
-        child: IntrinsicHeight(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: EdgeInsets.all(r.rw(4)),
+          decoration: BoxDecoration(
+            color: AppColors.navySoft,
+            borderRadius: BorderRadius.circular(r.rw(999)),
+          ),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (var i = 0; i < options.length; i++) ...[
-                if (hasSplit && i > 0)
-                  VerticalDivider(
-                    width: 1,
-                    thickness: 1,
-                    color: AppColors.border.withValues(alpha: 0.85),
-                  ),
+              for (final option in options)
                 Expanded(
                   child: _CheckoutDeliveryOptionTile(
-                    option: options[i],
-                    isSelected: selection.mode == options[i].mode,
-                    onTap: () => onModeSelected(options[i].mode),
+                    option: option,
+                    isSelected: selection.mode == option.mode,
+                    onTap: () => onModeSelected(option.mode),
                   ),
                 ),
-              ],
             ],
           ),
         ),
-      ),
+        if (selected != null) ...[
+          VGapPx(10),
+          Text(
+            selected.title,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(13),
+              fontWeight: FontWeight.w700,
+              color: AppColors.navy,
+            ),
+          ),
+          VGapPx(2),
+          Text(
+            selected.subtitle,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(12),
+              fontWeight: FontWeight.w500,
+              color: AppColors.textMuted,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -421,66 +411,36 @@ class _CheckoutDeliveryOptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final color = isSelected ? Colors.white : AppColors.navy;
+    final label = option.mode == CheckoutDeliveryMode.pickup
+        ? 'Pickup'
+        : 'Delivery';
 
-    return Material(
-      color: isSelected
-          ? AppColors.homeNavActive.withValues(alpha: 0.06)
-          : AppColors.homeBg,
-      child: InkWell(
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: option.title,
+      child: GestureDetector(
         onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: r.rw(10),
-            vertical: r.rh(12),
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: r.rh(40),
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.navy : Colors.transparent,
+            borderRadius: BorderRadius.circular(r.rw(999)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: r.rw(30),
-                    height: r.rw(30),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? AppColors.homeNavActive.withValues(alpha: 0.1)
-                          : AppColors.surface,
-                      borderRadius: BorderRadius.circular(r.radiusSm),
-                    ),
-                    child: Icon(
-                      option.icon,
-                      size: r.sp(15),
-                      color: isSelected
-                          ? AppColors.homeNavActive
-                          : AppColors.textMuted,
-                    ),
-                  ),
-                  const Spacer(),
-                  _DeliveryRadio(selected: isSelected),
-                ],
-              ),
-              VGapPx(8),
+              Icon(option.icon, size: r.sp(16), color: color),
+              HGapPx(6),
               Text(
-                option.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                label,
                 style: GoogleFonts.inter(
-                  fontSize: r.sp(12),
+                  fontSize: r.sp(13),
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                  height: 1.25,
-                ),
-              ),
-              VGapPx(2),
-              Text(
-                option.subtitle,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(10),
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textMuted,
-                  height: 1.3,
+                  color: color,
                 ),
               ),
             ],
@@ -505,41 +465,6 @@ class _DeliveryOptionData {
   final IconData icon;
 }
 
-class _DeliveryRadio extends StatelessWidget {
-  const _DeliveryRadio({required this.selected});
-
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Container(
-      width: r.rw(18),
-      height: r.rw(18),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: selected ? AppColors.homeNavActive : AppColors.border,
-          width: 2,
-        ),
-      ),
-      child: selected
-          ? Center(
-              child: Container(
-                width: r.rw(8),
-                height: r.rw(8),
-                decoration: const BoxDecoration(
-                  color: AppColors.homeNavActive,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            )
-          : null,
-    );
-  }
-}
-
 class CheckoutFastDeliveryCard extends StatelessWidget {
   const CheckoutFastDeliveryCard({
     super.key,
@@ -557,10 +482,7 @@ class CheckoutFastDeliveryCard extends StatelessWidget {
     final r = context.r;
 
     return CheckoutCard(
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(14),
-        vertical: r.rh(12),
-      ),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(14), vertical: r.rh(12)),
       child: Row(
         children: [
           Container(
@@ -703,7 +625,8 @@ class CheckoutDeliveryFeeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final standardFee = deliveryFee - (fastDeliveryEnabled ? fastDeliverySurcharge : 0);
+    final standardFee =
+        deliveryFee - (fastDeliveryEnabled ? fastDeliverySurcharge : 0);
 
     return CheckoutCard(
       child: Column(

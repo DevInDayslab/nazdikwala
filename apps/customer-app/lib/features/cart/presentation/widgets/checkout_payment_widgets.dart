@@ -101,12 +101,7 @@ class _CheckoutTotalCardState extends State<CheckoutTotalCard> {
           ),
           if (_expanded) ...[
             Padding(
-              padding: EdgeInsets.fromLTRB(
-                r.rw(16),
-                0,
-                r.rw(16),
-                r.rh(14),
-              ),
+              padding: EdgeInsets.fromLTRB(r.rw(16), 0, r.rw(16), r.rh(14)),
               child: Column(
                 children: [
                   Divider(
@@ -209,7 +204,8 @@ class _AmountRow extends StatelessWidget {
       value,
       style: style.copyWith(
         fontWeight: FontWeight.w700,
-        color: valueColor ??
+        color:
+            valueColor ??
             (emphasized ? AppColors.homeNavActive : AppColors.textPrimary),
       ),
     );
@@ -223,7 +219,9 @@ class _AmountRow extends StatelessWidget {
           child: Text(
             label,
             style: style.copyWith(
-              color: emphasized ? AppColors.textPrimary : AppColors.textSecondary,
+              color: emphasized
+                  ? AppColors.textPrimary
+                  : AppColors.textSecondary,
             ),
           ),
         ),
@@ -251,19 +249,20 @@ class CheckoutPaymentCard extends StatelessWidget {
     return CheckoutCard(
       padding: EdgeInsets.zero,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(
               r.rw(16),
-              r.rh(14),
+              r.rh(16),
               r.rw(16),
-              r.rh(8),
+              r.rh(12),
             ),
             child: Text(
               'Payment method',
               style: GoogleFonts.inter(
-                fontSize: r.sp(14),
-                fontWeight: FontWeight.w700,
+                fontSize: r.sp(15),
+                fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
               ),
             ),
@@ -271,12 +270,7 @@ class CheckoutPaymentCard extends StatelessWidget {
           ...methods.map((method) {
             final selected = selectedMethod == method;
             return Padding(
-              padding: EdgeInsets.fromLTRB(
-                r.rw(16),
-                0,
-                r.rw(16),
-                r.rh(10),
-              ),
+              padding: EdgeInsets.fromLTRB(r.rw(16), 0, r.rw(16), r.rh(10)),
               child: InkWell(
                 onTap: onMethodSelected == null
                     ? null
@@ -285,12 +279,13 @@ class CheckoutPaymentCard extends StatelessWidget {
                 child: Ink(
                   padding: EdgeInsets.all(r.rw(12)),
                   decoration: BoxDecoration(
-                    color: AppColors.homeBg,
+                    color: selected ? AppColors.navySoft : AppColors.surface,
                     borderRadius: BorderRadius.circular(r.radiusMd),
                     border: Border.all(
                       color: selected
-                          ? AppColors.homeNavActive
-                          : AppColors.border,
+                          ? AppColors.navy
+                          : AppColors.border.withValues(alpha: 0.9),
+                      width: selected ? 1.4 : 1,
                     ),
                   ),
                   child: Row(
@@ -330,12 +325,7 @@ class CheckoutPaymentCard extends StatelessWidget {
             );
           }),
           Padding(
-            padding: EdgeInsets.fromLTRB(
-              r.rw(16),
-              0,
-              r.rw(16),
-              r.rh(14),
-            ),
+            padding: EdgeInsets.fromLTRB(r.rw(16), 0, r.rw(16), r.rh(14)),
             child: Row(
               children: [
                 Icon(
@@ -490,54 +480,61 @@ class CheckoutBottomBar extends StatelessWidget {
               ),
             ),
             HGapPx(12),
-            FilledButton(
-              onPressed: isLoading ? null : onProceed,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.homeNavActive,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor:
-                    AppColors.homeNavActive.withValues(alpha: 0.5),
-                minimumSize: Size(r.rw(168), r.rh(48)),
-                padding: EdgeInsets.symmetric(horizontal: r.rw(18)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(r.radiusLg),
+            Flexible(
+              flex: 2,
+              child: FilledButton(
+                onPressed: isLoading ? null : onProceed,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.navy,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: AppColors.homeNavActive.withValues(
+                    alpha: 0.5,
+                  ),
+                  minimumSize: Size(r.rw(168), r.rh(48)),
+                  padding: EdgeInsets.symmetric(horizontal: r.rw(18)),
+                  shape: const StadiumBorder(),
                 ),
-              ),
-              child: isLoading
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: r.rw(18),
-                          height: r.rw(18),
-                          child: const CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: Colors.white,
-                          ),
-                        ),
-                        if (loadingLabel != null && loadingLabel!.isNotEmpty) ...[
-                          HGapPx(8),
-                          Flexible(
-                            child: Text(
-                              loadingLabel!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
-                                fontSize: r.sp(13),
-                                fontWeight: FontWeight.w700,
-                              ),
+                child: isLoading
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: r.rw(18),
+                            height: r.rw(18),
+                            child: const CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
                             ),
                           ),
+                          if (loadingLabel != null &&
+                              loadingLabel!.isNotEmpty) ...[
+                            HGapPx(8),
+                            Flexible(
+                              child: Text(
+                                loadingLabel!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: r.sp(13),
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
-                    )
-                  : Text(
-                      'Place order ${CartFormatters.inr(totalPayable)}',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(15),
-                        fontWeight: FontWeight.w700,
+                      )
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Place order  •  ${CartFormatters.inr(totalPayable)}',
+                          maxLines: 1,
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(15),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
-                    ),
+              ),
             ),
           ],
         ),

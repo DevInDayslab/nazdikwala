@@ -18,7 +18,12 @@ class ExploreHeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.maxExtent,
     required this.minExtent,
     this.vsync,
+    this.scrollableCompactTabs = false,
   });
+
+  /// When true the collapsed strip scrolls sideways with label-sized pills
+  /// instead of squeezing every tab into an equal slot (for many tabs).
+  final bool scrollableCompactTabs;
 
   final List<HomeFolderTab> tabs;
   final int selectedIndex;
@@ -105,11 +110,17 @@ class ExploreHeaderDelegate extends SliverPersistentHeaderDelegate {
                   opacity: compactOpacity,
                   child: Align(
                     alignment: Alignment.bottomCenter,
-                    child: ExploreCompactTabs(
-                      tabs: tabs,
-                      selectedIndex: selectedIndex,
-                      elevated: overlapsContent || t >= 1,
-                    ),
+                    child: scrollableCompactTabs
+                        ? ScrollableCompactTabs(
+                            tabs: tabs,
+                            selectedIndex: selectedIndex,
+                            elevated: overlapsContent || t >= 1,
+                          )
+                        : ExploreCompactTabs(
+                            tabs: tabs,
+                            selectedIndex: selectedIndex,
+                            elevated: overlapsContent || t >= 1,
+                          ),
                   ),
                 ),
               ),
@@ -125,6 +136,7 @@ class ExploreHeaderDelegate extends SliverPersistentHeaderDelegate {
         minExtent != oldDelegate.minExtent ||
         selectedIndex != oldDelegate.selectedIndex ||
         searchBar != oldDelegate.searchBar ||
+        scrollableCompactTabs != oldDelegate.scrollableCompactTabs ||
         tabs.length != oldDelegate.tabs.length;
   }
 }
@@ -211,6 +223,147 @@ class ExploreCompactTabs extends StatelessWidget {
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Collapsed tab strip for headers with many tabs: label-sized pills in a
+/// horizontal scroller that keeps the selected pill in view.
+class ScrollableCompactTabs extends StatefulWidget {
+  const ScrollableCompactTabs({
+    super.key,
+    required this.tabs,
+    required this.selectedIndex,
+    this.elevated = false,
+  });
+
+  final List<HomeFolderTab> tabs;
+  final int selectedIndex;
+  final bool elevated;
+
+  @override
+  State<ScrollableCompactTabs> createState() => _ScrollableCompactTabsState();
+}
+
+class _ScrollableCompactTabsState extends State<ScrollableCompactTabs> {
+  late List<GlobalKey> _keys = _buildKeys();
+
+  List<GlobalKey> _buildKeys() =>
+      List.generate(widget.tabs.length, (_) => GlobalKey());
+
+  @override
+  void initState() {
+    super.initState();
+    _revealSelected(animate: false);
+  }
+
+  @override
+  void didUpdateWidget(ScrollableCompactTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tabs.length != widget.tabs.length) {
+      _keys = _buildKeys();
+    }
+    if (oldWidget.selectedIndex != widget.selectedIndex) {
+      _revealSelected(animate: true);
+    }
+  }
+
+  void _revealSelected({required bool animate}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final index = widget.selectedIndex;
+      if (index < 0 || index >= _keys.length) return;
+      final target = _keys[index].currentContext;
+      final pill = target?.findRenderObject();
+      if (target == null || pill == null) return;
+      // Scroll only this strip; Scrollable.ensureVisible would also scroll
+      // the page underneath the pinned header.
+      Scrollable.of(target).position.ensureVisible(
+        pill,
+        alignment: 0.5,
+        duration: animate ? const Duration(milliseconds: 260) : Duration.zero,
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(vertical: r.rh(8)),
+      decoration: BoxDecoration(
+        color: AppColors.homeBg,
+        boxShadow: widget.elevated
+            ? const [
+                BoxShadow(
+                  color: AppColors.cardShadow,
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
+              ]
+            : null,
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        padding: EdgeInsets.symmetric(horizontal: r.screenPadding.left),
+        child: Row(
+          children: [
+            for (var i = 0; i < widget.tabs.length; i++) ...[
+              if (i > 0) HGapPx(8),
+              _CompactPill(
+                key: _keys[i],
+                tab: widget.tabs[i],
+                selected: i == widget.selectedIndex,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CompactPill extends StatelessWidget {
+  const _CompactPill({super.key, required this.tab, required this.selected});
+
+  final HomeFolderTab tab;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: tab.onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        padding: EdgeInsets.symmetric(horizontal: r.rw(16), vertical: r.rh(8)),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.navy : AppColors.surface,
+          borderRadius: BorderRadius.circular(r.rw(999)),
+          border: Border.all(
+            color: selected ? AppColors.navy : AppColors.navySoft,
+            width: 1.2,
+          ),
+        ),
+        child: Text(
+          tab.label,
+          maxLines: 1,
+          style: GoogleFonts.inter(
+            fontSize: r.sp(13),
+            height: 1.2,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+            color: selected ? Colors.white : AppColors.navy,
+          ),
         ),
       ),
     );

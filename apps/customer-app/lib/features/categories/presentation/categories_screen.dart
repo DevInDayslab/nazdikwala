@@ -15,6 +15,7 @@ import '../../shell/presentation/main_tab_scope.dart';
 import '../../visual_search/presentation/visual_search_camera_modal.dart';
 import '../data/categories_mock_data.dart';
 import '../data/categories_models.dart';
+import '../../search/presentation/widgets/explore_header.dart';
 import 'widgets/categories_widgets.dart';
 
 class CategoriesScreen extends ConsumerStatefulWidget {
@@ -39,7 +40,8 @@ bool _categoriesInitialLoading({
       pending(shopsDiscovery);
 }
 
-class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
+class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
+    with TickerProviderStateMixin {
   static const _foodCategorySlugs = {
     'restaurant-food',
     'bakery-sweets',
@@ -292,26 +294,33 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
           key: const Key('categories-scroll'),
           physics: const BouncingScrollPhysics(),
           slivers: [
-            PinnedHeaderSliver(
-              child: ColoredBox(
-                color: AppColors.homeBg,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: r.rh(8)),
+            SliverPersistentHeader(
+              pinned: true,
+              floating: true,
+              delegate: ExploreHeaderDelegate(
+                vsync: this,
+                scrollableCompactTabs: true,
+                tabs: [
+                  for (final chip in headerChips)
+                    categoriesFolderTabFor(
+                      chip,
+                      onTap: initialLoading
+                          ? null
+                          : () => _scrollToSection(chip.sectionId),
+                    ),
+                ],
+                selectedIndex: headerChips
+                    .indexWhere((c) => c.sectionId == _selectedSectionId)
+                    .clamp(0, headerChips.length - 1),
+                searchBar: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: r.rw(4)),
                   child: CategoriesSearchBar(
                     onTap: _openSearch,
                     onCameraTap: () => VisualSearchCameraModal.show(context),
                   ),
                 ),
-              ),
-            ),
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: CategoriesChipHeaderDelegate(
-                chips: headerChips,
-                selectedSectionId: _selectedSectionId,
-                onSelected: initialLoading ? (_) {} : _scrollToSection,
-                maxExtent: CategoriesChipHeaderDelegate.maxExtentFor(context),
-                minExtent: CategoriesChipHeaderDelegate.minExtentFor(context),
+                maxExtent: ExploreHeaderDelegate.maxExtentFor(context),
+                minExtent: ExploreHeaderDelegate.minExtentFor(context),
               ),
             ),
             SliverToBoxAdapter(
