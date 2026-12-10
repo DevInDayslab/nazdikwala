@@ -237,7 +237,7 @@ class ProfileQuickStats extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (var i = 0; i < tiles.length; i++) ...[
-              if (i > 0) HGapPx(10),
+              if (i > 0) HGapPx(8),
               Expanded(child: tiles[i]),
             ],
           ],
@@ -267,7 +267,7 @@ class _StatCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final radius = BorderRadius.circular(r.radiusXl);
+    final radius = BorderRadius.circular(r.radiusLg);
 
     return Semantics(
       button: true,
@@ -281,8 +281,8 @@ class _StatCell extends StatelessWidget {
           boxShadow: [
             BoxShadow(
               color: AppColors.cardShadow,
-              blurRadius: 16,
-              offset: const Offset(0, 6),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
             ),
           ],
         ),
@@ -294,23 +294,23 @@ class _StatCell extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 r.rw(4),
-                r.rh(14),
+                r.rh(10),
                 r.rw(4),
-                r.rh(12),
+                r.rh(10),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  ProfileIconTile(icon: icon),
-                  VGapPx(10),
+                  Icon(icon, size: r.sp(20), color: AppColors.navy),
+                  VGapPx(6),
                   Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
-                      fontSize: r.sp(12.5),
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary,
+                      fontSize: r.sp(12),
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.navy,
                     ),
                   ),
                   VGapPx(2),
@@ -318,7 +318,7 @@ class _StatCell extends StatelessWidget {
                     _ProfileSkeletonBar(
                       key: skeletonKey,
                       width: r.rw(22),
-                      height: r.sp(17),
+                      height: r.sp(14),
                     )
                   else
                     Text(
@@ -326,7 +326,7 @@ class _StatCell extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
-                        fontSize: r.sp(17),
+                        fontSize: r.sp(13.5),
                         fontWeight: FontWeight.w800,
                         color: AppColors.brandOrange,
                         height: 1.2,
@@ -407,69 +407,161 @@ class ProfilePremiumBanner extends StatelessWidget {
     }
 
     final r = context.r;
+    final radius = BorderRadius.circular(r.radiusXl);
 
     return Padding(
       padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onUpgrade,
-          borderRadius: BorderRadius.circular(r.radiusLg),
-          child: Ink(
-            padding: EdgeInsets.fromLTRB(
-              r.rw(14),
-              r.rh(14),
-              r.rw(12),
-              r.rh(14),
+      child: Semantics(
+        button: true,
+        label: 'Go Premium. City-wide search and price history',
+        excludeSemantics: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFFF8A3D), AppColors.brandOrange],
             ),
-            decoration: BoxDecoration(
-              color: AppColors.promoProBg,
-              borderRadius: BorderRadius.circular(r.radiusLg),
-              border: Border.all(
-                color: AppColors.homeNavActive.withValues(alpha: 0.12),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.brandOrange.withValues(alpha: 0.32),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
               ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  LucideIcons.crown,
-                  size: r.sp(24),
-                  color: AppColors.brandOrange,
-                ),
-                HGapPx(10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Go Premium',
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(14),
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: radius,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: onUpgrade,
+                child: Stack(
+                  children: [
+                    Positioned(
+                      right: r.rw(-24),
+                      top: r.rh(-30),
+                      child: _PremiumGlow(size: r.rw(110)),
+                    ),
+                    Positioned(
+                      right: r.rw(60),
+                      bottom: r.rh(-40),
+                      child: _PremiumGlow(size: r.rw(70)),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        r.rw(14),
+                        r.rh(16),
+                        r.rw(14),
+                        r.rh(16),
                       ),
-                      VGapPx(2),
-                      Text(
-                        'City-wide search & price history',
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(12),
-                          fontWeight: FontWeight.w400,
-                          color: AppColors.textMuted,
-                        ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: r.rw(46),
+                            height: r.rw(46),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.1),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: Icon(
+                              LucideIcons.crown,
+                              size: r.sp(22),
+                              color: AppColors.brandOrange,
+                            ),
+                          ),
+                          HGapPx(12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Go Premium',
+                                  style: GoogleFonts.inter(
+                                    fontSize: r.sp(17),
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                VGapPx(2),
+                                Text(
+                                  'City-wide search & price history',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    fontSize: r.sp(12.5),
+                                    fontWeight: FontWeight.w500,
+                                    color: Colors.white.withValues(alpha: 0.9),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          HGapPx(8),
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: r.rw(12),
+                              vertical: r.rh(8),
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Upgrade',
+                                  style: GoogleFonts.inter(
+                                    fontSize: r.sp(12.5),
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.brandOrange,
+                                  ),
+                                ),
+                                HGapPx(4),
+                                Icon(
+                                  LucideIcons.arrowRight,
+                                  size: r.sp(14),
+                                  color: AppColors.brandOrange,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                Icon(
-                  LucideIcons.chevronRight,
-                  size: r.sp(16),
-                  color: AppColors.textMuted,
-                ),
-              ],
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _PremiumGlow extends StatelessWidget {
+  const _PremiumGlow({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white.withValues(alpha: 0.12),
       ),
     );
   }
