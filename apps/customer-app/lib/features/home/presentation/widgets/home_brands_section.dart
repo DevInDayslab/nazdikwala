@@ -83,7 +83,7 @@ class HomeBrandsSection extends StatelessWidget {
         VGapPx(12),
         SizedBox(
           // Extra room below so the chip shadow isn't clipped.
-          height: _BrandChip.size(r) + r.rw(12),
+          height: _BrandChip.size(r) + r.rw(36),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
@@ -113,7 +113,7 @@ class _BrandChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
     final d = size(r);
-    final logo = r.rw(32);
+    final logo = r.rw(36);
     final dpr = MediaQuery.devicePixelRatioOf(context);
 
     final fallback = Center(
@@ -128,7 +128,7 @@ class _BrandChip extends StatelessWidget {
       ),
     );
 
-    return Tooltip(
+    final chip = Tooltip(
       message: brand.name,
       child: Container(
         width: d,
@@ -151,20 +151,53 @@ class _BrandChip extends StatelessWidget {
             customBorder: const CircleBorder(),
             onTap: onTap,
             child: Center(
-              child: CachedNetworkImage(
-                imageUrl: brand.resolvedLogoUrl,
-                width: logo,
-                height: logo,
-                fit: BoxFit.contain,
-                memCacheWidth: cachePx(logo, dpr),
-                fadeInDuration: const Duration(milliseconds: 150),
-                placeholder: (_, _) => fallback,
-                errorWidget: (_, _, _) => fallback,
-              ),
+              child: brand.logoAsset != null
+                  ? Image.asset(
+                      brand.logoAsset!,
+                      // Wider than tall: square marks are capped by height,
+                      // wordmarks (Samsung, Sony) by width, so both read.
+                      width: r.rw(46),
+                      height: r.rw(30),
+                      fit: BoxFit.contain,
+                      cacheWidth: cachePx(r.rw(46), dpr),
+                      errorBuilder: (_, _, _) => fallback,
+                    )
+                  : CachedNetworkImage(
+                      imageUrl: brand.resolvedLogoUrl,
+                      width: logo,
+                      height: logo,
+                      fit: BoxFit.contain,
+                      memCacheWidth: cachePx(logo, dpr),
+                      fadeInDuration: const Duration(milliseconds: 150),
+                      placeholder: (_, _) => fallback,
+                      errorWidget: (_, _, _) => fallback,
+                    ),
             ),
           ),
         ),
       ),
+    );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        chip,
+        SizedBox(height: r.rw(6)),
+        SizedBox(
+          width: d + r.rw(8),
+          child: Text(
+            brand.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(11),
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -106,6 +106,7 @@ flutter:
     - assets/branding/
     - assets/images/home/
     - assets/images/home/icons3d/
+    - assets/images/home/brands/
     - assets/images/categories/
     - assets/config/
 
