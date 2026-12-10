@@ -16,7 +16,7 @@ class MessagesIconButton extends ConsumerWidget {
     final r = context.r;
     final unreadCount = ref.watch(messagesUnreadBadgeProvider);
 
-    final visualSize = r.rw(38);
+    final visualSize = r.rw(42);
     final tapSize = visualSize < 48 ? 48.0 : visualSize;
 
     return Material(
@@ -24,7 +24,7 @@ class MessagesIconButton extends ConsumerWidget {
       child: InkWell(
         key: const Key('messages-icon-button'),
         onTap: () => openMessages(context),
-        customBorder: const CircleBorder(),
+        borderRadius: BorderRadius.circular(r.radiusMd),
         child: SizedBox(
           width: tapSize,
           height: tapSize,
@@ -33,18 +33,8 @@ class MessagesIconButton extends ConsumerWidget {
               width: visualSize,
               height: visualSize,
               decoration: BoxDecoration(
-                color: AppColors.surface,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: AppColors.border.withValues(alpha: 0.7),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: r.rw(6),
-                    offset: Offset(0, r.rh(2)),
-                  ),
-                ],
+                color: AppColors.navySoft,
+                borderRadius: BorderRadius.circular(r.radiusMd),
               ),
               child: Stack(
                 clipBehavior: Clip.none,
@@ -52,8 +42,8 @@ class MessagesIconButton extends ConsumerWidget {
                 children: [
                   Icon(
                     LucideIcons.messageCircle,
-                    size: r.iconSm,
-                    color: AppColors.homeNavActive,
+                    size: r.sp(19),
+                    color: AppColors.navy,
                   ),
                   if (unreadCount > 0)
                     Positioned(
@@ -64,7 +54,7 @@ class MessagesIconButton extends ConsumerWidget {
                         height: r.rw(16),
                         padding: EdgeInsets.symmetric(horizontal: r.rw(4)),
                         decoration: BoxDecoration(
-                          color: AppColors.error,
+                          color: AppColors.brandOrange,
                           borderRadius: BorderRadius.circular(r.rw(999)),
                           border: Border.all(
                             color: AppColors.surface,

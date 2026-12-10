@@ -16,7 +16,11 @@ class ChatHeader extends StatelessWidget {
     this.onCall,
     this.onInfo,
     this.onMore,
+    this.onProfileTap,
   });
+
+  /// Opens the peer's profile (the shop page) from the avatar or name.
+  final VoidCallback? onProfileTap;
 
   final Conversation conversation;
   final VoidCallback onBack;
@@ -31,7 +35,7 @@ class ChatHeader extends StatelessWidget {
     return Container(
       padding: EdgeInsets.fromLTRB(
         r.headerLeadingInset,
-        r.rh(8),
+        MediaQuery.paddingOf(context).top + r.rh(8),
         r.rw(10),
         r.rh(14),
       ),
@@ -39,10 +43,7 @@ class ChatHeader extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            AppColors.homeNavActive,
-            AppColors.homeNavActive.withValues(alpha: 0.92),
-          ],
+          colors: [AppColors.navy, AppColors.navy],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(r.radiusXl),
@@ -60,51 +61,66 @@ class ChatHeader extends StatelessWidget {
         children: [
           AppBackButton(onPressed: onBack, color: Colors.white),
           SizedBox(width: r.headerBackGap),
-          ConversationAvatar(
-            conversation: conversation,
-            size: avatarSize,
-            onDarkHeader: true,
-            showOnlineIndicator: conversation.kind == ConversationKind.seller,
-          ),
-          HGapPx(10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  conversation.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(16),
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
-                ),
-                if (conversation.presenceLabel.isNotEmpty) ...[
-                  VGapPx(3),
-                  Text(
-                    conversation.presenceLabel,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(11),
-                      fontWeight: FontWeight.w500,
-                      color: conversation.isOnline
-                          ? const Color(0xFF86EFAC)
-                          : Colors.white.withValues(alpha: 0.75),
+            child: Semantics(
+              button: onProfileTap != null,
+              label: onProfileTap != null ? 'Open shop details' : null,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onProfileTap,
+                child: Row(
+                  children: [
+                    ConversationAvatar(
+                      conversation: conversation,
+                      size: avatarSize,
+                      onDarkHeader: true,
+                      showOnlineIndicator:
+                          conversation.kind == ConversationKind.seller,
                     ),
-                  ),
-                ],
-              ],
+                    HGapPx(10),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            conversation.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(16),
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                          if (conversation.presenceLabel.isNotEmpty) ...[
+                            VGapPx(3),
+                            Text(
+                              conversation.presenceLabel,
+                              style: GoogleFonts.inter(
+                                fontSize: r.sp(11),
+                                fontWeight: FontWeight.w500,
+                                color: conversation.isOnline
+                                    ? const Color(0xFF86EFAC)
+                                    : Colors.white.withValues(alpha: 0.75),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
           if (onCall != null)
             _HeaderActionButton(icon: LucideIcons.phone, onTap: onCall!),
           if (onInfo != null) ...[
-            HGapPx(4),
+            HGapPx(8),
             _HeaderActionButton(icon: LucideIcons.info, onTap: onInfo!),
           ],
           if (onMore != null) ...[
-            HGapPx(4),
+            HGapPx(8),
             _HeaderActionButton(icon: LucideIcons.flag, onTap: onMore!),
           ],
         ],
@@ -130,9 +146,9 @@ class _HeaderActionButton extends StatelessWidget {
         onTap: onTap,
         customBorder: const CircleBorder(),
         child: SizedBox(
-          width: r.rw(36),
-          height: r.rw(36),
-          child: Icon(icon, size: r.sp(16), color: Colors.white),
+          width: r.rw(40),
+          height: r.rw(40),
+          child: Icon(icon, size: r.sp(18), color: Colors.white),
         ),
       ),
     );

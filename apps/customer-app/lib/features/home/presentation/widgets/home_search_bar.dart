@@ -70,7 +70,7 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
       padding: EdgeInsets.symmetric(horizontal: r.rw(12)),
       child: Container(
         width: double.infinity,
-        padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(6), r.rw(6), r.rh(6)),
+        padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(2), r.rw(6), r.rh(2)),
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(r.rw(28)),
@@ -167,7 +167,7 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
                       focusedBorder: InputBorder.none,
                       filled: false,
                       fillColor: Colors.transparent,
-                      contentPadding: EdgeInsets.symmetric(vertical: r.rh(10)),
+                      contentPadding: EdgeInsets.symmetric(vertical: r.rh(7)),
                     ),
                   ),
                 ],
@@ -186,6 +186,7 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
             const _BarDivider(),
             SearchBarCameraSearchIcon(
               controller: widget.controller,
+              size: 32,
               onCameraTap:
                   widget.onCameraTap ??
                   () => VisualSearchCameraModal.show(context),
@@ -227,8 +228,8 @@ class _BarIcon extends StatelessWidget {
         onTap: onTap,
         radius: r.rw(20),
         child: SizedBox(
-          width: r.rw(36),
-          height: r.rw(36),
+          width: r.rw(32),
+          height: r.rw(32),
           child: Icon(icon, size: r.iconMd, color: AppColors.navy),
         ),
       ),

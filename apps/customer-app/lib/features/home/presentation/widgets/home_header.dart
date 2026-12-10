@@ -182,29 +182,19 @@ class _CircleIconButton extends StatelessWidget {
     final r = context.r;
     return InkWell(
       onTap: onTap,
-      customBorder: const CircleBorder(),
+      borderRadius: BorderRadius.circular(r.radiusMd),
       child: SizedBox(
         width: 48,
         height: 48,
         child: Center(
           child: Container(
-            width: r.rw(38),
-            height: r.rw(38),
+            width: r.rw(42),
+            height: r.rw(42),
             decoration: BoxDecoration(
-              color: AppColors.surface,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.border.withValues(alpha: 0.7),
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: AppColors.cardShadow,
-                  blurRadius: 6,
-                  offset: Offset(0, 2),
-                ),
-              ],
+              color: AppColors.navySoft,
+              borderRadius: BorderRadius.circular(r.radiusMd),
             ),
-            child: Icon(icon, size: r.iconSm, color: AppColors.navy),
+            child: Icon(icon, size: r.sp(19), color: AppColors.navy),
           ),
         ),
       ),

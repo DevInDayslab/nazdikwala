@@ -33,18 +33,46 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
   static const _autoPlayInterval = Duration(seconds: 4);
   static const _animDuration = Duration(milliseconds: 450);
 
+  /// Virtual pages per real slide set, so the carousel can always move
+  /// forward and wrap from the last slide straight into the first.
+  static const _loopMultiplier = 10000;
+
   late final PageController _pageController;
   Timer? _autoPlayTimer;
   int _index = 0;
+  int _page = 0;
+
+  int get _slideCount =>
+      widget.banners.isEmpty ? _houseSlides.length : widget.banners.length;
+
+  bool get _loops => _slideCount > 1;
 
   @override
   void initState() {
     super.initState();
-    _pageController = PageController();
+    _page = _loops ? _slideCount * (_loopMultiplier ~/ 2) : 0;
+    _pageController = PageController(initialPage: _page);
     _startAutoPlay();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _trackVisibleBanner(0);
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeSponsoredBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldCount = oldWidget.banners.isEmpty
+        ? _houseSlides.length
+        : oldWidget.banners.length;
+    if (oldCount == _slideCount) return;
+    _index = 0;
+    _page = _loops ? _slideCount * (_loopMultiplier ~/ 2) : 0;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _pageController.hasClients) {
+        _pageController.jumpToPage(_page);
+      }
+    });
+    _startAutoPlay();
   }
 
   @override
@@ -56,27 +84,24 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
 
   void _startAutoPlay() {
     _autoPlayTimer?.cancel();
-    if ((widget.banners.isEmpty ? _houseSlides.length : widget.banners.length) <
-        2) {
-      return;
-    }
+    if (!_loops) return;
 
     _autoPlayTimer = Timer.periodic(_autoPlayInterval, (_) {
       if (!mounted || !_pageController.hasClients) return;
-      final count = widget.banners.isEmpty
-          ? _houseSlides.length
-          : widget.banners.length;
-      final next = (_index + 1) % count;
       _pageController.animateToPage(
-        next,
+        _page + 1,
         duration: _animDuration,
         curve: Curves.easeInOutCubic,
       );
     });
   }
 
-  void _onPageChanged(int index) {
-    setState(() => _index = index);
+  void _onPageChanged(int page) {
+    final index = page % _slideCount;
+    setState(() {
+      _page = page;
+      _index = index;
+    });
     _trackVisibleBanner(index);
     _startAutoPlay();
   }
@@ -118,9 +143,12 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
                 height: r.rw(150),
                 child: PageView.builder(
                   controller: _pageController,
-                  itemCount: slideCount,
+                  itemCount: slideCount > 1
+                      ? slideCount * _loopMultiplier
+                      : slideCount,
                   onPageChanged: _onPageChanged,
-                  itemBuilder: (context, index) {
+                  itemBuilder: (context, page) {
+                    final index = page % slideCount;
                     if (banners.isEmpty) {
                       return _HouseSlide(data: _houseSlides[index]);
                     }
