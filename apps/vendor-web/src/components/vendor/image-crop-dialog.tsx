@@ -193,7 +193,7 @@ export function ImageCropDialog({
         : "image-crop-viewport--rounded";
 
   async function saveCrop() {
-    if (!imageSize || !viewportReady || saving || busy) return;
+    if (!workingSrc || !imageSize || !viewportReady || saving || busy) return;
     setSaving(true);
     try {
       const transform: CropTransform = {

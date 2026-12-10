@@ -26,13 +26,13 @@ export function BillingBabaRotateConfirmDialog({
       >
         <h3 id="bb-rotate-title">Rotate partner credentials?</h3>
         <p className="muted" style={{ lineHeight: 1.5, marginTop: 8 }}>
-          This updates <strong>only Nazdikwala&apos;s inbound verification</strong> for
+          This updates <strong>only Gloxal&apos;s inbound verification</strong> for
           Billing Baba traffic. Billing Baba must be given the new secret separately
-          (or rotate on the Billing Baba side). Otherwise Billing Baba → Nazdikwala
+          (or rotate on the Billing Baba side). Otherwise Billing Baba → Gloxal
           webhooks may be rejected after the 24-hour grace window.
         </p>
         <p className="muted" style={{ lineHeight: 1.5, marginTop: 8 }}>
-          Outbound calls from Nazdikwala to Billing Baba keep using the existing
+          Outbound calls from Gloxal to Billing Baba keep using the existing
           outbound secret until coordinated on both sides.
         </p>
         <div className="actions-row" style={{ marginTop: 20 }}>
@@ -86,12 +86,12 @@ export function BillingBabaRotateRevealDialog({
       >
         <h3 id="bb-rotate-reveal-title">Credentials rotated</h3>
         <p className="muted" style={{ lineHeight: 1.5, marginTop: 8 }}>
-          Grace window ends: <strong>{graceLabel}</strong>. Until then, Nazdikwala
+          Grace window ends: <strong>{graceLabel}</strong>. Until then, Gloxal
           accepts both the previous and new inbound secrets.
         </p>
         <p className="muted" style={{ lineHeight: 1.5, marginTop: 8 }}>
           Share the new secret with Billing Baba operators if they must sign inbound
-          traffic to Nazdikwala. This screen will not show the secret again.
+          traffic to Gloxal. This screen will not show the secret again.
         </p>
         {partnerSecret ? (
           <div style={{ marginTop: 16 }}>

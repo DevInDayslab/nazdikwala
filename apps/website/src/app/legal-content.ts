@@ -1,4 +1,4 @@
-// Legal documents for gloxal.vercel.app. Written from what the Gloxal customer
+// Legal documents for www.gloxal.com. Written from what the Gloxal customer
 // and Gloxal Partner apps actually do (phone/Apple/Google sign-in, location,
 // photos, chat with report + block, Razorpay payments, push notifications).
 // Have counsel review before wider launch and add the registered entity name

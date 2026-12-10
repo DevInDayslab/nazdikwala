@@ -476,6 +476,9 @@ export function BillingBabaIntegrationView() {
             onDisconnect={() => void handleDisconnect()}
             onReconnect={() => void handleReconnect()}
             onResync={() => void handleResync()}
+            onTestConnection={() => void handleTestConnection()}
+            onRotateCredentials={openRotateConfirm}
+            showRotate={status?.vendorRotateEnabled === true}
             status={status}
             vendor={vendor}
           />

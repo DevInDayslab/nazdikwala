@@ -13,6 +13,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun run src/db/migrate.ts",
     "db:seed": "bun run src/db/seed.ts",
+    "db:seed-regions": "bun run src/db/seed-regions.ts",
     "db:bootstrap-admin": "bun run scripts/bootstrap-admin.ts",
     "db:seed-bb-platform-secrets": "bun run scripts/seed-acceptance-platform-secrets.ts",
     "env:sync-integration-railway": "python3 scripts/sync-integration-env-from-railway.py",

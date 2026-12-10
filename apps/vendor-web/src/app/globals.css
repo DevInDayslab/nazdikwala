@@ -1,19 +1,21 @@
 :root {
-  --brand: #ff6a00;
+  --brand: #2e3192;
   --brand-orange: var(--brand);
-  --brand-light: #fff4ea;
+  --brand-light: #eeedfa;
+  --brand-night: #17123f;
+  --brand-accent: #ffb32c;
   --nazdikwala-orange: var(--brand);
   --info: #7c3aed;
   --info-light: #f5f3ff;
-  --vendor-navy: #0f172a;
-  --vendor-navy-card: #1e293b;
-  --background: #f4f6fb;
-  --foreground: #0f172a;
+  --vendor-navy: #17123f;
+  --vendor-navy-card: #231b5a;
+  --background: #f8f5ef;
+  --foreground: #1b1740;
   --surface: #ffffff;
-  --border: #e2e8f0;
-  --muted: #64748b;
+  --border: #e7e2da;
+  --muted: #5b567a;
   --primary: var(--brand);
-  --primary-hover: #e85f00;
+  --primary-hover: #24267a;
   --danger: #ef4444;
   --success: #16a34a;
   --success-bg: #ecfdf5;
@@ -25,8 +27,8 @@
   --sidebar-fg: var(--foreground);
   --sidebar-muted: var(--muted);
   --sidebar-border: var(--border);
-  --sidebar-active-bg: var(--success-bg);
-  --sidebar-active-fg: var(--success);
+  --sidebar-active-bg: var(--brand-light);
+  --sidebar-active-fg: var(--brand);
 }
 
 html {
@@ -43,9 +45,15 @@ body {
   min-height: 100%;
   color: var(--foreground);
   background: var(--background);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-body), Arial, Helvetica, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display), var(--font-body), Arial, sans-serif;
 }
 
 * {
@@ -390,7 +398,7 @@ select option {
 }
 
 .nav-link.active .nav-link-icon {
-  color: var(--success);
+  color: var(--brand);
 }
 
 .nav-link:hover {
@@ -2139,15 +2147,34 @@ h2 {
 .login-page {
   min-height: 100vh;
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
   padding: 24px 20px 40px;
   background:
-    radial-gradient(
-      ellipse 120% 80% at 50% -20%,
-      var(--brand-light) 0%,
-      transparent 55%
-    ),
-    var(--background);
+    radial-gradient(520px 420px at 78% 30%, #5a3fd066, transparent 70%),
+    radial-gradient(460px 340px at 0% 105%, #ffb32c38, transparent 70%),
+    linear-gradient(90deg, transparent 119px, #ffffff0a 119px 121px, transparent 121px) 0 0 /
+      160px 100%,
+    linear-gradient(transparent 99px, #ffffff0a 99px 101px, transparent 101px) 0 0 / 100% 140px,
+    var(--brand-night);
+}
+
+.login-page .login-card {
+  border: 0;
+  border-top: 6px solid var(--brand-accent);
+  border-radius: 24px;
+  box-shadow: 0 30px 70px -24px #05021ccc;
+}
+
+.login-site-link {
+  color: #bfbade;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.login-site-link:hover {
+  color: #ffffff;
 }
 
 .login-card,
@@ -2160,7 +2187,7 @@ h2 {
 }
 
 .login-card {
-  width: min(440px, 100%);
+  width: min(440px, calc(100vw - 40px));
   padding: 32px 28px 28px;
 }
 
@@ -2368,6 +2395,30 @@ h2 {
 
 .login-form {
   gap: 16px;
+  /* Let fields shrink; the fixed-width captcha must not widen the card. */
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 440px) {
+  .login-page {
+    padding-inline: 10px;
+  }
+
+  .login-page .login-card {
+    width: calc(100vw - 20px);
+    padding: 24px 14px 22px;
+  }
+
+  .login-page .login-captcha-panel {
+    padding-inline: 6px;
+  }
+}
+
+/* The security check is about 300px wide; scale it on the narrowest phones. */
+@media (max-width: 359px) {
+  .login-page .login-captcha-mount {
+    zoom: 0.86;
+  }
 }
 
 .field span {
@@ -2463,7 +2514,7 @@ h2 {
 .primary-button {
   background: var(--primary);
   color: #ffffff;
-  box-shadow: 0 4px 14px rgba(255, 106, 43, 0.28);
+  box-shadow: 0 4px 14px rgba(46, 49, 146, 0.28);
 }
 
 .primary-button:hover:not(:disabled) {

@@ -226,7 +226,7 @@ export function VendorLoginForm() {
     <main className="login-page">
       <section className="login-card">
         <header className="login-header">
-          <BrandLogo className="login-logo brand-logo" height={48} />
+          <BrandLogo className="login-logo brand-logo" height={52} variant="wordmark" />
           <p className="login-kicker">Vendor panel</p>
           <h1>Sign in</h1>
           <p className="login-lead">
@@ -399,6 +399,9 @@ export function VendorLoginForm() {
           Gloxal vendor accounts only. Need help? Contact support from the app.
         </p>
       </section>
+      <a className="login-site-link" href="https://www.gloxal.com">
+        ← www.gloxal.com
+      </a>
     </main>
   );
 }

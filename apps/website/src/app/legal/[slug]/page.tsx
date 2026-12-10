@@ -1,9 +1,15 @@
 import { notFound } from 'next/navigation';
 import { Layout, PageHero } from '../../components';
 import { SUPPORT_EMAIL, legalDocs } from '../../legal-content';
+import { legalMeta } from '../../seo';
 
 export function generateStaticParams() {
   return Object.keys(legalDocs).map((slug) => ({ slug }));
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  return legalDocs[slug] ? legalMeta(slug) : {};
 }
 
 const slugId = (h: string) => h.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

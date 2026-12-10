@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { CtaBand, Layout, PageHero } from './components';
+import { VendorDownload } from './download';
+import { Icon, type IconName } from './icons';
 
 export function About() {
   return (
@@ -10,7 +12,7 @@ export function About() {
         lead="Gloxal is the connective layer between people and the places that make a neighbourhood feel like home."
       />
       <section className="section">
-        <div className="prose">
+        <div className="shell narrow prose">
           <p>
             We believe local discovery should be useful, joyful and full of character. The best
             recommendation is often the one a few streets away: a new favourite café, a brilliant
@@ -58,7 +60,7 @@ export function Partners() {
         lead="We partner with people and organisations who care about stronger, more connected communities."
       />
       <section className="section">
-        <div className="prose">
+        <div className="shell narrow prose">
           <p>
             From neighbourhood groups and market associations to thoughtful brands and event
             organisers, partnerships help us bring more useful local context to the people who need
@@ -87,13 +89,13 @@ const sellSteps: [string, string][] = [
   ['Grow', 'Chat with customers, run promotions and see how you’re doing.'],
 ];
 
-const sellFeatures: [string, string][] = [
-  ['Your storefront', 'A page with your photos, hours, location and catalogue.'],
-  ['Order management', 'Accept, prepare and complete orders with instant push alerts.'],
-  ['Customer chat', 'Answer questions and build relationships, with report and block built in.'],
-  ['Ads & promotion', 'Reach more people nearby with campaigns that fit your budget.'],
-  ['Shop QR code', 'Share a QR that opens your Gloxal page in one scan.'],
-  ['Settlements', 'Online payments are collected securely and settled to you.'],
+const sellFeatures: [IconName, string, string][] = [
+  ['store', 'Your storefront', 'A page with your photos, hours, location and catalogue.'],
+  ['bell', 'Order management', 'Accept, prepare and complete orders with instant push alerts.'],
+  ['chat', 'Customer chat', 'Answer questions and build relationships, with report and block built in.'],
+  ['megaphone', 'Ads & promotion', 'Reach more people nearby with campaigns that fit your budget.'],
+  ['qr', 'Shop QR code', 'Share a QR that opens your Gloxal page in one scan.'],
+  ['card', 'Settlements', 'Online payments are collected securely and settled to you.'],
 ];
 
 export function Sell() {
@@ -105,47 +107,78 @@ export function Sell() {
         lead="Put your shop in front of people nearby and run it from one simple app."
       >
         <div className="actions">
-          <Link className="button" href="/contact">
-            Get started
+          <Link className="button lantern large" href="/contact">
+            List your shop <Icon name="arrow" size={18} />
           </Link>
-          <Link className="button outline" href="/vendor-terms">
+          <a className="button glass large" href="#vendor-app">
+            Get the Partner app
+          </a>
+          <Link className="button glass large" href="/dashboard">
+            Vendor sign in
+          </Link>
+          <Link className="button glass large" href="/vendor-terms">
             Read partner terms
           </Link>
         </div>
       </PageHero>
 
       <section className="section">
-        <div className="shell center">
-          <div className="eyebrow">What you get</div>
-          <h2 className="h2">Everything to run your shop.</h2>
-          <div className="cards">
-            {sellFeatures.map(([t, d]) => (
-              <div className="card" key={t}>
+        <div className="shell">
+          <div className="section-head solo" data-reveal>
+            <div>
+              <p className="eyebrow">What you get</p>
+              <h2 className="title">
+                Everything to <em>run your shop.</em>
+              </h2>
+            </div>
+          </div>
+          <div className="grid three">
+            {sellFeatures.map(([icon, t, d]) => (
+              <div className="info-card" key={t} data-reveal>
+                <span className="badge">
+                  <Icon name={icon} />
+                </span>
                 <h3>{t}</h3>
-                <p className="muted">{d}</p>
+                <p>{d}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="section wash">
-        <div className="shell center">
-          <div className="eyebrow">Getting started</div>
-          <h2 className="h2">Live in four steps.</h2>
-          <div className="cards four">
+      <section className="section tinted">
+        <div className="shell">
+          <div className="section-head solo" data-reveal>
+            <div>
+              <p className="eyebrow">Getting started</p>
+              <h2 className="title">
+                Live in <em>four steps.</em>
+              </h2>
+            </div>
+          </div>
+          <ol className="road" data-reveal>
             {sellSteps.map(([t, d], i) => (
-              <div className="card" key={t}>
-                <div className="number">{i + 1}</div>
+              <li key={t}>
+                <span>{`0${i + 1}`}</span>
                 <h3>{t}</h3>
-                <p className="muted">{d}</p>
-              </div>
+                <p>{d}</p>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
-      <CtaBand title="Ready to list your shop?" text="Tell us about your business and we’ll help you get set up." />
+      <section className="section night">
+        <div className="shell">
+          <VendorDownload />
+        </div>
+      </section>
+
+      <CtaBand
+        title="Ready to list your shop?"
+        text="Tell us about your business and we’ll help you get set up."
+        label="List your shop"
+      />
     </Layout>
   );
 }

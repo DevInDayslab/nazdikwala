@@ -138,12 +138,12 @@ export function BillingBabaCatalogPanel({
   }
 
   if (loading) {
-    return <LoadingState label="Loading product links…" />;
+    return <LoadingState embedded />;
   }
 
   return (
     <Panel title="Catalog links & pricing" className="mt-6">
-      {error ? <ErrorState message={error} className="mb-4" /> : null}
+      {error ? <ErrorState message={error} /> : null}
 
       <label className="mb-4 flex cursor-pointer items-start justify-between gap-4 rounded border border-border bg-muted/30 p-3 text-sm">
         <span>
@@ -175,7 +175,7 @@ export function BillingBabaCatalogPanel({
             disabled={busy !== "idle"}
           >
             <option value="BILLING_BABA">Billing Baba sale price</option>
-            <option value="NAZDIKWALA">Nazdikwala only</option>
+            <option value="NAZDIKWALA">Gloxal only</option>
           </select>
         </label>
         <button
@@ -184,7 +184,11 @@ export function BillingBabaCatalogPanel({
           disabled={busy !== "idle"}
           onClick={() => void handlePricingSave()}
         >
-          <BusyButtonLabel busy={busy === "pricing"} label="Save pricing policy" />
+          <BusyButtonLabel
+            busy={busy === "pricing"}
+            busyLabel="Saving…"
+            label="Save pricing policy"
+          />
         </button>
         <button
           type="button"
@@ -192,7 +196,11 @@ export function BillingBabaCatalogPanel({
           disabled={busy === "reconcile"}
           onClick={() => void handleReconcile()}
         >
-          <BusyButtonLabel busy={busy === "reconcile"} label="Run catalog match" />
+          <BusyButtonLabel
+            busy={busy === "reconcile"}
+            busyLabel="Matching…"
+            label="Run catalog match"
+          />
         </button>
       </div>
 
@@ -247,7 +255,7 @@ export function BillingBabaCatalogPanel({
                     >
                       <option value="">Inherit default</option>
                       <option value="BILLING_BABA">Billing Baba</option>
-                      <option value="NAZDIKWALA">Nazdikwala</option>
+                      <option value="NAZDIKWALA">Gloxal</option>
                     </select>
                   </td>
                 </tr>

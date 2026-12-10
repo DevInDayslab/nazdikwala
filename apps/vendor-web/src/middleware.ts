@@ -3,11 +3,23 @@ import type { NextRequest } from "next/server";
 
 const PUBLIC_PATHS = ["/login"];
 
+/** Logo and icon files the sign-in page needs before there is a session. */
+const PUBLIC_FILES = new Set([
+  "/icon.png",
+  "/apple-icon.png",
+  "/gloxal-logo.png",
+  "/gloxal-wordmark.png",
+]);
+
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Dev HMR WebSockets (`/_next/hmr`, turbopack, webpack) must not hit auth middleware.
-  if (pathname.startsWith("/_next/") || pathname === "/favicon.ico") {
+  if (
+    pathname.startsWith("/_next/") ||
+    pathname === "/favicon.ico" ||
+    PUBLIC_FILES.has(pathname)
+  ) {
     return NextResponse.next();
   }
 

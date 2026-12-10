@@ -86,6 +86,9 @@ type BillingBabaConnectedPanelProps = {
   onReconnect: () => void;
   onResync: () => void;
   onDisconnect: () => void;
+  onTestConnection: () => void;
+  onRotateCredentials: () => void;
+  showRotate: boolean;
 };
 
 export function BillingBabaConnectedPanel({
@@ -98,6 +101,9 @@ export function BillingBabaConnectedPanel({
   onReconnect,
   onResync,
   onDisconnect,
+  onTestConnection,
+  onRotateCredentials,
+  showRotate,
 }: BillingBabaConnectedPanelProps) {
   const businessName = displayBusinessName(status) ?? vendor?.name ?? "Your store";
   const vendorPhoto = resolveMediaUrl(vendor?.imageUrl);
@@ -240,6 +246,9 @@ export function BillingBabaConnectedPanel({
         isBusy={busy}
         onDisconnect={onDisconnect}
         onResync={onResync}
+        onTestConnection={onTestConnection}
+        onRotateCredentials={onRotateCredentials}
+        showRotate={showRotate}
       />
     </div>
   );
