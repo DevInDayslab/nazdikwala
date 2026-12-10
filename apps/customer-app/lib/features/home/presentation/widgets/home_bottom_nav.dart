@@ -124,7 +124,9 @@ class _NativeIosNavState extends State<_NativeIosNav> {
               child: CNTabBar(
                 // Recreated when a sub-page opens/closes: the plugin can't update
                 // to "no selection" in place, but starts cleanly with it.
-                key: ValueKey('home-native-tab-bar-${widget.onSubPage}'),
+                key: ValueKey(
+                  'home-native-tab-bar-${widget.onSubPage || index < 0}',
+                ),
                 items: [
                   const CNTabBarItem(
                     label: 'Home',

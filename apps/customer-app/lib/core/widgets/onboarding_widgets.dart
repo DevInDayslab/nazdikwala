@@ -42,6 +42,30 @@ class OnboardingHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
 
+    // No progress steps: keep the back chevron on the same row as the logo.
+    if (totalSteps == 0) {
+      return Stack(
+        alignment: Alignment.center,
+        children: [
+          const OnboardingBrandBar(),
+          if (onBack != null)
+            Positioned(
+              left: r.rw(4),
+              top: r.rh(12) + r.rw(22) - 24,
+              child: IconButton(
+                onPressed: onBack,
+                tooltip: 'Back',
+                icon: Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  size: r.rw(20),
+                  color: AppColors.navy,
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -252,10 +276,7 @@ class FeatureCard extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: r.w(0.041),
-        vertical: r.h(0.017),
-      ),
+      padding: EdgeInsets.symmetric(horizontal: r.w(0.041), vertical: r.rh(11)),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(r.rw(14)),
@@ -263,12 +284,13 @@ class FeatureCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, color: iconColor, size: r.sp(22)),
+          Icon(icon, color: iconColor, size: r.sp(20)),
           HGapPx(14),
           Expanded(
             child: Text(
               label,
               style: r.bodyLarge.copyWith(
+                fontSize: r.sp(14),
                 fontWeight: FontWeight.w500,
                 color: AppColors.textPrimary,
               ),

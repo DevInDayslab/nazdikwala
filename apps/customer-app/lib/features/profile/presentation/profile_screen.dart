@@ -1,4 +1,7 @@
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+import 'dart:math' as math;
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -85,9 +88,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Widget build(BuildContext context) {
     final profile = ref.watch(profileProvider);
     final onboarding = ref.watch(onboardingProvider);
-    final name = profile.name.isNotEmpty
-        ? profile.name
-        : onboarding.fullName;
+    final name = profile.name.isNotEmpty ? profile.name : onboarding.fullName;
     final phone = ProfileScreen.formatPhone(
       profile.phone.isNotEmpty ? profile.phone : onboarding.phoneNumber,
     );
@@ -95,7 +96,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final ordersCount = AppConfig.useApi
         ? profile.ordersCount
         : (OrdersMockData.activeOrders.length +
-            OrdersMockData.pastOrders.length);
+              OrdersMockData.pastOrders.length);
     final savedCount = profile.savedItemsCount;
     final avatarUrl = profile.profileImageUrl;
 
@@ -105,208 +106,228 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       tab: HomeNavItem.profile,
       keepChildWhenInactive: true,
       child: Scaffold(
-      backgroundColor: AppColors.homeBg,
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          physics: const BouncingScrollPhysics(),
-          // Clear the floating tab bar.
-          padding: EdgeInsets.only(
-            bottom: r.rh(24) + 110 + MediaQuery.paddingOf(context).bottom,
-          ),
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                r.screenPadding.left,
-                r.rh(8),
-                r.screenPadding.right,
-                0,
-              ),
-              child: Text(
-                'Profile',
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(22),
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                  height: 1.15,
+        backgroundColor: AppColors.homeBg,
+        body: SafeArea(
+          bottom: false,
+          child: ListView(
+            physics: const BouncingScrollPhysics(),
+            // Clear the floating tab bar.
+            padding: EdgeInsets.only(
+              bottom: r.rh(24) + 110 + MediaQuery.paddingOf(context).bottom,
+            ),
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  math.max(0, r.screenPadding.left - 12),
+                  r.rh(8),
+                  r.screenPadding.right,
+                  0,
+                ),
+                child: Row(
+                  children: [
+                    Semantics(
+                      label: 'Back',
+                      button: true,
+                      child: CupertinoButton(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(44, 44),
+                        onPressed: () => context.canPop()
+                            ? context.pop()
+                            : context.go(AppRoutes.home),
+                        child: Icon(
+                          CupertinoIcons.back,
+                          size: r.sp(26),
+                          color: AppColors.navy,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      'Profile',
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(22),
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                        height: 1.15,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            VGapPx(16),
-            ProfileHeroCard(
-              name: name.isNotEmpty ? name : 'Your profile',
-              phone: phone.isNotEmpty ? phone : 'Phone not available',
-              email: profile.email,
-              avatarUrl: avatarUrl,
-              isPremium: profile.isPremium,
-              onEdit: () => context.push(AppRoutes.profileEdit),
-            ),
-            VGapPx(14),
-            ProfileQuickStats(
-              ordersCount: ordersCount,
-              wishlistCount: savedCount,
-              wishlistLabel: AppConfig.useApi ? 'Saved' : 'Wishlist',
-              ordersLoading: ordersLoading,
-              onOrdersTap: () => context.push(AppRoutes.orders),
-              onWishlistTap: () => context.push(AppRoutes.profileWishlist),
-            ),
-            VGapPx(14),
-            // Premium is a digital subscription paid via Razorpay; on iOS App
-            // Store guideline 3.1.1 requires In-App Purchase, so hide it there.
-            if (defaultTargetPlatform != TargetPlatform.iOS) ...[
-              ProfilePremiumBanner(
+              VGapPx(16),
+              ProfileHeroCard(
+                name: name.isNotEmpty ? name : 'Your profile',
+                phone: phone.isNotEmpty ? phone : 'Phone not available',
+                email: profile.email,
+                avatarUrl: avatarUrl,
                 isPremium: profile.isPremium,
-                onUpgrade: () => context.push(AppRoutes.profilePremium),
+                onEdit: () => context.push(AppRoutes.profileEdit),
               ),
-              if (!profile.isPremium) VGapPx(14),
+              VGapPx(14),
+              ProfileQuickStats(
+                ordersCount: ordersCount,
+                wishlistCount: savedCount,
+                wishlistLabel: AppConfig.useApi ? 'Saved' : 'Wishlist',
+                ordersLoading: ordersLoading,
+                onOrdersTap: () => context.push(AppRoutes.orders),
+                onWishlistTap: () => context.push(AppRoutes.profileWishlist),
+              ),
+              VGapPx(14),
+              // Premium is a digital subscription paid via Razorpay; on iOS App
+              // Store guideline 3.1.1 requires In-App Purchase, so hide it there.
+              if (defaultTargetPlatform != TargetPlatform.iOS) ...[
+                ProfilePremiumBanner(
+                  isPremium: profile.isPremium,
+                  onUpgrade: () => context.push(AppRoutes.profilePremium),
+                ),
+                if (!profile.isPremium) VGapPx(14),
+              ],
+              const ProfileSectionTitle(title: 'Account'),
+              ProfileMenuGroup(
+                items: [
+                  ProfileMenuItem(
+                    label: 'My Orders',
+                    subtitle: '$ordersCount orders',
+                    subtitleLoading: ordersLoading,
+                    icon: LucideIcons.package,
+                    onTap: () => context.push(AppRoutes.orders),
+                  ),
+                  if (AppConfig.useApi)
+                    ProfileMenuItem(
+                      label: 'My Bookings',
+                      subtitle: 'Dining & services',
+                      icon: LucideIcons.calendarCheck,
+                      onTap: () => context.push(AppRoutes.profileBookings),
+                    ),
+                  // Wallet top-ups also fund Premium (digital); hidden on iOS
+                  // until StoreKit purchases are implemented (3.1.1).
+                  if (defaultTargetPlatform != TargetPlatform.iOS)
+                    ProfileMenuItem(
+                      label: 'Wallet',
+                      subtitle: '₹${profile.walletBalance}',
+                      icon: LucideIcons.wallet,
+                      onTap: () => context.push(AppRoutes.profileWallet),
+                    ),
+                  ProfileMenuItem(
+                    label: 'Saved Addresses',
+                    subtitle: '${profile.addresses.length} saved',
+                    icon: LucideIcons.mapPin,
+                    onTap: () => context.push(AppRoutes.profileAddresses),
+                  ),
+                  ProfileMenuItem(
+                    label: AppConfig.useApi ? 'Saved shops' : 'Wishlist',
+                    subtitle: AppConfig.useApi
+                        ? '$savedCount saved'
+                        : '$savedCount items',
+                    icon: LucideIcons.heart,
+                    onTap: () => context.push(AppRoutes.profileWishlist),
+                  ),
+                  if (AppConfig.useApi)
+                    ProfileMenuItem(
+                      label: 'Wishlist',
+                      subtitle: '${profile.wishlist.length} items',
+                      icon: LucideIcons.bookmark,
+                      onTap: () =>
+                          context.push(AppRoutes.profileProductWishlist),
+                    ),
+                  if (AppConfig.useApi)
+                    ProfileMenuItem(
+                      label: 'Event tickets',
+                      subtitle: 'Purchased tickets',
+                      icon: LucideIcons.ticket,
+                      onTap: () => context.push(AppRoutes.profileTickets),
+                    ),
+                ],
+              ),
+              const ProfileSectionTitle(title: 'Notifications'),
+              ProfileMenuGroup(
+                items: [
+                  if (AppConfig.useApi)
+                    ProfileMenuItem(
+                      label: 'Inbox',
+                      subtitle: 'Order and account alerts',
+                      icon: LucideIcons.inbox,
+                      onTap: () => context.push(AppRoutes.profileInbox),
+                    ),
+                  ProfileMenuItem(
+                    label: 'Order updates',
+                    subtitle: 'Delivery and status alerts',
+                    icon: LucideIcons.bell,
+                    showChevron: false,
+                    trailing: Switch.adaptive(
+                      value: profile.preferences.orderUpdates,
+                      activeTrackColor: AppColors.homeNavActive,
+                      onChanged: ref
+                          .read(profileProvider.notifier)
+                          .toggleOrderUpdates,
+                    ),
+                  ),
+                  ProfileMenuItem(
+                    label: 'Offers & deals',
+                    subtitle: 'Discounts from nearby sellers',
+                    icon: LucideIcons.tag,
+                    showChevron: false,
+                    trailing: Switch.adaptive(
+                      value: profile.preferences.offersAndDeals,
+                      activeTrackColor: AppColors.homeNavActive,
+                      onChanged: ref
+                          .read(profileProvider.notifier)
+                          .toggleOffersAndDeals,
+                    ),
+                  ),
+                  ProfileMenuItem(
+                    label: 'SMS alerts',
+                    subtitle: 'Important account messages',
+                    icon: LucideIcons.messageSquare,
+                    showChevron: false,
+                    trailing: Switch.adaptive(
+                      value: profile.preferences.smsAlerts,
+                      activeTrackColor: AppColors.homeNavActive,
+                      onChanged: ref
+                          .read(profileProvider.notifier)
+                          .toggleSmsAlerts,
+                    ),
+                  ),
+                ],
+              ),
+              const ProfileSectionTitle(title: 'Support'),
+              ProfileMenuGroup(
+                items: [
+                  ProfileMenuItem(
+                    label: 'Help Center',
+                    subtitle: 'FAQs and support',
+                    icon: LucideIcons.circleHelp,
+                    onTap: () => context.push(AppRoutes.profileHelp),
+                  ),
+                  ProfileMenuItem(
+                    label: 'Terms & Conditions',
+                    icon: LucideIcons.shieldCheck,
+                    onTap: () => context.push(AppRoutes.profileTerms),
+                  ),
+                  ProfileMenuItem(
+                    label: 'Privacy Policy',
+                    icon: LucideIcons.lock,
+                    onTap: () => LegalDocumentScreen.open(
+                      context,
+                      LegalDocument.privacy,
+                    ),
+                  ),
+                ],
+              ),
+              VGapPx(12),
+              ProfileMenuGroup(
+                items: [
+                  ProfileMenuItem(
+                    label: 'Log Out',
+                    icon: LucideIcons.logOut,
+                    isDestructive: true,
+                    showChevron: false,
+                    onTap: () => _confirmLogout(context),
+                  ),
+                ],
+              ),
             ],
-            const ProfileSectionTitle(title: 'Account'),
-            ProfileMenuGroup(
-              items: [
-                ProfileMenuItem(
-                  label: 'My Orders',
-                  subtitle: '$ordersCount orders',
-                  subtitleLoading: ordersLoading,
-                  icon: LucideIcons.package,
-                  onTap: () => context.push(AppRoutes.orders),
-                ),
-                if (AppConfig.useApi)
-                  ProfileMenuItem(
-                    label: 'My Bookings',
-                    subtitle: 'Dining & services',
-                    icon: LucideIcons.calendarCheck,
-                    onTap: () => context.push(AppRoutes.profileBookings),
-                  ),
-                // Wallet top-ups also fund Premium (digital); hidden on iOS
-                // until StoreKit purchases are implemented (3.1.1).
-                if (defaultTargetPlatform != TargetPlatform.iOS)
-                  ProfileMenuItem(
-                    label: 'Wallet',
-                    subtitle: '₹${profile.walletBalance}',
-                    icon: LucideIcons.wallet,
-                    onTap: () => context.push(AppRoutes.profileWallet),
-                  ),
-                ProfileMenuItem(
-                  label: 'Saved Addresses',
-                  subtitle: '${profile.addresses.length} saved',
-                  icon: LucideIcons.mapPin,
-                  onTap: () => context.push(AppRoutes.profileAddresses),
-                ),
-                ProfileMenuItem(
-                  label: AppConfig.useApi ? 'Saved shops' : 'Wishlist',
-                  subtitle: AppConfig.useApi
-                      ? '$savedCount saved'
-                      : '$savedCount items',
-                  icon: LucideIcons.heart,
-                  onTap: () => context.push(AppRoutes.profileWishlist),
-                ),
-                if (AppConfig.useApi)
-                  ProfileMenuItem(
-                    label: 'Wishlist',
-                    subtitle: '${profile.wishlist.length} items',
-                    icon: LucideIcons.bookmark,
-                    onTap: () =>
-                        context.push(AppRoutes.profileProductWishlist),
-                  ),
-                if (AppConfig.useApi)
-                  ProfileMenuItem(
-                    label: 'Event tickets',
-                    subtitle: 'Purchased tickets',
-                    icon: LucideIcons.ticket,
-                    onTap: () => context.push(AppRoutes.profileTickets),
-                  ),
-              ],
-            ),
-            const ProfileSectionTitle(title: 'Notifications'),
-            ProfileMenuGroup(
-              items: [
-                if (AppConfig.useApi)
-                  ProfileMenuItem(
-                    label: 'Inbox',
-                    subtitle: 'Order and account alerts',
-                    icon: LucideIcons.inbox,
-                    onTap: () => context.push(AppRoutes.profileInbox),
-                  ),
-                ProfileMenuItem(
-                  label: 'Order updates',
-                  subtitle: 'Delivery and status alerts',
-                  icon: LucideIcons.bell,
-                  showChevron: false,
-                  trailing: Switch.adaptive(
-                    value: profile.preferences.orderUpdates,
-                    activeThumbColor: AppColors.homeNavActive,
-                    onChanged: ref
-                        .read(profileProvider.notifier)
-                        .toggleOrderUpdates,
-                  ),
-                ),
-                ProfileMenuItem(
-                  label: 'Offers & deals',
-                  subtitle: 'Discounts from nearby sellers',
-                  icon: LucideIcons.tag,
-                  showChevron: false,
-                  trailing: Switch.adaptive(
-                    value: profile.preferences.offersAndDeals,
-                    activeThumbColor: AppColors.homeNavActive,
-                    onChanged: ref
-                        .read(profileProvider.notifier)
-                        .toggleOffersAndDeals,
-                  ),
-                ),
-                ProfileMenuItem(
-                  label: 'SMS alerts',
-                  subtitle: 'Important account messages',
-                  icon: LucideIcons.messageSquare,
-                  showChevron: false,
-                  trailing: Switch.adaptive(
-                    value: profile.preferences.smsAlerts,
-                    activeThumbColor: AppColors.homeNavActive,
-                    onChanged: ref
-                        .read(profileProvider.notifier)
-                        .toggleSmsAlerts,
-                  ),
-                ),
-              ],
-            ),
-            const ProfileSectionTitle(title: 'Support'),
-            ProfileMenuGroup(
-              items: [
-                ProfileMenuItem(
-                  label: 'Help Center',
-                  subtitle: 'FAQs and support',
-                  icon: LucideIcons.circleHelp,
-                  onTap: () => context.push(AppRoutes.profileHelp),
-                ),
-                ProfileMenuItem(
-                  label: 'Terms & Conditions',
-                  icon: LucideIcons.shieldCheck,
-                  onTap: () => context.push(AppRoutes.profileTerms),
-                ),
-                ProfileMenuItem(
-                  label: 'Privacy Policy',
-                  icon: LucideIcons.lock,
-                  onTap: () => LegalDocumentScreen.open(
-                    context,
-                    LegalDocument.privacy,
-                  ),
-                ),
-              ],
-            ),
-            VGapPx(12),
-            ProfileMenuGroup(
-              items: [
-                ProfileMenuItem(
-                  label: 'Log Out',
-                  icon: LucideIcons.logOut,
-                  isDestructive: true,
-                  showChevron: false,
-                  onTap: () => _confirmLogout(context),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
-      ),
       ),
     );
   }

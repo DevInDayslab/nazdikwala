@@ -30,6 +30,8 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Coming back from a later step: stay here instead of auto-advancing.
+      if (GoRouterState.of(context).extra == onboardingBackExtra) return;
       unawaited(_skipIfAlreadyAllowed());
     });
   }
@@ -96,7 +98,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
             OnboardingHeader(
               currentStep: 2,
               totalSteps: 3,
-              onBack: () => popOrGoHome(context),
+              onBack: () => context.go(AppRoutes.name),
             ),
             Expanded(
               child: SingleChildScrollView(
@@ -104,9 +106,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
                 child: Column(
                   children: [
                     VGapPx(16),
-                    const OnboardingIllustration(
-                      asset: 'location_map',
-                    ),
+                    const OnboardingIllustration(asset: 'location_map'),
                     VGapPx(20),
                     const OnboardingTitle(
                       title: 'Where should we deliver?',

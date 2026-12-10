@@ -277,9 +277,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                       title: 'Welcome to Gloxal',
                       subtitle: Text('Find shops, services and deals nearby.'),
                     ),
-                    VGapPx(14),
-                    const _HighlightsRow(),
-                    VGapPx(16),
+                    VGapPx(24),
                     Text(
                       'Mobile Number',
                       style: GoogleFonts.inter(
@@ -319,7 +317,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                     ],
                     VGapPx(16),
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         SizedBox(
                           width: 24,
@@ -346,7 +344,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                               style: GoogleFonts.inter(
                                 fontSize: r.sp(13),
                                 color: AppColors.textSecondary,
-                                height: 1.4,
+                                height: 1.2,
                               ),
                               children: [
                                 const TextSpan(text: 'I agree to the '),
@@ -442,47 +440,6 @@ class _HeroArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       const OnboardingIllustration(asset: 'welcome_bag', size: 150);
-}
-
-class _HighlightsRow extends StatelessWidget {
-  const _HighlightsRow();
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    Widget chip(String asset, String label) => Expanded(
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: r.rh(4)),
-        child: Column(
-          children: [
-            Image.asset(
-              'assets/images/onboarding/$asset.png',
-              width: r.sp(30),
-              height: r.sp(30),
-            ),
-            SizedBox(height: r.rh(6)),
-            Text(
-              label,
-              style: GoogleFonts.inter(
-                fontSize: r.sp(12),
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    return Row(
-      children: [
-        chip('feat_shops', 'Local Shops'),
-        SizedBox(width: r.rw(10)),
-        chip('feat_delivery', 'Fast Delivery'),
-        SizedBox(width: r.rw(10)),
-        chip('feat_deals', 'Great Deals'),
-      ],
-    );
-  }
 }
 
 class _PhoneInputField extends StatelessWidget {

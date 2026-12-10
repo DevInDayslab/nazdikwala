@@ -62,3 +62,7 @@ class PopOrHome extends StatelessWidget {
     );
   }
 }
+
+/// `extra` passed when an onboarding step goes back to the previous one, so
+/// that step doesn't auto-advance again.
+const onboardingBackExtra = 'onboarding-back';

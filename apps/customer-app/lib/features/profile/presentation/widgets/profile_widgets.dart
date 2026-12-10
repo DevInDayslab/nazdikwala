@@ -34,28 +34,38 @@ class ProfileHeroCard extends StatelessWidget {
       margin: r.screenPadding.copyWith(top: 0, bottom: 0),
       padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(14), r.rw(12), r.rh(14)),
       decoration: BoxDecoration(
-        color: AppColors.surface,
         borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1C2466), AppColors.navy],
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: r.rw(8),
-            offset: Offset(0, r.rh(2)),
+            color: AppColors.navy.withValues(alpha: 0.25),
+            blurRadius: r.rw(18),
+            offset: Offset(0, r.rh(8)),
           ),
         ],
       ),
       child: Row(
         children: [
-          HomeCardImage(
-            width: avatarSize,
-            height: avatarSize,
-            imageColor: AppColors.homeNavActive,
-            placeholderIcon: LucideIcons.user,
-            imageUrl: avatarUrl,
-            borderRadius: BorderRadius.circular(avatarSize / 2),
+          Container(
+            padding: const EdgeInsets.all(2.5),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white.withValues(alpha: 0.9),
+            ),
+            child: HomeCardImage(
+              width: avatarSize,
+              height: avatarSize,
+              imageColor: AppColors.homeNavActive,
+              placeholderIcon: LucideIcons.user,
+              imageUrl: avatarUrl,
+              borderRadius: BorderRadius.circular(avatarSize / 2),
+            ),
           ),
-          HGapPx(12),
+          HGapPx(14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -67,7 +77,7 @@ class ProfileHeroCard extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: r.sp(16),
                     fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+                    color: Colors.white,
                     height: 1.2,
                   ),
                 ),
@@ -77,7 +87,7 @@ class ProfileHeroCard extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
+                    color: Colors.white.withValues(alpha: 0.8),
                   ),
                 ),
                 if (isPremium) ...[
@@ -109,7 +119,7 @@ class ProfileHeroCard extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w400,
-                    color: AppColors.textMuted,
+                    color: Colors.white.withValues(alpha: 0.6),
                   ),
                 ),
               ],
@@ -142,11 +152,11 @@ class _CircleActionButton extends StatelessWidget {
           width: r.rw(38),
           height: r.rw(38),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: Colors.white.withValues(alpha: 0.14),
             shape: BoxShape.circle,
-            border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
           ),
-          child: Icon(icon, size: r.iconSm, color: AppColors.homeNavActive),
+          child: Icon(icon, size: r.iconSm, color: Colors.white),
         ),
       ),
     );
@@ -505,12 +515,24 @@ class ProfileMenuTile extends StatelessWidget {
           child: Row(
             children: [
               if (item.icon != null) ...[
-                Icon(
-                  item.icon,
-                  size: r.sp(18),
-                  color: item.isDestructive
-                      ? AppColors.error
-                      : AppColors.homeNavActive,
+                Container(
+                  width: r.rw(34),
+                  height: r.rw(34),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(r.rw(10)),
+                    color:
+                        (item.isDestructive
+                                ? AppColors.error
+                                : AppColors.homeNavActive)
+                            .withValues(alpha: 0.08),
+                  ),
+                  child: Icon(
+                    item.icon,
+                    size: r.sp(17),
+                    color: item.isDestructive
+                        ? AppColors.error
+                        : AppColors.homeNavActive,
+                  ),
                 ),
                 HGapPx(12),
               ],
