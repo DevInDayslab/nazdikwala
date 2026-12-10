@@ -641,31 +641,43 @@ class ProfileEmptyState extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.icon = LucideIcons.inbox,
+    this.actionLabel,
+    this.onAction,
   });
 
   final String title;
   final String? subtitle;
   final IconData icon;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: r.screenPadding,
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: r.sp(40), color: AppColors.textMuted),
-            VGapPx(12),
+            Container(
+              width: r.rw(84),
+              height: r.rw(84),
+              decoration: const BoxDecoration(
+                color: AppColors.navySoft,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: r.sp(34), color: AppColors.navy),
+            ),
+            VGapPx(18),
             Text(
               title,
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
-                fontSize: r.sp(15),
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+                fontSize: r.sp(17),
+                fontWeight: FontWeight.w800,
+                color: AppColors.navy,
               ),
             ),
             if (subtitle != null) ...[
@@ -674,14 +686,95 @@ class ProfileEmptyState extends StatelessWidget {
                 subtitle!,
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
-                  fontSize: r.sp(12),
-                  color: AppColors.textMuted,
+                  fontSize: r.sp(13),
+                  color: AppColors.textSecondary,
+                  height: 1.45,
+                ),
+              ),
+            ],
+            if (actionLabel != null && onAction != null) ...[
+              VGapPx(20),
+              FilledButton(
+                onPressed: onAction,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.navy,
+                  foregroundColor: Colors.white,
+                  shape: const StadiumBorder(),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: r.rw(24),
+                    vertical: r.rh(12),
+                  ),
+                ),
+                child: Text(
+                  actionLabel!,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(14),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
           ],
         ),
       ),
+    );
+  }
+}
+
+/// White rounded card that groups rows, used across profile sub-screens.
+class ProfileCard extends StatelessWidget {
+  const ProfileCard({super.key, required this.child, this.padding});
+
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Container(
+      padding: padding,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusXl),
+        border: Border.all(color: AppColors.navySoft),
+        boxShadow: const [
+          BoxShadow(
+            color: AppColors.cardShadow,
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Soft navy square holding a row icon.
+class ProfileIconTile extends StatelessWidget {
+  const ProfileIconTile({
+    super.key,
+    required this.icon,
+    this.color = AppColors.navy,
+    this.background = AppColors.navySoft,
+  });
+
+  final IconData icon;
+  final Color color;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Container(
+      width: r.rw(42),
+      height: r.rw(42),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(r.radiusMd),
+      ),
+      child: Icon(icon, size: r.sp(19), color: color),
     );
   }
 }

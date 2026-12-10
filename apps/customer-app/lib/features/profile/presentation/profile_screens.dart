@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/routing/routes.dart';
@@ -15,6 +16,7 @@ import '../../cart/presentation/cart_navigation.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../../home/presentation/widgets/home_card_image.dart';
+import '../../messages/presentation/messages_navigation.dart';
 import '../application/profile_provider.dart';
 import '../data/profile_mock_data.dart';
 import '../data/profile_models.dart';
@@ -473,18 +475,175 @@ class _FavoriteShopCard extends StatelessWidget {
 class HelpCenterScreen extends StatelessWidget {
   const HelpCenterScreen({super.key});
 
+  Future<void> _emailSupport(BuildContext context) async {
+    final launched = await launchUrl(
+      Uri(scheme: 'mailto', path: LegalContent.supportEmail),
+    );
+    if (!launched && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Email us at ${LegalContent.supportEmail}')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final r = context.r;
+    final faqs = ProfileMockData.faqs;
+
     return ProfileSubScreenScaffold(
       title: 'Help Center',
       child: ListView(
-        padding: context.r.screenPadding.copyWith(
-          top: context.r.rh(12),
-          bottom: context.r.rh(24),
+        padding: r.screenPadding.copyWith(top: r.rh(8), bottom: r.rh(32)),
+        children: [
+          Container(
+            padding: EdgeInsets.all(r.rw(18)),
+            decoration: BoxDecoration(
+              color: AppColors.navy,
+              borderRadius: BorderRadius.circular(r.radiusXl),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'How can we help?',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(19),
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                      VGapPx(6),
+                      Text(
+                        'Find quick answers below, or reach our team directly.',
+                        style: GoogleFonts.inter(
+                          fontSize: r.sp(13),
+                          color: Colors.white.withValues(alpha: 0.78),
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                HGapPx(12),
+                Container(
+                  width: r.rw(52),
+                  height: r.rw(52),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    LucideIcons.lifeBuoy,
+                    size: r.sp(26),
+                    color: AppColors.brandOrange,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          VGapPx(14),
+          Row(
+            children: [
+              Expanded(
+                child: _HelpContactTile(
+                  icon: LucideIcons.messageCircle,
+                  title: 'Messages',
+                  subtitle: 'Chat with sellers',
+                  onTap: () => openMessages(context),
+                ),
+              ),
+              HGapPx(10),
+              Expanded(
+                child: _HelpContactTile(
+                  icon: LucideIcons.mail,
+                  title: 'Email us',
+                  subtitle: LegalContent.supportEmail,
+                  onTap: () => _emailSupport(context),
+                ),
+              ),
+            ],
+          ),
+          VGapPx(22),
+          Text(
+            'Frequently asked',
+            style: GoogleFonts.inter(
+              fontSize: r.sp(16),
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
+          ),
+          VGapPx(10),
+          ProfileCard(
+            child: Column(
+              children: [
+                for (var i = 0; i < faqs.length; i++) ...[
+                  if (i > 0)
+                    const Divider(height: 1, color: AppColors.navySoft),
+                  _FaqTile(faq: faqs[i]),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HelpContactTile extends StatelessWidget {
+  const _HelpContactTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return ProfileCard(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.all(r.rw(14)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ProfileIconTile(icon: icon),
+                VGapPx(10),
+                Text(
+                  title,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(14),
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                  ),
+                ),
+                VGapPx(2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(12),
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-        children: ProfileMockData.faqs
-            .map((faq) => _FaqTile(faq: faq))
-            .toList(),
       ),
     );
   }
@@ -943,8 +1102,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     final city = _cityController.text.trim();
     final pincode = _pincodeController.text.trim();
 
-    final labelError =
-        label.isEmpty ? 'Enter a label (e.g. Home, Work)' : null;
+    final labelError = label.isEmpty ? 'Enter a label (e.g. Home, Work)' : null;
     final houseError = house.isEmpty ? 'Enter house / flat number' : null;
     final streetError = street.isEmpty ? 'Enter street or area' : null;
     final cityError = city.isEmpty ? 'Enter city' : null;
@@ -1228,39 +1386,60 @@ class _FaqTileState extends State<_FaqTile> {
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return Container(
-      margin: EdgeInsets.only(bottom: r.rh(8)),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusMd),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: ExpansionTile(
-        title: Text(
-          widget.faq.question,
-          style: GoogleFonts.inter(
-            fontSize: r.sp(13),
-            fontWeight: FontWeight.w600,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => setState(() => _expanded = !_expanded),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(14), r.rw(14), r.rh(14)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.faq.question,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(14),
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                  ),
+                  HGapPx(8),
+                  AnimatedRotation(
+                    turns: _expanded ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: Icon(
+                      LucideIcons.chevronDown,
+                      size: r.sp(18),
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: _expanded
+                    ? Padding(
+                        padding: EdgeInsets.only(top: r.rh(8)),
+                        child: Text(
+                          widget.faq.answer,
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(13),
+                            color: AppColors.textSecondary,
+                            height: 1.5,
+                          ),
+                        ),
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
+            ],
           ),
         ),
-        initiallyExpanded: _expanded,
-        onExpansionChanged: (value) => setState(() => _expanded = value),
-        children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(r.rw(16), 0, r.rw(16), r.rh(12)),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                widget.faq.answer,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(12),
-                  color: AppColors.textSecondary,
-                  height: 1.5,
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

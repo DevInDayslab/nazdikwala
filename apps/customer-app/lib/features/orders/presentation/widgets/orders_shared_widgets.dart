@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../profile/presentation/widgets/profile_widgets.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -623,11 +624,7 @@ class OrderCenteredAction extends StatelessWidget {
         const Spacer(),
         Expanded(
           flex: 2,
-          child: OrderGhostButton(
-            label: label,
-            onTap: onTap,
-            emphasized: true,
-          ),
+          child: OrderGhostButton(label: label, onTap: onTap, emphasized: true),
         ),
         const Spacer(),
       ],
@@ -775,23 +772,27 @@ class OrdersPromoBanner extends StatelessWidget {
 }
 
 class OrdersEmptyState extends StatelessWidget {
-  const OrdersEmptyState({super.key, required this.message});
+  const OrdersEmptyState({
+    super.key,
+    required this.message,
+    this.subtitle,
+    this.actionLabel,
+    this.onAction,
+  });
 
   final String message;
+  final String? subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Center(
-      child: Text(
-        message,
-        style: GoogleFonts.inter(
-          fontSize: r.sp(14),
-          fontWeight: FontWeight.w500,
-          color: AppColors.textMuted,
-        ),
-      ),
+    return ProfileEmptyState(
+      icon: LucideIcons.package,
+      title: message,
+      subtitle: subtitle,
+      actionLabel: actionLabel,
+      onAction: onAction,
     );
   }
 }

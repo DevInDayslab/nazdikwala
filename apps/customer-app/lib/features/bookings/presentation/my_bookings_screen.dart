@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../profile/presentation/widgets/profile_widgets.dart';
 import '../application/bookings_provider.dart';
 import '../data/booking_models.dart';
 import '../data/service_booking_repository.dart';
@@ -40,15 +41,13 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen>
   Future<void> _cancelTableBooking(TableBooking booking) async {
     setState(() => _cancelling.add(booking.id));
     try {
-      await ref
-          .read(tableBookingRepositoryProvider)
-          .cancelBooking(booking.id);
+      await ref.read(tableBookingRepositoryProvider).cancelBooking(booking.id);
       ref.invalidate(customerTableBookingsProvider);
     } on Object {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not cancel booking')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Could not cancel booking')));
     } finally {
       if (mounted) setState(() => _cancelling.remove(booking.id));
     }
@@ -63,9 +62,9 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen>
       ref.invalidate(customerServiceBookingsProvider);
     } on Object {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not cancel booking')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Could not cancel booking')));
     } finally {
       if (mounted) setState(() => _cancelling.remove(booking.id));
     }
@@ -141,15 +140,58 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen>
               ),
             ),
             VGapPx(12),
-            TabBar(
-              controller: _tabController,
-              labelColor: AppColors.homeNavActive,
-              unselectedLabelColor: AppColors.textMuted,
-              indicatorColor: AppColors.homeNavActive,
-              tabs: const [
-                Tab(text: 'Dining'),
-                Tab(text: 'Services'),
-              ],
+            Padding(
+              padding: r.screenPadding,
+              child: Container(
+                height: r.rh(46),
+                padding: EdgeInsets.all(r.rw(4)),
+                decoration: BoxDecoration(
+                  color: AppColors.navySoft,
+                  borderRadius: BorderRadius.circular(r.rw(999)),
+                ),
+                child: TabBar(
+                  controller: _tabController,
+                  dividerColor: Colors.transparent,
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  indicator: BoxDecoration(
+                    color: AppColors.navy,
+                    borderRadius: BorderRadius.circular(r.rw(999)),
+                  ),
+                  labelColor: Colors.white,
+                  unselectedLabelColor: AppColors.navy,
+                  labelStyle: GoogleFonts.inter(
+                    fontSize: r.sp(14),
+                    fontWeight: FontWeight.w700,
+                  ),
+                  unselectedLabelStyle: GoogleFonts.inter(
+                    fontSize: r.sp(14),
+                    fontWeight: FontWeight.w600,
+                  ),
+                  splashBorderRadius: BorderRadius.circular(r.rw(999)),
+                  tabs: const [
+                    Tab(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(LucideIcons.utensils, size: 16),
+                          SizedBox(width: 6),
+                          Text('Dining'),
+                        ],
+                      ),
+                    ),
+                    Tab(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(LucideIcons.wrench, size: 16),
+                          SizedBox(width: 6),
+                          Text('Services'),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
             Expanded(
               child: TabBarView(
@@ -157,7 +199,10 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen>
                 children: [
                   _BookingList<TableBooking>(
                     asyncValue: tableAsync,
-                    emptyMessage: 'No table bookings yet.',
+                    emptyMessage: 'No table bookings yet',
+                    emptySubtitle:
+                        'Reserve a table at a nearby restaurant and it will show up here.',
+                    emptyIcon: LucideIcons.utensils,
                     itemBuilder: (booking) => _TableBookingCard(
                       booking: booking,
                       busy: _cancelling.contains(booking.id),
@@ -168,7 +213,10 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen>
                   ),
                   _BookingList<ServiceBooking>(
                     asyncValue: serviceAsync,
-                    emptyMessage: 'No service bookings yet.',
+                    emptyMessage: 'No service bookings yet',
+                    emptySubtitle:
+                        'Book a salon, repair or other local service to see it here.',
+                    emptyIcon: LucideIcons.calendarCheck,
                     itemBuilder: (booking) => _ServiceBookingCard(
                       booking: booking,
                       busy: _cancelling.contains(booking.id),
@@ -191,11 +239,15 @@ class _BookingList<T> extends StatelessWidget {
   const _BookingList({
     required this.asyncValue,
     required this.emptyMessage,
+    required this.emptySubtitle,
+    required this.emptyIcon,
     required this.itemBuilder,
   });
 
   final AsyncValue<List<T>> asyncValue;
   final String emptyMessage;
+  final String emptySubtitle;
+  final IconData emptyIcon;
   final Widget Function(T booking) itemBuilder;
 
   @override
@@ -205,17 +257,17 @@ class _BookingList<T> extends StatelessWidget {
     return asyncValue.when(
       skipLoadingOnReload: true,
       loading: () => const SkeletonListBody(),
-      error: (error, _) => Center(child: Text(error.toString())),
+      error: (error, _) => const ProfileEmptyState(
+        icon: LucideIcons.wifiOff,
+        title: 'Could not load bookings',
+        subtitle: 'Check your connection and pull down to try again.',
+      ),
       data: (bookings) {
         if (bookings.isEmpty) {
-          return Center(
-            child: Text(
-              emptyMessage,
-              style: GoogleFonts.inter(
-                fontSize: r.sp(14),
-                color: AppColors.textMuted,
-              ),
-            ),
+          return ProfileEmptyState(
+            icon: emptyIcon,
+            title: emptyMessage,
+            subtitle: emptySubtitle,
           );
         }
         return ListView.separated(
@@ -403,10 +455,7 @@ class _StatusChip extends StatelessWidget {
     };
 
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(8),
-        vertical: r.rh(4),
-      ),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(8), vertical: r.rh(4)),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(r.rw(999)),

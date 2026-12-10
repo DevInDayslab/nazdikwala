@@ -101,7 +101,13 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
             child: Stack(
               children: [
                 if (isEmpty)
-                  const OrdersEmptyState(message: 'No orders found')
+                  OrdersEmptyState(
+                    message: 'No orders yet',
+                    subtitle:
+                        'Orders you place from nearby shops will show up here.',
+                    actionLabel: 'Start shopping',
+                    onAction: () => context.go(AppRoutes.home),
+                  )
                 else
                   CustomScrollView(
                     physics: const BouncingScrollPhysics(),
