@@ -110,7 +110,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         bottom: false,
         child: ListView(
           physics: const BouncingScrollPhysics(),
-          padding: EdgeInsets.only(bottom: r.rh(24)),
+          // Clear the floating tab bar.
+          padding: EdgeInsets.only(
+            bottom: r.rh(24) + 110 + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(

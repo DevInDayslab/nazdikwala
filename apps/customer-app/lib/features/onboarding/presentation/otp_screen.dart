@@ -12,6 +12,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/onboarding_widgets.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../auth/application/auth_provider.dart';
 import '../application/onboarding_provider.dart';
@@ -267,187 +268,221 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     final boxGap = r.w(0.02);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.surface,
       body: SafeArea(
-        child: Padding(
-          padding: r.screenPadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              IconButton(
-                onPressed: () => context.pop(),
-                icon: Icon(Icons.arrow_back_ios_new_rounded, size: r.iconMd),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-              ),
-              VGapPx(24),
-              Text('Verify your number', style: r.titleLarge),
-              VGapPx(8),
-              Text.rich(
-                TextSpan(
-                  style: r.bodyLarge,
+        child: Column(
+          children: [
+            OnboardingHeader(
+              currentStep: 0,
+              totalSteps: 0,
+              onBack: () => context.pop(),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: r.screenPadding,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    TextSpan(text: "We've sent a $_otpLength-digit code to "),
-                    TextSpan(
-                      text: formattedPhone,
-                      style: r.bodyLarge.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                    VGapPx(12),
+                    const Center(
+                      child: OnboardingIllustration(
+                        asset: 'verify_phone',
                       ),
                     ),
-                  ],
-                ),
-              ),
-              VGapPx(32),
-              AutofillGroup(
-                child: Row(
-                  children: List.generate(_otpLength, (index) {
-                    final hasError = _errorMessage != null;
-
-                    return Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          right: index < _otpLength - 1 ? boxGap : 0,
-                        ),
-                        child: TextField(
-                          controller: _controllers[index],
-                          focusNode: _focusNodes[index],
-                          textAlign: TextAlign.center,
-                          keyboardType: TextInputType.number,
-                          autofillHints: const [AutofillHints.oneTimeCode],
-                          style: TextStyle(
-                            fontSize: r.sp(22),
-                            fontWeight: FontWeight.w700,
-                            color: hasError
-                                ? AppColors.error
-                                : AppColors.textPrimary,
-                          ),
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(_otpLength),
-                          ],
-                          decoration: InputDecoration(
-                            counterText: '',
-                            contentPadding: EdgeInsets.symmetric(
-                              vertical: r.rh(16),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(r.radiusSm),
-                              borderSide: BorderSide(
-                                color: hasError
-                                    ? AppColors.error
-                                    : AppColors.inputBorder,
-                                width: hasError ? 1.5 : 1,
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(r.radiusSm),
-                              borderSide: BorderSide(
-                                color: hasError
-                                    ? AppColors.error
-                                    : AppColors.welcomeButton,
-                                width: 2,
-                              ),
-                            ),
-                          ),
-                          onChanged: (value) => _onDigitChanged(index, value),
-                          onTap: () => _controllers[index].selection =
-                              TextSelection.collapsed(
-                                offset: _controllers[index].text.length,
-                              ),
-                        ),
-                      ),
-                    );
-                  }),
-                ),
-              ),
-              if (_errorMessage != null) ...[
-                VGapPx(12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _errorMessage!,
-                        style: r.labelMedium.copyWith(color: AppColors.error),
-                      ),
+                    VGapPx(16),
+                    const Center(
+                      child: OnboardingTitle(title: 'Verify your number'),
                     ),
-                    IconButton(
-                      onPressed: _clearOtp,
-                      icon: Icon(
-                        Icons.close_rounded,
-                        size: r.iconSm,
-                        color: AppColors.error,
-                      ),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      tooltip: 'Clear OTP',
-                    ),
-                  ],
-                ),
-              ],
-              VGapPx(20),
-              Center(
-                child: _secondsRemaining > 0
-                    ? Text.rich(
+                    VGapPx(10),
+                    Center(
+                      child: Text.rich(
+                        textAlign: TextAlign.center,
                         TextSpan(
-                          style: r.bodyMedium,
+                          style: r.bodyLarge,
                           children: [
-                            const TextSpan(text: 'Resend code in '),
                             TextSpan(
-                              text:
-                                  '00:${_secondsRemaining.toString().padLeft(2, '0')}',
-                              style: r.bodyMedium.copyWith(
-                                color: AppColors.orange,
-                                fontWeight: FontWeight.w600,
+                              text: "We've sent a $_otpLength-digit code to\n",
+                            ),
+                            TextSpan(
+                              text: formattedPhone,
+                              style: r.bodyLarge.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.navy,
                               ),
                             ),
                           ],
                         ),
-                      )
-                    : TextButton(
-                        onPressed: _isResending ? null : _resendOtp,
-                        child: _isResending
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Text('Resend code'),
                       ),
-              ),
-              const Spacer(),
-              PrimaryButton(
-                label: 'Verify & Continue',
-                onPressed: _otp.length == _otpLength && !_isVerifying
-                    ? _verifyOtp
-                    : null,
-                isLoading: _isVerifying,
-              ),
-              VGapPx(16),
-              Center(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.shield_outlined,
-                      size: r.iconSm,
-                      color: AppColors.success,
                     ),
-                    HGapPx(6),
-                    Text(
-                      'Your number is safe with us',
-                      style: r.labelMedium.copyWith(
-                        fontWeight: FontWeight.w400,
+                    VGapPx(32),
+                    AutofillGroup(
+                      child: Row(
+                        children: List.generate(_otpLength, (index) {
+                          final hasError = _errorMessage != null;
+
+                          return Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                right: index < _otpLength - 1 ? boxGap : 0,
+                              ),
+                              child: TextField(
+                                controller: _controllers[index],
+                                focusNode: _focusNodes[index],
+                                textAlign: TextAlign.center,
+                                keyboardType: TextInputType.number,
+                                autofillHints: const [
+                                  AutofillHints.oneTimeCode,
+                                ],
+                                style: TextStyle(
+                                  fontSize: r.sp(22),
+                                  fontWeight: FontWeight.w700,
+                                  color: hasError
+                                      ? AppColors.error
+                                      : AppColors.textPrimary,
+                                ),
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                  LengthLimitingTextInputFormatter(_otpLength),
+                                ],
+                                decoration: InputDecoration(
+                                  counterText: '',
+                                  contentPadding: EdgeInsets.symmetric(
+                                    vertical: r.rh(16),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      r.radiusSm,
+                                    ),
+                                    borderSide: BorderSide(
+                                      color: hasError
+                                          ? AppColors.error
+                                          : AppColors.inputBorder,
+                                      width: hasError ? 1.5 : 1,
+                                    ),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      r.radiusSm,
+                                    ),
+                                    borderSide: BorderSide(
+                                      color: hasError
+                                          ? AppColors.error
+                                          : AppColors.brandOrange,
+                                      width: 2,
+                                    ),
+                                  ),
+                                ),
+                                onChanged: (value) =>
+                                    _onDigitChanged(index, value),
+                                onTap: () => _controllers[index].selection =
+                                    TextSelection.collapsed(
+                                      offset: _controllers[index].text.length,
+                                    ),
+                              ),
+                            ),
+                          );
+                        }),
                       ),
+                    ),
+                    if (_errorMessage != null) ...[
+                      VGapPx(12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _errorMessage!,
+                              style: r.labelMedium.copyWith(
+                                color: AppColors.error,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: _clearOtp,
+                            icon: Icon(
+                              Icons.close_rounded,
+                              size: r.iconSm,
+                              color: AppColors.error,
+                            ),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            tooltip: 'Clear OTP',
+                          ),
+                        ],
+                      ),
+                    ],
+                    VGapPx(20),
+                    Center(
+                      child: _secondsRemaining > 0
+                          ? Text.rich(
+                              TextSpan(
+                                style: r.bodyMedium,
+                                children: [
+                                  const TextSpan(text: 'Resend code in '),
+                                  TextSpan(
+                                    text:
+                                        '00:${_secondsRemaining.toString().padLeft(2, '0')}',
+                                    style: r.bodyMedium.copyWith(
+                                      color: AppColors.orange,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : TextButton(
+                              onPressed: _isResending ? null : _resendOtp,
+                              child: _isResending
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Text('Resend code'),
+                            ),
                     ),
                   ],
                 ),
               ),
-              VGapPx(24),
-            ],
-          ),
+            ),
+            Padding(
+              padding: r.screenPadding.copyWith(bottom: r.rh(16)),
+              child: Column(
+                children: [
+                  PrimaryButton(
+                    label: 'Verify & Continue',
+                    trailingIcon: Icons.arrow_forward_rounded,
+                    pill: true,
+                    onPressed: _otp.length == _otpLength && !_isVerifying
+                        ? _verifyOtp
+                        : null,
+                    isLoading: _isVerifying,
+                  ),
+                  VGapPx(16),
+                  Center(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.shield_outlined,
+                          size: r.iconSm,
+                          color: AppColors.success,
+                        ),
+                        HGapPx(6),
+                        Text(
+                          'Your number is safe with us',
+                          style: r.labelMedium.copyWith(
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

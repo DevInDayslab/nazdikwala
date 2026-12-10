@@ -66,13 +66,11 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final badgeSize = r.rw(28);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.surface,
       body: SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             OnboardingHeader(
               currentStep: 3,
@@ -84,63 +82,31 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 padding: r.screenPadding,
                 child: Column(
                   children: [
-                    VGapPx(32),
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        const HeroIconBox(
-                          icon: Icons.notifications_none_rounded,
-                        ),
-                        Positioned(
-                          top: -r.rh(4),
-                          right: -r.rw(4),
-                          child: Container(
-                            width: badgeSize,
-                            height: badgeSize,
-                            decoration: const BoxDecoration(
-                              color: AppColors.orange,
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              '3',
-                              style: r.labelMedium.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                    VGapPx(16),
+                    const OnboardingIllustration(asset: 'notif_bell'),
+                    VGapPx(20),
+                    const OnboardingTitle(
+                      title: 'Stay in the loop',
+                      subtitle: Text(
+                        'Get alerts for order updates, delivery status, price drops and seller replies — nothing else.',
+                      ),
                     ),
-                    VGapPx(28),
-                    Text(
-                      'Stay in the loop',
-                      textAlign: TextAlign.center,
-                      style: r.titleLarge,
-                    ),
-                    VGapPx(8),
-                    Text(
-                      'Get alerts for order updates, delivery status, price drops and replies from sellers — nothing else.',
-                      textAlign: TextAlign.center,
-                      style: r.bodyLarge,
-                    ),
-                    VGapPx(28),
+                    VGapPx(24),
                     const FeatureCard(
                       icon: Icons.local_shipping_outlined,
-                      iconColor: AppColors.success,
+                      iconColor: AppColors.brandOrange,
                       label: 'Order & delivery updates',
                     ),
-                    VGapPx(12),
+                    VGapPx(10),
                     const FeatureCard(
                       icon: Icons.local_offer_outlined,
-                      iconColor: AppColors.orange,
+                      iconColor: AppColors.brandOrange,
                       label: 'Deals near you',
                     ),
-                    VGapPx(12),
+                    VGapPx(10),
                     const FeatureCard(
                       icon: Icons.chat_bubble_outline_rounded,
-                      iconColor: AppColors.primary,
+                      iconColor: AppColors.navy,
                       label: 'Seller replies',
                     ),
                   ],
@@ -148,9 +114,11 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               ),
             ),
             Padding(
-              padding: r.screenPadding.copyWith(bottom: r.rh(12)),
+              padding: r.screenPadding.copyWith(bottom: r.rh(8)),
               child: PrimaryButton(
                 label: 'Allow Notifications',
+                pill: true,
+                isLoading: _finishing,
                 onPressed: _finishing
                     ? null
                     : () {
@@ -159,7 +127,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               ),
             ),
             Padding(
-              padding: EdgeInsets.only(bottom: r.rh(24)),
+              padding: EdgeInsets.only(bottom: r.rh(16)),
               child: Center(
                 child: SecondaryTextButton(
                   label: 'Maybe later',

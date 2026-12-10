@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
-import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -16,7 +15,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
-import '../../../core/widgets/app_logo.dart';
+import '../../../core/widgets/onboarding_widgets.dart';
 import '../../auth/application/auth_provider.dart';
 import '../application/onboarding_provider.dart';
 import '../application/startup_routing.dart';
@@ -259,20 +258,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       ),
       child: Scaffold(
         backgroundColor: AppColors.surface,
-        body: ClipRRect(
-          borderRadius: BorderRadius.circular(r.rw(32)),
+        body: SizedBox.expand(
           child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: const [0, 0.38],
-                colors: [
-                  AppColors.welcomeButton.withValues(alpha: 0.08),
-                  AppColors.surface,
-                ],
-              ),
-            ),
+            decoration: const BoxDecoration(color: AppColors.surface),
             child: SafeArea(
               child: SingleChildScrollView(
                 keyboardDismissBehavior:
@@ -281,66 +269,29 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    VGapPx(20),
-                    Container(
-                      padding: EdgeInsets.all(r.rw(14)),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(r.rw(20)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.welcomeButton.withValues(
-                              alpha: 0.14,
-                            ),
-                            blurRadius: r.rw(20),
-                            offset: Offset(0, r.rh(8)),
-                          ),
-                        ],
-                      ),
-                      child: const AppLogo(sizeFraction: 0.12),
+                    const OnboardingBrandBar(),
+                    VGapPx(8),
+                    const Center(child: _HeroArt()),
+                    VGapPx(8),
+                    const OnboardingTitle(
+                      title: 'Welcome to Gloxal',
+                      subtitle: Text('Find shops, services and deals nearby.'),
                     ),
-                    VGapPx(32),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Welcome to Gloxal',
-                        maxLines: 1,
-                        softWrap: false,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(28),
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                          height: 1.2,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                    ),
-                    VGapPx(10),
-                    Text(
-                      'Find shops, services and deals nearby. Enter your number to get started.',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(15),
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.textSecondary,
-                        height: 1.55,
-                      ),
-                    ),
-                    VGapPx(32),
+                    VGapPx(14),
+                    const _HighlightsRow(),
+                    VGapPx(16),
                     Text(
                       'Mobile Number',
                       style: GoogleFonts.inter(
-                        fontSize: r.sp(13),
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF4B5563),
+                        fontSize: r.sp(14),
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.welcomeButton,
                       ),
                     ),
                     VGapPx(10),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        _CountryCodeBox(),
-                        HGapPx(10),
                         Expanded(
                           child: _PhoneInputField(
                             controller: _phoneController,
@@ -377,7 +328,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                             key: const Key('terms_agreement_checkbox'),
                             activeColor: AppColors.welcomeButton,
                             side: const BorderSide(
-                              color: AppColors.inputBorder,
+                              color: AppColors.welcomeButton,
                               width: 1.5,
                             ),
                             shape: RoundedRectangleBorder(
@@ -405,7 +356,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                                   style: GoogleFonts.inter(
                                     fontSize: r.sp(13),
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.welcomeLink,
+                                    color: AppColors.brandOrange,
                                   ),
                                 ),
                                 const TextSpan(text: ' and '),
@@ -415,7 +366,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                                   style: GoogleFonts.inter(
                                     fontSize: r.sp(13),
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.welcomeLink,
+                                    color: AppColors.brandOrange,
                                   ),
                                 ),
                                 const TextSpan(text: '.'),
@@ -425,12 +376,12 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                         ),
                       ],
                     ),
-                    VGapPx(16),
+                    VGapPx(12),
                     _SendOtpButton(
                       onPressed: _sendOtp,
                       isLoading: _isSendingOtp,
                     ),
-                    VGapPx(16),
+                    VGapPx(12),
                     Row(
                       children: [
                         Expanded(
@@ -458,7 +409,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                         ),
                       ],
                     ),
-                    VGapPx(16),
+                    VGapPx(12),
                     _ContinueWithGoogleButton(
                       onPressed: _isAppleLoading || _isSendingOtp
                           ? null
@@ -485,34 +436,51 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   }
 }
 
-class _CountryCodeBox extends StatelessWidget {
+class _HeroArt extends StatelessWidget {
+  const _HeroArt();
+
+  @override
+  Widget build(BuildContext context) =>
+      const OnboardingIllustration(asset: 'welcome_bag', size: 150);
+}
+
+class _HighlightsRow extends StatelessWidget {
+  const _HighlightsRow();
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-
-    return Container(
-      height: r.rh(54),
-      padding: EdgeInsets.symmetric(horizontal: r.rw(12)),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusSm),
-        border: Border.all(color: AppColors.inputBorder),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('🇮🇳', style: TextStyle(fontSize: r.sp(20))),
-          HGapPx(6),
-          Text(
-            AppConstants.countryCode,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(15),
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
+    Widget chip(String asset, String label) => Expanded(
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: r.rh(4)),
+        child: Column(
+          children: [
+            Image.asset(
+              'assets/images/onboarding/$asset.png',
+              width: r.sp(30),
+              height: r.sp(30),
             ),
-          ),
-        ],
+            SizedBox(height: r.rh(6)),
+            Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(12),
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
       ),
+    );
+    return Row(
+      children: [
+        chip('feat_shops', 'Local Shops'),
+        SizedBox(width: r.rw(10)),
+        chip('feat_delivery', 'Fast Delivery'),
+        SizedBox(width: r.rw(10)),
+        chip('feat_deals', 'Great Deals'),
+      ],
     );
   }
 }
@@ -533,60 +501,86 @@ class _PhoneInputField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final borderRadius = BorderRadius.circular(r.radiusSm);
-    final hasError = errorText != null;
-    final borderColor = hasError ? AppColors.error : AppColors.welcomeButton;
-
-    return SizedBox(
-      height: r.rh(54),
-      child: TextField(
-        controller: controller,
-        focusNode: focusNode,
-        keyboardType: TextInputType.phone,
-        onChanged: (_) => onChanged?.call(),
-        style: GoogleFonts.inter(
-          fontSize: r.sp(15),
-          fontWeight: FontWeight.w500,
-          color: AppColors.textPrimary,
-        ),
-        inputFormatters: [
-          FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(10),
-          _PhoneNumberFormatter(),
-        ],
-        decoration: InputDecoration(
-          hintText: '98765 43210',
-          hintStyle: GoogleFonts.inter(
-            fontSize: r.sp(15),
-            color: AppColors.textMuted,
-            fontWeight: FontWeight.w400,
-          ),
-          filled: true,
-          fillColor: AppColors.surface,
-          contentPadding: EdgeInsets.symmetric(
-            horizontal: r.rw(16),
-            vertical: r.rh(16),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: borderRadius,
-            borderSide: BorderSide(
-              color: borderColor,
-              width: hasError ? 2 : 1.5,
+    final height = r.rh(52);
+    return ListenableBuilder(
+      listenable: focusNode,
+      builder: (context, _) {
+        final hasError = errorText != null;
+        final color = hasError
+            ? AppColors.error
+            : focusNode.hasFocus
+            ? AppColors.welcomeButton
+            : AppColors.inputBorder;
+        return Container(
+          height: height,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(height / 2),
+            border: Border.all(
+              color: color,
+              width: hasError || focusNode.hasFocus ? 1.8 : 1.4,
             ),
           ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: borderRadius,
-            borderSide: BorderSide(color: borderColor, width: 2),
+          child: Row(
+            children: [
+              SizedBox(width: r.rw(18)),
+              Text('🇮🇳', style: TextStyle(fontSize: r.sp(20))),
+              SizedBox(width: r.rw(8)),
+              Text(
+                AppConstants.countryCode,
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(16),
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: r.sp(20),
+                color: AppColors.textPrimary,
+              ),
+              SizedBox(width: r.rw(10)),
+              Container(
+                width: 1,
+                height: height * 0.5,
+                color: AppColors.inputBorder,
+              ),
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  focusNode: focusNode,
+                  keyboardType: TextInputType.phone,
+                  onChanged: (_) => onChanged?.call(),
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(16),
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textPrimary,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(10),
+                    _PhoneNumberFormatter(),
+                  ],
+                  decoration: InputDecoration(
+                    hintText: '98765 43210',
+                    hintStyle: GoogleFonts.inter(
+                      fontSize: r.sp(16),
+                      color: AppColors.textMuted,
+                      fontWeight: FontWeight.w400,
+                    ),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
+                    isCollapsed: true,
+                    contentPadding: EdgeInsets.symmetric(horizontal: r.rw(14)),
+                  ),
+                ),
+              ),
+            ],
           ),
-          border: OutlineInputBorder(
-            borderRadius: borderRadius,
-            borderSide: BorderSide(
-              color: borderColor,
-              width: hasError ? 2 : 1.5,
-            ),
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -641,7 +635,14 @@ class _SendOtpButton extends StatelessWidget {
                   color: Colors.white,
                 ),
               )
-            : const Text('Send OTP'),
+            : const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Get OTP'),
+                  SizedBox(width: 8),
+                  Icon(Icons.arrow_forward_rounded, size: 20),
+                ],
+              ),
       ),
     );
   }
@@ -661,14 +662,41 @@ class _ContinueWithAppleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final radius = BorderRadius.circular(r.buttonHeight / 2);
     return SizedBox(
       width: double.infinity,
       height: r.buttonHeight,
-      child: SignInWithAppleButton(
-        onPressed: enabled && !isLoading ? onPressed : () {},
-        style: SignInWithAppleButtonStyle.black,
-        height: r.buttonHeight,
-        borderRadius: BorderRadius.circular(r.buttonHeight / 2),
+      child: ElevatedButton(
+        onPressed: enabled && !isLoading ? onPressed : null,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: Colors.black.withValues(alpha: 0.75),
+          disabledForegroundColor: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(borderRadius: radius),
+          textStyle: GoogleFonts.inter(
+            fontSize: r.sp(14),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        child: isLoading
+            ? SizedBox(
+                width: r.sp(22),
+                height: r.sp(22),
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: Colors.white,
+                ),
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.apple, size: r.sp(27)),
+                  SizedBox(width: r.rw(10)),
+                  const Text('Continue with Apple'),
+                ],
+              ),
       ),
     );
   }

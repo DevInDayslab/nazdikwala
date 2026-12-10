@@ -3,6 +3,29 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_responsive.dart';
 
+/// Gloxal wordmark shown centred at the top of every onboarding screen.
+class OnboardingBrandBar extends StatelessWidget {
+  const OnboardingBrandBar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Padding(
+      padding: EdgeInsets.only(top: r.rh(12), bottom: r.rh(4)),
+      child: Center(
+        child: Image.asset(
+          'assets/branding/gloxal_wordmark.png',
+          height: r.rw(44),
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+        ),
+      ),
+    );
+  }
+}
+
+/// Wordmark, then a row with back chevron, progress bars and "Step x of y".
+/// Pass [totalSteps] 0 for a screen outside the numbered steps (OTP).
 class OnboardingHeader extends StatelessWidget {
   const OnboardingHeader({
     super.key,
@@ -19,48 +42,161 @@ class OnboardingHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        onBack == null ? r.screenPadding.left : r.w(0.02),
-        r.h(0.009),
-        r.w(0.041),
-        0,
-      ),
-      child: Row(
-        children: [
-          if (onBack != null)
-            IconButton(
-              onPressed: onBack,
-              icon: Icon(Icons.arrow_back_ios_new_rounded, size: r.iconMd),
-            ),
-          Expanded(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const OnboardingBrandBar(),
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            onBack == null ? r.screenPadding.left : r.rw(4),
+            r.rh(4),
+            r.screenPadding.right,
+            0,
+          ),
+          child: SizedBox(
+            height: r.rw(44),
             child: Row(
               children: [
-                for (var i = 1; i <= totalSteps; i++) ...[
-                  if (i > 1) HGapPx(6),
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(r.rw(4)),
-                      child: ColoredBox(
-                        color: i <= currentStep
-                            ? AppColors.primary
-                            : AppColors.border,
-                        child: SizedBox(height: r.rh(4)),
-                      ),
+                if (onBack != null)
+                  IconButton(
+                    onPressed: onBack,
+                    tooltip: 'Back',
+                    icon: Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: r.rw(20),
+                      color: AppColors.navy,
                     ),
                   ),
-                ],
+                if (totalSteps > 0) ...[
+                  HGapPx(4),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        for (var i = 1; i <= totalSteps; i++) ...[
+                          if (i > 1) HGapPx(6),
+                          Expanded(
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 300),
+                              height: r.rw(5),
+                              decoration: BoxDecoration(
+                                color: i <= currentStep
+                                    ? AppColors.navy
+                                    : AppColors.border,
+                                borderRadius: BorderRadius.circular(r.rw(4)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  HGapPx(14),
+                  Text(
+                    'Step $currentStep of $totalSteps',
+                    style: r.labelSmall.copyWith(
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ] else
+                  const Spacer(),
               ],
             ),
           ),
-          HGapPx(12),
+        ),
+      ],
+    );
+  }
+}
+
+/// Big 3D illustration: a main image with an optional smaller accent
+/// overlapping its lower-right, over a soft floor shadow.
+class OnboardingIllustration extends StatelessWidget {
+  const OnboardingIllustration({
+    super.key,
+    required this.asset,
+    this.accent,
+    this.accentAlignment = const Alignment(0.9, 0.75),
+    this.size = 200,
+  });
+
+  /// Design height in logical px (scaled).
+  final double size;
+
+  final String asset;
+  final String? accent;
+  final Alignment accentAlignment;
+
+  static const dir = 'assets/images/onboarding';
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final size = r.rw(this.size);
+    return SizedBox(
+      width: size * 1.25,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Image.asset(
+            '$dir/$asset.png',
+            width: size * 0.86,
+            height: size * 0.86,
+            filterQuality: FilterQuality.medium,
+          ),
+          if (accent != null)
+            Align(
+              alignment: accentAlignment,
+              child: Image.asset(
+                '$dir/$accent.png',
+                width: size * 0.48,
+                height: size * 0.48,
+                filterQuality: FilterQuality.medium,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Centred title + subtitle block used under the illustration.
+class OnboardingTitle extends StatelessWidget {
+  const OnboardingTitle({super.key, required this.title, this.subtitle});
+
+  final String title;
+  final Widget? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        children: [
           Text(
-            'Step $currentStep of $totalSteps',
-            style: r.labelSmall.copyWith(
-              color: AppColors.textMuted,
-              fontWeight: FontWeight.w500,
+            title,
+            textAlign: TextAlign.center,
+            style: r.titleLarge.copyWith(
+              color: AppColors.navy,
+              fontWeight: FontWeight.w800,
+              fontSize: r.sp(26),
+              height: 1.2,
+              letterSpacing: -0.4,
             ),
           ),
+          if (subtitle != null) ...[
+            VGapPx(10),
+            DefaultTextStyle.merge(
+              textAlign: TextAlign.center,
+              style: r.bodyLarge.copyWith(
+                color: AppColors.textSecondary,
+                height: 1.45,
+              ),
+              child: subtitle!,
+            ),
+          ],
         ],
       ),
     );
@@ -122,13 +258,13 @@ class FeatureCard extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusMd),
+        borderRadius: BorderRadius.circular(r.rw(14)),
         border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [
           Icon(icon, color: iconColor, size: r.sp(22)),
-          HGapPx(12),
+          HGapPx(14),
           Expanded(
             child: Text(
               label,
@@ -179,11 +315,7 @@ class HeroIconBox extends StatelessWidget {
           ),
         ],
       ),
-      child: Icon(
-        icon,
-        color: Colors.white,
-        size: r.sq(iconSizeFraction),
-      ),
+      child: Icon(icon, color: Colors.white, size: r.sq(iconSizeFraction)),
     );
   }
 }

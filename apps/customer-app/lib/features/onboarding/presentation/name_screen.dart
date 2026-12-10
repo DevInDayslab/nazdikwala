@@ -83,45 +83,41 @@ class _NameScreenState extends ConsumerState<NameScreen> {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final photo = _pickedPhoto;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.surface,
       body: SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const OnboardingHeader(
-              currentStep: 1,
-              totalSteps: 3,
-            ),
+            const OnboardingHeader(currentStep: 1, totalSteps: 3),
             Expanded(
               child: SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: r.screenPadding,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    VGapPx(20),
-                    Text('What should we call you?', style: r.titleLarge),
-                    VGapPx(8),
-                    Text(
-                      'Your name helps sellers and delivery partners address you correctly on orders and chats.',
-                      style: r.bodyLarge,
-                    ),
-                    VGapPx(32),
-                    Center(
-                      child: _OnboardingPhotoButton(
-                        photo: _pickedPhoto,
-                        onTap: _isSaving ? null : _pickPhoto,
-                        onRemove: _pickedPhoto == null || _isSaving
-                            ? null
-                            : () => setState(() => _pickedPhoto = null),
+                    VGapPx(16),
+                    const Center(
+                      child: OnboardingIllustration(
+                        asset: 'name_id',
                       ),
                     ),
-                    VGapPx(32),
+                    VGapPx(20),
+                    const OnboardingTitle(
+                      title: 'What should we call you?',
+                      subtitle: Text(
+                        'Enter your name so we can personalise your experience.',
+                      ),
+                    ),
+                    VGapPx(28),
                     Text(
-                      'Full name',
+                      'Your Name',
                       style: r.labelMedium.copyWith(
-                        color: AppColors.textPrimary,
+                        color: AppColors.navy,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     VGapPx(8),
@@ -132,9 +128,56 @@ class _NameScreenState extends ConsumerState<NameScreen> {
                       onSubmitted: (_) {
                         if (!_isSaving) _continue();
                       },
-                      decoration: const InputDecoration(
-                        hintText: 'Enter your full name',
+                      decoration: InputDecoration(
+                        hintText: 'Enter your name',
+                        prefixIcon: Icon(
+                          Icons.person_outline_rounded,
+                          color: AppColors.textMuted,
+                          size: r.rw(22),
+                        ),
                       ),
+                    ),
+                    VGapPx(12),
+                    // Optional photo, kept small so the step stays simple.
+                    Row(
+                      children: [
+                        if (photo != null) ...[
+                          CircleAvatar(
+                            radius: r.rw(16),
+                            backgroundImage: FileImage(photo),
+                          ),
+                          HGapPx(8),
+                        ],
+                        TextButton.icon(
+                          onPressed: _isSaving ? null : _pickPhoto,
+                          icon: Icon(
+                            photo == null
+                                ? Icons.add_a_photo_outlined
+                                : Icons.edit_outlined,
+                            size: r.rw(18),
+                          ),
+                          label: Text(
+                            photo == null
+                                ? 'Add a photo (optional)'
+                                : 'Change photo',
+                          ),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.welcomeLink,
+                          ),
+                        ),
+                        if (photo != null)
+                          IconButton(
+                            tooltip: 'Remove photo',
+                            onPressed: _isSaving
+                                ? null
+                                : () => setState(() => _pickedPhoto = null),
+                            icon: Icon(
+                              Icons.close_rounded,
+                              size: r.rw(18),
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
@@ -151,146 +194,6 @@ class _NameScreenState extends ConsumerState<NameScreen> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _OnboardingPhotoButton extends StatelessWidget {
-  const _OnboardingPhotoButton({
-    required this.photo,
-    required this.onTap,
-    this.onRemove,
-  });
-
-  final File? photo;
-  final VoidCallback? onTap;
-  final VoidCallback? onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    final size = r.rw(120);
-    final hasPhoto = photo != null;
-
-    return Column(
-      children: [
-        GestureDetector(
-          onTap: onTap,
-          child: SizedBox(
-            width: size,
-            height: size,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                ClipOval(
-                  child: SizedBox(
-                    width: size,
-                    height: size,
-                    child: hasPhoto
-                        ? Image.file(photo!, fit: BoxFit.cover)
-                        : ColoredBox(
-                            color: const Color(0xFFEEF0FF),
-                            child: Icon(
-                              Icons.person_outline_rounded,
-                              color: AppColors.primary,
-                              size: size * 0.42,
-                            ),
-                          ),
-                  ),
-                ),
-                Positioned(
-                  right: 0,
-                  bottom: 0,
-                  child: Container(
-                    width: r.rw(32),
-                    height: r.rw(32),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.background,
-                        width: r.rw(2.5),
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.camera_alt_rounded,
-                      size: r.sp(15),
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        VGapPx(12),
-        if (hasPhoto)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _PhotoAction(
-                label: 'Change photo',
-                color: AppColors.primary,
-                fontWeight: FontWeight.w600,
-                onTap: onTap,
-              ),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: r.rw(8)),
-                child: Text(
-                  '•',
-                  style: r.bodyMedium.copyWith(color: AppColors.textMuted),
-                ),
-              ),
-              _PhotoAction(
-                label: 'Remove',
-                color: AppColors.textSecondary,
-                fontWeight: FontWeight.w400,
-                onTap: onRemove,
-              ),
-            ],
-          )
-        else
-          _PhotoAction(
-            label: 'Add a photo (optional)',
-            color: AppColors.primary,
-            fontWeight: FontWeight.w600,
-            onTap: onTap,
-          ),
-      ],
-    );
-  }
-}
-
-class _PhotoAction extends StatelessWidget {
-  const _PhotoAction({
-    required this.label,
-    required this.color,
-    required this.fontWeight,
-    this.onTap,
-  });
-
-  final String label;
-  final Color color;
-  final FontWeight fontWeight;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: r.rh(6)),
-        child: Text(
-          label,
-          style: r.bodyMedium.copyWith(
-            fontWeight: fontWeight,
-            color: color,
-          ),
         ),
       ),
     );

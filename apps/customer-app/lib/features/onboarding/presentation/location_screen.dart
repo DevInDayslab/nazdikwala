@@ -89,10 +89,9 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
     final r = context.r;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.surface,
       body: SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             OnboardingHeader(
               currentStep: 2,
@@ -104,31 +103,16 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
                 padding: r.screenPadding,
                 child: Column(
                   children: [
-                    VGapPx(32),
-                    const HeroIconBox(icon: Icons.location_on_rounded),
-                    VGapPx(28),
-                    Text(
-                      'Where should we deliver?',
-                      textAlign: TextAlign.center,
-                      style: r.titleLarge,
+                    VGapPx(16),
+                    const OnboardingIllustration(
+                      asset: 'location_map',
                     ),
-                    VGapPx(8),
-                    Text(
-                      'Allow location access or choose your area. We need this to show shops and prices near you.',
-                      textAlign: TextAlign.center,
-                      style: r.bodyLarge,
-                    ),
-                    VGapPx(28),
-                    const FeatureCard(
-                      icon: Icons.near_me_rounded,
-                      iconColor: AppColors.success,
-                      label: 'Nearby shops & delivery ETAs',
-                    ),
-                    VGapPx(12),
-                    const FeatureCard(
-                      icon: Icons.local_offer_outlined,
-                      iconColor: AppColors.orange,
-                      label: 'Accurate local pricing',
+                    VGapPx(20),
+                    const OnboardingTitle(
+                      title: 'Where should we deliver?',
+                      subtitle: Text(
+                        'Allow location access or choose your area. We need this to show shops and prices near you.',
+                      ),
                     ),
                   ],
                 ),
@@ -137,18 +121,21 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
             Padding(
               padding: r.screenPadding.copyWith(bottom: r.rh(12)),
               child: PrimaryButton(
-                label: 'Allow Location Access',
+                label: 'Use Current Location',
+                leadingIcon: Icons.location_on_outlined,
+                pill: true,
                 isLoading: _detecting,
                 onPressed: _detecting ? null : _requestLocation,
               ),
             ),
             Padding(
-              padding: EdgeInsets.only(bottom: r.rh(24)),
-              child: Center(
-                child: TextButton(
-                  onPressed: _detecting ? null : _chooseLocality,
-                  child: Text('Choose locality', style: r.bodyMedium),
-                ),
+              padding: r.screenPadding.copyWith(bottom: r.rh(24)),
+              child: PrimaryButton(
+                label: 'Choose Manually',
+                leadingIcon: Icons.map_outlined,
+                pill: true,
+                outlined: true,
+                onPressed: _detecting ? null : _chooseLocality,
               ),
             ),
           ],
