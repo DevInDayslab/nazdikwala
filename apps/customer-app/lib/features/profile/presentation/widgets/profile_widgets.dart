@@ -172,6 +172,11 @@ class ProfileQuickStats extends StatelessWidget {
     required this.onWishlistTap,
     this.wishlistLabel = 'Wishlist',
     this.ordersLoading = false,
+    this.bookingsCount,
+    this.bookingsLoading = false,
+    this.onBookingsTap,
+    this.walletValue,
+    this.onWalletTap,
   });
 
   final int ordersCount;
@@ -181,36 +186,62 @@ class ProfileQuickStats extends StatelessWidget {
   final String wishlistLabel;
   final bool ordersLoading;
 
+  /// Shown only when [onBookingsTap] is set.
+  final int? bookingsCount;
+  final bool bookingsLoading;
+  final VoidCallback? onBookingsTap;
+
+  /// Shown only when [onWalletTap] is set.
+  final String? walletValue;
+  final VoidCallback? onWalletTap;
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-
-    return Container(
-      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
+    final tiles = <Widget>[
+      _StatCell(
+        icon: LucideIcons.package,
+        label: 'Orders',
+        value: '$ordersCount',
+        isLoading: ordersLoading,
+        skeletonKey: const Key('profile-orders-skeleton'),
+        onTap: onOrdersTap,
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _StatCell(
-              label: 'Orders',
-              value: '$ordersCount',
-              isLoading: ordersLoading,
-              onTap: onOrdersTap,
-            ),
-          ),
-          Container(width: 1, height: r.rh(36), color: AppColors.border),
-          Expanded(
-            child: _StatCell(
-              label: wishlistLabel,
-              value: '$wishlistCount',
-              onTap: onWishlistTap,
-            ),
-          ),
-        ],
+      if (onBookingsTap != null)
+        _StatCell(
+          icon: LucideIcons.calendar,
+          label: 'Bookings',
+          value: '${bookingsCount ?? 0}',
+          isLoading: bookingsLoading,
+          onTap: onBookingsTap!,
+        ),
+      if (onWalletTap != null)
+        _StatCell(
+          icon: LucideIcons.wallet,
+          label: 'Wallet',
+          value: walletValue ?? '₹0',
+          onTap: onWalletTap!,
+        ),
+      _StatCell(
+        icon: LucideIcons.heart,
+        label: wishlistLabel,
+        value: '$wishlistCount',
+        onTap: onWishlistTap,
+      ),
+    ];
+
+    return Padding(
+      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < tiles.length; i++) ...[
+              if (i > 0) HGapPx(10),
+              Expanded(child: tiles[i]),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -218,58 +249,92 @@ class ProfileQuickStats extends StatelessWidget {
 
 class _StatCell extends StatelessWidget {
   const _StatCell({
+    required this.icon,
     required this.label,
     required this.value,
     required this.onTap,
     this.isLoading = false,
+    this.skeletonKey,
   });
 
+  final IconData icon;
   final String label;
   final String value;
   final VoidCallback onTap;
   final bool isLoading;
+  final Key? skeletonKey;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final radius = BorderRadius.circular(r.radiusXl);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: r.rh(14)),
-          child: Column(
-            children: [
-              if (isLoading)
-                _ProfileSkeletonBar(
-                  key: const Key('profile-orders-skeleton'),
-                  width: r.rw(22),
-                  height: r.sp(16),
-                )
-              else
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(15),
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              VGapPx(4),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(11),
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textMuted,
-                ),
+    return Semantics(
+      button: true,
+      label: '$label $value',
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: radius,
+          border: Border.all(color: AppColors.navySoft, width: 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.cardShadow,
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                r.rw(4),
+                r.rh(14),
+                r.rw(4),
+                r.rh(12),
               ),
-            ],
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ProfileIconTile(icon: icon),
+                  VGapPx(10),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(12.5),
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  VGapPx(2),
+                  if (isLoading)
+                    _ProfileSkeletonBar(
+                      key: skeletonKey,
+                      width: r.rw(22),
+                      height: r.sp(17),
+                    )
+                  else
+                    Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(17),
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.brandOrange,
+                        height: 1.2,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -368,8 +433,8 @@ class ProfilePremiumBanner extends StatelessWidget {
               children: [
                 Icon(
                   LucideIcons.crown,
-                  size: r.sp(16),
-                  color: AppColors.homeNavActive,
+                  size: r.sp(24),
+                  color: AppColors.brandOrange,
                 ),
                 HGapPx(10),
                 Expanded(

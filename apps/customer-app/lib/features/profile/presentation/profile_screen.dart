@@ -14,6 +14,7 @@ import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../auth/application/auth_provider.dart';
+import '../../bookings/application/bookings_provider.dart';
 import '../../notifications/application/push_notifications_provider.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../orders/data/orders_mock_data.dart';
@@ -98,6 +99,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         : (OrdersMockData.activeOrders.length +
               OrdersMockData.pastOrders.length);
     final savedCount = profile.savedItemsCount;
+    final tableBookings = AppConfig.useApi
+        ? ref.watch(customerTableBookingsProvider)
+        : null;
+    final serviceBookings = AppConfig.useApi
+        ? ref.watch(customerServiceBookingsProvider)
+        : null;
+    final bookingsLoading =
+        (tableBookings?.isLoading ?? false) ||
+        (serviceBookings?.isLoading ?? false);
+    final bookingsCount =
+        (tableBookings?.value?.length ?? 0) +
+        (serviceBookings?.value?.length ?? 0);
     final avatarUrl = profile.profileImageUrl;
 
     final r = context.r;
@@ -163,6 +176,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 onEdit: () => context.push(AppRoutes.profileEdit),
               ),
               VGapPx(14),
+              ProfilePremiumBanner(
+                isPremium: profile.isPremium,
+                onUpgrade: () => context.push(AppRoutes.profilePremium),
+              ),
+              if (!profile.isPremium) VGapPx(14),
               ProfileQuickStats(
                 ordersCount: ordersCount,
                 wishlistCount: savedCount,
@@ -170,17 +188,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ordersLoading: ordersLoading,
                 onOrdersTap: () => context.push(AppRoutes.orders),
                 onWishlistTap: () => context.push(AppRoutes.profileWishlist),
+                bookingsCount: bookingsCount,
+                bookingsLoading: bookingsLoading,
+                onBookingsTap: AppConfig.useApi
+                    ? () => context.push(AppRoutes.profileBookings)
+                    : null,
+                // Wallet is hidden on iOS (App Store 3.1.1), as in the menu.
+                walletValue: '₹${profile.walletBalance}',
+                onWalletTap: defaultTargetPlatform != TargetPlatform.iOS
+                    ? () => context.push(AppRoutes.profileWallet)
+                    : null,
               ),
               VGapPx(14),
-              // Premium is a digital subscription paid via Razorpay; on iOS App
-              // Store guideline 3.1.1 requires In-App Purchase, so hide it there.
-              if (defaultTargetPlatform != TargetPlatform.iOS) ...[
-                ProfilePremiumBanner(
-                  isPremium: profile.isPremium,
-                  onUpgrade: () => context.push(AppRoutes.profilePremium),
-                ),
-                if (!profile.isPremium) VGapPx(14),
-              ],
               const ProfileSectionTitle(title: 'Account'),
               ProfileMenuGroup(
                 items: [
