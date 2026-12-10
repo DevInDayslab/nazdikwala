@@ -73,7 +73,7 @@ class _SearchInputBarState extends State<SearchInputBar> {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: r.screenPadding.left),
       child: Container(
-        padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(4), r.rw(6), r.rh(4)),
+        padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(2), r.rw(6), r.rh(2)),
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(r.rw(28)),
@@ -170,7 +170,7 @@ class _SearchInputBarState extends State<SearchInputBar> {
                       focusedBorder: InputBorder.none,
                       filled: false,
                       fillColor: Colors.transparent,
-                      contentPadding: EdgeInsets.symmetric(vertical: r.rh(10)),
+                      contentPadding: EdgeInsets.symmetric(vertical: r.rh(7)),
                     ),
                   ),
                 ],
@@ -180,8 +180,8 @@ class _SearchInputBarState extends State<SearchInputBar> {
               onTap: widget.onQrTap,
               behavior: HitTestBehavior.opaque,
               child: SizedBox(
-                width: r.rw(36),
-                height: r.rw(36),
+                width: r.rw(32),
+                height: r.rw(32),
                 child: Center(
                   child: Icon(
                     LucideIcons.qrCode,
@@ -197,6 +197,7 @@ class _SearchInputBarState extends State<SearchInputBar> {
               onSearchTap: () =>
                   widget.onSubmitted?.call(widget.controller.text),
               idleColor: AppColors.homeNavActive,
+              size: 32,
             ),
           ],
         ),

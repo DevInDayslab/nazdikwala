@@ -8,12 +8,14 @@ import 'home_card_image.dart';
 class HomeFolderTab {
   const HomeFolderTab({
     required this.label,
-    required this.imageAsset,
+    this.imageAsset,
+    this.icon,
     this.onTap,
-  });
+  }) : assert(imageAsset != null || icon != null);
 
   final String label;
-  final String imageAsset;
+  final String? imageAsset;
+  final IconData? icon;
   final VoidCallback? onTap;
 }
 
@@ -218,12 +220,14 @@ class _FolderTabContent extends StatelessWidget {
           children: [
             Expanded(
               child: LayoutBuilder(
-                builder: (context, c) => Image.asset(
-                  tab.imageAsset,
-                  fit: BoxFit.contain,
-                  cacheWidth: cachePx(c.maxWidth, dpr),
-                  filterQuality: FilterQuality.medium,
-                ),
+                builder: (context, c) => tab.imageAsset == null
+                    ? Icon(tab.icon, size: c.maxHeight * 0.7, color: textColor)
+                    : Image.asset(
+                        tab.imageAsset!,
+                        fit: BoxFit.contain,
+                        cacheWidth: cachePx(c.maxWidth, dpr),
+                        filterQuality: FilterQuality.medium,
+                      ),
               ),
             ),
             VGapPx(4),

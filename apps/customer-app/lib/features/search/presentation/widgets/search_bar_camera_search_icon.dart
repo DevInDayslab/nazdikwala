@@ -11,6 +11,7 @@ class SearchBarCameraSearchIcon extends StatelessWidget {
     required this.onCameraTap,
     required this.onSearchTap,
     this.idleColor,
+    this.size = 36,
     this.activeColor,
   });
 
@@ -18,6 +19,9 @@ class SearchBarCameraSearchIcon extends StatelessWidget {
   final VoidCallback? onCameraTap;
   final VoidCallback? onSearchTap;
   final Color? idleColor;
+
+  /// Tap-target edge in design points.
+  final double size;
   final Color? activeColor;
 
   static const _duration = Duration(milliseconds: 340);
@@ -38,8 +42,8 @@ class SearchBarCameraSearchIcon extends StatelessWidget {
           onTap: hasQuery ? onSearchTap : onCameraTap,
           behavior: HitTestBehavior.opaque,
           child: SizedBox(
-            width: r.rw(36),
-            height: r.rw(36),
+            width: r.rw(size),
+            height: r.rw(size),
             child: ClipRect(
               child: AnimatedSwitcher(
                 duration: _duration,

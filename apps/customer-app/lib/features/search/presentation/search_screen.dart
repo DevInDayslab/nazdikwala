@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_colors.dart';
@@ -16,7 +17,9 @@ import '../../discovery/data/vendor_ui_mapper.dart';
 import '../../discovery/presentation/premium_radius_chips.dart';
 import '../../home/data/home_feed_models.dart';
 import '../../home/presentation/widgets/home_bottom_nav.dart';
+import '../../home/presentation/widgets/home_folder_tabs.dart';
 import '../../shell/presentation/main_tab_scope.dart';
+import '../../onboarding/application/onboarding_provider.dart';
 import '../../profile/application/profile_provider.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../shops/presentation/shop_navigation.dart';
@@ -26,6 +29,7 @@ import '../data/search_mock_data.dart';
 import '../data/search_models.dart';
 import 'shop_qr_scanner_modal.dart';
 import 'widgets/explore_grid.dart';
+import 'widgets/explore_header.dart';
 import 'widgets/search_body.dart';
 import 'widgets/search_input_bar.dart';
 
@@ -36,11 +40,15 @@ class SearchScreen extends ConsumerStatefulWidget {
   ConsumerState<SearchScreen> createState() => _SearchScreenState();
 }
 
-class _SearchScreenState extends ConsumerState<SearchScreen> {
+class _SearchScreenState extends ConsumerState<SearchScreen>
+    with TickerProviderStateMixin {
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
   ExploreChipId _selectedChip = ExploreChipId.all;
   bool _didPrimeGeo = false;
+
+  /// Optimistic favourite state while a toggle is in flight or just done.
+  final Map<String, bool> _favoriteOverrides = {};
 
   @override
   void initState() {
@@ -201,20 +209,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         if (items.isEmpty) {
           return SearchMockData.popularCategories;
         }
-        return items
-            .map((category) {
-              final tile = VendorUiMapper.toCategoryTile(category);
-              return SearchPopularCategory(
-                id: category.id,
-                label: category.name,
-                icon: tile.placeholderIcon,
-                iconColor: tile.backgroundColor.withValues(alpha: 1),
-                iconBgColor: tile.backgroundColor,
-                query: category.name,
-                route: '${AppRoutes.shopsNearYou}?category=${category.slug}',
-              );
-            })
-            .toList();
+        return items.map((category) {
+          final tile = VendorUiMapper.toCategoryTile(category);
+          return SearchPopularCategory(
+            id: category.id,
+            label: category.name,
+            icon: tile.placeholderIcon,
+            iconColor: tile.backgroundColor.withValues(alpha: 1),
+            iconBgColor: tile.backgroundColor,
+            query: category.name,
+            route: '${AppRoutes.shopsNearYou}?category=${category.slug}',
+          );
+        }).toList();
       },
       orElse: () => SearchMockData.popularCategories,
     );
@@ -236,35 +242,53 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
     final isPremium = ref.watch(isPremiumProvider);
 
+    final searchBar = Padding(
+      padding: EdgeInsets.symmetric(horizontal: context.r.rw(4)),
+      child: SearchInputBar(
+        controller: _controller,
+        focusNode: _focusNode,
+        onSubmitted: _submit,
+        onChanged: _onQueryChanged,
+        onCameraTap: () => VisualSearchCameraModal.show(context),
+        onQrTap: () => ShopQrScannerModal.show(context),
+      ),
+    );
+
     return SafeArea(
       bottom: false,
-      child: Column(
-        children: [
-          VGapPx(10),
-          SearchInputBar(
-            controller: _controller,
-            focusNode: _focusNode,
-            onSubmitted: _submit,
-            onChanged: _onQueryChanged,
-            onCameraTap: () => VisualSearchCameraModal.show(context),
-            onQrTap: () => ShopQrScannerModal.show(context),
-          ),
-          if (isPremium) ...[
-            VGapPx(10),
-            PremiumRadiusChips(
-              selectedMeters: ref.watch(premiumRadiusMetersProvider),
-              onSelected: (meters) => ref
-                  .read(premiumRadiusMetersProvider.notifier)
-                  .setRadiusMeters(meters),
-            ),
-          ],
-          Expanded(
-            child: ListenableBuilder(
-              listenable: Listenable.merge([_controller, _focusNode]),
-              builder: (context, _) => _buildSearchBody(context),
+      child: NestedScrollView(
+        physics: const BouncingScrollPhysics(),
+        floatHeaderSlivers: true,
+        headerSliverBuilder: (context, innerBoxIsScrolled) => [
+          SliverPersistentHeader(
+            pinned: true,
+            floating: true,
+            delegate: ExploreHeaderDelegate(
+              vsync: this,
+              tabs: _exploreFolderTabs(),
+              selectedIndex: ExploreChipId.values.indexOf(_selectedChip),
+              searchBar: searchBar,
+              maxExtent: ExploreHeaderDelegate.maxExtentFor(context),
+              minExtent: ExploreHeaderDelegate.minExtentFor(context),
             ),
           ),
+          if (isPremium)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.only(top: context.r.rh(10)),
+                child: PremiumRadiusChips(
+                  selectedMeters: ref.watch(premiumRadiusMetersProvider),
+                  onSelected: (meters) => ref
+                      .read(premiumRadiusMetersProvider.notifier)
+                      .setRadiusMeters(meters),
+                ),
+              ),
+            ),
         ],
+        body: ListenableBuilder(
+          listenable: Listenable.merge([_controller, _focusNode]),
+          builder: (context, _) => _buildSearchBody(context),
+        ),
       ),
     );
   }
@@ -284,10 +308,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final isPremium = ref.watch(isPremiumProvider);
 
     final suggestedSellers = discovery.maybeWhen(
-      data: (result) => result.vendors
-          .take(6)
-          .map(VendorUiMapper.toHomeSeller)
-          .toList(),
+      data: (result) =>
+          result.vendors.take(6).map(VendorUiMapper.toHomeSeller).toList(),
       orElse: () => const <HomeSellerItem>[],
     );
 
@@ -306,10 +328,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   recentSearches: search.recentSearches,
                   suggestedSellers: suggestedSellers,
                   trending: AppConfig.useApi
-                      ? ref.watch(searchTrendingProvider).maybeWhen(
-                            data: (tags) => tags,
-                            orElse: () => const <SearchTrendingTag>[],
-                          )
+                      ? ref
+                            .watch(searchTrendingProvider)
+                            .maybeWhen(
+                              data: (tags) => tags,
+                              orElse: () => const <SearchTrendingTag>[],
+                            )
                       : SearchMockData.trending,
                   popularCategories: _popularCategories(),
                   onRecentSelect: _submit,
@@ -328,10 +352,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               : ExploreGrid(
                   tiles: discovery.maybeWhen(
                     data: (result) {
-                      final tiles = _tilesFromDiscovery(
-                        result,
-                        _selectedChip,
-                      );
+                      final tiles = _tilesFromDiscovery(result, _selectedChip);
                       if (tiles.isNotEmpty || AppConfig.useApi) {
                         return tiles;
                       }
@@ -342,19 +363,22 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         : SearchMockData.exploreTilesFor(_selectedChip),
                   ),
                   selectedChip: _selectedChip,
+                  showChips: false,
                   isLoading: discovery.isLoading,
                   errorMessage: discovery.hasError
                       ? discovery.error.toString()
                       : null,
                   onRetry: () =>
                       ref.invalidate(discoveryResultProvider(exploreParams)),
-                  onRefresh: () =>
-                      refreshDiscovery(ref, params: exploreParams),
+                  onRefresh: () => refreshDiscovery(ref, params: exploreParams),
                   onChipSelected: (chip) {
                     setState(() => _selectedChip = chip);
                   },
                   onTileTap: _onExploreTileTap,
-                  showViewMore: !isPremium &&
+                  isFavorite: _isFavorite,
+                  onFavoriteTap: _toggleFavorite,
+                  showViewMore:
+                      !isPremium &&
                       discovery.maybeWhen(
                         data: (result) => result.hasMoreShops,
                         orElse: () => false,
@@ -375,18 +399,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       if (awaitingDebounce) {
         return const ExploreSkeletonList();
       }
-        return SearchResultsBody(
-          query: query,
-          results: SearchMockData.resultsFor(query),
-          lockedRegion: null,
-          onResultTap: _onResultTap,
-          onUnlockPremium: () => context.push(AppRoutes.profilePremium),
-          showPremiumUpsell: true,
-        );
+      return SearchResultsBody(
+        query: query,
+        results: SearchMockData.resultsFor(query),
+        lockedRegion: null,
+        onResultTap: _onResultTap,
+        onUnlockPremium: () => context.push(AppRoutes.profilePremium),
+        showPremiumUpsell: true,
+      );
     }
 
-    if (apiResults == null ||
-        (apiResults.isLoading && !apiResults.hasValue)) {
+    if (apiResults == null || (apiResults.isLoading && !apiResults.hasValue)) {
       return const ExploreSkeletonList();
     }
 
@@ -433,6 +456,81 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         );
       },
     );
+  }
+
+  bool _isFavorite(ExploreTile tile) {
+    final shopId = tile.shopId;
+    if (shopId == null) return false;
+    final override = _favoriteOverrides[shopId];
+    if (override != null) return override;
+    final favorites = ref.watch(profileProvider).favorites;
+    return tile.isFavorite || favorites.any((f) => f.vendorId == shopId);
+  }
+
+  Future<void> _toggleFavorite(ExploreTile tile) async {
+    final shopId = tile.shopId;
+    if (shopId == null) return;
+    if (!ref.read(onboardingProvider).isAuthenticated) {
+      context.go(AppRoutes.welcome);
+      return;
+    }
+    final next = !_isFavorite(tile);
+    setState(() => _favoriteOverrides[shopId] = next);
+    try {
+      final notifier = ref.read(profileProvider.notifier);
+      if (next) {
+        await notifier.addFavorite(shopId, name: tile.headerTitle);
+      } else {
+        await notifier.removeFavorite(shopId);
+      }
+    } on Object {
+      if (!mounted) return;
+      setState(() => _favoriteOverrides[shopId] = !next);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Could not update favourites. Try again.'),
+          ),
+        );
+    }
+  }
+
+  List<HomeFolderTab> _exploreFolderTabs() {
+    HomeFolderTab tab(ExploreChipId id, String label, {String? asset}) =>
+        HomeFolderTab(
+          label: label,
+          imageAsset: asset,
+          icon: asset == null ? LucideIcons.layoutGrid : null,
+          onTap: () {
+            _focusNode.unfocus();
+            setState(() => _selectedChip = id);
+          },
+        );
+
+    return [
+      tab(ExploreChipId.all, 'All'),
+      tab(
+        ExploreChipId.shops,
+        'Shops',
+        asset: 'assets/images/home/category_shop.png',
+      ),
+      tab(
+        ExploreChipId.products,
+        'Products',
+        asset: 'assets/images/home/icons3d/parcel-box.png',
+      ),
+      tab(
+        ExploreChipId.food,
+        'Food',
+        asset: 'assets/images/home/category_food.png',
+      ),
+      tab(
+        ExploreChipId.services,
+        'Services',
+        asset: 'assets/images/home/category_services.png',
+      ),
+    ];
   }
 
   String? _chipVendorKind(ExploreChipId chip) {

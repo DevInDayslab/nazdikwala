@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../cart/data/cart_formatters.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../categories/data/categories_models.dart';
@@ -209,6 +211,11 @@ abstract final class VendorUiMapper {
       distance: vendor.distance,
       offer: vendor.offer,
       rating: vendor.rating,
+      category: vendor.category,
+      isOpen: vendor.isOpen,
+      isLateNight: vendor.isLateNight,
+      isFavorite: vendor.isFavorite,
+      reviewCount: vendor.reviewCount,
     );
   }
 
@@ -227,8 +234,20 @@ abstract final class VendorUiMapper {
       sellerName: hit.vendor.name,
       distance: hit.vendor.distance,
       rating: hit.product.rating,
+      reviewCount: hit.product.reviewCount,
+      isOpen: hit.vendor.isOpen,
+      isLateNight: hit.vendor.isLateNight,
+      price: _inr(hit.product.priceMinor),
+      originalPrice: hit.product.mrpMinor > hit.product.priceMinor
+          ? _inr(hit.product.mrpMinor)
+          : null,
+      offer: hit.product.discountPercent > 0
+          ? '${hit.product.discountPercent}% OFF'
+          : null,
     );
   }
+
+  static String _inr(int minor) => CartFormatters.inr((minor / 100).round());
 
   static CategoryTileData toCategoryTile(DiscoveryCategory category) {
     return CategoryTileData(

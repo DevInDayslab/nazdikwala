@@ -286,7 +286,9 @@ abstract final class SearchMockData {
       distance: match?.distance,
       offer: product.salePrice,
       ctaLabel: 'View product',
-      rating: match?.sellerRating,
+      rating: product.rating,
+      price: product.salePrice,
+      originalPrice: product.originalPrice,
     );
   }
 
@@ -306,6 +308,7 @@ abstract final class SearchMockData {
       offer: seller.offerLabel,
       ctaLabel: 'Shop Now',
       rating: seller.rating,
+      category: seller.category,
     );
   }
 
@@ -326,6 +329,9 @@ abstract final class SearchMockData {
       offer: shop.offer,
       ctaLabel: 'Shop Now',
       rating: shop.rating,
+      category: shop.category,
+      isOpen: shop.isOpen,
+      reviewCount: int.tryParse(shop.reviewCount ?? ''),
     );
   }
 
