@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_connectivity_recovery.dart';
 import '../../../core/routing/app_back.dart';
+import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../cart/application/cart_provider.dart';
 import '../../cart/data/cart_formatters.dart';
@@ -33,6 +34,15 @@ class CustomerShell extends ConsumerStatefulWidget {
   @override
   ConsumerState<CustomerShell> createState() => _CustomerShellState();
 }
+
+/// Root path of each tab; anything else is a page pushed on top of a tab.
+const _tabRoots = {
+  AppRoutes.home,
+  AppRoutes.search,
+  AppRoutes.categories,
+  AppRoutes.cart,
+  AppRoutes.profile,
+};
 
 class _CustomerShellState extends ConsumerState<CustomerShell>
     with WidgetsBindingObserver {
@@ -108,7 +118,9 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
         : HomeNavItem.home;
     final cart = ref.watch(cartProvider);
     final cartPeekVisible = ref.watch(homeScrollCartPeekProvider);
-    final dismissedOrderPeekId = ref.watch(homeActiveOrderPeekDismissedProvider);
+    final dismissedOrderPeekId = ref.watch(
+      homeActiveOrderPeekDismissedProvider,
+    );
     final activeOrder = selected == HomeNavItem.home
         ? primaryHomeActiveOrder(ref.watch(ordersProvider).activeOrders)
         : null;
@@ -116,7 +128,8 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
       activeOrder,
       dismissedOrderPeekId,
     );
-    final showHomeViewCart = selected == HomeNavItem.home &&
+    final showHomeViewCart =
+        selected == HomeNavItem.home &&
         cart.totalItemCount > 0 &&
         cartPeekVisible &&
         !showActiveOrderPeek;
@@ -154,9 +167,13 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
       },
     );
 
+    final router = GoRouter.of(context);
+
     return PopOrHome(
       child: Scaffold(
         backgroundColor: AppColors.homeBg,
+        // Content scrolls under the frosted bottom bar.
+        extendBody: true,
         body: widget.navigationShell,
         bottomNavigationBar: Column(
           mainAxisSize: MainAxisSize.min,
@@ -186,23 +203,40 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
               priceLabel: CartFormatters.inr(cart.subtotal),
               onTap: () => goToCart(context),
             ),
-            HomeBottomNav(
-              selected: selected,
-              cartBadgeCount: cart.totalItemCount,
-              onItemSelected: (item) {
-                ref.read(customerMainTabIndexProvider.notifier).setTab(item);
-                final maxIndex = HomeNavItem.values.length - 1;
-                final index = item.index.clamp(0, maxIndex);
-                widget.navigationShell.goBranch(
-                  index,
-                  initialLocation: index == widget.navigationShell.currentIndex,
-                );
-                if (item == HomeNavItem.profile) {
-                  unawaited(
-                    ref.read(profileProvider.notifier).refreshOrdersCount(),
+            // Rebuild on every route change (the shell itself doesn't when
+            // a page is pushed inside a tab) so the bar knows about it.
+            ListenableBuilder(
+              listenable: router.routerDelegate,
+              builder: (context, _) => HomeBottomNav(
+                selected: selected,
+                onSubPage: !_tabRoots.contains(
+                  // `uri` stays on the tab root after a push; the top match is
+                  // the page actually showing.
+                  router
+                      .routerDelegate
+                      .currentConfiguration
+                      .last
+                      .matchedLocation,
+                ),
+                onLateNightTap: () =>
+                    context.push('${AppRoutes.shopsNearYou}?lateNight=true'),
+                cartBadgeCount: cart.totalItemCount,
+                onItemSelected: (item) {
+                  ref.read(customerMainTabIndexProvider.notifier).setTab(item);
+                  final maxIndex = HomeNavItem.values.length - 1;
+                  final index = item.index.clamp(0, maxIndex);
+                  widget.navigationShell.goBranch(
+                    index,
+                    initialLocation:
+                        index == widget.navigationShell.currentIndex,
                   );
-                }
-              },
+                  if (item == HomeNavItem.profile) {
+                    unawaited(
+                      ref.read(profileProvider.notifier).refreshOrdersCount(),
+                    );
+                  }
+                },
+              ),
             ),
           ],
         ),

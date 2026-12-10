@@ -6,12 +6,18 @@ import '../../../../core/theme/app_responsive.dart';
 import 'home_card_image.dart';
 
 abstract final class HomeCategoryAssets {
-  static const shop = 'assets/images/home/category_shop.png';
-  static const services = 'assets/images/home/category_services.png';
-  static const jobs = 'assets/images/home/category_jobs.png';
-  static const food = 'assets/images/home/category_food.png';
-  static const fun = 'assets/images/home/category_fun.png';
-  static const stay = 'assets/images/home/category_stay.png';
+  static const _dir = 'assets/images/home/icons3d';
+  static const shop = '$_dir/shopping-bag.png';
+  static const services = '$_dir/wrench.png';
+  static const jobs = '$_dir/briefcase.png';
+  static const food = '$_dir/burger.png';
+  static const fun = '$_dir/popcorn.png';
+  static const stay = '$_dir/bed.png';
+  static const nearbyDeals = '$_dir/price-tag.png';
+  static const globalSearch = '$_dir/globe-on-stand.png';
+  static const buySell = '$_dir/parcel-box.png';
+  static const favourites = '$_dir/red-heart.png';
+  static const emergency = '$_dir/emergency-beacon.png';
   static const more = 'assets/images/home/category_more.png';
 }
 
@@ -34,24 +40,22 @@ class HomeCategoryItem {
 }
 
 class HomeCategoryRow extends StatelessWidget {
-  const HomeCategoryRow({
-    super.key,
-    required this.items,
-    this.selectedIndex,
-  });
+  const HomeCategoryRow({super.key, required this.items, this.selectedIndex});
 
   final List<HomeCategoryItem> items;
   final int? selectedIndex;
 
   /// Full categories plus a partial next tile, so the row reads as scrollable.
-  static const _visibleCount = 4.4;
+  static const _visibleCount = 7.0;
+  static const _gap = 6.0;
 
   static double itemSizeFor(BuildContext context) {
     final r = context.r;
-    final leftPad = r.homePadding.left;
-    final gap = r.rw(12);
+    final pad = r.homePadding.left;
+    final gap = r.rw(_gap);
     final screenWidth = MediaQuery.sizeOf(context).width;
-    return (screenWidth - leftPad - 4 * gap) / _visibleCount;
+    final gaps = _visibleCount.ceil() - 1;
+    return (screenWidth - 2 * pad - gaps * gap) / _visibleCount;
   }
 
   static const _labelFontSize = 11.0;
@@ -65,14 +69,18 @@ class HomeCategoryRow extends StatelessWidget {
         _labelHeightFactor;
     // Extra 2px covers subpixel rounding from scaled font metrics.
     final selectionHeight = showSelection ? r.rh(4) + r.rh(3) + r.rh(6) : 0;
-    return itemSizeFor(context) + r.rh(_labelGap) + labelHeight + 2 + selectionHeight;
+    return itemSizeFor(context) +
+        r.rh(_labelGap) +
+        labelHeight +
+        2 +
+        selectionHeight;
   }
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final itemSize = itemSizeFor(context);
-    final gap = r.rw(12);
+    final gap = r.rw(_gap);
     final showSelection = selectedIndex != null;
 
     return SizedBox(
@@ -98,11 +106,7 @@ class HomeCategoryRow extends StatelessWidget {
 
 /// Compact sticky carousel shown under the search bar after the explore row collapses.
 class HomeCategoryStrip extends StatelessWidget {
-  const HomeCategoryStrip({
-    super.key,
-    required this.items,
-    this.selectedIndex,
-  });
+  const HomeCategoryStrip({super.key, required this.items, this.selectedIndex});
 
   final List<HomeCategoryItem> items;
   final int? selectedIndex;
@@ -253,18 +257,20 @@ class _CategoryCircle extends StatelessWidget {
             children: [
               _CategoryGlyph(item: item, size: size),
               VGapPx(8),
-              Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(HomeCategoryRow._labelFontSize),
-                  height: HomeCategoryRow._labelHeightFactor,
-                  fontWeight: selected || isSelected == null
-                      ? FontWeight.w700
-                      : FontWeight.w600,
-                  color: AppColors.textPrimary,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(HomeCategoryRow._labelFontSize),
+                    height: HomeCategoryRow._labelHeightFactor,
+                    fontWeight: selected || isSelected == null
+                        ? FontWeight.w700
+                        : FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
               if (isSelected != null) ...[
@@ -275,7 +281,7 @@ class _CategoryCircle extends StatelessWidget {
                   height: r.rh(3),
                   width: selected ? r.rw(28) : 0,
                   decoration: BoxDecoration(
-                    color: AppColors.homeNavy,
+                    color: AppColors.brandOrange,
                     borderRadius: BorderRadius.circular(r.rw(2)),
                   ),
                 ),
@@ -290,69 +296,35 @@ class _CategoryCircle extends StatelessWidget {
 }
 
 class _CategoryGlyph extends StatelessWidget {
-  const _CategoryGlyph({
-    required this.item,
-    required this.size,
-  });
+  const _CategoryGlyph({required this.item, required this.size});
 
   final HomeCategoryItem item;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    final r = context.r;
     final asset = item.imageAsset;
-    final plateLight = Color.lerp(Colors.white, item.iconColor, 0.22)!;
-    final plateDeep = Color.lerp(Colors.white, item.iconColor, 0.38)!;
-    final rim = item.iconColor.withValues(alpha: 0.42);
-
-    return Container(
+    return SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [plateLight, plateDeep],
-        ),
-        border: Border.all(color: rim, width: (size * 0.03).clamp(1.4, 2.4)),
-        boxShadow: [
-          BoxShadow(
-            color: item.iconColor.withValues(alpha: 0.32),
-            blurRadius: r.rw(12),
-            offset: Offset(0, r.rh(4)),
-          ),
-          BoxShadow(
-            color: item.iconColor.withValues(alpha: 0.12),
-            blurRadius: r.rw(4),
-            offset: Offset(0, r.rh(1)),
-          ),
-        ],
-      ),
-      child: ClipOval(
-        child: asset != null
-            ? Transform.scale(
-                scale: 1.12,
-                child: Image.asset(
-                  asset,
-                  width: size,
-                  height: size,
-                  fit: BoxFit.cover,
-                  filterQuality: FilterQuality.medium,
-                  cacheWidth: cachePx(size, View.of(context).devicePixelRatio),
-                  cacheHeight: cachePx(size, View.of(context).devicePixelRatio),
+      child: asset != null
+          ? Padding(
+              padding: EdgeInsets.all(size * 0.06),
+              child: Image.asset(
+                asset,
+                fit: BoxFit.contain,
+                cacheWidth: cachePx(
+                  size,
+                  MediaQuery.devicePixelRatioOf(context),
                 ),
-              )
-            : ColoredBox(
-                color: plateLight,
-                child: Icon(
-                  item.icon,
-                  size: size * 0.42,
-                  color: item.iconColor,
-                ),
+                filterQuality: FilterQuality.medium,
+                errorBuilder: (_, _, _) =>
+                    Icon(item.icon, color: AppColors.navy, size: size * 0.5),
               ),
-      ),
+            )
+          : Center(
+              child: Icon(item.icon, color: AppColors.navy, size: size * 0.6),
+            ),
     );
   }
 }

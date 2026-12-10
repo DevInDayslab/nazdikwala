@@ -53,63 +53,65 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       tab: HomeNavItem.cart,
       keepChildWhenInactive: true,
       child: Scaffold(
-      backgroundColor: AppColors.homeBg,
-      body: Column(
-        children: [
-          SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                CartHeader(itemCount: cart.totalItemCount),
-                if (!cart.isEmpty)
-                  CartCategoryTabs(
-                    selected: _filter,
-                    onSelected: (filter) {
-                      setState(() => _filter = filter);
-                    },
-                  ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: cart.isEmpty
-                ? const CartEmptyState()
-                : groups.isEmpty
-                ? Center(
-                    child: Text(
-                      'No items found',
-                      style: TextStyle(
-                        fontSize: r.sp(14),
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textMuted,
-                      ),
+        backgroundColor: AppColors.homeBg,
+        body: Column(
+          children: [
+            SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  CartHeader(itemCount: cart.totalItemCount),
+                  if (!cart.isEmpty)
+                    CartCategoryTabs(
+                      selected: _filter,
+                      onSelected: (filter) {
+                        setState(() => _filter = filter);
+                      },
                     ),
-                  )
-                : ListView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: EdgeInsets.only(bottom: r.rh(28)),
-                    children: [
-                      VGapPx(8),
-                      const CartSectionLabel(label: 'In your cart'),
-                      ...groups.map((group) {
-                        return Padding(
-                          padding: EdgeInsets.only(bottom: r.rh(14)),
-                          child: CartSellerSection(
-                            group: group,
-                            onIncrement: notifier.incrementQuantity,
-                            onDecrement: notifier.decrementQuantity,
-                            onRemove: notifier.removeItem,
-                            onCheckout: () {
-                              openCheckout(context, group.sellerId);
-                            },
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-          ),
-        ],
-      ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: cart.isEmpty
+                  ? const CartEmptyState()
+                  : groups.isEmpty
+                  ? Center(
+                      child: Text(
+                        'No items found',
+                        style: TextStyle(
+                          fontSize: r.sp(14),
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    )
+                  : ListView(
+                      physics: const BouncingScrollPhysics(),
+                      padding: EdgeInsets.only(
+                        bottom: r.rh(28) + MediaQuery.paddingOf(context).bottom,
+                      ),
+                      children: [
+                        VGapPx(8),
+                        const CartSectionLabel(label: 'In your cart'),
+                        ...groups.map((group) {
+                          return Padding(
+                            padding: EdgeInsets.only(bottom: r.rh(14)),
+                            child: CartSellerSection(
+                              group: group,
+                              onIncrement: notifier.incrementQuantity,
+                              onDecrement: notifier.decrementQuantity,
+                              onRemove: notifier.removeItem,
+                              onCheckout: () {
+                                openCheckout(context, group.sellerId);
+                              },
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -72,11 +72,15 @@ class HomeProductItem {
     this.shortName,
     this.imageUrl,
     this.shopId,
+    this.rating = 0,
   });
 
   final String id;
   final String name;
   final String? shortName;
+
+  /// 0 when the product has no reviews yet.
+  final double rating;
   final String originalPrice;
   final String salePrice;
   final int discountPercent;
@@ -86,4 +90,17 @@ class HomeProductItem {
   final String? shopId;
 
   String get cardLabel => shortName ?? name;
+}
+
+/// A brand shown in "Shop by Brands". [logoUrl] comes from the backend once
+/// it has a brands endpoint; until then the logo is looked up by [domain].
+class HomeBrand {
+  const HomeBrand({required this.name, required this.domain, this.logoUrl});
+
+  final String name;
+  final String domain;
+  final String? logoUrl;
+
+  String get resolvedLogoUrl =>
+      logoUrl ?? 'https://www.google.com/s2/favicons?domain=$domain&sz=128';
 }

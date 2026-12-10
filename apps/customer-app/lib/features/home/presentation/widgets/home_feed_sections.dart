@@ -15,6 +15,7 @@ import '../../../shops/data/shops_models.dart';
 import '../../data/home_feed_models.dart';
 import '../../../shops/presentation/shop_navigation.dart';
 import 'home_product_card.dart';
+import 'home_trending_card.dart';
 import 'home_section_header.dart';
 import 'home_seller_card.dart';
 
@@ -147,10 +148,7 @@ class _ViewMoreButton extends StatelessWidget {
   }
 }
 
-ProductDetail productDetailForHomeCart(
-  HomeProductItem item,
-  ShopItem shop,
-) {
+ProductDetail productDetailForHomeCart(HomeProductItem item, ShopItem shop) {
   final existing = ProductsMockData.tryDetailFor(item.id);
   if (existing != null) return existing;
 
@@ -245,8 +243,10 @@ Widget buildHomeFeedProductCard(
     enableQuickAdd: true,
     cartQuantity: quantity,
     onAdd: () => addProductToCart(context, ref, product),
-    onIncrement: () => ref.read(cartProvider.notifier).incrementQuantity(lineKey),
-    onDecrement: () => ref.read(cartProvider.notifier).decrementQuantity(lineKey),
+    onIncrement: () =>
+        ref.read(cartProvider.notifier).incrementQuantity(lineKey),
+    onDecrement: () =>
+        ref.read(cartProvider.notifier).decrementQuantity(lineKey),
   );
 }
 
@@ -256,57 +256,82 @@ class HomeProductsSection extends ConsumerWidget {
     required this.products,
     this.isLoading = false,
     this.productVendor,
+    this.onSeeAll,
   });
 
   final List<HomeProductItem> products;
   final bool isLoading;
   final DiscoveryVendor? productVendor;
+  final VoidCallback? onSeeAll;
+
+  static const _skeletonCount = 4;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final r = context.r;
-    final itemCount = isLoading ? 4 : products.length;
-    final crossAxisCount = HomeProductCard.gridCrossAxisCount(itemCount);
-    final gridHeight = HomeProductCard.gridHeightForItemCount(r, itemCount);
+    if (!isLoading && products.isEmpty) return const SizedBox.shrink();
+    final itemCount = isLoading ? _skeletonCount : products.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const HomeSectionHeader(
-          icon: LucideIcons.tag,
-          title: 'Top Products Nearby',
-          subtitle: 'Best deals picked for you',
+        HomeSectionHeader(
+          icon: LucideIcons.flame,
+          title: 'Trending on Gloxal',
+          onSeeAll: onSeeAll,
         ),
         VGapPx(12),
         SizedBox(
-          height: gridHeight,
-          child: GridView.builder(
+          height: HomeTrendingCard.height(r),
+          child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: r.homePadding.copyWith(top: 0, bottom: 0),
+            padding: r.homePadding,
             physics: isLoading
                 ? const NeverScrollableScrollPhysics()
                 : const BouncingScrollPhysics(),
             itemCount: itemCount,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: crossAxisCount,
-              mainAxisExtent: HomeProductCard.tileWidth(r),
-              mainAxisSpacing: r.rw(10),
-              crossAxisSpacing: r.rh(14),
-            ),
+            separatorBuilder: (_, _) => SizedBox(width: r.rw(10)),
             itemBuilder: (context, index) {
               if (isLoading) {
-                return const _ProductCardShell();
+                return SizedBox(
+                  width: HomeTrendingCard.width(r),
+                  child: const _ProductCardShell(),
+                );
               }
-              return buildHomeFeedProductCard(
-                context,
-                ref,
-                products[index],
-                productVendor,
-              );
+              return _trendingCard(ref, products[index], productVendor);
             },
           ),
         ),
       ],
+    );
+  }
+
+  Widget _trendingCard(
+    WidgetRef ref,
+    HomeProductItem item,
+    DiscoveryVendor? vendor,
+  ) {
+    final shopId = item.shopId;
+    if (shopId == null) return HomeTrendingCard(item: item);
+    final context = ref.context;
+    final lineKey = '$shopId::${item.id}';
+    final quantity = ref.watch(
+      cartProvider.select(
+        (cart) => cart.quantityFor(sellerId: shopId, productId: item.id),
+      ),
+    );
+    final product = productDetailForHomeCart(
+      item,
+      shopForHomeProduct(item, vendor),
+    );
+    return HomeTrendingCard(
+      item: item,
+      cartQuantity: quantity,
+      onAdd: () => addProductToCart(context, ref, product),
+      onIncrement: () =>
+          ref.read(cartProvider.notifier).incrementQuantity(lineKey),
+      onDecrement: () =>
+          ref.read(cartProvider.notifier).decrementQuantity(lineKey),
     );
   }
 }

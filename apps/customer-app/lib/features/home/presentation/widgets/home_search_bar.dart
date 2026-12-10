@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../search/presentation/shop_qr_scanner_modal.dart';
 import '../../../search/presentation/widgets/search_bar_camera_search_icon.dart';
 import '../../../visual_search/presentation/visual_search_camera_modal.dart';
 
@@ -30,12 +31,7 @@ class HomeSearchBar extends StatefulWidget {
 }
 
 class _HomeSearchBarState extends State<HomeSearchBar> {
-  static const _placeholders = [
-    'Search Products',
-    'Search Shops',
-    'Search Services',
-    'Search Jobs',
-  ];
+  static const _placeholders = ['Search products, shops, places'];
 
   static const _cycleDuration = Duration(seconds: 2);
   static const _animationDuration = Duration(milliseconds: 350);
@@ -46,6 +42,7 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
   @override
   void initState() {
     super.initState();
+    if (_placeholders.length < 2) return;
     _timer = Timer.periodic(_cycleDuration, (_) {
       if (!mounted) return;
       setState(() {
@@ -70,7 +67,7 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
     );
 
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: r.homePadding.left),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(12)),
       child: Container(
         width: double.infinity,
         padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(6), r.rw(6), r.rh(6)),
@@ -154,7 +151,8 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
                     textInputAction: TextInputAction.search,
                     onSubmitted: widget.onSubmitted,
                     onChanged: widget.onChanged,
-                    onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+                    onTapOutside: (_) =>
+                        FocusManager.instance.primaryFocus?.unfocus(),
                     cursorColor: AppColors.homeNavActive,
                     style: GoogleFonts.inter(
                       fontSize: r.sp(14),
@@ -175,6 +173,17 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
                 ],
               ),
             ),
+            _BarIcon(
+              key: const Key('home-search-mic'),
+              icon: LucideIcons.mic,
+              tooltip: 'Voice search',
+              onTap: () => ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  const SnackBar(content: Text('Voice search is coming soon')),
+                ),
+            ),
+            const _BarDivider(),
             SearchBarCameraSearchIcon(
               controller: widget.controller,
               onCameraTap:
@@ -183,9 +192,61 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
               onSearchTap: () =>
                   widget.onSubmitted?.call(widget.controller.text),
             ),
+            const _BarDivider(),
+            _BarIcon(
+              key: const Key('home-search-scan'),
+              icon: LucideIcons.scan,
+              tooltip: 'Scan shop QR',
+              onTap: () => ShopQrScannerModal.show(context),
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _BarIcon extends StatelessWidget {
+  const _BarIcon({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Tooltip(
+      message: tooltip,
+      child: InkResponse(
+        onTap: onTap,
+        radius: r.rw(20),
+        child: SizedBox(
+          width: r.rw(36),
+          height: r.rw(36),
+          child: Icon(icon, size: r.iconMd, color: AppColors.navy),
+        ),
+      ),
+    );
+  }
+}
+
+class _BarDivider extends StatelessWidget {
+  const _BarDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Container(
+      width: 1,
+      height: r.rw(22),
+      margin: EdgeInsets.symmetric(horizontal: r.rw(2)),
+      color: AppColors.border,
     );
   }
 }

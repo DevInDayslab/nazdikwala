@@ -19,12 +19,10 @@ import 'home_feed_section.dart';
 import 'home_promo_cards.dart';
 
 class HomeDiscoveryFeed extends ConsumerWidget {
-  const HomeDiscoveryFeed({
-    super.key,
-    this.onAdTap,
-  });
+  const HomeDiscoveryFeed({super.key, this.onAdTap, this.onBrandTap});
 
   final void Function(AdPlacement placement)? onAdTap;
+  final ValueChanged<String>? onBrandTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -116,7 +114,9 @@ class HomeDiscoveryFeed extends ConsumerWidget {
               : HomeMockData.topProducts;
         }
         final vendor = result.vendors.first;
-        return ref.watch(vendorProductsProvider(vendor.id)).maybeWhen(
+        return ref
+            .watch(vendorProductsProvider(vendor.id))
+            .maybeWhen(
               data: (productList) {
                 if (productList.isEmpty) {
                   return AppConfig.useApi
@@ -166,6 +166,7 @@ class HomeDiscoveryFeed extends ConsumerWidget {
             orElse: () => null,
           ),
           onSellersSeeAll: () => context.push(AppRoutes.shopsNearYou),
+          onBrandTap: onBrandTap,
         ),
       ],
     );

@@ -4,9 +4,9 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../discovery/data/discovery_models.dart';
 import '../../data/home_feed_models.dart';
 import '../../data/home_mock_data.dart';
+import 'home_brands_section.dart';
 import 'home_feed_sections.dart';
 import 'home_sponsored_banner.dart';
-import 'home_trust_banner.dart';
 
 class HomeFeedSection extends StatelessWidget {
   const HomeFeedSection({
@@ -20,6 +20,7 @@ class HomeFeedSection extends StatelessWidget {
     this.productsLoading = false,
     this.onSellersSeeAll,
     this.productVendor,
+    this.onBrandTap,
   });
 
   final String city;
@@ -31,6 +32,7 @@ class HomeFeedSection extends StatelessWidget {
   final bool productsLoading;
   final VoidCallback? onSellersSeeAll;
   final DiscoveryVendor? productVendor;
+  final ValueChanged<String>? onBrandTap;
 
   @override
   Widget build(BuildContext context) {
@@ -42,20 +44,21 @@ class HomeFeedSection extends StatelessWidget {
           isLoading: sponsoredBannersLoading,
         ),
         const VGapPx(20),
-        HomeSellersSection(
-          sellers: sellers,
-          isLoading: sellersLoading,
-          onSeeAll: onSellersSeeAll,
-        ),
-        const VGapPx(20),
         HomeProductsSection(
           products: products,
           isLoading: productsLoading,
           productVendor: productVendor,
+          onSeeAll: onSellersSeeAll,
         ),
-        const VGapPx(20),
-        HomeTrustBanner(headline: HomeMockData.trustHeadline(city)),
-        const VGapPx(16),
+        if (onBrandTap != null) ...[
+          const VGapPx(20),
+          HomeBrandsSection(
+            brands: HomeMockData.sampleBrands,
+            onBrandTap: onBrandTap!,
+          ),
+        ],
+        // extendBody reports the floating bar's height as bottom padding.
+        SizedBox(height: MediaQuery.paddingOf(context).bottom + 16),
       ],
     );
   }

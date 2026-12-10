@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_colors.dart';
+import 'home_category_row.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../ads/application/ad_provider.dart';
 import '../../data/home_feed_models.dart';
@@ -22,7 +25,8 @@ class HomeSponsoredBanner extends ConsumerStatefulWidget {
   final bool isLoading;
 
   @override
-  ConsumerState<HomeSponsoredBanner> createState() => _HomeSponsoredBannerState();
+  ConsumerState<HomeSponsoredBanner> createState() =>
+      _HomeSponsoredBannerState();
 }
 
 class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
@@ -52,11 +56,17 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
 
   void _startAutoPlay() {
     _autoPlayTimer?.cancel();
-    if (widget.banners.length < 2) return;
+    if ((widget.banners.isEmpty ? _houseSlides.length : widget.banners.length) <
+        2) {
+      return;
+    }
 
     _autoPlayTimer = Timer.periodic(_autoPlayInterval, (_) {
       if (!mounted || !_pageController.hasClients) return;
-      final next = (_index + 1) % widget.banners.length;
+      final count = widget.banners.isEmpty
+          ? _houseSlides.length
+          : widget.banners.length;
+      final next = (_index + 1) % count;
       _pageController.animateToPage(
         next,
         duration: _animDuration,
@@ -83,32 +93,37 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
     final r = context.r;
     if (widget.isLoading) return _SponsoredBannerShell(r: r);
     final banners = widget.banners;
-    if (banners.isEmpty) return const SizedBox.shrink();
+    // No paid ads for this area: show Gloxal's own promos instead so the
+    // carousel slot is never empty.
+    final slideCount = banners.isEmpty ? _houseSlides.length : banners.length;
 
-    return Padding(
-      padding: r.homePadding.copyWith(top: 0, bottom: 0),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(r.radiusLg),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.12),
-              blurRadius: r.rw(10),
-              offset: Offset(0, r.rh(4)),
+    return Column(
+      children: [
+        Padding(
+          padding: r.homePadding.copyWith(top: 0, bottom: 0),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(r.rw(20)),
+              boxShadow: const [
+                BoxShadow(
+                  color: AppColors.cardShadow,
+                  blurRadius: 16,
+                  offset: Offset(0, 6),
+                ),
+              ],
             ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(r.radiusLg),
-          child: SizedBox(
-            height: r.rh(196),
-            child: Stack(
-              children: [
-                PageView.builder(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(r.rw(20)),
+              child: SizedBox(
+                height: r.rw(150),
+                child: PageView.builder(
                   controller: _pageController,
-                  itemCount: banners.length,
+                  itemCount: slideCount,
                   onPageChanged: _onPageChanged,
                   itemBuilder: (context, index) {
+                    if (banners.isEmpty) {
+                      return _HouseSlide(data: _houseSlides[index]);
+                    }
                     final banner = banners[index];
                     return _SponsoredBannerSlide(
                       data: banner,
@@ -116,26 +131,23 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
                     );
                   },
                 ),
-                if (banners.length > 1)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: r.rh(12),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        for (var i = 0; i < banners.length; i++) ...[
-                          if (i > 0) HGapPx(4),
-                          _Dot(active: i == _index, r: r),
-                        ],
-                      ],
-                    ),
-                  ),
-              ],
+              ),
             ),
           ),
         ),
-      ),
+        if (slideCount > 1) ...[
+          VGapPx(10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < slideCount; i++) ...[
+                if (i > 0) HGapPx(5),
+                _Dot(active: i == _index, r: r),
+              ],
+            ],
+          ),
+        ],
+      ],
     );
   }
 }
@@ -174,10 +186,7 @@ class _SponsoredBannerSlide extends StatelessWidget {
                         Colors.black.withValues(alpha: 0.28),
                         Colors.black.withValues(alpha: 0.72),
                       ]
-                    : [
-                        data.backgroundStart,
-                        data.backgroundEnd,
-                      ],
+                    : [data.backgroundStart, data.backgroundEnd],
               ),
             ),
           ),
@@ -329,9 +338,7 @@ class _Dot extends StatelessWidget {
       width: active ? r.rw(16) : r.rw(6),
       height: r.rw(6),
       decoration: BoxDecoration(
-        color: active
-            ? Colors.white
-            : Colors.white.withValues(alpha: 0.35),
+        color: active ? AppColors.navy : AppColors.border,
         borderRadius: BorderRadius.circular(r.rw(999)),
       ),
     );
@@ -378,7 +385,7 @@ class _SponsoredBannerShellState extends State<_SponsoredBannerShell>
           child: ColoredBox(
             color: AppColors.surface,
             child: SizedBox(
-              height: r.rh(196),
+              height: r.rw(150),
               width: double.infinity,
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
@@ -418,6 +425,151 @@ class _SponsoredBannerShellState extends State<_SponsoredBannerShell>
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HouseSlideData {
+  const _HouseSlideData({
+    required this.title,
+    required this.subtitle,
+    required this.cta,
+    required this.asset,
+    required this.route,
+    required this.colors,
+  });
+
+  final String title;
+  final String subtitle;
+  final String cta;
+  final String asset;
+  final String route;
+  final List<Color> colors;
+}
+
+const _houseSlides = [
+  _HouseSlideData(
+    title: 'Discover more.\nRight around you.',
+    subtitle: 'Local finds. Global possibilities.',
+    cta: 'Explore nearby',
+    asset: 'assets/images/home/near_you_illustration.png',
+    route: AppRoutes.shopsNearYou,
+    colors: [Color(0xFFEAF3FB), Color(0xFFD6E8F7)],
+  ),
+  _HouseSlideData(
+    title: 'Late night?\nWe are still open.',
+    subtitle: 'Shops serving after 10 PM near you.',
+    cta: 'See late deals',
+    asset: HomeCategoryAssets.food,
+    route: '${AppRoutes.shopsNearYou}?lateNight=true',
+    colors: [Color(0xFFFFF1E8), Color(0xFFFFE0CC)],
+  ),
+  _HouseSlideData(
+    title: 'Services at\nyour doorstep.',
+    subtitle: 'Repairs, salons, tutors and more.',
+    cta: 'Find services',
+    asset: HomeCategoryAssets.services,
+    route: AppRoutes.shopsNearYou,
+    colors: [Color(0xFFEFF0FA), Color(0xFFDDE0F5)],
+  ),
+];
+
+class _HouseSlide extends StatelessWidget {
+  const _HouseSlide({required this.data});
+
+  final _HouseSlideData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final art = r.rw(118);
+    return GestureDetector(
+      onTap: () => context.push(data.route),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: data.colors,
+          ),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              right: r.rw(10),
+              bottom: r.rw(10),
+              child: Image.asset(
+                data.asset,
+                width: art,
+                height: art,
+                fit: BoxFit.contain,
+                cacheWidth: cachePx(art, dpr),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(r.rw(16), r.rw(14), art, r.rw(14)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    data.title,
+                    maxLines: 2,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(19),
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.navy,
+                      height: 1.15,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  VGapPx(4),
+                  Text(
+                    data.subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(12),
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.navy.withValues(alpha: 0.8),
+                    ),
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: r.rw(14),
+                      vertical: r.rw(8),
+                    ),
+                    decoration: const ShapeDecoration(
+                      color: AppColors.navy,
+                      shape: StadiumBorder(),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          data.cta,
+                          style: GoogleFonts.inter(
+                            fontSize: r.sp(12),
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                        HGapPx(6),
+                        Icon(
+                          LucideIcons.arrowRight,
+                          size: r.sp(14),
+                          color: Colors.white,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

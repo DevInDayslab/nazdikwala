@@ -4,6 +4,19 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'home_feed_models.dart';
 
 abstract final class HomeMockData {
+  /// Sample brands until the backend exposes a brands endpoint.
+  /// Tapping one runs a normal product search for its name.
+  static const sampleBrands = [
+    HomeBrand(name: 'Samsung', domain: 'samsung.com'),
+    HomeBrand(name: 'Apple', domain: 'apple.com'),
+    HomeBrand(name: 'boAt', domain: 'boat-lifestyle.com'),
+    HomeBrand(name: 'Xiaomi', domain: 'mi.com'),
+    HomeBrand(name: 'realme', domain: 'realme.com'),
+    HomeBrand(name: 'HP', domain: 'hp.com'),
+    HomeBrand(name: 'Puma', domain: 'puma.com'),
+    HomeBrand(name: 'Adidas', domain: 'adidas.com'),
+  ];
+
   static const sponsoredBanners = [
     HomeSponsoredBannerData(
       badgeLabel: 'SPONSORED',

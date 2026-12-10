@@ -70,7 +70,10 @@ class ExploreGrid extends StatelessWidget {
                           physics: const AlwaysScrollableScrollPhysics(
                             parent: BouncingScrollPhysics(),
                           ),
-                          padding: EdgeInsets.only(bottom: r.rh(12)),
+                          padding: EdgeInsets.only(
+                            bottom:
+                                r.rh(12) + MediaQuery.paddingOf(context).bottom,
+                          ),
                           itemCount: tiles.length + (showViewMore ? 1 : 0),
                           itemBuilder: (context, index) {
                             if (index >= tiles.length) {
@@ -161,7 +164,9 @@ class ExploreSkeletonList extends StatelessWidget {
     return ListView.builder(
       key: const Key('explore-skeleton'),
       physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.only(bottom: r.rh(12)),
+      padding: EdgeInsets.only(
+        bottom: r.rh(12) + MediaQuery.paddingOf(context).bottom,
+      ),
       itemCount: 4,
       itemBuilder: (context, index) => const _ExploreSkeletonCard(),
     );
@@ -250,10 +255,7 @@ class _ExploreSkeletonCardState extends State<_ExploreSkeletonCard>
                 children: [
                   ColoredBox(
                     color: AppColors.background,
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: r.rh(280),
-                    ),
+                    child: SizedBox(width: double.infinity, height: r.rh(280)),
                   ),
                   const ColoredBox(
                     color: AppColors.homeNavy,
@@ -330,11 +332,7 @@ class _ExploreError extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              LucideIcons.wifiOff,
-              size: r.sp(32),
-              color: AppColors.error,
-            ),
+            Icon(LucideIcons.wifiOff, size: r.sp(32), color: AppColors.error),
             VGapPx(12),
             Text(
               'Couldn’t load nearby places',

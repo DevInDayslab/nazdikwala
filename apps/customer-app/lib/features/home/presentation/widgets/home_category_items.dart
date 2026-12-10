@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import 'home_category_row.dart';
+import 'home_folder_tabs.dart';
 
 List<HomeCategoryItem> homeCategoryItems(BuildContext context) {
   return [
@@ -38,9 +39,8 @@ List<HomeCategoryItem> homeCategoryItems(BuildContext context) {
       iconColor: AppColors.categoryFood,
       iconBgColor: AppColors.categoryFoodBg,
       imageAsset: HomeCategoryAssets.food,
-      onTap: () => context.push(
-        '${AppRoutes.shopsNearYou}?category=restaurant-food',
-      ),
+      onTap: () =>
+          context.push('${AppRoutes.shopsNearYou}?category=restaurant-food'),
     ),
     HomeCategoryItem(
       icon: LucideIcons.ticket,
@@ -56,17 +56,51 @@ List<HomeCategoryItem> homeCategoryItems(BuildContext context) {
       iconColor: AppColors.categoryStay,
       iconBgColor: AppColors.categoryStayBg,
       imageAsset: HomeCategoryAssets.stay,
-      onTap: () => context.push(
-        '${AppRoutes.shopsNearYou}?category=hotels-stays',
-      ),
+      onTap: () =>
+          context.push('${AppRoutes.shopsNearYou}?category=hotels-stays'),
     ),
     HomeCategoryItem(
-      icon: LucideIcons.layoutGrid,
+      icon: LucideIcons.ellipsis,
       label: 'More',
       iconColor: AppColors.textSecondary,
       iconBgColor: AppColors.background,
-      imageAsset: HomeCategoryAssets.more,
       onTap: () => context.go(AppRoutes.categories),
+    ),
+  ];
+}
+
+List<HomeFolderTab> homeFolderTabs(BuildContext context) {
+  void comingSoon(String feature) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('$feature is coming soon')));
+  }
+
+  return [
+    HomeFolderTab(
+      label: 'Nearby Deals',
+      imageAsset: HomeCategoryAssets.nearbyDeals,
+      onTap: () => context.push(AppRoutes.shopsNearYou),
+    ),
+    HomeFolderTab(
+      label: 'Global Search',
+      imageAsset: HomeCategoryAssets.globalSearch,
+      onTap: () => comingSoon('Global Search'),
+    ),
+    HomeFolderTab(
+      label: 'Buy / Sell',
+      imageAsset: HomeCategoryAssets.buySell,
+      onTap: () => comingSoon('Buy / Sell'),
+    ),
+    HomeFolderTab(
+      label: 'Favourites',
+      imageAsset: HomeCategoryAssets.favourites,
+      onTap: () => context.push(AppRoutes.profileWishlist),
+    ),
+    HomeFolderTab(
+      label: 'Emergency Services',
+      imageAsset: HomeCategoryAssets.emergency,
+      onTap: () => comingSoon('Emergency Services'),
     ),
   ];
 }

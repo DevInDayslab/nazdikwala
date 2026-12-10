@@ -33,8 +33,7 @@ bool _categoriesInitialLoading({
   if (!useApi) {
     return false;
   }
-  bool pending(AsyncValue<dynamic> value) =>
-      value.isLoading && !value.hasValue;
+  bool pending(AsyncValue<dynamic> value) => value.isLoading && !value.hasValue;
   return pending(shopCategories) ||
       pending(serviceCategories) ||
       pending(shopsDiscovery);
@@ -53,7 +52,6 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
 
   String _selectedSectionId = CategoriesMockData.chips.first.sectionId;
   bool _didPrimeGeo = false;
-
 
   void _showComingSoon(String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -178,11 +176,15 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
             .map(VendorUiMapper.toCategoryTile)
             .toList();
         if (tiles.isEmpty) {
-          return AppConfig.useApi ? const <CategoryTileData>[] : CategoriesMockData.shopNearby.items;
+          return AppConfig.useApi
+              ? const <CategoryTileData>[]
+              : CategoriesMockData.shopNearby.items;
         }
         return tiles;
       },
-      orElse: () => AppConfig.useApi ? const <CategoryTileData>[] : CategoriesMockData.shopNearby.items,
+      orElse: () => AppConfig.useApi
+          ? const <CategoryTileData>[]
+          : CategoriesMockData.shopNearby.items,
     );
     final foodTiles = shopCategories.maybeWhen(
       data: (categories) {
@@ -191,24 +193,33 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
             .map(VendorUiMapper.toCategoryTile)
             .toList();
         if (tiles.isEmpty) {
-          return AppConfig.useApi ? const <CategoryTileData>[] : CategoriesMockData.foodDining.items;
+          return AppConfig.useApi
+              ? const <CategoryTileData>[]
+              : CategoriesMockData.foodDining.items;
         }
         return tiles;
       },
-      orElse: () => AppConfig.useApi ? const <CategoryTileData>[] : CategoriesMockData.foodDining.items,
+      orElse: () => AppConfig.useApi
+          ? const <CategoryTileData>[]
+          : CategoriesMockData.foodDining.items,
     );
     final serviceTiles = serviceCategories.maybeWhen(
       data: (categories) {
-        final tiles =
-            categories.map(VendorUiMapper.toCategoryTile).toList();
+        final tiles = categories.map(VendorUiMapper.toCategoryTile).toList();
         if (tiles.isEmpty) {
-          return AppConfig.useApi ? const <CategoryTileData>[] : CategoriesMockData.homeServices.items;
+          return AppConfig.useApi
+              ? const <CategoryTileData>[]
+              : CategoriesMockData.homeServices.items;
         }
         return tiles;
       },
-      orElse: () => AppConfig.useApi ? const <CategoryTileData>[] : CategoriesMockData.homeServices.items,
+      orElse: () => AppConfig.useApi
+          ? const <CategoryTileData>[]
+          : CategoriesMockData.homeServices.items,
     );
-    final shopsDiscovery = ref.watch(discoveryResultProvider(shopsDiscoveryParams));
+    final shopsDiscovery = ref.watch(
+      discoveryResultProvider(shopsDiscoveryParams),
+    );
     final spotlightStores = shopsDiscovery.maybeWhen(
       data: (result) {
         if (result.vendors.isEmpty) {
@@ -269,7 +280,9 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
           return true;
       }
     }).toList();
-    final headerChips = initialLoading ? CategoriesMockData.chips : visibleChips;
+    final headerChips = initialLoading
+        ? CategoriesMockData.chips
+        : visibleChips;
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -372,6 +385,10 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                         ],
                       ),
               ),
+            ),
+            // Clear the floating bottom bar (shell uses extendBody).
+            SliverToBoxAdapter(
+              child: SizedBox(height: MediaQuery.paddingOf(context).bottom),
             ),
           ],
         ),

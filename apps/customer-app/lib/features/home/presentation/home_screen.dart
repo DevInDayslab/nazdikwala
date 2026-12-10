@@ -23,7 +23,7 @@ import 'location_picker_sheet.dart';
 import 'widgets/home_category_items.dart';
 import 'widgets/home_category_row.dart';
 import 'widgets/home_discovery_feed.dart';
-import 'widgets/home_explore_header.dart';
+import 'widgets/home_folder_tabs.dart';
 import 'widgets/home_header.dart';
 import 'widgets/home_search_bar.dart';
 import 'widgets/home_search_overlay.dart';
@@ -174,41 +174,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   showLocationPickerSheet(context),
                             ),
                           ),
-                          PinnedHeaderSliver(
-                            child: ColoredBox(
-                              color: AppColors.homeBg,
-                              child: Padding(
-                                padding: EdgeInsets.only(
-                                  top: r.rh(12),
-                                  bottom: r.rh(12),
-                                ),
-                                child: CompositedTransformTarget(
-                                  link: _searchLayerLink,
-                                  child: HomeSearchBar(
-                                    controller: _searchController,
-                                    focusNode: _searchFocus,
-                                    onSubmitted: _submit,
-                                    onChanged: _onSearchChanged,
-                                    onCameraTap: () =>
-                                        VisualSearchCameraModal.show(context),
-                                  ),
+                          SliverToBoxAdapter(
+                            child: HomeFolderTabsPanel(
+                              tabs: homeFolderTabs(context),
+                              selectedIndex: 0,
+                              child: CompositedTransformTarget(
+                                link: _searchLayerLink,
+                                child: HomeSearchBar(
+                                  controller: _searchController,
+                                  focusNode: _searchFocus,
+                                  onSubmitted: _submit,
+                                  onChanged: _onSearchChanged,
+                                  onCameraTap: () =>
+                                      VisualSearchCameraModal.show(context),
                                 ),
                               ),
                             ),
                           ),
-                          SliverPersistentHeader(
-                            pinned: true,
-                            delegate: HomeExploreHeaderDelegate(
-                              items: categories,
-                              maxExtent: HomeExploreHeaderDelegate.maxExtentFor(
-                                context,
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: EdgeInsets.only(top: r.rh(18)),
+                              child: HomeCategoryRow(
+                                items: categories,
+                                selectedIndex: 0,
                               ),
-                              minExtent: HomeCategoryStrip.heightFor(context),
                             ),
                           ),
                           SliverToBoxAdapter(
                             child: HomeDiscoveryFeed(
                               onAdTap: _onAdTap,
+                              onBrandTap: _submit,
                             ),
                           ),
                         ],

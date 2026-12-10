@@ -73,6 +73,7 @@ dependencies:
   google_sign_in: ^7.2.0
   sign_in_with_apple: ^7.0.1
   path_provider: ^2.1.6
+  cupertino_native: ^0.1.1
 
 dev_dependencies:
   flutter_test:
@@ -104,6 +105,7 @@ flutter:
   assets:
     - assets/branding/
     - assets/images/home/
+    - assets/images/home/icons3d/
     - assets/images/categories/
     - assets/config/
 

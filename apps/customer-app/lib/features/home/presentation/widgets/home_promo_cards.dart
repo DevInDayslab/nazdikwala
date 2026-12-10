@@ -4,9 +4,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
-import 'home_card_image.dart';
 import '../../../discovery/application/discovery_provider.dart';
+import 'home_card_image.dart';
+import 'home_category_row.dart';
 
+/// "Near You" and "Go Beyond Nearby" side-by-side cards: copy on the left,
+/// a 3D illustration on the right, navy pill CTA.
 class HomePromoCards extends StatelessWidget {
   const HomePromoCards({
     super.key,
@@ -21,91 +24,47 @@ class HomePromoCards extends StatelessWidget {
   final int? nearYouStoreCount;
   final bool nearYouCountLoading;
 
+  static const _cardHeight = 150.0;
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final count = nearYouStoreCount;
+    final radiusKm = kHomeDiscoveryRadiusMeters ~/ 1000;
+    final nearYouTitle = count != null && count > 0
+        ? '$count ${count == 1 ? 'store' : 'stores'} within $radiusKm km'
+        : 'Stores within $radiusKm km';
 
     return Padding(
-      padding: r.homePadding.copyWith(top: 0, bottom: 0),
-      child: IntrinsicHeight(
+      padding: r.homePadding,
+      child: SizedBox(
+        height: r.rw(_cardHeight),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: _PromoModeCard(
-                background: AppColors.promoNearYouBg,
-                accent: AppColors.promoNearYou,
-                badgeLabel: 'NEAR YOU',
-                title: 'Near You',
+              child: _PromoCard(
+                key: const Key('home-promo-near-you'),
+                badgeLabel: 'Near You',
+                title: nearYouCountLoading ? 'Finding stores…' : nearYouTitle,
+                subtitle: 'Groceries • Food • Services',
+                ctaLabel: 'Explore Now',
                 illustrationAsset:
                     'assets/images/home/near_you_illustration.png',
                 onTap: onNearYouTap,
-                subtitle: [
-                  if (nearYouCountLoading) ...[
-                    SizedBox(
-                      width: r.sp(12),
-                      height: r.sp(12),
-                      child: CircularProgressIndicator(
-                        strokeWidth: 1.5,
-                        color: AppColors.promoNearYou,
-                      ),
-                    ),
-                    VGapPx(4),
-                  ] else if (nearYouStoreCount != null &&
-                      nearYouStoreCount! > 0) ...[
-                    Text(
-                      '$nearYouStoreCount ${nearYouStoreCount == 1 ? 'store' : 'stores'} within ${kHomeDiscoveryRadiusMeters ~/ 1000} km',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(11),
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.promoNearYou,
-                        height: 1.3,
-                      ),
-                    ),
-                    VGapPx(4),
-                  ],
-                  Text(
-                    'Groceries • Food • Services',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(10),
-                      fontWeight: FontWeight.w400,
-                      color: AppColors.textSecondary,
-                      height: 1.3,
-                    ),
-                  ),
-                ],
-                ctaLabel: 'Explore',
               ),
             ),
             HGapPx(10),
             Expanded(
-              child: _PromoModeCard(
-                background: AppColors.promoProBg,
-                accent: AppColors.promoPro,
+              child: _PromoCard(
+                key: const Key('home-promo-go-beyond'),
                 badgeLabel: 'PRO',
                 badgeIcon: LucideIcons.lock,
                 title: 'Go Beyond Nearby',
-                illustrationAsset:
-                    'assets/images/home/go_beyond_illustration.png',
-                onTap: onGoBeyondTap,
-                subtitle: [
-                  Text(
-                    'Compare sellers & get best prices worldwide',
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(11),
-                      fontWeight: FontWeight.w400,
-                      color: AppColors.textSecondary,
-                      height: 1.3,
-                    ),
-                  ),
-                ],
+                subtitle: 'Compare sellers & get best prices',
                 ctaLabel: 'Explore Pro',
+                illustrationAsset: HomeCategoryAssets.globalSearch,
+                onTap: onGoBeyondTap,
               ),
             ),
           ],
@@ -115,10 +74,9 @@ class HomePromoCards extends StatelessWidget {
   }
 }
 
-class _PromoModeCard extends StatelessWidget {
-  const _PromoModeCard({
-    required this.background,
-    required this.accent,
+class _PromoCard extends StatelessWidget {
+  const _PromoCard({
+    super.key,
     required this.badgeLabel,
     required this.title,
     required this.subtitle,
@@ -128,12 +86,10 @@ class _PromoModeCard extends StatelessWidget {
     this.onTap,
   });
 
-  final Color background;
-  final Color accent;
   final String badgeLabel;
   final IconData? badgeIcon;
   final String title;
-  final List<Widget> subtitle;
+  final String subtitle;
   final String ctaLabel;
   final String illustrationAsset;
   final VoidCallback? onTap;
@@ -141,204 +97,148 @@ class _PromoModeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final radius = BorderRadius.circular(r.rw(18));
+    final artSize = r.rw(70);
 
     return Material(
-      color: Colors.transparent,
+      color: AppColors.promoNearYouBg,
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(r.rw(18)),
-        child: Ink(
-          padding: EdgeInsets.fromLTRB(
-            r.rw(12),
-            r.rh(12),
-            r.rw(12),
-            r.rh(12),
-          ),
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: BorderRadius.circular(r.rw(18)),
-            border: Border.all(
-              color: accent.withValues(alpha: 0.08),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: r.rw(14),
-                offset: Offset(0, r.rh(4)),
+        child: Stack(
+          children: [
+            Positioned(
+              right: r.rw(4),
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: Image.asset(
+                  illustrationAsset,
+                  width: artSize,
+                  height: artSize,
+                  fit: BoxFit.contain,
+                  cacheWidth: cachePx(
+                    artSize,
+                    MediaQuery.devicePixelRatioOf(context),
+                  ),
+                ),
               ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
+            ),
+            Padding(
+              padding: EdgeInsets.all(r.rw(12)),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _PromoBadge(
+                  _Pill(
                     label: badgeLabel,
-                    color: accent,
                     icon: badgeIcon,
-                  ),
-                  VGapPx(8),
-                  Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(15),
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                      height: 1.2,
-                      letterSpacing: -0.2,
+                    fontSize: r.sp(10),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: r.rw(9),
+                      vertical: r.rw(3),
                     ),
                   ),
-                  VGapPx(4),
-                  ...subtitle,
-                  VGapPx(8),
-                  Center(
-                    child: SizedBox(
-                      width: r.rw(88),
-                      height: r.rh(80),
-                      child: Image.asset(
-                        illustrationAsset,
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.medium,
-                        cacheWidth: cachePx(
-                          r.rw(88),
-                          View.of(context).devicePixelRatio,
-                        ),
-                        cacheHeight: cachePx(
-                          r.rh(80),
-                          View.of(context).devicePixelRatio,
-                        ),
+                  VGapPx(6),
+                  Padding(
+                    padding: EdgeInsets.only(right: artSize - r.rw(18)),
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(15),
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.navy,
+                        height: 1.15,
+                        letterSpacing: -0.3,
                       ),
                     ),
                   ),
-                  VGapPx(10),
+                  VGapPx(4),
+                  Padding(
+                    padding: EdgeInsets.only(right: artSize - r.rw(18)),
+                    child: Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: r.sp(10),
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textSecondary,
+                        height: 1.25,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  _Pill(
+                    label: ctaLabel,
+                    trailing: LucideIcons.arrowRight,
+                    fontSize: r.sp(11),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: r.rw(12),
+                      vertical: r.rw(7),
+                    ),
+                  ),
                 ],
               ),
-              _PromoCta(
-                label: ctaLabel,
-                color: accent,
-                onTap: onTap,
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _PromoBadge extends StatelessWidget {
-  const _PromoBadge({
+class _Pill extends StatelessWidget {
+  const _Pill({
     required this.label,
-    required this.color,
+    required this.fontSize,
+    required this.padding,
     this.icon,
+    this.trailing,
   });
 
   final String label;
-  final Color color;
+  final double fontSize;
+  final EdgeInsets padding;
   final IconData? icon;
+  final IconData? trailing;
 
   @override
   Widget build(BuildContext context) {
-    final r = context.r;
-
+    final iconSize = fontSize + 1;
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(10),
-        vertical: r.rh(4),
-      ),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(r.radiusXl),
+      padding: padding,
+      decoration: const ShapeDecoration(
+        color: AppColors.navy,
+        shape: StadiumBorder(),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            label,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(9),
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-              letterSpacing: 0.6,
-              height: 1,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: fontSize,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+                height: 1.1,
+              ),
             ),
           ),
           if (icon != null) ...[
-            HGapPx(4),
-            Icon(icon, size: r.sp(10), color: Colors.white),
+            const SizedBox(width: 4),
+            Icon(icon, size: iconSize, color: Colors.white),
+          ],
+          if (trailing != null) ...[
+            const SizedBox(width: 4),
+            Icon(trailing, size: iconSize, color: Colors.white),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _PromoCta extends StatelessWidget {
-  const _PromoCta({
-    required this.label,
-    required this.color,
-    this.onTap,
-  });
-
-  final String label;
-  final Color color;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(r.radiusXl),
-        child: Ink(
-          width: double.infinity,
-          padding: EdgeInsets.symmetric(
-            horizontal: r.rw(8),
-            vertical: r.rh(8),
-          ),
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(r.radiusXl),
-            boxShadow: [
-              BoxShadow(
-                color: color.withValues(alpha: 0.28),
-                blurRadius: r.rw(8),
-                offset: Offset(0, r.rh(2)),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(11),
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              HGapPx(4),
-              Icon(
-                LucideIcons.arrowRight,
-                size: r.sp(12),
-                color: Colors.white,
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
