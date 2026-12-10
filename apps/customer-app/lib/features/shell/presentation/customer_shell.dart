@@ -207,36 +207,50 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
             // a page is pushed inside a tab) so the bar knows about it.
             ListenableBuilder(
               listenable: router.routerDelegate,
-              builder: (context, _) => HomeBottomNav(
-                selected: selected,
-                onSubPage: !_tabRoots.contains(
-                  // `uri` stays on the tab root after a push; the top match is
-                  // the page actually showing.
-                  router
-                      .routerDelegate
-                      .currentConfiguration
-                      .last
-                      .matchedLocation,
-                ),
-                onLateNightTap: () =>
-                    context.push('${AppRoutes.shopsNearYou}?lateNight=true'),
-                cartBadgeCount: cart.totalItemCount,
-                onItemSelected: (item) {
-                  ref.read(customerMainTabIndexProvider.notifier).setTab(item);
-                  final maxIndex = HomeNavItem.values.length - 1;
-                  final index = item.index.clamp(0, maxIndex);
-                  widget.navigationShell.goBranch(
-                    index,
-                    initialLocation:
-                        index == widget.navigationShell.currentIndex,
-                  );
-                  if (item == HomeNavItem.profile) {
-                    unawaited(
-                      ref.read(profileProvider.notifier).refreshOrdersCount(),
+              builder: (context, _) {
+                final top = router.routerDelegate.currentConfiguration.last;
+                final lateNightOpen =
+                    top is ImperativeRouteMatch &&
+                    top.matches.uri.path == AppRoutes.shopsNearYou &&
+                    top.matches.uri.queryParameters['lateNight'] == 'true';
+                return HomeBottomNav(
+                  selected: selected,
+                  lateNightOpen: lateNightOpen,
+                  onSubPage: !_tabRoots.contains(
+                    // `uri` stays on the tab root after a push; the top match is
+                    // the page actually showing.
+                    router
+                        .routerDelegate
+                        .currentConfiguration
+                        .last
+                        .matchedLocation,
+                  ),
+                  // Already on Late Night: tapping again does nothing.
+                  onLateNightTap: lateNightOpen
+                      ? () {}
+                      : () => context.push(
+                          '${AppRoutes.shopsNearYou}?lateNight=true',
+                        ),
+                  cartBadgeCount: cart.totalItemCount,
+                  onItemSelected: (item) {
+                    ref
+                        .read(customerMainTabIndexProvider.notifier)
+                        .setTab(item);
+                    final maxIndex = HomeNavItem.values.length - 1;
+                    final index = item.index.clamp(0, maxIndex);
+                    widget.navigationShell.goBranch(
+                      index,
+                      initialLocation:
+                          index == widget.navigationShell.currentIndex,
                     );
-                  }
-                },
-              ),
+                    if (item == HomeNavItem.profile) {
+                      unawaited(
+                        ref.read(profileProvider.notifier).refreshOrdersCount(),
+                      );
+                    }
+                  },
+                );
+              },
             ),
           ],
         ),

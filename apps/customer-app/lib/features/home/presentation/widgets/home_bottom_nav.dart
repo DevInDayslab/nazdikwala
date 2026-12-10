@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import 'late_night_intro.dart';
 
 enum HomeNavItem { home, search, categories, cart, profile }
 
@@ -20,6 +21,7 @@ class HomeBottomNav extends StatelessWidget {
     this.onItemSelected,
     this.onLateNightTap,
     this.onSubPage = false,
+    this.lateNightOpen = false,
   });
 
   final HomeNavItem selected;
@@ -31,12 +33,16 @@ class HomeBottomNav extends StatelessWidget {
   /// that tab again must still reach [onItemSelected] (to pop to its root).
   final bool onSubPage;
 
+  /// The Late Night page is showing: the button skips the intro.
+  final bool lateNightOpen;
+
   @override
   Widget build(BuildContext context) {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
       return _NativeIosNav(
         selected: selected,
         onSubPage: onSubPage,
+        lateNightOpen: lateNightOpen,
         cartBadgeCount: cartBadgeCount,
         onItemSelected: onItemSelected,
         onLateNightTap: onLateNightTap,
@@ -47,6 +53,7 @@ class HomeBottomNav extends StatelessWidget {
       cartBadgeCount: cartBadgeCount,
       onItemSelected: onItemSelected,
       onLateNightTap: onLateNightTap,
+      lateNightOpen: lateNightOpen,
     );
   }
 }
@@ -55,6 +62,7 @@ class _NativeIosNav extends StatefulWidget {
   const _NativeIosNav({
     required this.selected,
     required this.onSubPage,
+    this.lateNightOpen = false,
     required this.cartBadgeCount,
     this.onItemSelected,
     this.onLateNightTap,
@@ -62,6 +70,9 @@ class _NativeIosNav extends StatefulWidget {
 
   final HomeNavItem selected;
   final bool onSubPage;
+
+  /// The Late Night page is showing: the button skips the intro.
+  final bool lateNightOpen;
   final int cartBadgeCount;
   final ValueChanged<HomeNavItem>? onItemSelected;
   final VoidCallback? onLateNightTap;
@@ -74,6 +85,9 @@ class _NativeIosNavState extends State<_NativeIosNav> {
   /// Height of the visible glass pill inside the native bar's view; the
   /// circle uses it and top-aligns so both share one centre line.
   static const pillHeight = 61.0;
+
+  /// Measured height of the native iOS 26 tab bar view.
+  static const viewHeight = 83.0;
 
   /// Empty space the native view keeps on each side of its glass pill.
   static const pillInset = 21.0;
@@ -129,6 +143,9 @@ class _NativeIosNavState extends State<_NativeIosNav> {
                 // The plugin drops taps on the index it thinks is current.
                 // On a pushed page report none (-1): the native bar keeps
                 // the tab highlighted, and a tap on it still pops to root.
+                // Fixed: the plugin starts at 50 then grows to the native
+                // 83 once measured, which made the whole bar jump.
+                height: viewHeight,
                 currentIndex: widget.onSubPage || index < 0 ? -1 : index,
                 tint: AppColors.navy,
                 onTap: _onTap,
@@ -141,20 +158,24 @@ class _NativeIosNavState extends State<_NativeIosNav> {
             // both outer margins stay equal.
             Transform.translate(
               offset: const Offset(-_NativeIosNavState.pillInset, 0),
-              child: Semantics(
-                label: 'Late Night Deals',
-                button: true,
-                child: CNButton.icon(
-                  key: const Key('home-late-night-pill'),
-                  icon: const CNSymbol(
-                    'moon.stars.fill',
-                    size: 22,
-                    color: Colors.white,
+              child: _IntroTrigger(
+                onNavigate: widget.onLateNightTap,
+                animate: !widget.lateNightOpen,
+                builder: (play) => Semantics(
+                  label: 'Late Night Deals',
+                  button: true,
+                  child: CNButton.icon(
+                    key: const Key('home-late-night-pill'),
+                    icon: const CNSymbol(
+                      'moon.stars.fill',
+                      size: 22,
+                      color: Colors.white,
+                    ),
+                    size: _NativeIosNavState.pillHeight,
+                    tint: AppColors.navy,
+                    style: CNButtonStyle.prominentGlass,
+                    onPressed: play,
                   ),
-                  size: _NativeIosNavState.pillHeight,
-                  tint: AppColors.navy,
-                  style: CNButtonStyle.prominentGlass,
-                  onPressed: widget.onLateNightTap,
                 ),
               ),
             ),
@@ -173,9 +194,11 @@ class _CustomNav extends StatelessWidget {
     this.cartBadgeCount = 0,
     this.onItemSelected,
     this.onLateNightTap,
+    this.lateNightOpen = false,
   });
 
   final HomeNavItem selected;
+  final bool lateNightOpen;
   final int cartBadgeCount;
   final ValueChanged<HomeNavItem>? onItemSelected;
 
@@ -248,7 +271,12 @@ class _CustomNav extends StatelessWidget {
                 ),
               ),
               HGapPx(8),
-              _LateNightButton(height: height, onTap: onLateNightTap),
+              _IntroTrigger(
+                onNavigate: onLateNightTap,
+                animate: !lateNightOpen,
+                builder: (play) =>
+                    _LateNightButton(height: height, onTap: play),
+              ),
             ],
           ),
         ),
@@ -435,4 +463,47 @@ class _LateNightButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Gives the Late Night button a key to grow the intro card out of, and
+/// hands it a tap handler that plays the intro before navigating.
+class _IntroTrigger extends StatefulWidget {
+  const _IntroTrigger({
+    required this.onNavigate,
+    required this.builder,
+    this.animate = true,
+  });
+
+  final VoidCallback? onNavigate;
+  final bool animate;
+  final Widget Function(VoidCallback? play) builder;
+
+  @override
+  State<_IntroTrigger> createState() => _IntroTriggerState();
+}
+
+class _IntroTriggerState extends State<_IntroTrigger> {
+  final _key = GlobalKey();
+  bool _playing = false;
+
+  Future<void> _play() async {
+    final navigate = widget.onNavigate;
+    if (navigate == null || _playing) return;
+    _playing = true;
+    await playLateNightIntro(context, origin: _key, onNavigate: navigate);
+    // Allow another play once this one has handed off.
+    Future<void>.delayed(const Duration(milliseconds: 1600), () {
+      _playing = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => KeyedSubtree(
+    key: _key,
+    child: widget.builder(
+      widget.onNavigate == null
+          ? null
+          : (widget.animate ? _play : widget.onNavigate),
+    ),
+  );
 }
