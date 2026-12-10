@@ -187,6 +187,7 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
             SearchBarCameraSearchIcon(
               controller: widget.controller,
               size: 32,
+              idleColor: AppColors.navy,
               onCameraTap:
                   widget.onCameraTap ??
                   () => VisualSearchCameraModal.show(context),
