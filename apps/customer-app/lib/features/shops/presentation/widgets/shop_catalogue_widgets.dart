@@ -658,77 +658,84 @@ class ShopCatalogueViewCartBar extends StatelessWidget {
     final r = context.r;
     final itemLabel = '$itemCount ${itemCount == 1 ? 'item' : 'items'}';
 
-    return Container(
-      key: const Key('shop-catalogue-view-cart'),
-      padding: EdgeInsets.fromLTRB(
-        r.screenPadding.left,
-        r.rh(10),
-        r.screenPadding.right,
-        r.rh(10),
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border(
-          top: BorderSide(color: AppColors.border.withValues(alpha: 0.8)),
+    final textStyle = GoogleFonts.inter(
+      fontSize: r.sp(16),
+      fontWeight: FontWeight.w700,
+      color: Colors.white,
+    );
+
+    return SafeArea(
+      top: false,
+      minimum: EdgeInsets.only(bottom: r.rh(8)),
+      child: Padding(
+        key: const Key('shop-catalogue-view-cart'),
+        padding: EdgeInsets.fromLTRB(
+          r.screenPadding.left,
+          r.rh(6),
+          r.screenPadding.right,
+          0,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: r.rw(10),
-            offset: Offset(0, -r.rh(2)),
+        child: Semantics(
+          button: true,
+          label: '$itemLabel, $priceLabel. View cart',
+          excludeSemantics: true,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(r.rw(22)),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.navy.withValues(alpha: 0.24),
+                  blurRadius: r.rw(16),
+                  offset: Offset(0, r.rh(6)),
+                ),
+              ],
+            ),
+            child: Material(
+              color: AppColors.navy,
+              borderRadius: BorderRadius.circular(r.rw(22)),
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(r.rw(22)),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: r.rw(20),
+                    vertical: r.rh(15),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        LucideIcons.shoppingCart,
+                        size: r.sp(21),
+                        color: Colors.white,
+                      ),
+                      HGapPx(12),
+                      Expanded(
+                        child: Text(
+                          '$itemLabel • $priceLabel',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textStyle,
+                        ),
+                      ),
+                      Container(
+                        width: 1,
+                        height: r.rh(24),
+                        margin: EdgeInsets.symmetric(horizontal: r.rw(14)),
+                        color: Colors.white.withValues(alpha: 0.24),
+                      ),
+                      Text('View Cart', style: textStyle),
+                      HGapPx(6),
+                      Icon(
+                        LucideIcons.arrowRight,
+                        size: r.sp(18),
+                        color: Colors.white,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    itemLabel,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(11),
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                  VGapPx(2),
-                  Text(
-                    priceLabel,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(16),
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            HGapPx(12),
-            FilledButton(
-              onPressed: onTap,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.homeNavActive,
-                foregroundColor: Colors.white,
-                minimumSize: Size(r.rw(148), r.rh(48)),
-                padding: EdgeInsets.symmetric(horizontal: r.rw(18)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(r.radiusLg),
-                ),
-              ),
-              child: Text(
-                'View Cart',
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(15),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );

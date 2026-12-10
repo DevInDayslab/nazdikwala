@@ -131,6 +131,7 @@ class ShopProductPreview {
     required this.imageColor,
     required this.placeholderIcon,
     this.imageUrl,
+    this.category,
   });
 
   final String id;
@@ -139,6 +140,9 @@ class ShopProductPreview {
   final Color imageColor;
   final IconData placeholderIcon;
   final String? imageUrl;
+
+  /// Catalogue section the item belongs to, used for the category chips.
+  final String? category;
 
   ProductDetail toProductDetail(ShopItem shop) {
     final existing = ProductsMockData.tryDetailFor(id);

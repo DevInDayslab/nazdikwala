@@ -37,6 +37,7 @@ import 'widgets/shop_catalogue_widgets.dart';
 import 'widgets/shop_busy_notice.dart';
 import 'widgets/shop_detail_content.dart';
 import 'widgets/shop_detail_header.dart';
+import 'widgets/shop_detail_sheets.dart';
 
 class ShopDetailScreen extends ConsumerStatefulWidget {
   const ShopDetailScreen({super.key, required this.shopId});
@@ -122,6 +123,11 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
     }
   }
 
+  bool _hasLocation(ShopItem shop) =>
+      (shop.latitude != null && shop.longitude != null) ||
+      (shop.address ?? '').trim().isNotEmpty ||
+      (shop.locality ?? '').trim().isNotEmpty;
+
   Future<void> _openDirections(ShopItem shop) async {
     await launchMapsDirections(
       latitude: shop.latitude,
@@ -170,106 +176,39 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
   }
 
   void _showShopInfo(ShopDetail detail) {
-    final shop = detail.shop;
-    final r = context.r;
-
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(r.radiusXl)),
-      ),
-      builder: (context) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(r.rw(20), r.rh(16), r.rw(20), r.rh(28)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                shop.name,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(18),
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              VGapPx(12),
-              _InfoLine(
-                label: 'Category',
-                value: shop.category ?? 'Local shop',
-              ),
-              _InfoLine(label: 'Hours', value: shop.hoursLabel),
-              if (shop.locality != null)
-                _InfoLine(label: 'Area', value: shop.locality!),
-              if (shop.nazdikwalaId != null)
-                _InfoLine(label: 'Gloxal ID', value: shop.nazdikwalaId!),
-              _InfoLine(
-                label: 'Status',
-                value: shop.isVerified ? 'Verified shop' : 'Unverified',
-              ),
-            ],
-          ),
-        );
-      },
+    showShopDetailSheet(
+      context,
+      builder: (_) => ShopInfoSheet(shop: detail.shop),
     );
   }
 
   void _showMoreSheet(ShopDetail detail) {
-    final r = context.r;
     final shop = detail.shop;
 
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(r.radiusXl)),
+    void then(BuildContext sheetContext, VoidCallback action) {
+      Navigator.pop(sheetContext);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) action();
+      });
+    }
+
+    showShopDetailSheet(
+      context,
+      builder: (sheetContext) => ShopMoreSheet(
+        shop: shop,
+        onShare: () => then(sheetContext, () => _shareShop(shop)),
+        onInfo: () => then(sheetContext, () => _showShopInfo(detail)),
+        onReport: () => then(sheetContext, () => _showReportSheet(shop)),
+        onDirections: _hasLocation(shop)
+            ? () => then(sheetContext, () => _openDirections(shop))
+            : null,
+        onCall: (shop.phone ?? '').trim().isEmpty
+            ? null
+            : () => then(
+                sheetContext,
+                () => launchPhoneCall(shop.phone, onError: _showMessage),
+              ),
       ),
-      builder: (context) {
-        return SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(r.rw(8), r.rh(8), r.rw(8), r.rh(12)),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(
-                  leading: Icon(
-                    LucideIcons.navigation,
-                    color: AppColors.homeNavActive,
-                  ),
-                  title: const Text('Directions'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _openDirections(shop);
-                  },
-                ),
-                ListTile(
-                  leading: Icon(
-                    LucideIcons.share2,
-                    color: AppColors.homeNavActive,
-                  ),
-                  title: const Text('Share shop'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _shareShop(shop);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(LucideIcons.flag, color: AppColors.error),
-                  title: const Text('Report issue'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (!mounted) return;
-                      _showReportSheet(shop);
-                    });
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
@@ -396,6 +335,17 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
     final shopItemCount = cart.itemCountForSeller(shop.id);
     final shopSubtotal = cart.subtotalForSeller(shop.id);
     final hasShopItems = shopItemCount > 0;
+    void openChat() => openShopChat(
+      context,
+      shop.id,
+      launchHint: ShopChatLaunchHint(
+        shopId: shop.id,
+        title: shop.name,
+        imageUrl: shop.imageUrl,
+        phone: shop.phone,
+        shopIsOpen: shop.isOpen ?? true,
+      ),
+    );
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -431,20 +381,16 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                       child: ShopDetailInfoCard(
                         shop: shop,
                         onInfo: () => _showShopInfo(detail),
-                        onCall: () =>
-                            launchPhoneCall(shop.phone, onError: _showMessage),
-                        onChat: () => openShopChat(
-                          context,
-                          shop.id,
-                          launchHint: ShopChatLaunchHint(
-                            shopId: shop.id,
-                            title: shop.name,
-                            imageUrl: shop.imageUrl,
-                            phone: shop.phone,
-                            shopIsOpen: shop.isOpen ?? true,
-                          ),
-                        ),
-                        onDirections: () => _openDirections(shop),
+                        onCall: (shop.phone ?? '').trim().isEmpty
+                            ? null
+                            : () => launchPhoneCall(
+                                shop.phone,
+                                onError: _showMessage,
+                              ),
+                        onChat: openChat,
+                        onDirections: _hasLocation(shop)
+                            ? () => _openDirections(shop)
+                            : null,
                         onBook: shop.supportsBooking
                             ? () => _openBooking(shop)
                             : null,
@@ -474,6 +420,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                     products: cataloguePreviews,
                     isLoading: catalogueLoading,
                     enableQuickAdd: !isServiceProvider,
+                    onChat: openChat,
                     title: isServiceProvider
                         ? 'Services'
                         : shop.isRestaurant
@@ -501,19 +448,41 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         VGapPx(2),
-                        ShopDetailLinkRow(
-                          title: 'Hours & shop ID',
-                          icon: LucideIcons.clock,
-                          subtitle: shop.nazdikwalaId,
-                          onTap: () => _showShopInfo(detail),
+                        VGapPx(12),
+                        Container(
+                          padding: EdgeInsets.symmetric(horizontal: r.rw(14)),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(r.radiusXl),
+                            border: Border.all(color: AppColors.navySoft),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.cardShadow,
+                                blurRadius: r.rw(16),
+                                offset: Offset(0, r.rh(4)),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            children: [
+                              ShopDetailLinkRow(
+                                title: 'Hours & shop ID',
+                                icon: LucideIcons.clock,
+                                subtitle: shop.nazdikwalaId,
+                                onTap: () => _showShopInfo(detail),
+                              ),
+                              const Divider(height: 1, color: AppColors.border),
+                              ShopDetailLinkRow(
+                                title: 'Report issue',
+                                icon: LucideIcons.flag,
+                                subtitle:
+                                    'If you notice fraud or a fake listing, please tell us.',
+                                onTap: () => _showReportSheet(shop),
+                              ),
+                            ],
+                          ),
                         ),
-                        ShopDetailLinkRow(
-                          title: 'Report issue',
-                          icon: LucideIcons.flag,
-                          subtitle:
-                              'If you notice fraud or a fake listing, please tell us.',
-                          onTap: () => _showReportSheet(shop),
-                        ),
+                        VGapPx(14),
                         VGapPx(4),
                         if (detail.about != null) ...[
                           ShopDetailAboutSection(
@@ -522,14 +491,21 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                           ),
                           VGapPx(14),
                         ],
-                        ShopDetailGallerySection(highlights: detail.highlights),
-                        VGapPx(14),
-                        ShopDetailRatingsSection(
-                          shop: shop,
-                          reviews: detail.reviews,
-                          reviewHighlight: detail.reviewHighlight,
-                        ),
-                        VGapPx(14),
+                        if (detail.highlights.isNotEmpty) ...[
+                          ShopDetailGallerySection(
+                            highlights: detail.highlights,
+                          ),
+                          VGapPx(14),
+                        ],
+                        if ((shop.rating ?? 0) > 0 ||
+                            detail.reviews.isNotEmpty) ...[
+                          ShopDetailRatingsSection(
+                            shop: shop,
+                            reviews: detail.reviews,
+                            reviewHighlight: detail.reviewHighlight,
+                          ),
+                          VGapPx(14),
+                        ],
                         ShopDetailSimilarSection(shops: similar),
                         VGapPx(20),
                       ],
@@ -591,15 +567,15 @@ class _ShopDetailLoadedView extends ConsumerWidget {
       data: (value) => value,
       orElse: () => <DiscoveryProduct>[],
     );
-    final serviceItems = servicesAsync.maybeWhen(
-      data: (catalogue) => catalogue.allServices,
-      orElse: () => const <CatalogServiceItem>[],
+    final servicePreviews = servicesAsync.maybeWhen(
+      data: CatalogUiMapper.toShopServicePreviews,
+      orElse: () => const <ShopProductPreview>[],
     );
     final productsLoading = !isServiceProvider && productsAsync.isLoading;
     final servicesLoading = isServiceProvider && servicesAsync.isLoading;
     final detail = VendorUiMapper.toShopDetail(vendor, products);
     final cataloguePreviews = isServiceProvider
-        ? serviceItems.map(CatalogUiMapper.toShopServicePreview).toList()
+        ? servicePreviews
         : detail.products;
 
     return buildDetailView(
@@ -704,48 +680,6 @@ class _ShopDetailErrorScaffold extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _InfoLine extends StatelessWidget {
-  const _InfoLine({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Padding(
-      padding: EdgeInsets.only(bottom: r.rh(10)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: r.rw(120),
-            child: Text(
-              label,
-              style: GoogleFonts.inter(
-                fontSize: r.sp(13),
-                fontWeight: FontWeight.w500,
-                color: AppColors.textMuted,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: GoogleFonts.inter(
-                fontSize: r.sp(13),
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
