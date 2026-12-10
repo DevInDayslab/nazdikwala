@@ -54,7 +54,7 @@ class ShopDetailHero extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0x99000000), Colors.transparent],
+                colors: [Color(0x800B1035), Colors.transparent],
               ),
             ),
           ),
@@ -70,10 +70,10 @@ class ShopDetailHero extends StatelessWidget {
                 end: Alignment.bottomCenter,
                 colors: [
                   Colors.transparent,
-                  Color(0x66000000),
-                  Color(0xCC000000),
+                  Color(0x5512184A),
+                  Color(0xD90B1035),
                 ],
-                stops: [0, 0.42, 1],
+                stops: [0, 0.45, 1],
               ),
             ),
             child: Padding(
@@ -187,8 +187,8 @@ class ShopDetailGlassButton extends StatelessWidget {
     final r = context.r;
 
     return SizedBox(
-      width: r.rw(38),
-      height: r.rw(38),
+      width: r.rw(40),
+      height: r.rw(40),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -196,23 +196,18 @@ class ShopDetailGlassButton extends StatelessWidget {
           customBorder: const CircleBorder(),
           child: Ink(
             decoration: BoxDecoration(
-              color: onLightBackground ? AppColors.homeBg : AppColors.surface,
+              color: onLightBackground
+                  ? AppColors.navySoft
+                  : Colors.white.withValues(alpha: 0.94),
               shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.border.withValues(alpha: 0.8),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.18),
-                  blurRadius: r.rw(8),
-                  offset: Offset(0, r.rh(2)),
-                ),
-              ],
+              border: onLightBackground
+                  ? null
+                  : Border.all(color: Colors.white.withValues(alpha: 0.6)),
             ),
             child: Icon(
               icon,
-              size: r.sp(16),
-              color: filled ? AppColors.error : AppColors.homeNavy,
+              size: r.sp(17),
+              color: filled ? AppColors.error : AppColors.navy,
               fill: filled ? 1 : 0,
             ),
           ),
@@ -385,16 +380,16 @@ class ShopDetailInfoCard extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(16), r.rw(12), r.rh(14)),
+      padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(16), r.rw(14), r.rh(14)),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(r.radiusXl),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.8)),
+        border: Border.all(color: AppColors.navySoft),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: r.rw(18),
-            offset: Offset(0, r.rh(6)),
+            color: AppColors.cardShadow,
+            blurRadius: r.rw(24),
+            offset: Offset(0, r.rh(8)),
           ),
         ],
       ),
@@ -418,10 +413,11 @@ class ShopDetailInfoCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.inter(
-                                fontSize: r.sp(18),
+                                fontSize: r.sp(19),
                                 fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary,
+                                color: AppColors.navy,
                                 height: 1.15,
+                                letterSpacing: -0.3,
                               ),
                             ),
                           ),
@@ -470,10 +466,10 @@ class ShopDetailInfoCard extends StatelessWidget {
               _SquareAction(icon: LucideIcons.phone, onTap: onCall),
             ],
           ),
-          VGapPx(8),
+          VGapPx(12),
           _ShopMetaLine(
             icon: LucideIcons.navigation,
-            iconColor: AppColors.homeNavActive,
+            iconColor: AppColors.navy,
             text: [
               if (shop.distance != null) shop.distance,
               if (shop.locality != null) shop.locality,
@@ -491,12 +487,12 @@ class ShopDetailInfoCard extends StatelessWidget {
                 : AppColors.error,
             text: shop.hoursLabel,
           ),
-          VGapPx(12),
+          VGapPx(14),
           Container(
             padding: EdgeInsets.symmetric(vertical: r.rh(10)),
             decoration: BoxDecoration(
-              color: AppColors.homeBg,
-              borderRadius: BorderRadius.circular(r.radiusMd),
+              color: AppColors.navySoft.withValues(alpha: 0.6),
+              borderRadius: BorderRadius.circular(r.radiusLg),
             ),
             child: Row(
               children: [
@@ -511,7 +507,11 @@ class ShopDetailInfoCard extends StatelessWidget {
                         : 'category',
                   ),
                 ),
-                Container(width: 1, height: r.rh(28), color: AppColors.border),
+                Container(
+                  width: 1,
+                  height: r.rh(28),
+                  color: AppColors.navy.withValues(alpha: 0.08),
+                ),
                 Expanded(
                   child: _MetaCell(
                     icon: Icons.star_rounded,
@@ -560,8 +560,16 @@ class _ShopMetaLine extends StatelessWidget {
 
     final row = Row(
       children: [
-        Icon(icon, size: r.sp(14), color: iconColor),
-        HGapPx(6),
+        Container(
+          width: r.rw(24),
+          height: r.rw(24),
+          decoration: BoxDecoration(
+            color: iconColor.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(r.rw(8)),
+          ),
+          child: Icon(icon, size: r.sp(13), color: iconColor),
+        ),
+        HGapPx(8),
         Expanded(
           child: Text(
             text,
@@ -569,7 +577,7 @@ class _ShopMetaLine extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.inter(
               fontSize: r.sp(12),
-              fontWeight: FontWeight.w500,
+              fontWeight: textColor != null ? FontWeight.w600 : FontWeight.w500,
               color: textColor ?? AppColors.textSecondary,
               height: 1.2,
             ),
@@ -604,14 +612,13 @@ class _SquareAction extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(r.radiusMd),
         child: Ink(
-          width: r.rw(40),
-          height: r.rw(40),
+          width: r.rw(44),
+          height: r.rw(44),
           decoration: BoxDecoration(
-            color: AppColors.homeBg,
+            color: AppColors.navySoft,
             borderRadius: BorderRadius.circular(r.radiusMd),
-            border: Border.all(color: AppColors.border),
           ),
-          child: Icon(icon, size: r.sp(16), color: AppColors.textPrimary),
+          child: Icon(icon, size: r.sp(18), color: AppColors.navy),
         ),
       ),
     );
@@ -639,10 +646,18 @@ class _MetaCell extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: r.rw(12)),
       child: Row(
         children: [
-          Icon(
-            icon,
-            size: r.sp(16),
-            color: iconColor ?? AppColors.homeNavActive,
+          Container(
+            width: r.rw(30),
+            height: r.rw(30),
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              icon,
+              size: r.sp(15),
+              color: iconColor ?? AppColors.navy,
+            ),
           ),
           HGapPx(8),
           Expanded(
@@ -654,9 +669,9 @@ class _MetaCell extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
-                    fontSize: r.sp(13),
+                    fontSize: r.sp(14),
                     fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+                    color: AppColors.navy,
                   ),
                 ),
                 Text(

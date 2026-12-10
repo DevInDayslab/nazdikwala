@@ -32,7 +32,8 @@ class ShopDetailOffersSection extends StatelessWidget {
           Expanded(
             child: _OfferCard(
               offer: shown[i],
-              accent: i == 0 ? AppColors.promoGreen : AppColors.homeNavActive,
+              accent: i == 0 ? AppColors.promoGreen : AppColors.navy,
+              icon: i == 0 ? LucideIcons.badgePercent : LucideIcons.gift,
             ),
           ),
         ],
@@ -42,10 +43,15 @@ class ShopDetailOffersSection extends StatelessWidget {
 }
 
 class _OfferCard extends StatelessWidget {
-  const _OfferCard({required this.offer, required this.accent});
+  const _OfferCard({
+    required this.offer,
+    required this.accent,
+    required this.icon,
+  });
 
   final ShopOffer offer;
   final Color accent;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -54,34 +60,51 @@ class _OfferCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(r.rw(12)),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.08),
+        color: accent.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: accent.withValues(alpha: 0.18)),
+        border: Border.all(color: accent.withValues(alpha: 0.12)),
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            offer.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(12),
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-              height: 1.3,
+          Container(
+            width: r.rw(26),
+            height: r.rw(26),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(r.rw(8)),
             ),
+            child: Icon(icon, size: r.sp(14), color: accent),
           ),
-          VGapPx(4),
-          Text(
-            offer.subtitle,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(11),
-              fontWeight: FontWeight.w500,
-              color: AppColors.textSecondary,
-              height: 1.3,
+          HGapPx(10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  offer.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(12),
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                    height: 1.3,
+                  ),
+                ),
+                VGapPx(4),
+                Text(
+                  offer.subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(11),
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary,
+                    height: 1.3,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -95,11 +118,13 @@ class ShopDetailLinkRow extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.icon,
     required this.onTap,
   });
 
   final String title;
   final String? subtitle;
+  final IconData? icon;
   final VoidCallback onTap;
 
   @override
@@ -115,6 +140,18 @@ class ShopDetailLinkRow extends StatelessWidget {
           padding: EdgeInsets.symmetric(vertical: r.rh(12)),
           child: Row(
             children: [
+              if (icon != null) ...[
+                Container(
+                  width: r.rw(38),
+                  height: r.rw(38),
+                  decoration: BoxDecoration(
+                    color: AppColors.navySoft,
+                    borderRadius: BorderRadius.circular(r.radiusMd),
+                  ),
+                  child: Icon(icon, size: r.sp(17), color: AppColors.navy),
+                ),
+                HGapPx(12),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -123,8 +160,8 @@ class ShopDetailLinkRow extends StatelessWidget {
                       title,
                       style: GoogleFonts.inter(
                         fontSize: r.sp(15),
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.navy,
                       ),
                     ),
                     if (subtitle != null) ...[
@@ -334,17 +371,31 @@ class ShopDetailRatingsSection extends StatelessWidget {
                 vertical: r.rh(16),
               ),
               decoration: BoxDecoration(
-                color: const Color(0xFFECFDF5),
+                color: AppColors.navySoft.withValues(alpha: 0.6),
                 borderRadius: BorderRadius.circular(r.radiusLg),
               ),
               child: Row(
                 children: [
+                  Container(
+                    width: r.rw(38),
+                    height: r.rw(38),
+                    decoration: const BoxDecoration(
+                      color: AppColors.surface,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.star_rounded,
+                      size: r.sp(20),
+                      color: AppColors.warning,
+                    ),
+                  ),
+                  HGapPx(12),
                   Text(
                     rating == 0 ? '—' : '${rating.toStringAsFixed(1)}/5',
                     style: GoogleFonts.inter(
                       fontSize: r.sp(22),
                       fontWeight: FontWeight.w800,
-                      color: AppColors.promoGreen,
+                      color: AppColors.navy,
                     ),
                   ),
                   HGapPx(12),
@@ -553,8 +604,7 @@ class ShopDetailProductsSection extends ConsumerWidget {
   final VoidCallback? onViewAll;
   final bool enableQuickAdd;
 
-  static int _compactColumnCount(int productCount) =>
-      productCount == 3 ? 3 : 2;
+  static int _compactColumnCount(int productCount) => productCount == 3 ? 3 : 2;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -578,10 +628,7 @@ class ShopDetailProductsSection extends ConsumerWidget {
         if (isLoading)
           const _ShopProductsSkeleton()
         else if (carousel)
-          _ShopMenuCarousel(
-            products: preview,
-            onItemTap: onViewAll,
-          )
+          _ShopMenuCarousel(products: preview, onItemTap: onViewAll)
         else if (preview.length <= compactRowLimit)
           _ShopProductsCompactGrid(
             shop: shop,
@@ -649,18 +696,11 @@ Widget buildShopDetailProductCard(
   );
 
   return HomeProductCard(
-    item: ShopDetailProductsSection._toHomeProduct(
-      product,
-      shopId: shop.id,
-    ),
+    item: ShopDetailProductsSection._toHomeProduct(product, shopId: shop.id),
     enableQuickAdd: quickAdd,
     cartQuantity: quantity,
     onAdd: quickAdd
-        ? () => addProductToCart(
-            context,
-            ref,
-            product.toProductDetail(shop),
-          )
+        ? () => addProductToCart(context, ref, product.toProductDetail(shop))
         : null,
     onIncrement: quickAdd
         ? () => ref.read(cartProvider.notifier).incrementQuantity(lineKey)
@@ -728,8 +768,9 @@ class _ShopProductsCompactGrid extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final r = context.r;
-    final columns =
-        ShopDetailProductsSection._compactColumnCount(products.length);
+    final columns = ShopDetailProductsSection._compactColumnCount(
+      products.length,
+    );
     final spacing = r.rw(10);
 
     return Padding(
@@ -741,15 +782,15 @@ class _ShopProductsCompactGrid extends ConsumerWidget {
           final tileHeight = HomeProductCard.tileHeightForWidth(tileWidth, r);
 
           Widget tile(int index) => SizedBox(
-                height: tileHeight,
-                child: buildShopDetailProductCard(
-                  context,
-                  ref,
-                  shop: shop,
-                  product: products[index],
-                  quickAdd: quickAdd,
-                ),
-              );
+            height: tileHeight,
+            child: buildShopDetailProductCard(
+              context,
+              ref,
+              shop: shop,
+              product: products[index],
+              quickAdd: quickAdd,
+            ),
+          );
 
           final rowCount = (products.length / columns).ceil();
           if (rowCount == 1) {

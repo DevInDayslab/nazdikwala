@@ -296,7 +296,10 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
     );
   }
 
-  Future<void> _sendShopReport(ShopReportReason reason, {String? details}) async {
+  Future<void> _sendShopReport(
+    ShopReportReason reason, {
+    String? details,
+  }) async {
     final trimmed = details?.trim();
     if (!AppConfig.useApi) {
       _showMessage('Report submitted');
@@ -500,11 +503,13 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                         VGapPx(2),
                         ShopDetailLinkRow(
                           title: 'Hours & shop ID',
+                          icon: LucideIcons.clock,
                           subtitle: shop.nazdikwalaId,
                           onTap: () => _showShopInfo(detail),
                         ),
                         ShopDetailLinkRow(
                           title: 'Report issue',
+                          icon: LucideIcons.flag,
                           subtitle:
                               'If you notice fraud or a fake listing, please tell us.',
                           onTap: () => _showReportSheet(shop),
@@ -747,10 +752,7 @@ class _InfoLine extends StatelessWidget {
 }
 
 class _ShopReportSheet extends StatefulWidget {
-  const _ShopReportSheet({
-    required this.shop,
-    required this.onSubmit,
-  });
+  const _ShopReportSheet({required this.shop, required this.onSubmit});
 
   final ShopItem shop;
   final void Function(ShopReportReason reason, {String? details}) onSubmit;
@@ -860,13 +862,13 @@ class _ShopReportSheetState extends State<_ShopReportSheet> {
                   controller: _detailsController,
                   maxLines: 4,
                   maxLength: 500,
-                  buildCounter: (
-                    _, {
-                    required currentLength,
-                    required isFocused,
-                    required maxLength,
-                  }) =>
-                      null,
+                  buildCounter:
+                      (
+                        _, {
+                        required currentLength,
+                        required isFocused,
+                        required maxLength,
+                      }) => null,
                   onChanged: (_) => setState(() {}),
                   style: GoogleFonts.inter(
                     fontSize: r.sp(13),
@@ -935,14 +937,15 @@ class _ShopReportSheetState extends State<_ShopReportSheet> {
                 onPressed: _selectedReason == null
                     ? null
                     : () => widget.onSubmit(
-                          _selectedReason!,
-                          details: _detailsController.text,
-                        ),
+                        _selectedReason!,
+                        details: _detailsController.text,
+                      ),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.error,
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor:
-                      AppColors.error.withValues(alpha: 0.35),
+                  disabledBackgroundColor: AppColors.error.withValues(
+                    alpha: 0.35,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(r.rw(999)),
                   ),
