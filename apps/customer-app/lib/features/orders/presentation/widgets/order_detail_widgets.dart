@@ -40,7 +40,7 @@ class OrderDetailHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  order.shopName,
+                  'Your order',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.figtree(
@@ -650,7 +650,9 @@ class OrderDetailsSection extends StatelessWidget {
               onCopyShopId: onCopyShopId,
             ),
             VGapPx(12),
-            ...order.items.map((item) => _OrderItemRow(item: item)),
+            ...order.items.map(
+              (item) => _OrderItemRow(item: item, showVeg: order.isFood),
+            ),
             VGapPx(8),
             Divider(color: AppColors.border.withValues(alpha: 0.85)),
             VGapPx(8),
@@ -813,9 +815,12 @@ class _ShopIdentityCard extends StatelessWidget {
 }
 
 class _OrderItemRow extends StatelessWidget {
-  const _OrderItemRow({required this.item});
+  const _OrderItemRow({required this.item, required this.showVeg});
 
   final OrderLineItem item;
+
+  /// The veg / non-veg mark only means something on food.
+  final bool showVeg;
 
   @override
   Widget build(BuildContext context) {
@@ -824,36 +829,54 @@ class _OrderItemRow extends StatelessWidget {
     final mrpTotal = item.mrp == null ? null : item.mrp! * item.quantity;
 
     return Padding(
-      padding: EdgeInsets.only(bottom: r.rh(10)),
+      padding: EdgeInsets.only(bottom: r.rh(14)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (item.isVeg != null)
-            Padding(
-              padding: EdgeInsets.only(top: r.rh(3), right: r.rw(8)),
-              child: Container(
-                width: r.rw(12),
-                height: r.rw(12),
-                decoration: BoxDecoration(
-                  color: item.isVeg! ? AppColors.success : AppColors.error,
-                  borderRadius: BorderRadius.circular(r.rw(3)),
-                ),
-              ),
-            ),
+          OrderThumbnail(size: r.rw(64), imageUrl: item.imageUrl),
+          HGapPx(12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${item.quantity} x ${item.name}',
+                  item.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.figtree(
-                    fontSize: r.sp(13),
+                    fontSize: r.sp(14),
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),
                 ),
+                VGapPx(6),
+                Row(
+                  children: [
+                    if (showVeg && item.isVeg != null) ...[
+                      Container(
+                        width: r.rw(10),
+                        height: r.rw(10),
+                        decoration: BoxDecoration(
+                          color: item.isVeg!
+                              ? AppColors.success
+                              : AppColors.error,
+                          borderRadius: BorderRadius.circular(r.rw(2)),
+                        ),
+                      ),
+                      HGapPx(8),
+                    ],
+                    Text(
+                      'Qty ${item.quantity}',
+                      style: GoogleFonts.figtree(
+                        fontSize: r.sp(13),
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
                 if (item.note != null) ...[
-                  VGapPx(2),
+                  VGapPx(4),
                   Text(
                     item.note!,
                     style: GoogleFonts.figtree(
@@ -866,6 +889,7 @@ class _OrderItemRow extends StatelessWidget {
               ],
             ),
           ),
+          HGapPx(8),
           if (total != null)
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,

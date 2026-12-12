@@ -3,6 +3,7 @@ import '../../../profile/presentation/widgets/profile_widgets.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/network/api_url_resolver.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_back_button.dart';
@@ -233,11 +234,62 @@ class OrdersCardChrome extends StatelessWidget {
   }
 }
 
+/// Shop or product picture; the parcel box stands in when there is none.
+class OrderThumbnail extends StatelessWidget {
+  const OrderThumbnail({
+    super.key,
+    required this.size,
+    this.imageUrl,
+    this.imageColor = AppColors.tile,
+    this.placeholderIcon = LucideIcons.package,
+  });
+
+  final double size;
+  final String? imageUrl;
+  final Color imageColor;
+  final IconData placeholderIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(context.r.radiusMd);
+    if (ApiUrlResolver.resolve(imageUrl) != null) {
+      return HomeCardImage(
+        width: size,
+        height: size,
+        imageColor: imageColor,
+        placeholderIcon: placeholderIcon,
+        imageUrl: imageUrl,
+        borderRadius: radius,
+      );
+    }
+    return Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(size * 0.16),
+      decoration: BoxDecoration(color: AppColors.tile, borderRadius: radius),
+      child: const Image(
+        image: AssetImage('assets/images/home/icons3d/parcel-box.png'),
+      ),
+    );
+  }
+}
+
+/// "2 items · Self pickup"; the count is left out when unknown.
+String orderDetailLine(int? itemCount, OrderActivityType type) {
+  final how = switch (type) {
+    OrderActivityType.delivery => 'Home delivery',
+    OrderActivityType.pickup => 'Self pickup',
+    OrderActivityType.booking => 'Service booking',
+  };
+  if (itemCount == null || itemCount <= 0) return how;
+  return '$itemCount ${itemCount == 1 ? 'item' : 'items'} · $how';
+}
+
 class OrderStoreHeader extends StatelessWidget {
   const OrderStoreHeader({
     super.key,
     required this.storeName,
-    required this.locality,
+    required this.detail,
     required this.totalAmount,
     required this.imageColor,
     required this.placeholderIcon,
@@ -248,7 +300,9 @@ class OrderStoreHeader extends StatelessWidget {
   });
 
   final String storeName;
-  final String locality;
+
+  /// Line under the shop name, e.g. "2 items · Self pickup".
+  final String detail;
   final int totalAmount;
   final Color imageColor;
   final IconData placeholderIcon;
@@ -260,7 +314,7 @@ class OrderStoreHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final logoSize = r.rw(44);
+    final logoSize = r.rw(68);
 
     return GestureDetector(
       onTap: onTap,
@@ -268,13 +322,11 @@ class OrderStoreHeader extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          HomeCardImage(
-            width: logoSize,
-            height: logoSize,
+          OrderThumbnail(
+            size: logoSize,
+            imageUrl: imageUrl,
             imageColor: imageColor,
             placeholderIcon: placeholderIcon,
-            imageUrl: imageUrl,
-            borderRadius: BorderRadius.circular(r.radiusMd),
           ),
           HGapPx(12),
           Expanded(
@@ -282,15 +334,16 @@ class OrderStoreHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: Text(
                         storeName,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.figtree(
-                          fontSize: r.sp(15),
-                          fontWeight: FontWeight.w800,
+                          fontSize: r.sp(14),
+                          fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
                         ),
                       ),
@@ -304,20 +357,23 @@ class OrderStoreHeader extends StatelessWidget {
                         color: AppColors.homeNavy,
                       ),
                     ),
-                    Icon(
-                      LucideIcons.chevronRight,
-                      size: r.sp(16),
-                      color: AppColors.textMuted,
+                    Padding(
+                      padding: EdgeInsets.only(top: r.rh(2)),
+                      child: Icon(
+                        LucideIcons.chevronRight,
+                        size: r.sp(16),
+                        color: AppColors.textMuted,
+                      ),
                     ),
                   ],
                 ),
-                VGapPx(2),
+                VGapPx(4),
                 Text(
-                  locality,
+                  detail,
                   style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textMuted,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
                   ),
                 ),
                 if (savedAmount != null) ...[

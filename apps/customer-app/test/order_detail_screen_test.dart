@@ -156,6 +156,8 @@ void main() {
     expect(button.onPressed, isNotNull);
     expect(find.byKey(const Key('order-cancel-blocked-reason')), findsNothing);
 
+    await tester.ensureVisible(find.byKey(const Key('order-cancel-button')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('order-cancel-button')));
     await tester.pumpAndSettle();
     expect(find.text('Cancel this order?'), findsOneWidget);

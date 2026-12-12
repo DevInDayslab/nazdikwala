@@ -10,6 +10,7 @@ import {
   lte,
   or,
   sql,
+  getTableColumns,
 } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
@@ -29,6 +30,7 @@ import {
   reviews,
   users,
   vendors,
+  products,
 } from "../db/schema/index.js";
 
 const ACTIVE_STATUSES = [
@@ -68,8 +70,12 @@ export class OrderRepository {
 
   async listItems(orderId: string) {
     return this.db
-      .select()
+      .select({
+        ...getTableColumns(orderItems),
+        productImageUrl: products.imageUrl,
+      })
       .from(orderItems)
+      .leftJoin(products, eq(orderItems.productId, products.id))
       .where(eq(orderItems.orderId, orderId));
   }
 

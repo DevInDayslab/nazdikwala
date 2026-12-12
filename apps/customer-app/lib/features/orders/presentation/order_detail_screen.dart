@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -8,6 +9,7 @@ import '../../cart/presentation/widgets/checkout_razorpay_pay_section.dart';
 import '../../cart/presentation/widgets/direct_upi_payment_section.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/routing/app_back.dart';
+import '../../../core/routing/routes.dart';
 import '../../../core/utils/phone_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -196,6 +198,12 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
               ),
             ),
           ],
+          SizedBox(height: r.rh(10)),
+          OrderGhostButton(
+            key: const Key('order-help-button'),
+            label: 'Need Help',
+            onTap: () => context.push(AppRoutes.profileHelp),
+          ),
         ],
       ),
     );

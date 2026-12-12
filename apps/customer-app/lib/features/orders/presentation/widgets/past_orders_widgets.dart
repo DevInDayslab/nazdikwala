@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
@@ -67,7 +69,7 @@ class PastOrderCard extends ConsumerWidget {
         children: [
           OrderStoreHeader(
             storeName: order.storeName,
-            locality: order.locality,
+            detail: orderDetailLine(order.itemCount, order.activityType),
             totalAmount: order.totalAmount,
             imageColor: order.imageColor,
             placeholderIcon: order.placeholderIcon,
@@ -83,21 +85,46 @@ class PastOrderCard extends ConsumerWidget {
           VGapPx(12),
           Divider(height: 1, color: AppColors.border.withValues(alpha: 0.85)),
           VGapPx(12),
-          OrderFulfillmentStatusRow(
-            activityType: order.activityType,
-            statusMessage: order.resolvedStatusMessage,
-            isPositive: !order.isCancelled,
+          Row(
+            children: [
+              Icon(
+                order.isCancelled
+                    ? LucideIcons.circleX
+                    : LucideIcons.circleCheck,
+                size: context.r.sp(16),
+                color: order.isCancelled ? AppColors.error : AppColors.success,
+              ),
+              HGapPx(6),
+              Expanded(
+                child: Text(
+                  order.resolvedStatusMessage,
+                  style: GoogleFonts.figtree(
+                    fontSize: context.r.sp(13),
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              if (!showRate)
+                SizedBox(
+                  width: context.r.rw(116),
+                  child: OrderGhostButton(
+                    label: order.againLabel,
+                    onTap: onReorder,
+                    emphasized: true,
+                  ),
+                ),
+            ],
           ),
-          VGapPx(14),
-          if (showRate)
+          if (showRate) ...[
+            VGapPx(12),
             OrderCardActions(
               leftLabel: order.rateLabel,
               rightLabel: order.againLabel,
               onLeft: onRate,
               onRight: onReorder,
-            )
-          else
-            OrderCenteredAction(label: order.againLabel, onTap: onReorder),
+            ),
+          ],
         ],
       ),
     );

@@ -31,6 +31,7 @@ class OrdersApiMapper {
       statusLabel: statusLabel,
       showDetailedTracking: _isTrackable(status),
       shopId: vendorId.isEmpty ? null : vendorId,
+      itemCount: (json['itemCount'] as num?)?.toInt(),
       isFood: json['needsPreparation'] as bool? ?? true,
     );
   }
@@ -45,7 +46,8 @@ class OrdersApiMapper {
       id: json['id'] as String,
       storeName: json['vendorName'] as String? ?? 'Shop',
       date: createdAt,
-      itemCount: 1,
+      // 0 = not reported; the card then leaves the count out.
+      itemCount: (json['itemCount'] as num?)?.toInt() ?? 0,
       totalAmount: _minorToRupee(json['totalAmountMinor']),
       imageColor: _colorFor(vendorId),
       placeholderIcon: LucideIcons.package,
@@ -252,6 +254,7 @@ class OrdersApiMapper {
           unitPrice: _minorToRupee(map['unitPriceMinor']),
           mrp: _minorToRupee(map['mrpMinor']),
           lineTotal: _minorToRupee(map['lineTotalMinor']),
+          imageUrl: map['imageUrl'] as String?,
         );
       }).toList(),
       placedAt: placedAt,

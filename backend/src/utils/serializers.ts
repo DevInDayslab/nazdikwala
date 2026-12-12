@@ -349,7 +349,7 @@ export function serializeProductDetail(input: {
 export function serializeOrderSummary(
   order: OrderRow,
   vendorName?: string,
-  extras?: { needsPreparation?: boolean },
+  extras?: { needsPreparation?: boolean; itemCount?: number },
 ) {
   return {
     id: order.id,
@@ -367,6 +367,7 @@ export function serializeOrderSummary(
     riderName: order.riderName,
     riderPhone: order.riderPhone,
     needsPreparation: extras?.needsPreparation ?? true,
+    itemCount: extras?.itemCount,
   };
 }
 
@@ -507,6 +508,9 @@ export function serializeOrderDetail(
       lineTotalMinor: toMinorUnits(parseNumeric(item.lineTotal)),
       note: item.note,
       isVeg: item.isVeg === 1,
+      imageUrl: toPublicMediaUrl(
+        (item as { productImageUrl?: string | null }).productImageUrl,
+      ),
     })),
     deliveryAddress: order.deliveryAddressSnapshot,
     customerNotes: order.customerNotes,

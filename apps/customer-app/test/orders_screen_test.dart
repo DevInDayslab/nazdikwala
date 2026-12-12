@@ -33,7 +33,7 @@ void main() {
     expect(find.text('In progress'), findsOneWidget);
     expect(find.text('Shiv Electronics'), findsWidgets);
     expect(find.text('Fresh Mart'), findsWidgets);
-    expect(find.text('home delivery'), findsWidgets);
+    expect(find.textContaining('Home delivery'), findsWidgets);
     expect(find.text('Your order is out for delivery'), findsOneWidget);
   });
 
@@ -69,42 +69,37 @@ void main() {
 
     expect(find.text('Maa Tailors'), findsOneWidget);
     expect(find.text('Style Studio'), findsOneWidget);
-    expect(find.text('service booking'), findsWidgets);
+    expect(find.textContaining('Service booking'), findsWidgets);
     expect(find.text('Fresh Mart'), findsNothing);
     expect(find.text('City Pharmacy'), findsNothing);
   });
 
-  testWidgets(
-    'reviewed and cancelled orders hide Rate and center Order Again',
-    (tester) async {
-      await setPhoneSize(tester);
-      final reviewed = OrdersMockData.pastOrders.firstWhere(
-        (order) => order.id == 'past-shiv',
-      );
-      final cancelled = OrdersMockData.pastOrders.firstWhere(
-        (order) => order.id == 'past-spicy',
-      );
+  testWidgets('reviewed and cancelled orders hide Rate and keep Order Again', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+    final reviewed = OrdersMockData.pastOrders.firstWhere(
+      (order) => order.id == 'past-shiv',
+    );
+    final cancelled = OrdersMockData.pastOrders.firstWhere(
+      (order) => order.id == 'past-spicy',
+    );
 
-      await pumpCustomerMaterialApp(
-        tester,
-        home: Scaffold(
-          body: CustomScrollView(
-            slivers: [
-              PastOrdersList(orders: [reviewed, cancelled]),
-            ],
-          ),
+    await pumpCustomerMaterialApp(
+      tester,
+      home: Scaffold(
+        body: CustomScrollView(
+          slivers: [
+            PastOrdersList(orders: [reviewed, cancelled]),
+          ],
         ),
-      );
-      await tester.pump();
+      ),
+    );
+    await tester.pump();
 
-      expect(find.text('Rate Order'), findsNothing);
-      expect(find.text('Order Again'), findsNWidgets(2));
-      expect(
-        tester.getCenter(find.text('Order Again').first).dx,
-        closeTo(195, 24),
-      );
-    },
-  );
+    expect(find.text('Rate Order'), findsNothing);
+    expect(find.text('Order Again'), findsNWidgets(2));
+  });
 
   testWidgets('Rate Order opens a review sheet instead of details', (
     tester,

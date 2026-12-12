@@ -139,7 +139,6 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                           ),
                           ActiveOrdersSliver(
                             orders: activeOrders,
-                            onHelp: (_) => context.push(AppRoutes.profileHelp),
                             onRate: (order) => showRateOrderSheet(
                               context,
                               orderId: order.id,
