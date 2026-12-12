@@ -13,6 +13,7 @@ import '../../../core/legal/legal_document_screen.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/app_confirm_sheet.dart';
 import '../../auth/application/auth_provider.dart';
 import '../../bookings/application/bookings_provider.dart';
 import '../../notifications/application/push_notifications_provider.dart';
@@ -52,38 +53,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     });
   }
 
-  void _confirmLogout(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Log out?'),
-        content: const Text(
-          'You will need to sign in again to access your account.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () async {
-              await unregisterCustomerPushNotifications(ref);
-              await ref.read(authRepositoryProvider).logout();
-              ref.read(profileProvider.notifier).reset();
-              ref.read(onboardingProvider.notifier).reset();
-              if (!dialogContext.mounted) return;
-              Navigator.of(dialogContext).pop();
-              if (!context.mounted) return;
-              context.go(AppRoutes.welcome);
-            },
-            child: const Text(
-              'Log out',
-              style: TextStyle(color: AppColors.error),
-            ),
-          ),
-        ],
-      ),
+  Future<void> _confirmLogout(BuildContext context) async {
+    final confirmed = await showAppConfirmSheet(
+      context,
+      icon: Icons.logout_rounded,
+      title: 'Log out?',
+      message: 'You will need to sign in again to access your account.',
+      confirmLabel: 'Log out',
     );
+    if (!confirmed) return;
+    await unregisterCustomerPushNotifications(ref);
+    await ref.read(authRepositoryProvider).logout();
+    ref.read(profileProvider.notifier).reset();
+    ref.read(onboardingProvider.notifier).reset();
+    if (!context.mounted) return;
+    context.go(AppRoutes.welcome);
   }
 
   @override

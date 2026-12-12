@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import { addressIdentityKey } from "../utils/address-dedupe.js";
@@ -54,7 +54,13 @@ export class UserRepository {
   ) {
     const rows = await this.db
       .update(users)
-      .set({ ...input, updatedAt: new Date() })
+      .set({
+        // A newly typed address is unproven until Google or Apple vouch for it.
+        ...(input.email !== undefined
+          ? {
+              emailVerified: sql`${users.emailVerified} and lower(coalesce(${users.email}, '')) = ${input.email.trim().toLowerCase()}`,
+            }
+          : {}), ...input, updatedAt: new Date() })
       .where(eq(users.id, userId))
       .returning();
     return rows[0];

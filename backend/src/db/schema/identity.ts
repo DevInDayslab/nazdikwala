@@ -14,6 +14,8 @@ export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   phone: varchar("phone", { length: 20 }).unique(),
   email: varchar("email", { length: 255 }),
+  /** True only when Google or Apple vouched for [email]. */
+  emailVerified: boolean("email_verified").notNull().default(false),
   appleSub: varchar("apple_sub", { length: 255 }),
   passwordHash: varchar("password_hash", { length: 255 }),
   name: varchar("name", { length: 255 }),

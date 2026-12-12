@@ -5,17 +5,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../../core/auth/access_token_lifetime.dart';
-import '../../../core/auth/account_disabled.dart';
-import '../../../core/network/api_client.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/storage/token_storage.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../application/onboarding_provider.dart';
 import '../application/startup_routing.dart';
+import '../../discovery/application/discovery_provider.dart';
+import '../../discovery/application/discovery_radius.dart';
+import '../../profile/application/profile_provider.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -35,23 +36,31 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 1300), _navigateNext);
+    _timer = Timer(const Duration(milliseconds: 700), _navigateNext);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _preloadHome());
+  }
+
+  /// Returning users: fetch the home feed while the splash is still showing.
+  /// Same parameters as the home screen, so it reuses these results.
+  void _preloadHome() {
+    if (!mounted || !AppConfig.useApi) return;
+    if (!hasUsableAuthSession(
+      onboarding: ref.read(onboardingProvider),
+      accessToken: ref.read(tokenStorageProvider).accessTokenOrNull,
+    )) {
+      return;
+    }
+    final params = homeDiscoveryParams.copyWith(
+      radiusMeters: clientDiscoveryRadius(
+        isPremium: ref.read(isPremiumProvider),
+        premiumRadiusMeters: ref.read(premiumRadiusMetersProvider),
+      ),
+    );
+    ref.read(discoveryResultProvider(params).future).ignore();
+    ref.read(discoveryCategoriesProvider(null).future).ignore();
   }
 
   Future<void> _navigateNext() async {
-    if (!mounted) return;
-
-    if (AppConfig.useApi) {
-      final storage = ref.read(tokenStorageProvider);
-      final accessToken = await storage.getAccessToken();
-      final refreshToken = await storage.getRefreshToken();
-      if (accessTokenNeedsRefresh(accessToken) &&
-          refreshToken != null &&
-          refreshToken.isNotEmpty) {
-        await ref.read(apiClientProvider).refreshSession();
-      }
-    }
-
     if (!mounted) return;
 
     final accessToken = ref.read(tokenStorageProvider).accessTokenOrNull;
@@ -60,21 +69,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       onboarding: onboarding,
       accessToken: accessToken,
     );
-
-    if (AppConfig.useApi && hasSession) {
-      try {
-        await ref.read(apiClientProvider).getJson('/v1/me');
-      } on ApiException catch (error) {
-        if (error.isAccountDisabled) {
-          await ref.read(tokenStorageProvider).clear();
-          if (!mounted) return;
-          context.go(AppRoutes.accountDisabled, extra: error.message);
-          return;
-        }
-      }
-    }
-
-    if (!mounted) return;
 
     // Previous mock/local runs may have left onboarding marked complete without
     // a real auth token. Always prefer the session when USE_API is enabled.
@@ -89,7 +83,32 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       onboarding: ref.read(onboardingProvider),
       accessToken: accessToken,
     );
+    // Checked behind the first screen so a slow network never holds up launch.
+    // An expired token is refreshed by the API client on the way.
+    if (AppConfig.useApi && hasSession) {
+      unawaited(
+        _leaveIfDisabled(
+          ref.read(apiClientProvider),
+          ref.read(tokenStorageProvider),
+          GoRouter.of(context),
+        ),
+      );
+    }
     context.go(destination);
+  }
+
+  static Future<void> _leaveIfDisabled(
+    ApiClient api,
+    TokenStorage tokens,
+    GoRouter router,
+  ) async {
+    try {
+      await api.getJson('/v1/me');
+    } on ApiException catch (error) {
+      if (!error.isAccountDisabled) return;
+      await tokens.clear();
+      router.go(AppRoutes.accountDisabled, extra: error.message);
+    }
   }
 
   @override

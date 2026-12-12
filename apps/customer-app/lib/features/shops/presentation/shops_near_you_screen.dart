@@ -30,6 +30,7 @@ import 'widgets/shops_cards.dart';
 import 'widgets/shops_filter_chips.dart';
 import 'widgets/shops_header_widgets.dart';
 import 'shop_navigation.dart';
+import '../../discovery/data/discovery_models.dart';
 
 class ShopsNearYouScreen extends ConsumerStatefulWidget {
   const ShopsNearYouScreen({
@@ -52,6 +53,11 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
   bool _underOneKmSelected = false;
   bool _minRatingSelected = false;
   bool _didAutoRetry = false;
+  static const _pageSize = 20;
+  int _limit = _pageSize;
+
+  /// Kept on screen while a longer list loads.
+  DiscoveryResult? _lastResult;
   late final TextEditingController _searchController;
   late final FocusNode _searchFocus;
   final LayerLink _searchLayerLink = LayerLink();
@@ -163,6 +169,14 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
         break;
     }
 
+    // Favourites and deals are filtered on the phone, so they need every shop.
+    final filtersLocally =
+        _selectedFilter == ShopsFilterType.favorites ||
+        _selectedFilter == ShopsFilterType.deals;
+    params = params.copyWith(
+      limit: filtersLocally ? kDiscoveryPageLimit : _limit,
+    );
+
     if (_openNowSelected) params = params.copyWith(openNow: true);
     if (_lateNightSelected) params = params.copyWith(lateNight: true);
     if (_underOneKmSelected) params = params.copyWith(radiusMeters: 1000);
@@ -218,94 +232,107 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
     required List<ShopItem> topRatedShops,
     required List<ShopItem> allShops,
   }) {
-    return RefreshIndicator(
-      color: AppColors.homeNavActive,
-      onRefresh: _refreshShops,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(
-          parent: BouncingScrollPhysics(),
-        ),
-        slivers: [
-          SliverToBoxAdapter(child: VGapPx(18)),
-          if (sponsored.isNotEmpty) ...[
-            const SliverToBoxAdapter(
-              child: ShopsSectionHeader(title: 'Sponsored Shops'),
-            ),
-            SliverToBoxAdapter(child: VGapPx(12)),
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: SponsoredShopCard.listHeight(r),
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-                  itemCount: sponsored.length,
-                  separatorBuilder: (_, _) => HGapPx(12),
-                  itemBuilder: (context, index) {
-                    final shop = sponsored[index];
-                    return _TrackedSponsoredShopCard(shop: shop);
-                  },
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        final metrics = notification.metrics;
+        if (metrics.axis == Axis.vertical &&
+            metrics.extentAfter < 600 &&
+            _lastResult?.nextCursor != null &&
+            _lastResult!.vendors.length >= _limit &&
+            _limit < kDiscoveryPageLimit) {
+          setState(() => _limit += _pageSize);
+        }
+        return false;
+      },
+      child: RefreshIndicator(
+        color: AppColors.homeNavActive,
+        onRefresh: _refreshShops,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          slivers: [
+            SliverToBoxAdapter(child: VGapPx(18)),
+            if (sponsored.isNotEmpty) ...[
+              const SliverToBoxAdapter(
+                child: ShopsSectionHeader(title: 'Sponsored Shops'),
+              ),
+              SliverToBoxAdapter(child: VGapPx(12)),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: SponsoredShopCard.listHeight(r),
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+                    itemCount: sponsored.length,
+                    separatorBuilder: (_, _) => HGapPx(12),
+                    itemBuilder: (context, index) {
+                      final shop = sponsored[index];
+                      return _TrackedSponsoredShopCard(shop: shop);
+                    },
+                  ),
                 ),
               ),
-            ),
-            SliverToBoxAdapter(child: VGapPx(20)),
-          ],
-          if (topRatedShops.isNotEmpty) ...[
+              SliverToBoxAdapter(child: VGapPx(20)),
+            ],
+            if (topRatedShops.isNotEmpty) ...[
+              const SliverToBoxAdapter(
+                child: ShopsSectionHeader(
+                  title: 'Top Rated Near You',
+                  icon: LucideIcons.star,
+                  iconColor: AppColors.brandOrange,
+                ),
+              ),
+              SliverToBoxAdapter(child: VGapPx(12)),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: TopRatedShopCard.listHeight(r),
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+                    itemCount: topRatedShops.length,
+                    separatorBuilder: (_, _) => HGapPx(12),
+                    itemBuilder: (context, index) {
+                      return TopRatedShopCard(shop: topRatedShops[index]);
+                    },
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(child: VGapPx(20)),
+            ],
             const SliverToBoxAdapter(
               child: ShopsSectionHeader(
-                title: 'Top Rated Near You',
-                icon: LucideIcons.star,
-                iconColor: AppColors.brandOrange,
+                title: 'All Shops Near You',
+                showSeeAll: false,
               ),
             ),
             SliverToBoxAdapter(child: VGapPx(12)),
             SliverToBoxAdapter(
-              child: SizedBox(
-                height: TopRatedShopCard.listHeight(r),
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-                  itemCount: topRatedShops.length,
-                  separatorBuilder: (_, _) => HGapPx(12),
-                  itemBuilder: (context, index) {
-                    return TopRatedShopCard(shop: topRatedShops[index]);
-                  },
-                ),
+              child: ShopsQuickFilterChips(
+                selected: _selectedQuickFilters,
+                onSelected: _onQuickFilterSelected,
               ),
             ),
-            SliverToBoxAdapter(child: VGapPx(20)),
+            SliverToBoxAdapter(child: VGapPx(12)),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                r.screenPadding.left,
+                0,
+                r.screenPadding.right,
+                r.rh(24),
+              ),
+              sliver: SliverList.separated(
+                itemCount: allShops.length,
+                separatorBuilder: (_, _) => VGapPx(10),
+                itemBuilder: (context, index) {
+                  return ShopListCard(shop: allShops[index]);
+                },
+              ),
+            ),
           ],
-          const SliverToBoxAdapter(
-            child: ShopsSectionHeader(
-              title: 'All Shops Near You',
-              showSeeAll: false,
-            ),
-          ),
-          SliverToBoxAdapter(child: VGapPx(12)),
-          SliverToBoxAdapter(
-            child: ShopsQuickFilterChips(
-              selected: _selectedQuickFilters,
-              onSelected: _onQuickFilterSelected,
-            ),
-          ),
-          SliverToBoxAdapter(child: VGapPx(12)),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              r.screenPadding.left,
-              0,
-              r.screenPadding.right,
-              r.rh(24),
-            ),
-            sliver: SliverList.separated(
-              itemCount: allShops.length,
-              separatorBuilder: (_, _) => VGapPx(10),
-              itemBuilder: (context, index) {
-                return ShopListCard(shop: allShops[index]);
-              },
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -314,6 +341,11 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
   Widget build(BuildContext context) {
     final r = context.r;
     final discovery = ref.watch(discoveryResultProvider(_queryParams));
+    _lastResult = discovery.asData?.value ?? _lastResult;
+    final shown =
+        _limit > _pageSize && discovery.isLoading && _lastResult != null
+        ? AsyncData(_lastResult!)
+        : discovery;
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -372,7 +404,7 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
                       ],
                       VGapPx(12),
                       Expanded(
-                        child: discovery.when(
+                        child: shown.when(
                           skipLoadingOnReload: true,
                           loading: () => const SkeletonListBody(),
                           error: (error, _) {

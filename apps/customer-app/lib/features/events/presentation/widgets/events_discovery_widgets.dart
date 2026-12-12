@@ -186,7 +186,7 @@ class EventsHeroCard extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(r.radiusMd),
                 child: Image.asset(
-                  'assets/images/categories/events.jpg',
+                  'assets/images/categories/events.webp',
                   width: r.rw(112),
                   height: r.rw(112),
                   fit: BoxFit.cover,

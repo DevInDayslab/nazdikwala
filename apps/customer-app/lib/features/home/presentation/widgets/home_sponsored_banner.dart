@@ -175,7 +175,18 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
         builder: (context, color, child) =>
             ColoredBox(color: color, child: child),
         child: widget.isLoading
-            ? null
+            ? Padding(
+                padding:
+                    contentPadding +
+                    EdgeInsets.fromLTRB(r.rw(16), r.rw(12), r.rw(16), r.rw(16)),
+                child: DecoratedBox(
+                  key: const Key('hero-loading'),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(r.radiusLg),
+                  ),
+                ),
+              )
             : Stack(
                 fit: StackFit.expand,
                 children: [

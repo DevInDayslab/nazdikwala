@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:smart_auth/smart_auth.dart';
 
 import '../../../core/auth/account_disabled.dart';
 import '../../../core/config/app_config.dart';
@@ -36,14 +38,33 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   bool _isVerifying = false;
   bool _isResending = false;
 
+  /// iOS offers the code above the keyboard by itself; Android needs the SMS
+  /// User Consent prompt (no SMS permission).
+  final _smsAuth = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+      ? SmartAuth.instance
+      : null;
+
   @override
   void initState() {
     super.initState();
     _startTimer();
+    unawaited(_listenForSms());
     _codeFocusNode.addListener(() => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _codeFocusNode.requestFocus();
     });
+  }
+
+  Future<void> _listenForSms() async {
+    final smsAuth = _smsAuth;
+    if (smsAuth == null) return;
+    final result = await smsAuth.getSmsWithUserConsentApi(
+      matcher: r'\d{$_otpLength}',
+    );
+    final code = result.data?.code;
+    if (!mounted || code == null || code.length != _otpLength) return;
+    _codeController.text = code;
+    _onCodeChanged(code);
   }
 
   void _startTimer() {
@@ -61,6 +82,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    unawaited(_smsAuth?.removeUserConsentApiListener());
     _codeController.dispose();
     _codeFocusNode.dispose();
     super.dispose();
@@ -181,6 +203,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       ref.read(onboardingProvider.notifier).setOtpRequestId(newReqId);
       _clearOtp();
       _startTimer();
+      await _smsAuth?.removeUserConsentApiListener();
+      unawaited(_listenForSms());
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
@@ -274,29 +298,10 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                         onChanged: _onCodeChanged,
                       ),
                       if (_errorMessage != null) ...[
-                        VGapPx(12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                _errorMessage!,
-                                style: r.labelMedium.copyWith(
-                                  color: AppColors.error,
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: _clearOtp,
-                              icon: Icon(
-                                Icons.close_rounded,
-                                size: r.iconSm,
-                                color: AppColors.error,
-                              ),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
-                              tooltip: 'Clear OTP',
-                            ),
-                          ],
+                        VGapPx(14),
+                        _OtpError(
+                          message: _friendlyError(_errorMessage!),
+                          onClear: _clearOtp,
                         ),
                       ],
                       VGapPx(20),
@@ -384,6 +389,79 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
 /// Six digit boxes drawn over one invisible text field, so the on-screen
 /// keyboard's backspace, paste and code autofill all work as in any field.
+/// MSG91's own wording ("invalid otp") is not fit to show as it is.
+String _friendlyError(String raw) {
+  final text = raw.trim();
+  final lower = text.toLowerCase();
+  if (lower.contains('otp') && lower.contains('expired')) {
+    return 'That code has expired. Request a new one.';
+  }
+  if (lower.contains('otp') &&
+      (lower.contains('invalid') ||
+          lower.contains('incorrect') ||
+          lower.contains('match'))) {
+    return "That code isn't right. Check the SMS and try again.";
+  }
+  return text.isEmpty
+      ? 'Something went wrong. Please try again.'
+      : '${text[0].toUpperCase()}${text.substring(1)}';
+}
+
+/// Soft error card, matching the rounded surfaces used across the app.
+class _OtpError extends StatelessWidget {
+  const _OtpError({required this.message, required this.onClear});
+
+  final String message;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: EdgeInsets.only(left: r.rw(14)),
+        decoration: BoxDecoration(
+          color: AppColors.errorBg,
+          borderRadius: BorderRadius.circular(r.radiusMd),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.error_outline_rounded,
+              size: r.iconSm + 2,
+              color: AppColors.error,
+            ),
+            SizedBox(width: r.rw(10)),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: r.rh(8)),
+                child: Text(
+                  message,
+                  style: r.labelMedium.copyWith(
+                    color: AppColors.textPrimary,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: onClear,
+              icon: Icon(
+                Icons.close_rounded,
+                size: r.iconSm,
+                color: AppColors.textMuted,
+              ),
+              tooltip: 'Clear code',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _CodeBoxes extends StatelessWidget {
   const _CodeBoxes({
     required this.controller,

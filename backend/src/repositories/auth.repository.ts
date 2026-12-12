@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, ilike, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -21,7 +21,8 @@ export class AuthRepository {
     const rows = await this.db
       .select()
       .from(users)
-      .where(ilike(users.email, normalizedEmail))
+      // Exact match: in a LIKE pattern "_" would match any character.
+      .where(sql`lower(${users.email}) = ${normalizedEmail}`)
       .limit(1);
     return rows[0] ?? null;
   }
@@ -52,6 +53,7 @@ export class AuthRepository {
     appleSub?: string;
     passwordHash?: string;
     role?: "CUSTOMER" | "VENDOR" | "DELIVERY_PARTNER" | "ADMIN";
+    emailVerified?: boolean;
   }) {
     const rows = await this.db
       .insert(users)
@@ -59,6 +61,7 @@ export class AuthRepository {
         phone: input.phone ?? null,
         name: input.name,
         email: input.email?.trim().toLowerCase(),
+        emailVerified: input.emailVerified,
         appleSub: input.appleSub,
         passwordHash: input.passwordHash,
         role: input.role ?? "CUSTOMER",
@@ -119,6 +122,14 @@ export class AuthRepository {
     return rows[0];
   }
 
+  /** Takes an email nobody proved they own away from the account holding it. */
+  async releaseUnverifiedEmail(userId: string) {
+    await this.db
+      .update(users)
+      .set({ email: null, updatedAt: new Date() })
+      .where(and(eq(users.id, userId), eq(users.emailVerified, false)));
+  }
+
   async updateUserGoogleProfile(
     userId: string,
     input: { email: string; name?: string; profileImageUrl?: string },
@@ -127,6 +138,7 @@ export class AuthRepository {
       .update(users)
       .set({
         email: input.email.trim().toLowerCase(),
+        emailVerified: true,
         ...(input.name ? { name: input.name } : {}),
         ...(input.profileImageUrl
           ? { profileImageUrl: input.profileImageUrl }
@@ -146,7 +158,9 @@ export class AuthRepository {
       .update(users)
       .set({
         appleSub: input.appleSub,
-        ...(input.email ? { email: input.email.trim().toLowerCase() } : {}),
+        ...(input.email
+          ? { email: input.email.trim().toLowerCase(), emailVerified: true }
+          : {}),
         ...(input.name ? { name: input.name } : {}),
         updatedAt: new Date(),
       })

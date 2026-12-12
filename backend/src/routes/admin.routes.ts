@@ -76,7 +76,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     { preHandler: validateBody(authLoginBodySchema) },
     async (request) => {
       const body = request.body as { access_token: string; phone: string };
-      return services.admin.loginWithMsg91(body.access_token, body.phone);
+      return services.admin.loginWithMsg91(body.access_token);
     },
   );
 

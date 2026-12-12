@@ -114,14 +114,13 @@ export class AdminService {
     });
   }
 
-  async loginWithMsg91(accessToken: string, phoneHint: string) {
+  async loginWithMsg91(accessToken: string) {
     if (!this.config.msg91AuthKey) {
       throw unprocessable("MSG91 auth key is not configured");
     }
 
     const phone = await verifyMsg91AccessToken({
       accessToken,
-      phoneHint,
       authKey: this.config.msg91AuthKey,
     });
 

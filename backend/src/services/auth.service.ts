@@ -85,59 +85,37 @@ export class AuthService {
     return this.buildAuthResponse(user);
   }
 
-  async loginWithMsg91(accessToken: string, phoneHint: string) {
-    const phone = await this.verifyMsg91Phone(accessToken, phoneHint);
+  async loginWithMsg91(accessToken: string) {
+    const phone = await this.verifyMsg91Phone(accessToken);
     const user = await this.findOrCreateRoleUser(phone, "CUSTOMER");
     return this.buildAuthResponse(user);
   }
 
-  async loginVendorWithMsg91(accessToken: string, phoneHint: string) {
-    const phone = await this.verifyMsg91Phone(accessToken, phoneHint);
+  async loginVendorWithMsg91(accessToken: string) {
+    const phone = await this.verifyMsg91Phone(accessToken);
     const user = await this.findOrCreateRoleUser(phone, "VENDOR");
     return this.buildAuthResponse(user);
   }
 
   /**
-   * Google Sign-In for customers.
-   * Creates a customer from Google email when new; phone is optional.
+   * Google Sign-In for customers, matched by the email Google verified.
+   * A phone number sent by the client proves nothing, so it is never used to
+   * find or change an account.
    */
-  async loginWithGoogle(idToken: string, phoneHint?: string) {
+  async loginWithGoogle(idToken: string) {
     const profile = await verifyGoogleIdToken(
       idToken,
       this.config.googleClientIds,
     );
+    return this.signInGoogleProfile(profile);
+  }
 
-    if (phoneHint?.trim()) {
-      const phone = toStoredPhone(phoneHint);
-      const emailOwner = await this.repos.auth.findUserByEmail(profile.email);
-      if (emailOwner) {
-        if (emailOwner.role !== "CUSTOMER") {
-          throw conflict(PHONE_ALREADY_REGISTERED);
-        }
-        if (!emailOwner.isActive) {
-          throw accountDisabled();
-        }
-        if (emailOwner.phone != null && emailOwner.phone !== phone) {
-          throw conflict(GOOGLE_EMAIL_IN_USE);
-        }
-        if (emailOwner.phone == null) {
-          await this.repos.auth.updateUserPhone(emailOwner.id, phone);
-        }
-        const user = await this.attachGoogleProfile(emailOwner.id, profile);
-        return this.buildAuthResponse(user);
-      }
-
-      let user = await this.findOrCreateRoleUser(
-        phone,
-        "CUSTOMER",
-        profile.name,
-        profile.email,
-      );
-      user = await this.attachGoogleProfile(user.id, profile);
-      return this.buildAuthResponse(user);
+  async signInGoogleProfile(profile: GoogleIdProfile) {
+    if (!profile.emailVerified) {
+      throw unauthorized("Google email is not verified");
     }
 
-    const existing = await this.repos.auth.findUserByEmail(profile.email);
+    const existing = await this.findEmailOwner(profile.email);
     if (existing) {
       if (existing.role !== "CUSTOMER") {
         throw conflict(PHONE_ALREADY_REGISTERED);
@@ -153,6 +131,7 @@ export class AuthService {
       const created = await this.repos.auth.createUser({
         phone: null,
         email: profile.email,
+        emailVerified: true,
         name: profile.name,
         role: "CUSTOMER",
       });
@@ -162,7 +141,7 @@ export class AuthService {
       if (!isPgUniqueViolation(error)) {
         throw error;
       }
-      const raced = await this.repos.auth.findUserByEmail(profile.email);
+      const raced = await this.findEmailOwner(profile.email);
       if (!raced || raced.role !== "CUSTOMER") {
         throw conflict(GOOGLE_EMAIL_IN_USE);
       }
@@ -172,108 +151,58 @@ export class AuthService {
   }
 
   /**
-   * Sign in with Apple for customers.
-   * Name/email from the client are only applied when the user row has no value yet.
+   * Sign in with Apple for customers, matched by Apple's subject id or the
+   * verified email in the token. Phone and email sent by the client are not
+   * trusted; the name is only used to fill an empty one.
    */
-  async loginWithApple(
-    idToken: string,
-    hints: { phone?: string; name?: string; email?: string } = {},
-  ) {
+  async loginWithApple(idToken: string, name?: string) {
     const tokenProfile = await verifyAppleIdToken(
       idToken,
       this.config.appleClientIds,
     );
+    return this.signInAppleProfile(tokenProfile, name);
+  }
 
-    const hintName = hints.name?.trim() || undefined;
-    const hintEmail =
-      hints.email?.trim().toLowerCase() ||
-      tokenProfile.email ||
-      undefined;
+  async signInAppleProfile(tokenProfile: AppleIdProfile, name?: string) {
+    const hints = {
+      name: name?.trim() || undefined,
+      email: tokenProfile.emailVerified ? tokenProfile.email : undefined,
+    };
 
-    const bySub = await this.repos.auth.findUserByAppleSub(tokenProfile.sub);
-    if (bySub) {
-      if (bySub.role !== "CUSTOMER") {
+    let existing: Awaited<ReturnType<AuthService["findEmailOwner"]>> =
+      await this.repos.auth.findUserByAppleSub(tokenProfile.sub);
+    if (!existing && hints.email) {
+      existing = await this.findEmailOwner(hints.email);
+    }
+    if (existing) {
+      if (existing.role !== "CUSTOMER") {
         throw conflict(PHONE_ALREADY_REGISTERED);
       }
-      if (!bySub.isActive) {
+      if (!existing.isActive) {
         throw accountDisabled();
       }
-      const user = await this.attachAppleProfile(bySub.id, tokenProfile, {
-        name: hintName,
-        email: hintEmail,
-      });
-      return this.buildAuthResponse(user);
-    }
-
-    if (hints.phone?.trim()) {
-      const phone = toStoredPhone(hints.phone);
-      if (hintEmail) {
-        const emailOwner = await this.repos.auth.findUserByEmail(hintEmail);
-        if (emailOwner) {
-          if (emailOwner.role !== "CUSTOMER") {
-            throw conflict(PHONE_ALREADY_REGISTERED);
-          }
-          if (!emailOwner.isActive) {
-            throw accountDisabled();
-          }
-          if (emailOwner.phone != null && emailOwner.phone !== phone) {
-            throw conflict(APPLE_EMAIL_IN_USE);
-          }
-          if (emailOwner.phone == null) {
-            await this.repos.auth.updateUserPhone(emailOwner.id, phone);
-          }
-          const user = await this.attachAppleProfile(
-            emailOwner.id,
-            tokenProfile,
-            { name: hintName, email: hintEmail },
-          );
-          return this.buildAuthResponse(user);
-        }
-      }
-
-      let user = await this.findOrCreateRoleUser(
-        phone,
-        "CUSTOMER",
-        hintName,
-        hintEmail,
+      const user = await this.attachAppleProfile(
+        existing.id,
+        tokenProfile,
+        hints,
       );
-      user = await this.attachAppleProfile(user.id, tokenProfile, {
-        name: hintName,
-        email: hintEmail,
-      });
       return this.buildAuthResponse(user);
-    }
-
-    if (hintEmail) {
-      const existing = await this.repos.auth.findUserByEmail(hintEmail);
-      if (existing) {
-        if (existing.role !== "CUSTOMER") {
-          throw conflict(PHONE_ALREADY_REGISTERED);
-        }
-        if (!existing.isActive) {
-          throw accountDisabled();
-        }
-        const user = await this.attachAppleProfile(
-          existing.id,
-          tokenProfile,
-          { name: hintName, email: hintEmail },
-        );
-        return this.buildAuthResponse(user);
-      }
     }
 
     try {
       const created = await this.repos.auth.createUser({
         phone: null,
-        email: hintEmail,
-        name: hintName,
+        email: hints.email,
+        emailVerified: Boolean(hints.email),
+        name: hints.name,
         appleSub: tokenProfile.sub,
         role: "CUSTOMER",
       });
-      const user = await this.attachAppleProfile(created.id, tokenProfile, {
-        name: hintName,
-        email: hintEmail,
-      });
+      const user = await this.attachAppleProfile(
+        created.id,
+        tokenProfile,
+        hints,
+      );
       return this.buildAuthResponse(user);
     } catch (error) {
       if (!isPgUniqueViolation(error)) {
@@ -281,16 +210,13 @@ export class AuthService {
       }
       const raced =
         (await this.repos.auth.findUserByAppleSub(tokenProfile.sub)) ??
-        (hintEmail
-          ? await this.repos.auth.findUserByEmail(hintEmail)
+        (hints.email
+          ? await this.findEmailOwner(hints.email)
           : null);
       if (!raced || raced.role !== "CUSTOMER") {
         throw conflict(APPLE_EMAIL_IN_USE);
       }
-      const user = await this.attachAppleProfile(raced.id, tokenProfile, {
-        name: hintName,
-        email: hintEmail,
-      });
+      const user = await this.attachAppleProfile(raced.id, tokenProfile, hints);
       return this.buildAuthResponse(user);
     }
   }
@@ -318,8 +244,8 @@ export class AuthService {
     return this.buildAuthResponse(user);
   }
 
-  async loginDeliveryWithMsg91(accessToken: string, phoneHint: string) {
-    const phone = await this.verifyMsg91Phone(accessToken, phoneHint);
+  async loginDeliveryWithMsg91(accessToken: string) {
+    const phone = await this.verifyMsg91Phone(accessToken);
     const user = await this.findOrCreateRoleUser(phone, "DELIVERY_PARTNER");
     await this.ensureDeliveryProfile(user.id, phone, user.name);
     return this.buildAuthResponse(user);
@@ -416,7 +342,7 @@ export class AuthService {
     }
   }
 
-  private async verifyMsg91Phone(accessToken: string, phoneHint: string) {
+  private async verifyMsg91Phone(accessToken: string) {
     if (!this.config.msg91AuthKey) {
       throw unauthorized("MSG91 auth key is not configured");
     }
@@ -424,8 +350,21 @@ export class AuthService {
     return verifyMsg91AccessToken({
       accessToken,
       authKey: this.config.msg91AuthKey,
-      phoneHint,
     });
+  }
+
+  /**
+   * The account that owns an email Google or Apple just vouched for. Anyone can
+   * type any address into their profile, so an unproven claim is dropped rather
+   * than letting the real owner sign in to that person's account.
+   */
+  private async findEmailOwner(email: string) {
+    const owner = await this.repos.auth.findUserByEmail(email);
+    if (!owner || owner.emailVerified || owner.role === "ADMIN") {
+      return owner;
+    }
+    await this.repos.auth.releaseUnverifiedEmail(owner.id);
+    return null;
   }
 
   private async attachAppleProfile(
@@ -434,7 +373,7 @@ export class AuthService {
     hints: { name?: string; email?: string },
   ) {
     if (hints.email) {
-      const emailOwner = await this.repos.auth.findUserByEmail(hints.email);
+      const emailOwner = await this.findEmailOwner(hints.email);
       if (emailOwner && emailOwner.id !== userId) {
         throw conflict(APPLE_EMAIL_IN_USE);
       }
@@ -464,7 +403,7 @@ export class AuthService {
   }
 
   private async attachGoogleProfile(userId: string, profile: GoogleIdProfile) {
-    const emailOwner = await this.repos.auth.findUserByEmail(profile.email);
+    const emailOwner = await this.findEmailOwner(profile.email);
     if (emailOwner && emailOwner.id !== userId) {
       throw conflict(GOOGLE_EMAIL_IN_USE);
     }

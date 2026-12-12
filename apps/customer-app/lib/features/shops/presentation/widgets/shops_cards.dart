@@ -34,6 +34,7 @@ class SponsoredShopCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
+        onTapDown: (_) => prefetchShop(context, shop.id),
         onTap: () => _handleTap(context),
         borderRadius: BorderRadius.circular(r.radiusLg),
         child: SizedBox(
@@ -149,6 +150,7 @@ class TopRatedShopCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
+        onTapDown: (_) => prefetchShop(context, shop.id),
         onTap: () => _handleTap(context),
         borderRadius: BorderRadius.circular(r.radiusMd),
         child: SizedBox(
@@ -230,6 +232,7 @@ class ShopListCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
+        onTapDown: (_) => prefetchShop(context, shop.id),
         onTap: () => _handleTap(context),
         borderRadius: radius,
         child: Ink(

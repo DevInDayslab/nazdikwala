@@ -1,3 +1,4 @@
+import { cachedVariant, makeVariant } from "../http/image-variant.js";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -224,10 +225,19 @@ export class MediaService {
     assetId: string,
     vendorId?: string,
     role?: string,
+    size?: number,
   ) {
+    // Access is checked before the thumbnail cache, never skipped by it.
     const asset = await this.getAsset(userId, assetId, { vendorId, role });
     if (asset.status !== "UPLOADED") {
       throw badRequest("Media has not been uploaded yet");
+    }
+
+    const variantKey =
+      size && asset.mimeType.startsWith("image/") ? `${asset.id}:${size}` : null;
+    const hit = variantKey ? cachedVariant(variantKey) : undefined;
+    if (hit) {
+      return { bytes: hit, mimeType: "image/webp" };
     }
 
     const row = await this.repos.media.findById(asset.id);
@@ -256,10 +266,10 @@ export class MediaService {
       bytes = await readLocal();
     }
 
-    return {
-      bytes,
-      mimeType: asset.mimeType,
-    };
+    const small = variantKey ? await makeVariant(variantKey, bytes, size!) : null;
+    return small
+      ? { bytes: small, mimeType: "image/webp" }
+      : { bytes, mimeType: asset.mimeType };
   }
 
   private serialize(asset: {

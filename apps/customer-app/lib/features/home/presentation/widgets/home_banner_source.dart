@@ -34,7 +34,9 @@ import '../../data/home_mock_data.dart';
             ? const <HomeSponsoredBannerData>[]
             : HomeMockData.sponsoredBanners;
       }
+      // A slide without a picture is just a large blank block.
       return placements
+          .where((placement) => placement.imageUrl?.trim().isNotEmpty ?? false)
           .take(3)
           .map(
             (placement) => HomeSponsoredBannerData(

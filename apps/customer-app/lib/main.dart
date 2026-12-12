@@ -16,8 +16,11 @@ import 'core/storage/local_preferences.dart';
 import 'core/storage/token_storage.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/api_offline_banner.dart';
+import 'features/ads/application/ad_provider.dart';
 import 'features/auth/data/device_registration.dart';
 import 'features/auth/services/otp_service.dart';
+import 'features/catalog/application/catalog_provider.dart';
+import 'features/discovery/application/discovery_provider.dart';
 import 'features/notifications/data/fcm_runtime.dart';
 import 'features/onboarding/application/onboarding_provider.dart';
 import 'features/profile/application/profile_provider.dart';
@@ -62,10 +65,18 @@ class _CustomerAppState extends ConsumerState<CustomerApp>
     WidgetsBinding.instance.addObserver(this);
     // Favourites, addresses and the rest of the account live on the server:
     // load them on launch and after sign-in, not only when Profile is opened.
+    if (AppConfig.useApi) {
+      ref.read(responseCacheProvider).revision.addListener(_showFreshData);
+    }
     ref.listenManual(
       onboardingProvider.select((state) => state.isAuthenticated),
       (_, signedIn) {
-        if (!signedIn) return;
+        if (!signedIn) {
+          if (AppConfig.useApi) {
+            unawaited(ref.read(responseCacheProvider).clear());
+          }
+          return;
+        }
         // Deferred: providers cannot be changed while widgets are building.
         unawaited(
           Future(() {
@@ -78,6 +89,25 @@ class _CustomerAppState extends ConsumerState<CustomerApp>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_initDeferred());
     });
+  }
+
+  /// A background refresh changed something: rebuild from the new cache. The
+  /// screen keeps its current content while this happens.
+  void _showFreshData() {
+    ref.invalidate(discoveryResultProvider);
+    ref.invalidate(discoveryCategoriesProvider);
+    ref.invalidate(searchTabResultsProvider);
+    ref.invalidate(searchTrendingProvider);
+    ref.invalidate(vendorDetailProvider);
+    ref.invalidate(vendorProductsProvider);
+    ref.invalidate(vendorStorefrontProvider);
+    ref.invalidate(vendorCatalogueProvider);
+    ref.invalidate(vendorServicesCatalogueProvider);
+    ref.invalidate(vendorShopCatalogueProvider);
+    ref.invalidate(productDetailProvider);
+    ref.invalidate(homeAdPlacementsProvider);
+    ref.invalidate(searchAdPlacementsProvider);
+    ref.invalidate(categoryAdPlacementsProvider);
   }
 
   @override

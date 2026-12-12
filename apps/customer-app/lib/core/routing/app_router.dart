@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_back.dart';
+import 'popup_observer.dart';
 import 'routes.dart';
 import '../../features/cart/presentation/cart_screen.dart';
 import '../../features/categories/presentation/categories_screen.dart';
@@ -116,6 +117,7 @@ GoRouter createAppRouter({
 
   return GoRouter(
     navigatorKey: rootNavigatorKey,
+    observers: [PopupObserver()],
     initialLocation: AppRoutes.splash,
     redirect: (context, state) => redirectAppNavigation(
       path: state.uri.path,
