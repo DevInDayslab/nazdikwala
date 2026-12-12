@@ -282,7 +282,10 @@ class HomeProductsSection extends ConsumerWidget {
         ),
         VGapPx(12),
         SizedBox(
-          height: HomeTrendingCard.height(context),
+          height: HomeTrendingCard.height(
+            context,
+            rated: products.any((product) => product.rating > 0),
+          ),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: r.homePadding,

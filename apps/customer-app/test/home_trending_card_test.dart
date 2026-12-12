@@ -1,5 +1,4 @@
 import 'package:customer_app/features/home/data/home_feed_models.dart';
-import 'package:customer_app/features/home/presentation/widgets/home_card_image.dart';
 import 'package:customer_app/features/home/presentation/widgets/home_trending_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,22 +42,23 @@ void main() {
     );
   }
 
-  testWidgets('wide picture with the offer on it and ADD on its corner', (
+  testWidgets('framed square picture, ADD on its edge, price above name', (
     tester,
   ) async {
     await pump(tester, 0, 1);
-    final image = tester.getRect(find.byType(HomeCardImage));
-    expect(image.width, 164);
-    expect(image.height, 148);
+    final image = tester.getRect(find.byKey(const Key('home-trending-frame')));
+    expect(image.width, 156);
+    expect(image.height, 156);
     final add = tester.getRect(find.byKey(const Key('home-trending-add')));
     expect(add.top, lessThan(image.bottom));
     expect(add.bottom, greaterThan(image.bottom));
-    expect(add.center.dx, greaterThan(image.center.dx));
-    expect(image.contains(tester.getCenter(find.text('17% OFF'))), isTrue);
     expect(
       tester.getTopLeft(find.text('₹10')).dy,
-      greaterThan(tester.getTopLeft(find.textContaining('rather long')).dy),
+      lessThan(tester.getTopLeft(find.textContaining('rather long')).dy),
     );
+    expect(find.text('17% OFF'), findsOneWidget);
+    // No photo: an illustration, not a bare icon.
+    expect(find.byKey(const Key('home-trending-no-photo')), findsOneWidget);
   });
 
   testWidgets('large text fits and the stepper takes ADD\'s place', (
@@ -67,7 +67,7 @@ void main() {
     await pump(tester, 3, 1.3);
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('home-trending-add')), findsNothing);
-    final image = tester.getRect(find.byType(HomeCardImage));
+    final image = tester.getRect(find.byKey(const Key('home-trending-frame')));
     expect(tester.getRect(find.text('3')).center.dy, closeTo(image.bottom, 2));
   });
 }

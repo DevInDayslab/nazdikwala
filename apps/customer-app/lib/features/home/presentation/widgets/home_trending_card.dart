@@ -25,32 +25,34 @@ class HomeTrendingCard extends StatelessWidget {
   final VoidCallback? onIncrement;
   final VoidCallback? onDecrement;
 
-  static double width(AppResponsive r) => r.rw(164);
-  static double imageHeight(AppResponsive r) => r.rw(148);
+  static double width(AppResponsive r) => r.rw(156);
 
-  /// Picture, half of the ADD button, a two-line name and the price.
-  static double height(BuildContext context) {
+  /// Framed picture, half of the ADD button, price, discount, name, rating.
+  /// [rated] leaves room for the rating line.
+  static double height(BuildContext context, {bool rated = true}) {
     final r = context.r;
     final scaler = MediaQuery.textScalerOf(context);
-    double line(double size) => scaler.scale(r.sp(size)) * 1.25;
-    return imageHeight(r) +
-        r.rw(15) +
-        r.rw(4) +
-        line(15) * 2 +
+    double line(double size) => scaler.scale(r.sp(size)) * 1.3;
+    return width(r) +
+        r.rw(17) +
+        r.rw(6) +
         line(16) +
-        r.rw(8);
+        line(12) +
+        line(14) * 2 +
+        (rated ? line(12) : 0) +
+        r.rw(6);
   }
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final w = width(r);
-    final h = imageHeight(r);
-    final control = r.rw(32);
+    final side = width(r);
+    final control = r.rw(34);
+    final inset = r.rw(8);
     final hasDiscount = item.discountPercent > 0;
 
     return SizedBox(
-      width: w,
+      width: side,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => openProductDetail(context, item.id),
@@ -58,50 +60,36 @@ class HomeTrendingCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              width: w,
-              height: h + control / 2,
+              width: side,
+              height: side + control / 2,
               child: Stack(
                 children: [
-                  HomeCardImage(
-                    width: w,
-                    height: h,
-                    imageColor: item.imageColor,
-                    placeholderIcon: item.placeholderIcon,
-                    imageUrl: item.imageUrl,
-                    borderRadius: BorderRadius.circular(r.rw(16)),
-                  ),
-                  if (hasDiscount)
-                    Positioned(
-                      left: 0,
-                      top: r.rw(10),
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: r.rw(8),
-                          vertical: r.rw(3),
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.navy.withValues(alpha: 0.86),
-                          borderRadius: BorderRadius.horizontal(
-                            right: Radius.circular(r.rw(8)),
+                  Container(
+                    key: const Key('home-trending-frame'),
+                    width: side,
+                    height: side,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(r.rw(16)),
+                    ),
+                    foregroundDecoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(r.rw(16)),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: item.imageUrl == null
+                        ? const _NoPhoto()
+                        : HomeCardImage(
+                            width: side,
+                            height: side,
+                            imageColor: item.imageColor,
+                            placeholderIcon: item.placeholderIcon,
+                            imageUrl: item.imageUrl,
+                            borderRadius: BorderRadius.zero,
                           ),
-                        ),
-                        child: Text(
-                          '${item.discountPercent}% OFF',
-                          style: AppText.caption(
-                            context,
-                            color: Colors.white,
-                          ).copyWith(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                  if (item.rating > 0)
-                    Positioned(
-                      left: r.rw(8),
-                      top: h - r.rw(11),
-                      child: _RatingPill(rating: item.rating),
-                    ),
+                  ),
                   Positioned(
-                    right: r.rw(8),
+                    right: inset,
                     bottom: 0,
                     child: _AddControl(
                       quantity: cartQuantity,
@@ -114,13 +102,7 @@ class HomeTrendingCard extends StatelessWidget {
                 ],
               ),
             ),
-            SizedBox(height: r.rw(4)),
-            Text(
-              item.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.title(context),
-            ),
+            SizedBox(height: r.rw(6)),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
@@ -142,6 +124,38 @@ class HomeTrendingCard extends StatelessWidget {
                 ],
               ),
             ),
+            if (hasDiscount)
+              Text(
+                '${item.discountPercent}% OFF',
+                style: AppText.caption(
+                  context,
+                  color: AppColors.searchBadgeOrange,
+                ).copyWith(fontWeight: FontWeight.w800),
+              ),
+            Text(
+              item.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.body(
+                context,
+                color: AppColors.navy,
+              ).copyWith(fontWeight: FontWeight.w600, height: 1.25),
+            ),
+            if (item.rating > 0)
+              Row(
+                children: [
+                  Icon(
+                    Icons.star_rounded,
+                    size: r.sp(14),
+                    color: AppColors.success,
+                  ),
+                  HGapPx(2),
+                  Text(
+                    item.rating.toStringAsFixed(1),
+                    style: AppText.caption(context),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
@@ -149,33 +163,40 @@ class HomeTrendingCard extends StatelessWidget {
   }
 }
 
-class _RatingPill extends StatelessWidget {
-  const _RatingPill({required this.rating});
-
-  final double rating;
+/// Shown until a product has a photo: a parcel on a soft warm wash.
+class _NoPhoto extends StatelessWidget {
+  const _NoPhoto();
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final art = r.rw(82);
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: r.rw(7), vertical: r.rw(2)),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1B6E3C),
-        borderRadius: BorderRadius.circular(r.rw(20)),
-        border: Border.all(color: Colors.white, width: 1.5),
+      key: const Key('home-trending-no-photo'),
+      decoration: const BoxDecoration(
+        gradient: RadialGradient(
+          radius: 0.8,
+          colors: [Color(0xFFFFF7ED), Color(0xFFF3F4F8)],
+        ),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
+          Image.asset(
+            'assets/images/home/icons3d/parcel-box.png',
+            width: art,
+            height: art,
+            cacheWidth: cachePx(art, MediaQuery.devicePixelRatioOf(context)),
+          ),
+          VGapPx(6),
           Text(
-            rating.toStringAsFixed(1),
+            'Photo coming soon',
+            textScaler: TextScaler.noScaling,
             style: AppText.caption(
               context,
-              color: Colors.white,
-            ).copyWith(fontWeight: FontWeight.w700),
+              color: AppColors.textMuted,
+            ).copyWith(fontSize: r.sp(10)),
           ),
-          HGapPx(2),
-          Icon(Icons.star_rounded, size: r.sp(12), color: Colors.white),
         ],
       ),
     );
@@ -206,7 +227,10 @@ class _AddControl extends StatelessWidget {
       return Container(
         width: r.rw(88),
         height: height,
-        decoration: BoxDecoration(color: AppColors.navy, borderRadius: radius),
+        decoration: BoxDecoration(
+          color: AppColors.searchBadgeOrange,
+          borderRadius: radius,
+        ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -222,22 +246,25 @@ class _AddControl extends StatelessWidget {
     }
 
     return SizedBox(
-      width: r.rw(68),
+      width: r.rw(72),
       height: height,
       child: OutlinedButton(
         key: const Key('home-trending-add'),
         onPressed: onAdd,
         style: OutlinedButton.styleFrom(
           padding: EdgeInsets.zero,
-          backgroundColor: AppColors.surface,
-          disabledBackgroundColor: AppColors.surface,
+          backgroundColor: const Color(0xFFFFF7ED),
+          disabledBackgroundColor: const Color(0xFFFFF7ED),
           shape: RoundedRectangleBorder(borderRadius: radius),
-          side: const BorderSide(color: AppColors.navy, width: 1.2),
-          foregroundColor: AppColors.navy,
+          side: const BorderSide(
+            color: AppColors.searchBadgeOrange,
+            width: 1.2,
+          ),
+          foregroundColor: AppColors.searchBadgeOrange,
         ),
         child: Text(
           'ADD',
-          style: AppText.label(context, color: AppColors.navy),
+          style: AppText.label(context, color: AppColors.searchBadgeOrange),
         ),
       ),
     );

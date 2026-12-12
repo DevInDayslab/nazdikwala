@@ -1,6 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -23,6 +22,7 @@ class HomeBrandsSection extends StatelessWidget {
 
   void _showAll(BuildContext context) {
     final r = context.r;
+    final tile = (MediaQuery.sizeOf(context).width - r.rw(68)) / 4;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.surface,
@@ -46,6 +46,7 @@ class HomeBrandsSection extends StatelessWidget {
                   for (final brand in brands)
                     _BrandChip(
                       brand: brand,
+                      width: tile,
                       onTap: () {
                         Navigator.of(sheetContext).pop();
                         onBrandTap(brand.name);
@@ -71,23 +72,30 @@ class HomeBrandsSection extends StatelessWidget {
         HomeSectionHeader(
           icon: LucideIcons.tag,
           title: 'Shop by Brands',
+          // All eight fit in the grid; more open in a sheet.
           actionLabel: 'View all',
-          onSeeAll: () => _showAll(context),
+          onSeeAll: brands.length > 8 ? () => _showAll(context) : null,
         ),
         VGapPx(12),
-        SizedBox(
-          // Extra room below so the chip shadow isn't clipped.
-          height: _BrandChip.size(r) + r.rw(36),
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            padding: r.homePadding.copyWith(top: 0, bottom: r.rw(12)),
-            itemCount: brands.length,
-            separatorBuilder: (_, _) => SizedBox(width: r.rw(12)),
-            itemBuilder: (context, i) => _BrandChip(
-              brand: brands[i],
-              onTap: () => onBrandTap(brands[i].name),
-            ),
+        Padding(
+          padding: r.homePadding,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final gap = r.rw(10);
+              final tile = (constraints.maxWidth - gap * 3) / 4;
+              return Wrap(
+                spacing: gap,
+                runSpacing: r.rw(14),
+                children: [
+                  for (final brand in brands.take(8))
+                    _BrandChip(
+                      brand: brand,
+                      width: tile,
+                      onTap: () => onBrandTap(brand.name),
+                    ),
+                ],
+              );
+            },
           ),
         ),
       ],
@@ -96,102 +104,81 @@ class HomeBrandsSection extends StatelessWidget {
 }
 
 class _BrandChip extends StatelessWidget {
-  const _BrandChip({required this.brand, required this.onTap});
+  const _BrandChip({
+    required this.brand,
+    required this.width,
+    required this.onTap,
+  });
 
   final HomeBrand brand;
+  final double width;
   final VoidCallback onTap;
-
-  static double size(AppResponsive r) => r.rw(64);
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final d = size(r);
-    final logo = r.rw(36);
+    final logoWidth = width * 0.62;
+    final logoHeight = r.rw(32);
     final dpr = MediaQuery.devicePixelRatioOf(context);
+    final radius = BorderRadius.circular(r.rw(16));
 
     final fallback = Center(
       child: Text(
         brand.name,
         maxLines: 1,
-        style: GoogleFonts.figtree(
-          fontSize: r.sp(11),
-          fontWeight: FontWeight.w800,
-          color: AppColors.navy,
-        ),
+        style: AppText.label(context, color: AppColors.navy),
       ),
     );
 
-    final chip = Tooltip(
-      message: brand.name,
-      child: Container(
-        width: d,
-        height: d,
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.cardShadow,
-              blurRadius: 12,
-              offset: Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            key: ValueKey('home-brand-${brand.name}'),
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: Center(
-              child: brand.logoAsset != null
-                  ? Image.asset(
-                      brand.logoAsset!,
-                      // Wider than tall: square marks are capped by height,
-                      // wordmarks (Samsung, Sony) by width, so both read.
-                      width: r.rw(46),
-                      height: r.rw(30),
-                      fit: BoxFit.contain,
-                      cacheWidth: cachePx(r.rw(46), dpr),
-                      errorBuilder: (_, _, _) => fallback,
-                    )
-                  : CachedNetworkImage(
-                      imageUrl: brand.resolvedLogoUrl,
-                      width: logo,
-                      height: logo,
-                      fit: BoxFit.contain,
-                      memCacheWidth: cachePx(logo, dpr),
-                      fadeInDuration: const Duration(milliseconds: 150),
-                      placeholder: (_, _) => fallback,
-                      errorWidget: (_, _, _) => fallback,
-                    ),
+    return SizedBox(
+      width: width,
+      child: Column(
+        children: [
+          Material(
+            color: AppColors.tile,
+            borderRadius: radius,
+            child: InkWell(
+              key: ValueKey('home-brand-${brand.name}'),
+              borderRadius: radius,
+              onTap: onTap,
+              child: SizedBox(
+                width: width,
+                height: width * 0.86,
+                child: Center(
+                  child: brand.logoAsset != null
+                      ? Image.asset(
+                          brand.logoAsset!,
+                          // Square marks are capped by height, wordmarks
+                          // (Samsung, Sony) by width, so both read.
+                          width: logoWidth,
+                          height: logoHeight,
+                          fit: BoxFit.contain,
+                          cacheWidth: cachePx(logoWidth, dpr),
+                          errorBuilder: (_, _, _) => fallback,
+                        )
+                      : CachedNetworkImage(
+                          imageUrl: brand.resolvedLogoUrl,
+                          width: logoHeight,
+                          height: logoHeight,
+                          fit: BoxFit.contain,
+                          memCacheWidth: cachePx(logoHeight, dpr),
+                          fadeInDuration: const Duration(milliseconds: 150),
+                          placeholder: (_, _) => fallback,
+                          errorWidget: (_, _, _) => fallback,
+                        ),
+                ),
+              ),
             ),
           ),
-        ),
-      ),
-    );
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        chip,
-        SizedBox(height: r.rw(6)),
-        SizedBox(
-          width: d + r.rw(8),
-          child: Text(
+          SizedBox(height: r.rw(6)),
+          Text(
             brand.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.figtree(
-              fontSize: r.sp(11),
-              fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
-            ),
+            style: AppText.caption(context, color: AppColors.navy),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
