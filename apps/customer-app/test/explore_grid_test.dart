@@ -1,3 +1,4 @@
+import 'package:customer_app/features/products/presentation/widgets/product_tile.dart';
 import 'dart:async';
 
 import 'package:customer_app/core/config/app_config.dart';
@@ -91,7 +92,7 @@ void main() {
     expect(find.text('Shop Now'), findsNothing);
     expect(find.text('Search shops, products, services'), findsOneWidget);
     expect(find.text('Search Jobs'), findsNothing);
-    expect(find.text('View product'), findsWidgets);
+    expect(find.byType(ProductTile), findsWidgets);
     expect(find.text('Recent'), findsNothing);
   });
 
@@ -233,7 +234,7 @@ void main() {
       await tester.pump();
 
       expect(tester.takeException(), isNull);
-      expect(find.byType(ExploreProductRail), findsNothing);
+      expect(find.byType(ExploreRail), findsNothing);
       expect(find.byType(ExploreNewNearbyRow), findsNothing);
       expect(
         find.byKey(const Key('explore-grid')),

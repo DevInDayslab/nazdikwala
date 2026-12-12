@@ -6,6 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_text.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
+import '../../../products/presentation/widgets/product_tile.dart';
 import '../../data/search_models.dart';
 
 /// Client-side refinements for the explore feed. Each one only uses data the
@@ -72,7 +73,7 @@ class ExploreFilterPills extends StatelessWidget {
     final r = context.r;
 
     return SizedBox(
-      height: r.rh(40),
+      height: r.rh(32),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(horizontal: r.screenPadding.left),
@@ -85,7 +86,7 @@ class ExploreFilterPills extends StatelessWidget {
             onTap: () => onToggle(filter),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              padding: EdgeInsets.symmetric(horizontal: r.rw(14)),
+              padding: EdgeInsets.symmetric(horizontal: r.rw(11)),
               decoration: BoxDecoration(
                 color: active ? AppColors.navy : AppColors.surface,
                 borderRadius: BorderRadius.circular(r.rw(20)),
@@ -98,14 +99,14 @@ class ExploreFilterPills extends StatelessWidget {
                 children: [
                   Icon(
                     filter.icon,
-                    size: r.sp(filter == ExploreFilter.openNow ? 9 : 15),
+                    size: r.sp(filter == ExploreFilter.openNow ? 8 : 13),
                     color: active ? Colors.white : filter.iconColor,
                   ),
-                  HGapPx(6),
+                  HGapPx(5),
                   Text(
                     filter.label,
                     style: GoogleFonts.figtree(
-                      fontSize: r.sp(13),
+                      fontSize: r.sp(11.5),
                       fontWeight: FontWeight.w600,
                       color: active ? Colors.white : AppColors.navy,
                     ),
@@ -136,10 +137,16 @@ class ExploreSectionHeader extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              title,
+              title.toUpperCase(),
+              semanticsLabel: title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppText.headline(context),
+              style: AppText.label(context, color: AppColors.textSecondary)
+                  .copyWith(
+                    fontSize: r.sp(12.5),
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: r.sp(1.4),
+                  ),
             ),
           ),
           if (onSeeAll != null)
@@ -235,123 +242,6 @@ class ExploreNewNearbyRow extends StatelessWidget {
   }
 }
 
-String _compactCount(int count) {
-  if (count >= 1000) {
-    final k = count / 1000;
-    return '${k >= 10 ? k.round() : k.toStringAsFixed(1)}k';
-  }
-  return '$count';
-}
-
-/// Star, score and (optionally) the number of ratings: "★ 4.5 (12k)".
-class _RatingLabel extends StatelessWidget {
-  const _RatingLabel({required this.rating, this.count, this.size = 13});
-
-  final double rating;
-  final int? count;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          Icons.star_rounded,
-          size: r.sp(size + 3),
-          color: const Color(0xFFF59E0B),
-        ),
-        HGapPx(3),
-        Text(
-          rating.toStringAsFixed(1),
-          style: GoogleFonts.figtree(
-            fontSize: r.sp(size),
-            fontWeight: FontWeight.w700,
-            color: AppColors.navy,
-          ),
-        ),
-        if (count != null && count! > 0) ...[
-          HGapPx(3),
-          Text(
-            '(${_compactCount(count!)})',
-            style: GoogleFonts.figtree(
-              fontSize: r.sp(size - 1),
-              fontWeight: FontWeight.w500,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _OpenStatus extends StatelessWidget {
-  const _OpenStatus({required this.isOpen});
-
-  final bool isOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    final color = isOpen ? AppColors.success : AppColors.error;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: r.rw(8),
-          height: r.rw(8),
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        HGapPx(5),
-        Flexible(
-          child: Text(
-            isOpen ? 'Open now' : 'Closed',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.figtree(
-              fontSize: r.sp(13),
-              fontWeight: FontWeight.w600,
-              color: color,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ImageBadge extends StatelessWidget {
-  const _ImageBadge({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    return Container(
-      constraints: BoxConstraints(maxWidth: r.rw(200)),
-      padding: EdgeInsets.symmetric(horizontal: r.rw(10), vertical: r.rh(4)),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(r.rw(14)),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.figtree(
-          fontSize: r.sp(11),
-          fontWeight: FontWeight.w700,
-          color: Colors.white,
-        ),
-      ),
-    );
-  }
-}
-
 class _FavoriteButton extends StatelessWidget {
   const _FavoriteButton({required this.isFavorite, required this.onTap});
 
@@ -368,8 +258,8 @@ class _FavoriteButton extends StatelessWidget {
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: Container(
-          width: r.rw(36),
-          height: r.rw(36),
+          width: r.rw(26),
+          height: r.rw(26),
           decoration: BoxDecoration(
             color: Colors.white.withValues(alpha: 0.95),
             shape: BoxShape.circle,
@@ -388,7 +278,7 @@ class _FavoriteButton extends StatelessWidget {
             child: Icon(
               LucideIcons.heart,
               key: ValueKey(isFavorite),
-              size: r.sp(17),
+              size: r.sp(13),
               fill: isFavorite ? 1 : 0,
               color: isFavorite ? AppColors.error : AppColors.navy,
             ),
@@ -399,439 +289,303 @@ class _FavoriteButton extends StatelessWidget {
   }
 }
 
-/// Featured shop: large cover with offer and favourite, then avatar, name,
-/// category and distance, rating and open status. The whole card opens the shop.
+/// Picture-first card for shops, restaurants and services: offer on the
+/// picture, rating on its lower edge, then the name and one line of detail.
+/// Three fit across a phone.
 class ExploreShopCard extends StatelessWidget {
   const ExploreShopCard({
     super.key,
     required this.tile,
+    required this.width,
     this.onTap,
     this.isFavorite = false,
     this.onFavoriteTap,
   });
 
   final ExploreTile tile;
+  final double width;
   final VoidCallback? onTap;
   final bool isFavorite;
   final VoidCallback? onFavoriteTap;
 
+  static double _pictureHeight(double width) => width * 0.82;
+
+  static double height(BuildContext context, double width) {
+    final r = context.r;
+    final scaler = MediaQuery.textScalerOf(context);
+    double line(double size) => scaler.scale(r.sp(size)) * 1.3;
+    return _pictureHeight(width) +
+        r.rw(10) +
+        r.rw(6) +
+        line(13) * 2 +
+        line(11.5) +
+        4;
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final radius = BorderRadius.circular(r.radiusXl);
-    final category =
-        tile.category ??
-        (tile.subtitle != tile.offer && tile.subtitle != tile.distance
-            ? tile.subtitle
-            : null);
-    final meta = [
-      if (tile.isSponsored) 'Ad',
-      if (category != null && category.isNotEmpty) category,
+    final picture = _pictureHeight(width);
+    final radius = BorderRadius.circular(r.rw(14));
+    final label = tile.isSponsored ? 'Ad' : tile.offer;
+    final detail = [
       if (tile.distance != null && tile.distance!.isNotEmpty) tile.distance!,
+      if (tile.isOpen != null) tile.isOpen! ? 'Open' : 'Closed',
     ].join(' • ');
-    final offer = tile.offer;
-    final hasRating = (tile.rating ?? 0) > 0;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        r.screenPadding.left,
-        0,
-        r.screenPadding.right,
-        r.rh(16),
-      ),
+    return SizedBox(
+      width: width,
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: radius,
-            border: Border.all(color: AppColors.navySoft),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.cardShadow,
-                blurRadius: r.rw(20),
-                offset: Offset(0, r.rh(6)),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: radius,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                LayoutBuilder(
-                  builder: (context, c) => Stack(
-                    children: [
-                      HomeCardImage(
-                        width: c.maxWidth,
-                        height: r.rh(150),
-                        imageColor: tile.imageColor,
-                        placeholderIcon: tile.placeholderIcon,
-                        imageUrl: tile.imageUrl,
-                        borderRadius: BorderRadius.zero,
-                      ),
-                      if (offer != null && offer.isNotEmpty)
-                        Positioned(
-                          left: r.rw(12),
-                          top: r.rh(12),
-                          child: _ImageBadge(
-                            label: offer,
-                            color: AppColors.brandOrange,
-                          ),
-                        ),
-                      if (onFavoriteTap != null)
-                        Positioned(
-                          right: r.rw(10),
-                          top: r.rh(10),
-                          child: _FavoriteButton(
-                            isFavorite: isFavorite,
-                            onTap: onFavoriteTap!,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    r.rw(12),
-                    r.rh(12),
-                    r.rw(12),
-                    r.rh(14),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              tile.headerTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppText.title(context),
-                            ),
-                            if (meta.isNotEmpty) ...[
-                              VGapPx(2),
-                              Text(
-                                meta,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppText.caption(context),
-                              ),
-                            ],
-                            if (hasRating || tile.isOpen != null) ...[
-                              VGapPx(5),
-                              Row(
-                                children: [
-                                  if (hasRating)
-                                    _RatingLabel(
-                                      rating: tile.rating!,
-                                      count: tile.reviewCount,
-                                    ),
-                                  if (hasRating && tile.isOpen != null)
-                                    Container(
-                                      width: 1,
-                                      height: r.rh(14),
-                                      margin: EdgeInsets.symmetric(
-                                        horizontal: r.rw(8),
-                                      ),
-                                      color: AppColors.border,
-                                    ),
-                                  if (tile.isOpen != null)
-                                    Flexible(
-                                      child: _OpenStatus(isOpen: tile.isOpen!),
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      HGapPx(8),
-                      Icon(
-                        LucideIcons.chevronRight,
-                        size: r.iconMd,
-                        color: AppColors.textMuted,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class ExploreProductRail extends StatelessWidget {
-  const ExploreProductRail({super.key, required this.products, this.onTap});
-
-  final List<ExploreTile> products;
-  final ValueChanged<ExploreTile>? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    final scaler = MediaQuery.textScalerOf(context);
-    final line = scaler.scale(r.sp(13)) * 1.4;
-    final button = scaler.scale(r.sp(12)) * 1.25 + r.rh(10) + 2.4;
-
-    return SizedBox(
-      height: r.rh(88) + line * 4 + button + r.rh(16) + r.rh(9) + r.rh(20),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.fromLTRB(
-          r.screenPadding.left,
-          r.rh(2),
-          r.screenPadding.right,
-          r.rh(10),
-        ),
-        itemCount: products.length,
-        separatorBuilder: (_, _) => HGapPx(10),
-        itemBuilder: (context, index) {
-          final tile = products[index];
-          return ExploreProductCard(
-            key: Key(
-              tile.kind == ExploreTileKind.product
-                  ? 'explore-tile-${tile.id}'
-                  : 'explore-rail-$index-${tile.id}',
-            ),
-            tile: tile,
-            onTap: () => onTap?.call(tile),
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// Compact rail card: products show rating, price and MRP; shops fall back
-/// to distance, open status and their offer.
-class ExploreProductCard extends StatelessWidget {
-  const ExploreProductCard({
-    super.key,
-    required this.tile,
-    this.onTap,
-    this.width,
-  });
-
-  final ExploreTile tile;
-  final VoidCallback? onTap;
-
-  /// Defaults to the rail width; the grid passes its column width.
-  final double? width;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    final width = this.width ?? r.rw(118);
-    final radius = BorderRadius.circular(r.radiusLg);
-    final isProduct = tile.kind == ExploreTileKind.product;
-    final price = tile.price ?? (isProduct ? tile.offer : null);
-    final badge = isProduct && tile.price != null ? tile.offer : null;
-
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        width: width,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: radius,
-          border: Border.all(color: AppColors.navySoft),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.cardShadow,
-              blurRadius: r.rw(12),
-              offset: Offset(0, r.rh(4)),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: radius,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Stack(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: width,
+              height: picture + r.rw(10),
+              child: Stack(
                 children: [
-                  HomeCardImage(
-                    width: width,
-                    height: r.rh(88),
-                    imageColor: tile.imageColor,
-                    placeholderIcon: tile.placeholderIcon,
-                    imageUrl: tile.imageUrl,
-                    borderRadius: BorderRadius.zero,
+                  ClipRRect(
+                    borderRadius: radius,
+                    child: HomeCardImage(
+                      width: width,
+                      height: picture,
+                      imageColor: tile.imageColor,
+                      placeholderIcon: tile.placeholderIcon,
+                      imageUrl: tile.imageUrl,
+                      borderRadius: BorderRadius.zero,
+                    ),
                   ),
-                  if (tile.isSponsored || badge != null)
+                  if (label != null && label.isNotEmpty)
+                    Positioned(
+                      left: 0,
+                      top: r.rw(8),
+                      child: Container(
+                        constraints: BoxConstraints(
+                          maxWidth:
+                              width - r.rw(onFavoriteTap == null ? 8 : 34),
+                        ),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: r.rw(6),
+                          vertical: r.rw(3),
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.navy.withValues(alpha: 0.85),
+                          borderRadius: BorderRadius.horizontal(
+                            right: Radius.circular(r.rw(6)),
+                          ),
+                        ),
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.caption(context, color: Colors.white)
+                              .copyWith(
+                                fontSize: r.sp(10),
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                      ),
+                    ),
+                  if (onFavoriteTap != null)
+                    Positioned(
+                      right: r.rw(5),
+                      top: r.rw(5),
+                      child: _FavoriteButton(
+                        isFavorite: isFavorite,
+                        onTap: onFavoriteTap!,
+                      ),
+                    ),
+                  if ((tile.rating ?? 0) > 0)
                     Positioned(
                       left: r.rw(6),
-                      top: r.rh(6),
-                      child: _ImageBadge(
-                        label: tile.isSponsored ? 'Ad' : badge!,
-                        color: tile.isSponsored
-                            ? AppColors.navy.withValues(alpha: 0.85)
-                            : AppColors.brandOrange,
-                      ),
+                      bottom: 0,
+                      child: _RatingPill(rating: tile.rating!),
                     ),
                 ],
               ),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    r.rw(8),
-                    r.rh(8),
-                    r.rw(8),
-                    r.rh(8),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tile.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.label(context, color: AppColors.navy),
-                      ),
-                      if ((tile.rating ?? 0) > 0) ...[
-                        VGapPx(3),
-                        _RatingLabel(
-                          rating: tile.rating!,
-                          count: tile.reviewCount,
-                          size: 12,
-                        ),
-                      ],
-                      if (!isProduct && tile.distance != null) ...[
-                        VGapPx(3),
-                        Text(
-                          [
-                            tile.distance!,
-                            if (tile.isOpen != null)
-                              tile.isOpen! ? 'Open' : 'Closed',
-                          ].join(' • '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.caption(context),
-                        ),
-                      ],
-                      if (price != null) ...[
-                        VGapPx(3),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                price,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppText.price(context),
-                              ),
-                            ),
-                            if (tile.originalPrice != null &&
-                                tile.originalPrice != price) ...[
-                              HGapPx(4),
-                              Flexible(
-                                child: Text(
-                                  tile.originalPrice!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style:
-                                      AppText.caption(
-                                        context,
-                                        color: AppColors.textMuted,
-                                      ).copyWith(
-                                        decoration: TextDecoration.lineThrough,
-                                      ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ] else if (!isProduct && tile.offer != null) ...[
-                        VGapPx(3),
-                        Text(
-                          tile.offer!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.caption(
-                            context,
-                            color: AppColors.brandOrange,
-                          ),
-                        ),
-                      ],
-                      const Spacer(),
-                      if (isProduct)
-                        Container(
-                          width: double.infinity,
-                          padding: EdgeInsets.symmetric(vertical: r.rh(5)),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(r.rw(18)),
-                            border: Border.all(
-                              color: AppColors.navy,
-                              width: 1.2,
-                            ),
-                          ),
-                          child: Text(
-                            tile.ctaText,
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.caption(
-                              context,
-                              color: AppColors.navy,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+            ),
+            SizedBox(height: r.rw(6)),
+            Text(
+              tile.headerTitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.label(context, color: AppColors.navy),
+            ),
+            if (detail.isNotEmpty)
+              Text(
+                detail,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.caption(context).copyWith(fontSize: r.sp(11.5)),
               ),
-            ],
-          ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Two-column product grid for the Products tab.
-class ExploreProductGrid extends StatelessWidget {
-  const ExploreProductGrid({super.key, required this.products, this.onTap});
+/// White-rimmed green "4.3 ★" that sits on the picture's lower edge.
+class _RatingPill extends StatelessWidget {
+  const _RatingPill({required this.rating});
 
-  final List<ExploreTile> products;
-  final ValueChanged<ExploreTile>? onTap;
+  final double rating;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final scaler = MediaQuery.textScalerOf(context);
-    final line = scaler.scale(r.sp(13)) * 1.4;
-    final button = scaler.scale(r.sp(12)) * 1.25 + r.rh(10) + 2.4;
-    final cardHeight = r.rh(88) + line * 3 + button + r.rh(16) + r.rh(17);
-    final gap = r.rw(12);
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: r.rw(6), vertical: r.rw(2)),
+      decoration: BoxDecoration(
+        color: AppColors.success,
+        borderRadius: BorderRadius.circular(r.rw(20)),
+        border: Border.all(color: AppColors.surface, width: 1.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            rating.toStringAsFixed(1),
+            textScaler: TextScaler.noScaling,
+            style: AppText.caption(
+              context,
+              color: Colors.white,
+            ).copyWith(fontSize: r.sp(11), fontWeight: FontWeight.w800),
+          ),
+          HGapPx(2),
+          Icon(Icons.star_rounded, size: r.sp(11), color: Colors.white),
+        ],
+      ),
+    );
+  }
+}
+
+class ExploreAdBadge extends StatelessWidget {
+  const ExploreAdBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: r.rw(6), vertical: r.rw(2)),
+      decoration: BoxDecoration(
+        color: AppColors.navy.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(r.rw(6)),
+      ),
+      child: Text(
+        'Ad',
+        style: AppText.caption(
+          context,
+          color: Colors.white,
+        ).copyWith(fontSize: r.sp(10), fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+/// Draws one product at the given width, with its cart control.
+typedef ExploreProductBuilder =
+    Widget Function(BuildContext context, ExploreTile tile, double width);
+
+/// The app's shared product tile, without a cart control. The Explore screen
+/// passes its own builder to add one.
+Widget exploreProductTile(
+  BuildContext context,
+  ExploreTile tile,
+  double width, {
+  VoidCallback? onTap,
+}) {
+  return ProductTile(
+    tileWidth: width,
+    name: tile.title,
+    price: tile.price ?? '',
+    originalPrice: tile.originalPrice,
+    offer: tile.price == null ? null : tile.offer,
+    rating: tile.rating ?? 0,
+    imageColor: tile.imageColor,
+    placeholderIcon: tile.placeholderIcon,
+    imageUrl: tile.imageUrl,
+    showAdd: false,
+    imageBadge: tile.isSponsored ? const ExploreAdBadge() : null,
+    onTap: onTap ?? () {},
+  );
+}
+
+/// Height every card in a set needs; products and shops are never mixed.
+double _cardHeight(
+  BuildContext context,
+  List<ExploreTile> tiles,
+  double width,
+) {
+  if (tiles.first.kind != ExploreTileKind.product) {
+    return ExploreShopCard.height(context, width);
+  }
+  return ProductTile.height(
+    context,
+    rating: tiles.any((t) => (t.rating ?? 0) > 0),
+    tileWidth: width,
+  );
+}
+
+/// How one card is drawn inside a rail or grid.
+typedef ExploreCardBuilder =
+    Widget Function(BuildContext context, ExploreTile tile, double width);
+
+/// Horizontally scrolling row of cards.
+class ExploreRail extends StatelessWidget {
+  const ExploreRail({super.key, required this.tiles, required this.card});
+
+  final List<ExploreTile> tiles;
+  final ExploreCardBuilder card;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final width = r.rw(112);
+
+    return SizedBox(
+      height: _cardHeight(context, tiles, width),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.symmetric(horizontal: r.screenPadding.left),
+        itemCount: tiles.length,
+        separatorBuilder: (_, _) => HGapPx(10),
+        itemBuilder: (context, index) => card(context, tiles[index], width),
+      ),
+    );
+  }
+}
+
+/// Three-across grid of cards.
+class ExploreCardGrid extends StatelessWidget {
+  const ExploreCardGrid({super.key, required this.tiles, required this.card});
+
+  final List<ExploreTile> tiles;
+  final ExploreCardBuilder card;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final gap = r.rw(10);
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: r.screenPadding.left),
       child: LayoutBuilder(
         builder: (context, c) {
-          final width = (c.maxWidth - gap) / 2;
+          // Rounded down so floating point never wraps the third card.
+          final width = ((c.maxWidth - gap * 2) / 3).floorToDouble();
+          final height = _cardHeight(context, tiles, width);
           return Wrap(
             spacing: gap,
-            runSpacing: gap,
+            runSpacing: r.rw(12),
             children: [
-              for (final tile in products)
+              for (final tile in tiles)
                 SizedBox(
                   width: width,
-                  height: cardHeight,
-                  child: ExploreProductCard(
-                    key: Key('explore-grid-${tile.id}'),
-                    tile: tile,
-                    width: width,
-                    onTap: () => onTap?.call(tile),
-                  ),
+                  height: height,
+                  child: card(context, tile, width),
                 ),
             ],
           );

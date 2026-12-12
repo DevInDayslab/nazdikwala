@@ -1,12 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_responsive.dart';
 
-/// The default loading state: a spinning orange double ring, centred in
-/// whatever space it is given.
+/// The default loading state: a spinning orange double ring in the middle of
+/// the screen, even when its parent starts below a header or runs off the
+/// bottom.
 class AppLoader extends StatefulWidget {
   const AppLoader({super.key});
 
@@ -37,7 +39,8 @@ class _AppLoaderState extends State<AppLoader>
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return Center(
+    return _ScreenCentre(
+      screenHeight: MediaQuery.sizeOf(context).height,
       child: Padding(
         padding: EdgeInsets.all(r.rw(24)),
         child: Semantics(
@@ -52,6 +55,63 @@ class _AppLoaderState extends State<AppLoader>
         ),
       ),
     );
+  }
+}
+
+/// Fills its space like [Center], but draws the child at the screen's vertical
+/// middle, as far as its own bounds allow.
+class _ScreenCentre extends SingleChildRenderObjectWidget {
+  const _ScreenCentre({required this.screenHeight, required super.child});
+
+  final double screenHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderScreenCentre(screenHeight);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderScreenCentre renderObject,
+  ) => renderObject.screenHeight = screenHeight;
+}
+
+class _RenderScreenCentre extends RenderShiftedBox {
+  _RenderScreenCentre(this._screenHeight) : super(null);
+
+  double _screenHeight;
+  set screenHeight(double value) {
+    if (value == _screenHeight) return;
+    _screenHeight = value;
+    markNeedsPaint();
+  }
+
+  @override
+  void performLayout() {
+    final child = this.child!
+      ..layout(constraints.loosen(), parentUsesSize: true);
+    size = constraints.constrain(
+      Size(
+        constraints.hasBoundedWidth ? double.infinity : child.size.width,
+        constraints.hasBoundedHeight ? double.infinity : child.size.height,
+      ),
+    );
+    (child.parentData! as BoxParentData).offset = Alignment.center.alongOffset(
+      size - child.size as Offset,
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final child = this.child!;
+    final centred = (child.parentData! as BoxParentData).offset;
+    final top = localToGlobal(Offset.zero).dy;
+    final room = math.max(0.0, size.height - child.size.height);
+    final dy = (_screenHeight / 2 - top - child.size.height / 2).clamp(
+      0.0,
+      room,
+    );
+    context.paintChild(child, offset + Offset(centred.dx, dy));
   }
 }
 

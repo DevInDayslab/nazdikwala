@@ -34,7 +34,11 @@ class HomeFolderTabsPanel extends StatefulWidget {
     this.onHero = false,
     this.heroColor,
     this.minTabWidth,
+    this.uniformLabels = false,
   });
+
+  /// Sizes every name to what the longest one needs, so none looks smaller.
+  final bool uniformLabels;
 
   /// Over hero artwork: pictures above names, no panel of its own. The
   /// selected tab takes [heroColor] so it runs into the area below.
@@ -127,6 +131,25 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
     super.dispose();
   }
 
+  /// The caption size at which the widest name fits [room].
+  double? _sharedLabelSize(BuildContext context, double room) {
+    final style = AppText.caption(
+      context,
+    ).copyWith(fontWeight: FontWeight.w600);
+    var widest = 0.0;
+    for (final tab in widget.tabs) {
+      final painter = TextPainter(
+        text: TextSpan(text: tab.label.replaceFirst(' ', '\n'), style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      if (painter.width > widest) widest = painter.width;
+      painter.dispose();
+    }
+    if (widest <= room || room <= 0) return null;
+    return style.fontSize! * room / widest;
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
@@ -156,6 +179,9 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
                       : HomeFolderTabsPanel._minTabWidth),
             ),
           );
+          final labelSize = widget.uniformLabels && !onHero
+              ? _sharedLabelSize(context, _tabWidth - slant * 2 - r.rw(48))
+              : null;
           final total = _tabWidth * tabs.length;
           final scrolls = total > _viewport + 0.5;
           final radius = Radius.circular(
@@ -199,6 +225,7 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
                                   topInset: i == selected ? 0 : r.rw(6),
                                   onHero: onHero,
                                   sideInset: slant,
+                                  labelSize: labelSize,
                                 ),
                               ),
                           ],
@@ -345,9 +372,11 @@ class _FolderTabContent extends StatelessWidget {
     required this.topInset,
     required this.sideInset,
     this.onHero = false,
+    this.labelSize,
   });
 
   final bool onHero;
+  final double? labelSize;
 
   final HomeFolderTab tab;
   final bool selected;
@@ -448,10 +477,12 @@ class _FolderTabContent extends StatelessWidget {
                         child: Text(
                           name,
                           maxLines: 2,
-                          style: AppText.caption(
-                            context,
-                            color: textColor,
-                          ).copyWith(fontWeight: FontWeight.w600, height: 1.15),
+                          style: AppText.caption(context, color: textColor)
+                              .copyWith(
+                                fontSize: labelSize,
+                                fontWeight: FontWeight.w600,
+                                height: 1.15,
+                              ),
                         ),
                       ),
                     ),

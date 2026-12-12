@@ -24,11 +24,16 @@ import '../../onboarding/application/onboarding_provider.dart';
 import '../../profile/application/profile_provider.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../shops/presentation/shop_navigation.dart';
-import '../../visual_search/presentation/visual_search_camera_modal.dart';
 import '../application/search_provider.dart';
+import '../application/explore_products_provider.dart';
 import '../data/search_mock_data.dart';
 import '../data/search_models.dart';
+import '../../cart/application/cart_provider.dart';
+import '../../cart/presentation/cart_navigation.dart';
+import '../../home/presentation/widgets/home_feed_sections.dart';
+import '../../products/presentation/widgets/product_tile.dart';
 import 'shop_qr_scanner_modal.dart';
+import 'widgets/explore_feed_widgets.dart';
 import 'widgets/explore_grid.dart';
 import 'widgets/explore_header.dart';
 import 'widgets/search_body.dart';
@@ -155,49 +160,97 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   List<ExploreTile> _tilesFromDiscovery(
     DiscoveryResult result,
     ExploreChipId chip,
+    List<SearchProductHit> hits,
   ) {
-    final productTiles = result.products
-        .map(VendorUiMapper.toExploreTileFromProduct)
-        .toList();
     final vendorTiles = result.vendors
         .map(VendorUiMapper.toExploreTileFromVendor)
         .toList();
+    final withProducts = switch (chip) {
+      ExploreChipId.all || ExploreChipId.products || ExploreChipId.food => true,
+      ExploreChipId.shops || ExploreChipId.services => false,
+    };
+    if (!withProducts) return vendorTiles;
 
-    switch (chip) {
-      case ExploreChipId.products:
-        if (productTiles.isNotEmpty) {
-          return productTiles;
-        }
-        return [
-          for (final tile in vendorTiles)
-            if (tile.kind == ExploreTileKind.shop)
-              ExploreTile(
-                id: tile.id,
-                kind: ExploreTileKind.shop,
-                title: tile.title,
-                chipId: ExploreChipId.products,
-                imageColor: tile.imageColor,
-                placeholderIcon: tile.placeholderIcon,
-                subtitle: tile.subtitle,
-                imageUrl: tile.imageUrl,
-                isSponsored: tile.isSponsored,
-                shopId: tile.shopId,
-                sellerName: tile.sellerName,
-                distance: tile.distance,
-                offer: tile.offer,
-                ctaLabel: 'Browse products',
-                rating: tile.rating,
-              ),
-        ];
-      case ExploreChipId.food:
-      case ExploreChipId.shops:
-      case ExploreChipId.services:
-      case ExploreChipId.all:
-        if (chip == ExploreChipId.all && productTiles.isNotEmpty) {
-          return [...productTiles, ...vendorTiles];
-        }
-        return vendorTiles;
+    return [
+      ...[
+        ...result.products,
+        ...hits,
+      ].map(VendorUiMapper.toExploreTileFromProduct),
+      ...vendorTiles,
+    ];
+  }
+
+  List<ExploreTile> _previewTiles(
+    AsyncValue<DiscoveryResult> result,
+    ExploreChipId chip,
+  ) {
+    if (!AppConfig.useApi) return SearchMockData.exploreTilesFor(chip);
+    return result.asData?.value.vendors
+            .map(VendorUiMapper.toExploreTileFromVendor)
+            .toList() ??
+        const [];
+  }
+
+  /// A product on the feed, added to the cart the same way Home does it.
+  Widget _productTile(
+    ExploreTile tile,
+    double width,
+    List<SearchProductHit> hits,
+  ) {
+    SearchProductHit? match;
+    for (final hit in hits) {
+      if (hit.product.id == tile.productId) {
+        match = hit;
+        break;
+      }
     }
+    return Consumer(
+      builder: (context, ref, _) {
+        final hit = match;
+        if (hit == null) {
+          return exploreProductTile(
+            context,
+            tile,
+            width,
+            onTap: () => _onExploreTileTap(tile),
+          );
+        }
+        final item = VendorUiMapper.toHomeProduct(hit.product);
+        final shopId = hit.vendor.id;
+        final lineKey = '$shopId::${item.id}';
+        final quantity = ref.watch(
+          cartProvider.select(
+            (cart) => cart.quantityFor(sellerId: shopId, productId: item.id),
+          ),
+        );
+        return ProductTile(
+          tileWidth: width,
+          name: tile.title,
+          price: item.salePrice,
+          originalPrice: tile.originalPrice == null ? null : item.originalPrice,
+          offer: tile.offer,
+          rating: tile.rating ?? 0,
+          imageColor: tile.imageColor,
+          placeholderIcon: tile.placeholderIcon,
+          imageUrl: tile.imageUrl,
+          onTap: () => _onExploreTileTap(tile),
+          imageBadge: tile.isSponsored ? const ExploreAdBadge() : null,
+          quantity: quantity,
+          onAdd: () => addProductToCart(
+            context,
+            ref,
+            productDetailForHomeCart(
+              item,
+              shopForHomeProduct(item, hit.vendor),
+            ),
+          ),
+          onIncrement: () =>
+              ref.read(cartProvider.notifier).incrementQuantity(lineKey),
+          onDecrement: () =>
+              ref.read(cartProvider.notifier).decrementQuantity(lineKey),
+        );
+      },
+    );
   }
 
   List<SearchPopularCategory> _popularCategories() {
@@ -251,7 +304,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
         hints: [_searchHint(_selectedChip)],
         onSubmitted: _submit,
         onChanged: _onQueryChanged,
-        onCameraTap: () => VisualSearchCameraModal.show(context),
         onQrTap: () => ShopQrScannerModal.show(context),
       ),
     );
@@ -313,6 +365,28 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     final exploring = !hasLiveQuery && !_focusNode.hasFocus;
     final isPremium = ref.watch(isPremiumProvider);
 
+    // Shown only on the idle feed.
+    // Products lists the same nearby shops as All, so the two tabs agree.
+    final productSource = _selectedChip == ExploreChipId.products
+        ? ref.watch(
+            discoveryResultProvider(_exploreParamsFor(ExploreChipId.all)),
+          )
+        : discovery;
+    final productHits = exploring
+        ? watchExploreProducts(
+            ref,
+            productSource.asData?.value.vendors ?? const [],
+          )
+        : const <SearchProductHit>[];
+    // The All tab also previews food and services.
+    final previewAll = exploring && _selectedChip == ExploreChipId.all;
+    List<ExploreTile> preview(ExploreChipId chip) => previewAll
+        ? _previewTiles(
+            ref.watch(discoveryResultProvider(_exploreParamsFor(chip))),
+            chip,
+          )
+        : const [];
+
     final suggestedSellers = discovery.maybeWhen(
       data: (result) =>
           result.vendors.take(6).map(VendorUiMapper.toHomeSeller).toList(),
@@ -358,7 +432,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
               : ExploreGrid(
                   tiles: discovery.maybeWhen(
                     data: (result) {
-                      final tiles = _tilesFromDiscovery(result, _selectedChip);
+                      final tiles = _tilesFromDiscovery(
+                        result,
+                        _selectedChip,
+                        productHits,
+                      );
                       if (tiles.isNotEmpty || AppConfig.useApi) {
                         return tiles;
                       }
@@ -367,6 +445,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                     orElse: () => AppConfig.useApi
                         ? const <ExploreTile>[]
                         : SearchMockData.exploreTilesFor(_selectedChip),
+                  ),
+                  foodTiles: preview(ExploreChipId.food),
+                  serviceTiles: preview(ExploreChipId.services),
+                  productBuilder: (context, tile, width) => _productTile(
+                    tile,
+                    width,
+                    [...?discovery.asData?.value.products, ...productHits],
                   ),
                   selectedChip: _selectedChip,
                   showChips: false,

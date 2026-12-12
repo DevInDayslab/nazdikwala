@@ -26,7 +26,17 @@ class ExploreGrid extends StatefulWidget {
     this.showChips = true,
     this.isFavorite,
     this.onFavoriteTap,
+    this.foodTiles = const [],
+    this.serviceTiles = const [],
+    this.productBuilder,
   });
+
+  /// Draws a product with its cart control.
+  final ExploreProductBuilder? productBuilder;
+
+  /// Restaurants and service providers previewed on the All tab.
+  final List<ExploreTile> foodTiles;
+  final List<ExploreTile> serviceTiles;
 
   final List<ExploreTile> tiles;
   final ExploreChipId selectedChip;
@@ -128,9 +138,6 @@ class _ExploreGridState extends State<ExploreGrid> {
     final products = tiles
         .where((t) => t.kind == ExploreTileKind.product)
         .toList();
-    final ranked = [...shops]
-      ..sort((x, y) => (y.rating ?? 0).compareTo(x.rating ?? 0));
-
     Widget header(String title, ExploreChipId? seeAll) => ExploreSectionHeader(
       title: title,
       onSeeAll: seeAll == null || seeAll == chip
@@ -138,17 +145,54 @@ class _ExploreGridState extends State<ExploreGrid> {
           : () => widget.onChipSelected(seeAll),
     );
 
+    Widget shopCard(BuildContext context, ExploreTile tile, double width) =>
+        ExploreShopCard(
+          key: Key('explore-tile-${tile.id}'),
+          width: width,
+          tile: tile,
+          onTap: () => widget.onTileTap?.call(tile),
+          isFavorite: widget.isFavorite?.call(tile) ?? tile.isFavorite,
+          onFavoriteTap: widget.onFavoriteTap == null || tile.shopId == null
+              ? null
+              : () => widget.onFavoriteTap!(tile),
+        );
+
+    Widget productCard(BuildContext context, ExploreTile tile, double width) =>
+        KeyedSubtree(
+          key: Key('explore-tile-${tile.id}'),
+          child:
+              widget.productBuilder?.call(context, tile, width) ??
+              exploreProductTile(
+                context,
+                tile,
+                width,
+                onTap: () => widget.onTileTap?.call(tile),
+              ),
+        );
+
+    ExploreCardBuilder cardFor(List<ExploreTile> items) =>
+        items.first.kind == ExploreTileKind.product ? productCard : shopCard;
+
     List<Widget> rail(
       String title,
       List<ExploreTile> items, {
       ExploreChipId? seeAll,
-    }) => items.length < 2
+    }) => items.isEmpty
         ? const []
         : [
             header(title, seeAll),
             VGapPx(10),
-            ExploreProductRail(products: items, onTap: widget.onTileTap),
-            VGapPx(14),
+            ExploreRail(tiles: items.take(10).toList(), card: cardFor(items)),
+            VGapPx(18),
+          ];
+
+    List<Widget> grid(String title, List<ExploreTile> items) => items.isEmpty
+        ? const []
+        : [
+            header(title, null),
+            VGapPx(10),
+            ExploreCardGrid(tiles: items, card: cardFor(items)),
+            VGapPx(18),
           ];
 
     List<Widget> nearby() => _filters.isEmpty && shops.length >= 3
@@ -166,86 +210,43 @@ class _ExploreGridState extends State<ExploreGrid> {
           ]
         : const [];
 
-    Widget shopCard(ExploreTile tile) => ExploreShopCard(
-      key: Key('explore-tile-${tile.id}'),
-      tile: tile,
-      onTap: () => widget.onTileTap?.call(tile),
-      isFavorite: widget.isFavorite?.call(tile) ?? tile.isFavorite,
-      onFavoriteTap: widget.onFavoriteTap == null || tile.shopId == null
-          ? null
-          : () => widget.onFavoriteTap!(tile),
-    );
+    List<ExploreTile> filtered(List<ExploreTile> items) => items
+        .where((tile) => _filters.every((filter) => filter.matches(tile)))
+        .toList();
 
-    // Vertical featured cards, with horizontal rails slotted in after the
-    // first and third card.
-    List<Widget> interleave(List<ExploreTile> cards, List<List<Widget>> rails) {
-      final out = <Widget>[];
-      var next = 0;
-      for (var i = 0; i < cards.length; i++) {
-        out.add(shopCard(cards[i]));
-        if ((i == 0 || i == 2) && next < rails.length) {
-          out.addAll(rails[next++]);
-        }
-      }
-      while (next < rails.length) {
-        out.addAll(rails[next++]);
-      }
-      return out;
-    }
-
-    final List<Widget> body;
-    switch (chip) {
-      case ExploreChipId.products when products.isNotEmpty:
-        final deals = products
-            .where((t) => t.offer != null || t.originalPrice != null)
-            .toList();
-        body = [
-          ...rail(copy.popularTitle, deals.length >= 2 ? deals : products),
-          header(copy.moreTitle, null),
-          VGapPx(10),
-          ExploreProductGrid(products: products, onTap: widget.onTileTap),
-          if (shops.isNotEmpty) ...[
-            VGapPx(18),
-            header('Shops with these products', ExploreChipId.shops),
-            VGapPx(12),
-            ...shops.take(3).map(shopCard),
-          ],
-        ];
-      case ExploreChipId.all:
-        body = [
+    final body = <Widget>[
+      ...switch (chip) {
+        ExploreChipId.all => [
           ...nearby(),
-          ...interleave(shops, [
-            rail(
-              copy.popularTitle,
-              (products.isNotEmpty ? products : ranked).take(10).toList(),
-              seeAll: products.isNotEmpty
-                  ? ExploreChipId.products
-                  : ExploreChipId.shops,
-            ),
-            if (shops.length >= 3)
-              rail(
-                copy.moreTitle,
-                (products.isNotEmpty ? ranked : shops.reversed.toList())
-                    .take(10)
-                    .toList(),
-              ),
-          ]),
-          if (shops.isEmpty) ...rail(copy.popularTitle, products),
-        ];
-      case _:
-        final lateNight = shops.where((t) => t.isLateNight).toList();
-        body = [
-          ...nearby(),
-          ...interleave(shops, [
-            rail(copy.popularTitle, ranked.take(10).toList()),
-            if (chip == ExploreChipId.food && lateNight.length >= 2)
-              rail('Open late tonight', lateNight)
-            else if (shops.length >= 3)
-              rail(copy.moreTitle, shops.reversed.take(10).toList()),
-          ]),
-          if (shops.isEmpty) ...rail(copy.popularTitle, products),
-        ];
-    }
+          ...rail(
+            'Products near you',
+            products,
+            seeAll: ExploreChipId.products,
+          ),
+          ...rail(
+            'Food near you',
+            filtered(widget.foodTiles),
+            seeAll: ExploreChipId.food,
+          ),
+          ...rail(
+            'Services near you',
+            filtered(widget.serviceTiles),
+            seeAll: ExploreChipId.services,
+          ),
+          ...grid('Shops near you', shops),
+        ],
+        ExploreChipId.shops => [...nearby(), ...grid('All shops', shops)],
+        ExploreChipId.products => [
+          ...grid(copy.moreTitle, products),
+          ...grid('Shops with these products', shops.take(3).toList()),
+        ],
+        ExploreChipId.food => [
+          ...grid('Restaurants', shops),
+          ...grid('Popular dishes', products),
+        ],
+        ExploreChipId.services => grid('Services near you', shops),
+      },
+    ];
 
     return [
       ExploreFilterPills(selected: _filters, onToggle: _toggle),
@@ -264,36 +265,27 @@ class _ExploreGridState extends State<ExploreGrid> {
 
 /// Section titles per Explore tab, so each tab reads as its own feed.
 class _ExploreTabCopy {
-  const _ExploreTabCopy(this.nearbyTitle, this.popularTitle, this.moreTitle);
+  const _ExploreTabCopy(this.nearbyTitle, this.moreTitle);
 
   final String nearbyTitle;
-  final String popularTitle;
   final String moreTitle;
 
   static _ExploreTabCopy of(ExploreChipId chip) => switch (chip) {
-    ExploreChipId.all => const _ExploreTabCopy(
-      'New nearby',
-      'Popular near you',
-      'More near you',
-    ),
+    ExploreChipId.all => const _ExploreTabCopy('New nearby', 'More near you'),
     ExploreChipId.shops => const _ExploreTabCopy(
       'New shops nearby',
-      'Top rated shops',
       'More shops to explore',
     ),
     ExploreChipId.products => const _ExploreTabCopy(
       'New nearby',
-      'Deals for you',
       'All products',
     ),
     ExploreChipId.food => const _ExploreTabCopy(
       'New places to eat',
-      'Most loved restaurants',
       'More to eat nearby',
     ),
     ExploreChipId.services => const _ExploreTabCopy(
       'New professionals nearby',
-      'Top rated services',
       'More services nearby',
     ),
   };

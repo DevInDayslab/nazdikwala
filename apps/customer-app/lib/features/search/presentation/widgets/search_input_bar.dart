@@ -6,7 +6,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
-import 'search_bar_camera_search_icon.dart';
 
 class SearchInputBar extends StatefulWidget {
   const SearchInputBar({
@@ -15,7 +14,6 @@ class SearchInputBar extends StatefulWidget {
     this.focusNode,
     this.onSubmitted,
     this.onChanged,
-    this.onCameraTap,
     this.onQrTap,
     this.hints = const [
       'Search Products',
@@ -29,7 +27,6 @@ class SearchInputBar extends StatefulWidget {
   final FocusNode? focusNode;
   final ValueChanged<String>? onSubmitted;
   final ValueChanged<String>? onChanged;
-  final VoidCallback? onCameraTap;
   final VoidCallback? onQrTap;
 
   /// Placeholder texts, cycled when there is more than one.
@@ -180,30 +177,60 @@ class _SearchInputBarState extends State<SearchInputBar> {
                 ],
               ),
             ),
-            GestureDetector(
-              onTap: widget.onQrTap,
-              behavior: HitTestBehavior.opaque,
-              child: SizedBox(
-                width: r.rw(32),
-                height: r.rw(32),
-                child: Center(
-                  child: Icon(
-                    LucideIcons.qrCode,
-                    size: r.sp(18),
-                    color: AppColors.homeNavActive,
-                  ),
+            _BarIcon(
+              key: const Key('explore-search-mic'),
+              icon: LucideIcons.mic,
+              label: 'Voice search',
+              onTap: () => ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  const SnackBar(content: Text('Voice search is coming soon')),
                 ),
-              ),
             ),
-            SearchBarCameraSearchIcon(
-              controller: widget.controller,
-              onCameraTap: widget.onCameraTap,
-              onSearchTap: () =>
-                  widget.onSubmitted?.call(widget.controller.text),
-              idleColor: AppColors.homeNavActive,
-              size: 32,
+            Container(
+              width: 1,
+              height: r.rw(22),
+              margin: EdgeInsets.symmetric(horizontal: r.rw(2)),
+              color: AppColors.border,
+            ),
+            _BarIcon(
+              key: const Key('explore-search-scan'),
+              icon: LucideIcons.scan,
+              label: 'Scan shop QR',
+              onTap: widget.onQrTap,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The same trailing icon as the Home search bar.
+class _BarIcon extends StatelessWidget {
+  const _BarIcon({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Tooltip(
+      message: label,
+      child: InkResponse(
+        onTap: onTap,
+        radius: r.rw(20),
+        child: SizedBox(
+          width: r.rw(32),
+          height: r.rw(32),
+          child: Icon(icon, size: r.iconMd, color: AppColors.navy),
         ),
       ),
     );
