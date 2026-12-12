@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/network/api_url_resolver.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 
 class HomeCardImage extends StatelessWidget {
@@ -47,12 +48,7 @@ class HomeCardImage extends StatelessWidget {
 
   Widget _buildImage(BuildContext context) {
     Widget placeholder() {
-      return _Placeholder(
-        color: imageColor,
-        icon: placeholderIcon,
-        width: width,
-        height: height,
-      );
+      return _Placeholder(icon: placeholderIcon, width: width, height: height);
     }
 
     final raw = imageUrl?.trim();
@@ -166,13 +162,11 @@ Widget cachedRemoteImage({
 
 class _Placeholder extends StatelessWidget {
   const _Placeholder({
-    required this.color,
     required this.icon,
     required this.width,
     required this.height,
   });
 
-  final Color color;
   final IconData icon;
   final double width;
   final double height;
@@ -184,12 +178,8 @@ class _Placeholder extends StatelessWidget {
     return Container(
       width: double.infinity,
       height: double.infinity,
-      color: color,
-      child: Icon(
-        icon,
-        size: side * 0.42,
-        color: Colors.white.withValues(alpha: 0.85),
-      ),
+      color: AppColors.tile,
+      child: Icon(icon, size: side * 0.36, color: AppColors.textMuted),
     );
   }
 }
