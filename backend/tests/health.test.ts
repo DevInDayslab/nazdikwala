@@ -46,7 +46,7 @@ describe("health endpoint", () => {
       url: "/static/categories/grocery-kirana.png",
     });
     expect(response.statusCode).toBe(200);
-    expect(String(response.headers["content-type"])).toContain("image/png");
+    expect(String(response.headers["content-type"])).toContain("image/webp");
     expect(response.rawPayload.length).toBeGreaterThan(1000);
   });
 });

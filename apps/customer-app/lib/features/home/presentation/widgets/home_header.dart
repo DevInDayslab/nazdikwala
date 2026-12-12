@@ -16,6 +16,7 @@ import '../../../onboarding/application/onboarding_provider.dart';
 import 'home_card_image.dart';
 import '../../../profile/application/profile_provider.dart';
 import '../../../messages/presentation/widgets/messages_icon_button.dart';
+import '../../../../core/network/api_url_resolver.dart';
 
 class HomeTopBar extends ConsumerWidget {
   const HomeTopBar({super.key, this.onLocationTap, this.onHero = false});
@@ -131,7 +132,10 @@ class _Avatar extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: url != null && url.isNotEmpty
                 ? CachedNetworkImage(
-                    imageUrl: url,
+                    imageUrl: ApiUrlResolver.sized(
+                      url,
+                      cachePx(size, MediaQuery.devicePixelRatioOf(context)),
+                    )!,
                     fit: BoxFit.cover,
                     memCacheWidth: cachePx(
                       size,

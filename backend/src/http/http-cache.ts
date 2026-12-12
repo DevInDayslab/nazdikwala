@@ -24,7 +24,11 @@ export function registerHttpCache(app: FastifyInstance) {
 
     const etag = `W/"${createHash("sha1").update(payload).digest("base64url")}"`;
     reply.header("etag", etag);
-    reply.header("cache-control", "private, no-cache");
+    // The category list is the same for everyone, so a shared cache may keep it.
+    const shared =
+      !request.headers.authorization &&
+      request.url.startsWith("/v1/categories");
+    reply.header("cache-control", shared ? "public, max-age=60" : "private, no-cache");
     reply.header("vary", "Accept-Encoding, Authorization");
 
     if (request.headers["if-none-match"] === etag) {

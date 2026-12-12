@@ -17,6 +17,11 @@ import * as schema from "./db/schema/index.js";
 import { createRepositories } from "./repositories/index.js";
 import { createServices } from "./services/index.js";
 import { registerBillingBabaIntegrationRoutes } from "./routes/billing-baba-integration.routes.js";
+import {
+  cachedVariant,
+  imageSize,
+  makeVariant,
+} from "./http/image-variant.js";
 import { registerHttpCache } from "./http/http-cache.js";
 import { registerV1Routes } from "./routes/v1.routes.js";
 import { registerMasterProductRequestRoutes } from "./routes/master-product-requests.routes.js";
@@ -157,6 +162,15 @@ export function buildApp() {
 
   registerHttpCache(app);
 
+  app.addHook("onResponse", async (request, reply) => {
+    if (reply.elapsedTime > 500) {
+      request.log.warn(
+        { route: request.routeOptions.url, ms: Math.round(reply.elapsedTime) },
+        "slow request",
+      );
+    }
+  });
+
   const staticRoot = resolve(
     dirname(fileURLToPath(import.meta.url)),
     "../static",
@@ -175,11 +189,18 @@ export function buildApp() {
     if (!existsSync(fullPath)) {
       return reply.status(404).send({ statusCode: 404, message: "Not found" });
     }
-    const bytes = await readFile(fullPath);
+    // Always WebP: the PNG originals are around 30 times larger, and older app
+    // builds that send no size benefit too.
+    const size = imageSize((request.query as { w?: string }).w) ?? 1440;
+    const key = `static:${folder}/${file}:${size}`;
+    const small =
+      cachedVariant(key) ??
+      (await makeVariant(key, await readFile(fullPath), size));
+    // Public, so the CDN in front of the service answers repeat requests.
     return reply
       .header("cache-control", "public, max-age=86400")
-      .type("image/png")
-      .send(bytes);
+      .type(small ? "image/webp" : "image/png")
+      .send(small ?? (await readFile(fullPath)));
   });
 
   app.get("/health", async () => {

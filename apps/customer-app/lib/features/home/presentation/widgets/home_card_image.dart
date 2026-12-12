@@ -88,6 +88,9 @@ class HomeCardImage extends StatelessWidget {
     final pixelRatio = View.of(context).devicePixelRatio;
     final cacheWidth = cachePx(width, pixelRatio);
     final cacheHeight = cachePx(height, pixelRatio);
+    final source =
+        ApiUrlResolver.sized(imageUrl, _longest(cacheWidth, cacheHeight)) ??
+        url;
 
     if (_inWidgetTest) {
       return Image.network(
@@ -102,7 +105,7 @@ class HomeCardImage extends StatelessWidget {
     }
 
     return CachedNetworkImage(
-      imageUrl: url,
+      imageUrl: source,
       width: width,
       height: height,
       fit: fit,
@@ -119,6 +122,9 @@ class HomeCardImage extends StatelessWidget {
 bool get _inWidgetTest => WidgetsBinding.instance.runtimeType
     .toString()
     .contains('TestWidgetsFlutterBinding');
+
+int? _longest(int? a, int? b) =>
+    a == null || b == null ? a ?? b : (a > b ? a : b);
 
 int? cachePx(double logical, double pixelRatio) {
   if (!logical.isFinite || logical <= 0) return null;
@@ -137,6 +143,8 @@ Widget cachedRemoteImage({
   final pixelRatio = View.of(context).devicePixelRatio;
   final cacheWidth = cachePx(width, pixelRatio);
   final cacheHeight = cachePx(height, pixelRatio);
+  final source =
+      ApiUrlResolver.sized(url, _longest(cacheWidth, cacheHeight)) ?? resolved;
   if (_inWidgetTest) {
     return Image.network(
       resolved,
@@ -150,7 +158,7 @@ Widget cachedRemoteImage({
     );
   }
   return CachedNetworkImage(
-    imageUrl: resolved,
+    imageUrl: source,
     width: width,
     height: height,
     fit: fit,

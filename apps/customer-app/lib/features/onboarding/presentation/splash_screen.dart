@@ -14,6 +14,9 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../application/onboarding_provider.dart';
 import '../application/startup_routing.dart';
+import '../../discovery/application/discovery_provider.dart';
+import '../../discovery/application/discovery_radius.dart';
+import '../../profile/application/profile_provider.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -34,6 +37,27 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   void initState() {
     super.initState();
     _timer = Timer(const Duration(milliseconds: 700), _navigateNext);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _preloadHome());
+  }
+
+  /// Returning users: fetch the home feed while the splash is still showing.
+  /// Same parameters as the home screen, so it reuses these results.
+  void _preloadHome() {
+    if (!mounted || !AppConfig.useApi) return;
+    if (!hasUsableAuthSession(
+      onboarding: ref.read(onboardingProvider),
+      accessToken: ref.read(tokenStorageProvider).accessTokenOrNull,
+    )) {
+      return;
+    }
+    final params = homeDiscoveryParams.copyWith(
+      radiusMeters: clientDiscoveryRadius(
+        isPremium: ref.read(isPremiumProvider),
+        premiumRadiusMeters: ref.read(premiumRadiusMetersProvider),
+      ),
+    );
+    ref.read(discoveryResultProvider(params).future).ignore();
+    ref.read(discoveryCategoriesProvider(null).future).ignore();
   }
 
   Future<void> _navigateNext() async {

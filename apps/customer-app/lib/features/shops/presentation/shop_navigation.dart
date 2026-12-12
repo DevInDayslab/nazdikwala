@@ -6,12 +6,16 @@ import '../../../core/config/app_config.dart';
 import '../../../core/routing/routes.dart';
 import '../../discovery/application/discovery_provider.dart';
 
+/// Starts loading a shop as soon as a finger lands on its card.
+void prefetchShop(BuildContext context, String shopId) {
+  if (!AppConfig.useApi) return;
+  final container = ProviderScope.containerOf(context);
+  container.read(vendorDetailProvider(shopId).future).ignore();
+  container.read(vendorProductsProvider(shopId).future).ignore();
+}
+
 void openShopDetail(BuildContext context, String shopId) {
-  if (AppConfig.useApi) {
-    final container = ProviderScope.containerOf(context);
-    container.read(vendorDetailProvider(shopId).future).ignore();
-    container.read(vendorProductsProvider(shopId).future).ignore();
-  }
+  prefetchShop(context, shopId);
   final router = GoRouter.of(context);
   final path = AppRoutes.shopDetailPath(shopId);
   final open = router.routerDelegate.currentConfiguration.matches;

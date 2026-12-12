@@ -1,3 +1,4 @@
+import { imageSize } from "../http/image-variant.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
@@ -1610,10 +1611,11 @@ export async function registerV1Routes(app: FastifyInstance) {
         assetId,
         vendorId,
         user?.role,
+        imageSize((request.query as { w?: string }).w),
       );
       return reply
         .header("Content-Type", content.mimeType)
-        .header("Cache-Control", "private, max-age=300")
+        .header("Cache-Control", "private, max-age=86400")
         .send(content.bytes);
     },
   );
