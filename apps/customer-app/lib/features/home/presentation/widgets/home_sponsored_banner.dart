@@ -440,7 +440,7 @@ const _houseSlides = [
     title: 'Discover more.\nRight around you.',
     subtitle: 'Local finds. Global possibilities.',
     cta: 'Explore nearby',
-    asset: 'assets/images/home/near_you_illustration.png',
+    asset: HomeCategoryAssets.shop,
     route: AppRoutes.shopsNearYou,
     colors: [Color(0xFF12184A), Color(0xFF2D3480)],
   ),
