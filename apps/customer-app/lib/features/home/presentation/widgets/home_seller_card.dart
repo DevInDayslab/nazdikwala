@@ -6,6 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../data/home_feed_models.dart';
 import 'home_card_image.dart';
+import '../../../shops/presentation/shop_navigation.dart';
 
 class HomeSellerCard extends StatelessWidget {
   const HomeSellerCard({super.key, required this.item, this.onTap});
@@ -23,6 +24,9 @@ class HomeSellerCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
+        onTapDown: item.shopId == null
+            ? null
+            : (_) => prefetchShop(context, item.shopId!),
         onTap: onTap,
         borderRadius: radius,
         child: Ink(

@@ -38,11 +38,9 @@ void main() {
     expect(find.byKey(const Key('api_offline_banner')), findsNothing);
     await tester.pump(apiOfflineBannerDebounce);
     expect(find.byKey(const Key('api_offline_banner')), findsOneWidget);
-    expect(
-      find.text("Can't reach Gloxal. Check your internet connection."),
-      findsOneWidget,
-    );
+    expect(find.text('No connection'), findsOneWidget);
 
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('api_offline_retry')));
     await tester.pump();
 

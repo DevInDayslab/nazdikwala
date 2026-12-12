@@ -41,17 +41,16 @@ export class CatalogService {
 
   async getStorefront(vendorId: string, lat?: number, lng?: number) {
     const vendor = await this.requireVerifiedVendor(vendorId);
-    const categories = await this.repos.vendor.listCategories();
-    const categoryName = categories.find((c) => c.id === vendor.categoryId)?.name;
-    const hours = await this.repos.vendor.getOperatingHours(vendorId);
-    const sections = await this.repos.catalog.listSectionsByVendor(vendorId);
-
-    const hasVegProducts =
+    const [categories, hours, sections, productRows] = await Promise.all([
+      this.repos.vendor.listCategories(),
+      this.repos.vendor.getOperatingHours(vendorId),
+      this.repos.catalog.listSectionsByVendor(vendorId),
       vendor.vendorKind === "SHOP"
-        ? (await this.repos.catalog.listProductsByVendor(vendorId)).some(
-            (row) => row.product.isVeg === true,
-          )
-        : false;
+        ? this.repos.catalog.listProductsByVendor(vendorId)
+        : Promise.resolve([]),
+    ]);
+    const categoryName = categories.find((c) => c.id === vendor.categoryId)?.name;
+    const hasVegProducts = productRows.some((row) => row.product.isVeg === true);
 
     const operatingHours = hours.map((row) => ({
       dayOfWeek: row.dayOfWeek,
@@ -88,7 +87,10 @@ export class CatalogService {
     const limit = input.limit ?? 50;
     const offset = input.cursor ? Number.parseInt(input.cursor, 10) || 0 : 0;
 
-    const sections = await this.repos.catalog.listSectionsByVendor(vendorId);
+    const [sections, availableRows] = await Promise.all([
+      this.repos.catalog.listSectionsByVendor(vendorId),
+      this.repos.catalog.listAvailableProductsByVendor(vendorId),
+    ]);
     if (
       input.sectionId &&
       !sections.some((section) => section.id === input.sectionId)
@@ -96,9 +98,7 @@ export class CatalogService {
       throw notFound("Section not found");
     }
 
-    let productRows = await this.repos.catalog.listAvailableProductsByVendor(
-      vendorId,
-    );
+    let productRows = availableRows;
     if (input.sectionId) {
       productRows = productRows.filter(
         (row) => row.product.catalogSectionId === input.sectionId,
@@ -165,7 +165,10 @@ export class CatalogService {
     const limit = input.limit ?? 50;
     const offset = input.cursor ? Number.parseInt(input.cursor, 10) || 0 : 0;
 
-    const sections = await this.repos.catalog.listSectionsByVendor(vendorId);
+    const [sections, availableRows] = await Promise.all([
+      this.repos.catalog.listSectionsByVendor(vendorId),
+      this.repos.catalog.listAvailableProductsByVendor(vendorId),
+    ]);
     if (
       input.sectionId &&
       !sections.some((section) => section.id === input.sectionId)

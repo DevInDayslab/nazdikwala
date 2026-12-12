@@ -26,7 +26,7 @@ describe("devices and notification inbox", () => {
   async function loginCustomer(phoneSuffix: string) {
     globalThis.fetch = (async () =>
       new Response(
-        JSON.stringify({ message: "OTP verified", type: "success" }),
+        JSON.stringify({ message: `9198333${phoneSuffix}`, type: "success" }),
         { status: 200 },
       )) as unknown as typeof fetch;
 

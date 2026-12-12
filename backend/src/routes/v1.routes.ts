@@ -1,3 +1,4 @@
+import { imageSize } from "../http/image-variant.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
@@ -159,7 +160,7 @@ export async function registerV1Routes(app: FastifyInstance) {
     { preHandler: validateBody(authLoginBodySchema) },
     async (request) => {
       const body = request.body as { access_token: string; phone: string };
-      return services.auth.loginWithMsg91(body.access_token, body.phone);
+      return services.auth.loginWithMsg91(body.access_token);
     },
   );
 
@@ -167,8 +168,8 @@ export async function registerV1Routes(app: FastifyInstance) {
     "/auth/google",
     { preHandler: validateBody(googleLoginBodySchema) },
     async (request) => {
-      const body = request.body as { idToken: string; phone?: string };
-      return services.auth.loginWithGoogle(body.idToken, body.phone);
+      const body = request.body as { idToken: string };
+      return services.auth.loginWithGoogle(body.idToken);
     },
   );
 
@@ -176,17 +177,8 @@ export async function registerV1Routes(app: FastifyInstance) {
     "/auth/apple",
     { preHandler: validateBody(appleLoginBodySchema) },
     async (request) => {
-      const body = request.body as {
-        idToken: string;
-        phone?: string;
-        name?: string;
-        email?: string;
-      };
-      return services.auth.loginWithApple(body.idToken, {
-        phone: body.phone,
-        name: body.name,
-        email: body.email,
-      });
+      const body = request.body as { idToken: string; name?: string };
+      return services.auth.loginWithApple(body.idToken, body.name);
     },
   );
 
@@ -204,7 +196,7 @@ export async function registerV1Routes(app: FastifyInstance) {
     { preHandler: validateBody(authLoginBodySchema) },
     async (request) => {
       const body = request.body as { access_token: string; phone: string };
-      return services.auth.loginVendorWithMsg91(body.access_token, body.phone);
+      return services.auth.loginVendorWithMsg91(body.access_token);
     },
   );
 
@@ -240,7 +232,7 @@ export async function registerV1Routes(app: FastifyInstance) {
     { preHandler: validateBody(authLoginBodySchema) },
     async (request) => {
       const body = request.body as { access_token: string; phone: string };
-      return services.auth.loginDeliveryWithMsg91(body.access_token, body.phone);
+      return services.auth.loginDeliveryWithMsg91(body.access_token);
     },
   );
 
@@ -1619,10 +1611,11 @@ export async function registerV1Routes(app: FastifyInstance) {
         assetId,
         vendorId,
         user?.role,
+        imageSize((request.query as { w?: string }).w),
       );
       return reply
         .header("Content-Type", content.mimeType)
-        .header("Cache-Control", "private, max-age=300")
+        .header("Cache-Control", "private, max-age=86400")
         .send(content.bytes);
     },
   );

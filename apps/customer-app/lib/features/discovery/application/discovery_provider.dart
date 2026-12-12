@@ -211,7 +211,9 @@ const homeDiscoveryParams = DiscoveryQueryParams(
 Future<void> refreshDiscovery(
   WidgetRef ref, {
   DiscoveryQueryParams params = homeDiscoveryParams,
-}) {
+}) async {
+  // Pull to refresh asks for new data, not the cached copy.
+  if (AppConfig.useApi) await ref.read(responseCacheProvider).clear();
   ref.invalidate(discoveryResultProvider);
   ref.invalidate(vendorProductsProvider);
   ref.invalidate(discoveryCategoriesProvider);

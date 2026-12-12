@@ -8,6 +8,7 @@ import '../../../../core/theme/app_text.dart';
 import '../../data/home_feed_models.dart';
 import 'home_card_image.dart';
 import 'home_section_header.dart';
+import '../../../../core/network/api_url_resolver.dart';
 
 /// Horizontal row of round brand logos. Tapping a brand searches for it.
 class HomeBrandsSection extends StatelessWidget {
@@ -157,7 +158,10 @@ class _BrandChip extends StatelessWidget {
                           errorBuilder: (_, _, _) => fallback,
                         )
                       : CachedNetworkImage(
-                          imageUrl: brand.resolvedLogoUrl,
+                          imageUrl: ApiUrlResolver.sized(
+                            brand.resolvedLogoUrl,
+                            cachePx(logoHeight, dpr),
+                          )!,
                           width: logoHeight,
                           height: logoHeight,
                           fit: BoxFit.contain,

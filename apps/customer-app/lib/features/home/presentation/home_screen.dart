@@ -27,6 +27,7 @@ import 'widgets/home_category_row.dart';
 import 'widgets/home_discovery_feed.dart';
 import 'widgets/home_folder_tabs.dart';
 import 'widgets/home_header.dart';
+import '../data/home_feed_models.dart';
 import 'widgets/home_hero.dart';
 import 'widgets/home_search_bar.dart';
 import 'widgets/home_sponsored_banner.dart';
@@ -130,7 +131,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 parent: ClampingScrollPhysics(),
               ),
               slivers: [
-                SliverPersistentHeader(pinned: true, delegate: _hero(context)),
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _hero(
+                    context,
+                    watchHomeBanners(ref, onAdTap: _onAdTap),
+                  ),
+                ),
                 SliverToBoxAdapter(
                   child: HomeTabBody(
                     tab: _tab,
@@ -157,62 +164,66 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  HomeHeroDelegate _hero(BuildContext context) => HomeHeroDelegate.of(
-    context,
-    showBanner: _onDeals,
-    bannerBuilder: (headerInset, contentHeight) => Stack(
-      children: [
-        Offstage(
-          offstage: !_onDeals,
-          child: Consumer(
-            builder: (context, ref, _) {
-              final ads = watchHomeBanners(ref, onAdTap: _onAdTap);
-              return HomeSponsoredBanner(
+  HomeHeroDelegate _hero(
+    BuildContext context,
+    ({List<HomeSponsoredBannerData> banners, bool isLoading}) ads,
+  ) {
+    // With nothing to advertise the carousel closes and the page moves up.
+    final showHero = _onDeals && (ads.isLoading || ads.banners.isNotEmpty);
+    return HomeHeroDelegate.of(
+      context,
+      showBanner: showHero,
+      bannerBuilder: (headerInset, contentHeight) => Stack(
+        children: [
+          Offstage(
+            offstage: !showHero,
+            child: Builder(
+              builder: (context) => HomeSponsoredBanner(
                 banners: ads.banners,
                 isLoading: ads.isLoading,
                 headerInset: headerInset,
                 // The slides keep their size while hidden on other tabs.
                 contentHeight: math.max(contentHeight, context.r.rw(160)),
-                active: _onDeals,
+                active: showHero,
                 color: _slideColor,
                 // Darken down to the bottom of the tabs only.
                 scrimHeight:
                     headerInset -
                     context.r.rw(16) -
                     HomeSearchBar.heightFor(context),
-              );
-            },
-          ),
-        ),
-        if (!_onDeals) ...[
-          Container(height: headerInset, color: AppColors.navy),
-          Builder(
-            builder: (context) => Container(
-              height:
-                  headerInset -
-                  context.r.rw(16) -
-                  HomeSearchBar.heightFor(context),
-              color: Colors.black.withValues(alpha: 0.4),
+              ),
             ),
           ),
+          if (!showHero) ...[
+            Container(height: headerInset, color: AppColors.navy),
+            Builder(
+              builder: (context) => Container(
+                height:
+                    headerInset -
+                    context.r.rw(16) -
+                    HomeSearchBar.heightFor(context),
+                color: Colors.black.withValues(alpha: 0.4),
+              ),
+            ),
+          ],
         ],
-      ],
-    ),
-    header: HomeTopBar(
-      onHero: true,
-      onLocationTap: () => showLocationPickerSheet(context),
-    ),
-    tabsBuilder: (searchSlot) => HomeFolderTabsPanel(
-      onHero: true,
-      heroColor: _onDeals ? _slideColor : _plainColor,
-      tabs: homeFolderTabs(context, (tab) => setState(() => _tab = tab)),
-      selectedIndex: _tab.index,
-      child: searchSlot,
-    ),
-    search: HomeSearchBar(
-      controller: _searchController,
-      onTap: _openSearch,
-      onSubmitted: _openSearch,
-    ),
-  );
+      ),
+      header: HomeTopBar(
+        onHero: true,
+        onLocationTap: () => showLocationPickerSheet(context),
+      ),
+      tabsBuilder: (searchSlot) => HomeFolderTabsPanel(
+        onHero: true,
+        heroColor: showHero ? _slideColor : _plainColor,
+        tabs: homeFolderTabs(context, (tab) => setState(() => _tab = tab)),
+        selectedIndex: _tab.index,
+        child: searchSlot,
+      ),
+      search: HomeSearchBar(
+        controller: _searchController,
+        onTap: _openSearch,
+        onSubmitted: _openSearch,
+      ),
+    );
+  }
 }

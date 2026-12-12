@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -9,6 +11,7 @@ import '../storage/local_preferences.dart';
 import '../storage/token_storage.dart';
 import 'api_availability.dart';
 import 'api_error_mapper.dart';
+import 'response_cache.dart';
 
 class ApiException implements Exception {
   ApiException(
@@ -34,7 +37,7 @@ class ApiException implements Exception {
 }
 
 class ApiClient {
-  ApiClient(this._tokenStorage, {ApiAvailability? availability})
+  ApiClient(this._tokenStorage, {ApiAvailability? availability, this.cache})
     : availability = availability ?? ApiAvailability() {
     _dio = Dio(
       BaseOptions(
@@ -120,6 +123,8 @@ class ApiClient {
 
   final TokenStorage _tokenStorage;
   final ApiAvailability availability;
+  final ResponseCache? cache;
+  final _revalidating = <String>{};
   late final Dio _dio;
   late final Dio _refreshDio;
   Future<bool>? _refreshFuture;
@@ -208,13 +213,78 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? queryParameters,
   }) {
+    final cache = this.cache;
+    if (cache == null || !ResponseCache.isCacheable(path)) {
+      return _run(() async {
+        final response = await _dio.get<Map<String, dynamic>>(
+          path,
+          queryParameters: queryParameters,
+        );
+        return response.data ?? {};
+      });
+    }
+
+    final key = ResponseCache.keyFor(path, queryParameters);
+    final cached = cache.read(key);
+    if (cached == null) {
+      return _fetchAndCache(cache, key, path, queryParameters, null);
+    }
+    if (!cache.isFresh(cached) && _revalidating.add(key)) {
+      unawaited(_revalidate(cache, key, path, queryParameters, cached));
+    }
+    return Future.value(jsonDecode(cached.body) as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> _fetchAndCache(
+    ResponseCache cache,
+    String key,
+    String path,
+    Map<String, dynamic>? queryParameters,
+    CachedResponse? cached,
+  ) {
     return _run(() async {
-      final response = await _dio.get<Map<String, dynamic>>(
+      final etag = cached?.etag;
+      final response = await _dio.get<dynamic>(
         path,
         queryParameters: queryParameters,
+        options: Options(
+          headers: {'If-None-Match': ?etag},
+          validateStatus: (status) =>
+              status != null &&
+              ((status >= 200 && status < 300) || status == 304),
+        ),
       );
-      return response.data ?? {};
+      if (response.statusCode == 304 && cached != null) {
+        await cache.write(key, cached.body, etag);
+        return jsonDecode(cached.body) as Map<String, dynamic>;
+      }
+      final data = response.data as Map<String, dynamic>? ?? {};
+      await cache.write(key, jsonEncode(data), response.headers.value('etag'));
+      return data;
     });
+  }
+
+  Future<void> _revalidate(
+    ResponseCache cache,
+    String key,
+    String path,
+    Map<String, dynamic>? queryParameters,
+    CachedResponse cached,
+  ) async {
+    try {
+      final data = await _fetchAndCache(
+        cache,
+        key,
+        path,
+        queryParameters,
+        cached,
+      );
+      if (jsonEncode(data) != cached.body) cache.revision.value++;
+    } on Object {
+      // Offline or a server error: the cached copy stays on screen.
+    } finally {
+      _revalidating.remove(key);
+    }
   }
 
   Future<Map<String, dynamic>> postJson(
@@ -230,6 +300,7 @@ class ApiClient {
         queryParameters: queryParameters,
         options: headers == null ? null : Options(headers: headers),
       );
+      cache?.markStale();
       return response.data ?? {};
     });
   }
@@ -240,6 +311,7 @@ class ApiClient {
   }) {
     return _run(() async {
       final response = await _dio.put<Map<String, dynamic>>(path, data: body);
+      cache?.markStale();
       return response.data ?? {};
     });
   }
@@ -250,6 +322,7 @@ class ApiClient {
   }) {
     return _run(() async {
       final response = await _dio.patch<Map<String, dynamic>>(path, data: body);
+      cache?.markStale();
       return response.data ?? {};
     });
   }
@@ -263,6 +336,7 @@ class ApiClient {
         path,
         data: body,
       );
+      cache?.markStale();
       return response.data ?? {};
     });
   }
@@ -282,6 +356,7 @@ class ApiClient {
           headers: {Headers.contentLengthHeader: payload.length},
         ),
       );
+      cache?.markStale();
       return response.data ?? {};
     });
   }
@@ -312,9 +387,14 @@ final apiAvailabilityProvider = Provider<ApiAvailability>((ref) {
   return availability;
 });
 
+final responseCacheProvider = Provider<ResponseCache>(
+  (ref) => ResponseCache(ref.watch(sharedPreferencesProvider)),
+);
+
 final apiClientProvider = Provider<ApiClient>(
   (ref) => ApiClient(
     ref.watch(tokenStorageProvider),
     availability: ref.read(apiAvailabilityProvider),
+    cache: ref.watch(responseCacheProvider),
   ),
 );

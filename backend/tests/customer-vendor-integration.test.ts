@@ -33,7 +33,7 @@ describe("customer ↔ vendor integration", () => {
     globalThis.fetch = (async () =>
       new Response(
         JSON.stringify({
-          message: "OTP verified",
+          message: `91${phone}`,
           type: "success",
         }),
         { status: 200 },
