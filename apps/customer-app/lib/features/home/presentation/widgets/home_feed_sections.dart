@@ -53,7 +53,7 @@ class HomeSellersSection extends StatelessWidget {
                 ? const NeverScrollableScrollPhysics()
                 : const BouncingScrollPhysics(),
             itemCount: isLoading ? 4 : sellers.length,
-            separatorBuilder: (context, index) => SizedBox(width: r.rw(10)),
+            separatorBuilder: (context, index) => SizedBox(width: r.rw(12)),
             itemBuilder: (context, index) {
               if (isLoading) {
                 return SizedBox(
@@ -282,7 +282,7 @@ class HomeProductsSection extends ConsumerWidget {
         ),
         VGapPx(12),
         SizedBox(
-          height: HomeTrendingCard.height(r),
+          height: HomeTrendingCard.height(context),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: r.homePadding,
@@ -290,7 +290,7 @@ class HomeProductsSection extends ConsumerWidget {
                 ? const NeverScrollableScrollPhysics()
                 : const BouncingScrollPhysics(),
             itemCount: itemCount,
-            separatorBuilder: (_, _) => SizedBox(width: r.rw(10)),
+            separatorBuilder: (_, _) => SizedBox(width: r.rw(12)),
             itemBuilder: (context, index) {
               if (isLoading) {
                 return SizedBox(

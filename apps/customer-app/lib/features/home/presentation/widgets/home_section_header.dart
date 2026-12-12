@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/theme/app_text.dart';
 
 class HomeSectionHeader extends StatelessWidget {
   const HomeSectionHeader({
@@ -41,11 +41,7 @@ class HomeSectionHeader extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.figtree(
-                    fontSize: r.sp(19),
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
-                  ),
+                  style: AppText.headline(context),
                 ),
                 if (subtitle != null) ...[
                   VGapPx(2),
@@ -53,11 +49,7 @@ class HomeSectionHeader extends StatelessWidget {
                     subtitle!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.figtree(
-                      fontSize: r.sp(11),
-                      fontWeight: FontWeight.w400,
-                      color: AppColors.textMuted,
-                    ),
+                    style: AppText.caption(context),
                   ),
                 ],
               ],
@@ -79,9 +71,8 @@ class HomeSectionHeader extends StatelessWidget {
                     children: [
                       Text(
                         actionLabel,
-                        style: GoogleFonts.figtree(
-                          fontSize: r.sp(12),
-                          fontWeight: FontWeight.w600,
+                        style: AppText.label(
+                          context,
                           color: AppColors.brandOrange,
                         ),
                       ),

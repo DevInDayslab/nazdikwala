@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/theme/app_text.dart';
 import '../../../products/presentation/product_navigation.dart';
 import '../../data/home_feed_models.dart';
 import 'home_card_image.dart';
@@ -25,165 +25,121 @@ class HomeTrendingCard extends StatelessWidget {
   final VoidCallback? onIncrement;
   final VoidCallback? onDecrement;
 
-  static double width(AppResponsive r) => r.rw(100);
-  static double imageHeight(AppResponsive r) => r.rw(76);
-  static double height(AppResponsive r) => imageHeight(r) + r.rw(132);
+  static double width(AppResponsive r) => r.rw(136);
+
+  /// Picture, half of the ADD button, then up to five lines of text.
+  static double height(BuildContext context) {
+    final r = context.r;
+    final scaler = MediaQuery.textScalerOf(context);
+    double line(double size) => scaler.scale(r.sp(size)) * 1.25;
+    return width(r) +
+        r.rw(15) +
+        r.rw(6) +
+        line(16) +
+        line(12) +
+        line(13) * 2 +
+        line(12) +
+        r.rw(10);
+  }
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final w = width(r);
-    final radius = BorderRadius.circular(r.rw(16));
+    final control = r.rw(30);
     final hasDiscount = item.discountPercent > 0;
     final hasRating = item.rating > 0;
-    final badge = hasDiscount
-        ? '-${item.discountPercent}%'
-        : item.rating >= 4.5
-        ? 'Top Rated'
-        : null;
 
     return SizedBox(
       width: w,
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
-        elevation: 0,
-        child: InkWell(
-          onTap: () => openProductDetail(context, item.id),
-          child: Ink(
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              border: Border.all(
-                color: AppColors.border.withValues(alpha: 0.6),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Stack(
-                  children: [
-                    HomeCardImage(
-                      width: w,
-                      height: imageHeight(r),
-                      imageColor: item.imageColor,
-                      placeholderIcon: item.placeholderIcon,
-                      imageUrl: item.imageUrl,
-                      borderRadius: BorderRadius.zero,
-                    ),
-                    if (badge != null)
-                      Positioned(
-                        top: r.rw(6),
-                        right: r.rw(6),
-                        child: Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: r.rw(7),
-                            vertical: r.rw(2),
-                          ),
-                          decoration: const ShapeDecoration(
-                            color: AppColors.brandOrange,
-                            shape: StadiumBorder(),
-                          ),
-                          child: Text(
-                            badge,
-                            style: GoogleFonts.figtree(
-                              fontSize: r.sp(10),
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      r.rw(8),
-                      r.rw(8),
-                      r.rw(8),
-                      r.rw(8),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.figtree(
-                            fontSize: r.sp(11.5),
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.navy,
-                            height: 1.2,
-                          ),
-                        ),
-                        if (hasRating) ...[
-                          VGapPx(3),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.star_rounded,
-                                size: r.sp(13),
-                                color: AppColors.brandOrange,
-                              ),
-                              HGapPx(2),
-                              Text(
-                                item.rating.toStringAsFixed(1),
-                                style: GoogleFonts.figtree(
-                                  fontSize: r.sp(10.5),
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                        const Spacer(),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.baseline,
-                            textBaseline: TextBaseline.alphabetic,
-                            children: [
-                              Text(
-                                item.salePrice,
-                                style: GoogleFonts.figtree(
-                                  fontSize: r.sp(14),
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.navy,
-                                ),
-                              ),
-                              if (hasDiscount) ...[
-                                HGapPx(4),
-                                Text(
-                                  item.originalPrice,
-                                  maxLines: 1,
-                                  style: GoogleFonts.figtree(
-                                    fontSize: r.sp(10),
-                                    color: AppColors.textMuted,
-                                    decoration: TextDecoration.lineThrough,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        VGapPx(6),
-                        _AddControl(
-                          quantity: cartQuantity,
-                          onAdd: onAdd,
-                          onIncrement: onIncrement,
-                          onDecrement: onDecrement,
-                        ),
-                      ],
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => openProductDetail(context, item.id),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: w,
+              height: w + control / 2,
+              child: Stack(
+                children: [
+                  HomeCardImage(
+                    width: w,
+                    height: w,
+                    imageColor: item.imageColor,
+                    placeholderIcon: item.placeholderIcon,
+                    imageUrl: item.imageUrl,
+                    borderRadius: BorderRadius.circular(r.rw(12)),
+                  ),
+                  Positioned(
+                    right: r.rw(6),
+                    bottom: 0,
+                    child: _AddControl(
+                      quantity: cartQuantity,
+                      height: control,
+                      onAdd: onAdd,
+                      onIncrement: onIncrement,
+                      onDecrement: onDecrement,
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+            SizedBox(height: r.rw(6)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(item.salePrice, style: AppText.price(context)),
+                  if (hasDiscount) ...[
+                    HGapPx(4),
+                    Text(
+                      item.originalPrice,
+                      style: AppText.caption(
+                        context,
+                        color: AppColors.textMuted,
+                      ).copyWith(decoration: TextDecoration.lineThrough),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (hasDiscount)
+              Text(
+                '${item.discountPercent}% OFF',
+                style: AppText.caption(
+                  context,
+                  color: AppColors.brandOrange,
+                ).copyWith(fontWeight: FontWeight.w700),
+              ),
+            Text(
+              item.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.body(
+                context,
+                color: AppColors.navy,
+              ).copyWith(fontSize: r.sp(13), height: 1.25),
+            ),
+            if (hasRating)
+              Row(
+                children: [
+                  Icon(
+                    Icons.star_rounded,
+                    size: r.sp(13),
+                    color: AppColors.brandOrange,
+                  ),
+                  HGapPx(2),
+                  Text(
+                    item.rating.toStringAsFixed(1),
+                    style: AppText.caption(context),
+                  ),
+                ],
+              ),
+          ],
         ),
       ),
     );
@@ -193,12 +149,14 @@ class HomeTrendingCard extends StatelessWidget {
 class _AddControl extends StatelessWidget {
   const _AddControl({
     required this.quantity,
+    required this.height,
     this.onAdd,
     this.onIncrement,
     this.onDecrement,
   });
 
   final int quantity;
+  final double height;
   final VoidCallback? onAdd;
   final VoidCallback? onIncrement;
   final VoidCallback? onDecrement;
@@ -206,25 +164,21 @@ class _AddControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final height = r.rw(28);
-    final textStyle = GoogleFonts.figtree(
-      fontSize: r.sp(12),
-      fontWeight: FontWeight.w700,
-      color: quantity > 0 ? Colors.white : AppColors.navy,
-    );
+    final radius = BorderRadius.circular(r.rw(10));
 
     if (quantity > 0) {
       return Container(
+        width: r.rw(88),
         height: height,
-        decoration: const ShapeDecoration(
-          color: AppColors.navy,
-          shape: StadiumBorder(),
-        ),
+        decoration: BoxDecoration(color: AppColors.navy, borderRadius: radius),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             _StepButton(icon: LucideIcons.minus, onTap: onDecrement),
-            Text('$quantity', style: textStyle),
+            Text(
+              '$quantity',
+              style: AppText.label(context, color: Colors.white),
+            ),
             _StepButton(icon: LucideIcons.plus, onTap: onIncrement),
           ],
         ),
@@ -232,18 +186,23 @@ class _AddControl extends StatelessWidget {
     }
 
     return SizedBox(
-      width: double.infinity,
+      width: r.rw(68),
       height: height,
       child: OutlinedButton(
         key: const Key('home-trending-add'),
         onPressed: onAdd,
         style: OutlinedButton.styleFrom(
           padding: EdgeInsets.zero,
-          shape: const StadiumBorder(),
-          side: const BorderSide(color: AppColors.navy, width: 1.4),
+          backgroundColor: AppColors.surface,
+          disabledBackgroundColor: AppColors.surface,
+          shape: RoundedRectangleBorder(borderRadius: radius),
+          side: const BorderSide(color: AppColors.navy, width: 1.2),
           foregroundColor: AppColors.navy,
         ),
-        child: Text('Add +', style: textStyle),
+        child: Text(
+          'ADD',
+          style: AppText.label(context, color: AppColors.navy),
+        ),
       ),
     );
   }

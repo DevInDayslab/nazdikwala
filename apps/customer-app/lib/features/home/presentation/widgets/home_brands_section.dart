@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/theme/app_text.dart';
 import '../../data/home_feed_models.dart';
 import 'home_card_image.dart';
 import 'home_section_header.dart';
@@ -36,14 +37,7 @@ class HomeBrandsSection extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'All brands',
-                style: GoogleFonts.figtree(
-                  fontSize: r.sp(18),
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
-                ),
-              ),
+              Text('All brands', style: AppText.headline(context)),
               VGapPx(14),
               Wrap(
                 spacing: r.rw(12),
