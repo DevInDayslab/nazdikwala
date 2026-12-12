@@ -118,3 +118,4 @@ build/
 *.p12
 credentials.json
 secrets.json
+.claude/worktrees/
