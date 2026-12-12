@@ -46,6 +46,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   late final ScrollController _scrollController;
   final LayerLink _searchLayerLink = LayerLink();
   HomeTab _tab = HomeTab.nearbyDeals;
+  final _slideColor = ValueNotifier<Color>(AppColors.navy);
+  final _plainColor = ValueNotifier<Color>(AppColors.navy);
 
   bool get _onDeals => _tab == HomeTab.nearbyDeals;
 
@@ -76,6 +78,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _scrollController.dispose();
     _searchController.dispose();
     _searchFocus.dispose();
+    _slideColor.dispose();
+    _plainColor.dispose();
     super.dispose();
   }
 
@@ -242,11 +246,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 // The slides keep their size while hidden on other tabs.
                 contentHeight: math.max(contentHeight, context.r.rw(160)),
                 active: _onDeals,
+                color: _slideColor,
+                // Darken down to the bottom of the tabs only.
+                scrimHeight:
+                    headerInset -
+                    context.r.rw(16) -
+                    HomeSearchBar.heightFor(context),
               );
             },
           ),
         ),
-        if (!_onDeals) Container(height: headerInset, color: AppColors.navy),
+        if (!_onDeals) ...[
+          Container(height: headerInset, color: AppColors.navy),
+          Builder(
+            builder: (context) => Container(
+              height:
+                  headerInset -
+                  context.r.rw(16) -
+                  HomeSearchBar.heightFor(context),
+              color: Colors.black.withValues(alpha: 0.4),
+            ),
+          ),
+        ],
       ],
     ),
     header: HomeTopBar(
@@ -255,6 +276,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ),
     tabsBuilder: (searchSlot) => HomeFolderTabsPanel(
       onHero: true,
+      heroColor: _onDeals ? _slideColor : _plainColor,
       tabs: homeFolderTabs(context, (tab) => setState(() => _tab = tab)),
       selectedIndex: _tab.index,
       child: searchSlot,

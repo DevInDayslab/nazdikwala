@@ -21,7 +21,15 @@ class HomeSponsoredBanner extends ConsumerStatefulWidget {
     required this.headerInset,
     required this.contentHeight,
     this.active = true,
+    this.color,
+    this.scrimHeight,
   });
+
+  /// Written with the current slide's colour, blended while swiping.
+  final ValueNotifier<Color>? color;
+
+  /// How far down the header is darkened; defaults to [headerInset].
+  final double? scrimHeight;
 
   /// False while hidden: no auto-play, so no impressions are counted.
   final bool active;
@@ -53,6 +61,26 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
   int _index = 0;
   int _page = 0;
 
+  late final ValueNotifier<Color> _color =
+      widget.color ?? ValueNotifier(AppColors.navy);
+
+  Color _slideColor(int page) => widget.banners.isEmpty
+      ? _houseSlides[page % _houseSlides.length].background
+      : AppColors.navy;
+
+  void _updateColor() {
+    if (!mounted || widget.isLoading) return;
+    final at = _pageController.hasClients
+        ? _pageController.page ?? _page.toDouble()
+        : _page.toDouble();
+    final from = at.floor();
+    _color.value = Color.lerp(
+      _slideColor(from),
+      _slideColor(from + 1),
+      at - from,
+    )!;
+  }
+
   int get _slideCount =>
       widget.banners.isEmpty ? _houseSlides.length : widget.banners.length;
 
@@ -62,9 +90,11 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
   void initState() {
     super.initState();
     _page = _loops ? _slideCount * (_loopMultiplier ~/ 2) : 0;
-    _pageController = PageController(initialPage: _page);
+    _pageController = PageController(initialPage: _page)
+      ..addListener(_updateColor);
     _startAutoPlay();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _updateColor();
       _trackVisibleBanner(0);
     });
   }
@@ -73,6 +103,7 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
   void didUpdateWidget(covariant HomeSponsoredBanner oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.active != widget.active) _startAutoPlay();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateColor());
     final oldCount = oldWidget.banners.isEmpty
         ? _houseSlides.length
         : oldWidget.banners.length;
@@ -91,6 +122,7 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
   void dispose() {
     _autoPlayTimer?.cancel();
     _pageController.dispose();
+    if (widget.color == null) _color.dispose();
     super.dispose();
   }
 
@@ -136,8 +168,10 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
 
     return SizedBox(
       height: widget.headerInset + widget.contentHeight,
-      child: ColoredBox(
-        color: AppColors.navy,
+      child: ValueListenableBuilder<Color>(
+        valueListenable: _color,
+        builder: (context, color, child) =>
+            ColoredBox(color: color, child: child),
         child: widget.isLoading
             ? null
             : Stack(
@@ -169,7 +203,7 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
                     top: 0,
                     left: 0,
                     right: 0,
-                    height: widget.headerInset,
+                    height: widget.scrimHeight ?? widget.headerInset,
                     child: IgnorePointer(
                       child: DecoratedBox(
                         key: const Key('hero-scrim'),
@@ -179,7 +213,7 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
                             end: Alignment.bottomCenter,
                             colors: [
                               Colors.black.withValues(alpha: 0.55),
-                              Colors.black.withValues(alpha: 0),
+                              Colors.black.withValues(alpha: 0.4),
                             ],
                           ),
                         ),
@@ -230,26 +264,35 @@ class _SponsoredBannerSlide extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (hasImage)
-            cachedRemoteImage(
-              context: context,
-              url: data.imageUrl!,
-              width: MediaQuery.sizeOf(context).width,
-              height: MediaQuery.sizeOf(context).width,
-              error: const ColoredBox(color: AppColors.navy),
-            ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: hasImage
-                    ? [
-                        Colors.black.withValues(alpha: 0.28),
-                        Colors.black.withValues(alpha: 0.72),
-                      ]
-                    : [data.backgroundStart, data.backgroundEnd],
-              ),
+          const ColoredBox(color: AppColors.navy),
+          Padding(
+            padding: contentPadding,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (hasImage)
+                  cachedRemoteImage(
+                    context: context,
+                    url: data.imageUrl!,
+                    width: MediaQuery.sizeOf(context).width,
+                    height: MediaQuery.sizeOf(context).width,
+                    error: const ColoredBox(color: AppColors.navy),
+                  ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: hasImage
+                          ? [
+                              Colors.black.withValues(alpha: 0.28),
+                              Colors.black.withValues(alpha: 0.72),
+                            ]
+                          : [data.backgroundStart, data.backgroundEnd],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           Padding(
@@ -469,10 +512,10 @@ class _HouseSlide extends StatelessWidget {
       label: data.label,
       child: GestureDetector(
         onTap: () => context.push(data.route),
-        child: ColoredBox(
-          color: data.background,
-          child: Padding(
-            padding: contentPadding,
+        child: Padding(
+          padding: contentPadding,
+          child: ColoredBox(
+            color: data.background,
             child: Image.asset(
               data.art,
               fit: BoxFit.contain,

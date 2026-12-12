@@ -47,6 +47,30 @@ void main() {
     expect(box.right, lessThanOrEqualTo(390));
   });
 
+  testWidgets('hero tabs show three and a half, picture above name', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      HomeFolderTabsPanel(
+        onHero: true,
+        tabs: [
+          for (final label in ['One', 'Two', 'Three', 'Four', 'Five'])
+            HomeFolderTab(label: label, icon: Icons.star),
+        ],
+        selectedIndex: 0,
+        child: const SizedBox(height: 40),
+      ),
+    );
+    final tab = tester.getRect(find.byKey(const Key('folder-tab-0')));
+    expect(tab.left, 0);
+    expect(tab.width, closeTo(390 / 3.5, 0.1));
+    expect(
+      tester.getCenter(find.byIcon(Icons.star).first).dy,
+      lessThan(tester.getCenter(find.text('One')).dy),
+    );
+  });
+
   testWidgets('a short category row fills the width', (tester) async {
     await pump(
       tester,

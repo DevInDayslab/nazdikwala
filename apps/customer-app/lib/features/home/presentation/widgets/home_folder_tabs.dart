@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -31,19 +32,21 @@ class HomeFolderTabsPanel extends StatefulWidget {
     required this.selectedIndex,
     required this.child,
     this.onHero = false,
+    this.heroColor,
   });
 
-  /// Over hero artwork: separate chips with no panel, so the selected tab
-  /// stays readable on any colour.
+  /// Over hero artwork: pictures above names, no panel of its own. The
+  /// selected tab takes [heroColor] so it runs into the area below.
   final bool onHero;
+  final ValueListenable<Color>? heroColor;
 
   final List<HomeFolderTab> tabs;
   final int selectedIndex;
   final Widget child;
 
   static const tabHeight = 68.0;
-  static const heroTabHeight = 52.0;
-  static const _minHeroTabWidth = 128.0;
+  static const heroTabHeight = 82.0;
+  static const _minHeroTabWidth = 104.0;
   static const _minTabWidth = 140.0;
   static const _panelRadius = 26.0;
   static const _imageSize = 34.0;
@@ -129,7 +132,7 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
           ? HomeFolderTabsPanel.heroTabHeight
           : HomeFolderTabsPanel.tabHeight,
     );
-    final side = r.rw(8);
+    final side = onHero ? 0.0 : r.rw(8);
     final slant = r.rw(7);
     final tabs = widget.tabs;
     final selected = widget.selectedIndex;
@@ -176,7 +179,8 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
                           topRadius: r.rw(16),
                           flare: r.rw(12),
                           inactiveTop: r.rw(6),
-                          chips: onHero,
+                          onHero: onHero,
+                          activeColor: widget.heroColor,
                         ),
                         child: Row(
                           children: [
@@ -187,9 +191,7 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
                                 child: _FolderTabContent(
                                   tab: tabs[i],
                                   selected: i == selected,
-                                  topInset: onHero || i == selected
-                                      ? 0
-                                      : r.rw(6),
+                                  topInset: i == selected ? 0 : r.rw(6),
                                   onHero: onHero,
                                   sideInset: slant,
                                 ),
@@ -247,10 +249,12 @@ class FolderTabsPainter extends CustomPainter {
     required this.topRadius,
     required this.flare,
     required this.inactiveTop,
-    this.chips = false,
-  }) : super(repaint: position);
+    this.onHero = false,
+    this.activeColor,
+  }) : super(repaint: Listenable.merge([position, activeColor]));
 
-  final bool chips;
+  final bool onHero;
+  final ValueListenable<Color>? activeColor;
 
   final int count;
   final Animation<double> position;
@@ -296,33 +300,16 @@ class FolderTabsPainter extends CustomPainter {
     return path..close();
   }
 
-  RRect _chip(Size size, double at) {
-    final w = size.width / count;
-    return RRect.fromLTRBR(
-      w * at + 4,
-      4,
-      w * (at + 1) - 4,
-      size.height,
-      Radius.circular(topRadius),
-    );
-  }
-
   @override
   void paint(Canvas canvas, Size size) {
-    if (chips) {
-      final idle = Paint()..color = Colors.white.withValues(alpha: 0.18);
-      for (var i = 0; i < count; i++) {
-        canvas.drawRRect(_chip(size, i.toDouble()), idle);
-      }
-      canvas.drawRRect(
-        _chip(size, position.value),
-        Paint()..color = Colors.white,
-      );
-      return;
-    }
-    final inactive = Paint()..color = AppColors.tabInactive;
+    final inactive = Paint()
+      ..color = onHero
+          ? Colors.black.withValues(alpha: 0.22)
+          : AppColors.tabInactive;
     final edge = Paint()
-      ..color = AppColors.border.withValues(alpha: 0.7)
+      ..color = onHero
+          ? Colors.white.withValues(alpha: 0.22)
+          : AppColors.border.withValues(alpha: 0.7)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     for (var i = 0; i < count; i++) {
@@ -333,13 +320,17 @@ class FolderTabsPainter extends CustomPainter {
     }
     canvas.drawPath(
       _tab(size, position.value, active: true),
-      Paint()..color = AppColors.navy,
+      Paint()..color = activeColor?.value ?? AppColors.navy,
     );
   }
 
   @override
   bool shouldRepaint(FolderTabsPainter old) =>
-      old.count != count || old.slant != slant || old.flare != flare;
+      old.count != count ||
+      old.slant != slant ||
+      old.flare != flare ||
+      old.onHero != onHero ||
+      old.activeColor != activeColor;
 }
 
 class _FolderTabContent extends StatelessWidget {
@@ -361,9 +352,26 @@ class _FolderTabContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    // On the hero the selected chip is white; on a page it is navy.
-    final textColor = selected != onHero ? Colors.white : AppColors.navy;
-    final size = r.rw(onHero ? 26 : HomeFolderTabsPanel._imageSize);
+    final textColor = onHero
+        ? Colors.white.withValues(alpha: selected ? 1 : 0.72)
+        : selected
+        ? Colors.white
+        : AppColors.navy;
+    final size = r.rw(onHero ? 36 : HomeFolderTabsPanel._imageSize);
+    final picture = SizedBox.square(
+      dimension: size,
+      child: tab.imageAsset == null
+          ? Icon(tab.icon, size: size * 0.75, color: textColor)
+          : Image.asset(
+              tab.imageAsset!,
+              fit: BoxFit.contain,
+              cacheWidth: cachePx(size, MediaQuery.devicePixelRatioOf(context)),
+              filterQuality: FilterQuality.medium,
+            ),
+    );
+    final name = tab.label.contains('/')
+        ? tab.label
+        : tab.label.replaceFirst(' ', '\n');
 
     return Semantics(
       button: true,
@@ -371,49 +379,80 @@ class _FolderTabContent extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: tab.onTap,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            sideInset + r.rw(6),
-            topInset + r.rw(4),
-            sideInset + r.rw(2),
-            r.rw(4),
-          ),
-          child: Row(
-            children: [
-              SizedBox.square(
-                dimension: size,
-                child: tab.imageAsset == null
-                    ? Icon(tab.icon, size: size * 0.75, color: textColor)
-                    : Image.asset(
-                        tab.imageAsset!,
-                        fit: BoxFit.contain,
-                        cacheWidth: cachePx(
-                          size,
-                          MediaQuery.devicePixelRatioOf(context),
-                        ),
-                        filterQuality: FilterQuality.medium,
-                      ),
-              ),
-              HGapPx(6),
-              Expanded(
+        child: onHero
+            ? Padding(
+                padding: EdgeInsets.fromLTRB(
+                  sideInset,
+                  topInset + r.rw(4),
+                  sideInset,
+                  r.rw(2),
+                ),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    tab.label.contains('/')
-                        ? tab.label
-                        : tab.label.replaceFirst(' ', '\n'),
-                    maxLines: 2,
-                    style: AppText.caption(
-                      context,
-                      color: textColor,
-                    ).copyWith(fontWeight: FontWeight.w600, height: 1.15),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      DecoratedBox(
+                        // Soft light behind the selected picture.
+                        decoration: BoxDecoration(
+                          gradient: RadialGradient(
+                            colors: [
+                              Colors.white.withValues(
+                                alpha: selected ? 0.35 : 0,
+                              ),
+                              Colors.white.withValues(alpha: 0),
+                            ],
+                          ),
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: r.rw(6)),
+                          child: picture,
+                        ),
+                      ),
+                      Text(
+                        name,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        style: AppText.caption(context, color: textColor)
+                            .copyWith(
+                              fontWeight: selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                              height: 1.15,
+                            ),
+                      ),
+                    ],
                   ),
                 ),
+              )
+            : Padding(
+                padding: EdgeInsets.fromLTRB(
+                  sideInset + r.rw(6),
+                  topInset + r.rw(4),
+                  sideInset + r.rw(2),
+                  r.rw(4),
+                ),
+                child: Row(
+                  children: [
+                    picture,
+                    HGapPx(6),
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          name,
+                          maxLines: 2,
+                          style: AppText.caption(
+                            context,
+                            color: textColor,
+                          ).copyWith(fontWeight: FontWeight.w600, height: 1.15),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
-        ),
       ),
     );
   }
