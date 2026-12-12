@@ -21,7 +21,11 @@ class HomeSponsoredBanner extends ConsumerStatefulWidget {
     this.isLoading = false,
     required this.headerInset,
     required this.contentHeight,
+    this.active = true,
   });
+
+  /// False while hidden: no auto-play, so no impressions are counted.
+  final bool active;
 
   /// Room above the slide content, where the header and tabs sit.
   final double headerInset;
@@ -69,6 +73,7 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
   @override
   void didUpdateWidget(covariant HomeSponsoredBanner oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.active != widget.active) _startAutoPlay();
     final oldCount = oldWidget.banners.isEmpty
         ? _houseSlides.length
         : oldWidget.banners.length;
@@ -92,7 +97,7 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
 
   void _startAutoPlay() {
     _autoPlayTimer?.cancel();
-    if (!_loops) return;
+    if (!_loops || !widget.active) return;
 
     _autoPlayTimer = Timer.periodic(_autoPlayInterval, (_) {
       if (!mounted || !_pageController.hasClients) return;

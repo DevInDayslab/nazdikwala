@@ -177,10 +177,6 @@ class WishlistScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profile = ref.watch(profileProvider);
-    final favorites = profile.favorites;
-    final wishlist = profile.wishlist;
-    final cart = ref.watch(cartProvider);
     final r = context.r;
     final showFavorites = AppConfig.useApi;
 
@@ -202,98 +198,124 @@ class WishlistScreen extends ConsumerWidget {
           ),
         ),
       ],
-      child: showFavorites
-          ? (favorites.isEmpty
-                ? const ProfileEmptyState(
-                    title: 'No saved shops yet',
-                    subtitle: 'Favorite nearby shops and find them here',
-                    icon: LucideIcons.heart,
-                  )
-                : ListView.separated(
-                    padding: EdgeInsets.fromLTRB(
-                      r.rw(16),
-                      r.rh(8),
-                      r.rw(16),
-                      r.rh(24),
-                    ),
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: favorites.length,
-                    separatorBuilder: (_, _) => VGapPx(10),
-                    itemBuilder: (context, index) {
-                      final shop = favorites[index];
-                      return _FavoriteShopCard(
-                        shop: shop,
-                        onOpen: () => openShopDetail(context, shop.vendorId),
-                        onRemove: () {
-                          ref
-                              .read(profileProvider.notifier)
-                              .removeFavorite(shop.vendorId);
-                        },
-                      );
-                    },
-                  ))
-          : (wishlist.isEmpty
-                ? const ProfileEmptyState(
-                    title: 'Your wishlist is empty',
-                    subtitle: 'Save products you like and find them here',
-                    icon: LucideIcons.heart,
-                  )
-                : GridView.builder(
-                    padding: EdgeInsets.fromLTRB(
-                      r.rw(16),
-                      r.rh(8),
-                      r.rw(16),
-                      r.rh(24),
-                    ),
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: wishlist.length,
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: r.rh(16),
-                      crossAxisSpacing: r.rw(14),
-                      mainAxisExtent: r.rh(318),
-                    ),
-                    itemBuilder: (context, index) {
-                      final item = wishlist[index];
-                      final product = resolveWishlistProduct(item);
-                      final quantity = cart.quantityFor(
-                        sellerId: product.seller.shopId,
-                        productId: item.productId,
-                      );
-                      return WishlistProductCard(
-                        item: item,
-                        quantity: quantity,
-                        onOpen: () => openProductDetail(
-                          context,
-                          item.productId,
-                          product: product,
-                        ),
-                        onRemove: () {
-                          ref
-                              .read(profileProvider.notifier)
-                              .removeWishlistItem(item.id);
-                        },
-                        onAdd: () {
-                          addProductToCart(context, ref, product);
-                        },
-                        onIncrement: () {
-                          ref
-                              .read(cartProvider.notifier)
-                              .incrementQuantity(
-                                '${product.seller.shopId}::${item.productId}',
-                              );
-                        },
-                        onDecrement: () {
-                          ref
-                              .read(cartProvider.notifier)
-                              .decrementQuantity(
-                                '${product.seller.shopId}::${item.productId}',
-                              );
-                        },
-                      );
-                    },
-                  )),
+      child: const SavedList(),
     );
+  }
+}
+
+/// Saved shops (or the product wishlist without the API). [embedded] lets a
+/// parent scroll view do the scrolling.
+class SavedList extends ConsumerWidget {
+  const SavedList({super.key, this.embedded = false});
+
+  final bool embedded;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(profileProvider);
+    final favorites = profile.favorites;
+    final wishlist = profile.wishlist;
+    final cart = ref.watch(cartProvider);
+    final r = context.r;
+    final showFavorites = AppConfig.useApi;
+
+    return showFavorites
+        ? (favorites.isEmpty
+              ? const ProfileEmptyState(
+                  title: 'No saved shops yet',
+                  subtitle: 'Favorite nearby shops and find them here',
+                  icon: LucideIcons.heart,
+                )
+              : ListView.separated(
+                  padding: EdgeInsets.fromLTRB(
+                    r.rw(16),
+                    r.rh(8),
+                    r.rw(16),
+                    r.rh(24),
+                  ),
+                  shrinkWrap: embedded,
+                  physics: embedded
+                      ? const NeverScrollableScrollPhysics()
+                      : const BouncingScrollPhysics(),
+                  itemCount: favorites.length,
+                  separatorBuilder: (_, _) => VGapPx(10),
+                  itemBuilder: (context, index) {
+                    final shop = favorites[index];
+                    return _FavoriteShopCard(
+                      shop: shop,
+                      onOpen: () => openShopDetail(context, shop.vendorId),
+                      onRemove: () {
+                        ref
+                            .read(profileProvider.notifier)
+                            .removeFavorite(shop.vendorId);
+                      },
+                    );
+                  },
+                ))
+        : (wishlist.isEmpty
+              ? const ProfileEmptyState(
+                  title: 'Your wishlist is empty',
+                  subtitle: 'Save products you like and find them here',
+                  icon: LucideIcons.heart,
+                )
+              : GridView.builder(
+                  padding: EdgeInsets.fromLTRB(
+                    r.rw(16),
+                    r.rh(8),
+                    r.rw(16),
+                    r.rh(24),
+                  ),
+                  shrinkWrap: embedded,
+                  physics: embedded
+                      ? const NeverScrollableScrollPhysics()
+                      : const BouncingScrollPhysics(),
+                  itemCount: wishlist.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: r.rh(16),
+                    crossAxisSpacing: r.rw(14),
+                    mainAxisExtent: r.rh(318),
+                  ),
+                  itemBuilder: (context, index) {
+                    final item = wishlist[index];
+                    final product = resolveWishlistProduct(item);
+                    final quantity = cart.quantityFor(
+                      sellerId: product.seller.shopId,
+                      productId: item.productId,
+                    );
+                    return WishlistProductCard(
+                      item: item,
+                      quantity: quantity,
+                      onOpen: () => openProductDetail(
+                        context,
+                        item.productId,
+                        product: product,
+                      ),
+                      onRemove: () {
+                        ref
+                            .read(profileProvider.notifier)
+                            .removeWishlistItem(item.id);
+                      },
+                      onAdd: () {
+                        addProductToCart(context, ref, product);
+                      },
+                      onIncrement: () {
+                        ref
+                            .read(cartProvider.notifier)
+                            .incrementQuantity(
+                              '${product.seller.shopId}::${item.productId}',
+                            );
+                      },
+                      onDecrement: () {
+                        ref
+                            .read(cartProvider.notifier)
+                            .decrementQuantity(
+                              '${product.seller.shopId}::${item.productId}',
+                            );
+                      },
+                    );
+                  },
+                ));
   }
 }
 

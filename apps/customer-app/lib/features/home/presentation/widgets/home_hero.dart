@@ -34,6 +34,7 @@ class HomeHeroDelegate extends SliverPersistentHeaderDelegate {
     required Widget header,
     required Widget Function(Widget searchSlot) tabsBuilder,
     required Widget search,
+    bool showBanner = true,
   }) {
     final r = context.r;
     final scaler = MediaQuery.textScalerOf(context);
@@ -43,7 +44,9 @@ class HomeHeroDelegate extends SliverPersistentHeaderDelegate {
       tabsHeight: r.rw(HomeFolderTabsPanel.tabHeight),
       panelGap: r.rw(12),
       searchHeight: HomeSearchBar.heightFor(context),
-      contentHeight: math.max(r.rw(160), scaler.scale(r.rw(140))),
+      contentHeight: showBanner
+          ? math.max(r.rw(160), scaler.scale(r.rw(140)))
+          : 0,
       side: r.rw(8),
       bannerBuilder: bannerBuilder,
       header: header,

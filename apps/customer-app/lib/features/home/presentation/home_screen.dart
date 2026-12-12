@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,6 +31,7 @@ import 'widgets/home_hero.dart';
 import 'widgets/home_search_bar.dart';
 import 'widgets/home_search_overlay.dart';
 import 'widgets/home_sponsored_banner.dart';
+import 'widgets/home_tab_body.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -43,6 +45,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   late final FocusNode _searchFocus;
   late final ScrollController _scrollController;
   final LayerLink _searchLayerLink = LayerLink();
+  HomeTab _tab = HomeTab.nearbyDeals;
+
+  bool get _onDeals => _tab == HomeTab.nearbyDeals;
 
   @override
   void initState() {
@@ -151,10 +156,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           builder: (context, value, _) {
             final showResults = value.text.trim().isNotEmpty;
             return PopScope(
-              canPop: !showResults,
+              canPop: !showResults && _onDeals,
               onPopInvokedWithResult: (didPop, _) {
-                if (!didPop) {
+                if (didPop) return;
+                if (showResults) {
                   _clearQuery();
+                } else {
+                  setState(() => _tab = HomeTab.nearbyDeals);
                 }
               },
               child: Stack(
@@ -175,16 +183,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           delegate: _hero(context),
                         ),
                         SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.only(top: r.rh(18)),
-                            child: HomeCategoryRow(
-                              items: categories,
-                              selectedIndex: 0,
+                          child: HomeTabBody(
+                            tab: _tab,
+                            deals: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: EdgeInsets.only(top: r.rh(18)),
+                                  child: HomeCategoryRow(
+                                    items: categories,
+                                    selectedIndex: 0,
+                                  ),
+                                ),
+                                HomeDiscoveryFeed(onBrandTap: _submit),
+                              ],
                             ),
                           ),
-                        ),
-                        SliverToBoxAdapter(
-                          child: HomeDiscoveryFeed(onBrandTap: _submit),
                         ),
                       ],
                     ),
@@ -213,24 +227,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   HomeHeroDelegate _hero(BuildContext context) => HomeHeroDelegate.of(
     context,
-    bannerBuilder: (headerInset, contentHeight) => Consumer(
-      builder: (context, ref, _) {
-        final ads = watchHomeBanners(ref, onAdTap: _onAdTap);
-        return HomeSponsoredBanner(
-          banners: ads.banners,
-          isLoading: ads.isLoading,
-          headerInset: headerInset,
-          contentHeight: contentHeight,
-        );
-      },
+    showBanner: _onDeals,
+    bannerBuilder: (headerInset, contentHeight) => Stack(
+      children: [
+        Offstage(
+          offstage: !_onDeals,
+          child: Consumer(
+            builder: (context, ref, _) {
+              final ads = watchHomeBanners(ref, onAdTap: _onAdTap);
+              return HomeSponsoredBanner(
+                banners: ads.banners,
+                isLoading: ads.isLoading,
+                headerInset: headerInset,
+                // The slides keep their size while hidden on other tabs.
+                contentHeight: math.max(contentHeight, context.r.rw(160)),
+                active: _onDeals,
+              );
+            },
+          ),
+        ),
+        if (!_onDeals) Container(height: headerInset, color: AppColors.navy),
+      ],
     ),
     header: HomeTopBar(
       onHero: true,
       onLocationTap: () => showLocationPickerSheet(context),
     ),
     tabsBuilder: (searchSlot) => HomeFolderTabsPanel(
-      tabs: homeFolderTabs(context),
-      selectedIndex: 0,
+      tabs: homeFolderTabs(context, (tab) => setState(() => _tab = tab)),
+      selectedIndex: _tab.index,
       child: searchSlot,
     ),
     search: CompositedTransformTarget(

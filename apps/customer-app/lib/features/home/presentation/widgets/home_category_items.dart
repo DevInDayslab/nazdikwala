@@ -6,6 +6,7 @@ import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import 'home_category_row.dart';
 import 'home_folder_tabs.dart';
+import 'home_tab_body.dart';
 
 List<HomeCategoryItem> homeCategoryItems(BuildContext context) {
   return [
@@ -69,38 +70,23 @@ List<HomeCategoryItem> homeCategoryItems(BuildContext context) {
   ];
 }
 
-List<HomeFolderTab> homeFolderTabs(BuildContext context) {
-  void comingSoon(String feature) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$feature is coming soon')));
-  }
-
+List<HomeFolderTab> homeFolderTabs(
+  BuildContext context,
+  ValueChanged<HomeTab> onSelect,
+) {
+  const images = {
+    HomeTab.nearbyDeals: HomeCategoryAssets.nearbyDeals,
+    HomeTab.globalSearch: HomeCategoryAssets.globalSearch,
+    HomeTab.buySell: HomeCategoryAssets.buySell,
+    HomeTab.favourites: HomeCategoryAssets.favourites,
+    HomeTab.emergency: HomeCategoryAssets.emergency,
+  };
   return [
-    HomeFolderTab(
-      label: 'Nearby Deals',
-      imageAsset: HomeCategoryAssets.nearbyDeals,
-      onTap: () => context.push(AppRoutes.shopsNearYou),
-    ),
-    HomeFolderTab(
-      label: 'Global Search',
-      imageAsset: HomeCategoryAssets.globalSearch,
-      onTap: () => comingSoon('Global Search'),
-    ),
-    HomeFolderTab(
-      label: 'Buy / Sell',
-      imageAsset: HomeCategoryAssets.buySell,
-      onTap: () => comingSoon('Buy / Sell'),
-    ),
-    HomeFolderTab(
-      label: 'Favourites',
-      imageAsset: HomeCategoryAssets.favourites,
-      onTap: () => context.push(AppRoutes.profileWishlist),
-    ),
-    HomeFolderTab(
-      label: 'Emergency Services',
-      imageAsset: HomeCategoryAssets.emergency,
-      onTap: () => comingSoon('Emergency Services'),
-    ),
+    for (final tab in HomeTab.values)
+      HomeFolderTab(
+        label: tab.title,
+        imageAsset: images[tab],
+        onTap: () => onSelect(tab),
+      ),
   ];
 }
