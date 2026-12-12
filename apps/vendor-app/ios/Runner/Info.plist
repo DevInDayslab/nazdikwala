@@ -37,7 +37,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Gloxal needs camera access so you can take your shop storefront photo.</string>
+	<string>Gloxal needs camera access to take your shop photos and to scan the Billing Baba QR code.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Gloxal needs your location to place your shop accurately for nearby customers.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

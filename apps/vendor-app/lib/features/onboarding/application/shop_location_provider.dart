@@ -102,6 +102,17 @@ class ShopLocationNotifier extends Notifier<ShopLocationState> {
       await openAppSettingsForLocation();
       return;
     }
+    if (state.status == ShopLocationStatus.serviceDisabled) {
+      await ref.read(locationSwitchProvider).promptEnable();
+    }
+    await detectAndStore(forceRefresh: true);
+  }
+
+  /// Picks up a change made in Settings, without raising another prompt.
+  Future<void> recheckAfterResume() async {
+    if (!state.needsLocationRecovery || state.isBusy) return;
+    if (!await _device.isServiceEnabled()) return;
+    if (!await ref.read(locationSwitchProvider).hasPermission()) return;
     await detectAndStore(forceRefresh: true);
   }
 
@@ -140,5 +151,5 @@ class ShopLocationNotifier extends Notifier<ShopLocationState> {
 
 final shopLocationProvider =
     NotifierProvider<ShopLocationNotifier, ShopLocationState>(
-  ShopLocationNotifier.new,
-);
+      ShopLocationNotifier.new,
+    );

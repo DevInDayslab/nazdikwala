@@ -23,7 +23,8 @@ class ShopSetupScreen extends ConsumerStatefulWidget {
   ConsumerState<ShopSetupScreen> createState() => _ShopSetupScreenState();
 }
 
-class _ShopSetupScreenState extends ConsumerState<ShopSetupScreen> {
+class _ShopSetupScreenState extends ConsumerState<ShopSetupScreen>
+    with WidgetsBindingObserver {
   late final TextEditingController _storeNameController;
 
   bool get _hasStoreName => _storeNameController.text.trim().isNotEmpty;
@@ -31,13 +32,16 @@ class _ShopSetupScreenState extends ConsumerState<ShopSetupScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _storeNameController = TextEditingController();
     _storeNameController.addListener(() {
       if (mounted) setState(() {});
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final draftName = ref.read(vendorOnboardingDraftProvider).shopName;
-      final savedName = ref.read(vendorProfileLocalStoreProvider).loadShopName();
+      final savedName = ref
+          .read(vendorProfileLocalStoreProvider)
+          .loadShopName();
       final initialName = draftName?.trim().isNotEmpty == true
           ? draftName!.trim()
           : (savedName ?? '');
@@ -49,7 +53,15 @@ class _ShopSetupScreenState extends ConsumerState<ShopSetupScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(shopLocationProvider.notifier).recheckAfterResume();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _storeNameController.dispose();
     super.dispose();
   }
@@ -116,22 +128,23 @@ class _ShopSetupScreenState extends ConsumerState<ShopSetupScreen> {
                 Padding(
                   padding: r.screenPadding,
                   child: _NextButton(
-                    enabled: _hasStoreName &&
+                    enabled:
+                        _hasStoreName &&
                         locationState.status == ShopLocationStatus.ready,
                     onPressed: () {
                       final shopName = _storeNameController.text.trim();
                       if (shopName.isEmpty) return;
-                      ref.read(vendorProfileLocalStoreProvider).saveShopName(
-                            shopName,
-                          );
-                      ref.read(vendorOnboardingDraftProvider.notifier).update(
+                      ref
+                          .read(vendorProfileLocalStoreProvider)
+                          .saveShopName(shopName);
+                      ref
+                          .read(vendorOnboardingDraftProvider.notifier)
+                          .update(
                             (draft) => draft.copyWith(shopName: shopName),
                           );
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => StoreBannerScreen(
-                            shopName: shopName,
-                          ),
+                          builder: (_) => StoreBannerScreen(shopName: shopName),
                         ),
                       );
                     },
@@ -411,9 +424,13 @@ class _LocationMapCard extends ConsumerWidget {
                             ),
                           ),
                           child: Text(
-                            state.status == ShopLocationStatus.permanentlyDenied
-                                ? 'Open settings'
-                                : 'Retry',
+                            switch (state.status) {
+                              ShopLocationStatus.permanentlyDenied =>
+                                'Open settings',
+                              ShopLocationStatus.serviceDisabled => 'Turn on',
+                              ShopLocationStatus.denied => 'Allow access',
+                              _ => 'Retry',
+                            },
                             style: GoogleFonts.inter(
                               fontSize: r.sp(13),
                               fontWeight: FontWeight.w700,

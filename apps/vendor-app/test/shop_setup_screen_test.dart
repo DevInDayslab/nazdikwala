@@ -225,7 +225,7 @@ void main() {
       expect(find.text('Location permission needed'), findsOneWidget);
       expect(find.byKey(const Key('location_retry')), findsOneWidget);
       expect(find.byKey(const Key('location_select_manually')), findsOneWidget);
-      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Allow access'), findsOneWidget);
       expect(find.text('Select manually'), findsOneWidget);
 
       final next = tester.widget<ElevatedButton>(
