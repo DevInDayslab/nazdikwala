@@ -22,6 +22,17 @@
         "dev"
       ],
       "port": 3002
+    },
+    {
+      "name": "gloxal-backend",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "run",
+        "--filter",
+        "backend",
+        "dev"
+      ],
+      "port": 8080
     }
   ]
 }

@@ -18,6 +18,7 @@ import '../../bookings/application/bookings_provider.dart';
 import '../../notifications/application/push_notifications_provider.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../orders/data/orders_mock_data.dart';
+import '../../events/application/saved_events_provider.dart';
 import '../application/profile_provider.dart';
 import 'widgets/profile_widgets.dart';
 import '../../home/presentation/widgets/home_bottom_nav.dart';
@@ -98,7 +99,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ? profile.ordersCount
         : (OrdersMockData.activeOrders.length +
               OrdersMockData.pastOrders.length);
-    final savedCount = profile.savedItemsCount;
     final tableBookings = AppConfig.useApi
         ? ref.watch(customerTableBookingsProvider)
         : null;
@@ -184,8 +184,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               VGapPx(14),
               ProfileQuickStats(
                 ordersCount: ordersCount,
-                wishlistCount: savedCount,
-                wishlistLabel: AppConfig.useApi ? 'Saved' : 'Wishlist',
+                wishlistCount:
+                    profile.favorites.length +
+                    profile.wishlist.length +
+                    ref.watch(savedEventsProvider).length,
+                wishlistLabel: 'Saved',
                 ordersLoading: ordersLoading,
                 onOrdersTap: () => context.push(AppRoutes.orders),
                 onWishlistTap: () => context.push(AppRoutes.profileWishlist),
@@ -234,21 +237,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     onTap: () => context.push(AppRoutes.profileAddresses),
                   ),
                   ProfileMenuItem(
-                    label: AppConfig.useApi ? 'Saved shops' : 'Wishlist',
-                    subtitle: AppConfig.useApi
-                        ? '$savedCount saved'
-                        : '$savedCount items',
+                    label: 'Saved',
+                    subtitle: 'Shops, products and events',
                     icon: LucideIcons.heart,
                     onTap: () => context.push(AppRoutes.profileWishlist),
                   ),
-                  if (AppConfig.useApi)
-                    ProfileMenuItem(
-                      label: 'Wishlist',
-                      subtitle: '${profile.wishlist.length} items',
-                      icon: LucideIcons.bookmark,
-                      onTap: () =>
-                          context.push(AppRoutes.profileProductWishlist),
-                    ),
                   if (AppConfig.useApi)
                     ProfileMenuItem(
                       label: 'Event tickets',
@@ -292,19 +285,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       onChanged: ref
                           .read(profileProvider.notifier)
                           .toggleOffersAndDeals,
-                    ),
-                  ),
-                  ProfileMenuItem(
-                    label: 'SMS alerts',
-                    subtitle: 'Important account messages',
-                    icon: LucideIcons.messageSquare,
-                    showChevron: false,
-                    trailing: Switch.adaptive(
-                      value: profile.preferences.smsAlerts,
-                      activeTrackColor: AppColors.homeNavActive,
-                      onChanged: ref
-                          .read(profileProvider.notifier)
-                          .toggleSmsAlerts,
                     ),
                   ),
                 ],

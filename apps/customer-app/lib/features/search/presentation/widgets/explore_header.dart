@@ -5,6 +5,7 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../home/presentation/location_picker_sheet.dart';
 import '../../../home/presentation/widgets/home_folder_tabs.dart';
 import '../../../home/presentation/widgets/home_header.dart';
+import '../../../home/presentation/widgets/home_search_bar.dart';
 
 /// Pinned header for Explore and Categories: the folder tabs wrapped around
 /// the search bar. It stays at full size while the page scrolls under it.
@@ -29,15 +30,11 @@ class ExploreHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   static double extentFor(BuildContext context) {
     final r = context.r;
-    final scaler = MediaQuery.textScalerOf(context);
-    final fieldHeight = scaler.scale(r.sp(14)) * 1.2 + r.rh(14);
-    final searchHeight =
-        r.rh(4) + (fieldHeight > r.rw(32) ? fieldHeight : r.rw(32)) + 2;
     return HomeTopBar.heightFor(context) +
         r.rh(8) +
         r.rw(HomeFolderTabsPanel.tabHeight) +
         r.rw(24) +
-        searchHeight +
+        HomeSearchBar.heightFor(context) +
         r.rh(12);
   }
 
@@ -72,7 +69,14 @@ class ExploreHeaderDelegate extends SliverPersistentHeaderDelegate {
                   minTabWidth: 96,
                   tabs: tabs,
                   selectedIndex: selectedIndex,
-                  child: searchBar,
+                  // Same size and side inset as the Home search bar.
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: context.r.rw(8)),
+                    child: SizedBox(
+                      height: HomeSearchBar.heightFor(context),
+                      child: searchBar,
+                    ),
+                  ),
                 ),
               ],
             ),

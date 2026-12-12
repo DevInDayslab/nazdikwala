@@ -8,6 +8,7 @@ class InboxNotification {
     required this.type,
     required this.title,
     required this.body,
+    this.orderId,
     this.readAt,
     this.createdAt,
   });
@@ -18,6 +19,7 @@ class InboxNotification {
       type: json['type'] as String? ?? 'SYSTEM',
       title: json['title'] as String? ?? '',
       body: json['body'] as String? ?? '',
+      orderId: (json['data'] as Map?)?['orderId'] as String?,
       readAt: json['readAt'] as String?,
       createdAt: json['createdAt'] as String?,
     );
@@ -27,6 +29,9 @@ class InboxNotification {
   final String type;
   final String title;
   final String body;
+
+  /// The order this alert is about, when it is about one.
+  final String? orderId;
   final String? readAt;
   final String? createdAt;
 
@@ -35,6 +40,7 @@ class InboxNotification {
     String? type,
     String? title,
     String? body,
+    String? orderId,
     String? readAt,
     String? createdAt,
   }) {
@@ -43,6 +49,7 @@ class InboxNotification {
       type: type ?? this.type,
       title: title ?? this.title,
       body: body ?? this.body,
+      orderId: orderId ?? this.orderId,
       readAt: readAt ?? this.readAt,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -74,9 +81,10 @@ final notificationsRepositoryProvider = Provider<NotificationsRepository>((
 });
 
 final notificationInboxProvider =
-    AsyncNotifierProvider<NotificationInboxNotifier, List<InboxNotification>>(
-      NotificationInboxNotifier.new,
-    );
+    AsyncNotifierProvider.autoDispose<
+      NotificationInboxNotifier,
+      List<InboxNotification>
+    >(NotificationInboxNotifier.new);
 
 class NotificationInboxNotifier extends AsyncNotifier<List<InboxNotification>> {
   @override

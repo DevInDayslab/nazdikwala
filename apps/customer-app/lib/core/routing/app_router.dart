@@ -35,6 +35,7 @@ import '../../features/profile/presentation/premium_upgrade_screen.dart';
 import '../../features/profile/presentation/profile_screens.dart';
 import '../../features/profile/presentation/wallet_screen.dart';
 import '../../features/search/presentation/search_screen.dart';
+import '../../features/search/presentation/search_results_screen.dart';
 import '../../features/events/presentation/events_screen.dart';
 import '../../features/events/presentation/event_detail_screen.dart';
 import '../../features/events/presentation/my_tickets_screen.dart';
@@ -161,6 +162,15 @@ GoRouter createAppRouter({
       GoRoute(
         path: AppRoutes.notifications,
         builder: (context, state) => wrap(const NotificationsScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.searchResults,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => wrap(
+          SearchResultsScreen(
+            initialQuery: state.uri.queryParameters['q'] ?? '',
+          ),
+        ),
       ),
       GoRoute(
         path: AppRoutes.messages,
@@ -391,7 +401,7 @@ GoRouter createAppRouter({
                     path: 'product-wishlist',
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) =>
-                        wrap(const ProductWishlistScreen()),
+                        wrap(const WishlistScreen(showProducts: true)),
                   ),
                   GoRoute(
                     path: 'inbox',

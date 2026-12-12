@@ -128,3 +128,22 @@ final exploreDebouncedSearchQueryProvider =
     NotifierProvider<DebouncedSearchQueryNotifier, String>(
       DebouncedSearchQueryNotifier.new,
     );
+
+/// A query waiting for the Explore tab to run it.
+class PendingSearchQueryNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String query) => state = query;
+
+  String? take() {
+    final query = state;
+    state = null;
+    return query;
+  }
+}
+
+final pendingSearchQueryProvider =
+    NotifierProvider<PendingSearchQueryNotifier, String?>(
+      PendingSearchQueryNotifier.new,
+    );

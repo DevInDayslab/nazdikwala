@@ -19,6 +19,7 @@ import '../../discovery/presentation/premium_radius_chips.dart';
 import '../../home/data/home_feed_models.dart';
 import '../../home/presentation/widgets/home_bottom_nav.dart';
 import '../../home/presentation/widgets/home_folder_tabs.dart';
+import '../../home/presentation/widgets/home_search_bar.dart';
 import '../../shell/presentation/main_tab_scope.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../profile/application/profile_provider.dart';
@@ -32,12 +33,10 @@ import '../../cart/application/cart_provider.dart';
 import '../../cart/presentation/cart_navigation.dart';
 import '../../home/presentation/widgets/home_feed_sections.dart';
 import '../../products/presentation/widgets/product_tile.dart';
-import 'shop_qr_scanner_modal.dart';
 import 'widgets/explore_feed_widgets.dart';
 import 'widgets/explore_grid.dart';
 import 'widgets/explore_header.dart';
 import 'widgets/search_body.dart';
-import 'widgets/search_input_bar.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -296,16 +295,21 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     }
     final isPremium = ref.watch(isPremiumProvider);
 
-    final searchBar = Padding(
-      padding: EdgeInsets.symmetric(horizontal: context.r.rw(4)),
-      child: SearchInputBar(
-        controller: _controller,
-        focusNode: _focusNode,
-        hints: [_searchHint(_selectedChip)],
-        onSubmitted: _submit,
-        onChanged: _onQueryChanged,
-        onQrTap: () => ShopQrScannerModal.show(context),
-      ),
+    // A query spoken on another tab, searched as soon as this one shows.
+    if (ref.watch(pendingSearchQueryProvider) != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final query = ref.read(pendingSearchQueryProvider.notifier).take();
+        if (query != null) _submit(query);
+      });
+    }
+
+    final searchBar = HomeSearchBar(
+      controller: _controller,
+      focusNode: _focusNode,
+      hint: _searchHint(_selectedChip),
+      onSubmitted: _submit,
+      onChanged: _onQueryChanged,
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(

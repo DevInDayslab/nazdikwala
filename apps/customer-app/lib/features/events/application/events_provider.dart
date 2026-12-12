@@ -8,11 +8,7 @@ final localEventsProvider = FutureProvider<List<LocalEvent>>((ref) async {
   if (!AppConfig.useApi) {
     return EventsMockData.sampleEvents();
   }
-  final events = await ref.watch(eventsRepositoryProvider).listEvents();
-  if (events.isEmpty) {
-    return EventsMockData.sampleEvents();
-  }
-  return events;
+  return ref.watch(eventsRepositoryProvider).listEvents();
 });
 
 final localEventDetailProvider = FutureProvider.family<LocalEvent, String>((

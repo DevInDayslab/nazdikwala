@@ -175,11 +175,16 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
     return refreshDiscovery(ref, params: _queryParams);
   }
 
+  String get _title => switch (widget.initialCategorySlug) {
+    'hotels-stays' || 'pg-rooms' => 'Hotels & Stays',
+    'restaurant-food' => 'Food Near You',
+    _ => _lateNightSelected ? 'Late Night Deals' : 'Shops Near You',
+  };
+
   Widget _buildHeader(AppResponsive r) {
     return Padding(
       padding: r.headerPadding(),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AppBackButton(
             onPressed: () {
@@ -192,39 +197,14 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
           ),
           SizedBox(width: r.headerBackGap),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.initialCategorySlug == 'hotels-stays' ||
-                          widget.initialCategorySlug == 'pg-rooms'
-                      ? 'Hotels & stays'
-                      : _lateNightSelected
-                      ? 'Late Night Deals'
-                      : 'Shops Near You',
-                  style: GoogleFonts.figtree(
-                    fontSize: r.sp(22),
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                    height: 1.15,
-                  ),
-                ),
-                VGapPx(2),
-                Text(
-                  widget.initialCategorySlug == 'hotels-stays' ||
-                          widget.initialCategorySlug == 'pg-rooms'
-                      ? 'Find nearby hotels, PGs, and rooms'
-                      : _lateNightSelected
-                      ? 'Shops open late near you'
-                      : 'Find the best shops around you',
-                  style: GoogleFonts.figtree(
-                    fontSize: r.sp(13),
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.textMuted,
-                    height: 1.3,
-                  ),
-                ),
-              ],
+            child: Text(
+              _title,
+              style: GoogleFonts.figtree(
+                fontSize: context.r.sp(22),
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+                height: 1.15,
+              ),
             ),
           ),
         ],
@@ -370,6 +350,12 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
                       VGapPx(12),
                       ShopsFilterChips(
                         selected: _selectedFilter,
+                        // Deals is offered only when some shop has one.
+                        showDeals:
+                            discovery.asData?.value.vendors.any(
+                              (v) => v.offer?.trim().isNotEmpty ?? false,
+                            ) ??
+                            false,
                         onSelected: (value) =>
                             setState(() => _selectedFilter = value),
                       ),

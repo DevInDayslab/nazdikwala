@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/theme/app_text.dart';
 import '../../data/messages_models.dart';
 import 'conversation_avatar.dart';
 
@@ -20,28 +19,34 @@ class MessagesListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final avatarSize = r.rw(52);
+    final avatarSize = r.rw(48);
     final isUnread = conversation.hasUnread;
     final unreadCount = conversation.unreadCount;
+    final preview = conversation.lastMessagePreview.trim();
+    final radius = BorderRadius.circular(r.radiusLg);
+
     return Material(
-      color: isUnread
-          ? AppColors.homeNavActive.withValues(alpha: 0.03)
-          : Colors.transparent,
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: r.rw(14),
-            vertical: r.rh(13),
+        borderRadius: radius,
+        child: Ink(
+          padding: EdgeInsets.all(r.rw(12)),
+          decoration: BoxDecoration(
+            color: isUnread ? AppColors.navySoft : AppColors.surface,
+            borderRadius: radius,
+            border: Border.all(
+              color: isUnread ? AppColors.navySoft : AppColors.border,
+            ),
           ),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ConversationAvatar(
                 conversation: conversation,
                 size: avatarSize,
                 showOnlineIndicator:
-                    conversation.kind == ConversationKind.seller,
+                    conversation.kind == ConversationKind.seller &&
+                    conversation.isOnline,
               ),
               HGapPx(12),
               Expanded(
@@ -55,71 +60,45 @@ class MessagesListTile extends StatelessWidget {
                             conversation.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.figtree(
-                              fontSize: r.sp(15),
-                              fontWeight: isUnread
-                                  ? FontWeight.w800
-                                  : FontWeight.w700,
-                              color: AppColors.textPrimary,
-                            ),
+                            style: AppText.title(context),
                           ),
                         ),
                         HGapPx(8),
                         Text(
                           conversation.timeLabel,
-                          style: GoogleFonts.figtree(
-                            fontSize: r.sp(11),
-                            fontWeight: isUnread
-                                ? FontWeight.w700
-                                : FontWeight.w500,
+                          style: AppText.caption(
+                            context,
                             color: isUnread
-                                ? AppColors.homeNavActive
+                                ? AppColors.brandOrange
                                 : AppColors.textMuted,
                           ),
                         ),
                       ],
                     ),
-                    VGapPx(6),
+                    VGapPx(4),
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: Text(
-                            conversation.lastMessagePreview,
+                            preview.isEmpty ? 'No messages yet' : preview,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.figtree(
-                              fontSize: r.sp(12),
-                              fontWeight: isUnread
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
+                            style: AppText.caption(
+                              context,
                               color: isUnread
-                                  ? AppColors.textSecondary
-                                  : AppColors.textMuted,
-                              height: 1.35,
+                                  ? AppColors.textPrimary
+                                  : AppColors.textSecondary,
                             ),
                           ),
                         ),
                         if (isUnread) ...[
                           HGapPx(8),
-                          Container(
-                            constraints: BoxConstraints(minWidth: r.rw(20)),
-                            height: r.rw(20),
-                            padding: EdgeInsets.symmetric(horizontal: r.rw(6)),
-                            decoration: BoxDecoration(
-                              color: AppColors.homeNavActive,
-                              borderRadius: BorderRadius.circular(r.rw(999)),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
+                          Badge(
+                            backgroundColor: AppColors.brandOrange,
+                            label: Text(
                               unreadCount > 99
                                   ? '99+'
                                   : '${unreadCount > 0 ? unreadCount : 1}',
-                              style: GoogleFonts.figtree(
-                                fontSize: r.sp(10),
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
                             ),
                           ),
                         ],
@@ -127,12 +106,6 @@ class MessagesListTile extends StatelessWidget {
                     ),
                   ],
                 ),
-              ),
-              HGapPx(4),
-              Icon(
-                LucideIcons.chevronRight,
-                size: r.sp(16),
-                color: AppColors.textMuted.withValues(alpha: 0.7),
               ),
             ],
           ),

@@ -23,6 +23,24 @@ export class NotificationDispatchService {
     private readonly whatsapp: WhatsAppService,
   ) {}
 
+  private async isMuted(input: NotificationInput) {
+    // A vendor's new order must always ring.
+    const optional =
+      (input.type === "ORDER_UPDATE" && input.data?.type !== "new_order") ||
+      input.type === "PROMOTION";
+    if (!optional) return false;
+
+    try {
+      const [user] = await this.repos.user.getByIds([input.userId]);
+      if (!user) return false;
+      return input.type === "PROMOTION"
+        ? !user.offersEnabled
+        : !user.orderUpdatesEnabled;
+    } catch {
+      return false;
+    }
+  }
+
   async notify(input: NotificationInput) {
     const notification = await this.repos.notification.create({
       userId: input.userId,
@@ -31,6 +49,9 @@ export class NotificationDispatchService {
       body: input.body,
       data: input.data,
     });
+
+    // Switched off in settings: it stays in the inbox, but nothing is sent.
+    if (await this.isMuted(input)) return notification;
 
     try {
       const tokens = await this.repos.device.listActiveTokensForUser(

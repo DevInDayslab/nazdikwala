@@ -343,10 +343,6 @@ class ProfileNotifier extends Notifier<ProfileState> {
     return updateNotificationPreferences(offersAndDeals: value);
   }
 
-  Future<void> toggleSmsAlerts(bool value) {
-    return updateNotificationPreferences(smsAlerts: value);
-  }
-
   Future<void> addAddress(SavedAddress address) async {
     final duplicate = _findDuplicateAddress(address);
     if (duplicate != null) {

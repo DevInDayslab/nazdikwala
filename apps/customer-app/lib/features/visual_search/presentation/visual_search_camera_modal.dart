@@ -15,19 +15,24 @@ import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../home/presentation/widgets/home_card_image.dart';
+import '../../search/presentation/shop_qr_scanner_modal.dart';
 import '../data/visual_search_repository.dart';
 import 'widgets/camera_scan_chrome.dart';
 
 class VisualSearchCameraModal extends ConsumerStatefulWidget {
   const VisualSearchCameraModal({super.key});
 
-  static Future<void> show(BuildContext context) {
-    return Navigator.of(context, rootNavigator: true).push<void>(
+  static Future<void> show(BuildContext context) async {
+    final scanQr = await Navigator.of(context, rootNavigator: true).push<bool>(
       MaterialPageRoute(
         fullscreenDialog: true,
         builder: (_) => const VisualSearchCameraModal(),
       ),
     );
+    // Opened after this one closes, so only one screen holds the camera.
+    if (scanQr == true && context.mounted) {
+      await ShopQrScannerModal.show(context);
+    }
   }
 
   @override
@@ -255,6 +260,25 @@ class _VisualSearchCameraModalState
             flashOn: _flashOn,
             onClose: () => Navigator.of(context).pop(),
             onToggleFlash: _toggleFlash,
+          ),
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: Padding(
+                padding: EdgeInsets.only(top: r.rh(8)),
+                child: FilledButton.icon(
+                  key: const Key('visual-search-scan-qr'),
+                  onPressed: () => Navigator.of(context).pop(true),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.black54,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(48, 40),
+                  ),
+                  icon: const Icon(LucideIcons.qrCode, size: 18),
+                  label: const Text('Scan shop QR'),
+                ),
+              ),
+            ),
           ),
           Align(
             alignment: Alignment.bottomCenter,

@@ -19,6 +19,9 @@ abstract final class AppRoutes {
   static String eventDetailPath(String eventId) => '/home/events/$eventId';
   static const punjabiDhaba = '/home/food/punjabi-dhaba';
   static const search = '/search';
+  static const searchResults = '/find';
+  static String searchResultsPath(String query) =>
+      Uri(path: searchResults, queryParameters: {'q': query}).toString();
   static const categories = '/categories';
   static const orders = '/profile/orders';
   static String rateOrderPath(String orderId) =>

@@ -11,6 +11,7 @@ abstract final class AppColors {
   static const textSecondary = Color(0xFF6B7280);
   static const textMuted = Color(0xFF9CA3AF);
   static const border = Color(0xFFE5E7EB);
+
   /// Dark tabbed header: the sky behind the tabs, and the lit panel that the
   /// selected tab runs into.
   static const headerTop = Color(0xFF0A0D29);

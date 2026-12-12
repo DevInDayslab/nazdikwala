@@ -20,6 +20,7 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({
+    type: "SYSTEM" as "SYSTEM" | "PROMOTION",
     role: "CUSTOMER",
     title: "",
     body: "",
@@ -47,12 +48,13 @@ export default function NotificationsPage() {
     setBroadcastResult(null);
     try {
       const result = await broadcastNotification({
+        type: form.type,
         role: form.role,
         title: form.title,
         body: form.body,
       });
       setBroadcastResult(`Sent to ${result.sent} users via FCM.`);
-      setForm({ role: form.role, title: "", body: "" });
+      setForm({ ...form, title: "", body: "" });
       await load();
     } catch (err) {
       setError(getApiErrorMessage(err));
@@ -75,6 +77,15 @@ export default function NotificationsPage() {
             <option value="CUSTOMER">Customers</option>
             <option value="VENDOR">Vendors</option>
             <option value="DELIVERY_PARTNER">Delivery partners</option>
+          </select>
+          <select
+            value={form.type}
+            onChange={(e) =>
+              setForm({ ...form, type: e.target.value as "SYSTEM" | "PROMOTION" })
+            }
+          >
+            <option value="SYSTEM">Announcement</option>
+            <option value="PROMOTION">Offer or deal</option>
           </select>
           <input
             placeholder="Title"

@@ -37,10 +37,10 @@ class ProductDetailCircleButton extends StatelessWidget {
           onTap: onTap,
           customBorder: const CircleBorder(),
           child: Icon(
-            icon,
+            // Only the save button is ever filled.
+            filled ? Icons.favorite_rounded : icon,
             size: r.sp(17),
             color: filled ? AppColors.error : AppColors.homeNavy,
-            fill: filled ? 1 : 0,
           ),
         ),
       ),

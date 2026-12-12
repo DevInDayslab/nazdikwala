@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../orders/presentation/order_detail_navigation.dart';
 import '../../profile/presentation/widgets/profile_widgets.dart';
 import '../data/notifications_repository.dart';
 
@@ -49,9 +50,13 @@ class NotificationInboxScreen extends ConsumerWidget {
                 final item = items[index];
                 return _InboxTile(
                   item: item,
-                  onTap: () => ref
-                      .read(notificationInboxProvider.notifier)
-                      .markRead(item.id),
+                  onTap: () {
+                    ref
+                        .read(notificationInboxProvider.notifier)
+                        .markRead(item.id);
+                    final orderId = item.orderId;
+                    if (orderId != null) openOrderDetail(orderId);
+                  },
                 );
               },
             ),

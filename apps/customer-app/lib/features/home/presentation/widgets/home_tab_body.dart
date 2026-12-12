@@ -1,16 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
-import '../../../../core/theme/app_text.dart';
-import '../../../profile/presentation/profile_screens.dart';
+import 'home_discovery_tabs.dart';
 
 enum HomeTab {
   nearbyDeals('Nearby Deals'),
-  globalSearch('Global Search'),
-  buySell('Buy / Sell'),
-  favourites('Favourites'),
-  emergency('Emergency Services');
+  topRated('Top Rated'),
+  favourites('Favourites');
 
   const HomeTab(this.title);
   final String title;
@@ -63,28 +59,14 @@ class _HomeTabBodyState extends State<HomeTabBody> {
 
   Widget _content(BuildContext context, HomeTab tab) {
     if (tab == HomeTab.nearbyDeals) return widget.deals;
-    final r = context.r;
     // extendBody reports the floating bar's height as bottom padding.
     final bottom = MediaQuery.paddingOf(context).bottom + 16;
-    if (tab == HomeTab.favourites) {
-      return Padding(
-        padding: EdgeInsets.only(top: r.rw(8), bottom: bottom),
-        child: const SavedList(embedded: true),
-      );
-    }
     return Padding(
-      padding: EdgeInsets.fromLTRB(r.rw(32), r.rw(72), r.rw(32), bottom),
-      child: Column(
-        children: [
-          Icon(Icons.schedule_rounded, size: r.rw(40), color: AppColors.navy),
-          VGapPx(12),
-          Text(
-            '${tab.title} is coming soon',
-            textAlign: TextAlign.center,
-            style: AppText.title(context),
-          ),
-        ],
-      ),
+      padding: EdgeInsets.only(top: context.r.rw(12), bottom: bottom),
+      child: switch (tab) {
+        HomeTab.topRated => const TopRatedTab(),
+        _ => const FavouritesTab(),
+      },
     );
   }
 }

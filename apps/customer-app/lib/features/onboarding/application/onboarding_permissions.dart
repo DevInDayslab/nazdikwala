@@ -51,7 +51,6 @@ Future<void> completeOnboardingSession(
           .updateNotificationPreferences(
             orderUpdates: true,
             offersAndDeals: true,
-            smsAlerts: notificationsEnabled,
           ),
     );
   }

@@ -10,10 +10,11 @@ import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../home/presentation/home_address.dart';
 import '../../home/presentation/location_picker_sheet.dart';
-import '../../home/presentation/widgets/location_picker_widgets.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../application/events_provider.dart';
+import '../application/saved_events_provider.dart';
 import '../data/events_repository.dart';
 import 'events_filters.dart';
 import 'widgets/events_discovery_widgets.dart';
@@ -32,7 +33,6 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
   EventsDateFilter _dateFilter = EventsDateFilter.any;
   EventsPriceFilter _priceFilter = EventsPriceFilter.any;
   int _radiusKm = 5;
-  final _savedIds = <String>{};
 
   @override
   void initState() {
@@ -66,6 +66,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
   List<LocalEvent> _filterEvents(List<LocalEvent> events) {
     final coords = ref.read(currentCoordinatesProvider);
     return events.where((event) {
+      if (!isUpcomingEvent(event)) return false;
       if (!matchesEventCategory(event, _category)) return false;
       if (!matchesDateFilter(event, _dateFilter)) return false;
       if (!matchesPriceFilter(event, _priceFilter)) return false;
@@ -160,8 +161,12 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
     final r = context.r;
     final eventsAsync = ref.watch(localEventsProvider);
     final onboarding = ref.watch(onboardingProvider);
-    final locationLabel = locationPickerTitle(onboarding);
-    final shortLocation = locationLabel.length > 10 ? 'Nearby' : locationLabel;
+    final savedIds = ref.watch(savedEventsProvider);
+    final filtersActive =
+        _category != EventDiscoveryCategory.all ||
+        _dateFilter != EventsDateFilter.any ||
+        _priceFilter != EventsPriceFilter.any ||
+        _radiusKm != 5;
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -170,7 +175,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
         child: Column(
           children: [
             EventsDiscoveryHeader(
-              locationLabel: shortLocation,
+              locationLabel: homeLocationName(onboarding),
               onLocationTap: () => showLocationPickerSheet(context),
             ),
             Expanded(
@@ -194,6 +199,10 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                         ),
                         SliverToBoxAdapter(
                           child: EventsCategoryCarousel(
+                            available: {
+                              for (final event in events.where(isUpcomingEvent))
+                                ?inferEventCategoryId(event),
+                            },
                             selected: _category,
                             onSelected: (value) =>
                                 setState(() => _category = value),
@@ -201,6 +210,14 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                         ),
                         SliverToBoxAdapter(
                           child: EventsFilterBar(
+                            onClear: filtersActive
+                                ? () => setState(() {
+                                    _category = EventDiscoveryCategory.all;
+                                    _dateFilter = EventsDateFilter.any;
+                                    _priceFilter = EventsPriceFilter.any;
+                                    _radiusKm = 5;
+                                  })
+                                : null,
                             distanceLabel: 'Within $_radiusKm km',
                             dateLabel: _dateFilterLabel,
                             priceLabel: _priceFilterLabel,
@@ -301,20 +318,14 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                               return EventDiscoveryCard(
                                 event: event,
                                 distanceLabel: _distanceLabel(event),
-                                saved: _savedIds.contains(event.id),
+                                saved: savedIds.contains(event.id),
                                 onTap: () => context.push(
                                   AppRoutes.eventDetailPath(event.id),
                                   extra: event,
                                 ),
-                                onSaveToggle: () {
-                                  setState(() {
-                                    if (_savedIds.contains(event.id)) {
-                                      _savedIds.remove(event.id);
-                                    } else {
-                                      _savedIds.add(event.id);
-                                    }
-                                  });
-                                },
+                                onSaveToggle: () => ref
+                                    .read(savedEventsProvider.notifier)
+                                    .toggle(event.id),
                               );
                             }, childCount: filtered.length),
                           ),

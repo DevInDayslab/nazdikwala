@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/location/geo_distance.dart';
@@ -77,7 +78,25 @@ JobListing _jobFromJson(Map<String, dynamic> json, GeoCoordinates coords) {
     isSponsored:
         json['isSponsored'] as bool? ?? json['isBoosted'] as bool? ?? false,
     adId: json['adId'] as String?,
+    jobType: _jobType(json['employmentType'] as String?),
+    salaryMinor: salaryMax ?? salaryMin ?? 0,
+    distanceKm: jobLat == null || jobLng == null
+        ? null
+        : Geolocator.distanceBetween(
+                coords.latitude,
+                coords.longitude,
+                jobLat,
+                jobLng,
+              ) /
+              1000,
   );
+}
+
+/// "FULL_TIME" and "full-time" both read as "Full-time".
+String _jobType(String? raw) {
+  final text = (raw ?? '').trim().replaceAll(RegExp(r'[_ ]+'), '-');
+  if (text.isEmpty) return '';
+  return text[0].toUpperCase() + text.substring(1).toLowerCase();
 }
 
 String _formatSalary(int? minMinor, int? maxMinor) {

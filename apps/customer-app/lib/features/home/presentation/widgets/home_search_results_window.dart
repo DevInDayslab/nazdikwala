@@ -20,6 +20,7 @@ class HomeSearchResultsWindow extends StatelessWidget {
     this.onResultTap,
     this.onUnlockPremium,
     this.showPremiumUpsell = false,
+    this.fullPage = false,
   });
 
   final String query;
@@ -31,6 +32,9 @@ class HomeSearchResultsWindow extends StatelessWidget {
   final VoidCallback? onUnlockPremium;
   final bool showPremiumUpsell;
 
+  /// Fills the page instead of floating as a card over it.
+  final bool fullPage;
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
@@ -40,28 +44,32 @@ class HomeSearchResultsWindow extends StatelessWidget {
       color: Colors.transparent,
       child: Container(
         width: double.infinity,
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(r.rw(18)),
-          border: Border.all(color: AppColors.border),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.14),
-              blurRadius: r.rw(22),
-              offset: Offset(0, r.rh(8)),
-            ),
-          ],
-        ),
+        constraints: fullPage
+            ? const BoxConstraints.expand()
+            : BoxConstraints(maxHeight: maxHeight),
+        decoration: fullPage
+            ? const BoxDecoration(color: AppColors.surface)
+            : BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(r.rw(18)),
+                border: Border.all(color: AppColors.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.14),
+                    blurRadius: r.rw(22),
+                    offset: Offset(0, r.rh(8)),
+                  ),
+                ],
+              ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(
-                r.rw(14),
+                r.rw(fullPage ? 16 : 14),
                 r.rh(12),
                 r.rw(6),
-                r.rh(8),
+                fullPage ? r.rh(12) : r.rh(8),
               ),
               child: Row(
                 children: [
@@ -81,15 +89,16 @@ class HomeSearchResultsWindow extends StatelessWidget {
                       ),
                     ),
                   ),
-                  IconButton(
-                    onPressed: onClose,
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      LucideIcons.x,
-                      size: r.sp(16),
-                      color: AppColors.textMuted,
+                  if (!fullPage)
+                    IconButton(
+                      onPressed: onClose,
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        LucideIcons.x,
+                        size: r.sp(16),
+                        color: AppColors.textMuted,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -165,7 +174,9 @@ class HomeSearchResultsWindow extends StatelessWidget {
             else
               Flexible(
                 child: ListView.separated(
-                  shrinkWrap: true,
+                  shrinkWrap: !fullPage,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: EdgeInsets.symmetric(vertical: r.rh(6)),
                   itemCount: results.length + (showPremiumUpsell ? 1 : 0),
                   separatorBuilder: (context, index) {
@@ -225,7 +236,7 @@ class _ResultRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: r.rw(12), vertical: r.rh(8)),
+        padding: EdgeInsets.symmetric(horizontal: r.rw(16), vertical: r.rh(8)),
         child: Row(
           children: [
             HomeCardImage(

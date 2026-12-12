@@ -92,11 +92,6 @@ class HomeTopBar extends ConsumerWidget {
               ),
             ),
           ),
-          _CircleIconButton(
-            key: const Key('home-favourites-button'),
-            icon: LucideIcons.heart,
-            onTap: () => context.push(AppRoutes.profileWishlist),
-          ),
           const MessagesIconButton(),
         ],
       ),
@@ -182,37 +177,6 @@ class _AvatarFallback extends StatelessWidget {
       LucideIcons.user,
       color: AppColors.navy,
       size: context.r.iconMd,
-    );
-  }
-}
-
-class _CircleIconButton extends StatelessWidget {
-  const _CircleIconButton({super.key, required this.icon, required this.onTap});
-
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(r.radiusMd),
-      child: SizedBox(
-        width: 48,
-        height: 48,
-        child: Center(
-          child: Container(
-            width: r.rw(34),
-            height: r.rw(34),
-            decoration: BoxDecoration(
-              color: AppColors.navySoft,
-              borderRadius: BorderRadius.circular(r.radiusMd),
-            ),
-            child: Icon(icon, size: r.sp(17), color: AppColors.navy),
-          ),
-        ),
-      ),
     );
   }
 }

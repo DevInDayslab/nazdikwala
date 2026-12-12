@@ -11,8 +11,10 @@ class ShopsFilterChips extends StatelessWidget {
     super.key,
     required this.selected,
     required this.onSelected,
+    this.showDeals = true,
   });
 
+  final bool showDeals;
   final ShopsFilterType selected;
   final ValueChanged<ShopsFilterType> onSelected;
 
@@ -26,6 +28,10 @@ class ShopsFilterChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final filters = [
+      for (final f in _filters)
+        if (showDeals || f.$1 != ShopsFilterType.deals || selected == f.$1) f,
+    ];
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -33,13 +39,13 @@ class ShopsFilterChips extends StatelessWidget {
       padding: r.screenPadding.copyWith(top: 0, bottom: 0),
       child: Row(
         children: [
-          for (var i = 0; i < _filters.length; i++) ...[
+          for (var i = 0; i < filters.length; i++) ...[
             if (i > 0) HGapPx(8),
             _FilterChip(
-              label: _filters[i].$2,
-              icon: _filters[i].$3,
-              isSelected: selected == _filters[i].$1,
-              onTap: () => onSelected(_filters[i].$1),
+              label: filters[i].$2,
+              icon: filters[i].$3,
+              isSelected: selected == filters[i].$1,
+              onTap: () => onSelected(filters[i].$1),
             ),
           ],
         ],
@@ -119,7 +125,7 @@ class ShopsQuickFilterChips extends StatelessWidget {
   final ValueChanged<ShopsQuickFilterType> onSelected;
 
   static const _filters = [
-    (ShopsQuickFilterType.quickFilters, 'Quick Filters'),
+    (ShopsQuickFilterType.quickFilters, 'Clear'),
     (ShopsQuickFilterType.openNow, 'Open Now'),
     (ShopsQuickFilterType.underOneKm, 'Under 1 km'),
     (ShopsQuickFilterType.lateNight, 'Late Night'),
@@ -129,6 +135,10 @@ class ShopsQuickFilterChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final filters = [
+      for (final f in _filters)
+        if (f.$1 != ShopsQuickFilterType.quickFilters || selected.isNotEmpty) f,
+    ];
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -136,13 +146,13 @@ class ShopsQuickFilterChips extends StatelessWidget {
       padding: r.homePadding.copyWith(top: 0, bottom: 0),
       child: Row(
         children: [
-          for (var i = 0; i < _filters.length; i++) ...[
+          for (var i = 0; i < filters.length; i++) ...[
             if (i > 0) HGapPx(8),
             _QuickFilterChip(
-              label: _filters[i].$2,
-              type: _filters[i].$1,
-              isSelected: selected.contains(_filters[i].$1),
-              onTap: () => onSelected(_filters[i].$1),
+              label: filters[i].$2,
+              type: filters[i].$1,
+              isSelected: selected.contains(filters[i].$1),
+              onTap: () => onSelected(filters[i].$1),
             ),
           ],
         ],

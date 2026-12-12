@@ -422,7 +422,7 @@ class ShopCatalogueProductCard extends StatelessWidget {
         tooltip: wishlisted ? 'Remove from wishlist' : 'Save',
         onPressed: onToggleWishlist,
         icon: Icon(
-          wishlisted ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+          wishlisted ? Icons.favorite_rounded : LucideIcons.heart,
           size: r.sp(16),
           color: wishlisted ? AppColors.error : AppColors.textPrimary,
         ),

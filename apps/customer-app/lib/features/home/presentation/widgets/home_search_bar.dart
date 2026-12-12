@@ -1,13 +1,14 @@
-import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
-import '../../../search/presentation/shop_qr_scanner_modal.dart';
+import '../../../visual_search/presentation/visual_search_camera_modal.dart';
+import '../../../search/presentation/voice_search_sheet.dart';
 
 class HomeSearchBar extends StatefulWidget {
   const HomeSearchBar({
@@ -16,12 +17,26 @@ class HomeSearchBar extends StatefulWidget {
     this.focusNode,
     this.onSubmitted,
     this.onChanged,
+    this.onTap,
+    this.hint = 'Search products, shops, places',
+    this.sideInset,
+    this.onBack,
   });
 
   final TextEditingController controller;
   final FocusNode? focusNode;
   final ValueChanged<String>? onSubmitted;
   final ValueChanged<String>? onChanged;
+
+  /// Set when the bar only opens search elsewhere, so it can't be typed in.
+  final VoidCallback? onTap;
+  final String hint;
+
+  /// Space left and right of the pill; pages that place it themselves pass 0.
+  final double? sideInset;
+
+  /// On a search page: a back chevron takes the magnifier's place.
+  final VoidCallback? onBack;
 
   static double heightFor(BuildContext context) {
     final r = context.r;
@@ -36,30 +51,16 @@ class HomeSearchBar extends StatefulWidget {
 }
 
 class _HomeSearchBarState extends State<HomeSearchBar> {
-  static const _placeholders = ['Search products, shops, places'];
-
-  static const _cycleDuration = Duration(seconds: 2);
   static const _animationDuration = Duration(milliseconds: 350);
 
-  int _index = 0;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    if (_placeholders.length < 2) return;
-    _timer = Timer.periodic(_cycleDuration, (_) {
-      if (!mounted) return;
-      setState(() {
-        _index = (_index + 1) % _placeholders.length;
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
+  /// Puts what the user said in the bar and searches it.
+  Future<void> _voiceSearch() async {
+    final words = await VoiceSearchSheet.show(context);
+    if (!mounted || words == null) return;
+    widget.controller
+      ..text = words
+      ..selection = TextSelection.collapsed(offset: words.length);
+    widget.onSubmitted?.call(words);
   }
 
   @override
@@ -72,10 +73,15 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
     );
 
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: r.rw(12)),
+      padding: EdgeInsets.symmetric(horizontal: widget.sideInset ?? r.rw(12)),
       child: Container(
         width: double.infinity,
-        padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(2), r.rw(6), r.rh(2)),
+        padding: EdgeInsets.fromLTRB(
+          r.rw(widget.onBack != null ? 6 : 14),
+          r.rh(2),
+          r.rw(6),
+          r.rh(2),
+        ),
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(r.rw(28)),
@@ -90,16 +96,26 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
         ),
         child: Row(
           children: [
-            GestureDetector(
-              onTap: () => widget.onSubmitted?.call(widget.controller.text),
-              behavior: HitTestBehavior.opaque,
-              child: Icon(
-                LucideIcons.search,
-                size: r.iconMd,
-                color: AppColors.textMuted,
+            if (widget.onBack != null)
+              _BarIcon(
+                key: const Key('search-bar-back'),
+                icon: CupertinoIcons.back,
+                tooltip: 'Back',
+                onTap: widget.onBack!,
+              )
+            else
+              GestureDetector(
+                onTap:
+                    widget.onTap ??
+                    () => widget.onSubmitted?.call(widget.controller.text),
+                behavior: HitTestBehavior.opaque,
+                child: Icon(
+                  LucideIcons.search,
+                  size: r.iconMd,
+                  color: AppColors.textMuted,
+                ),
               ),
-            ),
-            HGapPx(10),
+            HGapPx(widget.onBack != null ? 4 : 10),
             Expanded(
               child: Stack(
                 alignment: Alignment.centerLeft,
@@ -139,8 +155,8 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
                               );
                             },
                             child: Text(
-                              _placeholders[_index],
-                              key: ValueKey(_index),
+                              widget.hint,
+                              key: ValueKey(widget.hint),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: placeholderStyle,
@@ -153,6 +169,8 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
                   TextField(
                     controller: widget.controller,
                     focusNode: widget.focusNode,
+                    readOnly: widget.onTap != null,
+                    onTap: widget.onTap,
                     textInputAction: TextInputAction.search,
                     onSubmitted: widget.onSubmitted,
                     onChanged: widget.onChanged,
@@ -182,18 +200,14 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
               key: const Key('home-search-mic'),
               icon: LucideIcons.mic,
               tooltip: 'Voice search',
-              onTap: () => ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  const SnackBar(content: Text('Voice search is coming soon')),
-                ),
+              onTap: _voiceSearch,
             ),
             const _BarDivider(),
             _BarIcon(
-              key: const Key('home-search-scan'),
-              icon: LucideIcons.scan,
-              tooltip: 'Scan shop QR',
-              onTap: () => ShopQrScannerModal.show(context),
+              key: const Key('home-search-camera'),
+              icon: LucideIcons.camera,
+              tooltip: 'Visual search',
+              onTap: () => VisualSearchCameraModal.show(context),
             ),
           ],
         ),

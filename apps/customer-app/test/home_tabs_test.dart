@@ -2,6 +2,7 @@ import 'package:customer_app/core/config/app_config.dart';
 import 'package:customer_app/core/storage/local_preferences.dart';
 import 'package:customer_app/features/home/presentation/home_screen.dart';
 import 'package:customer_app/features/home/presentation/widgets/home_category_row.dart';
+import 'package:customer_app/features/home/presentation/widgets/home_discovery_tabs.dart';
 import 'package:customer_app/features/profile/presentation/profile_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,19 +44,19 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     }
 
-    await select(3);
+    await select(2);
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.byType(SavedList), findsOneWidget);
     expect(find.byType(HomeCategoryRow), findsNothing);
 
-    await select(2);
-    expect(find.text('Buy / Sell is coming soon'), findsOneWidget);
+    await select(1);
+    expect(find.byType(TopRatedTab), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
     expect(find.byType(SavedList), findsNothing);
 
     await select(0);
     expect(find.byType(HomeCategoryRow), findsOneWidget);
-    expect(find.text('Buy / Sell is coming soon'), findsNothing);
+    expect(find.byType(TopRatedTab), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(minutes: 1));

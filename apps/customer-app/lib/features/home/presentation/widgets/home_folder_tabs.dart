@@ -55,6 +55,16 @@ class HomeFolderTabsPanel extends StatefulWidget {
   static const _panelRadius = 22.0;
   static const _imageSize = 30.0;
 
+  /// How far a tab's side leans from foot to top. The selected one leans more.
+  static const _slant = 8.0;
+  static const _activeSlant = 13.0;
+  static const _corner = 16.0;
+  static const _flare = 16.0;
+
+  /// Room left beside the first and last tab.
+  static const _leading = 2.0;
+  static const _trailing = 8.0;
+
   @override
   State<HomeFolderTabsPanel> createState() => _HomeFolderTabsPanelState();
 }
@@ -112,7 +122,10 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
 
   void _centreSelected() {
     if (!_scroll.hasClients) return;
-    final target = (widget.selectedIndex + 0.5) * _tabWidth - _viewport / 2;
+    final target =
+        context.r.rw(HomeFolderTabsPanel._leading) +
+        (widget.selectedIndex + 0.5) * _tabWidth -
+        _viewport / 2;
     _scroll.animateTo(
       target.clamp(0.0, _scroll.position.maxScrollExtent),
       duration: _duration,
@@ -136,7 +149,10 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
           ? HomeFolderTabsPanel.heroTabHeight
           : HomeFolderTabsPanel.tabHeight,
     );
-    final slant = r.rw(7);
+    final slant = r.rw(HomeFolderTabsPanel._slant);
+    // Over the hero the row starts flush, showing half of a fourth tab.
+    final leading = onHero ? 0.0 : r.rw(HomeFolderTabsPanel._leading);
+    final trailing = onHero ? 0.0 : r.rw(HomeFolderTabsPanel._trailing);
     final tabs = widget.tabs;
     final selected = widget.selectedIndex;
 
@@ -144,7 +160,7 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
       builder: (context, constraints) {
         _viewport = constraints.maxWidth;
         _tabWidth = fitOrScrollItemWidth(
-          available: _viewport,
+          available: _viewport - leading - trailing,
           count: tabs.length,
           minItemWidth: r.rw(
             widget.minTabWidth ??
@@ -153,7 +169,7 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
                     : HomeFolderTabsPanel._minTabWidth),
           ),
         );
-        final total = _tabWidth * tabs.length;
+        final total = leading + _tabWidth * tabs.length + trailing;
         final radius = Radius.circular(r.rw(HomeFolderTabsPanel._panelRadius));
 
         return Column(
@@ -175,14 +191,17 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
                         count: tabs.length,
                         position: _position,
                         slant: slant,
-                        topRadius: r.rw(14),
-                        flare: r.rw(10),
-                        inactiveTop: r.rw(5),
+                        activeSlant: r.rw(HomeFolderTabsPanel._activeSlant),
+                        topRadius: r.rw(HomeFolderTabsPanel._corner),
+                        flare: r.rw(HomeFolderTabsPanel._flare),
+                        leading: leading,
+                        trailing: trailing,
                         onHero: onHero,
                         activeColor: widget.heroColor,
                       ),
                       child: Row(
                         children: [
+                          SizedBox(width: leading),
                           for (var i = 0; i < tabs.length; i++)
                             SizedBox(
                               key: Key('folder-tab-$i'),
@@ -190,7 +209,7 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
                               child: _FolderTabContent(
                                 tab: tabs[i],
                                 selected: i == selected,
-                                topInset: i == selected ? 0 : r.rw(5),
+                                topInset: 0,
                                 onHero: onHero,
                                 sideInset: slant,
                               ),
@@ -230,9 +249,11 @@ class FolderTabsPainter extends CustomPainter {
     required this.count,
     required this.position,
     required this.slant,
+    required this.activeSlant,
     required this.topRadius,
     required this.flare,
-    required this.inactiveTop,
+    this.leading = 0,
+    this.trailing = 0,
     this.onHero = false,
     this.activeColor,
   }) : super(repaint: Listenable.merge([position, activeColor]));
@@ -243,44 +264,46 @@ class FolderTabsPainter extends CustomPainter {
   final int count;
   final Animation<double> position;
   final double slant;
+  final double activeSlant;
   final double topRadius;
   final double flare;
-  final double inactiveTop;
+  final double leading;
+  final double trailing;
 
+  /// One tab. Its sides lean around the line it shares with its neighbour,
+  /// so tabs touch with no gap. The selected one flares into the panel.
   Path _tab(Size size, double at, {required bool active}) {
-    final w = size.width / count;
-    final gap = active ? 0.0 : 2.5;
-    final x0 = w * at + gap;
-    final x1 = w * (at + 1) - gap;
-    final h = size.height;
-    final top = active ? 0.0 : inactiveTop;
-    final tabH = h - top;
-    // Edge tabs keep a straight outer side so they line up with the panel.
-    final leftness = at.clamp(0.0, 1.0);
-    final rightness = (count - 1 - at).clamp(0.0, 1.0);
-    final ls = slant * leftness;
-    final rs = slant * rightness;
-    final lf = active ? flare * leftness : 0.0;
-    final rf = active ? flare * rightness : 0.0;
-    final rt = topRadius;
+    final w = (size.width - leading - trailing) / count;
+    final x0 = leading + w * at;
+    final x1 = x0 + w;
+    // Just above the panel, so the line along the foot stays visible.
+    final h = size.height - 0.6;
+    final s = active ? activeSlant : slant;
+    final f = active ? flare : 0.0;
+    final t = topRadius;
+    final footLeft = x0 - s / 2;
+    final footRight = x1 + s / 2;
+    final topLeft = x0 + s / 2;
+    final topRight = x1 - s / 2;
 
-    final path = Path()..moveTo(x0 - lf, h + (active ? 1 : 0));
-    if (lf > 0) {
-      path.quadraticBezierTo(x0, h, x0 + ls * lf / tabH, h - lf);
-    } else {
-      path.lineTo(x0, h);
+    final path = Path()..moveTo(footLeft - f, h);
+    if (active) {
+      path.quadraticBezierTo(footLeft, h, footLeft + s * f / h, h - f);
     }
     path
-      ..lineTo(x0 + ls - ls * rt / tabH, top + rt)
-      ..quadraticBezierTo(x0 + ls, top, x0 + ls + rt, top)
-      ..lineTo(x1 - rs - rt, top)
-      ..quadraticBezierTo(x1 - rs, top, x1 - rs + rs * rt / tabH, top + rt);
-    if (rf > 0) {
+      ..lineTo(topLeft - s * t / h, t)
+      ..quadraticBezierTo(topLeft, 0, topLeft + t, 0)
+      ..lineTo(topRight - t, 0)
+      ..quadraticBezierTo(topRight, 0, topRight + s * t / h, t);
+    if (active) {
       path
-        ..lineTo(x1 - rs * rf / tabH, h - rf)
-        ..quadraticBezierTo(x1, h, x1 + rf, h + 1);
+        ..lineTo(footRight - s * f / h, h - f)
+        ..quadraticBezierTo(footRight, h, footRight + f, h)
+        // Down into the panel, out of the rim's reach.
+        ..lineTo(footRight + f, h + 3)
+        ..lineTo(footLeft - f, h + 3);
     } else {
-      path.lineTo(x1, h + (active ? 1 : 0));
+      path.lineTo(footRight, h);
     }
     return path..close();
   }
@@ -295,18 +318,45 @@ class FolderTabsPainter extends CustomPainter {
     ],
   ).createShader(bounds);
 
+  /// A card's border: all but gone on its left side, clear on the right.
+  static Shader _rim(
+    Rect bounds,
+    double left,
+    double right, {
+    double hold = 0.15,
+  }) => LinearGradient(
+    colors: [
+      Colors.white.withValues(alpha: left),
+      Colors.white.withValues(alpha: right),
+    ],
+    // Hold the left edge, slant and corner included, at its faintest.
+    stops: [hold, 1],
+  ).createShader(bounds);
+
   @override
   void paint(Canvas canvas, Size size) {
     final rim = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
 
+    Path? before;
     for (var i = 0; i < count; i++) {
-      final path = _tab(size, i.toDouble(), active: false);
-      final bounds = path.getBounds();
+      final whole = _tab(size, i.toDouble(), active: false);
+      final bounds = whole.getBounds();
+      // A tab tucks its foot behind the one to its left.
+      final path = before == null
+          ? whole
+          : Path.combine(PathOperation.difference, whole, before);
+      before = whole;
+      // The selected tab is drawn once, on top; its resting shape would
+      // peek out beside it.
+      if ((i - position.value).abs() < 0.05) continue;
       canvas
         ..drawPath(path, Paint()..shader = _fade(bounds, 0.09, 0.02))
-        ..drawPath(path, rim..shader = _fade(bounds, 0.22, 0.06));
+        ..save()
+        ..clipRect(Rect.fromLTRB(-40, -40, size.width + 40, size.height - 1.3))
+        ..drawPath(path, rim..shader = _rim(bounds, 0, 0.3))
+        ..restore();
     }
 
     final active = _tab(size, position.value, active: true);
@@ -346,16 +396,47 @@ class FolderTabsPainter extends CustomPainter {
       )
       ..restore()
       ..save()
-      // The rim stops short of the foot, so tab and panel stay one shape.
-      ..clipRect(Rect.fromLTRB(-40, -40, size.width + 40, size.height - 2))
-      ..drawPath(active, rim..shader = _fade(bounds, 0.45, 0.1))
+      // No rim under the foot, so tab and panel stay one shape.
+      ..clipRect(Rect.fromLTRB(-40, -40, size.width + 40, size.height))
+      ..drawPath(active, rim..shader = _rim(bounds, 0.14, 0.45))
       ..restore();
+    _footLine(canvas, size, rim);
+  }
+
+  /// The line along the foot of the tabs, right across the header. It leaves
+  /// the selected tab's curves at their own strength and fades outwards.
+  void _footLine(Canvas canvas, Size size, Paint rim) {
+    final w = (size.width - leading - trailing) / count;
+    final reach = activeSlant / 2 + flare;
+    final left = leading + w * position.value - reach;
+    final right = leading + w * (position.value + 1) + reach;
+    final y = size.height - 0.6;
+
+    void line(double from, double to, double fromAlpha, double toAlpha) {
+      if (to <= from) return;
+      canvas.drawLine(
+        Offset(from, y),
+        Offset(to, y),
+        rim
+          ..shader = _rim(
+            Rect.fromLTRB(from, y - 1, to, y + 1),
+            fromAlpha,
+            toAlpha,
+            hold: 0,
+          ),
+      );
+    }
+
+    line(-40, left, 0, 0.14);
+    line(right, size.width + 40, 0.45, 0.12);
   }
 
   @override
   bool shouldRepaint(FolderTabsPainter old) =>
       old.count != count ||
       old.slant != slant ||
+      old.activeSlant != activeSlant ||
+      old.leading != leading ||
       old.flare != flare ||
       old.onHero != onHero ||
       old.activeColor != activeColor;

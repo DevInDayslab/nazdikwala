@@ -8,6 +8,7 @@ import '../../../../core/theme/app_text.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../products/presentation/widgets/product_tile.dart';
 import '../../data/search_models.dart';
+import '../../../../core/widgets/app_save_button.dart';
 
 /// Client-side refinements for the explore feed. Each one only uses data the
 /// tiles already carry, so nothing pretends to filter what it cannot.
@@ -242,53 +243,6 @@ class ExploreNewNearbyRow extends StatelessWidget {
   }
 }
 
-class _FavoriteButton extends StatelessWidget {
-  const _FavoriteButton({required this.isFavorite, required this.onTap});
-
-  final bool isFavorite;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    return Semantics(
-      button: true,
-      label: isFavorite ? 'Remove from favourites' : 'Add to favourites',
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          width: r.rw(26),
-          height: r.rw(26),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.95),
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primaryDark.withValues(alpha: 0.16),
-                blurRadius: r.rw(8),
-                offset: Offset(0, r.rh(2)),
-              ),
-            ],
-          ),
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
-            transitionBuilder: (child, animation) =>
-                ScaleTransition(scale: animation, child: child),
-            child: Icon(
-              LucideIcons.heart,
-              key: ValueKey(isFavorite),
-              size: r.sp(13),
-              fill: isFavorite ? 1 : 0,
-              color: isFavorite ? AppColors.error : AppColors.navy,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Picture-first card for shops, restaurants and services: offer on the
 /// picture, rating on its lower edge, then the name and one line of detail.
 /// Three fit across a phone.
@@ -392,8 +346,8 @@ class ExploreShopCard extends StatelessWidget {
                     Positioned(
                       right: r.rw(5),
                       top: r.rw(5),
-                      child: _FavoriteButton(
-                        isFavorite: isFavorite,
+                      child: AppSaveButton(
+                        saved: isFavorite,
                         onTap: onFavoriteTap!,
                       ),
                     ),

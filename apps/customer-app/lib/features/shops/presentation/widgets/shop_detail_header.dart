@@ -212,10 +212,10 @@ class ShopDetailGlassButton extends StatelessWidget {
                   : Border.all(color: Colors.white.withValues(alpha: 0.6)),
             ),
             child: Icon(
-              icon,
+              // Only the save button is ever filled.
+              filled ? Icons.favorite_rounded : icon,
               size: r.sp(17),
               color: filled ? AppColors.error : AppColors.navy,
-              fill: filled ? 1 : 0,
             ),
           ),
         ),

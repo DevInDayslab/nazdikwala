@@ -47,6 +47,10 @@
 	<string>Camera access is needed to take a profile photo, scan shop QR codes, and identify products.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>We use your location to show nearby shops, delivery times, and local prices.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The microphone is used to hear what you want to search for.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Speech recognition turns your voice into search text.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Photo library access is needed so you can choose a profile picture.</string>
 	<key>UIApplicationSceneManifest</key>

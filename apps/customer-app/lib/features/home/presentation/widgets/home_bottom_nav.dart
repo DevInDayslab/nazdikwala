@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../search/presentation/voice_search_sheet.dart';
 import 'late_night_intro.dart';
 
 enum HomeNavItem { home, search, categories, orders, profile }
@@ -37,12 +38,22 @@ class HomeBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return _NativeIosNav(
-        selected: selected,
-        onSubPage: onSubPage,
-        lateNightOpen: lateNightOpen,
-        onItemSelected: onItemSelected,
-        onLateNightTap: onLateNightTap,
+      return ValueListenableBuilder<bool>(
+        valueListenable: voiceSearchOpen,
+        builder: (context, hidden, child) => Visibility(
+          visible: !hidden,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: child!,
+        ),
+        child: _NativeIosNav(
+          selected: selected,
+          onSubPage: onSubPage,
+          lateNightOpen: lateNightOpen,
+          onItemSelected: onItemSelected,
+          onLateNightTap: onLateNightTap,
+        ),
       );
     }
     return _CustomNav(

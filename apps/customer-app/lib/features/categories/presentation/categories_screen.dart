@@ -13,11 +13,12 @@ import '../../discovery/data/vendor_ui_mapper.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../../home/presentation/widgets/home_bottom_nav.dart';
 import '../../shell/presentation/main_tab_scope.dart';
-import '../../visual_search/presentation/visual_search_camera_modal.dart';
 import '../data/categories_mock_data.dart';
 import '../data/categories_models.dart';
 import '../../search/presentation/widgets/explore_header.dart';
 import 'widgets/categories_widgets.dart';
+import '../../home/presentation/widgets/home_search_bar.dart';
+import '../../search/application/search_provider.dart';
 
 class CategoriesScreen extends ConsumerStatefulWidget {
   const CategoriesScreen({super.key});
@@ -66,8 +67,23 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
     );
   }
 
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   void _openSearch() {
     context.go(AppRoutes.search);
+  }
+
+  void _searchFor(String query) {
+    // The words are searched on Explore; this bar stays empty.
+    _searchController.clear();
+    ref.read(pendingSearchQueryProvider.notifier).set(query);
+    _openSearch();
   }
 
   void _openDestination({String? shopId, String? route, String? comingSoon}) {
@@ -193,7 +209,6 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
       _didPrimeGeo = true;
       Future.microtask(() => ref.read(geoLocationProvider.future));
     }
-    final r = context.r;
     final shopCategories = ref.watch(discoveryCategoriesProvider('SHOP'));
     final serviceCategories = ref.watch(
       discoveryCategoriesProvider('SERVICE_PROVIDER'),
@@ -342,13 +357,10 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
                       selectedIndex: headerChips
                           .indexWhere((c) => c.sectionId == _selectedSectionId)
                           .clamp(0, headerChips.length - 1),
-                      searchBar: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: r.rw(4)),
-                        child: CategoriesSearchBar(
-                          onTap: _openSearch,
-                          onCameraTap: () =>
-                              VisualSearchCameraModal.show(context),
-                        ),
+                      searchBar: HomeSearchBar(
+                        controller: _searchController,
+                        onTap: _openSearch,
+                        onSubmitted: _searchFor,
                       ),
                       extent: ExploreHeaderDelegate.extentFor(context),
                     ),
