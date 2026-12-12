@@ -9,9 +9,9 @@ import '../../../../core/widgets/app_back_button.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../products/presentation/widgets/product_tile.dart';
 import '../../data/shop_catalogue_models.dart';
+import 'view_store_button.dart';
 
-const _addGreen = Color(0xFF0F8A3C);
-const _promoBlue = Color(0xFF2563EB);
+const _vegGreen = Color(0xFF0F8A3C);
 
 class ShopCatalogueHeader extends StatelessWidget {
   const ShopCatalogueHeader({
@@ -25,6 +25,7 @@ class ShopCatalogueHeader extends StatelessWidget {
     required this.onShare,
     required this.onAddressTap,
     required this.onSearchChanged,
+    required this.onViewStore,
   });
 
   final String title;
@@ -36,6 +37,7 @@ class ShopCatalogueHeader extends StatelessWidget {
   final VoidCallback onShare;
   final VoidCallback onAddressTap;
   final ValueChanged<String> onSearchChanged;
+  final VoidCallback onViewStore;
 
   @override
   Widget build(BuildContext context) {
@@ -76,9 +78,9 @@ class ShopCatalogueHeader extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.figtree(
-                          fontSize: r.sp(22),
+                          fontSize: r.sp(18),
                           fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
+                          color: AppColors.navy,
                           height: 1.1,
                         ),
                       ),
@@ -103,31 +105,39 @@ class ShopCatalogueHeader extends StatelessWidget {
           ),
           Padding(
             padding: EdgeInsets.only(left: r.rw(12), right: r.rw(8)),
-            child: InkWell(
-              onTap: onAddressTap,
-              borderRadius: BorderRadius.circular(r.radiusSm),
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      addressLine,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.figtree(
-                        fontSize: r.sp(12),
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
-                      ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: onAddressTap,
+                    borderRadius: BorderRadius.circular(r.radiusSm),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            addressLine,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.figtree(
+                              fontSize: r.sp(12),
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                        HGapPx(4),
+                        Icon(
+                          LucideIcons.chevronDown,
+                          size: r.sp(14),
+                          color: AppColors.textSecondary,
+                        ),
+                      ],
                     ),
                   ),
-                  HGapPx(4),
-                  Icon(
-                    LucideIcons.chevronDown,
-                    size: r.sp(14),
-                    color: AppColors.textSecondary,
-                  ),
-                ],
-              ),
+                ),
+                HGapPx(8),
+                ViewStoreButton(onPressed: onViewStore),
+              ],
             ),
           ),
         ],
@@ -221,16 +231,12 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final color = selected ? _addGreen : AppColors.textPrimary;
+    final color = selected ? AppColors.navy : AppColors.textPrimary;
 
     return Material(
-      color: selected ? const Color(0xFFECFDF3) : AppColors.surface,
+      color: selected ? AppColors.tile : AppColors.surface,
       shape: StadiumBorder(
-        side: BorderSide(
-          color: selected
-              ? _addGreen.withValues(alpha: 0.45)
-              : AppColors.border,
-        ),
+        side: BorderSide(color: selected ? AppColors.navy : AppColors.border),
       ),
       child: InkWell(
         onTap: onTap,
@@ -294,10 +300,12 @@ class ShopCatalogueSidebar extends StatelessWidget {
             child: Container(
               padding: EdgeInsets.symmetric(vertical: r.rh(10)),
               decoration: BoxDecoration(
-                color: selected ? const Color(0xFFECFDF3) : Colors.transparent,
+                color: selected ? AppColors.tile : Colors.transparent,
                 border: Border(
                   left: BorderSide(
-                    color: selected ? _addGreen : Colors.transparent,
+                    color: selected
+                        ? AppColors.brandOrange
+                        : Colors.transparent,
                     width: 3,
                   ),
                 ),
@@ -325,7 +333,9 @@ class ShopCatalogueSidebar extends StatelessWidget {
                         fontWeight: selected
                             ? FontWeight.w700
                             : FontWeight.w500,
-                        color: selected ? _addGreen : AppColors.textSecondary,
+                        color: selected
+                            ? AppColors.navy
+                            : AppColors.textSecondary,
                         height: 1.15,
                       ),
                     ),
@@ -546,7 +556,11 @@ class ShopCatalogueDeliveryBanner extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(r.rw(12), r.rh(10), r.rw(4), r.rh(10)),
         child: Row(
           children: [
-            Icon(LucideIcons.bike, size: r.sp(22), color: _promoBlue),
+            Icon(
+              LucideIcons.bike,
+              size: r.sp(22),
+              color: AppColors.brandOrange,
+            ),
             HGapPx(10),
             Expanded(
               child: Text(
@@ -584,7 +598,7 @@ class DietMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isVeg ? _addGreen : const Color(0xFFB91C1C);
+    final color = isVeg ? _vegGreen : const Color(0xFFB91C1C);
     return Container(
       width: size,
       height: size,
@@ -635,7 +649,7 @@ Future<void> showCatalogueSortSheet({
                 ListTile(
                   title: Text(entry.value),
                   trailing: selected == entry.key
-                      ? const Icon(LucideIcons.check, color: _addGreen)
+                      ? const Icon(LucideIcons.check, color: AppColors.navy)
                       : null,
                   onTap: () {
                     Navigator.pop(context);
@@ -696,7 +710,7 @@ Future<void> showCatalogueFiltersSheet({
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Veg only'),
                       value: veg,
-                      activeThumbColor: _addGreen,
+                      activeThumbColor: AppColors.navy,
                       onChanged: (value) {
                         setModalState(() => veg = value);
                         onVegChanged(value);
@@ -706,7 +720,7 @@ Future<void> showCatalogueFiltersSheet({
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Offers only'),
                     value: offers,
-                    activeThumbColor: _addGreen,
+                    activeThumbColor: AppColors.navy,
                     onChanged: (value) {
                       setModalState(() => offers = value);
                       onOffersChanged(value);

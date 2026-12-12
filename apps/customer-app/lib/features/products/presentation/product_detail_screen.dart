@@ -19,6 +19,7 @@ import '../../profile/application/profile_provider.dart';
 import '../../profile/data/profile_models.dart';
 import '../../profile/presentation/widgets/wishlist_widgets.dart';
 import '../../shops/presentation/shop_catalogue_navigation.dart';
+import '../../shops/presentation/shop_navigation.dart';
 import '../../catalog/application/catalog_provider.dart';
 import '../../catalog/data/catalog_ui_mapper.dart';
 import '../../discovery/application/discovery_provider.dart';
@@ -189,6 +190,12 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
   void _openShop() {
     if (GoRouter.maybeOf(context) != null) {
       openShopCatalogue(context, product.seller.shopId);
+    }
+  }
+
+  void _viewStore() {
+    if (GoRouter.maybeOf(context) != null) {
+      openShopDetail(context, product.seller.shopId);
     }
   }
 
@@ -507,6 +514,7 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
                           ProductDetailShopLink(
                             product: product,
                             onOpenShop: _openShop,
+                            onViewStore: _viewStore,
                           ),
                           VGapPx(12),
                           ProductDetailPriceHistory(

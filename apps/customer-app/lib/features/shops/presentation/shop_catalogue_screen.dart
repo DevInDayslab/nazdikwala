@@ -16,6 +16,7 @@ import '../../profile/presentation/widgets/wishlist_widgets.dart';
 import '../../cart/data/cart_models.dart';
 import '../../catalog/application/catalog_provider.dart';
 import '../data/shop_catalogue_models.dart';
+import 'shop_navigation.dart';
 import 'widgets/shop_catalogue_widgets.dart';
 
 class ShopCatalogueScreen extends ConsumerStatefulWidget {
@@ -198,6 +199,7 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
           children: [
             ShopCatalogueHeader(
               title: shop.name,
+              onViewStore: () => openShopDetail(context, shop.id),
               addressLine: addressLine,
               searching: _searching,
               searchController: _searchController,
@@ -265,8 +267,9 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
                             builder: (context, constraints) {
                               final gap = r.rw(6);
                               final space = constraints.maxWidth - r.rw(14);
-                              // Three across, two on very narrow screens.
-                              final columns = space < r.rw(300) ? 2 : 3;
+                              // Two beside the sidebar, as Blinkit does; more
+                              // only where there is tablet width.
+                              final columns = space < 520 ? 2 : 3;
                               final tile =
                                   (space - gap * (columns - 1)) / columns;
                               return GridView.builder(

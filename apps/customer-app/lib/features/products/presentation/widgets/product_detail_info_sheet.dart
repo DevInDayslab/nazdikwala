@@ -8,6 +8,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_text.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
+import '../../../shops/presentation/widgets/view_store_button.dart';
 import '../../data/product_models.dart';
 
 class ProductDetailInfoSheet extends StatelessWidget {
@@ -151,10 +152,12 @@ class ProductDetailShopLink extends StatelessWidget {
     super.key,
     required this.product,
     required this.onOpenShop,
+    required this.onViewStore,
   });
 
   final ProductDetail product;
   final VoidCallback onOpenShop;
+  final VoidCallback onViewStore;
 
   @override
   Widget build(BuildContext context) {
@@ -164,23 +167,18 @@ class ProductDetailShopLink extends StatelessWidget {
       padding: r.screenPadding.copyWith(top: r.rh(8), bottom: 0),
       child: Material(
         color: AppColors.surface,
+        clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(r.radiusLg),
           side: BorderSide(color: AppColors.border.withValues(alpha: 0.9)),
         ),
-        child: InkWell(
-          onTap: onOpenShop,
-          borderRadius: BorderRadius.circular(r.radiusLg),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: r.rw(12),
-              vertical: r.rh(10),
-            ),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(r.rw(20)),
-                  child: HomeCardImage(
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.all(r.rw(12)),
+              child: Row(
+                children: [
+                  HomeCardImage(
                     width: r.rw(40),
                     height: r.rw(40),
                     imageColor: product.seller.imageColor,
@@ -188,28 +186,45 @@ class ProductDetailShopLink extends StatelessWidget {
                     imageUrl: product.seller.imageUrl,
                     borderRadius: BorderRadius.circular(r.rw(20)),
                   ),
-                ),
-                HGapPx(12),
-                Expanded(
-                  child: Text(
-                    'View all ${product.seller.name} products',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.figtree(
-                      fontSize: r.sp(13),
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                  HGapPx(12),
+                  Expanded(
+                    child: Text(
+                      product.seller.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.title(context),
                     ),
                   ),
-                ),
-                Icon(
-                  LucideIcons.chevronRight,
-                  size: r.sp(18),
-                  color: AppColors.textMuted,
-                ),
-              ],
+                  HGapPx(8),
+                  ViewStoreButton(onPressed: onViewStore),
+                ],
+              ),
             ),
-          ),
+            const Divider(height: 1, color: AppColors.border),
+            InkWell(
+              onTap: onOpenShop,
+              child: Padding(
+                padding: EdgeInsets.all(r.rw(12)),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'View all ${product.seller.name} products',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.label(context, color: AppColors.navy),
+                      ),
+                    ),
+                    Icon(
+                      LucideIcons.chevronRight,
+                      size: r.sp(18),
+                      color: AppColors.textMuted,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
