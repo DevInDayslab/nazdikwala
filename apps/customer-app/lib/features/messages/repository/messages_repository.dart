@@ -13,6 +13,9 @@ abstract class MessagesRepository {
   Future<ApiChatMessage> sendMessage(String conversationId, String body);
 
   Future<void> markRead(String conversationId);
+
+  /// Blocks the shop in this conversation and notifies moderation.
+  Future<void> blockConversation(String conversationId);
 }
 
 class ApiConversationSummary {

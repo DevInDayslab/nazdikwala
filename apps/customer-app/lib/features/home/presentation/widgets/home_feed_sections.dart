@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../cart/application/cart_provider.dart';
+import '../../../cart/presentation/cart_navigation.dart';
+import '../../../discovery/data/discovery_models.dart';
+import '../../../discovery/data/vendor_ui_mapper.dart';
+import '../../../products/data/product_models.dart';
+import '../../../products/data/products_mock_data.dart';
+import '../../../shops/data/shops_models.dart';
 import '../../data/home_feed_models.dart';
 import '../../../shops/presentation/shop_navigation.dart';
-import 'home_product_card.dart';
+import 'home_trending_card.dart';
 import 'home_section_header.dart';
 import 'home_seller_card.dart';
 
@@ -35,28 +43,32 @@ class HomeSellersSection extends StatelessWidget {
           subtitle: 'Trusted shops around you',
         ),
         VGapPx(12),
-        Padding(
-          padding: r.homePadding.copyWith(top: 0, bottom: 0),
-          child: GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
+        SizedBox(
+          height: HomeSellerCard.cardHeight(r),
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: r.homePadding.copyWith(top: 0, bottom: 0),
+            physics: isLoading
+                ? const NeverScrollableScrollPhysics()
+                : const BouncingScrollPhysics(),
             itemCount: isLoading ? 4 : sellers.length,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: r.rw(10),
-              mainAxisSpacing: r.rh(12),
-              mainAxisExtent: HomeSellerCard.cardHeight(r),
-            ),
+            separatorBuilder: (context, index) => SizedBox(width: r.rw(12)),
             itemBuilder: (context, index) {
               if (isLoading) {
-                return const _SellerCardShell();
+                return SizedBox(
+                  width: r.w(0.44),
+                  child: const _SellerCardShell(),
+                );
               }
               final seller = sellers[index];
-              return HomeSellerCard(
-                item: seller,
-                onTap: () => openShopDetail(
-                  context,
-                  seller.shopId ?? _shopIdForSeller(seller.name),
+              return SizedBox(
+                width: r.w(0.44),
+                child: HomeSellerCard(
+                  item: seller,
+                  onTap: () => openShopDetail(
+                    context,
+                    seller.shopId ?? _shopIdForSeller(seller.name),
+                  ),
                 ),
               );
             },
@@ -115,7 +127,7 @@ class _ViewMoreButton extends StatelessWidget {
             children: [
               Text(
                 'View More',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w700,
                   color: AppColors.homeNavActive,
@@ -135,56 +147,195 @@ class _ViewMoreButton extends StatelessWidget {
   }
 }
 
-class HomeProductsSection extends StatelessWidget {
+ProductDetail productDetailForHomeCart(HomeProductItem item, ShopItem shop) {
+  final existing = ProductsMockData.tryDetailFor(item.id);
+  if (existing != null) return existing;
+
+  return ProductDetail(
+    id: item.id,
+    name: item.name,
+    subtitle: item.cardLabel,
+    breadcrumbs: ['Home', shop.category ?? 'Shop', item.name],
+    imageColor: item.imageColor,
+    placeholderIcon: item.placeholderIcon,
+    imageUrl: item.imageUrl,
+    galleryImageUrls: [?item.imageUrl],
+    mrp: item.originalPrice,
+    salePrice: item.salePrice,
+    discountPercent: item.discountPercent,
+    savingsLabel: '',
+    rating: shop.rating ?? 4.4,
+    reviewCount: 0,
+    seller: ProductSellerInfo(
+      shopId: shop.id,
+      name: shop.name,
+      rating: shop.rating ?? 4.4,
+      distance: shop.distance ?? '',
+      imageUrl: shop.imageUrl,
+      imageColor: shop.imageColor,
+      placeholderIcon: shop.placeholderIcon,
+      latitude: shop.latitude,
+      longitude: shop.longitude,
+      address: shop.address,
+      locality: shop.locality,
+    ),
+    fulfillmentOptions: [
+      const ProductFulfillmentOption(
+        type: ProductFulfillmentType.pickup,
+        title: 'Pickup by Self',
+        subtitle: 'No delivery charges',
+      ),
+      if (shop.supportsDelivery)
+        const ProductFulfillmentOption(
+          type: ProductFulfillmentType.delivery,
+          title: 'Delivery by Seller',
+          subtitle: 'Local delivery where available',
+        ),
+    ],
+  );
+}
+
+ShopItem shopForHomeProduct(HomeProductItem item, DiscoveryVendor? vendor) {
+  final shopId = item.shopId;
+  if (vendor != null && shopId != null && vendor.id == shopId) {
+    return VendorUiMapper.toShopItem(vendor);
+  }
+  return ShopItem(
+    id: shopId ?? item.id,
+    name: vendor?.name ?? 'Local shop',
+    imageColor: item.imageColor,
+    placeholderIcon: item.placeholderIcon,
+    imageUrl: item.imageUrl,
+    category: vendor?.category,
+    rating: vendor?.rating,
+    distance: vendor?.distance,
+    latitude: vendor?.latitude,
+    longitude: vendor?.longitude,
+    address: vendor?.address,
+    locality: vendor?.locality,
+    supportsDelivery: vendor?.supportsDelivery ?? true,
+  );
+}
+
+Widget buildHomeFeedProductCard(
+  BuildContext context,
+  WidgetRef ref,
+  HomeProductItem item,
+  DiscoveryVendor? vendor, {
+  double? tileWidth,
+}) {
+  final shopId = item.shopId;
+  if (shopId == null) {
+    return HomeTrendingCard(item: item, tileWidth: tileWidth);
+  }
+
+  final lineKey = '$shopId::${item.id}';
+  final quantity = ref.watch(
+    cartProvider.select(
+      (cart) => cart.quantityFor(sellerId: shopId, productId: item.id),
+    ),
+  );
+  final shop = shopForHomeProduct(item, vendor);
+  final product = productDetailForHomeCart(item, shop);
+
+  return HomeTrendingCard(
+    item: item,
+    tileWidth: tileWidth,
+    cartQuantity: quantity,
+    onAdd: () => addProductToCart(context, ref, product),
+    onIncrement: () =>
+        ref.read(cartProvider.notifier).incrementQuantity(lineKey),
+    onDecrement: () =>
+        ref.read(cartProvider.notifier).decrementQuantity(lineKey),
+  );
+}
+
+class HomeProductsSection extends ConsumerWidget {
   const HomeProductsSection({
     super.key,
     required this.products,
     this.isLoading = false,
+    this.productVendors = const {},
     this.onSeeAll,
   });
 
   final List<HomeProductItem> products;
   final bool isLoading;
+  final Map<String, DiscoveryVendor> productVendors;
   final VoidCallback? onSeeAll;
 
+  static const _skeletonCount = 4;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final r = context.r;
+    if (!isLoading && products.isEmpty) return const SizedBox.shrink();
+    final itemCount = isLoading ? _skeletonCount : products.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         HomeSectionHeader(
-          icon: LucideIcons.tag,
-          title: 'Top Products Nearby',
-          subtitle: 'Best deals picked for you',
-          onSeeAll: isLoading ? null : onSeeAll,
+          icon: LucideIcons.flame,
+          title: 'Trending on Gloxal',
+          onSeeAll: onSeeAll,
         ),
         VGapPx(12),
         SizedBox(
-          height: HomeProductCard.gridHeight(r),
-          child: GridView.builder(
+          height: HomeTrendingCard.height(
+            context,
+            rated: products.any((product) => product.rating > 0),
+          ),
+          child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: r.homePadding.copyWith(top: 0, bottom: 0),
+            padding: r.homePadding,
             physics: isLoading
                 ? const NeverScrollableScrollPhysics()
                 : const BouncingScrollPhysics(),
-            itemCount: isLoading ? 4 : products.length,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisExtent: HomeProductCard.tileWidth(r),
-              mainAxisSpacing: r.rw(10),
-              crossAxisSpacing: r.rh(14),
-            ),
+            itemCount: itemCount,
+            separatorBuilder: (_, _) => SizedBox(width: r.rw(12)),
             itemBuilder: (context, index) {
               if (isLoading) {
-                return const _ProductCardShell();
+                return SizedBox(
+                  width: HomeTrendingCard.width(r),
+                  child: const _ProductCardShell(),
+                );
               }
-              return HomeProductCard(item: products[index]);
+              final item = products[index];
+              return _trendingCard(ref, item, productVendors[item.shopId]);
             },
           ),
         ),
       ],
+    );
+  }
+
+  Widget _trendingCard(
+    WidgetRef ref,
+    HomeProductItem item,
+    DiscoveryVendor? vendor,
+  ) {
+    final shopId = item.shopId;
+    if (shopId == null) return HomeTrendingCard(item: item);
+    final context = ref.context;
+    final lineKey = '$shopId::${item.id}';
+    final quantity = ref.watch(
+      cartProvider.select(
+        (cart) => cart.quantityFor(sellerId: shopId, productId: item.id),
+      ),
+    );
+    final product = productDetailForHomeCart(
+      item,
+      shopForHomeProduct(item, vendor),
+    );
+    return HomeTrendingCard(
+      item: item,
+      cartQuantity: quantity,
+      onAdd: () => addProductToCart(context, ref, product),
+      onIncrement: () =>
+          ref.read(cartProvider.notifier).incrementQuantity(lineKey),
+      onDecrement: () =>
+          ref.read(cartProvider.notifier).decrementQuantity(lineKey),
     );
   }
 }

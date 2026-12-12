@@ -49,8 +49,8 @@ class DeviceRegistration {
     this._apiClient, {
     PushTokenProvider? tokenProvider,
     DeviceRegisterGate? gate,
-  })  : _tokenProvider = tokenProvider ?? _unavailableToken,
-        _gate = gate ?? deviceRegisterGate;
+  }) : _tokenProvider = tokenProvider ?? _unavailableToken,
+       _gate = gate ?? deviceRegisterGate;
 
   final ApiClient _apiClient;
   final PushTokenProvider _tokenProvider;
@@ -72,8 +72,8 @@ class DeviceRegistration {
           'platform': kIsWeb
               ? 'web'
               : Platform.isIOS
-                  ? 'ios'
-                  : 'android',
+              ? 'ios'
+              : 'android',
         },
       );
     });

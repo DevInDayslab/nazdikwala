@@ -40,6 +40,14 @@ export function vendorNeedsPreparation(categorySlug?: string | null): boolean {
   return PREPARATION_CATEGORY_SLUGS.has(categorySlug);
 }
 
+export function orderNeedsPreparationFromLines(
+  items: { requiresPreparation: boolean }[],
+  fallback = true,
+): boolean {
+  if (items.length === 0) return fallback;
+  return items.some((item) => item.requiresPreparation);
+}
+
 export function canVendorTransition(
   from: OrderStatus,
   to: OrderStatus,
@@ -68,6 +76,11 @@ export function canCustomerCancel(from: OrderStatus): boolean {
 
 export function isTerminalStatus(status: OrderStatus): boolean {
   return ["COMPLETED", "CANCELLED", "REJECTED", "EXPIRED"].includes(status);
+}
+
+/** BB inbound status events must not regress NW orders at or past fulfilment end. */
+export function isBbInboundImmutableOrderStatus(status: OrderStatus): boolean {
+  return isTerminalStatus(status) || status === "DELIVERED";
 }
 
 /** Fulfillment is done; COMPLETED is the terminal success state. */
@@ -137,6 +150,12 @@ export const DIRECT_UPI_VENDOR_CONFIRM_WINDOW_MS = 15 * 60 * 1000;
 
 /** Minutes to resolve a disputed direct-UPI payment before auto-cancel. */
 export const DIRECT_UPI_DISPUTE_RESOLUTION_WINDOW_MS = 15 * 60 * 1000;
+
+/** Nudge customer to pay after the shop accepts (direct UPI / Razorpay). */
+export const UNPAID_PAYMENT_REMINDER_MS = 12 * 60 * 1000;
+
+/** Auto-cancel accepted orders when payment is still pending after this window. */
+export const UNPAID_PAYMENT_DEADLINE_MS = 30 * 60 * 1000;
 
 export function nextFulfillmentStatuses(
   fulfillmentType: FulfillmentType,

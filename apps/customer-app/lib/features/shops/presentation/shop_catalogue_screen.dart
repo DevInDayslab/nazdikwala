@@ -16,6 +16,7 @@ import '../../profile/presentation/widgets/wishlist_widgets.dart';
 import '../../cart/data/cart_models.dart';
 import '../../catalog/application/catalog_provider.dart';
 import '../data/shop_catalogue_models.dart';
+import 'shop_navigation.dart';
 import 'widgets/shop_catalogue_widgets.dart';
 
 class ShopCatalogueScreen extends ConsumerStatefulWidget {
@@ -108,8 +109,13 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final catalogueAsync = ref.watch(vendorShopCatalogueProvider(widget.shopId));
-    final profile = ref.watch(profileProvider);
+    final catalogueAsync = ref.watch(
+      vendorShopCatalogueProvider(widget.shopId),
+    );
+    final addresses = ref.watch(profileAddressesProvider);
+    final wishlist = ref.watch(
+      profileProvider.select((state) => state.wishlist),
+    );
     final cart = ref.watch(cartProvider);
     final r = context.r;
 
@@ -136,7 +142,8 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
       data: (bundle) => _buildCatalogue(
         context,
         bundle.catalogue,
-        profile,
+        addresses,
+        wishlist,
         cart,
         r,
       ),
@@ -146,15 +153,16 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
   Widget _buildCatalogue(
     BuildContext context,
     ShopCatalogue catalogue,
-    ProfileState profile,
+    List<SavedAddress> addresses,
+    List<WishlistItem> wishlist,
     CartState cart,
     AppResponsive r,
   ) {
     final shop = catalogue.shop;
 
-    final defaultAddress = profile.addresses
+    final defaultAddress = addresses
         .where((address) => address.isDefault)
-        .followedBy(profile.addresses)
+        .followedBy(addresses)
         .firstOrNull;
     final label = defaultAddress?.label ?? 'Home';
     final street = defaultAddress == null
@@ -191,6 +199,7 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
           children: [
             ShopCatalogueHeader(
               title: shop.name,
+              onViewStore: () => openShopDetail(context, shop.id),
               addressLine: addressLine,
               searching: _searching,
               searchController: _searchController,
@@ -248,74 +257,90 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
                         ? Center(
                             child: Text(
                               'No products match these filters',
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(13),
                                 color: AppColors.textSecondary,
                               ),
                             ),
                           )
-                        : GridView.builder(
-                            padding: EdgeInsets.fromLTRB(
-                              r.rw(6),
-                              r.rh(6),
-                              r.rw(8),
-                              r.rh(showBanner ? 108 : 24),
-                            ),
-                            physics: const BouncingScrollPhysics(),
-                            itemCount: visible.length,
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  mainAxisSpacing: r.rh(6),
-                                  crossAxisSpacing: r.rw(6),
-                                  mainAxisExtent: r.rh(320),
+                        : LayoutBuilder(
+                            builder: (context, constraints) {
+                              final gap = r.rw(6);
+                              final space = constraints.maxWidth - r.rw(14);
+                              // Two beside the sidebar, as Blinkit does; more
+                              // only where there is tablet width.
+                              final columns = space < 520 ? 2 : 3;
+                              final tile =
+                                  (space - gap * (columns - 1)) / columns;
+                              return GridView.builder(
+                                padding: EdgeInsets.fromLTRB(
+                                  r.rw(6),
+                                  r.rh(6),
+                                  r.rw(8),
+                                  r.rh(showBanner ? 108 : 24),
                                 ),
-                            itemBuilder: (context, index) {
-                              final product = visible[index];
-                              final lineKey = '${shop.id}::${product.id}';
-                              final quantity = cart.quantityFor(
-                                sellerId: shop.id,
-                                productId: product.id,
-                              );
-                              return ShopCatalogueProductCard(
-                                product: product,
-                                quantity: quantity,
-                                wishlisted: profile.wishlist.any(
-                                  (item) => item.productId == product.id,
-                                ),
-                                onOpen: () => openProductDetail(
-                                  context,
-                                  product.id,
-                                  product: product.toProductDetail(shop),
-                                ),
-                                onAdd: () {
-                                  addProductToCart(
-                                    context,
-                                    ref,
-                                    product.toProductDetail(shop),
+                                physics: const BouncingScrollPhysics(),
+                                itemCount: visible.length,
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: columns,
+                                      mainAxisSpacing: r.rh(8),
+                                      crossAxisSpacing: gap,
+                                      mainAxisExtent:
+                                          ShopCatalogueProductCard.height(
+                                            context,
+                                            tile,
+                                          ),
+                                    ),
+                                itemBuilder: (context, index) {
+                                  final product = visible[index];
+                                  final lineKey = '${shop.id}::${product.id}';
+                                  final quantity = cart.quantityFor(
+                                    sellerId: shop.id,
+                                    productId: product.id,
                                   );
-                                },
-                                onIncrement: () {
-                                  ref
-                                      .read(cartProvider.notifier)
-                                      .incrementQuantity(lineKey);
-                                },
-                                onDecrement: () {
-                                  ref
-                                      .read(cartProvider.notifier)
-                                      .decrementQuantity(lineKey);
-                                },
-                                onToggleWishlist: () {
-                                  final added = ref
-                                      .read(profileProvider.notifier)
-                                      .toggleWishlist(
-                                        WishlistItem.fromProduct(
-                                          product.toProductDetail(shop),
-                                        ),
+                                  return ShopCatalogueProductCard(
+                                    width: tile,
+                                    product: product,
+                                    quantity: quantity,
+                                    wishlisted: wishlist.any(
+                                      (item) => item.productId == product.id,
+                                    ),
+                                    onOpen: () => openProductDetail(
+                                      context,
+                                      product.id,
+                                      product: product.toProductDetail(shop),
+                                    ),
+                                    onAdd: () {
+                                      addProductToCart(
+                                        context,
+                                        ref,
+                                        product.toProductDetail(shop),
                                       );
-                                  if (added) {
-                                    showWishlistSavedToast(context);
-                                  }
+                                    },
+                                    onIncrement: () {
+                                      ref
+                                          .read(cartProvider.notifier)
+                                          .incrementQuantity(lineKey);
+                                    },
+                                    onDecrement: () {
+                                      ref
+                                          .read(cartProvider.notifier)
+                                          .decrementQuantity(lineKey);
+                                    },
+                                    onToggleWishlist: () {
+                                      final added = ref
+                                          .read(profileProvider.notifier)
+                                          .toggleWishlist(
+                                            WishlistItem.fromProduct(
+                                              product.toProductDetail(shop),
+                                            ),
+                                          );
+                                      if (added) {
+                                        showWishlistSavedToast(context);
+                                      }
+                                    },
+                                  );
                                 },
                               );
                             },

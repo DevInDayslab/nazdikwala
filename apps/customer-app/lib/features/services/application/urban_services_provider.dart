@@ -9,34 +9,36 @@ import '../../catalog/application/catalog_provider.dart';
 import '../../catalog/data/catalog_models.dart';
 import '../data/services_models.dart';
 
-final urbanServiceCategoriesProvider =
-    FutureProvider<List<ServiceCategory>>((ref) async {
-  final categories =
-      await ref.watch(discoveryCategoriesProvider('SERVICE_PROVIDER').future);
+final urbanServiceCategoriesProvider = FutureProvider<List<ServiceCategory>>((
+  ref,
+) async {
+  final categories = await ref.watch(
+    discoveryCategoriesProvider('SERVICE_PROVIDER').future,
+  );
   return categories.map(ServicesUiMapper.toServiceCategory).toList();
 });
 
 final urbanServiceVendorsProvider =
     FutureProvider.family<List<DiscoveryVendor>, String>((ref, categorySlug) {
-  return ref
-      .watch(
-        discoveryResultProvider(
-          DiscoveryQueryParams(
-            category: categorySlug,
-            vendorKind: 'SERVICE_PROVIDER',
-            limit: 5,
-          ),
-        ).future,
-      )
-      .then((result) => result.vendors);
-});
+      return ref
+          .watch(
+            discoveryResultProvider(
+              DiscoveryQueryParams(
+                category: categorySlug,
+                vendorKind: 'SERVICE_PROVIDER',
+                limit: 5,
+              ),
+            ).future,
+          )
+          .then((result) => result.vendors);
+    });
 
 final urbanVendorServicesProvider =
     FutureProvider.family<List<CatalogServiceItem>, String>((ref, vendorId) {
-  return ref
-      .watch(vendorServicesCatalogueProvider(vendorId).future)
-      .then((catalogue) => catalogue.allServices);
-});
+      return ref
+          .watch(vendorServicesCatalogueProvider(vendorId).future)
+          .then((catalogue) => catalogue.allServices);
+    });
 
 abstract final class ServicesUiMapper {
   static IconData iconForSlug(String? slug) {

@@ -1,4 +1,8 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,11 +10,12 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/legal/legal_document_screen.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
-import '../../../core/widgets/app_logo.dart';
+import '../../../core/widgets/onboarding_widgets.dart';
 import '../../auth/application/auth_provider.dart';
 import '../application/onboarding_provider.dart';
 import '../application/startup_routing.dart';
@@ -27,17 +32,26 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   final _phoneFocusNode = FocusNode();
   bool _isSendingOtp = false;
   bool _isGoogleLoading = false;
+  bool _isAppleLoading = false;
   String? _phoneError;
+  late final TapGestureRecognizer _termsTap = TapGestureRecognizer()
+    ..onTap = () => LegalDocumentScreen.open(context, LegalDocument.terms);
+  late final TapGestureRecognizer _privacyTap = TapGestureRecognizer()
+    ..onTap = () => LegalDocumentScreen.open(context, LegalDocument.privacy);
+
+  bool get _isSocialLoading => _isGoogleLoading || _isAppleLoading;
 
   @override
   void dispose() {
     _phoneController.dispose();
     _phoneFocusNode.dispose();
+    _termsTap.dispose();
+    _privacyTap.dispose();
     super.dispose();
   }
 
   Future<void> _sendOtp() async {
-    if (_isSendingOtp || _isGoogleLoading) return;
+    if (_isSendingOtp || _isSocialLoading) return;
 
     final phone = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
     if (phone.length != 10) {
@@ -84,8 +98,68 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     }
   }
 
+  Future<void> _continueWithApple() async {
+    if (_isSocialLoading || _isSendingOtp) return;
+
+    final phone = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isAppleLoading = true;
+      _phoneError = null;
+    });
+
+    try {
+      final apple = await signInWithAppleAccount(ref);
+      if (apple == null) return;
+
+      final session = await completeAppleLoginSession(
+        ref,
+        idToken: apple.idToken,
+        phone: phone.length == 10 ? phone : null,
+        displayName: apple.displayName,
+        email: apple.email,
+      );
+      if (!mounted) return;
+
+      final linkedPhone = phone.length == 10
+          ? phone
+          : _tenDigitPhoneOrNull(session.phone);
+      if (linkedPhone != null) {
+        ref.read(onboardingProvider.notifier).setPhoneNumber(linkedPhone);
+      }
+
+      await ref
+          .read(onboardingProvider.notifier)
+          .markAuthenticated(fullName: session.name ?? apple.displayName);
+      if (!mounted) return;
+
+      final accessToken = ref.read(tokenStorageProvider).accessTokenOrNull;
+      context.go(
+        resolvePostSplashLocation(
+          onboarding: ref.read(onboardingProvider),
+          accessToken: accessToken,
+        ),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _phoneError = error.message);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _phoneError = error
+            .toString()
+            .replaceFirst('Exception: ', '')
+            .replaceFirst('Bad state: ', '');
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isAppleLoading = false);
+      }
+    }
+  }
+
   Future<void> _continueWithGoogle() async {
-    if (_isGoogleLoading || _isSendingOtp) return;
+    if (_isSocialLoading || _isSendingOtp) return;
 
     final phone = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
     FocusScope.of(context).unfocus();
@@ -166,163 +240,129 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       ),
       child: Scaffold(
         backgroundColor: AppColors.surface,
-        body: ClipRRect(
-          borderRadius: BorderRadius.circular(r.rw(32)),
-          child: ColoredBox(
-            color: AppColors.surface,
+        body: SizedBox.expand(
+          child: DecoratedBox(
+            decoration: const BoxDecoration(color: AppColors.surface),
             child: SafeArea(
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: r.screenPadding,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    VGapPx(20),
-                    const AppLogo(sizeFraction: 0.154),
-                    VGapPx(28),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Welcome to Nazdikwala',
-                        maxLines: 1,
-                        softWrap: false,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(26),
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                          height: 1.2,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                    ),
-                    VGapPx(10),
-                    Text(
-                      'Find shops, services and deals nearby. Enter your number to get started.',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(15),
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.textSecondary,
-                        height: 1.55,
-                      ),
-                    ),
-                    VGapPx(32),
-                    Text(
-                      'Mobile Number',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(13),
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF4B5563),
-                      ),
-                    ),
-                    VGapPx(10),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        _CountryCodeBox(),
-                        HGapPx(10),
-                        Expanded(
-                          child: _PhoneInputField(
-                            controller: _phoneController,
-                            focusNode: _phoneFocusNode,
-                            errorText: _phoneError,
-                            onChanged: () {
-                              if (_phoneError != null) {
-                                setState(() => _phoneError = null);
-                              }
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (_phoneError != null) ...[
-                      VGapPx(8),
-                      Text(
-                        _phoneError!,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(13),
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.error,
-                        ),
-                      ),
-                    ],
-                    VGapPx(24),
-                    _SendOtpButton(
-                      onPressed: _sendOtp,
-                      isLoading: _isSendingOtp,
-                    ),
-                    VGapPx(16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Divider(
-                            color: AppColors.border.withValues(alpha: 0.8),
-                            thickness: 1,
-                          ),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: r.rw(14)),
-                          child: Text(
-                            'or',
-                            style: GoogleFonts.inter(
-                              fontSize: r.sp(13),
-                              color: AppColors.textMuted,
-                              fontWeight: FontWeight.w400,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: r.screenPadding,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const OnboardingBrandBar(),
+                          VGapPx(8),
+                          const Center(child: _HeroArt()),
+                          VGapPx(8),
+                          const OnboardingTitle(
+                            title: 'Welcome to Gloxal',
+                            subtitle: Text(
+                              'Find shops, services and deals nearby.',
                             ),
                           ),
-                        ),
-                        Expanded(
-                          child: Divider(
-                            color: AppColors.border.withValues(alpha: 0.8),
-                            thickness: 1,
-                          ),
-                        ),
-                      ],
-                    ),
-                    VGapPx(16),
-                    _ContinueWithGoogleButton(
-                      onPressed: _continueWithGoogle,
-                      isLoading: _isGoogleLoading,
-                    ),
-                    VGapPx(16),
-                    Center(
-                      child: Text.rich(
-                        TextSpan(
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(13),
-                            color: AppColors.textSecondary,
-                            height: 1.4,
-                          ),
-                          children: [
-                            const TextSpan(
-                              text: 'By continuing, you agree to our ',
+                          VGapPx(24),
+                          Text(
+                            'Mobile Number',
+                            style: GoogleFonts.figtree(
+                              fontSize: r.sp(14),
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.welcomeButton,
                             ),
-                            TextSpan(
-                              text: 'Terms',
-                              style: GoogleFonts.inter(
-                                fontSize: r.sp(13),
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.welcomeLink,
+                          ),
+                          VGapPx(10),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                child: _PhoneInputField(
+                                  controller: _phoneController,
+                                  focusNode: _phoneFocusNode,
+                                  errorText: _phoneError,
+                                  onChanged: () {
+                                    if (_phoneError != null) {
+                                      setState(() => _phoneError = null);
+                                    }
+                                  },
+                                ),
                               ),
-                            ),
-                            const TextSpan(text: ' & '),
-                            TextSpan(
-                              text: 'Privacy Policy',
-                              style: GoogleFonts.inter(
+                            ],
+                          ),
+                          if (_phoneError != null) ...[
+                            VGapPx(8),
+                            Text(
+                              _phoneError!,
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(13),
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.welcomeLink,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.error,
                               ),
                             ),
                           ],
-                        ),
-                        textAlign: TextAlign.center,
+                          VGapPx(16),
+                          _SendOtpButton(
+                            onPressed: _sendOtp,
+                            isLoading: _isSendingOtp,
+                          ),
+                          VGapPx(12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Divider(
+                                  color: AppColors.border.withValues(
+                                    alpha: 0.8,
+                                  ),
+                                  thickness: 1,
+                                ),
+                              ),
+                              Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: r.rw(14),
+                                ),
+                                child: Text(
+                                  'or',
+                                  style: GoogleFonts.figtree(
+                                    fontSize: r.sp(13),
+                                    color: AppColors.textMuted,
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Divider(
+                                  color: AppColors.border.withValues(
+                                    alpha: 0.8,
+                                  ),
+                                  thickness: 1,
+                                ),
+                              ),
+                            ],
+                          ),
+                          VGapPx(12),
+                          _ContinueWithGoogleButton(
+                            onPressed: _isAppleLoading || _isSendingOtp
+                                ? null
+                                : _continueWithGoogle,
+                            isLoading: _isGoogleLoading,
+                          ),
+                          if (!kIsWeb && Platform.isIOS) ...[
+                            VGapPx(12),
+                            _ContinueWithAppleButton(
+                              onPressed: _continueWithApple,
+                              isLoading: _isAppleLoading,
+                              enabled: !_isSendingOtp && !_isGoogleLoading,
+                            ),
+                          ],
+                          VGapPx(24),
+                        ],
                       ),
                     ),
-                    VGapPx(24),
-                  ],
-                ),
+                  ),
+                  _TermsNotice(termsTap: _termsTap, privacyTap: _privacyTap),
+                ],
               ),
             ),
           ),
@@ -332,36 +372,66 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   }
 }
 
-class _CountryCodeBox extends StatelessWidget {
+/// App Store 1.2: continuing with any sign-in method accepts the terms.
+class _TermsNotice extends StatelessWidget {
+  const _TermsNotice({required this.termsTap, required this.privacyTap});
+
+  final GestureRecognizer termsTap;
+  final GestureRecognizer privacyTap;
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    const link = TextStyle(
+      decoration: TextDecoration.underline,
+      color: AppColors.navy,
+      fontWeight: FontWeight.w700,
+      decorationStyle: TextDecorationStyle.dashed,
+      decorationColor: AppColors.navy,
+    );
 
     return Container(
-      height: r.rh(54),
-      padding: EdgeInsets.symmetric(horizontal: r.rw(12)),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusSm),
-        border: Border.all(color: AppColors.inputBorder),
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+        r.screenPadding.left,
+        r.rh(14),
+        r.screenPadding.right,
+        r.rh(2),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('🇮🇳', style: TextStyle(fontSize: r.sp(20))),
-          HGapPx(6),
-          Text(
-            AppConstants.countryCode,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(15),
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
+      child: Text.rich(
+        TextSpan(
+          children: [
+            const TextSpan(text: 'By continuing, you agree to our '),
+            TextSpan(
+              text: 'Terms of Service',
+              recognizer: termsTap,
+              style: link,
             ),
-          ),
-        ],
+            const TextSpan(text: ' & '),
+            TextSpan(
+              text: 'Privacy Policy',
+              recognizer: privacyTap,
+              style: link,
+            ),
+          ],
+        ),
+        textAlign: TextAlign.center,
+        style: GoogleFonts.figtree(
+          fontSize: r.sp(11),
+          height: 1.4,
+          color: AppColors.textSecondary,
+        ),
       ),
     );
   }
+}
+
+class _HeroArt extends StatelessWidget {
+  const _HeroArt();
+
+  @override
+  Widget build(BuildContext context) =>
+      const OnboardingIllustration(asset: 'welcome_bag', size: 150);
 }
 
 class _PhoneInputField extends StatelessWidget {
@@ -380,60 +450,86 @@ class _PhoneInputField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final borderRadius = BorderRadius.circular(r.radiusSm);
-    final hasError = errorText != null;
-    final borderColor = hasError ? AppColors.error : AppColors.welcomeButton;
-
-    return SizedBox(
-      height: r.rh(54),
-      child: TextField(
-        controller: controller,
-        focusNode: focusNode,
-        keyboardType: TextInputType.phone,
-        onChanged: (_) => onChanged?.call(),
-        style: GoogleFonts.inter(
-          fontSize: r.sp(15),
-          fontWeight: FontWeight.w500,
-          color: AppColors.textPrimary,
-        ),
-        inputFormatters: [
-          FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(10),
-          _PhoneNumberFormatter(),
-        ],
-        decoration: InputDecoration(
-          hintText: '98765 43210',
-          hintStyle: GoogleFonts.inter(
-            fontSize: r.sp(15),
-            color: AppColors.textMuted,
-            fontWeight: FontWeight.w400,
-          ),
-          filled: true,
-          fillColor: AppColors.surface,
-          contentPadding: EdgeInsets.symmetric(
-            horizontal: r.rw(16),
-            vertical: r.rh(16),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: borderRadius,
-            borderSide: BorderSide(
-              color: borderColor,
-              width: hasError ? 2 : 1.5,
+    final height = r.rh(52);
+    return ListenableBuilder(
+      listenable: focusNode,
+      builder: (context, _) {
+        final hasError = errorText != null;
+        final color = hasError
+            ? AppColors.error
+            : focusNode.hasFocus
+            ? AppColors.welcomeButton
+            : AppColors.inputBorder;
+        return Container(
+          height: height,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(height / 2),
+            border: Border.all(
+              color: color,
+              width: hasError || focusNode.hasFocus ? 1.8 : 1.4,
             ),
           ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: borderRadius,
-            borderSide: BorderSide(color: borderColor, width: 2),
+          child: Row(
+            children: [
+              SizedBox(width: r.rw(18)),
+              Text('🇮🇳', style: TextStyle(fontSize: r.sp(20))),
+              SizedBox(width: r.rw(8)),
+              Text(
+                AppConstants.countryCode,
+                style: GoogleFonts.figtree(
+                  fontSize: r.sp(16),
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: r.sp(20),
+                color: AppColors.textPrimary,
+              ),
+              SizedBox(width: r.rw(10)),
+              Container(
+                width: 1,
+                height: height * 0.5,
+                color: AppColors.inputBorder,
+              ),
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  focusNode: focusNode,
+                  keyboardType: TextInputType.phone,
+                  onChanged: (_) => onChanged?.call(),
+                  style: GoogleFonts.figtree(
+                    fontSize: r.sp(16),
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textPrimary,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(10),
+                    _PhoneNumberFormatter(),
+                  ],
+                  decoration: InputDecoration(
+                    hintText: 'Enter mobile number',
+                    hintStyle: GoogleFonts.figtree(
+                      fontSize: r.sp(16),
+                      color: AppColors.textMuted,
+                      fontWeight: FontWeight.w400,
+                    ),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
+                    isCollapsed: true,
+                    contentPadding: EdgeInsets.symmetric(horizontal: r.rw(14)),
+                  ),
+                ),
+              ),
+            ],
           ),
-          border: OutlineInputBorder(
-            borderRadius: borderRadius,
-            borderSide: BorderSide(
-              color: borderColor,
-              width: hasError ? 2 : 1.5,
-            ),
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -474,7 +570,7 @@ class _SendOtpButton extends StatelessWidget {
           elevation: 0,
           shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(borderRadius: radius),
-          textStyle: GoogleFonts.inter(
+          textStyle: GoogleFonts.figtree(
             fontSize: r.sp(14),
             fontWeight: FontWeight.w700,
           ),
@@ -488,7 +584,68 @@ class _SendOtpButton extends StatelessWidget {
                   color: Colors.white,
                 ),
               )
-            : const Text('Send OTP'),
+            : const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Get OTP'),
+                  SizedBox(width: 8),
+                  Icon(Icons.arrow_forward_rounded, size: 20),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class _ContinueWithAppleButton extends StatelessWidget {
+  const _ContinueWithAppleButton({
+    required this.onPressed,
+    required this.isLoading,
+    required this.enabled,
+  });
+
+  final VoidCallback onPressed;
+  final bool isLoading;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final radius = BorderRadius.circular(r.buttonHeight / 2);
+    return SizedBox(
+      width: double.infinity,
+      height: r.buttonHeight,
+      child: ElevatedButton(
+        onPressed: enabled && !isLoading ? onPressed : null,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: Colors.black.withValues(alpha: 0.75),
+          disabledForegroundColor: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(borderRadius: radius),
+          textStyle: GoogleFonts.figtree(
+            fontSize: r.sp(14),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        child: isLoading
+            ? SizedBox(
+                width: r.sp(22),
+                height: r.sp(22),
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: Colors.white,
+                ),
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.apple, size: r.sp(27)),
+                  SizedBox(width: r.rw(10)),
+                  const Text('Continue with Apple'),
+                ],
+              ),
       ),
     );
   }
@@ -500,7 +657,7 @@ class _ContinueWithGoogleButton extends StatelessWidget {
     this.isLoading = false,
   });
 
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final bool isLoading;
 
   @override
@@ -519,7 +676,7 @@ class _ContinueWithGoogleButton extends StatelessWidget {
           disabledForegroundColor: AppColors.textPrimary,
           side: const BorderSide(color: AppColors.inputBorder, width: 1.5),
           shape: RoundedRectangleBorder(borderRadius: radius),
-          textStyle: GoogleFonts.inter(
+          textStyle: GoogleFonts.figtree(
             fontSize: r.sp(14),
             fontWeight: FontWeight.w700,
           ),

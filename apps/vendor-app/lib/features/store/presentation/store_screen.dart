@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/legal/legal_document_screen.dart';
 import '../../../core/network/api_url_resolver.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -15,12 +16,15 @@ import '../domain/store_preview_images.dart';
 enum StoreMenuItem {
   operatingHours,
   paymentFulfillment,
+  riders,
   bookings,
   postJob,
   postedJobs,
   growthAds,
   offersHappyHour,
+  preferences,
   storeProfileQr,
+  integrationsBillingBaba,
   logout,
 }
 
@@ -35,6 +39,8 @@ class StoreScreen extends StatelessWidget {
     this.onMenuItemTap,
     this.onEditBanner,
     this.onEditOwnerPhoto,
+    this.onEditProfile,
+    this.integrationsBillingBabaSubtitle = 'Billing Baba POS',
   }) : shopName = _normalizeShopName(shopName);
 
   final String shopName;
@@ -43,8 +49,10 @@ class StoreScreen extends StatelessWidget {
   final String bannerImage;
   final String ownerPhotoImage;
   final ValueChanged<StoreMenuItem>? onMenuItemTap;
-  final VoidCallback? onEditBanner;
   final VoidCallback? onEditOwnerPhoto;
+  final VoidCallback? onEditBanner;
+  final VoidCallback? onEditProfile;
+  final String integrationsBillingBabaSubtitle;
 
   static String _normalizeShopName(String? value) {
     if (value == null) return 'Your shop';
@@ -82,6 +90,7 @@ class StoreScreen extends StatelessWidget {
             ownerPhotoImage: ownerPhotoImage,
             onEditBanner: onEditBanner,
             onEditOwnerPhoto: onEditOwnerPhoto,
+            onEditProfile: onEditProfile,
           ),
           Expanded(
             child: SingleChildScrollView(
@@ -113,6 +122,16 @@ class StoreScreen extends StatelessWidget {
                         onTap: () => onMenuItemTap?.call(
                           StoreMenuItem.paymentFulfillment,
                         ),
+                      ),
+                      VGapPx(10),
+                      _StoreMenuTile(
+                        key: const Key('store_menu_riders'),
+                        title: 'Riders',
+                        subtitle: 'Saved delivery partners for self-delivery',
+                        icon: LucideIcons.bike,
+                        iconColor: const Color(0xFF2563EB),
+                        iconBackground: const Color(0xFFEFF6FF),
+                        onTap: () => onMenuItemTap?.call(StoreMenuItem.riders),
                       ),
                       VGapPx(10),
                       _StoreMenuTile(
@@ -180,6 +199,17 @@ class StoreScreen extends StatelessWidget {
                     title: 'ACCOUNT',
                     children: [
                       _StoreMenuTile(
+                        key: const Key('store_menu_preferences'),
+                        title: 'Preferences',
+                        subtitle: 'Order alerts, pop-ups & notifications',
+                        icon: LucideIcons.slidersHorizontal,
+                        iconColor: const Color(0xFFEA580C),
+                        iconBackground: const Color(0xFFFFF7ED),
+                        onTap: () =>
+                            onMenuItemTap?.call(StoreMenuItem.preferences),
+                      ),
+                      VGapPx(10),
+                      _StoreMenuTile(
                         key: const Key('store_menu_profile_qr'),
                         title: 'Store Profile & QR',
                         subtitle: 'Shareable shop poster',
@@ -188,6 +218,42 @@ class StoreScreen extends StatelessWidget {
                         iconBackground: const Color(0xFFEFF6FF),
                         onTap: () =>
                             onMenuItemTap?.call(StoreMenuItem.storeProfileQr),
+                      ),
+                      VGapPx(10),
+                      _StoreMenuTile(
+                        key: const Key('store_menu_integrations_bb'),
+                        title: 'Integrations',
+                        subtitle: integrationsBillingBabaSubtitle,
+                        icon: LucideIcons.link2,
+                        iconColor: const Color(0xFF0F766E),
+                        iconBackground: const Color(0xFFE6FFFA),
+                        onTap: () => onMenuItemTap?.call(
+                          StoreMenuItem.integrationsBillingBaba,
+                        ),
+                      ),
+                      VGapPx(10),
+                      _StoreMenuTile(
+                        key: const Key('store_menu_terms'),
+                        title: 'Partner Terms',
+                        icon: LucideIcons.fileText,
+                        iconColor: const Color(0xFF4B5563),
+                        iconBackground: const Color(0xFFF3F4F6),
+                        onTap: () => LegalDocumentScreen.open(
+                          context,
+                          LegalDocument.terms,
+                        ),
+                      ),
+                      VGapPx(10),
+                      _StoreMenuTile(
+                        key: const Key('store_menu_privacy'),
+                        title: 'Privacy Policy',
+                        icon: LucideIcons.lock,
+                        iconColor: const Color(0xFF4B5563),
+                        iconBackground: const Color(0xFFF3F4F6),
+                        onTap: () => LegalDocumentScreen.open(
+                          context,
+                          LegalDocument.privacy,
+                        ),
                       ),
                       VGapPx(10),
                       _StoreMenuTile(
@@ -221,6 +287,7 @@ class _StoreHeader extends StatelessWidget {
     required this.ownerPhotoImage,
     this.onEditBanner,
     this.onEditOwnerPhoto,
+    this.onEditProfile,
   });
 
   final String initials;
@@ -231,6 +298,7 @@ class _StoreHeader extends StatelessWidget {
   final String ownerPhotoImage;
   final VoidCallback? onEditBanner;
   final VoidCallback? onEditOwnerPhoto;
+  final VoidCallback? onEditProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -286,7 +354,14 @@ class _StoreHeader extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (onEditBanner != null)
+                      if (onEditProfile != null)
+                        _HeaderEditChip(
+                          key: const Key('store_edit_profile'),
+                          label: 'Edit profile',
+                          icon: LucideIcons.pencil,
+                          onTap: onEditProfile!,
+                        )
+                      else if (onEditBanner != null)
                         _HeaderEditChip(
                           key: const Key('store_edit_banner'),
                           label: 'Change banner',
@@ -438,10 +513,16 @@ class _OwnerAvatar extends StatelessWidget {
 }
 
 class _HeaderEditChip extends StatelessWidget {
-  const _HeaderEditChip({super.key, required this.label, required this.onTap});
+  const _HeaderEditChip({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.icon = LucideIcons.camera,
+  });
 
   final String label;
   final VoidCallback onTap;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -460,7 +541,7 @@ class _HeaderEditChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(LucideIcons.camera, size: r.sp(13), color: Colors.white),
+              Icon(icon, size: r.sp(13), color: Colors.white),
               HGapPx(6),
               Text(
                 label,

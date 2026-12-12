@@ -103,8 +103,15 @@ export class AdminService {
     if (!passwordMatches) {
       throw unauthorized("Invalid credentials");
     }
+    if (!user.phone) {
+      throw unauthorized("Invalid credentials");
+    }
 
-    return this.buildAuthResponse(user);
+    return this.buildAuthResponse({
+      id: user.id,
+      phone: user.phone,
+      role: user.role,
+    });
   }
 
   async loginWithMsg91(accessToken: string, phoneHint: string) {
@@ -133,7 +140,11 @@ export class AdminService {
       throw unprocessable("User is not an admin");
     }
 
-    return this.buildAuthResponse(user);
+    return this.buildAuthResponse({
+      id: user.id,
+      phone,
+      role: user.role,
+    });
   }
 
   async getDashboard() {
@@ -195,6 +206,10 @@ export class AdminService {
     const updated = await this.repos.admin.updateUserActive(userId, isActive);
     if (!updated) {
       throw notFound("User not found");
+    }
+
+    if (!isActive) {
+      await this.repos.auth.revokeAllSessionsForUser(userId);
     }
 
     return { id: updated.id, isActive: updated.isActive };
@@ -443,6 +458,7 @@ export class AdminService {
       vendorId: row.vendorId,
       productId: row.productId,
       orderId: row.orderId,
+      reportedUserId: row.reportedUserId,
       reason: row.reason,
       details: row.details,
       status: row.status,
@@ -1404,6 +1420,7 @@ export class AdminService {
   }
 
   async broadcastNotification(input: {
+    type?: "SYSTEM" | "PROMOTION";
     userId?: string;
     role?: "CUSTOMER" | "VENDOR" | "DELIVERY_PARTNER";
     title: string;
@@ -1416,7 +1433,7 @@ export class AdminService {
     if (input.userId) {
       await this.notificationDispatch.notify({
         userId: input.userId,
-        type: "SYSTEM",
+        type: input.type ?? "SYSTEM",
         title: input.title,
         body: input.body,
       });
@@ -1437,7 +1454,7 @@ export class AdminService {
     for (const user of users.rows) {
       await this.notificationDispatch.notify({
         userId: user.id,
-        type: "SYSTEM",
+        type: input.type ?? "SYSTEM",
         title: input.title,
         body: input.body,
       });
@@ -1471,7 +1488,7 @@ export class AdminService {
 
   private serializeAdminUser(user: {
     id: string;
-    phone: string;
+    phone: string | null;
     email: string | null;
     name: string | null;
     shopName?: string | null;

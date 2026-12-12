@@ -8,6 +8,7 @@ class VendorProduct {
     this.subtitle,
     this.description,
     this.imageUrl,
+    this.galleryImageUrls = const [],
     this.priceMinor = 0,
     this.mrpMinor,
     this.isAvailable = true,
@@ -15,6 +16,7 @@ class VendorProduct {
     this.categoryName,
     this.catalogSectionId,
     this.masterProductId,
+    this.requiresPreparation = true,
   });
 
   final String id;
@@ -22,6 +24,7 @@ class VendorProduct {
   final String? subtitle;
   final String? description;
   final String? imageUrl;
+  final List<String> galleryImageUrls;
   final int priceMinor;
   final int? mrpMinor;
   final bool isAvailable;
@@ -29,6 +32,7 @@ class VendorProduct {
   final String? categoryName;
   final String? catalogSectionId;
   final String? masterProductId;
+  final bool requiresPreparation;
 
   factory VendorProduct.fromJson(Map<String, dynamic> json) {
     return VendorProduct(
@@ -37,6 +41,10 @@ class VendorProduct {
       subtitle: json['subtitle'] as String?,
       description: json['description'] as String?,
       imageUrl: ApiUrlResolver.resolve(json['imageUrl'] as String?),
+      galleryImageUrls: (json['galleryImageUrls'] as List<dynamic>? ?? [])
+          .map((item) => ApiUrlResolver.resolve(item as String?) ?? '')
+          .where((url) => url.isNotEmpty)
+          .toList(),
       priceMinor: (json['priceMinor'] as num?)?.toInt() ?? 0,
       mrpMinor: (json['mrpMinor'] as num?)?.toInt(),
       isAvailable: json['isAvailable'] as bool? ?? true,
@@ -48,6 +56,7 @@ class VendorProduct {
           json['categoryName'] as String?,
       catalogSectionId: json['catalogSectionId'] as String?,
       masterProductId: json['masterProductId'] as String?,
+      requiresPreparation: json['requiresPreparation'] as bool? ?? true,
     );
   }
 
@@ -61,6 +70,8 @@ class VendorProduct {
     String? sectionName,
     String? masterProductId,
     String? imageUrl,
+    List<String>? galleryImageUrls,
+    bool? requiresPreparation,
   }) {
     final resolvedMrp = mrpMinor ?? priceMinor;
     return {
@@ -75,6 +86,9 @@ class VendorProduct {
         'sectionName': sectionName,
       'masterProductId': ?masterProductId,
       'imageUrl': ?imageUrl,
+      if (galleryImageUrls != null && galleryImageUrls.isNotEmpty)
+        'galleryImageUrls': galleryImageUrls,
+      'requiresPreparation': requiresPreparation ?? this.requiresPreparation,
     };
   }
 
@@ -87,8 +101,12 @@ class VendorProduct {
       category: categoryName?.trim() ?? '',
       isAvailable: isAvailable,
       imageUrl: imageUrl,
+      galleryImageUrls: galleryImageUrls.isNotEmpty
+          ? galleryImageUrls
+          : [?imageUrl].whereType<String>().toList(),
       masterProductId: masterProductId,
       catalogSectionId: catalogSectionId,
+      requiresPreparation: requiresPreparation,
     );
   }
 
@@ -143,15 +161,39 @@ class MasterProductHit {
 }
 
 class CatalogSection {
-  const CatalogSection({required this.id, required this.name});
+  const CatalogSection({
+    required this.id,
+    required this.name,
+    this.imageUrl,
+    this.sortOrder = 0,
+  });
 
   final String id;
   final String name;
+  final String? imageUrl;
+  final int sortOrder;
 
   factory CatalogSection.fromJson(Map<String, dynamic> json) {
     return CatalogSection(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
+      imageUrl: ApiUrlResolver.resolve(json['imageUrl'] as String?),
+      sortOrder: (json['sortOrder'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  CatalogSection copyWith({
+    String? id,
+    String? name,
+    String? imageUrl,
+    int? sortOrder,
+    bool clearImageUrl = false,
+  }) {
+    return CatalogSection(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      imageUrl: clearImageUrl ? null : imageUrl ?? this.imageUrl,
+      sortOrder: sortOrder ?? this.sortOrder,
     );
   }
 }

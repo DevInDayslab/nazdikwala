@@ -1,4 +1,7 @@
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { Env } from "../config/env.js";
+import type * as schema from "../db/schema/index.js";
+import { BillingBabaIntegrationService } from "../integrations/billing-baba-integration.service.js";
 import type { Repositories } from "../repositories/index.js";
 import { AuthService } from "./auth.service.js";
 import { CouponService, NotificationService, OrderService, PaymentService } from "./order.service.js";
@@ -24,15 +27,26 @@ import { EventTicketService } from "./event-ticket.service.js";
 import { DeliveryService } from "./delivery.service.js";
 import { WalletService } from "./wallet.service.js";
 import { SubscriptionService } from "./subscription.service.js";
+import { BillingBabaService } from "./billing-baba-integration.service.js";
+import { IntegrationReconcileService } from "./integration-reconcile.service.js";
+import { IntegrationEventIngestService } from "./integration-event-ingest.service.js";
+import { IntegrationOutboxService } from "./integration-outbox.service.js";
+import { IntegrationAvailabilityService } from "./integration-availability.service.js";
+import { IntegrationPricingService } from "./integration-pricing.service.js";
+import { IntegrationMaintenanceService } from "./integration-maintenance.service.js";
+import { IntegrationOrderBridgeService } from "./integration-order-bridge.service.js";
 import {
-  BillingBabaService,
   DeviceService,
   MasterCatalogService,
   ReportService,
   VisualSearchService,
 } from "./platform.service.js";
 
-export function createServices(repos: Repositories, config: Env) {
+export function createServices(
+  repos: Repositories,
+  config: Env,
+  db?: PostgresJsDatabase<typeof schema>,
+) {
   const subscription = new SubscriptionService(repos, config);
   const auth = new AuthService(repos, config, subscription);
   const discovery = new DiscoveryService(repos, subscription);
@@ -50,24 +64,64 @@ export function createServices(repos: Repositories, config: Env) {
   const wallet = new WalletService(repos, config);
   const ads = new AdsService(repos, wallet);
   const payment = new PaymentService(repos, config, { wallet, subscription });
+  const billingBaba = new BillingBabaService(repos, config);
+  const integrationReconcile = new IntegrationReconcileService(
+    repos,
+    config,
+    billingBaba,
+  );
+  const integrationOutbox = new IntegrationOutboxService(
+    repos,
+    config,
+    billingBaba,
+  );
+  const integrationEventIngest = new IntegrationEventIngestService(repos);
+  const integrationAvailability = new IntegrationAvailabilityService(repos);
+  const integrationPricing = new IntegrationPricingService(repos, config);
+  integrationReconcile.setPricingService(integrationPricing);
+  const integrationOrderBridge = new IntegrationOrderBridgeService(
+    repos,
+    integrationOutbox,
+  );
+  const integrationMaintenance = new IntegrationMaintenanceService(
+    repos,
+    config,
+    integrationReconcile,
+    integrationPricing,
+    integrationOrderBridge,
+  );
   const order = new OrderService(repos, config, {
     notify: notificationDispatch,
     whatsapp,
     payment,
+    integrationOrder: integrationOrderBridge,
   });
   const coupon = new CouponService(repos);
   const notification = new NotificationService(repos);
   const media = new MediaService(repos, config);
   const vendor = new VendorService(repos, config);
   const vendorCatalog = new VendorCatalogService(repos, notificationDispatch);
-  const messaging = new MessagingService(repos);
+  const messaging = new MessagingService(repos, notificationDispatch);
   const verticals = new VerticalsService(repos, notificationDispatch, ads);
   const admin = new AdminService(repos, config, notificationDispatch, media);
   const orderScheduler = new OrderSchedulerService(repos, notificationDispatch);
   const device = new DeviceService(repos);
   const report = new ReportService(repos);
   const masterCatalog = new MasterCatalogService(repos);
-  const billingBaba = new BillingBabaService(repos);
+  const billingBabaIntegration =
+    config.integration && db && config.databaseUrl
+      ? new BillingBabaIntegrationService(
+          db,
+          config.integration,
+          config.databaseUrl,
+          config.integrationCredentialsKey,
+        )
+      : null;
+  const onBbConnected = (integrationId: string) => {
+    integrationReconcile.scheduleInitialReconcile(integrationId);
+  };
+  billingBaba.setOnConnected(onBbConnected);
+  billingBabaIntegration?.setOnConnected(onBbConnected);
   const visualSearch = new VisualSearchService(repos, config, media);
   const delivery = new DeliveryService(repos, config, notificationDispatch);
   const eventTickets = new EventTicketService(repos, config);
@@ -98,6 +152,14 @@ export function createServices(repos: Repositories, config: Env) {
     ads,
     masterCatalog,
     billingBaba,
+    billingBabaIntegration,
+    integrationReconcile,
+    integrationEventIngest,
+    integrationOutbox,
+    integrationAvailability,
+    integrationPricing,
+    integrationMaintenance,
+    integrationOrderBridge,
     visualSearch,
     delivery,
     wallet,

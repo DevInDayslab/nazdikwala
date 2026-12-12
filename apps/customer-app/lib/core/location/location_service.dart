@@ -164,7 +164,7 @@ class LocationService {
         return lastKnown;
       }
       throw const DeviceLocationException(
-        'Could not detect your current location',
+        'Could not detect your location. Try again or choose manually.',
       );
     }
   }
@@ -204,7 +204,7 @@ class LocationService {
   static LocationSettings _locationSettings() {
     // ponytail: fused (not LocationManager) so OEM phones get a fix and Play
     // Services can prompt to enable GPS. Emulator: adb emu geo fix / DEV_FIXED.
-    const timeLimit = Duration(seconds: 20);
+    const timeLimit = Duration(seconds: 10);
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return AndroidSettings(
         accuracy: LocationAccuracy.medium,

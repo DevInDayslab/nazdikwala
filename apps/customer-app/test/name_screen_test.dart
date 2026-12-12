@@ -39,10 +39,7 @@ void main() {
     final router = GoRouter(
       initialLocation: AppRoutes.name,
       routes: [
-        GoRoute(
-          path: AppRoutes.name,
-          builder: (_, _) => const NameScreen(),
-        ),
+        GoRoute(path: AppRoutes.name, builder: (_, _) => const NameScreen()),
         GoRoute(
           path: AppRoutes.location,
           builder: (_, _) => const Text('location-next'),

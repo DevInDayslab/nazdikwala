@@ -25,17 +25,26 @@ class DefaultFirebaseOptions {
   }
 
   static FirebaseOptions get android => _options(
-        appId: FirebaseConfig.appId,
-        iosBundleId: 'com.nazdikwala.customer',
-      );
+    appId: FirebaseConfig.androidAppId.isNotEmpty
+        ? FirebaseConfig.androidAppId
+        : FirebaseConfig.appId,
+    apiKey: FirebaseConfig.apiKey,
+    iosBundleId: 'com.gloxal.customer',
+  );
 
   static FirebaseOptions get ios => _options(
-        appId: FirebaseConfig.appId,
-        iosBundleId: 'com.nazdikwala.customer',
-      );
+    appId: FirebaseConfig.iosAppId.isNotEmpty
+        ? FirebaseConfig.iosAppId
+        : FirebaseConfig.appId,
+    apiKey: FirebaseConfig.iosApiKey.isNotEmpty
+        ? FirebaseConfig.iosApiKey
+        : FirebaseConfig.apiKey,
+    iosBundleId: 'com.gloxal.customer',
+  );
 
   static FirebaseOptions _options({
     required String appId,
+    required String apiKey,
     required String iosBundleId,
   }) {
     if (!isConfigured) {
@@ -45,12 +54,13 @@ class DefaultFirebaseOptions {
     }
 
     return FirebaseOptions(
-      apiKey: FirebaseConfig.apiKey,
+      apiKey: apiKey,
       appId: appId,
       messagingSenderId: FirebaseConfig.messagingSenderId,
       projectId: FirebaseConfig.projectId,
-      storageBucket:
-          FirebaseConfig.storageBucket.isEmpty ? null : FirebaseConfig.storageBucket,
+      storageBucket: FirebaseConfig.storageBucket.isEmpty
+          ? null
+          : FirebaseConfig.storageBucket,
       iosBundleId: iosBundleId,
     );
   }

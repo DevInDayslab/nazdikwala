@@ -140,10 +140,7 @@ void main() {
           path: AppRoutes.profile,
           builder: (_, _) => const Text('profile-home'),
           routes: [
-            GoRoute(
-              path: 'edit',
-              builder: (_, _) => const EditProfileScreen(),
-            ),
+            GoRoute(path: 'edit', builder: (_, _) => const EditProfileScreen()),
           ],
         ),
       ],
@@ -155,10 +152,7 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           profileRepositoryProvider.overrideWithValue(slow),
         ],
-        child: MaterialApp.router(
-          theme: AppTheme.light,
-          routerConfig: router,
-        ),
+        child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
       ),
     );
     await tester.pump();

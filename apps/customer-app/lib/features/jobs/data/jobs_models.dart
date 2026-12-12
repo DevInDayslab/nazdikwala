@@ -16,7 +16,17 @@ class JobListing {
     this.whatsappNumber,
     this.isSponsored = false,
     this.adId,
+    this.jobType = '',
+    this.salaryMinor = 0,
+    this.distanceKm,
   });
+
+  /// "Full-time", "Part-time", as the employer wrote it.
+  final String jobType;
+
+  /// Highest monthly pay, for sorting.
+  final int salaryMinor;
+  final double? distanceKm;
 
   final String id;
   final String title;

@@ -10,9 +10,15 @@ class PrimaryButton extends StatelessWidget {
     this.isLoading = false,
     this.trailingIcon,
     this.pill = false,
+    this.leadingIcon,
+    this.outlined = false,
   });
 
   final String label;
+  final IconData? leadingIcon;
+
+  /// White button with a navy outline (secondary choice).
+  final bool outlined;
   final VoidCallback? onPressed;
   final bool isLoading;
   final IconData? trailingIcon;
@@ -28,6 +34,12 @@ class PrimaryButton extends StatelessWidget {
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
+          backgroundColor: outlined ? Colors.white : null,
+          foregroundColor: outlined ? const Color(0xFF12184A) : null,
+          elevation: outlined ? 0 : null,
+          side: outlined
+              ? const BorderSide(color: Color(0xFF12184A), width: 1.4)
+              : null,
           shape: pill
               ? const StadiumBorder()
               : RoundedRectangleBorder(
@@ -44,15 +56,21 @@ class PrimaryButton extends StatelessWidget {
                   color: Colors.white,
                 ),
               )
-            : trailingIcon == null
+            : trailingIcon == null && leadingIcon == null
             ? Text(label)
             : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (leadingIcon != null) ...[
+                    Icon(leadingIcon, size: r.sp(20)),
+                    SizedBox(width: r.rw(10)),
+                  ],
                   Text(label),
-                  SizedBox(width: r.rw(8)),
-                  Icon(trailingIcon, size: r.sp(18)),
+                  if (trailingIcon != null) ...[
+                    SizedBox(width: r.rw(8)),
+                    Icon(trailingIcon, size: r.sp(18)),
+                  ],
                 ],
               ),
       ),

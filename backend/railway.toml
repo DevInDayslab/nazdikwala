@@ -1,3 +1,4 @@
+# Nazdikwala API — set Railway service Root Directory to /backend (or deploy only this folder).
 [build]
 builder = "RAILPACK"
 buildCommand = "bun install"

@@ -48,6 +48,7 @@ The product serves a micro-radius as small as 50 metres. Its central promise is 
 - Provide product price-history views where data exists; price records must be attributable and time-stamped.
 - Deep-link customer-to-vendor questions and post-purchase contact to WhatsApp rather than hosting a real-time internal chat system.
 - Let customers report a vendor with standard reasons, including `fraud` and `fake_listing`.
+- Let vendors report a customer they have chatted or transacted with (same reasons; admin moderation queue).
 - Collect ratings and reviews after completed purchases, from the app or through an approved WhatsApp flow.
 
 ## 4. Vendor experience

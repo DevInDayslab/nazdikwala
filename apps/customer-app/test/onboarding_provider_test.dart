@@ -24,9 +24,7 @@ void main() {
 
   ProviderContainer containerWith(SharedPreferences prefs) {
     final container = ProviderContainer(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-      ],
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
     );
     addTearDown(container.dispose);
     return container;
@@ -49,7 +47,9 @@ void main() {
 
     firstSession.read(onboardingProvider.notifier).setPhoneNumber('9876543210');
     firstSession.read(onboardingProvider.notifier).setFullName('Rahul Sharma');
-    firstSession.read(onboardingProvider.notifier).setAddress(
+    firstSession
+        .read(onboardingProvider.notifier)
+        .setAddress(
           houseNumber: '24B',
           city: 'Bhopal',
           latitude: 23.25,
@@ -88,9 +88,9 @@ void main() {
     final prefs = await prefsWith();
     final container = containerWith(prefs);
 
-    await container.read(onboardingProvider.notifier).markAuthenticated(
-          fullName: 'Asha',
-        );
+    await container
+        .read(onboardingProvider.notifier)
+        .markAuthenticated(fullName: 'Asha');
 
     expect(container.read(onboardingProvider).isAuthenticated, isTrue);
     expect(container.read(onboardingProvider).fullName, 'Asha');

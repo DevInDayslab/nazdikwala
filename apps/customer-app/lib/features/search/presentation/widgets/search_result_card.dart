@@ -35,7 +35,9 @@ class SearchResultCard extends StatelessWidget {
           child: Ink(
             decoration: BoxDecoration(
               borderRadius: radius,
-              border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+              border: Border.all(
+                color: AppColors.border.withValues(alpha: 0.7),
+              ),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.04),
@@ -83,7 +85,7 @@ class SearchResultCard extends StatelessWidget {
                           item.name,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(14),
                             fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
@@ -95,7 +97,7 @@ class SearchResultCard extends StatelessWidget {
                           item.specification,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(11),
                             fontWeight: FontWeight.w400,
                             color: AppColors.textMuted,
@@ -110,7 +112,7 @@ class SearchResultCard extends StatelessWidget {
                                 item.price,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.figtree(
                                   fontSize: r.sp(16),
                                   fontWeight: FontWeight.w800,
                                   color: AppColors.textPrimary,
@@ -125,7 +127,7 @@ class SearchResultCard extends StatelessWidget {
                           '${item.sellerName} · ${item.sellerRating.toStringAsFixed(1)}★ · ${item.distance}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(11),
                             fontWeight: FontWeight.w400,
                             color: AppColors.textMuted,
@@ -179,11 +181,7 @@ class _ResultBadge extends StatelessWidget {
 }
 
 class _LabelChip extends StatelessWidget {
-  const _LabelChip({
-    required this.label,
-    required this.bg,
-    required this.fg,
-  });
+  const _LabelChip({required this.label, required this.bg, required this.fg});
 
   final String label;
   final Color bg;
@@ -201,7 +199,7 @@ class _LabelChip extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(10),
           fontWeight: FontWeight.w700,
           color: fg,
@@ -233,7 +231,7 @@ class _ChatSellerButton extends StatelessWidget {
           ),
           child: Text(
             'Chat Seller',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(11),
               fontWeight: FontWeight.w700,
               color: Colors.white,

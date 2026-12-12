@@ -31,10 +31,9 @@ class PremiumRadiusNotifier extends Notifier<int> {
   Future<void> setRadiusMeters(int meters) async {
     final next = sanitizePremiumRadiusMeters(meters);
     state = next;
-    await ref.read(sharedPreferencesProvider).setInt(
-      premiumRadiusPrefsKey,
-      next,
-    );
+    await ref
+        .read(sharedPreferencesProvider)
+        .setInt(premiumRadiusPrefsKey, next);
   }
 }
 

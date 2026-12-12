@@ -14,6 +14,8 @@ class OrdersApiMapper {
       fulfillmentType: json['fulfillmentType'] as String?,
       needsPreparation: json['needsPreparation'] as bool? ?? true,
     );
+    final placedAt =
+        DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now();
     return ActiveOrder(
       id: json['id'] as String,
       orderNumber: json['orderNumber'] as String? ?? '',
@@ -25,9 +27,11 @@ class OrdersApiMapper {
       activityType: _activityType(json['fulfillmentType'] as String?),
       locality: 'Near you',
       totalAmount: _minorToRupee(json['totalAmountMinor']),
+      placedAt: placedAt,
       statusLabel: statusLabel,
       showDetailedTracking: _isTrackable(status),
       shopId: vendorId.isEmpty ? null : vendorId,
+      itemCount: (json['itemCount'] as num?)?.toInt(),
       isFood: json['needsPreparation'] as bool? ?? true,
     );
   }
@@ -36,13 +40,14 @@ class OrdersApiMapper {
     final vendorId = json['vendorId'] as String? ?? '';
     final status = json['orderStatus'] as String? ?? 'COMPLETED';
     final fulfillmentType = json['fulfillmentType'] as String?;
-    final createdAt = DateTime.tryParse(json['createdAt'] as String? ?? '') ??
-        DateTime.now();
+    final createdAt =
+        DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now();
     return PastOrder(
       id: json['id'] as String,
       storeName: json['vendorName'] as String? ?? 'Shop',
       date: createdAt,
-      itemCount: 1,
+      // 0 = not reported; the card then leaves the count out.
+      itemCount: (json['itemCount'] as num?)?.toInt() ?? 0,
       totalAmount: _minorToRupee(json['totalAmountMinor']),
       imageColor: _colorFor(vendorId),
       placeholderIcon: LucideIcons.package,
@@ -88,9 +93,10 @@ class OrdersApiMapper {
     final pickup = fulfillmentType == 'SELF_PICKUP';
     return switch (status) {
       'PENDING_VENDOR_ACCEPTANCE' => 'Waiting for shop',
-      'PACKING' => pickup
-          ? (needsPreparation ? 'Preparing your order' : 'Ready for pickup')
-          : 'Packing your order',
+      'PACKING' =>
+        pickup
+            ? (needsPreparation ? 'Preparing your order' : 'Ready for pickup')
+            : 'Packing your order',
       'READY_FOR_PICKUP' => 'Ready for pickup',
       'OUT_FOR_DELIVERY' => 'Out for delivery',
       'DELIVERED' => pickup ? 'Picked up' : 'Delivered',
@@ -151,15 +157,18 @@ class OrdersApiMapper {
   }
 
   static OrderDetail toOrderDetail(Map<String, dynamic> json) {
-    final vendorId = json['vendorId'] as String? ?? json['shopId'] as String? ?? '';
+    final vendorId =
+        json['vendorId'] as String? ?? json['shopId'] as String? ?? '';
     final orderStatus = json['orderStatus'] as String? ?? 'INITIATED';
     final paymentStatus = json['paymentStatus'] as String? ?? 'PENDING';
     final fulfillmentType = json['fulfillmentType'] as String?;
     final bill = json['bill'] as Map<String, dynamic>? ?? {};
     final itemsJson = json['items'] as List<dynamic>? ?? [];
-    final placedAt = DateTime.tryParse(
-      json['placedAt'] as String? ?? json['createdAt'] as String? ?? '',
-    ) ?? DateTime.now();
+    final placedAt =
+        DateTime.tryParse(
+          json['placedAt'] as String? ?? json['createdAt'] as String? ?? '',
+        ) ??
+        DateTime.now();
 
     final isTerminal = {
       'CANCELLED',
@@ -188,11 +197,13 @@ class OrdersApiMapper {
       currentStage = _stageFor(orderStatus);
     }
 
-    final riderName = json['riderName'] as String? ??
+    final riderName =
+        json['riderName'] as String? ??
         (json['delivery'] is Map
             ? (json['delivery'] as Map)['partnerName'] as String?
             : null);
-    final riderPhone = json['riderPhone'] as String? ??
+    final riderPhone =
+        json['riderPhone'] as String? ??
         (json['delivery'] is Map
             ? (json['delivery'] as Map)['partnerPhone'] as String?
             : null);
@@ -209,7 +220,8 @@ class OrdersApiMapper {
       id: json['id'] as String,
       orderNumber: json['orderNumber'] as String? ?? '',
       shopId: vendorId,
-      shopName: json['shopName'] as String? ??
+      shopName:
+          json['shopName'] as String? ??
           json['vendorName'] as String? ??
           'Shop',
       nazdikwalaId: json['nazdikwalaId'] as String? ?? '',
@@ -228,7 +240,9 @@ class OrdersApiMapper {
         deliveryFee: _minorToRupee(bill['deliveryFeeMinor']),
         platformFee: _minorToRupee(bill['platformFeeMinor']),
         discountAmount: _minorToRupee(bill['discountAmountMinor']),
-        totalAmount: _minorToRupee(bill['totalAmountMinor'] ?? json['totalAmountMinor']),
+        totalAmount: _minorToRupee(
+          bill['totalAmountMinor'] ?? json['totalAmountMinor'],
+        ),
       ),
       items: itemsJson.map((item) {
         final map = item as Map<String, dynamic>;
@@ -240,6 +254,7 @@ class OrdersApiMapper {
           unitPrice: _minorToRupee(map['unitPriceMinor']),
           mrp: _minorToRupee(map['mrpMinor']),
           lineTotal: _minorToRupee(map['lineTotalMinor']),
+          imageUrl: map['imageUrl'] as String?,
         );
       }).toList(),
       placedAt: placedAt,
@@ -291,8 +306,7 @@ class OrdersApiMapper {
       'CAPTURED' => OrderPaymentStatus.captured,
       'CUSTOMER_MARKED_PAID' => OrderPaymentStatus.customerMarkedPaid,
       'VENDOR_CONFIRMED' ||
-      'VENDOR_PAYMENT_CONFIRMED' =>
-        OrderPaymentStatus.vendorConfirmed,
+      'VENDOR_PAYMENT_CONFIRMED' => OrderPaymentStatus.vendorConfirmed,
       'REFUNDED' => OrderPaymentStatus.refunded,
       'DISPUTED' => OrderPaymentStatus.disputed,
       _ => OrderPaymentStatus.pending,

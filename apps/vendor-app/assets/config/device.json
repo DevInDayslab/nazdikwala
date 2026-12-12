@@ -1,3 +1,4 @@
 {
-  "API_BASE_URL": "https://backend-production-55e64.up.railway.app"
+  "API_BASE_URL": "https://backend-production-55e64.up.railway.app",
+  "USE_API": true
 }

@@ -2,10 +2,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class TokenStorage {
-  TokenStorage(
-    this._prefs, {
-    FlutterSecureStorage? secureStorage,
-  }) : _secure = secureStorage ?? const FlutterSecureStorage();
+  TokenStorage(this._prefs, {FlutterSecureStorage? secureStorage})
+    : _secure = secureStorage ?? const FlutterSecureStorage();
 
   static const _accessTokenKey = 'auth_access_token';
   static const _refreshTokenKey = 'auth_refresh_token';
@@ -46,7 +44,8 @@ class TokenStorage {
   Future<void> migrateFromLegacyIfNeeded() async {
     final legacyAccess = _prefs.getString(_accessTokenKey);
     final legacyRefresh = _prefs.getString(_refreshTokenKey);
-    final hasLegacy = (legacyAccess != null && legacyAccess.isNotEmpty) ||
+    final hasLegacy =
+        (legacyAccess != null && legacyAccess.isNotEmpty) ||
         (legacyRefresh != null && legacyRefresh.isNotEmpty);
     if (!hasLegacy) return;
 

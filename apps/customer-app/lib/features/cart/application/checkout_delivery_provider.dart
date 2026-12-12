@@ -7,34 +7,36 @@ import '../data/cart_models.dart';
 import '../data/checkout_delivery_models.dart';
 
 final checkoutDeliveryProvider =
-    NotifierProvider<CheckoutDeliverySessionsNotifier,
-        Map<String, CheckoutDeliverySelection>>(
-  CheckoutDeliverySessionsNotifier.new,
-);
+    NotifierProvider<
+      CheckoutDeliverySessionsNotifier,
+      Map<String, CheckoutDeliverySelection>
+    >(CheckoutDeliverySessionsNotifier.new);
 
 final checkoutVendorFulfillmentProvider =
-    FutureProvider.family<VendorCheckoutFulfillment, String>(
-  (ref, vendorId) async {
-    if (!AppConfig.useApi) {
-      final shop = ShopsMockData.shopById(vendorId);
-      if (shop == null) {
-        return const VendorCheckoutFulfillment(supportsDelivery: false);
+    FutureProvider.family<VendorCheckoutFulfillment, String>((
+      ref,
+      vendorId,
+    ) async {
+      if (!AppConfig.useApi) {
+        final shop = ShopsMockData.shopById(vendorId);
+        if (shop == null) {
+          return const VendorCheckoutFulfillment(supportsDelivery: false);
+        }
+        return VendorCheckoutFulfillment(
+          supportsDelivery: shop.supportsDelivery,
+          deliveryFeeMinor: ShopsMockData.deliveryFeeMinorFor(vendorId),
+        );
       }
-      return VendorCheckoutFulfillment(
-        supportsDelivery: shop.supportsDelivery,
-        deliveryFeeMinor: ShopsMockData.deliveryFeeMinorFor(vendorId),
-      );
-    }
 
-    final vendor = await ref.watch(vendorDetailProvider(vendorId).future);
-    return VendorCheckoutFulfillment(
-      supportsDelivery: vendor.supportsDelivery,
-      deliveryFeeMinor: vendor.deliveryFeeMinor,
-      supportsFastDelivery: vendor.supportsFastDelivery,
-      fastDeliverySurchargeMinor: vendor.fastDeliverySurchargeMinor,
-    );
-  },
-);
+      final vendor = await ref.watch(vendorDetailProvider(vendorId).future);
+      return VendorCheckoutFulfillment(
+        supportsDelivery: vendor.supportsDelivery,
+        deliveryFeeMinor: vendor.deliveryFeeMinor,
+        supportsFastDelivery: vendor.supportsFastDelivery,
+        fastDeliverySurchargeMinor: vendor.fastDeliverySurchargeMinor,
+        operationalStatus: vendor.operationalStatus,
+      );
+    });
 
 class CheckoutDeliverySessionsNotifier
     extends Notifier<Map<String, CheckoutDeliverySelection>> {
@@ -167,7 +169,8 @@ int checkoutTotalPayable({
   VendorCheckoutFulfillment? vendorFulfillment,
   int couponDiscountRupees = 0,
 }) {
-  final raw = group.itemTotal +
+  final raw =
+      group.itemTotal +
       checkoutDeliveryFee(
         group: group,
         selection: selection,
@@ -186,9 +189,7 @@ CheckoutDeliverySelection resolveCheckoutDeliverySelection({
   }
 
   if (!config.supportsPickup && config.supportsDelivery) {
-    return selection.copyWith(
-      mode: CheckoutDeliveryMode.deliveryToAddress,
-    );
+    return selection.copyWith(mode: CheckoutDeliveryMode.deliveryToAddress);
   }
 
   if (!selection.isDelivery && selection.fastDeliveryEnabled) {
@@ -252,18 +253,20 @@ int cartPayableGrandTotal(
   Map<String, CheckoutDeliverySelection> sessions, {
   Map<String, VendorCheckoutFulfillment>? vendorFulfillmentBySeller,
 }) {
-  final total = cart.sellerGroups.fold(0, (sum, group) {
-    final selection = resolvedDeliverySelectionFor(
-      group,
-      sessions[group.sellerId] ?? const CheckoutDeliverySelection(),
-      vendorFulfillment: vendorFulfillmentBySeller?[group.sellerId],
-    );
-    return sum +
-        checkoutTotalPayable(
-          group: group,
-          selection: selection,
+  final total =
+      cart.sellerGroups.fold(0, (sum, group) {
+        final selection = resolvedDeliverySelectionFor(
+          group,
+          sessions[group.sellerId] ?? const CheckoutDeliverySelection(),
           vendorFulfillment: vendorFulfillmentBySeller?[group.sellerId],
         );
-  }) - ((cart.appliedCoupon?.discountMinor ?? 0) / 100).round();
+        return sum +
+            checkoutTotalPayable(
+              group: group,
+              selection: selection,
+              vendorFulfillment: vendorFulfillmentBySeller?[group.sellerId],
+            );
+      }) -
+      ((cart.appliedCoupon?.discountMinor ?? 0) / 100).round();
   return total < 0 ? 0 : total;
 }

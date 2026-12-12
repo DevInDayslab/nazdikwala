@@ -1,16 +1,10 @@
 import 'package:flutter/material.dart';
 
-enum ConversationKind {
-  orderUpdate,
-  seller,
-  support,
-}
+import 'messages_formatters.dart';
 
-enum MessageSender {
-  customer,
-  seller,
-  system,
-}
+enum ConversationKind { orderUpdate, seller, support }
+
+enum MessageSender { customer, seller, system }
 
 class Conversation {
   const Conversation({
@@ -136,6 +130,49 @@ class ChatMessage {
   }
 }
 
+const shopChatPlaceholderPrefix = 'shop-';
+
+bool isShopChatPlaceholderId(String conversationId) {
+  return conversationId.startsWith(shopChatPlaceholderPrefix);
+}
+
+String shopChatPlaceholderId(String shopId) =>
+    '$shopChatPlaceholderPrefix$shopId';
+
+String shopIdFromChatPlaceholder(String conversationId) {
+  return conversationId.substring(shopChatPlaceholderPrefix.length);
+}
+
+class ShopChatLaunchHint {
+  const ShopChatLaunchHint({
+    required this.shopId,
+    required this.title,
+    this.imageUrl,
+    this.phone,
+    this.shopIsOpen = true,
+  });
+
+  final String shopId;
+  final String title;
+  final String? imageUrl;
+  final String? phone;
+  final bool shopIsOpen;
+
+  Conversation toPlaceholderConversation({required String conversationId}) {
+    return Conversation(
+      id: conversationId,
+      title: title,
+      lastMessagePreview: '',
+      timeLabel: '',
+      kind: ConversationKind.seller,
+      imageUrl: imageUrl,
+      shopId: shopId,
+      peerPhone: phone,
+      shopIsOpen: shopIsOpen,
+    );
+  }
+}
+
 enum MessagesFilter {
   all('All'),
   sellers('Sellers'),
@@ -184,19 +221,38 @@ class MessagesState {
   }
 
   int get unreadCount => conversations.fold(
-        0,
-        (sum, conversation) =>
-            sum +
-            (conversation.unreadCount > 0
-                ? conversation.unreadCount
-                : (conversation.hasUnread ? 1 : 0)),
-      );
+    0,
+    (sum, conversation) =>
+        sum +
+        (conversation.unreadCount > 0
+            ? conversation.unreadCount
+            : (conversation.hasUnread ? 1 : 0)),
+  );
 
   int get unreadConversationCount =>
       conversations.where((conversation) => conversation.hasUnread).length;
 
+  Conversation conversationWithThreadPreview(Conversation conversation) {
+    final messages = threads[conversation.id];
+    if (messages == null || messages.isEmpty) {
+      return conversation;
+    }
+    final last = messages.last;
+    final lastAt = last.timestamp;
+    final convAt = conversation.lastMessageAt;
+    if (convAt != null && convAt.isAfter(lastAt)) {
+      return conversation;
+    }
+    return conversation.copyWith(
+      lastMessagePreview: last.text,
+      lastMessageAt: lastAt,
+      timeLabel: MessagesFormatters.relativeListTime(lastAt),
+    );
+  }
+
   List<Conversation> get displayConversations {
-    final filtered = conversations.where((conversation) {
+    final withPreviews = conversations.map(conversationWithThreadPreview);
+    final filtered = withPreviews.where((conversation) {
       if (!activeFilter.matches(conversation.kind)) {
         return false;
       }
@@ -230,6 +286,15 @@ class MessagesState {
   Conversation? conversationById(String id) {
     for (final conversation in conversations) {
       if (conversation.id == id) {
+        return conversation;
+      }
+    }
+    return null;
+  }
+
+  Conversation? conversationForShop(String shopId) {
+    for (final conversation in conversations) {
+      if (conversation.shopId == shopId) {
         return conversation;
       }
     }

@@ -1,23 +1,32 @@
 import 'package:flutter/material.dart';
+import '../../onboarding/application/onboarding_provider.dart';
+import '../../../core/theme/app_text.dart';
+import '../../../core/location/save_chosen_place.dart';
+import '../../../core/location/place_suggestion.dart';
+import '../../../core/legal/legal_content.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/config/app_config.dart';
-import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/app_confirm_sheet.dart';
 import '../../cart/application/cart_provider.dart';
 import '../../cart/presentation/cart_navigation.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../../home/presentation/widgets/home_card_image.dart';
+import '../../home/presentation/widgets/home_discovery_tabs.dart';
+import '../../messages/presentation/messages_navigation.dart';
 import '../application/profile_provider.dart';
 import '../data/profile_mock_data.dart';
 import '../data/profile_models.dart';
 import 'widgets/profile_widgets.dart';
 import 'widgets/wishlist_widgets.dart';
+import '../../../core/widgets/app_save_button.dart';
 
 class SavedAddressesScreen extends ConsumerStatefulWidget {
   const SavedAddressesScreen({super.key});
@@ -37,6 +46,8 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
   }
 
   void _openAddressSheet({SavedAddress? address}) {
+    final isFirstAddress =
+        address == null && ref.read(profileProvider).addresses.isEmpty;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -48,6 +59,7 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
       ),
       builder: (context) => _AddressFormSheet(
         address: address,
+        isFirstAddress: isFirstAddress,
         onSave: (saved) async {
           final notifier = ref.read(profileProvider.notifier);
           try {
@@ -71,44 +83,25 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
     );
   }
 
-  void _confirmDelete(SavedAddress address) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete address?'),
-        content: Text('Remove ${address.label} address from your account?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () async {
-              try {
-                await ref
-                    .read(profileProvider.notifier)
-                    .deleteAddress(address.id);
-                if (!context.mounted) return;
-                Navigator.of(context).pop();
-              } catch (error) {
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      error.toString().replaceFirst('Exception: ', ''),
-                    ),
-                  ),
-                );
-              }
-            },
-            child: const Text(
-              'Delete',
-              style: TextStyle(color: AppColors.error),
-            ),
-          ),
-        ],
-      ),
+  Future<void> _confirmDelete(SavedAddress address) async {
+    final confirmed = await showAppConfirmSheet(
+      context,
+      icon: LucideIcons.trash2,
+      title: 'Delete address?',
+      message: '${address.label} · ${address.fullLine}',
+      confirmLabel: 'Delete',
     );
+    if (!confirmed || !mounted) return;
+    try {
+      await ref.read(profileProvider.notifier).deleteAddress(address.id);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
   }
 
   @override
@@ -165,8 +158,36 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
   }
 }
 
-class WishlistScreen extends ConsumerWidget {
-  const WishlistScreen({super.key});
+/// Everything the shopper saved, the same view as Home's Favourites tab.
+class WishlistScreen extends StatelessWidget {
+  const WishlistScreen({super.key, this.showProducts = false});
+
+  final bool showProducts;
+
+  @override
+  Widget build(BuildContext context) {
+    return ProfileSubScreenScaffold(
+      title: 'Saved',
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: EdgeInsets.only(
+          bottom: context.r.rh(24) + MediaQuery.paddingOf(context).bottom,
+        ),
+        child: FavouritesTab(showProducts: showProducts),
+      ),
+    );
+  }
+}
+
+/// Saved shops (or the product wishlist without the API). [embedded] lets a
+/// parent scroll view do the scrolling.
+class SavedList extends ConsumerWidget {
+  const SavedList({super.key, this.embedded = false, this.products = false});
+
+  final bool embedded;
+
+  /// Saved products instead of saved shops.
+  final bool products;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -175,194 +196,116 @@ class WishlistScreen extends ConsumerWidget {
     final wishlist = profile.wishlist;
     final cart = ref.watch(cartProvider);
     final r = context.r;
-    final showFavorites = AppConfig.useApi;
+    final showFavorites = AppConfig.useApi && !products;
 
-    return ProfileSubScreenScaffold(
-      title: showFavorites ? 'Saved shops' : 'Your wishlist',
-      actions: [
-        IconButton(
-          onPressed: () => context.go(AppRoutes.search),
-          icon: Icon(
-            LucideIcons.search,
-            size: r.iconMd,
-            color: AppColors.textPrimary,
-          ),
-          style: IconButton.styleFrom(
-            padding: EdgeInsets.zero,
-            minimumSize: Size(r.rw(40), r.rw(40)),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            visualDensity: VisualDensity.compact,
-          ),
-        ),
-      ],
-      child: showFavorites
-          ? (favorites.isEmpty
-                ? const ProfileEmptyState(
-                    title: 'No saved shops yet',
-                    subtitle: 'Favorite nearby shops and find them here',
-                    icon: LucideIcons.heart,
-                  )
-                : ListView.separated(
-                    padding: EdgeInsets.fromLTRB(
-                      r.rw(16),
-                      r.rh(8),
-                      r.rw(16),
-                      r.rh(24),
-                    ),
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: favorites.length,
-                    separatorBuilder: (_, _) => VGapPx(10),
-                    itemBuilder: (context, index) {
-                      final shop = favorites[index];
-                      return _FavoriteShopCard(
-                        shop: shop,
-                        onOpen: () => openShopDetail(context, shop.vendorId),
-                        onRemove: () {
-                          ref
-                              .read(profileProvider.notifier)
-                              .removeFavorite(shop.vendorId);
-                        },
-                      );
-                    },
-                  ))
-          : (wishlist.isEmpty
-                ? const ProfileEmptyState(
-                    title: 'Your wishlist is empty',
-                    subtitle: 'Save products you like and find them here',
-                    icon: LucideIcons.heart,
-                  )
-                : GridView.builder(
-                    padding: EdgeInsets.fromLTRB(
-                      r.rw(16),
-                      r.rh(8),
-                      r.rw(16),
-                      r.rh(24),
-                    ),
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: wishlist.length,
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: r.rh(16),
-                      crossAxisSpacing: r.rw(14),
-                      mainAxisExtent: r.rh(318),
-                    ),
-                    itemBuilder: (context, index) {
-                      final item = wishlist[index];
-                      final product = resolveWishlistProduct(item);
-                      final quantity = cart.quantityFor(
-                        sellerId: product.seller.shopId,
-                        productId: item.productId,
-                      );
-                      return WishlistProductCard(
-                        item: item,
-                        quantity: quantity,
-                        onOpen: () => openProductDetail(
-                          context,
-                          item.productId,
-                          product: product,
-                        ),
-                        onRemove: () {
-                          ref
-                              .read(profileProvider.notifier)
-                              .removeWishlistItem(item.id);
-                        },
-                        onAdd: () {
-                          addProductToCart(context, ref, product);
-                        },
-                        onIncrement: () {
-                          ref
-                              .read(cartProvider.notifier)
-                              .incrementQuantity(
-                                '${product.seller.shopId}::${item.productId}',
-                              );
-                        },
-                        onDecrement: () {
-                          ref
-                              .read(cartProvider.notifier)
-                              .decrementQuantity(
-                                '${product.seller.shopId}::${item.productId}',
-                              );
-                        },
-                      );
-                    },
-                  )),
-    );
-  }
-}
-
-class ProductWishlistScreen extends ConsumerWidget {
-  const ProductWishlistScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final wishlist = ref.watch(profileProvider).wishlist;
-    final cart = ref.watch(cartProvider);
-    final r = context.r;
-
-    return ProfileSubScreenScaffold(
-      title: 'Your wishlist',
-      child: wishlist.isEmpty
-          ? const ProfileEmptyState(
-              title: 'Your wishlist is empty',
-              subtitle: 'Save products you like and find them here',
-              icon: LucideIcons.heart,
-            )
-          : GridView.builder(
-              padding: EdgeInsets.fromLTRB(
-                r.rw(16),
-                r.rh(8),
-                r.rw(16),
-                r.rh(24),
-              ),
-              physics: const BouncingScrollPhysics(),
-              itemCount: wishlist.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: r.rh(16),
-                crossAxisSpacing: r.rw(14),
-                mainAxisExtent: r.rh(318),
-              ),
-              itemBuilder: (context, index) {
-                final item = wishlist[index];
-                final product = resolveWishlistProduct(item);
-                final quantity = cart.quantityFor(
-                  sellerId: product.seller.shopId,
-                  productId: item.productId,
-                );
-                return WishlistProductCard(
-                  item: item,
-                  quantity: quantity,
-                  onOpen: () => openProductDetail(
-                    context,
-                    item.productId,
-                    product: product,
+    return showFavorites
+        ? (favorites.isEmpty
+              ? const ProfileEmptyState(
+                  title: 'No saved shops yet',
+                  subtitle: 'Favorite nearby shops and find them here',
+                  icon: LucideIcons.heart,
+                )
+              : ListView.separated(
+                  padding: EdgeInsets.fromLTRB(
+                    r.rw(16),
+                    r.rh(8),
+                    r.rw(16),
+                    r.rh(24),
                   ),
-                  onRemove: () {
-                    ref
-                        .read(profileProvider.notifier)
-                        .removeWishlistItem(item.id);
+                  shrinkWrap: embedded,
+                  physics: embedded
+                      ? const NeverScrollableScrollPhysics()
+                      : const BouncingScrollPhysics(),
+                  itemCount: favorites.length,
+                  separatorBuilder: (_, _) => VGapPx(10),
+                  itemBuilder: (context, index) {
+                    final shop = favorites[index];
+                    return _FavoriteShopCard(
+                      shop: shop,
+                      onOpen: () => openShopDetail(context, shop.vendorId),
+                      onRemove: () {
+                        ref
+                            .read(profileProvider.notifier)
+                            .removeFavorite(shop.vendorId);
+                      },
+                    );
                   },
-                  onAdd: () {
-                    addProductToCart(context, ref, product);
-                  },
-                  onIncrement: () {
-                    ref
-                        .read(cartProvider.notifier)
-                        .incrementQuantity(
-                          '${product.seller.shopId}::${item.productId}',
+                ))
+        : (wishlist.isEmpty
+              ? const ProfileEmptyState(
+                  title: 'Your wishlist is empty',
+                  subtitle: 'Save products you like and find them here',
+                  icon: LucideIcons.heart,
+                )
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Three to a row: a square picture over the details.
+                    final spacing = r.rw(10);
+                    final cell =
+                        (constraints.maxWidth - r.rw(32) - spacing * 2) / 3;
+                    final text = MediaQuery.textScalerOf(
+                      context,
+                    ).scale(r.sp(76));
+                    return GridView.builder(
+                      padding: EdgeInsets.fromLTRB(
+                        r.rw(16),
+                        r.rh(8),
+                        r.rw(16),
+                        r.rh(24),
+                      ),
+                      shrinkWrap: embedded,
+                      physics: embedded
+                          ? const NeverScrollableScrollPhysics()
+                          : const BouncingScrollPhysics(),
+                      itemCount: wishlist.length,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 3,
+                        mainAxisSpacing: r.rh(16),
+                        crossAxisSpacing: spacing,
+                        mainAxisExtent: cell + text + r.rw(44),
+                      ),
+                      itemBuilder: (context, index) {
+                        final item = wishlist[index];
+                        final product = resolveWishlistProduct(item);
+                        final quantity = cart.quantityFor(
+                          sellerId: product.seller.shopId,
+                          productId: item.productId,
                         );
-                  },
-                  onDecrement: () {
-                    ref
-                        .read(cartProvider.notifier)
-                        .decrementQuantity(
-                          '${product.seller.shopId}::${item.productId}',
+                        return WishlistProductCard(
+                          item: item,
+                          quantity: quantity,
+                          onOpen: () => openProductDetail(
+                            context,
+                            item.productId,
+                            product: product,
+                          ),
+                          onRemove: () {
+                            ref
+                                .read(profileProvider.notifier)
+                                .removeWishlistItem(item.id);
+                          },
+                          onAdd: () {
+                            addProductToCart(context, ref, product);
+                          },
+                          onIncrement: () {
+                            ref
+                                .read(cartProvider.notifier)
+                                .incrementQuantity(
+                                  '${product.seller.shopId}::${item.productId}',
+                                );
+                          },
+                          onDecrement: () {
+                            ref
+                                .read(cartProvider.notifier)
+                                .decrementQuantity(
+                                  '${product.seller.shopId}::${item.productId}',
+                                );
+                          },
                         );
+                      },
+                    );
                   },
-                );
-              },
-            ),
-    );
+                ));
   }
 }
 
@@ -428,7 +371,7 @@ class _FavoriteShopCard extends StatelessWidget {
                       shop.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(15),
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -441,7 +384,7 @@ class _FavoriteShopCard extends StatelessWidget {
                           : (shop.nazdikwalaId ?? 'Saved shop'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(12),
                         color: AppColors.textMuted,
                       ),
@@ -449,14 +392,7 @@ class _FavoriteShopCard extends StatelessWidget {
                   ],
                 ),
               ),
-              IconButton(
-                onPressed: onRemove,
-                icon: Icon(
-                  LucideIcons.heart,
-                  color: AppColors.brandOrange,
-                  size: r.iconSm,
-                ),
-              ),
+              AppSaveButton(saved: true, onTap: onRemove),
             ],
           ),
         ),
@@ -468,18 +404,175 @@ class _FavoriteShopCard extends StatelessWidget {
 class HelpCenterScreen extends StatelessWidget {
   const HelpCenterScreen({super.key});
 
+  Future<void> _emailSupport(BuildContext context) async {
+    final launched = await launchUrl(
+      Uri(scheme: 'mailto', path: LegalContent.supportEmail),
+    );
+    if (!launched && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Email us at ${LegalContent.supportEmail}')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final r = context.r;
+    final faqs = ProfileMockData.faqs;
+
     return ProfileSubScreenScaffold(
       title: 'Help Center',
       child: ListView(
-        padding: context.r.screenPadding.copyWith(
-          top: context.r.rh(12),
-          bottom: context.r.rh(24),
+        padding: r.screenPadding.copyWith(top: r.rh(8), bottom: r.rh(32)),
+        children: [
+          Container(
+            padding: EdgeInsets.all(r.rw(18)),
+            decoration: BoxDecoration(
+              color: AppColors.navy,
+              borderRadius: BorderRadius.circular(r.radiusXl),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'How can we help?',
+                        style: GoogleFonts.figtree(
+                          fontSize: r.sp(19),
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                      VGapPx(6),
+                      Text(
+                        'Find quick answers below, or reach our team directly.',
+                        style: GoogleFonts.figtree(
+                          fontSize: r.sp(13),
+                          color: Colors.white.withValues(alpha: 0.78),
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                HGapPx(12),
+                Container(
+                  width: r.rw(52),
+                  height: r.rw(52),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    LucideIcons.lifeBuoy,
+                    size: r.sp(26),
+                    color: AppColors.brandOrange,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          VGapPx(14),
+          Row(
+            children: [
+              Expanded(
+                child: _HelpContactTile(
+                  icon: LucideIcons.messageCircle,
+                  title: 'Messages',
+                  subtitle: 'Chat with sellers',
+                  onTap: () => openMessages(context),
+                ),
+              ),
+              HGapPx(10),
+              Expanded(
+                child: _HelpContactTile(
+                  icon: LucideIcons.mail,
+                  title: 'Email us',
+                  subtitle: LegalContent.supportEmail,
+                  onTap: () => _emailSupport(context),
+                ),
+              ),
+            ],
+          ),
+          VGapPx(22),
+          Text(
+            'Frequently asked',
+            style: GoogleFonts.figtree(
+              fontSize: r.sp(16),
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
+          ),
+          VGapPx(10),
+          ProfileCard(
+            child: Column(
+              children: [
+                for (var i = 0; i < faqs.length; i++) ...[
+                  if (i > 0)
+                    const Divider(height: 1, color: AppColors.navySoft),
+                  _FaqTile(faq: faqs[i]),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HelpContactTile extends StatelessWidget {
+  const _HelpContactTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return ProfileCard(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.all(r.rw(14)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ProfileIconTile(icon: icon),
+                VGapPx(10),
+                Text(
+                  title,
+                  style: GoogleFonts.figtree(
+                    fontSize: r.sp(14),
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                  ),
+                ),
+                VGapPx(2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.figtree(
+                    fontSize: r.sp(12),
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-        children: ProfileMockData.faqs
-            .map((faq) => _FaqTile(faq: faq))
-            .toList(),
       ),
     );
   }
@@ -497,8 +590,8 @@ class TermsScreen extends StatelessWidget {
       child: SingleChildScrollView(
         padding: r.screenPadding.copyWith(top: r.rh(12), bottom: r.rh(24)),
         child: Text(
-          ProfileMockData.termsText,
-          style: GoogleFonts.inter(
+          LegalContent.terms,
+          style: GoogleFonts.figtree(
             fontSize: r.sp(13),
             height: 1.6,
             color: AppColors.textSecondary,
@@ -554,7 +647,7 @@ class _SavedAddressesEmpty extends StatelessWidget {
             Text(
               'No saved addresses',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(16),
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
@@ -564,7 +657,7 @@ class _SavedAddressesEmpty extends StatelessWidget {
             Text(
               'Add an address for faster checkout',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w400,
                 color: AppColors.textMuted,
@@ -584,7 +677,7 @@ class _SavedAddressesEmpty extends StatelessWidget {
               icon: Icon(LucideIcons.plus, size: r.sp(16), color: Colors.white),
               label: Text(
                 'Add address',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
@@ -640,7 +733,7 @@ class _AddAddressTile extends StatelessWidget {
               HGapPx(12),
               Text(
                 'Add new address',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w600,
                   color: AppColors.homeNavActive,
@@ -735,7 +828,7 @@ class _AddressCard extends StatelessWidget {
                                     address.label,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.inter(
+                                    style: GoogleFonts.figtree(
                                       fontSize: r.sp(14),
                                       fontWeight: FontWeight.w700,
                                       color: AppColors.textPrimary,
@@ -758,7 +851,7 @@ class _AddressCard extends StatelessWidget {
                                     ),
                                     child: Text(
                                       'Default',
-                                      style: GoogleFonts.inter(
+                                      style: GoogleFonts.figtree(
                                         fontSize: r.sp(10),
                                         fontWeight: FontWeight.w700,
                                         color: AppColors.homeNavActive,
@@ -771,7 +864,7 @@ class _AddressCard extends StatelessWidget {
                             VGapPx(6),
                             Text(
                               address.fullLine,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(12),
                                 fontWeight: FontWeight.w400,
                                 color: AppColors.textSecondary,
@@ -827,13 +920,15 @@ class _AddressCard extends StatelessWidget {
                     icon: LucideIcons.check,
                     label: 'Set as default',
                   ),
-                _addressMenuItem(
-                  context,
-                  value: _AddressAction.delete,
-                  icon: LucideIcons.trash2,
-                  label: 'Delete',
-                  isDestructive: true,
-                ),
+                // One address is mandatory, so the default one stays.
+                if (!address.isDefault)
+                  _addressMenuItem(
+                    context,
+                    value: _AddressAction.delete,
+                    icon: LucideIcons.trash2,
+                    label: 'Delete',
+                    isDestructive: true,
+                  ),
               ],
             ),
           ),
@@ -861,7 +956,7 @@ PopupMenuItem<_AddressAction> _addressMenuItem(
         HGapPx(10),
         Text(
           label,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(13),
             fontWeight: FontWeight.w500,
             color: color,
@@ -872,23 +967,86 @@ PopupMenuItem<_AddressAction> _addressMenuItem(
   );
 }
 
-class _AddressFormSheet extends StatefulWidget {
-  const _AddressFormSheet({required this.onSave, this.address});
+String? savedAddressPincodeError(String pincode) {
+  final trimmed = pincode.trim();
+  if (trimmed.isEmpty) return 'Enter pincode';
+  if (!RegExp(r'^\d{6}$').hasMatch(trimmed)) {
+    return 'Enter a valid 6-digit pincode';
+  }
+  return null;
+}
+
+/// The add-address form on its own, saving the result as the default.
+Future<void> showAddAddressSheet(
+  BuildContext context, {
+  PlaceSuggestion? prefill,
+}) {
+  final container = ProviderScope.containerOf(context);
+  return showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    backgroundColor: AppColors.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(context.r.radiusXl),
+      ),
+    ),
+    builder: (sheetContext) => _AddressFormSheet(
+      prefill: prefill,
+      isFirstAddress: true,
+      onSave: (saved) async {
+        try {
+          await container.read(profileProvider.notifier).addAddress(saved);
+          if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+        } catch (error) {
+          if (!sheetContext.mounted) return;
+          ScaffoldMessenger.of(sheetContext).showSnackBar(
+            SnackBar(
+              content: Text(error.toString().replaceFirst('Exception: ', '')),
+            ),
+          );
+        }
+      },
+    ),
+  );
+}
+
+class _AddressFormSheet extends ConsumerStatefulWidget {
+  const _AddressFormSheet({
+    required this.onSave,
+    this.address,
+    this.isFirstAddress = false,
+    this.prefill,
+  });
 
   final SavedAddress? address;
+  final PlaceSuggestion? prefill;
+  final bool isFirstAddress;
   final Future<void> Function(SavedAddress) onSave;
 
   @override
-  State<_AddressFormSheet> createState() => _AddressFormSheetState();
+  ConsumerState<_AddressFormSheet> createState() => _AddressFormSheetState();
 }
 
-class _AddressFormSheetState extends State<_AddressFormSheet> {
+class _AddressFormSheetState extends ConsumerState<_AddressFormSheet> {
+  double? _latitude;
+  double? _longitude;
+  var _locating = false;
+  var _saving = false;
+  String? _locationError;
+
   late final TextEditingController _labelController;
   late final TextEditingController _houseController;
   late final TextEditingController _streetController;
   late final TextEditingController _cityController;
   late final TextEditingController _pincodeController;
   late bool _isDefault;
+  String? _labelError;
+  String? _houseError;
+  String? _streetError;
+  String? _cityError;
+  String? _pincodeError;
 
   @override
   void initState() {
@@ -897,9 +1055,63 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     _labelController = TextEditingController(text: address?.label ?? 'Home');
     _houseController = TextEditingController(text: address?.houseNumber ?? '');
     _streetController = TextEditingController(text: address?.street ?? '');
-    _cityController = TextEditingController(text: address?.city ?? 'Bhopal');
+    _cityController = TextEditingController(
+      text: address?.city ?? ref.read(onboardingProvider).city,
+    );
     _pincodeController = TextEditingController(text: address?.pincode ?? '');
-    _isDefault = address?.isDefault ?? false;
+    _isDefault = address?.isDefault ?? widget.isFirstAddress;
+    _latitude = address?.latitude;
+    _longitude = address?.longitude;
+    final prefill = widget.prefill;
+    if (prefill != null) {
+      _fill(prefill);
+    } else if (address == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _useCurrentLocation(onlyEmpty: true);
+      });
+    }
+  }
+
+  /// With [onlyEmpty], whatever the shopper already typed is left alone.
+  void _fill(PlaceSuggestion place, {bool onlyEmpty = false}) {
+    // With no city the geocoder only echoed the coordinates back.
+    if (place.city.isNotEmpty) {
+      void put(TextEditingController field, String value) {
+        if (!onlyEmpty || field.text.trim().isEmpty) field.text = value;
+      }
+
+      put(_streetController, place.name);
+      put(_cityController, place.city);
+      put(_pincodeController, place.pincode);
+    }
+    _latitude = place.latitude;
+    _longitude = place.longitude;
+  }
+
+  Future<void> _useCurrentLocation({bool onlyEmpty = false}) async {
+    if (_locating) return;
+    setState(() {
+      _locating = true;
+      _locationError = null;
+    });
+    try {
+      final place = await captureDevicePlace(ref);
+      if (!mounted) return;
+      setState(() {
+        _fill(place, onlyEmpty: onlyEmpty);
+        if (place.city.isEmpty) {
+          _locationError = 'Found you, but not the address. Type it below.';
+        }
+      });
+    } on DeviceLocationException catch (error) {
+      if (mounted) setState(() => _locationError = error.message);
+    } on Exception {
+      if (mounted) {
+        setState(() => _locationError = 'Could not detect your location');
+      }
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
   }
 
   @override
@@ -912,7 +1124,51 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     super.dispose();
   }
 
+  bool _validate() {
+    final label = _labelController.text.trim();
+    final house = _houseController.text.trim();
+    final street = _streetController.text.trim();
+    final city = _cityController.text.trim();
+    final pincode = _pincodeController.text.trim();
+
+    final labelError = label.isEmpty ? 'Enter a label (e.g. Home, Work)' : null;
+    final houseError = house.isEmpty ? 'Enter house / flat number' : null;
+    final streetError = street.isEmpty ? 'Enter street or area' : null;
+    final cityError = city.isEmpty ? 'Enter city' : null;
+    final pincodeError = savedAddressPincodeError(pincode);
+
+    setState(() {
+      _labelError = labelError;
+      _houseError = houseError;
+      _streetError = streetError;
+      _cityError = cityError;
+      _pincodeError = pincodeError;
+    });
+
+    return labelError == null &&
+        houseError == null &&
+        streetError == null &&
+        cityError == null &&
+        pincodeError == null;
+  }
+
   Future<void> _save() async {
+    if (_saving || !_validate()) return;
+
+    setState(() => _saving = true);
+    // Every new address carries the shopper's location.
+    if (widget.address == null && _latitude == null) {
+      await _useCurrentLocation(onlyEmpty: true);
+      if (!mounted) return;
+      if (_latitude == null) {
+        setState(() {
+          _saving = false;
+          _locationError ??= 'Turn on location to save this address.';
+        });
+        return;
+      }
+    }
+
     await widget.onSave(
       SavedAddress(
         id: widget.address?.id ?? '',
@@ -922,8 +1178,11 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
         city: _cityController.text.trim(),
         pincode: _pincodeController.text.trim(),
         isDefault: _isDefault,
+        latitude: _latitude,
+        longitude: _longitude,
       ),
     );
+    if (mounted) setState(() => _saving = false);
   }
 
   @override
@@ -955,35 +1214,61 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
             VGapPx(16),
             Text(
               widget.address == null ? 'Add address' : 'Edit address',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(18),
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
               ),
             ),
             VGapPx(16),
+            OutlinedButton.icon(
+              key: const Key('address-use-current-location'),
+              onPressed: _locating ? null : () => _useCurrentLocation(),
+              icon: const Icon(LucideIcons.locateFixed, size: 18),
+              label: Text(_locating ? 'Finding you…' : 'Use current location'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.navy,
+                minimumSize: Size.fromHeight(r.rh(46)),
+              ),
+            ),
+            if (_locationError != null) ...[
+              VGapPx(6),
+              Text(
+                _locationError!,
+                style: AppText.caption(context, color: AppColors.error),
+              ),
+            ],
+            VGapPx(12),
             _AddressSheetField(
               label: 'Label',
               hint: 'e.g. Home, Work',
               controller: _labelController,
+              errorText: _labelError,
+              onChanged: (_) => setState(() => _labelError = null),
             ),
             VGapPx(12),
             _AddressSheetField(
               label: 'House / Flat',
               hint: 'e.g. 24B',
               controller: _houseController,
+              errorText: _houseError,
+              onChanged: (_) => setState(() => _houseError = null),
             ),
             VGapPx(12),
             _AddressSheetField(
               label: 'Street / Area',
               hint: 'e.g. MG Road',
               controller: _streetController,
+              errorText: _streetError,
+              onChanged: (_) => setState(() => _streetError = null),
             ),
             VGapPx(12),
             _AddressSheetField(
               label: 'City',
               hint: 'e.g. Bhopal',
               controller: _cityController,
+              errorText: _cityError,
+              onChanged: (_) => setState(() => _cityError = null),
             ),
             VGapPx(12),
             _AddressSheetField(
@@ -991,6 +1276,12 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
               hint: 'e.g. 462001',
               controller: _pincodeController,
               keyboardType: TextInputType.number,
+              errorText: _pincodeError,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(6),
+              ],
+              onChanged: (_) => setState(() => _pincodeError = null),
             ),
             VGapPx(8),
             Material(
@@ -1005,7 +1296,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                       Expanded(
                         child: Text(
                           'Set as default',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(14),
                             fontWeight: FontWeight.w600,
                             color: AppColors.textPrimary,
@@ -1035,7 +1326,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
               ),
               child: Text(
                 'Save address',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w700,
                 ),
@@ -1054,24 +1345,33 @@ class _AddressSheetField extends StatelessWidget {
     required this.hint,
     required this.controller,
     this.keyboardType,
+    this.errorText,
+    this.inputFormatters,
+    this.onChanged,
   });
 
   final String label;
   final String hint;
   final TextEditingController controller;
   final TextInputType? keyboardType;
+  final String? errorText;
+  final List<TextInputFormatter>? inputFormatters;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final radius = BorderRadius.circular(r.radiusMd);
+    final hasError = errorText != null;
+    final borderColor = hasError ? AppColors.error : AppColors.border;
+    final focusedColor = hasError ? AppColors.error : AppColors.homeNavActive;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(12),
             fontWeight: FontWeight.w600,
             color: AppColors.textSecondary,
@@ -1081,14 +1381,22 @@ class _AddressSheetField extends StatelessWidget {
         TextField(
           controller: controller,
           keyboardType: keyboardType,
-          style: GoogleFonts.inter(
+          inputFormatters: inputFormatters,
+          onChanged: onChanged,
+          style: GoogleFonts.figtree(
             fontSize: r.sp(14),
             fontWeight: FontWeight.w500,
             color: AppColors.textPrimary,
           ),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: GoogleFonts.inter(
+            errorText: errorText,
+            errorStyle: GoogleFonts.figtree(
+              fontSize: r.sp(11),
+              fontWeight: FontWeight.w500,
+              color: AppColors.error,
+            ),
+            hintStyle: GoogleFonts.figtree(
               fontSize: r.sp(14),
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
@@ -1101,18 +1409,23 @@ class _AddressSheetField extends StatelessWidget {
             ),
             border: OutlineInputBorder(
               borderRadius: radius,
-              borderSide: const BorderSide(color: AppColors.border),
+              borderSide: BorderSide(color: borderColor),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: radius,
-              borderSide: const BorderSide(color: AppColors.border),
+              borderSide: BorderSide(color: borderColor),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: radius,
-              borderSide: const BorderSide(
-                color: AppColors.homeNavActive,
-                width: 1.5,
-              ),
+              borderSide: BorderSide(color: focusedColor, width: 1.5),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: radius,
+              borderSide: const BorderSide(color: AppColors.error),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: radius,
+              borderSide: const BorderSide(color: AppColors.error, width: 1.5),
             ),
           ),
         ),
@@ -1137,39 +1450,60 @@ class _FaqTileState extends State<_FaqTile> {
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return Container(
-      margin: EdgeInsets.only(bottom: r.rh(8)),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusMd),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: ExpansionTile(
-        title: Text(
-          widget.faq.question,
-          style: GoogleFonts.inter(
-            fontSize: r.sp(13),
-            fontWeight: FontWeight.w600,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => setState(() => _expanded = !_expanded),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(14), r.rw(14), r.rh(14)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.faq.question,
+                      style: GoogleFonts.figtree(
+                        fontSize: r.sp(14),
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                  ),
+                  HGapPx(8),
+                  AnimatedRotation(
+                    turns: _expanded ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: Icon(
+                      LucideIcons.chevronDown,
+                      size: r.sp(18),
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: _expanded
+                    ? Padding(
+                        padding: EdgeInsets.only(top: r.rh(8)),
+                        child: Text(
+                          widget.faq.answer,
+                          style: GoogleFonts.figtree(
+                            fontSize: r.sp(13),
+                            color: AppColors.textSecondary,
+                            height: 1.5,
+                          ),
+                        ),
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
+            ],
           ),
         ),
-        initiallyExpanded: _expanded,
-        onExpansionChanged: (value) => setState(() => _expanded = value),
-        children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(r.rw(16), 0, r.rw(16), r.rh(12)),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                widget.faq.answer,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(12),
-                  color: AppColors.textSecondary,
-                  height: 1.5,
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

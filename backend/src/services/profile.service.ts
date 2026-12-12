@@ -10,6 +10,7 @@ import {
   serializeProductDetail,
   serializeUser,
 } from "../utils/serializers.js";
+import { dedupeAddressRecords } from "../utils/address-dedupe.js";
 import { PREMIUM_DEFAULT_RADIUS_METERS } from "./discovery.service.js";
 
 export class ProfileService {
@@ -79,9 +80,30 @@ export class ProfileService {
     return toPublicMediaUrl(asset.url) ?? `/v1/media/${asset.id}/content`;
   }
 
+  /** Hard-deletes the customer user row; cascades clear personal data and free `phone`. */
+  async deleteAccount(userId: string) {
+    const user = await this.repos.user.getById(userId);
+    if (!user) {
+      throw notFound("User not found");
+    }
+    if (user.role !== "CUSTOMER") {
+      throw forbidden("Only customer accounts can be deleted from the app");
+    }
+    const ownedVendor = await this.repos.vendor.findByOwnerUserId(userId);
+    if (ownedVendor) {
+      throw conflict(
+        "This account is linked to a vendor profile. Contact support to delete it.",
+      );
+    }
+
+    await this.repos.media.deleteByOwnerId(userId);
+    await this.repos.user.deleteById(userId);
+  }
+
   async listAddresses(userId: string) {
     const addresses = await this.repos.user.listAddresses(userId);
-    return addresses.map(serializeAddress);
+    const unique = dedupeAddressRecords(addresses);
+    return unique.map(serializeAddress);
   }
 
   async createAddress(
@@ -302,9 +324,13 @@ export class CartService {
       return (await this.getCart(userId)) ?? emptyCart;
     }
 
+    const productRows = await this.repos.catalog.findProductsWithInventory(
+      items.map((item) => item.productId),
+    );
+
     const resolvedItems = [];
     for (const item of items) {
-      const row = await this.repos.catalog.findProductWithInventory(item.productId);
+      const row = productRows.get(item.productId);
       if (!row || row.product.vendorId !== vendorId || !row.product.isActive) {
         throw badRequest("Invalid product for vendor");
       }

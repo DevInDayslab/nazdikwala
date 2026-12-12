@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/routing/app_router.dart';
 import '../../auth/data/device_registration.dart';
+import '../../messages/application/messages_provider.dart';
 import 'notifications_repository.dart';
 import 'push_message_router.dart';
 
@@ -37,11 +38,12 @@ abstract final class FcmRuntime {
     } catch (_) {
       return;
     }
-    await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+    await FirebaseMessaging.instance
+        .setForegroundNotificationPresentationOptions(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
     try {
       FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
     } catch (_) {}
@@ -65,8 +67,12 @@ abstract final class FcmRuntime {
       _refreshSub = FirebaseMessaging.instance.onTokenRefresh.listen((_) {
         unawaited(registerDeviceIfSignedIn(ref));
       });
-      _foregroundSub = FirebaseMessaging.onMessage.listen((_) {
+      _foregroundSub = FirebaseMessaging.onMessage.listen((message) {
         ref.invalidate(notificationInboxProvider);
+        final type = message.data['type']?.toString();
+        if (type == 'customer_message') {
+          unawaited(ref.read(messagesProvider.notifier).refresh());
+        }
       });
       _openedSub = FirebaseMessaging.onMessageOpenedApp.listen((message) {
         _open(message);

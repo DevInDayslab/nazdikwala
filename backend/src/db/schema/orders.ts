@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   integer,
   numeric,
   pgTable,
@@ -150,6 +151,7 @@ export const orderItems = pgTable("order_items", {
   lineTotal: numeric("line_total", { precision: 12, scale: 2 }).notNull(),
   note: text("note"),
   isVeg: integer("is_veg"),
+  requiresPreparation: boolean("requires_preparation").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

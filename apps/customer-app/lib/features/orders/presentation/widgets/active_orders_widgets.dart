@@ -9,21 +9,42 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../messages/presentation/messages_navigation.dart';
 import '../../application/orders_provider.dart';
+import '../../data/orders_formatters.dart';
 import '../../data/orders_models.dart';
 import 'orders_shared_widgets.dart';
+
+String activeOrderStatusMessage(ActiveOrder order) {
+  if (order.statusLabel != null && order.statusLabel!.isNotEmpty) {
+    return order.statusLabel!;
+  }
+  if (order.currentStage == OrderStage.delivered) {
+    if (order.activityType == OrderActivityType.pickup) {
+      return order.deliveredLabel ?? 'Picked up';
+    }
+    return order.deliveredLabel ?? 'Delivered';
+  }
+  return switch (order.currentStage) {
+    OrderStage.initiated => 'Requested',
+    OrderStage.confirmed => 'Confirmed',
+    OrderStage.packing => 'Packing',
+    OrderStage.outForDelivery => 'Out for delivery',
+    OrderStage.delivered =>
+      order.activityType == OrderActivityType.pickup
+          ? 'Picked up'
+          : 'Delivered',
+  };
+}
 
 class ActiveOrdersSliver extends StatelessWidget {
   const ActiveOrdersSliver({
     super.key,
     required this.orders,
-    this.onHelp,
     this.onRate,
     this.onReorder,
     this.onOpen,
   });
 
   final List<ActiveOrder> orders;
-  final ValueChanged<ActiveOrder>? onHelp;
   final ValueChanged<ActiveOrder>? onRate;
   final ValueChanged<ActiveOrder>? onReorder;
   final ValueChanged<ActiveOrder>? onOpen;
@@ -38,7 +59,6 @@ class ActiveOrdersSliver extends StatelessWidget {
         if (order.showDetailedTracking) {
           return ActiveOrderTrackingCard(
             order: order,
-            onHelp: () => onHelp?.call(order),
             onRate: () => onRate?.call(order),
             onReorder: () => onReorder?.call(order),
             onOpen: () => onOpen?.call(order),
@@ -46,7 +66,6 @@ class ActiveOrdersSliver extends StatelessWidget {
         }
         return ActiveOrderSummaryCard(
           order: order,
-          onHelp: () => onHelp?.call(order),
           onOpen: () => onOpen?.call(order),
         );
       },
@@ -58,14 +77,12 @@ class ActiveOrderTrackingCard extends ConsumerWidget {
   const ActiveOrderTrackingCard({
     super.key,
     required this.order,
-    this.onHelp,
     this.onRate,
     this.onReorder,
     this.onOpen,
   });
 
   final ActiveOrder order;
-  final VoidCallback? onHelp;
   final VoidCallback? onRate;
   final VoidCallback? onReorder;
   final VoidCallback? onOpen;
@@ -83,12 +100,18 @@ class ActiveOrderTrackingCard extends ConsumerWidget {
         children: [
           OrderStoreHeader(
             storeName: order.sellerName,
-            locality: order.locality,
+            detail: orderDetailLine(
+              order.items.isEmpty
+                  ? order.itemCount
+                  : order.items.fold<int>(0, (n, item) => n + item.quantity),
+              order.activityType,
+            ),
             totalAmount: order.totalAmount,
             imageColor: order.imageColor,
             placeholderIcon: order.placeholderIcon,
             imageUrl: order.imageUrl,
             savedAmount: order.savedAmount,
+            dateLabel: OrdersFormatters.ordinalDate(order.placedAt),
             onTap: onOpen,
           ),
           if (order.items.isNotEmpty) ...[
@@ -122,19 +145,9 @@ class ActiveOrderTrackingCard extends ConsumerWidget {
             VGapPx(14),
             _DriverRow(driver: order.driver!, orderId: order.id),
           ],
-          VGapPx(12),
-          Divider(height: 1, color: AppColors.border.withValues(alpha: 0.85)),
-          VGapPx(12),
-          OrderFulfillmentStatusRow(
-            activityType: order.activityType,
-            statusMessage: _statusMessage(order),
-          ),
           VGapPx(14),
           if (_delivered && alreadyReviewed)
-            OrderCenteredAction(
-              label: 'Order Again',
-              onTap: onReorder ?? () {},
-            )
+            OrderCenteredAction(label: 'Order Again', onTap: onReorder ?? () {})
           else if (_delivered)
             OrderCardActions(
               leftLabel: 'Rate Order',
@@ -143,51 +156,26 @@ class ActiveOrderTrackingCard extends ConsumerWidget {
               onRight: onReorder ?? () {},
             )
           else
-            OrderCardActions(
-              leftLabel: order.etaMinutes == null
-                  ? 'Track Order'
-                  : 'ETA ${order.etaMinutes} min',
-              rightLabel: 'Need Help',
-              onLeft: onOpen ?? () {},
-              onRight: onHelp ?? () {},
+            SizedBox(
+              width: double.infinity,
+              child: OrderGhostButton(
+                label: order.etaMinutes == null
+                    ? 'Track Order'
+                    : 'Track Order · ${order.etaMinutes} min',
+                onTap: onOpen ?? () {},
+                emphasized: true,
+              ),
             ),
         ],
       ),
     );
   }
-
-  static String _statusMessage(ActiveOrder order) {
-    if (order.statusLabel != null && order.statusLabel!.isNotEmpty) {
-      return order.statusLabel!;
-    }
-    if (order.currentStage == OrderStage.delivered) {
-      if (order.activityType == OrderActivityType.pickup) {
-        return order.deliveredLabel ?? 'Picked up';
-      }
-      return order.deliveredLabel ?? 'Delivered';
-    }
-    return switch (order.currentStage) {
-      OrderStage.initiated => 'Requested',
-      OrderStage.confirmed => 'Confirmed',
-      OrderStage.packing => 'Packing',
-      OrderStage.outForDelivery => 'Out for delivery',
-      OrderStage.delivered => order.activityType == OrderActivityType.pickup
-          ? 'Picked up'
-          : 'Delivered',
-    };
-  }
 }
 
 class ActiveOrderSummaryCard extends StatelessWidget {
-  const ActiveOrderSummaryCard({
-    super.key,
-    required this.order,
-    this.onHelp,
-    this.onOpen,
-  });
+  const ActiveOrderSummaryCard({super.key, required this.order, this.onOpen});
 
   final ActiveOrder order;
-  final VoidCallback? onHelp;
   final VoidCallback? onOpen;
 
   @override
@@ -198,12 +186,18 @@ class ActiveOrderSummaryCard extends StatelessWidget {
         children: [
           OrderStoreHeader(
             storeName: order.sellerName,
-            locality: order.locality,
+            detail: orderDetailLine(
+              order.items.isEmpty
+                  ? order.itemCount
+                  : order.items.fold<int>(0, (n, item) => n + item.quantity),
+              order.activityType,
+            ),
             totalAmount: order.totalAmount,
             imageColor: order.imageColor,
             placeholderIcon: order.placeholderIcon,
             imageUrl: order.imageUrl,
             savedAmount: order.savedAmount,
+            dateLabel: OrdersFormatters.ordinalDate(order.placedAt),
             onTap: onOpen,
           ),
           if (order.items.isNotEmpty) ...[
@@ -218,11 +212,13 @@ class ActiveOrderSummaryCard extends StatelessWidget {
             statusMessage: order.statusLabel ?? 'In progress',
           ),
           VGapPx(14),
-          OrderCardActions(
-            leftLabel: 'View Status',
-            rightLabel: 'Need Help',
-            onLeft: onOpen ?? () {},
-            onRight: onHelp ?? () {},
+          SizedBox(
+            width: double.infinity,
+            child: OrderGhostButton(
+              label: 'View Status',
+              onTap: onOpen ?? () {},
+              emphasized: true,
+            ),
           ),
         ],
       ),
@@ -243,66 +239,69 @@ class OrderProgressTracker extends StatelessWidget {
   final bool needsPreparation;
 
   List<CustomerFulfillmentStep> get _steps => customerFulfillmentSteps(
-        activityType: activityType,
-        needsPreparation: needsPreparation,
-      );
+    activityType: activityType,
+    needsPreparation: needsPreparation,
+  );
 
-  int get _currentIndex =>
-      customerFulfillmentIndex(_steps, currentStage);
+  int get _currentIndex => customerFulfillmentIndex(_steps, currentStage);
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final current = _currentIndex;
-    final labels = _steps.map((step) => step.label).toList();
+    final steps = _steps;
+    final dotSize = r.rw(22);
+    final connectorColor = AppColors.success.withValues(alpha: 0.35);
 
-    return Column(
-      children: [
-        SizedBox(
-          height: r.rw(24),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final stepWidth = constraints.maxWidth / (labels.length - 1);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: List.generate(steps.length, (index) {
+        final isCompleted = index < current;
+        final isCurrent = index == current;
+        final showLeadingConnector = customerFulfillmentLeadingConnector(
+          index,
+          current,
+        );
+        final showTrailingConnector = customerFulfillmentTrailingConnector(
+          index,
+          current,
+          steps.length,
+        );
 
-              return Stack(
-                alignment: Alignment.centerLeft,
-                children: [
-                  Positioned(
-                    left: stepWidth * 0.5,
-                    right: stepWidth * 0.5,
-                    top: r.rw(11),
-                    child: Container(
-                      height: 2,
-                      color: AppColors.success.withValues(alpha: 0.35),
+        return Expanded(
+          child: Column(
+            children: [
+              SizedBox(
+                height: dotSize,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: showLeadingConnector
+                            ? Container(height: 2, color: connectorColor)
+                            : const SizedBox.shrink(),
+                      ),
                     ),
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: List.generate(labels.length, (index) {
-                      final isCompleted = index < current;
-                      final isCurrent = index == current;
-                      return _StageDot(
-                        isCompleted: isCompleted,
-                        isCurrent: isCurrent,
-                      );
-                    }),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-        VGapPx(8),
-        Row(
-          children: List.generate(labels.length, (index) {
-            final isCurrent = index == current;
-            return Expanded(
-              child: Text(
-                labels[index],
+                    _StageDot(isCompleted: isCompleted, isCurrent: isCurrent),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: showTrailingConnector
+                            ? Container(height: 2, color: connectorColor)
+                            : const SizedBox.shrink(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              VGapPx(8),
+              Text(
+                steps[index].label,
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(9),
                   fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
                   color: isCurrent
@@ -311,10 +310,10 @@ class OrderProgressTracker extends StatelessWidget {
                   height: 1.2,
                 ),
               ),
-            );
-          }),
-        ),
-      ],
+            ],
+          ),
+        );
+      }),
     );
   }
 }
@@ -397,7 +396,7 @@ class _DriverRow extends StatelessWidget {
             children: [
               Text(
                 driver.name,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
@@ -406,7 +405,7 @@ class _DriverRow extends StatelessWidget {
               VGapPx(2),
               Text(
                 driver.vehicleInfo,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w500,
                   color: AppColors.textMuted,
@@ -421,9 +420,9 @@ class _DriverRow extends StatelessWidget {
           onTap: () => launchPhoneCall(
             driver.phone,
             onError: (message) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(message)),
-              );
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(message)));
             },
           ),
         ),

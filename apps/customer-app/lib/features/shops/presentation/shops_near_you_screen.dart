@@ -1,13 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/location/location_provider.dart';
 import '../../../core/routing/app_back.dart';
-import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
@@ -18,7 +18,12 @@ import '../../discovery/application/discovery_provider.dart';
 import '../../discovery/application/discovery_radius.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
 import '../../discovery/presentation/premium_radius_chips.dart';
+import '../../home/presentation/widgets/home_search_bar.dart';
+import '../../home/presentation/widgets/home_search_overlay.dart';
+import '../../products/presentation/product_navigation.dart';
 import '../../profile/application/profile_provider.dart';
+import '../../search/application/search_provider.dart';
+import '../../search/data/search_models.dart';
 import '../data/shops_mock_data.dart';
 import '../data/shops_models.dart';
 import 'widgets/shops_cards.dart';
@@ -47,14 +52,67 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
   bool _underOneKmSelected = false;
   bool _minRatingSelected = false;
   bool _didAutoRetry = false;
+  late final TextEditingController _searchController;
+  late final FocusNode _searchFocus;
+  final LayerLink _searchLayerLink = LayerLink();
 
   @override
   void initState() {
     super.initState();
+    _searchController = TextEditingController();
+    _searchFocus = FocusNode();
     if (widget.initialLateNight) {
       _lateNightSelected = true;
     }
     Future.microtask(() => ref.read(geoLocationProvider.future));
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    ref.read(homeDebouncedSearchQueryProvider.notifier).setQuery(value);
+  }
+
+  Future<void> _submitSearch(String query) {
+    final trimmed = query.trim();
+    _searchController
+      ..text = trimmed
+      ..selection = TextSelection.collapsed(offset: trimmed.length);
+    ref
+        .read(homeDebouncedSearchQueryProvider.notifier)
+        .setQueryImmediate(trimmed);
+    if (trimmed.isEmpty) {
+      return Future.value();
+    }
+    _searchFocus.unfocus();
+    return ref.read(searchProvider.notifier).rememberRecent(trimmed);
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    _searchFocus.unfocus();
+    ref.read(homeDebouncedSearchQueryProvider.notifier).clear();
+  }
+
+  void _onSearchResultTap(SearchResultItem item) {
+    _searchFocus.unfocus();
+    if (item.adId != null) {
+      unawaited(ref.read(adTrackingProvider).trackClick(item.adId!));
+    }
+    final productId = item.productId;
+    if (productId != null && productId.isNotEmpty) {
+      openProductDetail(context, productId);
+      return;
+    }
+    final shopId = item.shopId;
+    if (shopId != null && shopId.isNotEmpty) {
+      openShopDetail(context, shopId);
+    }
   }
 
   Set<ShopsQuickFilterType> get _selectedQuickFilters {
@@ -87,7 +145,7 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
   }
 
   DiscoveryQueryParams get _queryParams {
-    final isPremium = ref.watch(profileProvider).isPremium;
+    final isPremium = ref.watch(isPremiumProvider);
     var params = shopsDiscoveryParams.copyWith(
       category: widget.initialCategorySlug,
       radiusMeters: clientDiscoveryRadius(
@@ -117,48 +175,36 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
     return refreshDiscovery(ref, params: _queryParams);
   }
 
-  void _openSearch() {
-    context.go(AppRoutes.search);
-  }
+  String get _title => switch (widget.initialCategorySlug) {
+    'hotels-stays' || 'pg-rooms' => 'Hotels & Stays',
+    'restaurant-food' => 'Food Near You',
+    _ => _lateNightSelected ? 'Late Night Deals' : 'Shops Near You',
+  };
 
   Widget _buildHeader(AppResponsive r) {
     return Padding(
       padding: r.headerPadding(),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const AppBackButton(),
+          AppBackButton(
+            onPressed: () {
+              if (_searchController.text.trim().isNotEmpty) {
+                _clearSearch();
+                return;
+              }
+              popOrGoHome(context);
+            },
+          ),
           SizedBox(width: r.headerBackGap),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.initialCategorySlug == 'hotels-stays' ||
-                          widget.initialCategorySlug == 'pg-rooms'
-                      ? 'Hotels & stays'
-                      : 'Shops Near You',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(22),
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                    height: 1.15,
-                  ),
-                ),
-                VGapPx(2),
-                Text(
-                  widget.initialCategorySlug == 'hotels-stays' ||
-                          widget.initialCategorySlug == 'pg-rooms'
-                      ? 'Find nearby hotels, PGs, and rooms'
-                      : 'Find the best shops around you',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(13),
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.textMuted,
-                    height: 1.3,
-                  ),
-                ),
-              ],
+            child: Text(
+              _title,
+              style: GoogleFonts.figtree(
+                fontSize: context.r.sp(22),
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+                height: 1.15,
+              ),
             ),
           ),
         ],
@@ -180,87 +226,87 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
           parent: BouncingScrollPhysics(),
         ),
         slivers: [
-        SliverToBoxAdapter(child: VGapPx(18)),
-        if (sponsored.isNotEmpty) ...[
-          const SliverToBoxAdapter(
-            child: ShopsSectionHeader(title: 'Sponsored Shops'),
-          ),
-          SliverToBoxAdapter(child: VGapPx(12)),
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height: SponsoredShopCard.listHeight(r),
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-                itemCount: sponsored.length,
-                separatorBuilder: (_, _) => HGapPx(12),
-                itemBuilder: (context, index) {
-                  final shop = sponsored[index];
-                  return _TrackedSponsoredShopCard(shop: shop);
-                },
+          SliverToBoxAdapter(child: VGapPx(18)),
+          if (sponsored.isNotEmpty) ...[
+            const SliverToBoxAdapter(
+              child: ShopsSectionHeader(title: 'Sponsored Shops'),
+            ),
+            SliverToBoxAdapter(child: VGapPx(12)),
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: SponsoredShopCard.listHeight(r),
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+                  itemCount: sponsored.length,
+                  separatorBuilder: (_, _) => HGapPx(12),
+                  itemBuilder: (context, index) {
+                    final shop = sponsored[index];
+                    return _TrackedSponsoredShopCard(shop: shop);
+                  },
+                ),
               ),
             ),
-          ),
-          SliverToBoxAdapter(child: VGapPx(20)),
-        ],
-        if (topRatedShops.isNotEmpty) ...[
+            SliverToBoxAdapter(child: VGapPx(20)),
+          ],
+          if (topRatedShops.isNotEmpty) ...[
+            const SliverToBoxAdapter(
+              child: ShopsSectionHeader(
+                title: 'Top Rated Near You',
+                icon: LucideIcons.star,
+                iconColor: AppColors.brandOrange,
+              ),
+            ),
+            SliverToBoxAdapter(child: VGapPx(12)),
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: TopRatedShopCard.listHeight(r),
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+                  itemCount: topRatedShops.length,
+                  separatorBuilder: (_, _) => HGapPx(12),
+                  itemBuilder: (context, index) {
+                    return TopRatedShopCard(shop: topRatedShops[index]);
+                  },
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(child: VGapPx(20)),
+          ],
           const SliverToBoxAdapter(
             child: ShopsSectionHeader(
-              title: 'Top Rated Near You',
-              icon: LucideIcons.star,
-              iconColor: AppColors.brandOrange,
+              title: 'All Shops Near You',
+              showSeeAll: false,
             ),
           ),
           SliverToBoxAdapter(child: VGapPx(12)),
           SliverToBoxAdapter(
-            child: SizedBox(
-              height: TopRatedShopCard.listHeight(r),
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-                itemCount: topRatedShops.length,
-                separatorBuilder: (_, _) => HGapPx(12),
-                itemBuilder: (context, index) {
-                  return TopRatedShopCard(shop: topRatedShops[index]);
-                },
-              ),
+            child: ShopsQuickFilterChips(
+              selected: _selectedQuickFilters,
+              onSelected: _onQuickFilterSelected,
             ),
           ),
-          SliverToBoxAdapter(child: VGapPx(20)),
+          SliverToBoxAdapter(child: VGapPx(12)),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              r.screenPadding.left,
+              0,
+              r.screenPadding.right,
+              r.rh(24),
+            ),
+            sliver: SliverList.separated(
+              itemCount: allShops.length,
+              separatorBuilder: (_, _) => VGapPx(10),
+              itemBuilder: (context, index) {
+                return ShopListCard(shop: allShops[index]);
+              },
+            ),
+          ),
         ],
-        const SliverToBoxAdapter(
-          child: ShopsSectionHeader(
-            title: 'All Shops Near You',
-            showSeeAll: false,
-          ),
-        ),
-        SliverToBoxAdapter(child: VGapPx(12)),
-        SliverToBoxAdapter(
-          child: ShopsQuickFilterChips(
-            selected: _selectedQuickFilters,
-            onSelected: _onQuickFilterSelected,
-          ),
-        ),
-        SliverToBoxAdapter(child: VGapPx(12)),
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(
-            r.screenPadding.left,
-            0,
-            r.screenPadding.right,
-            r.rh(24),
-          ),
-          sliver: SliverList.separated(
-            itemCount: allShops.length,
-            separatorBuilder: (_, _) => VGapPx(10),
-            itemBuilder: (context, index) {
-              return ShopListCard(shop: allShops[index]);
-            },
-          ),
-        ),
-      ],
-        ),
+      ),
     );
   }
 
@@ -273,150 +319,218 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
       backgroundColor: AppColors.homeBg,
       body: SafeArea(
         bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildHeader(r),
-            VGapPx(12),
-            ShopsSearchBar(onTap: _openSearch),
-            VGapPx(12),
-            ShopsFilterChips(
-              selected: _selectedFilter,
-              onSelected: (value) => setState(() => _selectedFilter = value),
-            ),
-            if (ref.watch(profileProvider).isPremium) ...[
-              VGapPx(10),
-              PremiumRadiusChips(
-                selectedMeters: ref.watch(premiumRadiusMetersProvider),
-                onSelected: (meters) => ref
-                    .read(premiumRadiusMetersProvider.notifier)
-                    .setRadiusMeters(meters),
-              ),
-            ],
-            VGapPx(12),
-            Expanded(
-              child: discovery.when(
-                skipLoadingOnReload: true,
-                loading: () => const SkeletonListBody(),
-                error: (error, _) {
-                  if (!_didAutoRetry) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (!mounted || _didAutoRetry) return;
-                      setState(() => _didAutoRetry = true);
-                      ref.invalidate(discoveryResultProvider(_queryParams));
-                    });
-                    return const SkeletonListBody();
-                  }
-                  return _ErrorState(
-                    message: error.toString(),
-                    onRetry: () {
-                      setState(() => _didAutoRetry = false);
-                      ref.invalidate(discoveryResultProvider(_queryParams));
-                    },
-                    onBack: () => popOrGoHome(context),
-                  );
-                },
-                data: (result) {
-                  if (!AppConfig.useApi) {
-                    return _buildShopFeed(
-                      r: r,
-                      sponsored: ShopsMockData.sponsoredShops,
-                      topRatedShops: ShopsMockData.topRatedShops,
-                      allShops: ShopsMockData.allShops,
-                    );
-                  }
-
-                  final favoriteIds = {
-                    for (final shop in ref.watch(profileProvider).favorites)
-                      shop.vendorId,
-                  };
-                  var vendors = [...result.vendors];
-                  if (_selectedFilter == ShopsFilterType.favorites) {
-                    vendors = vendors
-                        .where(
-                          (vendor) =>
-                              vendor.isFavorite ||
-                              favoriteIds.contains(vendor.id),
-                        )
-                        .toList();
-                  } else if (_selectedFilter == ShopsFilterType.deals) {
-                    vendors = vendors
-                        .where(
-                          (vendor) =>
-                              vendor.offer != null &&
-                              vendor.offer!.trim().isNotEmpty,
-                        )
-                        .toList();
-                  }
-
-                  final sponsored = result.sponsored
-                      .map(VendorUiMapper.toShopItem)
-                      .toList();
-                  final categorySlug = widget.initialCategorySlug;
-                  if (AppConfig.useApi &&
-                      categorySlug != null &&
-                      categorySlug.isNotEmpty) {
-                    final coords = ref.watch(currentCoordinatesProvider);
-                    final categoryAds = ref.watch(
-                      categoryAdPlacementsProvider((
-                        lat: coords.latitude,
-                        lng: coords.longitude,
-                        categoryId: null,
-                        category: categorySlug,
-                      )),
-                    );
-                    final boosted = categoryAds.maybeWhen(
-                      data: (placements) =>
-                          placements.map(AdUiMapper.toShopItem).toList(),
-                      orElse: () => const <ShopItem>[],
-                    );
-                    if (boosted.isNotEmpty) {
-                      final boostedIds = boosted.map((shop) => shop.id).toSet();
-                      sponsored
-                        ..removeWhere((shop) => boostedIds.contains(shop.id))
-                        ..insertAll(0, boosted);
-                    }
-                  }
-                  final topRated = [...vendors]
-                    ..sort((a, b) => b.rating.compareTo(a.rating));
-                  final topRatedShops = topRated
-                      .take(6)
-                      .map(VendorUiMapper.toShopItem)
-                      .toList();
-                  final allShops = vendors
-                      .map(VendorUiMapper.toShopItem)
-                      .toList();
-
-                  if (sponsored.isEmpty &&
-                      topRatedShops.isEmpty &&
-                      allShops.isEmpty) {
-                    return RefreshIndicator(
-                      color: AppColors.homeNavActive,
-                      onRefresh: _refreshShops,
-                      child: CustomScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(
-                          parent: BouncingScrollPhysics(),
+        child: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _searchController,
+          builder: (context, value, _) {
+            final showResults = value.text.trim().isNotEmpty;
+            return PopScope(
+              canPop: !showResults,
+              onPopInvokedWithResult: (didPop, _) {
+                if (!didPop) {
+                  _clearSearch();
+                }
+              },
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildHeader(r),
+                      VGapPx(12),
+                      CompositedTransformTarget(
+                        link: _searchLayerLink,
+                        child: HomeSearchBar(
+                          controller: _searchController,
+                          focusNode: _searchFocus,
+                          onSubmitted: _submitSearch,
+                          onChanged: _onSearchChanged,
                         ),
-                        slivers: [
-                          SliverFillRemaining(
-                            hasScrollBody: false,
-                            child: _EmptyState(onRetry: _refreshShops),
-                          ),
-                        ],
                       ),
-                    );
-                  }
+                      VGapPx(12),
+                      ShopsFilterChips(
+                        selected: _selectedFilter,
+                        // Deals is offered only when some shop has one.
+                        showDeals:
+                            discovery.asData?.value.vendors.any(
+                              (v) => v.offer?.trim().isNotEmpty ?? false,
+                            ) ??
+                            false,
+                        onSelected: (value) =>
+                            setState(() => _selectedFilter = value),
+                      ),
+                      if (ref.watch(isPremiumProvider)) ...[
+                        VGapPx(10),
+                        PremiumRadiusChips(
+                          selectedMeters: ref.watch(
+                            premiumRadiusMetersProvider,
+                          ),
+                          onSelected: (meters) => ref
+                              .read(premiumRadiusMetersProvider.notifier)
+                              .setRadiusMeters(meters),
+                        ),
+                      ],
+                      VGapPx(12),
+                      Expanded(
+                        child: discovery.when(
+                          skipLoadingOnReload: true,
+                          loading: () => const SkeletonListBody(),
+                          error: (error, _) {
+                            if (!_didAutoRetry) {
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (!mounted || _didAutoRetry) return;
+                                setState(() => _didAutoRetry = true);
+                                ref.invalidate(
+                                  discoveryResultProvider(_queryParams),
+                                );
+                              });
+                              return const SkeletonListBody();
+                            }
+                            return _ErrorState(
+                              message: error.toString(),
+                              onRetry: () {
+                                setState(() => _didAutoRetry = false);
+                                ref.invalidate(
+                                  discoveryResultProvider(_queryParams),
+                                );
+                              },
+                              onBack: () => popOrGoHome(context),
+                            );
+                          },
+                          data: (result) {
+                            if (!AppConfig.useApi) {
+                              return _buildShopFeed(
+                                r: r,
+                                sponsored: ShopsMockData.sponsoredShops,
+                                topRatedShops: ShopsMockData.topRatedShops,
+                                allShops: ShopsMockData.allShops,
+                              );
+                            }
 
-                  return _buildShopFeed(
-                    r: r,
-                    sponsored: sponsored,
-                    topRatedShops: topRatedShops,
-                    allShops: allShops,
-                  );
-                },
+                            final favoriteIds = {
+                              for (final shop in ref.watch(
+                                profileProvider.select(
+                                  (state) => state.favorites,
+                                ),
+                              ))
+                                shop.vendorId,
+                            };
+                            var vendors = [...result.vendors];
+                            if (_selectedFilter == ShopsFilterType.favorites) {
+                              vendors = vendors
+                                  .where(
+                                    (vendor) =>
+                                        vendor.isFavorite ||
+                                        favoriteIds.contains(vendor.id),
+                                  )
+                                  .toList();
+                            } else if (_selectedFilter ==
+                                ShopsFilterType.deals) {
+                              vendors = vendors
+                                  .where(
+                                    (vendor) =>
+                                        vendor.offer != null &&
+                                        vendor.offer!.trim().isNotEmpty,
+                                  )
+                                  .toList();
+                            }
+
+                            final sponsored = result.sponsored
+                                .map(VendorUiMapper.toShopItem)
+                                .toList();
+                            final categorySlug = widget.initialCategorySlug;
+                            if (AppConfig.useApi &&
+                                categorySlug != null &&
+                                categorySlug.isNotEmpty) {
+                              final coords = ref.watch(
+                                currentCoordinatesProvider,
+                              );
+                              final categoryAds = ref.watch(
+                                categoryAdPlacementsProvider((
+                                  lat: coords.latitude,
+                                  lng: coords.longitude,
+                                  categoryId: null,
+                                  category: categorySlug,
+                                )),
+                              );
+                              final boosted = categoryAds.maybeWhen(
+                                data: (placements) => placements
+                                    .map(AdUiMapper.toShopItem)
+                                    .toList(),
+                                orElse: () => const <ShopItem>[],
+                              );
+                              if (boosted.isNotEmpty) {
+                                final boostedIds = boosted
+                                    .map((shop) => shop.id)
+                                    .toSet();
+                                sponsored
+                                  ..removeWhere(
+                                    (shop) => boostedIds.contains(shop.id),
+                                  )
+                                  ..insertAll(0, boosted);
+                              }
+                            }
+                            final topRated = [...vendors]
+                              ..sort((a, b) => b.rating.compareTo(a.rating));
+                            final topRatedShops = topRated
+                                .take(6)
+                                .map(VendorUiMapper.toShopItem)
+                                .toList();
+                            final allShops = vendors
+                                .map(VendorUiMapper.toShopItem)
+                                .toList();
+
+                            if (sponsored.isEmpty &&
+                                topRatedShops.isEmpty &&
+                                allShops.isEmpty) {
+                              return RefreshIndicator(
+                                color: AppColors.homeNavActive,
+                                onRefresh: _refreshShops,
+                                child: CustomScrollView(
+                                  physics: const AlwaysScrollableScrollPhysics(
+                                    parent: BouncingScrollPhysics(),
+                                  ),
+                                  slivers: [
+                                    SliverFillRemaining(
+                                      hasScrollBody: false,
+                                      child: _EmptyState(
+                                        lateNight: _lateNightSelected,
+                                        onRetry: _refreshShops,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }
+
+                            return _buildShopFeed(
+                              r: r,
+                              sponsored: sponsored,
+                              topRatedShops: topRatedShops,
+                              allShops: allShops,
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (showResults)
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _clearSearch,
+                      ),
+                    ),
+                  HomeSearchOverlay(
+                    layerLink: _searchLayerLink,
+                    controller: _searchController,
+                    onClose: _clearSearch,
+                    onResultTap: _onSearchResultTap,
+                  ),
+                ],
               ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
@@ -424,9 +538,10 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.onRetry});
+  const _EmptyState({required this.onRetry, this.lateNight = false});
 
   final VoidCallback onRetry;
+  final bool lateNight;
 
   @override
   Widget build(BuildContext context) {
@@ -439,15 +554,17 @@ class _EmptyState extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              LucideIcons.store,
+              lateNight ? LucideIcons.moonStar : LucideIcons.store,
               size: r.sp(40),
               color: AppColors.textMuted,
             ),
             VGapPx(12),
             Text(
-              'No shops found nearby',
+              lateNight
+                  ? 'No late-night shops nearby yet'
+                  : 'No shops found nearby',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(15),
                 fontWeight: FontWeight.w600,
                 color: AppColors.textSecondary,
@@ -455,9 +572,11 @@ class _EmptyState extends StatelessWidget {
             ),
             VGapPx(4),
             Text(
-              'Try widening your search or check your connection.',
+              lateNight
+                  ? 'Shops that stay open late will show up here.'
+                  : 'Try widening your search or check your connection.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 color: AppColors.textMuted,
               ),

@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+
+import { BrandLogo } from "@/components/brand-logo";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { LoadingState } from "@/components/admin/ui";
@@ -66,7 +68,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="admin-layout">
       <aside className="admin-sidebar">
         <div className="sidebar-brand">
-          <p className="eyebrow">Nazdikwala</p>
+          <BrandLogo className="brand-logo" height={32} />
           <strong>Admin Panel</strong>
         </div>
         <nav className="sidebar-nav">

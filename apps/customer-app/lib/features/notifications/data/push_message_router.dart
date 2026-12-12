@@ -7,6 +7,10 @@ abstract final class PushMessageRouter {
     if (orderId != null && orderId.isNotEmpty) {
       return AppRoutes.orderDetailPath(orderId);
     }
+    final conversationId = data['conversationId'];
+    if (conversationId != null && conversationId.isNotEmpty) {
+      return AppRoutes.chatPath(conversationId);
+    }
     final ticketId = data['ticketId'];
     if (ticketId != null && ticketId.isNotEmpty) {
       return AppRoutes.ticketDetailPath(ticketId);

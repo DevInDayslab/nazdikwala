@@ -1,5 +1,15 @@
 import type { VendorHomeDestination, VendorProfile } from "./types";
 
+export function vendorDisplayInitials(name: string | undefined | null): string {
+  const trimmed = (name ?? "").trim();
+  if (!trimmed) return "VS";
+  const parts = trimmed.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`.toUpperCase();
+}
+
 export function isLocalDevApiUrl(url: string) {
   const host = (() => {
     try {
@@ -73,7 +83,7 @@ export function paymentConfirmPayload({
 }
 
 export function shopQrPayload(shopId: string) {
-  return `https://nazdikwala.app/home/shops/${shopId}`;
+  return `https://gloxal.app/home/shops/${shopId}`;
 }
 
 export function tenDigitPhone(phone: string) {
@@ -87,3 +97,53 @@ export const OTHER_BUSINESS_CATEGORY = {
   label: "Other",
   vendorKind: "SHOP" as const,
 };
+
+export function resolveShopOperationalStatus(
+  vendor: VendorProfile | null,
+): "OPEN" | "BUSY" | "CLOSED" {
+  const raw = vendor?.operationalStatus?.trim();
+  if (raw === "OPEN" || raw === "BUSY" || raw === "CLOSED") {
+    return raw;
+  }
+  if (vendor?.isOpen === false) return "CLOSED";
+  return "OPEN";
+}
+
+const TIME_24H = /^([01]?\d|2[0-3]):([0-5]\d)$/;
+
+function parseTimeToMinutes(time: string): number | null {
+  const match = time.trim().match(TIME_24H);
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+/** Mirrors backend schedule check — for outside-hours warnings only. */
+export function isWithinVendorScheduledHours(
+  hours: VendorProfile["operatingHours"],
+  now = new Date(),
+): boolean {
+  const dayOfWeek = now.getDay();
+  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const today = hours?.find((row) => row.dayOfWeek === dayOfWeek);
+  if (today && !today.isClosed) {
+    const opens = parseTimeToMinutes(today.opensAt);
+    const closes = parseTimeToMinutes(today.closesAt);
+    if (opens != null && closes != null) {
+      if (closes > opens) {
+        if (currentMinutes >= opens && currentMinutes < closes) return true;
+      } else if (closes < opens) {
+        if (currentMinutes >= opens || currentMinutes < closes) return true;
+      }
+    }
+  }
+  const yesterday = (dayOfWeek + 6) % 7;
+  const previous = hours?.find((row) => row.dayOfWeek === yesterday);
+  if (!previous?.isClosed) {
+    const opens = parseTimeToMinutes(previous?.opensAt ?? "");
+    const closes = parseTimeToMinutes(previous?.closesAt ?? "");
+    if (opens != null && closes != null && closes < opens) {
+      if (currentMinutes < closes) return true;
+    }
+  }
+  return false;
+}

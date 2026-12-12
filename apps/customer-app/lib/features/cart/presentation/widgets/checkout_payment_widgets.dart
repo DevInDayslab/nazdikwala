@@ -67,7 +67,7 @@ class _CheckoutTotalCardState extends State<CheckoutTotalCard> {
                               'Total Amount',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(14),
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textPrimary,
@@ -88,7 +88,7 @@ class _CheckoutTotalCardState extends State<CheckoutTotalCard> {
                     HGapPx(8),
                     Text(
                       CartFormatters.inr(widget.totalPayable),
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(20),
                         fontWeight: FontWeight.w800,
                         color: AppColors.homeNavActive,
@@ -101,12 +101,7 @@ class _CheckoutTotalCardState extends State<CheckoutTotalCard> {
           ),
           if (_expanded) ...[
             Padding(
-              padding: EdgeInsets.fromLTRB(
-                r.rw(16),
-                0,
-                r.rw(16),
-                r.rh(14),
-              ),
+              padding: EdgeInsets.fromLTRB(r.rw(16), 0, r.rw(16), r.rh(14)),
               child: Column(
                 children: [
                   Divider(
@@ -142,7 +137,7 @@ class _CheckoutTotalCardState extends State<CheckoutTotalCard> {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       'Calculated at order placement',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(11),
                         fontWeight: FontWeight.w400,
                         color: AppColors.textMuted,
@@ -199,7 +194,7 @@ class _AmountRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final style = GoogleFonts.inter(
+    final style = GoogleFonts.figtree(
       fontSize: r.sp(emphasized ? 14 : 13),
       fontWeight: emphasized ? FontWeight.w800 : FontWeight.w500,
       color: AppColors.textSecondary,
@@ -209,7 +204,8 @@ class _AmountRow extends StatelessWidget {
       value,
       style: style.copyWith(
         fontWeight: FontWeight.w700,
-        color: valueColor ??
+        color:
+            valueColor ??
             (emphasized ? AppColors.homeNavActive : AppColors.textPrimary),
       ),
     );
@@ -223,7 +219,9 @@ class _AmountRow extends StatelessWidget {
           child: Text(
             label,
             style: style.copyWith(
-              color: emphasized ? AppColors.textPrimary : AppColors.textSecondary,
+              color: emphasized
+                  ? AppColors.textPrimary
+                  : AppColors.textSecondary,
             ),
           ),
         ),
@@ -251,19 +249,20 @@ class CheckoutPaymentCard extends StatelessWidget {
     return CheckoutCard(
       padding: EdgeInsets.zero,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(
               r.rw(16),
-              r.rh(14),
+              r.rh(16),
               r.rw(16),
-              r.rh(8),
+              r.rh(12),
             ),
             child: Text(
               'Payment method',
-              style: GoogleFonts.inter(
-                fontSize: r.sp(14),
-                fontWeight: FontWeight.w700,
+              style: GoogleFonts.figtree(
+                fontSize: r.sp(15),
+                fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
               ),
             ),
@@ -271,12 +270,7 @@ class CheckoutPaymentCard extends StatelessWidget {
           ...methods.map((method) {
             final selected = selectedMethod == method;
             return Padding(
-              padding: EdgeInsets.fromLTRB(
-                r.rw(16),
-                0,
-                r.rw(16),
-                r.rh(10),
-              ),
+              padding: EdgeInsets.fromLTRB(r.rw(16), 0, r.rw(16), r.rh(10)),
               child: InkWell(
                 onTap: onMethodSelected == null
                     ? null
@@ -285,12 +279,13 @@ class CheckoutPaymentCard extends StatelessWidget {
                 child: Ink(
                   padding: EdgeInsets.all(r.rw(12)),
                   decoration: BoxDecoration(
-                    color: AppColors.homeBg,
+                    color: selected ? AppColors.navySoft : AppColors.surface,
                     borderRadius: BorderRadius.circular(r.radiusMd),
                     border: Border.all(
                       color: selected
-                          ? AppColors.homeNavActive
-                          : AppColors.border,
+                          ? AppColors.navy
+                          : AppColors.border.withValues(alpha: 0.9),
+                      width: selected ? 1.4 : 1,
                     ),
                   ),
                   child: Row(
@@ -304,7 +299,7 @@ class CheckoutPaymentCard extends StatelessWidget {
                           children: [
                             Text(
                               method.optionTitle,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(13),
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.textPrimary,
@@ -313,7 +308,7 @@ class CheckoutPaymentCard extends StatelessWidget {
                             VGapPx(4),
                             Text(
                               method.optionHint,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(11),
                                 fontWeight: FontWeight.w500,
                                 color: AppColors.textMuted,
@@ -330,12 +325,7 @@ class CheckoutPaymentCard extends StatelessWidget {
             );
           }),
           Padding(
-            padding: EdgeInsets.fromLTRB(
-              r.rw(16),
-              0,
-              r.rw(16),
-              r.rh(14),
-            ),
+            padding: EdgeInsets.fromLTRB(r.rw(16), 0, r.rw(16), r.rh(14)),
             child: Row(
               children: [
                 Icon(
@@ -352,9 +342,9 @@ class CheckoutPaymentCard extends StatelessWidget {
                       CheckoutPaymentMethod.razorpay =>
                         'Pay now with Razorpay. The shop accepts next, then fulfills after capture.',
                       CheckoutPaymentMethod.upi =>
-                        'UPI opens only after the shop accepts. Nazdikwala does not hold this payment.',
+                        'UPI opens only after the shop accepts. Gloxal does not hold this payment.',
                     },
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
@@ -413,12 +403,14 @@ class CheckoutBottomBar extends StatelessWidget {
     required this.onProceed,
     required this.selectedMethod,
     this.isLoading = false,
+    this.loadingLabel,
   });
 
   final int totalPayable;
   final VoidCallback onProceed;
   final CheckoutPaymentMethod selectedMethod;
   final bool isLoading;
+  final String? loadingLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -446,79 +438,60 @@ class CheckoutBottomBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Pay using',
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(11),
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                  VGapPx(2),
-                  Row(
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: isLoading ? null : onProceed,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.brandOrange,
+              foregroundColor: Colors.white,
+              disabledBackgroundColor: AppColors.brandOrange.withValues(
+                alpha: 0.5,
+              ),
+              minimumSize: Size.fromHeight(r.rh(52)),
+              padding: EdgeInsets.symmetric(horizontal: r.rw(18)),
+              shape: const StadiumBorder(),
+            ),
+            child: isLoading
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Flexible(
-                        child: Text(
-                          selectedMethod.shortLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(14),
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textPrimary,
-                          ),
+                      SizedBox(
+                        width: r.rw(18),
+                        height: r.rw(18),
+                        child: const CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.white,
                         ),
                       ),
-                      HGapPx(2),
-                      Icon(
-                        LucideIcons.chevronDown,
-                        size: r.sp(14),
-                        color: AppColors.textPrimary,
-                      ),
+                      if (loadingLabel != null && loadingLabel!.isNotEmpty) ...[
+                        HGapPx(8),
+                        Flexible(
+                          child: Text(
+                            loadingLabel!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.figtree(
+                              fontSize: r.sp(13),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
-                  ),
-                ],
-              ),
-            ),
-            HGapPx(12),
-            FilledButton(
-              onPressed: isLoading ? null : onProceed,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.homeNavActive,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor:
-                    AppColors.homeNavActive.withValues(alpha: 0.5),
-                minimumSize: Size(r.rw(168), r.rh(48)),
-                padding: EdgeInsets.symmetric(horizontal: r.rw(18)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(r.radiusLg),
-                ),
-              ),
-              child: isLoading
-                  ? SizedBox(
-                      width: r.rw(22),
-                      height: r.rw(22),
-                      child: const CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Text(
-                      'Place order ${CartFormatters.inr(totalPayable)}',
-                      style: GoogleFonts.inter(
+                  )
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Place order  •  ${CartFormatters.inr(totalPayable)}',
+                      maxLines: 1,
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(15),
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-            ),
-          ],
+                  ),
+          ),
         ),
       ),
     );

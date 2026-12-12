@@ -15,6 +15,17 @@ import {
   StatusBadge,
 } from "@/components/admin/ui";
 
+function shortId(value: string | null | undefined) {
+  if (!value) return "—";
+  return value.length > 12 ? `${value.slice(0, 8)}…` : value;
+}
+
+function reportDirection(report: Report): string {
+  if (report.reportedUserId) return "Vendor → customer";
+  if (report.vendorId || report.productId) return "Customer → vendor";
+  return "—";
+}
+
 export default function ReportsPage() {
   const [reports, setReports] = useState<Report[]>([]);
   const [status, setStatus] = useState("PENDING");
@@ -77,9 +88,11 @@ export default function ReportsPage() {
               <thead>
                 <tr>
                   <th>Reason</th>
+                  <th>Direction</th>
                   <th>Details</th>
                   <th>Status</th>
-                  <th>Vendor</th>
+                  <th>Shop</th>
+                  <th>Reported customer</th>
                   <th>Created</th>
                   <th>Actions</th>
                 </tr>
@@ -88,9 +101,15 @@ export default function ReportsPage() {
                 {reports.map((report) => (
                   <tr key={report.id}>
                     <td>{report.reason}</td>
+                    <td>{reportDirection(report)}</td>
                     <td>{report.details ?? "—"}</td>
                     <td><StatusBadge value={report.status} /></td>
-                    <td>{report.vendorId ?? "—"}</td>
+                    <td title={report.vendorId ?? undefined}>
+                      {shortId(report.vendorId)}
+                    </td>
+                    <td title={report.reportedUserId ?? undefined}>
+                      {shortId(report.reportedUserId)}
+                    </td>
                     <td>{formatDate(report.createdAt)}</td>
                     <td className="actions-cell">
                       <button

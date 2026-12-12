@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:permission_handler/permission_handler.dart';
-
+import '../../../core/routing/app_back.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/onboarding_widgets.dart';
 import '../../../core/widgets/primary_button.dart';
+import '../application/onboarding_notification_permission.dart';
 import '../application/onboarding_permissions.dart';
 
 class NotificationsScreen extends ConsumerStatefulWidget {
@@ -32,14 +32,14 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   }
 
   Future<void> _skipIfAlreadyAllowed() async {
-    if (await notificationPermissionAllowed()) {
+    if (await onboardingNotificationPermissionAllowed()) {
       await _complete(notificationsEnabled: true);
     }
   }
 
   Future<void> _allow() async {
-    final status = await Permission.notification.request();
-    await _complete(notificationsEnabled: status.isGranted);
+    final granted = await requestOnboardingNotificationPermission();
+    await _complete(notificationsEnabled: granted);
   }
 
   Future<void> _maybeLater() {
@@ -49,10 +49,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   Future<void> _complete({required bool notificationsEnabled}) async {
     if (_finishing) return;
     _finishing = true;
-    await completeOnboardingSession(
-      ref,
-      notificationsEnabled: notificationsEnabled,
-    );
+    try {
+      await completeOnboardingSession(
+        ref,
+        notificationsEnabled: notificationsEnabled,
+      );
+    } on Object {
+      _finishing = false;
+      return;
+    }
     if (mounted) {
       context.go(AppRoutes.home);
     }
@@ -61,91 +66,69 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final badgeSize = r.rw(28);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.surface,
       body: SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             OnboardingHeader(
               currentStep: 3,
               totalSteps: 3,
-              onBack: () => context.pop(),
+              onBack: () =>
+                  context.go(AppRoutes.location, extra: onboardingBackExtra),
             ),
             Expanded(
               child: SingleChildScrollView(
                 padding: r.screenPadding,
                 child: Column(
                   children: [
-                    VGapPx(32),
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        const HeroIconBox(
-                          icon: Icons.notifications_none_rounded,
-                        ),
-                        Positioned(
-                          top: -r.rh(4),
-                          right: -r.rw(4),
-                          child: Container(
-                            width: badgeSize,
-                            height: badgeSize,
-                            decoration: const BoxDecoration(
-                              color: AppColors.orange,
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              '3',
-                              style: r.labelMedium.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                    VGapPx(4),
+                    const OnboardingIllustration(
+                      asset: 'notif_bell',
+                      size: 150,
                     ),
-                    VGapPx(28),
-                    Text(
-                      'Stay in the loop',
-                      textAlign: TextAlign.center,
-                      style: r.titleLarge,
+                    VGapPx(12),
+                    const OnboardingTitle(
+                      title: 'Stay in the loop',
+                      subtitle: Text(
+                        'Get alerts for order updates, delivery status, price drops and seller replies — nothing else.',
+                      ),
                     ),
-                    VGapPx(8),
-                    Text(
-                      'Get alerts for order updates, delivery status, price drops and replies from sellers — nothing else.',
-                      textAlign: TextAlign.center,
-                      style: r.bodyLarge,
-                    ),
-                    VGapPx(28),
-                    const FeatureCard(
+                    VGapPx(18),
+                    const _AlertTile(
                       icon: Icons.local_shipping_outlined,
-                      iconColor: AppColors.success,
-                      label: 'Order & delivery updates',
+                      fill: Icons.local_shipping,
+                      color: AppColors.brandOrange,
+                      title: 'Order & delivery updates',
+                      subtitle: 'Packed, out for delivery, delivered',
                     ),
-                    VGapPx(12),
-                    const FeatureCard(
+                    VGapPx(10),
+                    const _AlertTile(
                       icon: Icons.local_offer_outlined,
-                      iconColor: AppColors.orange,
-                      label: 'Deals near you',
+                      fill: Icons.local_offer,
+                      color: Color(0xFF16A34A),
+                      title: 'Deals near you',
+                      subtitle: 'Price drops from shops around you',
                     ),
-                    VGapPx(12),
-                    const FeatureCard(
+                    VGapPx(10),
+                    const _AlertTile(
                       icon: Icons.chat_bubble_outline_rounded,
-                      iconColor: AppColors.primary,
-                      label: 'Seller replies',
+                      fill: Icons.chat_bubble_rounded,
+                      color: Color(0xFF4F46E5),
+                      title: 'Seller replies',
+                      subtitle: 'Answers to your questions and chats',
                     ),
                   ],
                 ),
               ),
             ),
             Padding(
-              padding: r.screenPadding.copyWith(bottom: r.rh(12)),
+              padding: r.screenPadding.copyWith(top: r.rh(16), bottom: r.rh(8)),
               child: PrimaryButton(
                 label: 'Allow Notifications',
+                pill: true,
+                isLoading: _finishing,
                 onPressed: _finishing
                     ? null
                     : () {
@@ -154,7 +137,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               ),
             ),
             Padding(
-              padding: EdgeInsets.only(bottom: r.rh(24)),
+              padding: EdgeInsets.only(bottom: r.rh(16)),
               child: Center(
                 child: SecondaryTextButton(
                   label: 'Maybe later',
@@ -167,6 +150,108 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Notification type row: duotone icon badge, title, hint and a check.
+class _AlertTile extends StatelessWidget {
+  const _AlertTile({
+    required this.icon,
+    required this.fill,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final IconData fill;
+  final Color color;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final badge = r.rw(42);
+    return Container(
+      padding: EdgeInsets.all(r.rw(10)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.rw(16)),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: badge,
+            height: badge,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(r.rw(12)),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  color.withValues(alpha: 0.16),
+                  color.withValues(alpha: 0.06),
+                ],
+              ),
+            ),
+            // Duotone: soft filled glyph under a crisp outline.
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Icon(
+                  fill,
+                  size: r.sp(22),
+                  color: color.withValues(alpha: 0.28),
+                ),
+                Icon(icon, size: r.sp(22), color: color),
+              ],
+            ),
+          ),
+          SizedBox(width: r.rw(12)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: r.bodyLarge.copyWith(
+                    fontSize: r.sp(14),
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                SizedBox(height: r.rh(2)),
+                Text(
+                  subtitle,
+                  style: r.bodyLarge.copyWith(
+                    fontSize: r.sp(12),
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            width: r.rw(22),
+            height: r.rw(22),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: color.withValues(alpha: 0.12),
+            ),
+            child: Icon(Icons.check_rounded, size: r.sp(14), color: color),
+          ),
+        ],
       ),
     );
   }

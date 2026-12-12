@@ -1,5 +1,6 @@
 import 'package:customer_app/core/config/app_config.dart';
 import 'package:customer_app/core/routing/routes.dart';
+import 'package:customer_app/core/storage/local_preferences.dart';
 import 'package:customer_app/core/theme/app_theme.dart';
 import 'package:customer_app/features/home/presentation/widgets/home_header.dart';
 import 'package:customer_app/features/messages/presentation/messages_screen.dart';
@@ -7,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() {
@@ -26,15 +28,15 @@ void main() {
 
   testWidgets('home messages icon opens the messages screen', (tester) async {
     await setPhoneSize(tester);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
 
     final router = GoRouter(
       initialLocation: '/',
       routes: [
         GoRoute(
           path: '/',
-          builder: (context, state) => const Scaffold(
-            body: HomeTopBar(),
-          ),
+          builder: (context, state) => const Scaffold(body: HomeTopBar()),
         ),
         GoRoute(
           path: AppRoutes.messages,
@@ -46,10 +48,8 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp.router(
-          theme: AppTheme.light,
-          routerConfig: router,
-        ),
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
       ),
     );
     await tester.pump();

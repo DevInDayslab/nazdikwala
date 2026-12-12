@@ -77,6 +77,28 @@ describe("devices and notification inbox", () => {
       data: Array<{ title: string; body: string }>;
     };
     expect(body.data.some((row) => row.title === "Welcome")).toBe(true);
+
+    const markAll = await app.inject({
+      method: "POST",
+      url: "/v1/notifications/read-all",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(markAll.statusCode).toBe(200);
+
+    const cleared = await app.inject({
+      method: "DELETE",
+      url: "/v1/notifications",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(cleared.statusCode).toBe(200);
+
+    const empty = await app.inject({
+      method: "GET",
+      url: "/v1/notifications",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const emptyBody = empty.json() as { data: unknown[] };
+    expect(emptyBody.data).toHaveLength(0);
   }, 30_000);
 
   it("registers a device for a vendor session", async () => {

@@ -30,7 +30,9 @@ class OrdersRepositoryImpl implements OrdersRepository {
     );
     final data = body['data'] as List<dynamic>? ?? [];
     return data
-        .map((item) => OrdersApiMapper.toPastOrder(item as Map<String, dynamic>))
+        .map(
+          (item) => OrdersApiMapper.toPastOrder(item as Map<String, dynamic>),
+        )
         .toList();
   }
 
@@ -73,9 +75,7 @@ class OrdersRepositoryImpl implements OrdersRepository {
   }) async {
     final body = await _apiClient.postJson(
       '/v1/orders/$orderId/cancel',
-      body: {
-        if (reason != null && reason.isNotEmpty) 'reason': reason,
-      },
+      body: {if (reason != null && reason.isNotEmpty) 'reason': reason},
     );
     return OrdersApiMapper.toOrderDetail(body);
   }

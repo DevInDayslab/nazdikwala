@@ -27,10 +27,12 @@ class GeoLocationNotifier extends AsyncNotifier<GeoLocationState> {
 
   Future<GeoLocationState> _resolve() async {
     final onboarding = ref.read(onboardingProvider);
-    final resolved = await ref.read(locationServiceProvider).resolveCurrentLocation(
-      savedLatitude: onboarding.latitude,
-      savedLongitude: onboarding.longitude,
-    );
+    final resolved = await ref
+        .read(locationServiceProvider)
+        .resolveCurrentLocation(
+          savedLatitude: onboarding.latitude,
+          savedLongitude: onboarding.longitude,
+        );
     if (DeviceConfig.syncSeedLocation && AppConfig.useApi) {
       unawaited(_syncSeedInBackground(resolved.coordinates));
     }

@@ -15,11 +15,11 @@ abstract final class CategoriesMockData {
   static const _sage = Color(0xFFE8F4EE);
 
   static const chips = [
+    CategoryChipData(sectionId: 'all', label: 'All'),
     CategoryChipData(sectionId: 'shop', label: 'Shop'),
     CategoryChipData(sectionId: 'services', label: 'Services'),
     CategoryChipData(sectionId: 'food', label: 'Food'),
     CategoryChipData(sectionId: 'jobs', label: 'Jobs'),
-    CategoryChipData(sectionId: 'spotlight', label: 'Spotlight'),
     CategoryChipData(sectionId: 'lifestyle', label: 'Lifestyle'),
     CategoryChipData(sectionId: 'experiences', label: 'Fun & Stay'),
   ];
@@ -264,8 +264,7 @@ abstract final class CategoriesMockData {
         label: 'Events',
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.ticket,
-        imageUrl:
-            'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=400&q=80',
+        imageUrl: 'assets/images/categories/events.jpg',
         route: AppRoutes.localEvents,
       ),
       CategoryTileData(
@@ -273,7 +272,7 @@ abstract final class CategoriesMockData {
         label: 'Fun',
         backgroundColor: _tile,
         placeholderIcon: LucideIcons.partyPopper,
-        imageUrl: 'assets/images/home/category_fun.png',
+        imageUrl: 'assets/images/categories/fun.png',
         route: AppRoutes.localEvents,
       ),
       CategoryTileData(
@@ -393,7 +392,7 @@ abstract final class CategoriesMockData {
       title: 'Events',
       backgroundColor: _pink,
       placeholderIcon: LucideIcons.ticket,
-      imageUrl: 'assets/images/home/category_fun.png',
+      imageUrl: 'assets/images/categories/events.jpg',
       route: AppRoutes.localEvents,
     ),
     CategorySpotlightStore(

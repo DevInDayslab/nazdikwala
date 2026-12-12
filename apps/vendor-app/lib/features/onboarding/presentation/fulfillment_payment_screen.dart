@@ -554,7 +554,7 @@ class _UpiField extends StatelessWidget {
           fontWeight: FontWeight.w500,
           color: AppColors.textMuted,
         ),
-        hintText: 'nazdikwala@upi.com',
+        hintText: 'gloxal@upi.com',
         hintStyle: GoogleFonts.inter(
           fontSize: r.sp(15),
           fontWeight: FontWeight.w500,

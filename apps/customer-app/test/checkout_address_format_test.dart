@@ -33,10 +33,7 @@ void main() {
   test('empty saved addresses does not fall back to onboarding area', () {
     expect(selectedCheckoutAddress(const []), isNull);
     expect(
-      checkoutDeliveryAddressLine(
-        addresses: const [],
-        onboarding: onboarding,
-      ),
+      checkoutDeliveryAddressLine(addresses: const [], onboarding: onboarding),
       isEmpty,
     );
   });

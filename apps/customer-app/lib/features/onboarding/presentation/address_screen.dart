@@ -1,10 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/routing/app_back.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -56,7 +55,10 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
     final city = _cityController.text.trim();
     final pincode = _pincodeController.text.trim();
 
-    if (houseNumber.isEmpty || street.isEmpty || city.isEmpty || pincode.isEmpty) {
+    if (houseNumber.isEmpty ||
+        street.isEmpty ||
+        city.isEmpty ||
+        pincode.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please complete your address details')),
       );
@@ -64,7 +66,9 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
     }
 
     setState(() => _isSaving = true);
-    ref.read(onboardingProvider.notifier).setAddress(
+    ref
+        .read(onboardingProvider.notifier)
+        .setAddress(
           houseNumber: houseNumber,
           street: street,
           city: city,
@@ -72,27 +76,27 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
           addressLabel: _selectedLabel,
         );
 
-    if (AppConfig.useApi) {
-      final messenger = ScaffoldMessenger.of(context);
-      unawaited(() async {
-        try {
-          await ref.read(profileProvider.notifier).createAddressFromOnboarding(
-                houseNumber: houseNumber,
-                street: street,
-                city: city,
-                pincode: pincode,
-                addressLabel: _selectedLabel,
-              );
-        } catch (error) {
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(
-                error.toString().replaceFirst('Exception: ', ''),
-              ),
-            ),
-          );
-        }
-      }());
+    try {
+      if (AppConfig.useApi) {
+        await ref
+            .read(profileProvider.notifier)
+            .createAddressFromOnboarding(
+              houseNumber: houseNumber,
+              street: street,
+              city: city,
+              pincode: pincode,
+              addressLabel: _selectedLabel,
+            );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+      setState(() => _isSaving = false);
+      return;
     }
 
     if (!mounted) return;
@@ -115,7 +119,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
             OnboardingHeader(
               currentStep: 2,
               totalSteps: 3,
-              onBack: () => context.pop(),
+              onBack: () => popOrGoHome(context),
             ),
             Expanded(
               child: SingleChildScrollView(
@@ -138,7 +142,9 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
                     ),
                     VGapPx(20),
                     _LocationDetectedCard(
-                      summary: locationPickerSubtitle(ref.watch(onboardingProvider)),
+                      summary: locationPickerSubtitle(
+                        ref.watch(onboardingProvider),
+                      ),
                       onChange: () => context.push(AppRoutes.location),
                     ),
                     VGapPx(12),
@@ -255,10 +261,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
 }
 
 class _LocationDetectedCard extends StatelessWidget {
-  const _LocationDetectedCard({
-    required this.summary,
-    required this.onChange,
-  });
+  const _LocationDetectedCard({required this.summary, required this.onChange});
 
   final String summary;
   final VoidCallback onChange;
@@ -295,10 +298,7 @@ class _LocationDetectedCard extends StatelessWidget {
                   ),
                 ),
                 SizedBox(height: r.rh(2)),
-                Text(
-                  summary,
-                  style: r.labelSmall,
-                ),
+                Text(summary, style: r.labelSmall),
               ],
             ),
           ),
@@ -335,10 +335,7 @@ class _LabelChip extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: r.rw(16),
-          vertical: r.rh(10),
-        ),
+        padding: EdgeInsets.symmetric(horizontal: r.rw(16), vertical: r.rh(10)),
         decoration: BoxDecoration(
           color: isSelected ? AppColors.primary : AppColors.surface,
           borderRadius: BorderRadius.circular(r.rw(24)),

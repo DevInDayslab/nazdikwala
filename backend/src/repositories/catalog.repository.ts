@@ -149,6 +149,22 @@ export class CatalogRepository {
     return rows[0] ?? null;
   }
 
+  async findProductsWithInventory(productIds: string[]) {
+    const unique = [...new Set(productIds)];
+    if (unique.length === 0) {
+      return new Map<string, { product: typeof products.$inferSelect; inventory: typeof inventory.$inferSelect | null }>();
+    }
+    const rows = await this.db
+      .select({
+        product: products,
+        inventory: inventory,
+      })
+      .from(products)
+      .leftJoin(inventory, eq(inventory.productId, products.id))
+      .where(inArray(products.id, unique));
+    return new Map(rows.map((row) => [row.product.id, row]));
+  }
+
   async listPriceHistory(productId: string, limit = 50) {
     return this.db
       .select()
@@ -204,7 +220,12 @@ export class CatalogRepository {
     if (!stock.isAvailable) {
       return false;
     }
-    if (stock.quantity != null && stock.quantity <= 0) {
+    if (stock.availableToSellQuantity != null) {
+      const bbQty = Number(stock.availableToSellQuantity);
+      if (Number.isFinite(bbQty) && bbQty <= 0) {
+        return false;
+      }
+    } else if (stock.quantity != null && stock.quantity <= 0) {
       return false;
     }
     return true;
@@ -294,6 +315,56 @@ export class CatalogRepository {
     });
   }
 
+  async maxSectionSortOrder(vendorId: string) {
+    const rows = await this.db
+      .select({ sortOrder: catalogSections.sortOrder })
+      .from(catalogSections)
+      .where(eq(catalogSections.vendorId, vendorId))
+      .orderBy(desc(catalogSections.sortOrder))
+      .limit(1);
+    return rows[0]?.sortOrder ?? -1;
+  }
+
+  async updateSection(
+    sectionId: string,
+    vendorId: string,
+    patch: {
+      name?: string;
+      slug?: string;
+      imageUrl?: string | null;
+      sortOrder?: number;
+    },
+  ) {
+    const rows = await this.db
+      .update(catalogSections)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(
+        and(
+          eq(catalogSections.id, sectionId),
+          eq(catalogSections.vendorId, vendorId),
+        ),
+      )
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async reorderSections(vendorId: string, sectionIds: string[]) {
+    const now = new Date();
+    await this.db.transaction(async (tx) => {
+      for (let index = 0; index < sectionIds.length; index += 1) {
+        await tx
+          .update(catalogSections)
+          .set({ sortOrder: index, updatedAt: now })
+          .where(
+            and(
+              eq(catalogSections.id, sectionIds[index]!),
+              eq(catalogSections.vendorId, vendorId),
+            ),
+          );
+      }
+    });
+  }
+
   async createSection(input: {
     vendorId: string;
     name: string;
@@ -324,6 +395,7 @@ export class CatalogRepository {
     description?: string | null;
     subtitle?: string | null;
     imageUrl?: string | null;
+    galleryUrls?: string[] | null;
     quantityLabel?: string | null;
     catalogSectionId?: string | null;
     isVeg?: boolean | null;
@@ -334,6 +406,7 @@ export class CatalogRepository {
     quantity?: number | null;
     masterProductId?: string | null;
     needsReview?: boolean;
+    requiresPreparation?: boolean;
   }) {
     const rows = await this.db
       .insert(products)
@@ -345,6 +418,7 @@ export class CatalogRepository {
         description: input.description ?? null,
         subtitle: input.subtitle ?? null,
         imageUrl: input.imageUrl ?? null,
+        galleryUrls: input.galleryUrls ?? null,
         quantityLabel: input.quantityLabel ?? null,
         catalogSectionId: input.catalogSectionId ?? null,
         isVeg: input.isVeg ?? null,
@@ -354,6 +428,7 @@ export class CatalogRepository {
         isAvailable: input.isAvailable ?? true,
         masterProductId: input.masterProductId ?? null,
         needsReview: input.needsReview ?? false,
+        requiresPreparation: input.requiresPreparation ?? true,
       })
       .returning();
     const product = rows[0]!;
@@ -384,6 +459,7 @@ export class CatalogRepository {
       description: string | null;
       subtitle: string | null;
       imageUrl: string | null;
+      galleryUrls: string[] | null;
       quantityLabel: string | null;
       catalogSectionId: string | null;
       isVeg: boolean | null;
@@ -393,6 +469,7 @@ export class CatalogRepository {
       isAvailable: boolean;
       masterProductId: string | null;
       needsReview: boolean;
+      requiresPreparation: boolean;
     }>,
   ) {
     const currentRows = await this.db
@@ -447,6 +524,28 @@ export class CatalogRepository {
       .where(eq(products.id, productId))
       .returning();
     return rows[0] ?? null;
+  }
+
+  async softDeleteAllProductsForVendor(vendorId: string) {
+    await this.db
+      .update(products)
+      .set({
+        isActive: false,
+        isAvailable: false,
+        updatedAt: new Date(),
+      })
+      .where(eq(products.vendorId, vendorId));
+  }
+
+  async softDeleteAllServicesForVendor(vendorId: string) {
+    await this.db
+      .update(services)
+      .set({
+        isActive: false,
+        isAvailable: false,
+        updatedAt: new Date(),
+      })
+      .where(eq(services.vendorId, vendorId));
   }
 
   async updateInventory(

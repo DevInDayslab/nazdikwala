@@ -1,7 +1,9 @@
 import 'package:customer_app/core/config/app_config.dart';
+import 'package:customer_app/features/cart/application/cart_provider.dart';
 import 'package:customer_app/features/shops/presentation/shop_detail_screen.dart';
 import 'package:customer_app/features/shops/presentation/widgets/shop_detail_header.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/customer_test_harness.dart';
@@ -61,7 +63,8 @@ void main() {
     );
     await tester.pump();
 
-    final statsBottom = tester.getBottomLeft(find.text('orders completed'));
+    // The action row (Chat, Call, …) is the bottom of the shop card.
+    final statsBottom = tester.getBottomLeft(find.text('Chat').first);
     final offerTop = tester.getTopLeft(find.text('Exchange extra ₹2,000'));
 
     expect(offerTop.dy, greaterThan(statsBottom.dy));
@@ -124,6 +127,43 @@ void main() {
 
     expect(infoTop.dy, greaterThan(heroBottom.dy - 40));
     expect(infoTop.dy, lessThan(tester.view.physicalSize.height * 0.55));
+  });
+
+  testWidgets('view cart appears after adding a product from shop detail', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+
+    final container = await createCustomerTestContainer();
+    addTearDown(container.dispose);
+    await container.read(cartProvider.notifier).clearCart();
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: ShopDetailScreen(shopId: 'shiv-electronics'),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('View Cart'), findsNothing);
+
+    tester
+        .widget<OutlinedButton>(
+          find.widgetWithText(OutlinedButton, 'ADD').first,
+        )
+        .onPressed!();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+
+    expect(
+      container.read(cartProvider).itemCountForSeller('shiv-electronics'),
+      1,
+    );
+    expect(find.text('View Cart'), findsOneWidget);
+    expect(find.byKey(const Key('shop-catalogue-view-cart')), findsOneWidget);
   });
 
   testWidgets('shop detail does not show visit or delivery toggles', (

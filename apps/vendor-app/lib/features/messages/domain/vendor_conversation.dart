@@ -54,10 +54,12 @@ class VendorConversation {
     this.photoUrl,
     this.phoneE164,
     this.order,
+    this.orderId,
     this.quickReplies = const ['On the way', 'Out of stock', 'Thanks!'],
   });
 
   final String threadId;
+  final String? orderId;
   final String customerName;
   final String initials;
   final String? photoUrl;
@@ -81,6 +83,7 @@ class VendorConversation {
       headerSubtitle: headerSubtitle,
       phoneE164: phoneE164,
       order: order,
+      orderId: orderId,
       messages: messages ?? this.messages,
       quickReplies: quickReplies,
     );

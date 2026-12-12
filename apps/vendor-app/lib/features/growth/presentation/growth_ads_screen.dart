@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -465,7 +466,7 @@ class _AdWalletCardState extends ConsumerState<_AdWalletCard> {
         keyId: session.keyId,
         amountMinor: session.amountMinor,
         orderId: session.razorpayOrderId,
-        name: 'Nazdikwala Ad Wallet',
+        name: 'Gloxal Ad Wallet',
         contact: vendor?.phone,
         customerName: vendor?.name,
       );
@@ -559,20 +560,24 @@ class _AdWalletCardState extends ConsumerState<_AdWalletCard> {
                 color: AppColors.textSecondary,
               ),
             ),
-            VGapPx(12),
-            Row(
-              children: [
-                for (final amount in [100, 200, 500]) ...[
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _busy ? null : () => _topUp(amount),
-                      child: Text('₹$amount'),
+            // Ad credits are a digital good paid via Razorpay; on iOS App Store
+            // guideline 3.1.1 requires In-App Purchase, so no top-up on iOS.
+            if (defaultTargetPlatform != TargetPlatform.iOS) ...[
+              VGapPx(12),
+              Row(
+                children: [
+                  for (final amount in [100, 200, 500]) ...[
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _busy ? null : () => _topUp(amount),
+                        child: Text('₹$amount'),
+                      ),
                     ),
-                  ),
-                  if (amount != 500) HGapPx(8),
+                    if (amount != 500) HGapPx(8),
+                  ],
                 ],
-              ],
-            ),
+              ),
+            ],
             if (data.transactions.isNotEmpty) ...[
               VGapPx(12),
               for (final txn in data.transactions.take(5))

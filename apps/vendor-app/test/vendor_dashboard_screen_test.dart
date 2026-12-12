@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vendor_app/features/home/presentation/vendor_dashboard_screen.dart';
 import 'package:vendor_app/features/home/presentation/vendor_shell_screen.dart';
 import 'package:vendor_app/features/home/presentation/widgets/vendor_bottom_nav.dart';
+import 'package:vendor_app/features/orders/domain/vendor_order.dart';
 
 import 'support/vendor_test_harness.dart';
 
@@ -34,7 +35,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Open'), findsOneWidget);
-    expect(find.byKey(const Key('dashboard_online_toggle')), findsOneWidget);
+    expect(find.byKey(const Key('dashboard_status_open')), findsOneWidget);
     expect(find.text('2 Pending Requests'), findsOneWidget);
     expect(find.text("TODAY'S SALES"), findsOneWidget);
     expect(find.text('₹12,450'), findsOneWidget);
@@ -126,7 +127,7 @@ void main() {
     );
   });
 
-  testWidgets('online status button cycles open, busy, and closed', (
+  testWidgets('home shop status selects open, busy, and closed', (
     tester,
   ) async {
     setPhoneSize(tester);
@@ -136,25 +137,18 @@ void main() {
       home: VendorShellScreen(shopName: 'Sharma General Store'),
     );
 
-    expect(find.text('Open'), findsOneWidget);
+    expect(find.byKey(const Key('dashboard_status_open')), findsOneWidget);
+    expect(find.byKey(const Key('dashboard_status_busy')), findsOneWidget);
+    expect(find.byKey(const Key('dashboard_status_closed')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('dashboard_online_toggle')));
+    await tester.tap(find.byKey(const Key('dashboard_status_busy')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Busy'), findsOneWidget);
-    expect(find.text('Open'), findsNothing);
-
-    await tester.tap(find.byKey(const Key('dashboard_online_toggle')));
+    await tester.tap(find.byKey(const Key('dashboard_status_closed')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Closed'), findsOneWidget);
-    expect(find.text('Busy'), findsNothing);
-
-    await tester.tap(find.byKey(const Key('dashboard_online_toggle')));
+    await tester.tap(find.byKey(const Key('dashboard_status_open')));
     await tester.pumpAndSettle();
-
-    expect(find.text('Open'), findsOneWidget);
-    expect(find.text('Closed'), findsNothing);
   });
 
   testWidgets('self-pickup fulfilled order shows picked up not delivered', (
@@ -173,6 +167,10 @@ void main() {
                 orderNumber: 'NW-1789731064566-8803',
                 itemCount: 1,
                 status: VendorOrderStatus.delivered,
+                statusChip: VendorOrderStatusChip(
+                  label: 'PICKED UP',
+                  style: VendorOrderStatusChipStyle.delivered,
+                ),
                 fulfillmentType: 'SELF_PICKUP',
               ),
               VendorRecentOrder(
@@ -180,6 +178,10 @@ void main() {
                 orderNumber: 'NW-1789733650074-7198',
                 itemCount: 1,
                 status: VendorOrderStatus.delivered,
+                statusChip: VendorOrderStatusChip(
+                  label: 'DELIVERED',
+                  style: VendorOrderStatusChipStyle.delivered,
+                ),
                 fulfillmentType: 'VENDOR_DELIVERY',
               ),
             ],

@@ -1,0 +1,11 @@
+{
+  "description": "Fixed vectors for BB-aligned HMAC (ASSUMPTION: not confirmed by Ishu)",
+  "vectors": [
+    {
+      "secret": "test-partner-secret-for-vectors-only",
+      "timestamp": "1700000000",
+      "rawBody": "{\"schema_version\":1,\"event_id\":\"ev-1\"}",
+      "expectedSignatureHex": "c1845a3327fe370a8628ba1a2f37db8f5e8f49f7e7d1a7f7ebf051cbd1cbe84d"
+    }
+  ]
+}

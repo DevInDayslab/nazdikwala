@@ -29,31 +29,18 @@ class ProductDetailCircleButton extends StatelessWidget {
       width: r.rw(38),
       height: r.rw(38),
       child: Material(
-        color: Colors.transparent,
+        color: onLightBackground ? AppColors.homeBg : AppColors.surface,
+        shape: const CircleBorder(),
+        elevation: onLightBackground ? 0 : 2,
+        shadowColor: Colors.black38,
         child: InkWell(
           onTap: onTap,
           customBorder: const CircleBorder(),
-          child: Ink(
-            decoration: BoxDecoration(
-              color: onLightBackground ? AppColors.homeBg : AppColors.surface,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.border.withValues(alpha: 0.8),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.18),
-                  blurRadius: r.rw(8),
-                  offset: Offset(0, r.rh(2)),
-                ),
-              ],
-            ),
-            child: Icon(
-              icon,
-              size: r.sp(16),
-              color: filled ? AppColors.error : AppColors.homeNavy,
-              fill: filled ? 1 : 0,
-            ),
+          child: Icon(
+            // Only the save button is ever filled.
+            filled ? Icons.favorite_rounded : icon,
+            size: r.sp(17),
+            color: filled ? AppColors.error : AppColors.homeNavy,
           ),
         ),
       ),
@@ -122,7 +109,7 @@ class ProductDetailCompactBar extends StatelessWidget {
                         product.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(16),
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
@@ -133,7 +120,7 @@ class ProductDetailCompactBar extends StatelessWidget {
                         product.salePrice,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(12),
                           fontWeight: FontWeight.w700,
                           color: AppColors.textSecondary,

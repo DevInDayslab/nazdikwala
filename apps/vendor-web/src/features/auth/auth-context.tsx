@@ -27,7 +27,8 @@ type AuthContextValue = {
   isLoading: boolean;
   isAuthenticated: boolean;
   refreshVendor: () => Promise<VendorProfile | null>;
-  logout: () => Promise<void>;
+  setVendorProfile: (profile: VendorProfile | null) => void;
+  logout: () => void;
   setUser: (user: AuthUser | null) => void;
 };
 
@@ -43,6 +44,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const next = await fetchMyVendor();
     setVendor(next);
     return next;
+  }, []);
+
+  const setVendorProfile = useCallback((profile: VendorProfile | null) => {
+    setVendor(profile);
   }, []);
 
   useEffect(() => {
@@ -91,11 +96,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const logout = useCallback(async () => {
-    await logoutVendor();
+  const logout = useCallback(() => {
     setUser(null);
     setVendor(null);
     router.replace("/login");
+    void logoutVendor();
   }, [router]);
 
   const value = useMemo(
@@ -105,10 +110,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isLoading,
       isAuthenticated: Boolean(user),
       refreshVendor,
+      setVendorProfile,
       logout,
       setUser,
     }),
-    [user, vendor, isLoading, refreshVendor, logout],
+    [user, vendor, isLoading, refreshVendor, setVendorProfile, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

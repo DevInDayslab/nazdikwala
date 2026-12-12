@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:customer_app/core/config/app_config.dart';
 import 'package:customer_app/core/network/api_client.dart';
+import 'package:customer_app/core/storage/local_preferences.dart';
 import 'package:customer_app/core/storage/token_storage.dart';
 import 'package:customer_app/features/products/data/products_mock_data.dart';
 import 'package:customer_app/features/profile/application/profile_provider.dart';
 import 'package:customer_app/features/profile/data/profile_models.dart';
+import 'package:customer_app/features/profile/data/profile_photo_local_store.dart';
+import 'package:customer_app/features/profile/data/wallet_local_store.dart';
 import 'package:customer_app/features/profile/data/wallet_models.dart';
 import 'package:customer_app/features/profile/data/wallet_repository.dart';
 import 'package:customer_app/features/profile/repository/profile_repository.dart';
@@ -14,6 +17,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_profile_repository.dart';
+
+Future<ProviderContainer> createApiProfileContainer({
+  List overrides = const [],
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  return ProviderContainer(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      ...overrides,
+    ],
+  );
+}
 
 void main() {
   test('toggleWishlist adds and removes a product', () {
@@ -53,7 +69,10 @@ void main() {
   });
 
   test('saveProfileDetails saves email, gender, and date of birth', () async {
-    final container = ProviderContainer(
+    AppConfig.useApiOverride = true;
+    addTearDown(() => AppConfig.useApiOverride = false);
+
+    final container = await createApiProfileContainer(
       overrides: [
         profileRepositoryProvider.overrideWithValue(FakeProfileRepository()),
       ],
@@ -77,31 +96,33 @@ void main() {
     expect(profile.dateOfBirth, bornOn);
   });
 
-  test('saveProfileDetails applies local name before the API returns', () async {
-    AppConfig.useApiOverride = true;
-    addTearDown(() => AppConfig.useApiOverride = null);
+  test(
+    'saveProfileDetails applies local name before the API returns',
+    () async {
+      AppConfig.useApiOverride = true;
+      addTearDown(() => AppConfig.useApiOverride = null);
 
-    final slow = _SlowSaveRepo();
-    addTearDown(() {
-      if (!slow.gate.isCompleted) slow.gate.complete();
-    });
-    final container = ProviderContainer(
-      overrides: [profileRepositoryProvider.overrideWithValue(slow)],
-    );
-    addTearDown(container.dispose);
+      final slow = _SlowSaveRepo();
+      addTearDown(() {
+        if (!slow.gate.isCompleted) slow.gate.complete();
+      });
+      final container = await createApiProfileContainer(
+        overrides: [profileRepositoryProvider.overrideWithValue(slow)],
+      );
+      addTearDown(container.dispose);
 
-    final pending = container.read(profileProvider.notifier).saveProfileDetails(
-          name: 'Asha Kumar',
-          email: 'asha@email.com',
-        );
-    expect(container.read(profileProvider).name, 'Asha Kumar');
-    expect(container.read(profileProvider).email, 'asha@email.com');
-    expect(slow.finished, isFalse);
+      final pending = container
+          .read(profileProvider.notifier)
+          .saveProfileDetails(name: 'Asha Kumar', email: 'asha@email.com');
+      expect(container.read(profileProvider).name, 'Asha Kumar');
+      expect(container.read(profileProvider).email, 'asha@email.com');
+      expect(slow.finished, isFalse);
 
-    slow.gate.complete();
-    await pending;
-    expect(slow.finished, isTrue);
-  });
+      slow.gate.complete();
+      await pending;
+      expect(slow.finished, isTrue);
+    },
+  );
 
   test(
     'updateProfileImage uploads then stores the returned media URL',
@@ -110,7 +131,7 @@ void main() {
       addTearDown(() => AppConfig.useApiOverride = false);
 
       final fake = FakeProfileRepository();
-      final container = ProviderContainer(
+      final container = await createApiProfileContainer(
         overrides: [profileRepositoryProvider.overrideWithValue(fake)],
       );
       addTearDown(container.dispose);
@@ -135,7 +156,7 @@ void main() {
     addTearDown(() => AppConfig.useApiOverride = false);
 
     final fake = FakeProfileRepository();
-    final container = ProviderContainer(
+    final container = await createApiProfileContainer(
       overrides: [profileRepositoryProvider.overrideWithValue(fake)],
     );
     addTearDown(container.dispose);
@@ -179,11 +200,11 @@ void main() {
         'provider': 'RAZORPAY',
         'startsAt': '2026-09-19T00:00:00.000Z',
         'expiresAt': '2026-10-04T00:00:00.000Z',
-        'plan': {'name': 'Nazdikwala Premium'},
+        'plan': {'name': 'Gloxal Premium'},
       },
     });
     expect(status.isPremium, isTrue);
-    expect(status.planName, 'Nazdikwala Premium');
+    expect(status.planName, 'Gloxal Premium');
     expect(status.status, 'ACTIVE');
     expect(status.provider, 'RAZORPAY');
     expect(status.isWallet, isFalse);
@@ -199,7 +220,7 @@ void main() {
     final wallet = _FakeWalletRepository(
       subscription: PremiumSubscriptionStatus(
         isPremium: true,
-        planName: 'Nazdikwala Premium',
+        planName: 'Gloxal Premium',
         status: 'ACTIVE',
         expiresAt: DateTime(2026, 10, 4),
       ),
@@ -214,7 +235,7 @@ void main() {
     expect(wallet.getCalls, 1);
     final profile = container.read(profileProvider);
     expect(profile.isPremium, isTrue);
-    expect(profile.premiumPlanName, 'Nazdikwala Premium');
+    expect(profile.premiumPlanName, 'Gloxal Premium');
   });
 
   test('UserProfile.fromJson reads stored ordersCount', () {
@@ -308,6 +329,63 @@ void main() {
     },
   );
 
+  test('build hydrates profile photo URL from local cache', () async {
+    AppConfig.useApiOverride = true;
+    addTearDown(() => AppConfig.useApiOverride = false);
+
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    const userId = 'user-photo-cache';
+    await ProfilePhotoLocalStore(
+      prefs,
+    ).save(userId: userId, profileImageUrl: '/media/users/avatar.jpg');
+
+    final container = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    addTearDown(container.dispose);
+
+    expect(
+      container.read(profileProvider).profileImageUrl,
+      '/media/users/avatar.jpg',
+    );
+  });
+
+  test(
+    'build hydrates wallet from local cache for active session user',
+    () async {
+      AppConfig.useApiOverride = true;
+      addTearDown(() => AppConfig.useApiOverride = false);
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      const userId = 'user-wallet-cache';
+      final txnDate = DateTime(2025, 6, 1);
+      await WalletLocalStore(prefs).save(
+        userId,
+        CustomerWallet(
+          balanceMinor: 12500,
+          transactions: [
+            WalletTransaction(
+              id: 'txn-1',
+              title: 'Top-up',
+              date: txnDate,
+              amount: 125,
+            ),
+          ],
+        ),
+      );
+
+      final container = ProviderContainer(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      );
+      addTearDown(container.dispose);
+
+      expect(container.read(profileProvider).walletBalance, 125);
+      expect(container.read(profileProvider).transactions, hasLength(1));
+    },
+  );
+
   test('payPremiumWithWallet activates premium and refreshes wallet', () async {
     AppConfig.useApiOverride = true;
     addTearDown(() => AppConfig.useApiOverride = false);
@@ -342,7 +420,7 @@ class _FakeWalletRepository extends WalletRepository {
 
   @override
   Future<CustomerWallet> getWallet() async {
-    return const CustomerWallet(balanceRupees: 0);
+    return const CustomerWallet(balanceMinor: 0);
   }
 
   @override
@@ -360,7 +438,7 @@ class _FakeWalletRepository extends WalletRepository {
     verifyCalls++;
     subscription = const PremiumSubscriptionStatus(
       isPremium: true,
-      planName: 'Nazdikwala Premium',
+      planName: 'Gloxal Premium',
       status: 'ACTIVE',
     );
     return subscription;
@@ -377,7 +455,7 @@ class _FakeWalletRepository extends WalletRepository {
     walletPayCalls++;
     subscription = const PremiumSubscriptionStatus(
       isPremium: true,
-      planName: 'Nazdikwala Premium',
+      planName: 'Gloxal Premium',
       status: 'ACTIVE',
       priceMinor: 9900,
     );

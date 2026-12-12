@@ -61,7 +61,7 @@ class _ProductDetailAccordionsState extends State<ProductDetailAccordions> {
                         children: [
                           Text(
                             _showAllHighlights ? 'View less' : 'View more',
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(13),
                               fontWeight: FontWeight.w700,
                               color: AppColors.homeNavActive,
@@ -91,7 +91,7 @@ class _ProductDetailAccordionsState extends State<ProductDetailAccordions> {
             child: Text(
               product.information ??
                   '${product.name} is available from ${product.seller.name}.',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w400,
                 color: AppColors.textSecondary,
@@ -145,7 +145,7 @@ class _AccordionCard extends StatelessWidget {
                     child: Text(
                       title,
                       textAlign: expanded ? TextAlign.start : TextAlign.center,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(15),
                         fontWeight: FontWeight.w800,
                         color: AppColors.homeNavy,
@@ -188,7 +188,7 @@ class _SpecRow extends StatelessWidget {
           width: r.rw(120),
           child: Text(
             spec.label,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
@@ -198,7 +198,7 @@ class _SpecRow extends StatelessWidget {
         Expanded(
           child: Text(
             spec.value,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w600,
               color: AppColors.textPrimary,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import {
@@ -18,6 +18,12 @@ import {
 import { getApiErrorMessage, useAuth } from "@/features/auth/auth-context";
 import { subscribeSse } from "@/lib/sse";
 import { fetchDashboard, updateVendorStatus } from "@/lib/vendor-api";
+import {
+  isWithinVendorScheduledHours,
+  resolveShopOperationalStatus,
+} from "@/lib/vendor-home";
+
+const SHOP_STATUSES = ["OPEN", "BUSY", "CLOSED"] as const;
 
 function metric(dashboard: Record<string, unknown> | null, keys: string[]) {
   const metrics = asRecord(dashboard?.metrics);
@@ -29,17 +35,27 @@ function metric(dashboard: Record<string, unknown> | null, keys: string[]) {
 }
 
 export function DashboardView() {
-  const { vendor, refreshVendor } = useAuth();
+  const { vendor, setVendorProfile } = useAuth();
   const [dashboard, setDashboard] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const statusEpoch = useRef(0);
+  const activeOperationalStatus = resolveShopOperationalStatus(vendor);
 
-  const load = useCallback(async () => {
-    setError(null);
+  const load = useCallback(async (options?: { silent?: boolean }) => {
+    if (!options?.silent) {
+      setError(null);
+    }
     try {
       setDashboard(await fetchDashboard());
+      if (!options?.silent) {
+        setError(null);
+      }
     } catch (err) {
-      setError(getApiErrorMessage(err));
+      if (!options?.silent) {
+        setError(getApiErrorMessage(err));
+      }
     } finally {
       setLoading(false);
     }
@@ -51,16 +67,39 @@ export function DashboardView() {
 
   useEffect(() => {
     return subscribeSse("/vendors/me/events", () => {
-      void load();
+      void load({ silent: true });
     });
   }, [load]);
 
   async function setStatus(operationalStatus: string) {
+    if (operationalStatus === activeOperationalStatus) {
+      return;
+    }
+    const goingLive =
+      operationalStatus === "OPEN" || operationalStatus === "BUSY";
+    if (
+      goingLive &&
+      !isWithinVendorScheduledHours(vendor?.operatingHours)
+    ) {
+      const ok = window.confirm(
+        "You are outside your usual working hours. Customers will still see your shop as live. Continue?",
+      );
+      if (!ok) return;
+    }
+    const epoch = ++statusEpoch.current;
+    setStatusError(null);
+    const previousProfile = vendor;
+    if (vendor) {
+      setVendorProfile({ ...vendor, operationalStatus });
+    }
+
     try {
-      await updateVendorStatus(operationalStatus);
-      await refreshVendor();
+      const updated = await updateVendorStatus(operationalStatus);
+      if (epoch === statusEpoch.current) setVendorProfile(updated);
     } catch (err) {
-      setError(getApiErrorMessage(err));
+      if (epoch !== statusEpoch.current) return;
+      setVendorProfile(previousProfile);
+      setStatusError(getApiErrorMessage(err));
     }
   }
 
@@ -77,13 +116,13 @@ export function DashboardView() {
     <>
       <PageHeader
         title="Overview"
-        description={`${vendor?.name ?? "Shop"} · ${vendor?.operationalStatus ?? (vendor?.isOpen ? "OPEN" : "CLOSED")}`}
+        description={`${vendor?.name ?? "Shop"} · ${activeOperationalStatus}`}
         action={
           <div className="actions-row">
-            {["OPEN", "BUSY", "CLOSED"].map((status) => (
+            {SHOP_STATUSES.map((status) => (
               <button
                 className={
-                  vendor?.operationalStatus === status
+                  activeOperationalStatus === status
                     ? "primary-button small"
                     : "secondary-button small"
                 }
@@ -97,7 +136,11 @@ export function DashboardView() {
           </div>
         }
       />
-      {error ? <ErrorState message={error} /> : null}
+      {statusError ? (
+        <ErrorState message={statusError} />
+      ) : error ? (
+        <ErrorState message={error} />
+      ) : null}
       <section className="stat-grid">
         <StatCard
           href="/orders"

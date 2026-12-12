@@ -218,6 +218,97 @@
       "when": 1790300000000,
       "tag": "0030_ads_boosts_auction",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1790400000000,
+      "tag": "0031_vendor_integrations_phase_a",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1790500000000,
+      "tag": "0032_integration_phase_b",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1790600000000,
+      "tag": "0033_integration_partner_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1790700000000,
+      "tag": "0034_integration_phase_c",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1790800000000,
+      "tag": "0035_integration_phase_d",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1790900000000,
+      "tag": "0036_integration_platform_secrets",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1791000000000,
+      "tag": "0037_billing_baba_integration_auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1791100000000,
+      "tag": "0038_integration_outbound_peer_not_ready",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1791200000000,
+      "tag": "0039_vendor_order_notification_prefs",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1791300000000,
+      "tag": "0040_product_preparation_delivery_contacts",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1791400000000,
+      "tag": "0041_reports_reported_user_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1791500000000,
+      "tag": "0042_users_apple_sub",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1791600000000,
+      "tag": "0043_conversation_blocks",
+      "breakpoints": true
     }
   ]
 }

@@ -6,9 +6,13 @@ abstract class AuthRepository {
     required String accessToken,
   });
 
-  Future<AuthSession> loginWithGoogle({
+  Future<AuthSession> loginWithGoogle({required String idToken, String? phone});
+
+  Future<AuthSession> loginWithApple({
     required String idToken,
     String? phone,
+    String? name,
+    String? email,
   });
 
   Future<void> requestOtp(String phone);

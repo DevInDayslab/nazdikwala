@@ -15,6 +15,8 @@ class LocalEvent {
     this.status,
     this.address,
     this.endsAt,
+    this.latitude,
+    this.longitude,
   });
 
   final String id;
@@ -28,6 +30,8 @@ class LocalEvent {
   final String? status;
   final String? address;
   final DateTime? endsAt;
+  final double? latitude;
+  final double? longitude;
 
   factory LocalEvent.fromJson(Map<String, dynamic> json) {
     return LocalEvent(
@@ -44,6 +48,8 @@ class LocalEvent {
       endsAt: json['endsAt'] == null
           ? null
           : DateTime.tryParse(json['endsAt'] as String),
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
     );
   }
 
@@ -114,7 +120,8 @@ class EventTicketSession {
   });
 
   factory EventTicketSession.fromJson(Map<String, dynamic> json) {
-    final ticketsJson = json['tickets'] as List<dynamic>? ??
+    final ticketsJson =
+        json['tickets'] as List<dynamic>? ??
         (json['ticket'] is Map ? [json['ticket']] : <dynamic>[]);
     final tickets = ticketsJson
         .map((item) => EventTicket.fromJson(item as Map<String, dynamic>))
@@ -160,7 +167,10 @@ class EventsRepository {
     return LocalEvent.fromJson(body);
   }
 
-  Future<EventTicketSession> purchaseTickets(String eventId, {int quantity = 1}) async {
+  Future<EventTicketSession> purchaseTickets(
+    String eventId, {
+    int quantity = 1,
+  }) async {
     final body = await _apiClient.postJson(
       '/v1/events/$eventId/tickets',
       body: {'quantity': quantity},

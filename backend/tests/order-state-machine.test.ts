@@ -4,6 +4,7 @@ import {
   autoCompleteAfter,
   canCustomerCancel,
   canVendorTransition,
+  orderNeedsPreparationFromLines,
   VENDOR_ACTIVE_STATUSES,
   VENDOR_COMPLETED_STATUSES,
   vendorNeedsPreparation,
@@ -24,6 +25,12 @@ describe("customer cancel", () => {
 });
 
 describe("vendor order tabs", () => {
+  it("keeps confirmed and in-flight orders in active", () => {
+    expect(VENDOR_ACTIVE_STATUSES).toContain("CONFIRMED");
+    expect(VENDOR_ACTIVE_STATUSES).toContain("DISPUTED");
+    expect(VENDOR_COMPLETED_STATUSES).not.toContain("CONFIRMED");
+  });
+
   it("puts delivered orders in completed, not active", () => {
     expect(VENDOR_ACTIVE_STATUSES).not.toContain("DELIVERED");
     expect(VENDOR_COMPLETED_STATUSES).toContain("DELIVERED");
@@ -34,6 +41,24 @@ describe("vendor order tabs", () => {
     expect(autoCompleteAfter("DELIVERED")).toBe("COMPLETED");
     expect(autoCompleteAfter("PACKING")).toBeNull();
     expect(autoCompleteAfter("OUT_FOR_DELIVERY")).toBeNull();
+  });
+});
+
+describe("order preparation from lines", () => {
+  it("needs preparation when any line requires it", () => {
+    expect(
+      orderNeedsPreparationFromLines([
+        { requiresPreparation: false },
+        { requiresPreparation: true },
+      ]),
+    ).toBe(true);
+    expect(
+      orderNeedsPreparationFromLines([
+        { requiresPreparation: false },
+        { requiresPreparation: false },
+      ]),
+    ).toBe(false);
+    expect(orderNeedsPreparationFromLines([])).toBe(true);
   });
 });
 

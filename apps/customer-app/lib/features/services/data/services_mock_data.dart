@@ -81,33 +81,89 @@ abstract final class ServicesMockData {
   );
 
   static const plumberPricing = [
-    ServicePricingItem(serviceId: 'mock-plumber-1', label: 'Tap repair', price: 150),
-    ServicePricingItem(serviceId: 'mock-plumber-2', label: 'Pipe leakage fix', price: 350),
-    ServicePricingItem(serviceId: 'mock-plumber-3', label: 'Full bathroom fitting', price: 1200),
+    ServicePricingItem(
+      serviceId: 'mock-plumber-1',
+      label: 'Tap repair',
+      price: 150,
+    ),
+    ServicePricingItem(
+      serviceId: 'mock-plumber-2',
+      label: 'Pipe leakage fix',
+      price: 350,
+    ),
+    ServicePricingItem(
+      serviceId: 'mock-plumber-3',
+      label: 'Full bathroom fitting',
+      price: 1200,
+    ),
   ];
 
   static const electricianPricing = [
-    ServicePricingItem(serviceId: 'mock-electrician-1', label: 'Fan / light repair', price: 180),
-    ServicePricingItem(serviceId: 'mock-electrician-2', label: 'Switchboard fix', price: 250),
-    ServicePricingItem(serviceId: 'mock-electrician-3', label: 'Full home wiring check', price: 900),
+    ServicePricingItem(
+      serviceId: 'mock-electrician-1',
+      label: 'Fan / light repair',
+      price: 180,
+    ),
+    ServicePricingItem(
+      serviceId: 'mock-electrician-2',
+      label: 'Switchboard fix',
+      price: 250,
+    ),
+    ServicePricingItem(
+      serviceId: 'mock-electrician-3',
+      label: 'Full home wiring check',
+      price: 900,
+    ),
   ];
 
   static const tailorPricing = [
-    ServicePricingItem(serviceId: 'mock-tailor-1', label: 'Alteration', price: 120),
-    ServicePricingItem(serviceId: 'mock-tailor-2', label: 'Blouse stitching', price: 450),
-    ServicePricingItem(serviceId: 'mock-tailor-3', label: 'Custom suit', price: 1800),
+    ServicePricingItem(
+      serviceId: 'mock-tailor-1',
+      label: 'Alteration',
+      price: 120,
+    ),
+    ServicePricingItem(
+      serviceId: 'mock-tailor-2',
+      label: 'Blouse stitching',
+      price: 450,
+    ),
+    ServicePricingItem(
+      serviceId: 'mock-tailor-3',
+      label: 'Custom suit',
+      price: 1800,
+    ),
   ];
 
   static const cookPricing = [
-    ServicePricingItem(serviceId: 'mock-cook-1', label: 'One meal (4 people)', price: 600),
-    ServicePricingItem(serviceId: 'mock-cook-2', label: 'Full day cooking', price: 1200),
-    ServicePricingItem(serviceId: 'mock-cook-3', label: 'Party catering (10 people)', price: 2800),
+    ServicePricingItem(
+      serviceId: 'mock-cook-1',
+      label: 'One meal (4 people)',
+      price: 600,
+    ),
+    ServicePricingItem(
+      serviceId: 'mock-cook-2',
+      label: 'Full day cooking',
+      price: 1200,
+    ),
+    ServicePricingItem(
+      serviceId: 'mock-cook-3',
+      label: 'Party catering (10 people)',
+      price: 2800,
+    ),
   ];
 
   static const salonPricing = [
     ServicePricingItem(serviceId: 'mock-salon-1', label: 'Haircut', price: 250),
-    ServicePricingItem(serviceId: 'mock-salon-2', label: 'Hair spa', price: 700),
-    ServicePricingItem(serviceId: 'mock-salon-3', label: 'Bridal makeup', price: 3500),
+    ServicePricingItem(
+      serviceId: 'mock-salon-2',
+      label: 'Hair spa',
+      price: 700,
+    ),
+    ServicePricingItem(
+      serviceId: 'mock-salon-3',
+      label: 'Bridal makeup',
+      price: 3500,
+    ),
   ];
 
   static ServiceProvider providerFor(String categoryId) {

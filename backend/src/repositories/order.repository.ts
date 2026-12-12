@@ -1,4 +1,17 @@
-import { and, asc, desc, eq, inArray, lt, lte, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  lt,
+  lte,
+  or,
+  sql,
+  getTableColumns,
+} from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import {
@@ -17,6 +30,7 @@ import {
   reviews,
   users,
   vendors,
+  products,
 } from "../db/schema/index.js";
 
 const ACTIVE_STATUSES = [
@@ -56,8 +70,12 @@ export class OrderRepository {
 
   async listItems(orderId: string) {
     return this.db
-      .select()
+      .select({
+        ...getTableColumns(orderItems),
+        productImageUrl: products.imageUrl,
+      })
       .from(orderItems)
+      .leftJoin(products, eq(orderItems.productId, products.id))
       .where(eq(orderItems.orderId, orderId));
   }
 
@@ -170,6 +188,31 @@ export class OrderRepository {
       .limit(limit);
   }
 
+  async countOpenOrdersForVendor(vendorId: string) {
+    const rows = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.vendorId, vendorId),
+          inArray(orders.orderStatus, [
+            ...VENDOR_PENDING_STATUSES,
+            ...VENDOR_ACTIVE_STATUSES,
+          ]),
+        ),
+      );
+    return rows[0]?.count ?? 0;
+  }
+
+  async vendorHasAnyOrders(vendorId: string) {
+    const rows = await this.db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(eq(orders.vendorId, vendorId))
+      .limit(1);
+    return rows.length > 0;
+  }
+
   async findEarliestPendingExpiry(vendorId: string) {
     const rows = await this.db
       .select({ expiresAt: orders.expiresAt })
@@ -234,6 +277,63 @@ export class OrderRepository {
     });
   }
 
+  async listUnpaidOrdersNeedingPaymentReminder(
+    now = new Date(),
+    reminderAfterMs: number,
+  ) {
+    const reminderCutoff = new Date(now.getTime() - reminderAfterMs);
+    return this.db
+      .select()
+      .from(orders)
+      .where(
+        and(
+          eq(orders.orderStatus, "CONFIRMED"),
+          eq(orders.paymentStatus, "PENDING"),
+          inArray(orders.paymentMode, ["DIRECT_UPI", "RAZORPAY"]),
+          isNotNull(orders.acceptedAt),
+          lte(orders.acceptedAt, reminderCutoff),
+          isNotNull(orders.expiresAt),
+          gt(orders.expiresAt, now),
+        ),
+      )
+      .limit(50);
+  }
+
+  async cancelUnpaidPaymentExpired(now = new Date()) {
+    return this.db.transaction(async (tx) => {
+      const rows = await tx
+        .update(orders)
+        .set({
+          orderStatus: "CANCELLED",
+          cancelledAt: now,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(orders.orderStatus, "CONFIRMED"),
+            eq(orders.paymentStatus, "PENDING"),
+            inArray(orders.paymentMode, ["DIRECT_UPI", "RAZORPAY"]),
+            sql`${orders.expiresAt} IS NOT NULL`,
+            lt(orders.expiresAt, now),
+          ),
+        )
+        .returning();
+
+      if (rows.length > 0) {
+        await tx.insert(orderStatusHistory).values(
+          rows.map((row) => ({
+            orderId: row.id,
+            fromStatus: "CONFIRMED" as const,
+            toStatus: "CANCELLED" as const,
+            reason: "Payment was not received within 30 minutes",
+          })),
+        );
+      }
+
+      return rows;
+    });
+  }
+
   async updateOrderStatus(input: {
     orderId: string;
     fromStatus: string | null;
@@ -248,6 +348,7 @@ export class OrderRepository {
       completedAt: Date;
       customerMarkedPaidAt: Date;
       disputeDeadlineAt: Date | null;
+      expiresAt: Date | null;
     }>;
     paymentStatus?: (typeof orders.$inferSelect)["paymentStatus"];
   }) {
@@ -263,6 +364,9 @@ export class OrderRepository {
         completedAt: input.timestamps?.completedAt,
         customerMarkedPaidAt: input.timestamps?.customerMarkedPaidAt,
         disputeDeadlineAt: input.timestamps?.disputeDeadlineAt,
+        ...(input.timestamps?.expiresAt !== undefined
+          ? { expiresAt: input.timestamps.expiresAt }
+          : {}),
         updatedAt: new Date(),
       })
       .where(eq(orders.id, input.orderId))
@@ -394,7 +498,8 @@ export class OrderRepository {
       );
   }
 
-  async createOrder(input: {
+  async createOrder(
+    input: {
     orderNumber: string;
     userId: string;
     vendorId: string;
@@ -426,9 +531,18 @@ export class OrderRepository {
       lineTotal: string;
       note?: string;
       isVeg?: number;
+      requiresPreparation: boolean;
     }>;
-  }) {
-    const orderRows = await this.db
+    },
+    options?: {
+      afterInsert?: (
+        tx: PostgresJsDatabase<typeof schema>,
+        order: typeof orders.$inferSelect,
+      ) => Promise<void>;
+    },
+  ) {
+    return this.db.transaction(async (tx) => {
+      const orderRows = await tx
       .insert(orders)
       .values({
         orderNumber: input.orderNumber,
@@ -454,31 +568,33 @@ export class OrderRepository {
       })
       .returning();
 
-    const order = orderRows[0];
+      const order = orderRows[0];
 
-    await this.db.insert(orderItems).values(
-      input.items.map((item) => ({
+      await tx.insert(orderItems).values(
+        input.items.map((item) => ({
+          orderId: order.id,
+          ...item,
+        })),
+      );
+
+      await tx.insert(orderStatusHistory).values({
         orderId: order.id,
-        ...item,
-      })),
-    );
+        fromStatus: null,
+        toStatus: input.orderStatus,
+        changedByUserId: input.userId,
+      });
 
-    await this.db.insert(orderStatusHistory).values({
-      orderId: order.id,
-      fromStatus: null,
-      toStatus: input.orderStatus,
-      changedByUserId: input.userId,
+      await tx
+        .update(users)
+        .set({
+          ordersCount: sql`${users.ordersCount} + 1`,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, input.userId));
+
+      await options?.afterInsert?.(tx, order);
+      return order;
     });
-
-    await this.db
-      .update(users)
-      .set({
-        ordersCount: sql`${users.ordersCount} + 1`,
-        updatedAt: new Date(),
-      })
-      .where(eq(users.id, input.userId));
-
-    return order;
   }
 
   async createPayment(input: {

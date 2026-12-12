@@ -5,13 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('createRazorpayOrder posts the Nazdikwala order id', () async {
+  test('createRazorpayOrder posts the Gloxal order id', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final client = _RecordingApiClient(TokenStorage(prefs));
     final repo = CheckoutOrderRepository(client);
 
-    final session = await repo.createRazorpayOrder('11111111-1111-1111-1111-111111111111');
+    final session = await repo.createRazorpayOrder(
+      '11111111-1111-1111-1111-111111111111',
+    );
 
     expect(client.path, '/v1/payments/razorpay/orders');
     expect(client.body, {'orderId': '11111111-1111-1111-1111-111111111111'});

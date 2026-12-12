@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { timingSafeEqual } from "node:crypto";
 
 import { authenticate } from "../middleware/authenticate.js";
@@ -8,6 +8,11 @@ import {
   validateParams,
   validateQuery,
 } from "../middleware/validate.js";
+import { createPartnerHmacPreHandler } from "../middleware/partner-hmac.js";
+import {
+  bbOrderWebhookSchema,
+  syncEventEnvelopeSchema,
+} from "../validators/integration-sync.js";
 import { badRequest } from "../utils/errors.js";
 import {
   adminAdCampaignsQuerySchema,
@@ -819,6 +824,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     },
     async (request) => {
       const body = request.body as {
+        type?: "SYSTEM" | "PROMOTION";
         userId?: string;
         role?: "CUSTOMER" | "VENDOR" | "DELIVERY_PARTNER";
         title: string;
@@ -955,6 +961,57 @@ export async function registerWebhookRoutes(app: FastifyInstance) {
       return reply.status(400).send({ error: "Webhook processing failed" });
     }
   });
+
+  const partnerHmac = createPartnerHmacPreHandler(app.config);
+
+  const syncIngestHandler = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ) => {
+    const body = syncEventEnvelopeSchema.parse(request.body);
+    const result =
+      await request.server.services!.integrationEventIngest.ingestBillingBabaEvent(
+        body,
+      );
+    return reply.status(202).send({
+      accepted: true,
+      status: result.status,
+    });
+  };
+
+  app.post(
+    "/webhooks/billing-baba",
+    { preHandler: partnerHmac },
+    syncIngestHandler,
+  );
+  app.post(
+    "/webhooks/billing-baba/catalog",
+    { preHandler: partnerHmac },
+    syncIngestHandler,
+  );
+  app.post(
+    "/webhooks/billing-baba/orders",
+    { preHandler: partnerHmac },
+    async (request, reply) => {
+      const body = bbOrderWebhookSchema.parse(request.body);
+      const result =
+        await request.server.services!.integrationOrderBridge.ingestOrderWebhook(
+          body,
+        );
+      return reply.status(202).send(result);
+    },
+  );
+
+  if (app.config.apiEnv !== "production") {
+    app.post(
+      "/webhooks/billing-baba/_self-check",
+      { preHandler: partnerHmac },
+      async (request) => ({
+        accepted: true,
+        integration_id: (request as { integrationId?: string }).integrationId,
+      }),
+    );
+  }
 }
 
 export function verifyDevRelocateSecret(

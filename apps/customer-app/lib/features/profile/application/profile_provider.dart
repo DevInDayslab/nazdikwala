@@ -1,15 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
-import '../../discovery/application/discovery_provider.dart';
+import '../../../core/network/api_url_resolver.dart';
 import '../../onboarding/application/onboarding_provider.dart';
+import '../../orders/data/orders_local_store.dart';
 import '../../orders/data/orders_mock_data.dart';
 import '../data/profile_mock_data.dart';
 import '../data/profile_models.dart';
 import '../data/profile_repository_impl.dart';
 import '../data/wallet_models.dart';
 import '../data/wallet_repository.dart';
+import '../data/profile_photo_local_store.dart';
+import '../data/wallet_local_store.dart';
 import '../data/wishlist_local_store.dart';
 import '../repository/profile_repository.dart';
 
@@ -25,6 +30,14 @@ final profileProvider = NotifierProvider<ProfileNotifier, ProfileState>(
   ProfileNotifier.new,
 );
 
+final isPremiumProvider = Provider<bool>(
+  (ref) => ref.watch(profileProvider.select((state) => state.isPremium)),
+);
+
+final profileAddressesProvider = Provider<List<SavedAddress>>(
+  (ref) => ref.watch(profileProvider.select((state) => state.addresses)),
+);
+
 class ProfileNotifier extends Notifier<ProfileState> {
   ProfileRepository get _repository => ref.read(profileRepositoryProvider);
   WalletRepository get _walletRepository => ref.read(walletRepositoryProvider);
@@ -33,7 +46,15 @@ class ProfileNotifier extends Notifier<ProfileState> {
   ProfileState build() {
     final saved = _readSavedWishlist();
     if (AppConfig.useApi) {
-      return ProfileState(wishlist: saved ?? const []);
+      final cachedWallet = _readCachedWallet();
+      final cachedPhoto = _readCachedProfilePhoto();
+      return ProfileState(
+        wishlist: saved ?? const [],
+        userId: cachedWallet?.userId ?? cachedPhoto?.userId ?? '',
+        profileImageUrl: cachedPhoto?.displayUrl,
+        walletBalance: cachedWallet?.balanceRupees ?? 0,
+        transactions: cachedWallet?.transactions ?? const [],
+      );
     }
     return ProfileState(
       name: 'Rahul Sharma',
@@ -65,6 +86,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
       isLoading: false,
       errorMessage: null,
     );
+    unawaited(_syncProfilePhotoCache(profile.id, profile.profileImageUrl));
   }
 
   Future<void> loadProfile({bool force = false}) async {
@@ -75,22 +97,29 @@ class ProfileNotifier extends Notifier<ProfileState> {
     try {
       var profile = await _repository.getMe();
       profile = await _ensureProfileDetails(profile);
-
-      var addresses = await _repository.listAddresses();
-
-      var favorites = await _repository.listFavorites();
-      favorites = await _ensureFavorites(favorites);
-
-      final wallet = await _loadWallet();
-
       _applyUserProfile(profile);
+      await _prepareWalletSession(profile.id);
+      await _prepareOrdersSession(profile.id);
+      await _prepareProfilePhotoSession(profile.id);
+
+      final secondary = await Future.wait<dynamic>([
+        _repository.listAddresses(),
+        _repository.listFavorites(),
+        _fetchWallet(),
+      ]);
+      final addresses = secondary[0] as List<SavedAddress>;
+      final favorites = secondary[1] as List<FavoriteShop>;
+      final wallet = secondary[2] as CustomerWallet?;
+
       state = state.copyWith(
-        addresses: addresses,
+        addresses: SavedAddress.dedupe(addresses),
         favorites: favorites,
-        walletBalance: wallet.balanceRupees,
-        transactions: wallet.transactions,
       );
-      await refreshSubscription();
+      if (wallet != null) {
+        _applyWalletToState(wallet);
+        unawaited(_persistWallet(profile.id, wallet));
+      }
+      unawaited(refreshSubscription());
     } catch (error) {
       state = state.copyWith(
         isLoading: false,
@@ -116,34 +145,9 @@ class ProfileNotifier extends Notifier<ProfileState> {
     if (!AppConfig.useApi) return;
     try {
       final addresses = await _repository.listAddresses();
-      state = state.copyWith(addresses: addresses);
+      state = state.copyWith(addresses: SavedAddress.dedupe(addresses));
     } catch (error) {
       state = state.copyWith(errorMessage: _errorMessage(error));
-    }
-  }
-
-  Future<List<FavoriteShop>> _ensureFavorites(
-    List<FavoriteShop> favorites,
-  ) async {
-    if (favorites.isNotEmpty) {
-      return favorites;
-    }
-
-    try {
-      final discovery = await ref.read(
-        discoveryResultProvider(shopsDiscoveryParams).future,
-      );
-      final vendors = discovery.vendors.take(3).toList();
-      if (vendors.isEmpty) {
-        return favorites;
-      }
-
-      for (final vendor in vendors) {
-        await _repository.addFavorite(vendor.id);
-      }
-      return _repository.listFavorites();
-    } on Object {
-      return favorites;
     }
   }
 
@@ -182,6 +186,13 @@ class ProfileNotifier extends Notifier<ProfileState> {
     final url = await _repository.uploadProfileImage(bytes);
     final profile = await _repository.updateProfile(profileImageUrl: url);
     _applyUserProfile(profile);
+    unawaited(
+      _persistProfilePhoto(
+        profile.id,
+        profile.profileImageUrl,
+        imageBytes: bytes,
+      ),
+    );
   }
 
   Future<void> saveProfileDetails({
@@ -251,6 +262,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
     required String pincode,
     required String addressLabel,
   }) async {
+    final onboarding = ref.read(onboardingProvider);
     final localAddress = SavedAddress(
       id: '',
       label: addressLabel,
@@ -259,17 +271,11 @@ class ProfileNotifier extends Notifier<ProfileState> {
       city: city,
       pincode: pincode,
       isDefault: true,
+      latitude: onboarding.latitude,
+      longitude: onboarding.longitude,
     );
 
-    if (!AppConfig.useApi) {
-      addAddress(localAddress);
-      return;
-    }
-
-    final created = await _repository.createAddress(localAddress);
-    state = state.copyWith(
-      addresses: _withSingleDefault([...state.addresses, created], created.id),
-    );
+    await addAddress(localAddress);
   }
 
   Future<void> updateNotificationPreferences({
@@ -302,11 +308,15 @@ class ProfileNotifier extends Notifier<ProfileState> {
     return updateNotificationPreferences(offersAndDeals: value);
   }
 
-  Future<void> toggleSmsAlerts(bool value) {
-    return updateNotificationPreferences(smsAlerts: value);
-  }
-
   Future<void> addAddress(SavedAddress address) async {
+    final duplicate = _findDuplicateAddress(address);
+    if (duplicate != null) {
+      if (address.isDefault && !duplicate.isDefault) {
+        await setDefaultAddress(duplicate.id);
+      }
+      return;
+    }
+
     if (!AppConfig.useApi) {
       final addresses = [...state.addresses, address];
       state = state.copyWith(
@@ -318,7 +328,13 @@ class ProfileNotifier extends Notifier<ProfileState> {
     }
 
     final created = await _repository.createAddress(address);
-    final addresses = [...state.addresses, created];
+    if (state.addresses.any((item) => item.id == created.id)) {
+      if (address.isDefault && !created.isDefault) {
+        await setDefaultAddress(created.id);
+      }
+      return;
+    }
+    final addresses = SavedAddress.dedupe([...state.addresses, created]);
     state = state.copyWith(
       addresses: created.isDefault
           ? _withSingleDefault(addresses, created.id)
@@ -351,6 +367,9 @@ class ProfileNotifier extends Notifier<ProfileState> {
   }
 
   Future<void> deleteAddress(String addressId) async {
+    if (state.addresses.length <= 1) {
+      throw Exception('Keep at least one address. Add another one first.');
+    }
     if (!AppConfig.useApi) {
       _deleteAddressLocally(addressId);
       return;
@@ -420,11 +439,11 @@ class ProfileNotifier extends Notifier<ProfileState> {
     );
   }
 
-  Future<CustomerWallet> _loadWallet() async {
+  Future<CustomerWallet?> _fetchWallet() async {
     try {
       return await _walletRepository.getWallet();
     } catch (_) {
-      return const CustomerWallet(balanceRupees: 0);
+      return null;
     }
   }
 
@@ -432,11 +451,15 @@ class ProfileNotifier extends Notifier<ProfileState> {
     if (!AppConfig.useApi) {
       return;
     }
-    final wallet = await _loadWallet();
-    state = state.copyWith(
-      walletBalance: wallet.balanceRupees,
-      transactions: wallet.transactions,
-    );
+    final wallet = await _fetchWallet();
+    if (wallet == null) {
+      return;
+    }
+    _applyWalletToState(wallet);
+    final userId = state.userId;
+    if (userId.isNotEmpty) {
+      unawaited(_persistWallet(userId, wallet));
+    }
   }
 
   Future<WalletTopUpSession> createWalletTopUp(int amountRupees) {
@@ -453,10 +476,11 @@ class ProfileNotifier extends Notifier<ProfileState> {
       razorpayPaymentId: razorpayPaymentId,
       razorpaySignature: razorpaySignature,
     );
-    state = state.copyWith(
-      walletBalance: wallet.balanceRupees,
-      transactions: wallet.transactions,
-    );
+    _applyWalletToState(wallet);
+    final userId = state.userId;
+    if (userId.isNotEmpty) {
+      unawaited(_persistWallet(userId, wallet));
+    }
   }
 
   Future<PremiumCheckoutSession> startPremiumCheckout() {
@@ -543,7 +567,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
     final now = DateTime.now();
     state = state.copyWith(
       isPremium: true,
-      premiumPlanName: 'Nazdikwala Premium',
+      premiumPlanName: 'Gloxal Premium',
       premiumStatus: 'ACTIVE',
       premiumProvider: provider,
       premiumStartsAt: now,
@@ -597,8 +621,150 @@ class ProfileNotifier extends Notifier<ProfileState> {
     }
   }
 
+  CachedCustomerWallet? _readCachedWallet() {
+    try {
+      return ref.read(walletLocalStoreProvider).loadForActiveSession();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _prepareWalletSession(String userId) async {
+    if (userId.isEmpty) return;
+    try {
+      await ref.read(walletLocalStoreProvider).prepareSessionUser(userId);
+    } catch (_) {
+      // SharedPreferences may be unavailable in tests.
+    }
+  }
+
+  Future<void> _prepareOrdersSession(String userId) async {
+    if (userId.isEmpty) return;
+    try {
+      await ref.read(ordersLocalStoreProvider).prepareSessionUser(userId);
+    } catch (_) {
+      // SharedPreferences may be unavailable in tests.
+    }
+  }
+
+  void _applyWalletToState(CustomerWallet wallet) {
+    state = state.copyWith(
+      walletBalance: wallet.balanceRupees,
+      transactions: wallet.transactions,
+    );
+  }
+
+  Future<void> _persistWallet(String userId, CustomerWallet wallet) async {
+    try {
+      await ref.read(walletLocalStoreProvider).save(userId, wallet);
+    } catch (_) {
+      // Tests without SharedPreferences keep an in-memory wallet only.
+    }
+  }
+
+  Future<void> _clearWalletCache() async {
+    try {
+      await ref.read(walletLocalStoreProvider).clear();
+    } catch (_) {
+      // Ignore cache cleanup failures during logout.
+    }
+  }
+
+  CachedProfilePhoto? _readCachedProfilePhoto() {
+    try {
+      return ref.read(profilePhotoLocalStoreProvider).loadForActiveSession();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _prepareProfilePhotoSession(String userId) async {
+    if (userId.isEmpty) return;
+    try {
+      await ref.read(profilePhotoLocalStoreProvider).prepareSessionUser(userId);
+    } catch (_) {}
+  }
+
+  Future<void> _syncProfilePhotoCache(
+    String userId,
+    String? profileImageUrl,
+  ) async {
+    await _persistProfilePhoto(userId, profileImageUrl);
+  }
+
+  Future<void> _persistProfilePhoto(
+    String userId,
+    String? profileImageUrl, {
+    List<int>? imageBytes,
+  }) async {
+    if (userId.isEmpty) return;
+    final store = ref.read(profilePhotoLocalStoreProvider);
+    if (imageBytes != null && imageBytes.isNotEmpty) {
+      try {
+        await store.save(
+          userId: userId,
+          profileImageUrl: profileImageUrl,
+          imageBytes: imageBytes,
+        );
+      } catch (_) {}
+      return;
+    }
+
+    final remote = profileImageUrl?.trim();
+    if (remote == null || remote.isEmpty) {
+      try {
+        await store.save(userId: userId, profileImageUrl: null);
+      } catch (_) {}
+      return;
+    }
+
+    final cached = store.loadForActiveSession();
+    if (cached?.profileImageUrl == remote && cached!.hasLocalFile) {
+      try {
+        await store.save(
+          userId: userId,
+          profileImageUrl: remote,
+          localFilePath: cached.localFilePath,
+        );
+      } catch (_) {}
+      return;
+    }
+
+    try {
+      final client = ref.read(apiClientProvider);
+      final resolved = ApiUrlResolver.resolve(remote) ?? remote;
+      final bytes = await client.getBytes(resolved);
+      await store.save(
+        userId: userId,
+        profileImageUrl: remote,
+        imageBytes: bytes,
+      );
+    } catch (_) {
+      try {
+        await store.save(userId: userId, profileImageUrl: remote);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _clearProfilePhotoCache() async {
+    try {
+      await ref.read(profilePhotoLocalStoreProvider).clear();
+    } catch (_) {}
+  }
+
+  Future<void> deleteAccount() async {
+    if (!AppConfig.useApi) {
+      reset();
+      return;
+    }
+    await _repository.deleteAccount();
+    reset();
+  }
+
   void reset() {
     if (AppConfig.useApi) {
+      unawaited(_clearWalletCache());
+      unawaited(_clearProfilePhotoCache());
       state = const ProfileState();
       return;
     }
@@ -625,6 +791,15 @@ class ProfileNotifier extends Notifier<ProfileState> {
       addresses[0] = addresses[0].copyWith(isDefault: true);
     }
     state = state.copyWith(addresses: addresses);
+  }
+
+  SavedAddress? _findDuplicateAddress(SavedAddress candidate) {
+    for (final address in state.addresses) {
+      if (address.isDuplicateOf(candidate)) {
+        return address;
+      }
+    }
+    return null;
   }
 
   List<SavedAddress> _withSingleDefault(

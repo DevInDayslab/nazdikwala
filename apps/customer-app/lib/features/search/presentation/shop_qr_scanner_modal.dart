@@ -95,7 +95,7 @@ class _ShopQrScannerModalState extends ConsumerState<ShopQrScannerModal> {
     if (shop == null) {
       setState(() {
         _foundShop = null;
-        _errorMessage = 'This QR is not a Nazdikwala shop.';
+        _errorMessage = 'This QR is not a Gloxal shop.';
       });
       await Future<void>.delayed(const Duration(milliseconds: 1600));
       if (!mounted) return;
@@ -210,7 +210,7 @@ class _QrBottomSheet extends StatelessWidget {
                           : hasError
                           ? 'QR not recognised'
                           : 'Scan shop QR',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(15),
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -222,11 +222,11 @@ class _QrBottomSheet extends StatelessWidget {
               VGapPx(14),
               Text(
                 found
-                    ? 'Opening ${shop!.name} on Nazdikwala'
+                    ? 'Opening ${shop!.name} on Gloxal'
                     : hasError
                     ? errorMessage!
-                    : 'Scan any shop QR and find them on Nazdikwala',
-                style: GoogleFonts.inter(
+                    : 'Scan any shop QR and find them on Gloxal',
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w400,
                   color: AppColors.textMuted,
@@ -276,7 +276,7 @@ class _QrHintCard extends StatelessWidget {
           Expanded(
             child: Text(
               'Align the shop QR inside the orange frame',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w500,
                 color: AppColors.textPrimary,
@@ -329,7 +329,7 @@ class _ShopResultCard extends StatelessWidget {
                   shop.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
@@ -341,7 +341,7 @@ class _ShopResultCard extends StatelessWidget {
                     meta,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w400,
                       color: AppColors.textMuted,
@@ -380,7 +380,7 @@ class _ScannerError extends StatelessWidget {
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   color: Colors.white,
                 ),

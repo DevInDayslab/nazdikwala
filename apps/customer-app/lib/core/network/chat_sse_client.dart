@@ -66,9 +66,6 @@ class ChatSseClient {
       final response = await request.close();
       if (response.statusCode != 200) {
         await response.drain<void>();
-        if (isUnreachableHttpStatus(response.statusCode)) {
-          _availability?.markUnreachable();
-        }
         _scheduleReconnect();
         return;
       }
@@ -113,15 +110,11 @@ class ChatSseClient {
                 eventName = 'message';
               }
             },
-            onError: (_) {
-              _availability?.markUnreachable();
-              _scheduleReconnect();
-            },
+            onError: (_) => _scheduleReconnect(),
             onDone: () => _scheduleReconnect(),
             cancelOnError: true,
           );
     } catch (_) {
-      _availability?.markUnreachable();
       _scheduleReconnect();
     }
   }

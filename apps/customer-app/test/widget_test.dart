@@ -1,3 +1,4 @@
+import 'package:customer_app/core/constants/app_constants.dart';
 import 'package:customer_app/core/storage/local_preferences.dart';
 import 'package:customer_app/features/onboarding/presentation/splash_screen.dart';
 import 'package:flutter/material.dart';
@@ -14,17 +15,12 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-        ],
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
         child: const MaterialApp(home: SplashScreen()),
       ),
     );
 
-    expect(
-      find.text('Sab milega. Nazdik bhi, duniya bhar se bhi.'),
-      findsOneWidget,
-    );
+    expect(find.text(AppConstants.tagline), findsOneWidget);
 
     addTearDown(() => tester.binding.setSurfaceSize(null));
   });

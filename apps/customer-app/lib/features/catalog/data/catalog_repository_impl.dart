@@ -15,10 +15,7 @@ class CatalogRepositoryImpl implements CatalogRepository {
   }) async {
     final body = await _apiClient.getJson(
       '/v1/vendors/$vendorId/storefront',
-      queryParameters: {
-        'lat': ?lat,
-        'lng': ?lng,
-      },
+      queryParameters: {'lat': ?lat, 'lng': ?lng},
     );
     return VendorStorefront.fromJson(body);
   }
@@ -31,10 +28,7 @@ class CatalogRepositoryImpl implements CatalogRepository {
   }) async {
     final body = await _apiClient.getJson(
       '/v1/vendors/$vendorId/catalogue',
-      queryParameters: {
-        'limit': limit,
-        'cursor': ?cursor,
-      },
+      queryParameters: {'limit': limit, 'cursor': ?cursor},
     );
     return VendorCatalogue.fromJson(body);
   }
@@ -47,10 +41,7 @@ class CatalogRepositoryImpl implements CatalogRepository {
   }) async {
     final body = await _apiClient.getJson(
       '/v1/vendors/$vendorId/services',
-      queryParameters: {
-        'limit': limit,
-        'cursor': ?cursor,
-      },
+      queryParameters: {'limit': limit, 'cursor': ?cursor},
     );
     return VendorServiceCatalogue.fromJson(body);
   }

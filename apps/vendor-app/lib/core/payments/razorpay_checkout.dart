@@ -33,7 +33,7 @@ class RazorpayCheckout {
     required int amountMinor,
     String? orderId,
     String? subscriptionId,
-    String name = 'Nazdikwala',
+    String name = 'Gloxal',
     String? contact,
     String? email,
     String? customerName,

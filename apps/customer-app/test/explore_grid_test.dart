@@ -1,3 +1,5 @@
+import 'package:customer_app/features/messages/application/messages_provider.dart';
+import 'package:customer_app/features/products/presentation/widgets/product_tile.dart';
 import 'dart:async';
 
 import 'package:customer_app/core/config/app_config.dart';
@@ -7,12 +9,20 @@ import 'package:customer_app/features/discovery/data/discovery_models.dart';
 import 'package:customer_app/features/search/data/search_local_store.dart';
 import 'package:customer_app/features/search/data/search_mock_data.dart';
 import 'package:customer_app/features/search/data/search_models.dart';
+import 'package:customer_app/features/home/presentation/widgets/home_bottom_nav.dart';
 import 'package:customer_app/features/search/presentation/search_screen.dart';
+import 'package:customer_app/features/shell/application/customer_main_tab_provider.dart';
 import 'package:customer_app/features/search/presentation/widgets/explore_grid.dart';
+import 'package:customer_app/features/search/presentation/widgets/explore_feed_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _SearchTabActiveNotifier extends CustomerMainTabIndexNotifier {
+  @override
+  HomeNavItem build() => HomeNavItem.search;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -40,7 +50,13 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          messagesUnreadBadgeProvider.overrideWith((ref) => 0),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          customerMainTabIndexProvider.overrideWith(
+            _SearchTabActiveNotifier.new,
+          ),
+        ],
         child: const MaterialApp(home: Scaffold(body: SearchScreen())),
       ),
     );
@@ -75,8 +91,10 @@ void main() {
     expect(find.text('Shops'), findsOneWidget);
     expect(find.text('Products'), findsOneWidget);
     expect(find.textContaining('Ad'), findsWidgets);
-    expect(find.text('Shop Now'), findsWidgets);
-    expect(find.text('View product'), findsWidgets);
+    expect(find.text('Shop Now'), findsNothing);
+    expect(find.text('Search shops, products, services'), findsOneWidget);
+    expect(find.text('Search Jobs'), findsNothing);
+    expect(find.byType(ProductTile), findsWidgets);
     expect(find.text('Recent'), findsNothing);
   });
 
@@ -136,7 +154,9 @@ void main() {
     expect(tapped?.id, tile.id);
   });
 
-  testWidgets('loading explore keeps chips and shows skeletons', (tester) async {
+  testWidgets('loading explore keeps chips and shows skeletons', (
+    tester,
+  ) async {
     await setPhoneSize(tester);
 
     await tester.pumpWidget(
@@ -178,7 +198,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          messagesUnreadBadgeProvider.overrideWith((ref) => 0),
           sharedPreferencesProvider.overrideWithValue(prefs),
+          customerMainTabIndexProvider.overrideWith(
+            _SearchTabActiveNotifier.new,
+          ),
           discoveryResultProvider.overrideWith((ref, params) => gate.future),
         ],
         child: const MaterialApp(home: Scaffold(body: SearchScreen())),
@@ -190,4 +214,35 @@ void main() {
     expect(find.byKey(const Key('explore-skeleton')), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
+
+  for (final count in [0, 1]) {
+    testWidgets('explore with $count shops has no broken rows', (tester) async {
+      await setPhoneSize(tester);
+      final shops = SearchMockData.exploreTiles
+          .where((tile) => tile.kind == ExploreTileKind.shop)
+          .take(count)
+          .toList();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ExploreGrid(
+              tiles: shops,
+              selectedChip: ExploreChipId.all,
+              onChipSelected: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ExploreRail), findsNothing);
+      expect(find.byType(ExploreNewNearbyRow), findsNothing);
+      expect(
+        find.byKey(const Key('explore-grid')),
+        count == 0 ? findsNothing : findsOneWidget,
+      );
+    });
+  }
 }

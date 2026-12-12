@@ -1,4 +1,8 @@
-CREATE TYPE "public"."cart_status" AS ENUM('ACTIVE', 'CONVERTED', 'ABANDONED');--> statement-breakpoint
+DO $$ BEGIN
+ CREATE TYPE "public"."cart_status" AS ENUM('ACTIVE', 'CONVERTED', 'ABANDONED');
+EXCEPTION
+ WHEN duplicate_object THEN null;
+END $$;--> statement-breakpoint
 CREATE TYPE "public"."coupon_discount_type" AS ENUM('PERCENTAGE', 'FIXED_AMOUNT', 'FREE_DELIVERY');--> statement-breakpoint
 CREATE TYPE "public"."coupon_funding_source" AS ENUM('VENDOR', 'PLATFORM');--> statement-breakpoint
 CREATE TYPE "public"."fulfillment_type" AS ENUM('SELF_PICKUP', 'VENDOR_DELIVERY', 'PARTNER_DELIVERY');--> statement-breakpoint

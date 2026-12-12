@@ -43,6 +43,7 @@ class VendorMessagesRepositoryImpl {
               statusLabel: 'Active',
             )
           : null,
+      orderId: detailBody['orderId'] as String?,
       messages: messages,
     );
   }
@@ -65,6 +66,12 @@ class VendorMessagesRepositoryImpl {
   Future<void> markRead(String conversationId) async {
     await _apiClient.postJson(
       '/v1/vendors/me/conversations/$conversationId/read',
+    );
+  }
+
+  Future<void> blockConversation(String conversationId) async {
+    await _apiClient.postJson(
+      '/v1/vendors/me/conversations/$conversationId/block',
     );
   }
 

@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "bun:test";
 
-import { PLATFORM_CATEGORIES } from "../src/db/seed/platform-categories.ts";
+import { PLATFORM_CATEGORIES } from "../src/db/seed/platform-categories.js";
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), "../static/categories");
 

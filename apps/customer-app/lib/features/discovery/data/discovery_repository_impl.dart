@@ -11,9 +11,7 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
   Future<List<DiscoveryCategory>> listCategories({String? vendorKind}) async {
     final body = await _apiClient.getJson(
       '/v1/categories',
-      queryParameters: {
-        'vendorKind': ?vendorKind,
-      },
+      queryParameters: {'vendorKind': ?vendorKind},
     );
 
     return (body['data'] as List<dynamic>? ?? [])
@@ -46,10 +44,7 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
 
     final body = await _apiClient.getJson(
       '/v1/vendors/$vendorId',
-      queryParameters: {
-        'lat': ?lat,
-        'lng': ?lng,
-      },
+      queryParameters: {'lat': ?lat, 'lng': ?lng},
     );
     return DiscoveryVendor.fromJson(body);
   }
@@ -62,10 +57,7 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
   }) async {
     final body = await _apiClient.getJson(
       '/v1/vendors/by-code/$nazdikwalaId',
-      queryParameters: {
-        'lat': ?lat,
-        'lng': ?lng,
-      },
+      queryParameters: {'lat': ?lat, 'lng': ?lng},
     );
     return DiscoveryVendor.fromJson(body);
   }
@@ -77,9 +69,7 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
   }) async {
     final body = await _apiClient.getJson(
       '/v1/vendors/$vendorId/products',
-      queryParameters: {
-        if (limit != null) 'limit': limit,
-      },
+      queryParameters: {if (limit != null) 'limit': limit},
     );
     return (body['data'] as List<dynamic>? ?? [])
         .map((item) => DiscoveryProduct.fromJson(item as Map<String, dynamic>))
@@ -96,9 +86,7 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
     String? surface,
   }) async {
     if (lat == null || lng == null) {
-      throw ArgumentError(
-        'lat and lng are required for discovery search',
-      );
+      throw ArgumentError('lat and lng are required for discovery search');
     }
 
     final discovery = await discover(
@@ -122,14 +110,12 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
   }) async {
     final body = await _apiClient.getJson(
       '/v1/discovery/trending',
-      queryParameters: {
-        'lat': lat,
-        'lng': lng,
-        'radiusMeters': radiusMeters,
-      },
+      queryParameters: {'lat': lat, 'lng': lng, 'radiusMeters': radiusMeters},
     );
     return (body['tags'] as List<dynamic>? ?? [])
-        .map((item) => DiscoveryTrendingTag.fromJson(item as Map<String, dynamic>))
+        .map(
+          (item) => DiscoveryTrendingTag.fromJson(item as Map<String, dynamic>),
+        )
         .toList();
   }
 }

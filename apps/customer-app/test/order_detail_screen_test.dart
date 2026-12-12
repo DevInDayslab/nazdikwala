@@ -37,7 +37,7 @@ void main() {
 
     expect(find.text('Punjabi Dhaba'), findsWidgets);
     expect(find.text('Order Id: NZ48102'), findsOneWidget);
-    expect(find.text('Nazdikwala ID: NW-PD-4412'), findsOneWidget);
+    expect(find.text('Gloxal ID: NW-PD-4412'), findsOneWidget);
     expect(find.text('Order Delivered'), findsOneWidget);
     expect(find.textContaining('Dal Makhani Thali'), findsOneWidget);
     expect(find.textContaining('Butter Naan'), findsOneWidget);
@@ -47,9 +47,7 @@ void main() {
     expect(find.textContaining('Free Delivery'), findsOneWidget);
   });
 
-  testWidgets('pickup order shows Nazdikwala ID and self pickup', (
-    tester,
-  ) async {
+  testWidgets('pickup order shows Gloxal ID and self pickup', (tester) async {
     await setPhoneSize(tester);
 
     await pumpCustomerMaterialApp(
@@ -59,7 +57,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('City Pharmacy'), findsWidgets);
-    expect(find.text('Nazdikwala ID: NW-CP-0901'), findsOneWidget);
+    expect(find.text('Gloxal ID: NW-CP-0901'), findsOneWidget);
     expect(find.text('Self pickup'), findsOneWidget);
     expect(find.text('Order Picked Up'), findsOneWidget);
   });
@@ -158,6 +156,8 @@ void main() {
     expect(button.onPressed, isNotNull);
     expect(find.byKey(const Key('order-cancel-blocked-reason')), findsNothing);
 
+    await tester.ensureVisible(find.byKey(const Key('order-cancel-button')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('order-cancel-button')));
     await tester.pumpAndSettle();
     expect(find.text('Cancel this order?'), findsOneWidget);

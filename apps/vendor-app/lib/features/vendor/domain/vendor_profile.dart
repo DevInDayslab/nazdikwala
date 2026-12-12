@@ -60,6 +60,7 @@ class VendorProfile {
     required this.name,
     this.nazdikwalaId,
     this.category,
+    this.categorySlug,
     this.description,
     this.address,
     this.locality,
@@ -82,6 +83,7 @@ class VendorProfile {
   final String name;
   final String? nazdikwalaId;
   final String? category;
+  final String? categorySlug;
   final String? description;
   final String? address;
   final String? locality;
@@ -123,6 +125,7 @@ class VendorProfile {
       name: json['name'] as String? ?? 'Your shop',
       nazdikwalaId: json['nazdikwalaId'] as String?,
       category: json['category'] as String?,
+      categorySlug: json['categorySlug'] as String?,
       description: json['description'] as String?,
       address: json['address'] as String?,
       locality: json['locality'] as String?,
@@ -146,6 +149,36 @@ class VendorProfile {
                   Map<String, dynamic>.from(payment),
                 )
               : null,
+    );
+  }
+
+  VendorProfile copyWith({
+    String? operationalStatus,
+    bool? isOpen,
+    bool? isLateNight,
+  }) {
+    return VendorProfile(
+      id: id,
+      name: name,
+      nazdikwalaId: nazdikwalaId,
+      category: category,
+      categorySlug: categorySlug,
+      description: description,
+      address: address,
+      locality: locality,
+      phone: phone,
+      coverImageUrl: coverImageUrl,
+      imageUrl: imageUrl,
+      isVerified: isVerified,
+      verificationStatus: verificationStatus,
+      operationalStatus: operationalStatus ?? this.operationalStatus,
+      isOpen: isOpen ?? this.isOpen,
+      isLateNight: isLateNight ?? this.isLateNight,
+      supportsDelivery: supportsDelivery,
+      supportsBooking: supportsBooking,
+      deliveryFeeMinor: deliveryFeeMinor,
+      operatingHours: operatingHours,
+      paymentProfile: paymentProfile,
     );
   }
 

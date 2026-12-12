@@ -143,6 +143,27 @@ describe("messaging", () => {
         "Hello, is this item available?",
       );
 
+      const vendorNotificationsResponse = await app.inject({
+        method: "GET",
+        url: "/v1/notifications?limit=10",
+        headers: { authorization: `Bearer ${vendorToken}` },
+      });
+      expect(vendorNotificationsResponse.statusCode).toBe(200);
+      const vendorNotifications = (
+        vendorNotificationsResponse.json() as {
+          data: Array<{
+            body: string;
+            data?: { type?: string; conversationId?: string };
+          }>;
+        }
+      ).data;
+      const messageAlert = vendorNotifications.find(
+        (entry) => entry.data?.type === "vendor_message",
+      );
+      expect(messageAlert).toBeDefined();
+      expect(messageAlert!.body).toBe("Hello, is this item available?");
+      expect(messageAlert!.data?.conversationId).toBe(conversation.id);
+
       const vendorMessagesResponse = await app.inject({
         method: "GET",
         url: `/v1/vendors/me/conversations/${conversation.id}/messages`,

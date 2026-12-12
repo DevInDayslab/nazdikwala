@@ -11,7 +11,7 @@ import '../../../core/widgets/skeleton.dart';
 import '../../discovery/application/discovery_provider.dart';
 import '../../shops/presentation/shop_detail_screen.dart';
 
-/// Seed Nazdikwala ID for Punjabi Dhaba (see backend seed).
+/// Seed Gloxal ID for Punjabi Dhaba (see backend seed).
 const _punjabiDhabaCode = 'NW-PD-4412';
 
 const foodDiscoveryParams = DiscoveryQueryParams(
@@ -22,10 +22,7 @@ const foodDiscoveryParams = DiscoveryQueryParams(
 );
 
 class PunjabiDhabaScreen extends ConsumerStatefulWidget {
-  const PunjabiDhabaScreen({
-    super.key,
-    this.restaurantId = _punjabiDhabaCode,
-  });
+  const PunjabiDhabaScreen({super.key, this.restaurantId = _punjabiDhabaCode});
 
   final String restaurantId;
 
@@ -123,7 +120,7 @@ class _FoodErrorScaffold extends StatelessWidget {
                 Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     color: AppColors.textSecondary,
                   ),

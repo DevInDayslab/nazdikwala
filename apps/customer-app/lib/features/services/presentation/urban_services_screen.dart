@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/location/location_provider.dart';
 import '../../../core/utils/phone_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/theme/app_text.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../bookings/data/service_booking_repository.dart';
 import '../../catalog/data/catalog_models.dart';
 import '../../discovery/data/discovery_models.dart';
+import '../../profile/presentation/widgets/profile_widgets.dart';
 import '../application/urban_services_provider.dart';
 import '../data/services_mock_data.dart';
 import '../data/services_models.dart';
@@ -85,9 +88,9 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
       return;
     }
     if (_selectedTimeSlot == null || _selectedTimeSlot!.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select a time slot')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Select a time slot')));
       return;
     }
 
@@ -106,7 +109,9 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
 
     setState(() => _booking = true);
     try {
-      await ref.read(serviceBookingRepositoryProvider).createBooking(
+      await ref
+          .read(serviceBookingRepositoryProvider)
+          .createBooking(
             serviceId: selectedItem.serviceId,
             bookingDate: _bookingDateIso(),
             bookingTime: _selectedTimeSlot!,
@@ -138,21 +143,23 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
     final r = context.r;
     final categoriesAsync = ref.watch(urbanServiceCategoriesProvider);
     final dates = ServicesMockData.dateOptions();
-    final String resolvedCategoryId = _selectedCategoryId ??
+    final String resolvedCategoryId =
+        _selectedCategoryId ??
         categoriesAsync.maybeWhen(
           data: (categories) =>
               categories.isNotEmpty ? categories.first.id : 'salons-grooming',
           orElse: () => 'salons-grooming',
         ) ??
         'salons-grooming';
-    final vendorsAsync =
-        ref.watch(urbanServiceVendorsProvider(resolvedCategoryId));
+    final vendorsAsync = ref.watch(
+      urbanServiceVendorsProvider(resolvedCategoryId),
+    );
     final vendors = vendorsAsync.maybeWhen(
       data: (list) => list,
       orElse: () => const <DiscoveryVendor>[],
     );
-    final selectedVendorId = _selectedVendorId ??
-        (vendors.isNotEmpty ? vendors.first.id : null);
+    final selectedVendorId =
+        _selectedVendorId ?? (vendors.isNotEmpty ? vendors.first.id : null);
     final servicesAsync = selectedVendorId == null
         ? const AsyncValue.data(<CatalogServiceItem>[])
         : ref.watch(urbanVendorServicesProvider(selectedVendorId));
@@ -164,6 +171,9 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
         ? pricing[_selectedPricingIndex.clamp(0, pricing.length - 1)]
         : const ServicePricingItem(serviceId: '', label: 'Service', price: 0);
 
+    // Nothing to schedule until a provider with priced services is chosen.
+    final canBook = pricing.isNotEmpty;
+
     return Scaffold(
       backgroundColor: AppColors.homeBg,
       body: SafeArea(
@@ -172,35 +182,18 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
           children: [
             Padding(
               padding: r.headerPadding(),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      const AppBackButton(),
-                      SizedBox(width: r.headerBackGap),
-                      Expanded(
-                        child: Text(
-                          'Urban Services',
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(22),
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textPrimary,
-                            height: 1.15,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Padding(
-                    padding: EdgeInsets.only(left: r.rw(48)),
+                  const AppBackButton(),
+                  SizedBox(width: r.headerBackGap),
+                  Expanded(
                     child: Text(
-                      'Book trusted help nearby',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(13),
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.textMuted,
-                        height: 1.3,
+                      'Urban Services',
+                      style: GoogleFonts.figtree(
+                        fontSize: r.sp(22),
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                        height: 1.15,
                       ),
                     ),
                   ),
@@ -237,10 +230,7 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
                 children: [
                   vendorsAsync.when(
                     skipLoadingOnReload: true,
-                    loading: () => const SkeletonListBody(
-                      itemCount: 4,
-                      shrinkWrap: true,
-                    ),
+                    loading: () => const SkeletonListBody(),
                     error: (_, _) => const Padding(
                       padding: EdgeInsets.all(24),
                       child: Text('Unable to load service providers'),
@@ -248,13 +238,12 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
                     data: (vendors) {
                       if (vendors.isEmpty) {
                         return Padding(
-                          padding: EdgeInsets.all(r.rw(24)),
-                          child: Text(
-                            'No verified providers in this category nearby yet.',
-                            style: GoogleFonts.inter(
-                              fontSize: r.sp(13),
-                              color: AppColors.textSecondary,
-                            ),
+                          padding: EdgeInsets.only(top: r.rw(48)),
+                          child: const ProfileEmptyState(
+                            title: 'No providers nearby yet',
+                            subtitle:
+                                'Try another category, or check back soon.',
+                            icon: LucideIcons.wrench,
                           ),
                         );
                       }
@@ -287,19 +276,22 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
                       );
                     },
                   ),
-                  VGapPx(20),
-                  if (pricing.isEmpty)
+                  if (servicesAsync.isLoading)
+                    const SkeletonListBody()
+                  else if (!canBook && vendors.isNotEmpty)
                     Padding(
-                      padding: EdgeInsets.symmetric(horizontal: r.rw(24)),
+                      padding: EdgeInsets.all(r.rw(24)),
                       child: Text(
-                        'Services will appear here when providers are available.',
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(13),
+                        'This provider has not listed any services yet.',
+                        textAlign: TextAlign.center,
+                        style: AppText.body(
+                          context,
                           color: AppColors.textSecondary,
                         ),
                       ),
-                    )
-                  else
+                    ),
+                  if (canBook) ...[
+                    VGapPx(20),
                     ServicePricingList(
                       items: pricing,
                       selectedIndex: _selectedPricingIndex.clamp(
@@ -310,33 +302,36 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
                         setState(() => _selectedPricingIndex = index);
                       },
                     ),
-                  VGapPx(22),
-                  ServiceDatePicker(
-                    dates: dates,
-                    selectedDate: _selectedDate,
-                    onSelected: (date) => setState(() => _selectedDate = date),
-                  ),
-                  VGapPx(22),
-                  ServiceTimeSlotGrid(
-                    subtitle: _dateLabel(),
-                    slots: ServicesMockData.timeSlots,
-                    selectedSlot: _selectedTimeSlot,
-                    onSelected: (slot) {
-                      setState(() => _selectedTimeSlot = slot);
-                    },
-                  ),
-                  VGapPx(16),
+                    VGapPx(22),
+                    ServiceDatePicker(
+                      dates: dates,
+                      selectedDate: _selectedDate,
+                      onSelected: (date) =>
+                          setState(() => _selectedDate = date),
+                    ),
+                    VGapPx(22),
+                    ServiceTimeSlotGrid(
+                      subtitle: _dateLabel(),
+                      slots: ServicesMockData.timeSlots,
+                      selectedSlot: _selectedTimeSlot,
+                      onSelected: (slot) {
+                        setState(() => _selectedTimeSlot = slot);
+                      },
+                    ),
+                    VGapPx(16),
+                  ],
                 ],
               ),
             ),
-            ServiceBookNowBar(
-              serviceLabel: selectedItem.label,
-              price: selectedItem.price,
-              onBook: () {
-                if (_booking) return;
-                _bookService(selectedItem);
-              },
-            ),
+            if (canBook)
+              ServiceBookNowBar(
+                serviceLabel: selectedItem.label,
+                price: selectedItem.price,
+                onBook: () {
+                  if (_booking) return;
+                  _bookService(selectedItem);
+                },
+              ),
           ],
         ),
       ),

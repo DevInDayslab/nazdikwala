@@ -28,9 +28,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
       if (!AppConfig.useApi) {
         ref.read(profileProvider.notifier).addMockWalletTopUp(rupees);
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Added ₹$rupees in demo mode')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Added ₹$rupees in demo mode')));
         return;
       }
 
@@ -52,15 +52,18 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
         keyId: session.keyId,
         amountMinor: session.amountMinor,
         orderId: session.razorpayOrderId,
-        name: 'Nazdikwala Wallet',
+        name: 'Gloxal Wallet',
         contact: profile.phone.isNotEmpty
             ? profile.phone
             : onboarding.phoneNumber,
         email: profile.email,
-        customerName:
-            profile.name.isNotEmpty ? profile.name : onboarding.fullName,
+        customerName: profile.name.isNotEmpty
+            ? profile.name
+            : onboarding.fullName,
       );
-      await ref.read(profileProvider.notifier).confirmWalletTopUp(
+      await ref
+          .read(profileProvider.notifier)
+          .confirmWalletTopUp(
             razorpayOrderId: result.orderId.isEmpty
                 ? session.razorpayOrderId
                 : result.orderId,
@@ -68,14 +71,14 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
             razorpaySignature: result.signature,
           );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Added ₹$rupees to your wallet')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Added ₹$rupees to your wallet')));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -105,7 +108,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               children: [
                 Text(
                   'Available balance',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     color: AppColors.textMuted,
                   ),
@@ -113,7 +116,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                 VGapPx(6),
                 Text(
                   '₹${profile.walletBalance}',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(28),
                     fontWeight: FontWeight.w800,
                     color: AppColors.homeNavy,
@@ -125,7 +128,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           VGapPx(16),
           Text(
             'Top up',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(14),
               fontWeight: FontWeight.w700,
             ),
@@ -147,7 +150,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           VGapPx(22),
           Text(
             'Transactions',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(14),
               fontWeight: FontWeight.w700,
             ),
@@ -170,7 +173,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                 ),
                 trailing: Text(
                   '${credit ? '+' : ''}₹${txn.amount.abs()}',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontWeight: FontWeight.w700,
                     color: credit ? AppColors.success : AppColors.error,
                   ),

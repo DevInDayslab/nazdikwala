@@ -580,7 +580,7 @@ class _ShopLocationMapState extends State<_ShopLocationMap> {
           children: [
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.nazdikwala.vendor',
+              userAgentPackageName: 'com.gloxal.vendor',
               maxNativeZoom: 19,
             ),
             MarkerLayer(

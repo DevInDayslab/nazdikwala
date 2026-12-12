@@ -1,6 +1,7 @@
 import type { Repositories } from "../repositories/index.js";
 import { boundingBox } from "../repositories/vendor.repository.js";
 import { haversineDistanceMeters } from "../utils/geo.js";
+import { isLateNightVendor } from "../repositories/vendor.repository.js";
 import { notFound, forbidden } from "../utils/errors.js";
 import {
   isVendorOpenForCustomersNow,
@@ -574,7 +575,7 @@ export class DiscoveryService {
       if (isTestVendorName(vendor.name)) continue;
       if (filters.categoryId && vendor.categoryId !== filters.categoryId) continue;
       if (filters.vendorKind && vendor.vendorKind !== filters.vendorKind) continue;
-      if (filters.lateNight && !vendor.isLateNight) continue;
+      if (filters.lateNight && !isLateNightVendor(vendor)) continue;
       if (
         filters.minRating != null &&
         Number(vendor.ratingAverage) < filters.minRating

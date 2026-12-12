@@ -46,13 +46,12 @@ class PushNotificationService {
     );
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings(
+      '@mipmap/ic_launcher',
+    );
     const iosSettings = DarwinInitializationSettings();
     await _localNotifications.initialize(
-      const InitializationSettings(
-        android: androidSettings,
-        iOS: iosSettings,
-      ),
+      const InitializationSettings(android: androidSettings, iOS: iosSettings),
       onDidReceiveNotificationResponse: (response) {
         final payload = response.payload;
         if (payload == null || payload.isEmpty) return;
@@ -63,13 +62,14 @@ class PushNotificationService {
     if (Platform.isAndroid) {
       const channel = AndroidNotificationChannel(
         'nazdikwala_default',
-        'Nazdikwala',
+        'Gloxal',
         description: 'Order updates, delivery alerts, and announcements',
         importance: Importance.high,
       );
       await _localNotifications
           .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>()
+            AndroidFlutterLocalNotificationsPlugin
+          >()
           ?.createNotificationChannel(channel);
     }
 
@@ -80,7 +80,7 @@ class PushNotificationService {
     );
     final granted =
         settings.authorizationStatus == AuthorizationStatus.authorized ||
-            settings.authorizationStatus == AuthorizationStatus.provisional;
+        settings.authorizationStatus == AuthorizationStatus.provisional;
     if (!granted && !kIsWeb && Platform.isAndroid) {
       // Android 13+ may still deliver data messages without alert permission.
     }
@@ -102,6 +102,33 @@ class PushNotificationService {
 
     _initialized = true;
     return _currentToken != null;
+  }
+
+  Future<void> showLocalBanner({
+    required int id,
+    required String title,
+    required String body,
+    required Map<String, String> payload,
+  }) async {
+    if (!_initialized) return;
+    final encodedPayload = NotificationDeepLink.encodePayload(payload);
+    await _localNotifications.show(
+      id,
+      title,
+      body,
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'nazdikwala_default',
+          'Gloxal',
+          channelDescription:
+              'Order updates, delivery alerts, and announcements',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+        iOS: DarwinNotificationDetails(),
+      ),
+      payload: encodedPayload,
+    );
   }
 
   Future<void> clearTokenRegistration() async {
@@ -131,7 +158,7 @@ class PushNotificationService {
       const NotificationDetails(
         android: AndroidNotificationDetails(
           'nazdikwala_default',
-          'Nazdikwala',
+          'Gloxal',
           channelDescription:
               'Order updates, delivery alerts, and announcements',
           importance: Importance.high,

@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../core/routing/routes.dart';
+import 'package:go_router/go_router.dart';
+import '../../orders/presentation/order_track_navigation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -11,6 +14,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../messages/data/messages_models.dart';
 import '../../messages/presentation/messages_navigation.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../profile/application/profile_provider.dart';
@@ -132,10 +136,7 @@ class _CheckoutConfirmationScreenState
     if (_order == null && _loadError == null) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 8),
-        child: SizedBox(
-          height: 180,
-          child: SkeletonListBody(itemCount: 3, showAvatar: false),
-        ),
+        child: SizedBox(height: 180, child: SkeletonListBody()),
       );
     }
     if (_order == null) {
@@ -237,8 +238,8 @@ class _CheckoutConfirmationScreenState
   @override
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
-    ref.watch(onboardingProvider);
-    ref.watch(profileProvider);
+    ref.watch(onboardingProvider.select((state) => state.isAuthenticated));
+    ref.watch(profileAddressesProvider);
     final deliverySelection = watchCheckoutDeliverySelection(
       ref,
       widget.sellerId,
@@ -318,6 +319,7 @@ class _CheckoutConfirmationScreenState
               child: ListView(
                 physics: const BouncingScrollPhysics(),
                 children: [
+                  VGapPx(8),
                   DealLockedBanner(
                     timestamp: _lockedAt,
                     paymentMarked: _hasMarkedPaid,
@@ -328,7 +330,7 @@ class _CheckoutConfirmationScreenState
                     orderNumber: _order?.orderNumber,
                     expiresAt: _order?.expiresAt,
                   ),
-                  VGapPx(12),
+                  VGapPx(20),
                   if (group != null)
                     ConfirmationProductCard(
                       group: group,
@@ -363,10 +365,25 @@ class _CheckoutConfirmationScreenState
                         primaryItem?.placeholderIcon ??
                         LucideIcons.store,
                     imageUrl: shop?.imageUrl,
-                    onChat: () => openShopChat(context, widget.sellerId),
+                    onChat: () => openShopChat(
+                      context,
+                      widget.sellerId,
+                      launchHint: ShopChatLaunchHint(
+                        shopId: widget.sellerId,
+                        title: sellerName,
+                        imageUrl: shop?.imageUrl,
+                      ),
+                    ),
                   ),
                   VGapPx(16),
                   _paymentSection(payableAmount: payableAmount),
+                  VGapPx(20),
+                  ConfirmationActions(
+                    onTrackOrder: widget.orderId == null
+                        ? null
+                        : () => openOrderTrack(context, widget.orderId!),
+                    onContinueShopping: () => context.go(AppRoutes.home),
+                  ),
                   VGapPx(24),
                 ],
               ),

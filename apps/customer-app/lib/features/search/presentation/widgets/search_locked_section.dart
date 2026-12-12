@@ -35,7 +35,7 @@ class SearchLockedSection extends StatelessWidget {
                 Text(
                   '${data.city} — ${data.resultCount}+ results',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w700,
                     color: AppColors.textSecondary,
@@ -45,7 +45,7 @@ class SearchLockedSection extends StatelessWidget {
                 Text(
                   data.subtitle,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w400,
                     color: AppColors.textMuted,
@@ -71,7 +71,7 @@ class SearchLockedSection extends StatelessWidget {
                     data.unlockLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(13),
                       fontWeight: FontWeight.w700,
                       color: AppColors.homeNavActive,

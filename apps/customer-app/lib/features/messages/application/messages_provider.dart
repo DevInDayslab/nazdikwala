@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/chat_sse_client.dart';
+import '../../../core/notifications/push_notification_service.dart';
+import '../../onboarding/application/onboarding_provider.dart';
+import '../data/messages_formatters.dart';
 import '../data/messages_mock_data.dart';
 import '../data/messages_models.dart';
 import '../repository/messages_repository.dart';
@@ -19,15 +22,23 @@ final messagesUnreadBadgeProvider = Provider<int>((ref) {
 });
 
 class MessagesNotifier extends AsyncNotifier<MessagesState> {
+  static const _inboxPollInterval = Duration(seconds: 12);
+
   ChatSseClient? _chatSse;
   ChatSseClient? _inboxSse;
   String? _watchingConversationId;
   var _inboxWatchActive = false;
+  var _globalInboxSync = false;
+  var _foregroundSync = false;
+  Timer? _inboxPollTimer;
+  final _locallyReadConversationIds = <String>{};
 
   @override
   Future<MessagesState> build() async {
     ref.keepAlive();
     ref.onDispose(() {
+      _inboxPollTimer?.cancel();
+      _inboxPollTimer = null;
       unawaited(_chatSse?.dispose());
       unawaited(_inboxSse?.dispose());
       _chatSse = null;
@@ -48,7 +59,14 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
   Future<MessagesState> _loadFromApi() async {
     final repository = ref.read(messagesRepositoryProvider);
     final summaries = await repository.listConversations();
-    final conversations = summaries.map(_mapConversation).toList();
+    final conversations = _applyLocalReadOverrides(
+      summaries.map(_mapConversation).toList(),
+    );
+    for (final conversation in conversations) {
+      if (conversation.isRead && conversation.unreadCount == 0) {
+        _locallyReadConversationIds.remove(conversation.id);
+      }
+    }
     return MessagesState(conversations: conversations, threads: const {});
   }
 
@@ -57,9 +75,60 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     final previous = state.value;
     state = await AsyncValue.guard(_loadFromApi);
     final loaded = state.value;
-    if (previous != null && loaded != null && previous.threads.isNotEmpty) {
-      state = AsyncData(loaded.copyWith(threads: previous.threads));
+    if (loaded == null) return;
+    final conversations = _applyLocalReadOverrides(loaded.conversations);
+    for (final conversation in conversations) {
+      if (conversation.isRead && conversation.unreadCount == 0) {
+        _locallyReadConversationIds.remove(conversation.id);
+      }
     }
+    final threads = previous != null && previous.threads.isNotEmpty
+        ? previous.threads
+        : loaded.threads;
+    state = AsyncData(
+      loaded.copyWith(conversations: conversations, threads: threads),
+    );
+  }
+
+  Future<void> ensureGlobalInboxSync() async {
+    if (!AppConfig.useApi || _globalInboxSync) return;
+    if (!ref.read(onboardingProvider).isAuthenticated) return;
+    _globalInboxSync = true;
+    await startInboxWatch();
+    _syncInboxPolling();
+  }
+
+  Future<void> stopGlobalInboxSync() async {
+    if (!_globalInboxSync) return;
+    _globalInboxSync = false;
+    _inboxPollTimer?.cancel();
+    _inboxPollTimer = null;
+    await stopInboxWatch();
+  }
+
+  void setForegroundSync(bool enabled) {
+    _foregroundSync = enabled;
+    if (enabled && _globalInboxSync && AppConfig.useApi) {
+      unawaited(refresh());
+    }
+    _syncInboxPolling();
+  }
+
+  void _syncInboxPolling() {
+    if (!_globalInboxSync || !_foregroundSync || !AppConfig.useApi) {
+      _inboxPollTimer?.cancel();
+      _inboxPollTimer = null;
+      return;
+    }
+    if (_inboxPollTimer != null) return;
+    _inboxPollTimer = Timer.periodic(_inboxPollInterval, (_) {
+      if (ref.read(apiAvailabilityProvider).isUnreachable) return;
+      unawaited(refresh());
+      final watching = _watchingConversationId;
+      if (watching != null) {
+        unawaited(ensureConversationLoaded(watching, forceRefresh: true));
+      }
+    });
   }
 
   void setSearchQuery(String query) {
@@ -89,7 +158,11 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     if (latest == null) return;
     final threads = Map<String, List<ChatMessage>>.from(latest.threads);
     threads[conversationId] = messages.map(_mapMessage).toList();
-    state = AsyncData(latest.copyWith(threads: threads));
+    final conversations = [...latest.conversations];
+    _applyThreadToConversation(conversations, conversationId, threads);
+    state = AsyncData(
+      latest.copyWith(threads: threads, conversations: conversations),
+    );
   }
 
   Future<void> startLiveChat(String conversationId) async {
@@ -101,7 +174,7 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     if (hasThread) {
       unawaited(ensureConversationLoaded(conversationId, forceRefresh: true));
     } else {
-      await ensureConversationLoaded(conversationId);
+      unawaited(ensureConversationLoaded(conversationId));
     }
 
     final client = ChatSseClient(
@@ -188,7 +261,9 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
 
     final preview = event['preview'] as String? ?? message.text;
     final lastMessageAt =
-        DateTime.tryParse(event['lastMessageAt'] as String? ?? '') ??
+        MessagesFormatters.parseApiTimestamp(
+          event['lastMessageAt'] as String?,
+        ) ??
         message.timestamp;
     final viewingThisChat = _watchingConversationId == conversationId;
     ingestRemoteMessage(
@@ -198,6 +273,14 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       lastMessageAt: lastMessageAt,
       markIncomingUnread: !viewingThisChat,
     );
+    if (!viewingThisChat && message.sender == MessageSender.seller) {
+      unawaited(
+        _showIncomingMessageNotification(
+          conversationId: conversationId,
+          preview: preview,
+        ),
+      );
+    }
   }
 
   void _handlePresenceChanged(Map<String, dynamic> event) {
@@ -272,6 +355,9 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     if (index >= 0) {
       final entry = conversations.removeAt(index);
       final shouldMarkUnread = !isOwn && markIncomingUnread;
+      if (shouldMarkUnread) {
+        _locallyReadConversationIds.remove(conversationId);
+      }
       conversations.insert(
         0,
         entry.copyWith(
@@ -291,7 +377,9 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     );
   }
 
-  Future<void> markConversationRead(String conversationId) async {
+  void markConversationReadLocally(String conversationId) {
+    _locallyReadConversationIds.add(conversationId);
+
     final current = state.value;
     if (current == null) return;
 
@@ -314,6 +402,19 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     state = AsyncData(
       current.copyWith(conversations: conversations, threads: threads),
     );
+  }
+
+  /// Blocks the shop behind [conversationId]; the thread disappears from the
+  /// inbox once the refreshed list no longer contains it.
+  Future<void> blockConversation(String conversationId) async {
+    await ref
+        .read(messagesRepositoryProvider)
+        .blockConversation(conversationId);
+    await refresh();
+  }
+
+  Future<void> markConversationRead(String conversationId) async {
+    markConversationReadLocally(conversationId);
 
     if (!AppConfig.useApi) return;
     try {
@@ -321,6 +422,21 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     } catch (_) {
       // Keep the optimistic read state; the next inbox refresh corrects it.
     }
+  }
+
+  List<Conversation> _applyLocalReadOverrides(
+    List<Conversation> conversations,
+  ) {
+    if (_locallyReadConversationIds.isEmpty) return conversations;
+    return conversations
+        .map(
+          (conversation) =>
+              _locallyReadConversationIds.contains(conversation.id) &&
+                  conversation.hasUnread
+              ? conversation.copyWith(isRead: true, unreadCount: 0)
+              : conversation,
+        )
+        .toList();
   }
 
   Future<void> sendMessage(String conversationId, String text) async {
@@ -338,7 +454,7 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       sender: MessageSender.customer,
       text: trimmed,
       timestamp: DateTime.now(),
-      isRead: true,
+      isRead: false,
     );
 
     final threads = Map<String, List<ChatMessage>>.from(current.threads);
@@ -508,9 +624,47 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       unreadCount: summary.unreadCount,
       isOnline: summary.peerIsOnline,
       shopIsOpen: summary.shopIsOpen,
-      lastMessageAt: DateTime.tryParse(summary.lastMessageAt ?? ''),
+      lastMessageAt: MessagesFormatters.parseApiTimestamp(
+        summary.lastMessageAt,
+      ),
       peerPhone: summary.vendorPhone,
       orderId: summary.orderId,
+    );
+  }
+
+  void _applyThreadToConversation(
+    List<Conversation> conversations,
+    String conversationId,
+    Map<String, List<ChatMessage>> threads,
+  ) {
+    final messages = threads[conversationId];
+    if (messages == null || messages.isEmpty) return;
+    final index = conversations.indexWhere(
+      (entry) => entry.id == conversationId,
+    );
+    if (index < 0) return;
+    final last = messages.last;
+    conversations[index] = conversations[index].copyWith(
+      lastMessagePreview: last.text,
+      lastMessageAt: last.timestamp,
+      timeLabel: MessagesFormatters.relativeListTime(last.timestamp),
+    );
+  }
+
+  Future<void> _showIncomingMessageNotification({
+    required String conversationId,
+    required String preview,
+  }) async {
+    final conversation = state.value?.conversationById(conversationId);
+    final title = conversation?.title.trim().isNotEmpty == true
+        ? conversation!.title
+        : 'New message';
+    final body = preview.trim().isEmpty ? 'Sent you a message' : preview;
+    await PushNotificationService.instance.showLocalBanner(
+      id: conversationId.hashCode,
+      title: title,
+      body: body,
+      payload: {'conversationId': conversationId, 'screen': 'messages'},
     );
   }
 
@@ -525,7 +679,9 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       id: message.id,
       sender: sender,
       text: message.body,
-      timestamp: DateTime.tryParse(message.createdAt) ?? DateTime.now(),
+      timestamp:
+          MessagesFormatters.parseApiTimestamp(message.createdAt) ??
+          DateTime.now(),
       isRead: message.isRead,
       mediaUrl: message.mediaUrl,
     );

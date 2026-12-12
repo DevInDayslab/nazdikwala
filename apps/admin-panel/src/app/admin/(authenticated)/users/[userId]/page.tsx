@@ -48,6 +48,14 @@ export default function UserDetailPage() {
 
   async function toggleStatus() {
     if (!user) return;
+    if (
+      user.isActive &&
+      !window.confirm(
+        "Block this account? The user will not be able to sign in with this phone number.",
+      )
+    ) {
+      return;
+    }
     try {
       await updateUserStatus(user.id, !user.isActive);
       await load();
@@ -68,7 +76,7 @@ export default function UserDetailPage() {
               onClick={() => void toggleStatus()}
               type="button"
             >
-              {user.isActive ? "Deactivate" : "Activate"}
+              {user.isActive ? "Block account" : "Unblock account"}
             </button>
           ) : null
         }
@@ -105,7 +113,7 @@ export default function UserDetailPage() {
             <div className="detail-row">
               <dt>Status</dt>
               <dd>
-                <StatusBadge value={user.isActive ? "ACTIVE" : "SUSPENDED"} />
+                <StatusBadge value={user.isActive ? "ACTIVE" : "BLOCKED"} />
               </dd>
             </div>
             <div className="detail-row">

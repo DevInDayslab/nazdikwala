@@ -103,7 +103,7 @@ class _PopularCard extends StatelessWidget {
                     category.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(14),
                       fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,

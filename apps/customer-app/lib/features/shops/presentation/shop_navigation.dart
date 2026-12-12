@@ -12,5 +12,13 @@ void openShopDetail(BuildContext context, String shopId) {
     container.read(vendorDetailProvider(shopId).future).ignore();
     container.read(vendorProductsProvider(shopId).future).ignore();
   }
-  context.push(AppRoutes.shopDetailPath(shopId));
+  final router = GoRouter.of(context);
+  final path = AppRoutes.shopDetailPath(shopId);
+  final open = router.routerDelegate.currentConfiguration.matches;
+  // Already the page underneath: go back to it rather than stack a copy.
+  if (open.length > 1 && open[open.length - 2].matchedLocation == path) {
+    router.pop();
+    return;
+  }
+  context.push(path);
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -8,20 +9,24 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/routing/app_back.dart';
 import '../../../core/utils/phone_launcher.dart';
 import '../../orders/presentation/order_track_navigation.dart';
+import '../../shops/presentation/shop_navigation.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../application/messages_provider.dart';
 import '../data/messages_models.dart';
+import 'chat_safety_sheet.dart';
 import 'widgets/chat_header.dart';
 import 'widgets/chat_input_bar.dart';
 import 'widgets/chat_message_bubble.dart';
+import 'widgets/conversation_avatar.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
-  const ChatScreen({super.key, required this.conversationId});
+  const ChatScreen({super.key, required this.conversationId, this.launchHint});
 
   final String conversationId;
+  final ShopChatLaunchHint? launchHint;
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -30,12 +35,25 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   int _scrollToken = 0;
   var _isLoadingThread = true;
+  var _resolveFailed = false;
+  String? _resolvedConversationId;
   MessagesNotifier? _notifier;
+
+  String get _activeConversationId =>
+      _resolvedConversationId ?? widget.conversationId;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _initializeThread());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!isShopChatPlaceholderId(widget.conversationId)) {
+        ref
+            .read(messagesProvider.notifier)
+            .markConversationReadLocally(widget.conversationId);
+      }
+      _initializeThread();
+    });
   }
 
   @override
@@ -50,39 +68,84 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Future<void> _initializeThread() async {
     final notifier = ref.read(messagesProvider.notifier);
     _notifier = notifier;
-    setState(() => _isLoadingThread = true);
-    try {
-      await notifier.startLiveChat(widget.conversationId);
-      unawaited(notifier.markConversationRead(widget.conversationId));
-    } finally {
-      if (mounted) {
-        setState(() => _isLoadingThread = false);
+    setState(() {
+      _isLoadingThread = true;
+      _resolveFailed = false;
+    });
+
+    var conversationId = widget.conversationId;
+    if (isShopChatPlaceholderId(conversationId)) {
+      final shopId = shopIdFromChatPlaceholder(conversationId);
+      try {
+        conversationId = await notifier.openShopConversation(shopId);
+        if (!mounted) return;
+        setState(() => _resolvedConversationId = conversationId);
+        notifier.markConversationReadLocally(conversationId);
+      } catch (error) {
+        if (!mounted) return;
+        setState(() {
+          _resolveFailed = true;
+          _isLoadingThread = false;
+        });
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not open chat: $error')));
+        return;
       }
     }
+
+    unawaited(
+      notifier.startLiveChat(conversationId).whenComplete(() {
+        if (mounted) {
+          setState(() => _isLoadingThread = false);
+        }
+      }),
+    );
+    unawaited(notifier.markConversationRead(conversationId));
   }
 
   void _sendMessage(String text) {
     ref
         .read(messagesProvider.notifier)
-        .sendMessage(widget.conversationId, text);
+        .sendMessage(_activeConversationId, text);
     setState(() => _scrollToken++);
+  }
+
+  Conversation? _conversationForUi(MessagesState? state) {
+    final fromState = state?.conversationById(_activeConversationId);
+    if (fromState != null) return fromState;
+
+    final hint = widget.launchHint;
+    if (hint != null && isShopChatPlaceholderId(widget.conversationId)) {
+      return hint.toPlaceholderConversation(
+        conversationId: _activeConversationId,
+      );
+    }
+    return null;
+  }
+
+  bool _canCompose(Conversation conversation) {
+    if (!conversation.allowsReply) return false;
+    if (isShopChatPlaceholderId(widget.conversationId)) {
+      return _resolvedConversationId != null;
+    }
+    return true;
   }
 
   @override
   Widget build(BuildContext context) {
     ref.listen(messagesProvider, (previous, next) {
-      final prevCount =
-          previous?.value?.messagesFor(widget.conversationId).length ?? 0;
-      final nextCount =
-          next.value?.messagesFor(widget.conversationId).length ?? 0;
+      final id = _activeConversationId;
+      final prevCount = previous?.value?.messagesFor(id).length ?? 0;
+      final nextCount = next.value?.messagesFor(id).length ?? 0;
       if (nextCount > prevCount && mounted) {
         setState(() => _scrollToken++);
       }
     });
     final asyncState = ref.watch(messagesProvider);
     final state = asyncState.value;
-    final conversation = state?.conversationById(widget.conversationId);
-    final messages = state?.messagesFor(widget.conversationId) ?? const [];
+    final conversation = _conversationForUi(state);
+    final messages = state?.messagesFor(_activeConversationId) ?? const [];
 
     if (conversation == null) {
       return Scaffold(
@@ -95,7 +158,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 child: Row(children: [const AppBackButton()]),
               ),
               Expanded(
-                child: _isLoadingThread || asyncState.isLoading
+                child: _resolveFailed
+                    ? const Center(
+                        child: Text(
+                          'Conversation not found',
+                          style: TextStyle(color: AppColors.textMuted),
+                        ),
+                      )
+                    : _isLoadingThread || asyncState.isLoading
                     ? const SkeletonChatBody()
                     : const Center(
                         child: Text(
@@ -110,53 +180,87 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       );
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            ChatHeader(
-              conversation: conversation,
-              onBack: () => popOrGoHome(context),
-              onCall: conversation.shopId != null
-                  ? () => launchPhoneCall(
-                      conversation.peerPhone,
-                      onError: (message) {
-                        ScaffoldMessenger.of(
-                          context,
-                        ).showSnackBar(SnackBar(content: Text(message)));
-                      },
-                    )
-                  : null,
-              onInfo: _headerInfoAction(context, conversation),
-            ),
-            Expanded(
-              child: messages.isEmpty
-                  ? (_isLoadingThread
-                        ? const SkeletonChatBody()
-                        : ChatEmptyThreadState(
-                            conversation: conversation,
-                            onQuickReply: conversation.allowsReply
-                                ? _sendMessage
-                                : null,
-                          ))
-                  : ChatMessageList(
-                      messages: messages,
-                      scrollToBottomToken: _scrollToken,
-                    ),
-            ),
-            if (conversation.allowsReply)
-              ChatInputBar(onSend: _sendMessage)
-            else
-              ChatReadOnlyNotice(
-                message: _readOnlyMessage(conversation.kind),
-                actionLabel: conversation.orderId == null
+    final loadingMessages =
+        _isLoadingThread && messages.isEmpty && !_resolveFailed;
+    final canCompose = _canCompose(conversation);
+
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final quickReplies = canCompose ? chatQuickRepliesFor(conversation) : null;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: AppColors.surface,
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Column(
+            children: [
+              ChatHeader(
+                conversation: conversation,
+                onBack: () => popOrGoHome(context),
+                onProfileTap: conversation.shopId == null
                     ? null
-                    : _readOnlyActionLabel(conversation.kind),
-                onAction: _readOnlyAction(context, conversation),
+                    : () => openShopDetail(context, conversation.shopId!),
+                onCall: conversation.shopId != null
+                    ? () => launchPhoneCall(
+                        conversation.peerPhone,
+                        onError: (message) {
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(SnackBar(content: Text(message)));
+                        },
+                      )
+                    : null,
+                onInfo: _headerInfoAction(context, conversation),
+                onMore:
+                    conversation.shopId == null ||
+                        isShopChatPlaceholderId(_activeConversationId)
+                    ? null
+                    : () => showChatSafetySheet(
+                        context,
+                        ref,
+                        conversationId: _activeConversationId,
+                        shopId: conversation.shopId!,
+                        shopName: conversation.title,
+                      ),
               ),
-          ],
+              Expanded(
+                child: loadingMessages
+                    ? const SkeletonChatBody()
+                    : messages.isEmpty
+                    ? ChatEmptyThreadState(conversation: conversation)
+                    : ChatMessageList(
+                        messages: messages,
+                        scrollToBottomToken: _scrollToken,
+                        peerAvatar: ConversationAvatar(
+                          conversation: conversation,
+                          size: context.r.rw(30),
+                        ),
+                      ),
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                child: quickReplies == null || keyboardOpen
+                    ? const SizedBox(width: double.infinity)
+                    : ChatQuickReplies(
+                        replies: quickReplies,
+                        onSelected: _sendMessage,
+                      ),
+              ),
+              if (canCompose)
+                ChatInputBar(onSend: _sendMessage)
+              else if (!conversation.allowsReply)
+                ChatReadOnlyNotice(
+                  message: _readOnlyMessage(conversation.kind),
+                  actionLabel: conversation.orderId == null
+                      ? null
+                      : _readOnlyActionLabel(conversation.kind),
+                  onAction: _readOnlyAction(context, conversation),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -210,91 +314,151 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 }
 
-class ChatEmptyThreadState extends StatelessWidget {
-  const ChatEmptyThreadState({
+/// Suggested openers for a conversation, each with a matching icon.
+List<(IconData, String)> chatQuickRepliesFor(Conversation conversation) {
+  return switch (conversation.kind) {
+    ConversationKind.seller => const [
+      (LucideIcons.package, 'Is this item available?'),
+      (LucideIcons.clock, 'What are your store timings?'),
+      (LucideIcons.tag, 'Can I get a better price?'),
+    ],
+    ConversationKind.support => const [
+      (LucideIcons.shoppingBag, 'I need help with my order'),
+      (LucideIcons.receipt, 'How do refunds work?'),
+    ],
+    ConversationKind.orderUpdate => const [],
+  };
+}
+
+/// One-tap openers above the input. Scrolls sideways on narrow phones.
+class ChatQuickReplies extends StatelessWidget {
+  const ChatQuickReplies({
     super.key,
-    required this.conversation,
-    this.onQuickReply,
+    required this.replies,
+    required this.onSelected,
   });
 
+  final List<(IconData, String)> replies;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    if (replies.isEmpty) return const SizedBox(width: double.infinity);
+    final r = context.r;
+    final scaler = MediaQuery.textScalerOf(context);
+    final height = scaler.scale(r.sp(11.5)) * 1.3 * 2 + r.rh(22);
+    final chipWidth =
+        ((MediaQuery.sizeOf(context).width - r.rw(24) - r.rw(16)) / 3)
+            .clamp(r.rw(112), r.rw(150))
+            .toDouble();
+
+    return SizedBox(
+      height: height + r.rh(16),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.fromLTRB(r.rw(12), r.rh(8), r.rw(12), r.rh(8)),
+        physics: const BouncingScrollPhysics(),
+        itemCount: replies.length,
+        separatorBuilder: (_, _) => HGapPx(8),
+        itemBuilder: (context, index) {
+          final (icon, text) = replies[index];
+          return Material(
+            color: AppColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(r.radiusLg),
+              side: const BorderSide(color: AppColors.border),
+            ),
+            child: InkWell(
+              onTap: () => onSelected(text),
+              borderRadius: BorderRadius.circular(r.radiusLg),
+              child: Container(
+                width: chipWidth,
+                padding: EdgeInsets.symmetric(horizontal: r.rw(8)),
+                child: Row(
+                  children: [
+                    Icon(icon, size: r.sp(16), color: AppColors.brandOrange),
+                    HGapPx(5),
+                    Expanded(
+                      child: Text(
+                        text,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.figtree(
+                          fontSize: r.sp(11),
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.navy,
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// First visit to a thread: illustration and a short prompt.
+class ChatEmptyThreadState extends StatelessWidget {
+  const ChatEmptyThreadState({super.key, required this.conversation});
+
   final Conversation conversation;
-  final ValueChanged<String>? onQuickReply;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final quickReplies = conversation.kind == ConversationKind.seller
-        ? const [
-            'Is this item available?',
-            'What are your store timings?',
-            'Can I get a better price?',
-          ]
-        : const ['I need help with my order', 'How do refunds work?'];
+    final isSeller = conversation.kind == ConversationKind.seller;
 
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: r.screenPadding,
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: r.rw(72),
-              height: r.rw(72),
-              decoration: BoxDecoration(
-                color: AppColors.homeNavActive.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                LucideIcons.messageCircle,
-                size: r.sp(30),
-                color: AppColors.homeNavActive,
-              ),
+            SizedBox(
+              width: r.rw(220),
+              height: r.rw(180),
+              child: isSeller
+                  ? Image.asset(
+                      'assets/images/home/chat_shopfront.png',
+                      fit: BoxFit.contain,
+                      cacheWidth:
+                          (r.rw(220) * MediaQuery.devicePixelRatioOf(context))
+                              .round(),
+                    )
+                  : Icon(
+                      LucideIcons.messageCircle,
+                      size: r.sp(48),
+                      color: AppColors.navy,
+                    ),
             ),
             VGapPx(16),
             Text(
-              'Start chatting with ${conversation.title}',
+              'Chat with ${conversation.title}',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: r.sp(16),
+              style: GoogleFonts.figtree(
+                fontSize: r.sp(19),
                 fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
+                color: AppColors.navy,
               ),
             ),
             VGapPx(8),
             Text(
-              'Send a message to begin the conversation.',
+              isSeller
+                  ? 'Ask about items, timings or prices.'
+                  : 'Send a message to begin the conversation.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: r.sp(13),
-                fontWeight: FontWeight.w400,
-                color: AppColors.textMuted,
+              style: GoogleFonts.figtree(
+                fontSize: r.sp(14),
+                fontWeight: FontWeight.w500,
+                color: AppColors.textSecondary,
                 height: 1.45,
               ),
             ),
-            if (onQuickReply != null) ...[
-              VGapPx(20),
-              Wrap(
-                spacing: r.rw(8),
-                runSpacing: r.rh(8),
-                alignment: WrapAlignment.center,
-                children: quickReplies.map((reply) {
-                  return ActionChip(
-                    label: Text(
-                      reply,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(12),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    backgroundColor: AppColors.surface,
-                    side: BorderSide(
-                      color: AppColors.border.withValues(alpha: 0.85),
-                    ),
-                    onPressed: () => onQuickReply!(reply),
-                  );
-                }).toList(),
-              ),
-            ],
           ],
         ),
       ),

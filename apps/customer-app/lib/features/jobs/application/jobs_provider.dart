@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/location/geo_distance.dart';
@@ -20,14 +21,16 @@ final jobsListProvider = FutureProvider<List<JobListing>>((ref) async {
   final coords = ref.watch(currentCoordinatesProvider);
 
   try {
-    final body = await ref.watch(apiClientProvider).getJson(
-      '/v1/jobs',
-      queryParameters: {
-        'lat': coords.latitude,
-        'lng': coords.longitude,
-        'radiusMeters': 50000,
-      },
-    );
+    final body = await ref
+        .watch(apiClientProvider)
+        .getJson(
+          '/v1/jobs',
+          queryParameters: {
+            'lat': coords.latitude,
+            'lng': coords.longitude,
+            'radiusMeters': 50000,
+          },
+        );
     final data = body['data'] as List<dynamic>? ?? [];
     if (data.isEmpty) {
       return const <JobListing>[];
@@ -41,10 +44,7 @@ final jobsListProvider = FutureProvider<List<JobListing>>((ref) async {
   }
 });
 
-JobListing _jobFromJson(
-  Map<String, dynamic> json,
-  GeoCoordinates coords,
-) {
+JobListing _jobFromJson(Map<String, dynamic> json, GeoCoordinates coords) {
   final salaryMin = json['salaryMinMinor'] as int?;
   final salaryMax = json['salaryMaxMinor'] as int?;
   final salaryLabel = _formatSalary(salaryMin, salaryMax);
@@ -71,12 +71,32 @@ JobListing _jobFromJson(
     icon: LucideIcons.briefcase,
     iconColor: AppColors.categoryJobs,
     iconBgColor: AppColors.categoryJobsBg,
-    applyAction:
-        hasWhatsapp ? JobApplyAction.whatsApp : JobApplyAction.applyNow,
+    applyAction: hasWhatsapp
+        ? JobApplyAction.whatsApp
+        : JobApplyAction.applyNow,
     whatsappNumber: hasWhatsapp ? vendorWhatsapp.trim() : null,
-    isSponsored: json['isSponsored'] as bool? ?? json['isBoosted'] as bool? ?? false,
+    isSponsored:
+        json['isSponsored'] as bool? ?? json['isBoosted'] as bool? ?? false,
     adId: json['adId'] as String?,
+    jobType: _jobType(json['employmentType'] as String?),
+    salaryMinor: salaryMax ?? salaryMin ?? 0,
+    distanceKm: jobLat == null || jobLng == null
+        ? null
+        : Geolocator.distanceBetween(
+                coords.latitude,
+                coords.longitude,
+                jobLat,
+                jobLng,
+              ) /
+              1000,
   );
+}
+
+/// "FULL_TIME" and "full-time" both read as "Full-time".
+String _jobType(String? raw) {
+  final text = (raw ?? '').trim().replaceAll(RegExp(r'[_ ]+'), '-');
+  if (text.isEmpty) return '';
+  return text[0].toUpperCase() + text.substring(1).toLowerCase();
 }
 
 String _formatSalary(int? minMinor, int? maxMinor) {

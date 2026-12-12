@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/location/save_chosen_place.dart';
+import '../../../core/routing/app_back.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/onboarding_widgets.dart';
@@ -38,9 +39,9 @@ class _LocationDeniedScreenState extends ConsumerState<LocationDeniedScreen> {
       await advanceOnboarding(context, ref);
     } on DeviceLocationException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
     } on Exception {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -72,7 +73,7 @@ class _LocationDeniedScreenState extends ConsumerState<LocationDeniedScreen> {
             OnboardingHeader(
               currentStep: 2,
               totalSteps: 3,
-              onBack: () => context.pop(),
+              onBack: () => popOrGoHome(context),
             ),
             Expanded(
               child: SingleChildScrollView(
@@ -127,7 +128,7 @@ class _LocationDeniedScreenState extends ConsumerState<LocationDeniedScreen> {
                           VGapPx(16),
                           const _StepRow(
                             number: '1',
-                            text: 'Open phone Settings > Apps > Nazdikwala',
+                            text: 'Open phone Settings > Apps > Gloxal',
                           ),
                           VGapPx(12),
                           const _StepRow(
@@ -172,10 +173,7 @@ class _LocationDeniedScreenState extends ConsumerState<LocationDeniedScreen> {
 }
 
 class _StepRow extends StatelessWidget {
-  const _StepRow({
-    required this.number,
-    required this.text,
-  });
+  const _StepRow({required this.number, required this.text});
 
   final String number;
   final String text;
@@ -202,9 +200,7 @@ class _StepRow extends StatelessWidget {
           ),
         ),
         HGapPx(12),
-        Expanded(
-          child: Text(text, style: r.bodyMedium),
-        ),
+        Expanded(child: Text(text, style: r.bodyMedium)),
       ],
     );
   }

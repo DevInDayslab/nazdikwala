@@ -36,8 +36,10 @@ void main() {
     expect(find.text('ACCOUNT'), findsOneWidget);
     expect(find.text('Operating Hours & Timings'), findsOneWidget);
     expect(find.text('Payment & Fulfillment'), findsOneWidget);
+    expect(find.text('Riders'), findsOneWidget);
     expect(find.text('Growth & Ads'), findsOneWidget);
     expect(find.text('Offers & Happy Hour'), findsOneWidget);
+    expect(find.text('Preferences'), findsOneWidget);
     expect(find.text('Store Profile & QR'), findsOneWidget);
     expect(find.text('Logout'), findsOneWidget);
   });
@@ -82,6 +84,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tapped, StoreMenuItem.logout);
+  });
+
+  testWidgets('edit profile callback fires', (tester) async {
+    setPhoneSize(tester);
+
+    var profileTaps = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StoreScreen(
+            shopName: 'Saksham Store',
+            onEditProfile: () => profileTaps++,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('store_edit_profile')));
+    await tester.pump();
+
+    expect(profileTaps, 1);
+    expect(find.text('Edit profile'), findsOneWidget);
   });
 
   testWidgets('edit banner and photo callbacks fire', (tester) async {

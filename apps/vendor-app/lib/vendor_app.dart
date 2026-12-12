@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'core/theme/app_colors.dart';
+import 'core/auth/account_disabled.dart';
+import 'core/network/api_client.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/api_offline_banner.dart';
-import 'core/widgets/app_logo.dart';
 import 'features/auth/application/auth_provider.dart';
 import 'features/auth/presentation/auth_screen.dart';
 import 'features/notifications/data/push_navigator.dart';
 import 'features/onboarding/presentation/shop_setup_screen.dart';
+import 'features/onboarding/presentation/vendor_splash_screen.dart';
 import 'features/vendor/application/vendor_home.dart';
 import 'features/vendor/application/vendor_profile_provider.dart';
 import 'features/vendor/domain/vendor_profile.dart';
@@ -55,7 +56,7 @@ class VendorApp extends ConsumerWidget {
     final vendorAsync = ref.watch(myVendorProvider);
 
     return MaterialApp(
-      title: 'Nazdikwala Vendor',
+      title: 'Gloxal Vendor',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       navigatorKey: vendorNavigatorKey,
@@ -64,7 +65,13 @@ class VendorApp extends ConsumerWidget {
       },
       home: sessionAsync.when(
         loading: () => const _SplashGate(),
-        error: (_, _) => const AuthScreen(),
+        error: (error, _) {
+          if (isAccountDisabledError(error)) {
+            final message = error is ApiException ? error.message : null;
+            return AccountDisabledScreen(message: message);
+          }
+          return const AuthScreen();
+        },
         data: (session) {
           if (session == null) {
             return const AuthScreen();
@@ -81,35 +88,6 @@ class _SplashGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: AppColors.background,
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppLogo(fontSize: 32, walaColor: AppColors.vendorDark),
-            SizedBox(height: 8),
-            Text(
-              'Vendor Partner',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textSecondary,
-                letterSpacing: 0.3,
-              ),
-            ),
-            SizedBox(height: 40),
-            SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.5,
-                color: AppColors.primary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    return const VendorSplashScreen();
   }
 }

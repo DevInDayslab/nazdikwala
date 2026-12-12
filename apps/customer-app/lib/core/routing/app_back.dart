@@ -6,26 +6,24 @@ import 'routes.dart';
 
 enum AppBackDecision { pop, goHome, allowExit }
 
-bool isAppExitPath(String path) {
-  return path == AppRoutes.home ||
-      path == AppRoutes.splash ||
-      path == AppRoutes.welcome ||
-      path == AppRoutes.otp ||
-      path.startsWith('/onboarding');
-}
-
 bool isTabRootPath(String path) {
   return path == AppRoutes.home ||
       path == AppRoutes.search ||
       path == AppRoutes.categories ||
       path == AppRoutes.cart ||
+      path == AppRoutes.ordersTab ||
       path == AppRoutes.profile;
 }
 
 AppBackDecision decideAppBack({required bool canPop, required String path}) {
-  // Tab roots must not pop the shell (that would leave the app / hit splash).
-  if (canPop && !isTabRootPath(path)) return AppBackDecision.pop;
-  if (isAppExitPath(path)) return AppBackDecision.allowExit;
+  if (canPop) {
+    // Popping a non-home tab root can drop the shell and exit the app.
+    if (isTabRootPath(path) && path != AppRoutes.home) {
+      return AppBackDecision.goHome;
+    }
+    return AppBackDecision.pop;
+  }
+  if (path == AppRoutes.home) return AppBackDecision.allowExit;
   return AppBackDecision.goHome;
 }
 
@@ -65,3 +63,7 @@ class PopOrHome extends StatelessWidget {
     );
   }
 }
+
+/// `extra` passed when an onboarding step goes back to the previous one, so
+/// that step doesn't auto-advance again.
+const onboardingBackExtra = 'onboarding-back';

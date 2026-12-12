@@ -4,6 +4,51 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'home_feed_models.dart';
 
 abstract final class HomeMockData {
+  /// Sample brands until the backend exposes a brands endpoint.
+  /// Tapping one runs a normal product search for its name.
+  static const sampleBrands = [
+    HomeBrand(
+      name: 'Samsung',
+      domain: 'samsung.com',
+      logoAsset: 'assets/images/home/brands/samsung.png',
+    ),
+    HomeBrand(
+      name: 'Apple',
+      domain: 'apple.com',
+      logoAsset: 'assets/images/home/brands/apple.png',
+    ),
+    HomeBrand(
+      name: 'boAt',
+      domain: 'boat-lifestyle.com',
+      logoAsset: 'assets/images/home/brands/boat.png',
+    ),
+    HomeBrand(
+      name: 'Xiaomi',
+      domain: 'mi.com',
+      logoAsset: 'assets/images/home/brands/xiaomi.png',
+    ),
+    HomeBrand(
+      name: 'OnePlus',
+      domain: 'oneplus.in',
+      logoAsset: 'assets/images/home/brands/oneplus.png',
+    ),
+    HomeBrand(
+      name: 'HP',
+      domain: 'hp.com',
+      logoAsset: 'assets/images/home/brands/hp.png',
+    ),
+    HomeBrand(
+      name: 'Sony',
+      domain: 'sony.co.in',
+      logoAsset: 'assets/images/home/brands/sony.png',
+    ),
+    HomeBrand(
+      name: 'Adidas',
+      domain: 'adidas.co.in',
+      logoAsset: 'assets/images/home/brands/adidas.png',
+    ),
+  ];
+
   static const sponsoredBanners = [
     HomeSponsoredBannerData(
       badgeLabel: 'SPONSORED',
@@ -130,6 +175,7 @@ abstract final class HomeMockData {
       imageColor: Color(0xFF334155),
       placeholderIcon: LucideIcons.smartphone,
       imageUrl: 'assets/images/home/product_iphone.jpg',
+      shopId: 'shiv-electronics',
     ),
     HomeProductItem(
       id: 'fresh-vegetables-pack',
@@ -142,6 +188,7 @@ abstract final class HomeMockData {
       placeholderIcon: LucideIcons.leaf,
       imageUrl:
           'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=600&q=80',
+      shopId: 'fresh-mart',
     ),
     HomeProductItem(
       id: 'running-shoes',
@@ -153,6 +200,7 @@ abstract final class HomeMockData {
       imageColor: Color(0xFFDC2626),
       placeholderIcon: LucideIcons.footprints,
       imageUrl: 'assets/images/home/product_shoes.jpg',
+      shopId: 'style-studio',
     ),
     HomeProductItem(
       id: 'daily-essentials',
@@ -165,6 +213,7 @@ abstract final class HomeMockData {
       placeholderIcon: LucideIcons.shoppingBasket,
       imageUrl:
           'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=600&q=80',
+      shopId: 'fresh-mart',
     ),
     HomeProductItem(
       id: 'smartphone-128gb',
@@ -176,6 +225,7 @@ abstract final class HomeMockData {
       imageColor: Color(0xFF0F172A),
       placeholderIcon: LucideIcons.smartphone,
       imageUrl: 'assets/images/home/product_phone.jpg',
+      shopId: 'shiv-electronics',
     ),
     HomeProductItem(
       id: 'samsung-tv-43',
@@ -188,6 +238,7 @@ abstract final class HomeMockData {
       placeholderIcon: LucideIcons.tv,
       imageUrl:
           'https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?w=600&q=80',
+      shopId: 'shiv-electronics',
     ),
     HomeProductItem(
       id: 'wireless-earbuds',
@@ -200,6 +251,7 @@ abstract final class HomeMockData {
       placeholderIcon: LucideIcons.headphones,
       imageUrl:
           'https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=600&q=80',
+      shopId: 'shiv-electronics',
     ),
     HomeProductItem(
       id: 'bluetooth-speaker',
@@ -212,6 +264,7 @@ abstract final class HomeMockData {
       placeholderIcon: LucideIcons.volume2,
       imageUrl:
           'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=600&q=80',
+      shopId: 'shiv-electronics',
     ),
   ];
 

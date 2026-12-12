@@ -1,3 +1,5 @@
+import type { IntegrationConfig } from "./integration.config.js";
+
 export interface Env {
   port: number;
   logLevel: string;
@@ -11,6 +13,8 @@ export interface Env {
   msg91AuthKey: string;
   /** OAuth client IDs allowed as Google ID token audiences (web + Android). */
   googleClientIds: string[];
+  /** Apple bundle IDs allowed as Apple identity token audiences (iOS app). */
+  appleClientIds: string[];
   devOtpCode: string;
   otpTtlSeconds: number;
   otpResendCooldownSeconds: number;
@@ -46,4 +50,21 @@ export interface Env {
   };
   adminPhones: string[];
   devRelocateSecret: string;
+  billingBabaApi: string;
+  billingBabaWebhookOrdersPath: string;
+  billingBabaWebhookMovementPath: string;
+  integrationOutboxPeerNotReadyBackoffMs: number;
+  integrationOutboxPeerNotReadyMaxAttempts: number;
+  integrationSyncStaleMs: number;
+  integrationOutboxPollMs: number;
+  /** Max per-attempt outbox retry delay cap (ms); default 60000 */
+  integrationOutboxBackoffMaxMs: number;
+  /** After create, sweep orders missing outbox/mapping if older than this (ms) */
+  integrationOrderOutboxGraceMs: number;
+  integrationNonceCleanupMarginSec: number;
+  integrationCredentialsKey: string;
+  /** Vendor JWT partner credential rotate (NW-INT-012); default off in production. */
+  billingBabaVendorRotateEnabled: boolean;
+  /** Platform / inbound BB→NW auth; null when integration env vars are unset. */
+  integration: IntegrationConfig | null;
 }

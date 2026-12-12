@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/config/app_config.dart';
 import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
@@ -10,10 +11,11 @@ import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../products/data/product_models.dart';
 import '../../../products/data/products_mock_data.dart';
 import '../../data/profile_models.dart';
+import '../../../../core/widgets/app_save_button.dart';
+import '../../../../core/theme/app_text.dart';
 
 const _addGreen = Color(0xFF0F8A3C);
 const _imageBg = Color(0xFFF3F4F6);
-const _promoBlue = Color(0xFF2563EB);
 const _toastBg = Color(0xE61A1A2E);
 
 ProductDetail resolveWishlistProduct(WishlistItem item) {
@@ -39,7 +41,12 @@ void showWishlistSavedToast(BuildContext context) {
             messenger.hideCurrentSnackBar();
             final router = GoRouter.maybeOf(context);
             if (router != null) {
-              router.push(AppRoutes.profileWishlist);
+              // With the API, /profile/wishlist holds shops, not products.
+              router.push(
+                AppConfig.useApi
+                    ? AppRoutes.profileProductWishlist
+                    : AppRoutes.profileWishlist,
+              );
             }
           },
         ),
@@ -99,7 +106,7 @@ class WishlistSavedToast extends StatelessWidget {
           Expanded(
             child: Text(
               'Saved to wishlist',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w600,
                 color: Colors.white,
@@ -116,7 +123,7 @@ class WishlistSavedToast extends StatelessWidget {
             ),
             child: Text(
               'See all items',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w700,
                 color: _addGreen,
@@ -190,51 +197,12 @@ class WishlistProductCard extends StatelessWidget {
                     ),
                   ),
                   Positioned(
-                    top: r.rh(6),
-                    right: r.rw(6),
-                    child: Material(
-                      color: Colors.white,
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        onTap: onRemove,
-                        customBorder: const CircleBorder(),
-                        child: Padding(
-                          padding: EdgeInsets.all(r.rw(5)),
-                          child: Icon(
-                            Icons.favorite_rounded,
-                            size: r.sp(14),
-                            color: AppColors.error,
-                          ),
-                        ),
-                      ),
-                    ),
+                    top: r.rh(5),
+                    right: r.rw(5),
+                    child: AppSaveButton(saved: true, onTap: onRemove),
                   ),
                 ],
               ),
-            ),
-            VGapPx(8),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    item.quantityLabel ?? '1 unit',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(11),
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-                quantity > 0
-                    ? _QtyStepper(
-                        quantity: quantity,
-                        onDecrement: onDecrement,
-                        onIncrement: onIncrement,
-                      )
-                    : _AddButton(onTap: onAdd),
-              ],
             ),
             VGapPx(6),
             FittedBox(
@@ -242,64 +210,43 @@ class WishlistProductCard extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Row(
                 children: [
-                  Text(
-                    item.displaySalePrice,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(16),
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
+                  Text(item.displaySalePrice, style: AppText.price(context)),
                   if (item.hasDiscount) ...[
-                    HGapPx(6),
+                    HGapPx(4),
                     Text(
                       item.displayMrp,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(12),
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textMuted,
-                        decoration: TextDecoration.lineThrough,
-                      ),
+                      style: AppText.caption(
+                        context,
+                      ).copyWith(decoration: TextDecoration.lineThrough),
                     ),
                   ],
                 ],
               ),
             ),
-            if (item.hasDiscount) ...[
-              VGapPx(2),
-              Text(
-                '${item.discountPercent}% OFF on MRP',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(11),
-                  fontWeight: FontWeight.w600,
-                  color: _promoBlue,
-                ),
-              ),
-            ],
-            VGapPx(4),
+            VGapPx(2),
             Text(
               item.name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                fontSize: r.sp(13),
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-                height: 1.25,
-              ),
+              style: AppText.label(context),
             ),
-            VGapPx(2),
             Text(
               item.storeName,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                fontSize: r.sp(11),
-                fontWeight: FontWeight.w500,
-                color: AppColors.textMuted,
-              ),
+              style: AppText.caption(context),
+            ),
+            const Spacer(),
+            SizedBox(
+              width: double.infinity,
+              height: r.rw(30),
+              child: quantity > 0
+                  ? _QtyStepper(
+                      quantity: quantity,
+                      onDecrement: onDecrement,
+                      onIncrement: onIncrement,
+                    )
+                  : _AddButton(onTap: onAdd),
             ),
           ],
         ),
@@ -325,14 +272,10 @@ class _AddButton extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(r.radiusSm),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: r.rw(14),
-            vertical: r.rh(5),
-          ),
+        child: Center(
           child: Text(
             'ADD',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(12),
               fontWeight: FontWeight.w800,
               color: _addGreen,
@@ -364,14 +307,14 @@ class _QtyStepper extends StatelessWidget {
         borderRadius: BorderRadius.circular(r.radiusSm),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           _StepperIcon(icon: LucideIcons.minus, onTap: onDecrement),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: r.rw(6)),
             child: Text(
               '$quantity',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(12),
                 fontWeight: FontWeight.w800,
                 color: Colors.white,

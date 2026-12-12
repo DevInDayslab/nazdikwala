@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../core/widgets/app_logo.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../domain/shop_qr.dart';
@@ -237,15 +238,7 @@ class _ShopQrCard extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            'nazdikwala',
-            style: GoogleFonts.inter(
-              fontSize: r.sp(20),
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-              letterSpacing: -0.2,
-            ),
-          ),
+          AppLogo(size: r.sp(40)),
           VGapPx(22),
           Container(
             width: qrSize,

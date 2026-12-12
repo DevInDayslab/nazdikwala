@@ -19,6 +19,10 @@ class VendorDashboardRecentOrder {
     required this.status,
     this.customerPhotoUrl,
     this.fulfillmentType = 'VENDOR_DELIVERY',
+    this.orderStatus,
+    this.paymentStatus,
+    this.paymentMode,
+    this.needsPreparation = true,
   });
 
   final String orderId;
@@ -28,12 +32,35 @@ class VendorDashboardRecentOrder {
   final int itemCount;
   final VendorDashboardOrderStatus status;
   final String fulfillmentType;
+  final String? orderStatus;
+  final String? paymentStatus;
+  final String? paymentMode;
+  final bool needsPreparation;
 
   String get fulfillmentLabel => vendorFulfillmentLabel(fulfillmentType);
 
+  VendorOrderStatusChip get statusChip => resolveVendorOrderStatusChip(
+        status: _listStatus,
+        orderStatus: orderStatus,
+        paymentMode: paymentMode,
+        paymentStatus: paymentStatus,
+        needsPreparation: needsPreparation,
+        isPickup: vendorIsPickup(fulfillmentType),
+      );
+
+  VendorListOrderStatus get _listStatus => switch (status) {
+        VendorDashboardOrderStatus.pending => VendorListOrderStatus.pending,
+        VendorDashboardOrderStatus.preparing => VendorListOrderStatus.preparing,
+        VendorDashboardOrderStatus.delivered => VendorListOrderStatus.delivered,
+        VendorDashboardOrderStatus.notAccepted =>
+          VendorListOrderStatus.notAccepted,
+        VendorDashboardOrderStatus.cancelled => VendorListOrderStatus.cancelled,
+        VendorDashboardOrderStatus.rejected => VendorListOrderStatus.rejected,
+      };
+
   factory VendorDashboardRecentOrder.fromJson(Map<String, dynamic> json) {
-    final statusRaw = json['status'] as String? ??
-        json['orderStatus'] as String? ??
+    final statusRaw = json['orderStatus'] as String? ??
+        json['status'] as String? ??
         'PENDING';
     return VendorDashboardRecentOrder(
       orderId: json['id'] as String? ?? json['orderId'] as String? ?? '',
@@ -43,6 +70,10 @@ class VendorDashboardRecentOrder {
       itemCount: (json['itemCount'] as num?)?.toInt() ?? 1,
       status: VendorDashboardRecentOrder.statusFromApi(statusRaw),
       fulfillmentType: json['fulfillmentType'] as String? ?? 'VENDOR_DELIVERY',
+      orderStatus: statusRaw,
+      paymentStatus: json['paymentStatus'] as String?,
+      paymentMode: json['paymentMode'] as String?,
+      needsPreparation: json['needsPreparation'] as bool? ?? true,
     );
   }
 
@@ -76,6 +107,10 @@ class VendorDashboardRecentOrder {
         _ => VendorDashboardOrderStatus.preparing,
       },
       fulfillmentType: order.fulfillmentType ?? 'VENDOR_DELIVERY',
+      orderStatus: order.orderStatus,
+      paymentStatus: order.paymentStatus,
+      paymentMode: order.paymentMode,
+      needsPreparation: order.needsPreparation,
     );
   }
 }

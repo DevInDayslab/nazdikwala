@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../products/presentation/widgets/product_tile.dart';
+import '../../../products/presentation/product_navigation.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
-import '../../../home/data/home_feed_models.dart';
+import '../../../../core/widgets/app_loader.dart';
+import '../../../cart/application/cart_provider.dart';
+import '../../../cart/presentation/cart_navigation.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
-import '../../../home/presentation/widgets/home_product_card.dart';
 import '../../../home/presentation/widgets/home_section_header.dart';
 import '../../data/shops_models.dart';
 import '../shop_navigation.dart';
@@ -20,65 +24,86 @@ class ShopDetailOffersSection extends StatelessWidget {
   Widget build(BuildContext context) {
     if (offers.isEmpty) return const SizedBox.shrink();
 
-    final shown = offers.take(2).toList();
-
-    return Row(
+    return Column(
       children: [
-        for (var i = 0; i < shown.length; i++) ...[
-          if (i > 0) HGapPx(10),
-          Expanded(
-            child: _OfferCard(
-              offer: shown[i],
-              accent: i == 0 ? AppColors.promoGreen : AppColors.homeNavActive,
-            ),
-          ),
+        for (var i = 0; i < offers.length && i < 2; i++) ...[
+          if (i > 0) VGapPx(8),
+          _OfferBanner(offer: offers[i]),
         ],
       ],
     );
   }
 }
 
-class _OfferCard extends StatelessWidget {
-  const _OfferCard({required this.offer, required this.accent});
+/// Warm, single-line offer strip: orange tag, bold headline, short detail.
+class _OfferBanner extends StatelessWidget {
+  const _OfferBanner({required this.offer});
 
   final ShopOffer offer;
-  final Color accent;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
     return Container(
-      padding: EdgeInsets.all(r.rw(12)),
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(horizontal: r.rw(14), vertical: r.rh(12)),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: accent.withValues(alpha: 0.18)),
+        gradient: LinearGradient(
+          colors: [
+            AppColors.brandOrange.withValues(alpha: 0.12),
+            AppColors.brandOrange.withValues(alpha: 0.03),
+          ],
+        ),
+        border: Border.all(
+          color: AppColors.brandOrange.withValues(alpha: 0.14),
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Text(
-            offer.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(12),
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-              height: 1.3,
+          Container(
+            width: r.rw(30),
+            height: r.rw(30),
+            decoration: BoxDecoration(
+              color: AppColors.brandOrange,
+              borderRadius: BorderRadius.circular(r.rw(9)),
+            ),
+            child: Icon(
+              LucideIcons.badgePercent,
+              size: r.sp(16),
+              color: Colors.white,
             ),
           ),
-          VGapPx(4),
-          Text(
-            offer.subtitle,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(11),
-              fontWeight: FontWeight.w500,
-              color: AppColors.textSecondary,
-              height: 1.3,
+          HGapPx(12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  offer.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.figtree(
+                    fontSize: r.sp(15),
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.brandOrange,
+                    height: 1.2,
+                  ),
+                ),
+                if (offer.subtitle.isNotEmpty)
+                  Text(
+                    offer.subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.figtree(
+                      fontSize: r.sp(12),
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                      height: 1.3,
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
@@ -92,11 +117,13 @@ class ShopDetailLinkRow extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.icon,
     required this.onTap,
   });
 
   final String title;
   final String? subtitle;
+  final IconData? icon;
   final VoidCallback onTap;
 
   @override
@@ -112,23 +139,35 @@ class ShopDetailLinkRow extends StatelessWidget {
           padding: EdgeInsets.symmetric(vertical: r.rh(12)),
           child: Row(
             children: [
+              if (icon != null) ...[
+                Container(
+                  width: r.rw(38),
+                  height: r.rw(38),
+                  decoration: BoxDecoration(
+                    color: AppColors.navySoft,
+                    borderRadius: BorderRadius.circular(r.radiusMd),
+                  ),
+                  child: Icon(icon, size: r.sp(17), color: AppColors.navy),
+                ),
+                HGapPx(12),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       title,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(15),
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.navy,
                       ),
                     ),
                     if (subtitle != null) ...[
                       VGapPx(4),
                       Text(
                         subtitle!,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(12),
                           fontWeight: FontWeight.w400,
                           color: AppColors.textMuted,
@@ -178,7 +217,7 @@ class _ShopDetailAboutSectionState extends State<ShopDetailAboutSection> {
       children: [
         Text(
           'About ${widget.shopName}',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(16),
             fontWeight: FontWeight.w800,
             color: AppColors.textPrimary,
@@ -200,7 +239,7 @@ class _ShopDetailAboutSectionState extends State<ShopDetailAboutSection> {
                 widget.about,
                 maxLines: _expanded ? null : 4,
                 overflow: _expanded ? null : TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   fontWeight: FontWeight.w400,
                   color: AppColors.textSecondary,
@@ -213,7 +252,7 @@ class _ShopDetailAboutSectionState extends State<ShopDetailAboutSection> {
                   onTap: () => setState(() => _expanded = !_expanded),
                   child: Text(
                     _expanded ? 'less' : 'more',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(13),
                       fontWeight: FontWeight.w700,
                       color: AppColors.homeNavActive,
@@ -246,7 +285,7 @@ class ShopDetailGallerySection extends StatelessWidget {
       children: [
         Text(
           'Gallery',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(16),
             fontWeight: FontWeight.w800,
             color: AppColors.textPrimary,
@@ -281,7 +320,7 @@ class ShopDetailGallerySection extends StatelessWidget {
                       item.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(11),
                         fontWeight: FontWeight.w600,
                         color: AppColors.textSecondary,
@@ -331,24 +370,38 @@ class ShopDetailRatingsSection extends StatelessWidget {
                 vertical: r.rh(16),
               ),
               decoration: BoxDecoration(
-                color: const Color(0xFFECFDF5),
+                color: AppColors.navySoft.withValues(alpha: 0.6),
                 borderRadius: BorderRadius.circular(r.radiusLg),
               ),
               child: Row(
                 children: [
+                  Container(
+                    width: r.rw(38),
+                    height: r.rw(38),
+                    decoration: const BoxDecoration(
+                      color: AppColors.surface,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.star_rounded,
+                      size: r.sp(20),
+                      color: AppColors.warning,
+                    ),
+                  ),
+                  HGapPx(12),
                   Text(
                     rating == 0 ? '—' : '${rating.toStringAsFixed(1)}/5',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(22),
                       fontWeight: FontWeight.w800,
-                      color: AppColors.promoGreen,
+                      color: AppColors.navy,
                     ),
                   ),
                   HGapPx(12),
                   Expanded(
                     child: Text(
                       'Based on ${shop.reviewCount ?? '0'} ratings',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(14),
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -421,7 +474,7 @@ class _ReviewAvatar extends StatelessWidget {
             alignment: Alignment.center,
             child: Text(
               review.initials,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(18),
                 fontWeight: FontWeight.w800,
                 color: Colors.white,
@@ -444,7 +497,7 @@ class _ReviewAvatar extends StatelessWidget {
                 ),
                 child: Text(
                   review.rating.toStringAsFixed(1),
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(9),
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
@@ -487,7 +540,7 @@ class _ReviewHighlightCard extends StatelessWidget {
                   'Review highlights',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
@@ -510,7 +563,7 @@ class _ReviewHighlightCard extends StatelessWidget {
           VGapPx(8),
           Text(
             text,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w400,
               color: AppColors.textSecondary,
@@ -523,9 +576,10 @@ class _ReviewHighlightCard extends StatelessWidget {
   }
 }
 
-class ShopDetailProductsSection extends StatelessWidget {
+class ShopDetailProductsSection extends StatefulWidget {
   const ShopDetailProductsSection({
     super.key,
+    required this.shop,
     required this.products,
     this.title = 'Products',
     this.subtitle = 'From this shop',
@@ -533,11 +587,11 @@ class ShopDetailProductsSection extends StatelessWidget {
     this.carousel = false,
     this.isLoading = false,
     this.onViewAll,
+    this.enableQuickAdd = true,
+    this.onChat,
   });
 
-  static const previewCount = 10;
-  static const compactRowLimit = 4;
-
+  final ShopItem shop;
   final List<ShopProductPreview> products;
   final String title;
   final String subtitle;
@@ -545,17 +599,234 @@ class ShopDetailProductsSection extends StatelessWidget {
   final bool carousel;
   final bool isLoading;
   final VoidCallback? onViewAll;
+  final bool enableQuickAdd;
 
-  static int _compactColumnCount(int productCount) =>
-      productCount == 3 ? 3 : 2;
+  /// Offered from the empty state when the shop has nothing listed yet.
+  final VoidCallback? onChat;
+
+  @override
+  State<ShopDetailProductsSection> createState() =>
+      _ShopDetailProductsSectionState();
+}
+
+class _ShopDetailProductsSectionState extends State<ShopDetailProductsSection> {
+  String? _category;
 
   @override
   Widget build(BuildContext context) {
-    if (!isLoading && products.isEmpty) return const SizedBox.shrink();
+    if (!widget.isLoading && widget.products.isEmpty) {
+      return _ShopCatalogueEmpty(
+        title: 'No ${widget.title.toLowerCase()} yet',
+        onChat: widget.onChat,
+      );
+    }
 
+    final categories = <String>{
+      for (final product in widget.products)
+        if ((product.category ?? '').trim().isNotEmpty)
+          product.category!.trim(),
+    }.toList();
+    final selected = categories.contains(_category) ? _category : null;
+    final shown = selected == null
+        ? widget.products
+        : widget.products.where((p) => p.category?.trim() == selected).toList();
+
+    return _ShopProductsBody(
+      shop: widget.shop,
+      products: shown,
+      title: widget.title,
+      subtitle: widget.subtitle,
+      icon: widget.icon,
+      carousel: widget.carousel,
+      isLoading: widget.isLoading,
+      onViewAll: widget.onViewAll,
+      enableQuickAdd: widget.enableQuickAdd,
+      chips: widget.isLoading || categories.isEmpty
+          ? null
+          : _CategoryChips(
+              categories: categories,
+              selected: selected,
+              onSelected: (value) => setState(() => _category = value),
+            ),
+    );
+  }
+}
+
+class _CategoryChips extends StatelessWidget {
+  const _CategoryChips({
+    required this.categories,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<String> categories;
+  final String? selected;
+  final ValueChanged<String?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final labels = <String?>[null, ...categories];
+
+    return SizedBox(
+      height:
+          MediaQuery.textScalerOf(context).scale(r.sp(13)) * 1.25 + r.rh(18),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+        physics: const BouncingScrollPhysics(),
+        itemCount: labels.length,
+        separatorBuilder: (_, _) => HGapPx(8),
+        itemBuilder: (context, index) {
+          final value = labels[index];
+          final isSelected = value == selected;
+          return Semantics(
+            selected: isSelected,
+            button: true,
+            child: GestureDetector(
+              onTap: () => onSelected(value),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.center,
+                padding: EdgeInsets.symmetric(horizontal: r.rw(14)),
+                decoration: BoxDecoration(
+                  color: isSelected ? AppColors.navy : AppColors.surface,
+                  borderRadius: BorderRadius.circular(r.rw(20)),
+                  border: Border.all(
+                    color: isSelected ? AppColors.navy : AppColors.border,
+                  ),
+                ),
+                child: Text(
+                  value ?? 'All',
+                  style: GoogleFonts.figtree(
+                    fontSize: r.sp(13),
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: isSelected ? Colors.white : AppColors.navy,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Nothing listed yet: a calm illustration and a way to reach the shop.
+class _ShopCatalogueEmpty extends StatelessWidget {
+  const _ShopCatalogueEmpty({required this.title, this.onChat});
+
+  final String title;
+  final VoidCallback? onChat;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        r.screenPadding.left,
+        r.rh(8),
+        r.screenPadding.right,
+        r.rh(16),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: r.rw(120),
+            height: r.rw(96),
+            decoration: BoxDecoration(
+              color: AppColors.navySoft,
+              borderRadius: BorderRadius.circular(r.rw(60)),
+            ),
+            padding: EdgeInsets.all(r.rw(14)),
+            child: Image.asset(
+              'assets/images/home/icons3d/parcel-box.png',
+              fit: BoxFit.contain,
+            ),
+          ),
+          VGapPx(14),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.figtree(
+              fontSize: r.sp(19),
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
+          ),
+          VGapPx(6),
+          Text(
+            "This shop hasn't added anything here yet. Check back soon, or ask them directly.",
+            textAlign: TextAlign.center,
+            style: GoogleFonts.figtree(
+              fontSize: r.sp(13),
+              fontWeight: FontWeight.w500,
+              color: AppColors.textSecondary,
+              height: 1.45,
+            ),
+          ),
+          if (onChat != null) ...[
+            VGapPx(16),
+            FilledButton.icon(
+              onPressed: onChat,
+              icon: Icon(LucideIcons.messageCircle, size: r.sp(18)),
+              label: Text(
+                'Chat with shop',
+                style: GoogleFonts.figtree(
+                  fontSize: r.sp(15),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.navy,
+                foregroundColor: Colors.white,
+                minimumSize: Size(r.rw(220), r.rh(48)),
+                shape: const StadiumBorder(),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ShopProductsBody extends ConsumerWidget {
+  const _ShopProductsBody({
+    required this.shop,
+    required this.products,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.carousel,
+    required this.isLoading,
+    required this.onViewAll,
+    required this.enableQuickAdd,
+    this.chips,
+  });
+
+  final Widget? chips;
+
+  static const previewCount = 10;
+
+  final ShopItem shop;
+  final List<ShopProductPreview> products;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final bool carousel;
+  final bool isLoading;
+  final VoidCallback? onViewAll;
+  final bool enableQuickAdd;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final r = context.r;
     final preview = products.take(previewCount).toList();
-    final items = preview.map(_toHomeProduct).toList();
+    final quickAdd = enableQuickAdd && !carousel;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -567,50 +838,15 @@ class ShopDetailProductsSection extends StatelessWidget {
           onSeeAll: isLoading ? null : onViewAll,
           padding: r.screenPadding.copyWith(top: 0, bottom: 0),
         ),
-        VGapPx(12),
+        VGapPx(2),
+        if (chips != null) ...[chips!, VGapPx(12)],
         if (isLoading)
           const _ShopProductsSkeleton()
-        else if (preview.length <= compactRowLimit)
-          _ShopProductsCompactGrid(items: items)
         else if (carousel)
-          _ShopMenuCarousel(
-            products: preview,
-            onItemTap: onViewAll,
-          )
+          _ShopMenuCarousel(products: preview, onItemTap: onViewAll)
         else
-          SizedBox(
-            height: HomeProductCard.gridHeight(r),
-            child: GridView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-              physics: const BouncingScrollPhysics(),
-              itemCount: items.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisExtent: HomeProductCard.tileWidth(r),
-                mainAxisSpacing: r.rw(10),
-                crossAxisSpacing: r.rh(14),
-              ),
-              itemBuilder: (context, index) {
-                return HomeProductCard(item: items[index]);
-              },
-            ),
-          ),
+          _ShopProductRail(shop: shop, products: preview, quickAdd: quickAdd),
       ],
-    );
-  }
-
-  static HomeProductItem _toHomeProduct(ShopProductPreview product) {
-    return HomeProductItem(
-      id: product.id,
-      name: product.name,
-      shortName: product.name,
-      originalPrice: product.price,
-      salePrice: product.price,
-      discountPercent: 0,
-      imageColor: product.imageColor,
-      placeholderIcon: product.placeholderIcon,
-      imageUrl: product.imageUrl,
     );
   }
 }
@@ -619,82 +855,7 @@ class _ShopProductsSkeleton extends StatelessWidget {
   const _ShopProductsSkeleton();
 
   @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Padding(
-      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-      child: Row(
-        children: [
-          for (var i = 0; i < 4; i++) ...[
-            if (i > 0) HGapPx(10),
-            Expanded(
-              child: Column(
-                children: [
-                  AspectRatio(
-                    aspectRatio: 1,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AppColors.background,
-                        borderRadius: BorderRadius.circular(r.rw(16)),
-                      ),
-                    ),
-                  ),
-                  VGapPx(8),
-                  Container(
-                    height: r.rh(10),
-                    decoration: BoxDecoration(
-                      color: AppColors.border,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _ShopProductsCompactGrid extends StatelessWidget {
-  const _ShopProductsCompactGrid({required this.items});
-
-  final List<HomeProductItem> items;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    final columns = ShopDetailProductsSection._compactColumnCount(items.length);
-    final spacing = r.rw(10);
-
-    return Padding(
-      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final tileWidth =
-              (constraints.maxWidth - spacing * (columns - 1)) / columns;
-          final tileHeight = HomeProductCard.tileHeightForWidth(tileWidth, r);
-
-          return GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: items.length,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns,
-              mainAxisExtent: tileHeight,
-              mainAxisSpacing: r.rh(14),
-              crossAxisSpacing: spacing,
-            ),
-            itemBuilder: (context, index) {
-              return HomeProductCard(item: items[index]);
-            },
-          );
-        },
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const AppLoader();
 }
 
 class _ShopMenuCarousel extends StatefulWidget {
@@ -820,7 +981,7 @@ class _MenuCarouselCard extends StatelessWidget {
               product.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
@@ -830,7 +991,7 @@ class _MenuCarouselCard extends StatelessWidget {
             VGapPx(2),
             Text(
               product.price,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(12),
                 fontWeight: FontWeight.w600,
                 color: AppColors.textMuted,
@@ -863,7 +1024,7 @@ class ShopDetailSimilarSection extends StatelessWidget {
             Expanded(
               child: Text(
                 'More like this',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(16),
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
@@ -945,7 +1106,7 @@ class _SimilarShopCard extends StatelessWidget {
                             shop.offer!,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(9),
                               fontWeight: FontWeight.w700,
                               color: Colors.white,
@@ -969,7 +1130,7 @@ class _SimilarShopCard extends StatelessWidget {
                         ),
                         child: Text(
                           'delivery',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(9),
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
@@ -984,7 +1145,7 @@ class _SimilarShopCard extends StatelessWidget {
                 shop.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
@@ -1004,7 +1165,7 @@ class _SimilarShopCard extends StatelessWidget {
                       '${shop.rating?.toStringAsFixed(1) ?? '—'} (${shop.reviewCount ?? '0'})',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(11),
                         fontWeight: FontWeight.w600,
                         color: AppColors.textSecondary,
@@ -1021,7 +1182,7 @@ class _SimilarShopCard extends StatelessWidget {
                 ].join(', '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(11),
                   fontWeight: FontWeight.w500,
                   color: AppColors.textMuted,
@@ -1031,6 +1192,96 @@ class _SimilarShopCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Horizontal rail of fixed-width product cards, the same at any count.
+class _ShopProductRail extends StatelessWidget {
+  const _ShopProductRail({
+    required this.shop,
+    required this.products,
+    required this.quickAdd,
+  });
+
+  final ShopItem shop;
+  final List<ShopProductPreview> products;
+  final bool quickAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final height =
+        ProductTile.height(
+          context,
+          showAdd: quickAdd,
+          offer: false,
+          rating: false,
+        ) +
+        // The list's own padding, below.
+        r.rh(8);
+
+    return SizedBox(
+      height: height,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.fromLTRB(
+          r.screenPadding.left,
+          r.rh(2),
+          r.screenPadding.right,
+          r.rh(6),
+        ),
+        physics: const BouncingScrollPhysics(),
+        itemCount: products.length,
+        separatorBuilder: (_, _) => HGapPx(10),
+        itemBuilder: (context, index) => SizedBox(
+          width: ProductTile.width(r),
+          child: _ShopProductTile(
+            shop: shop,
+            product: products[index],
+            quickAdd: quickAdd,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ShopProductTile extends ConsumerWidget {
+  const _ShopProductTile({
+    required this.shop,
+    required this.product,
+    required this.quickAdd,
+  });
+
+  final ShopItem shop;
+  final ShopProductPreview product;
+  final bool quickAdd;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lineKey = '${shop.id}::${product.id}';
+    final quantity = ref.watch(
+      cartProvider.select(
+        (cart) => cart.quantityFor(sellerId: shop.id, productId: product.id),
+      ),
+    );
+
+    final cart = ref.read(cartProvider.notifier);
+    final detail = product.toProductDetail(shop);
+
+    return ProductTile(
+      name: product.name,
+      price: product.price,
+      imageColor: product.imageColor,
+      placeholderIcon: product.placeholderIcon,
+      imageUrl: product.imageUrl,
+      onTap: () => openProductDetail(context, product.id),
+      showAdd: quickAdd,
+      quantity: quantity,
+      onAdd: () => addProductToCart(context, ref, detail),
+      onIncrement: () => cart.incrementQuantity(lineKey),
+      onDecrement: () => cart.decrementQuantity(lineKey),
     );
   }
 }

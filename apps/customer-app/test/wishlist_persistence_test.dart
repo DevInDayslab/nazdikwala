@@ -28,7 +28,10 @@ void main() {
     );
     addTearDown(second.dispose);
 
-    expect(second.read(profileProvider.notifier).isWishlisted(item.productId), isTrue);
+    expect(
+      second.read(profileProvider.notifier).isWishlisted(item.productId),
+      isTrue,
+    );
     expect(second.read(profileProvider).wishlist, isNotEmpty);
   });
 }

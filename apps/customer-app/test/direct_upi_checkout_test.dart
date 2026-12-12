@@ -1,9 +1,19 @@
 import 'package:customer_app/core/config/app_config.dart';
+import 'package:customer_app/features/cart/data/checkout_mock_data.dart';
 import 'package:customer_app/features/cart/data/checkout_order_models.dart';
 import 'package:customer_app/features/cart/data/direct_upi.dart';
+import 'package:customer_app/features/cart/presentation/widgets/checkout_confirmation_widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  Future<void> setPhoneSize(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
   test('builds a URL-encoded UPI pay deep link', () {
     final uri = buildUpiPayUri(
       vendorUpiId: 'shop@upi',
@@ -196,5 +206,54 @@ void main() {
       'upiQrUrl': 'https://cdn.example.com/qr.png',
     });
     expect(instructions.upiQrUrl, 'https://cdn.example.com/qr.png');
+  });
+
+  testWidgets('token payment card omits QR tab when vendor has no QR', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ConfirmationTokenPaymentCard(
+            selectedTab: SellerTokenPaymentTab.upi,
+            onTabSelected: (_) {},
+            upiId: 'shop@upi',
+            bankDetails: '',
+            tokenAmount: 13,
+            onCopyUpi: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('QR Code'), findsNothing);
+    expect(find.text('shop@upi'), findsOneWidget);
+  });
+
+  testWidgets('token payment card shows QR tab when vendor uploaded QR', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ConfirmationTokenPaymentCard(
+            selectedTab: SellerTokenPaymentTab.upi,
+            onTabSelected: (_) {},
+            upiId: 'shop@upi',
+            bankDetails: '',
+            tokenAmount: 13,
+            onCopyUpi: () {},
+            qrUrl: 'https://cdn.example.com/qr.png',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('QR Code'), findsOneWidget);
+    expect(find.text('UPI'), findsOneWidget);
   });
 }

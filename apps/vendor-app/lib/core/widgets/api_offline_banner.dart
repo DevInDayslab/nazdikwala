@@ -1,42 +1,116 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/device_config.dart';
 import '../network/api_availability.dart';
 import '../network/api_client.dart';
+import '../network/api_connectivity_recovery.dart';
 import '../theme/app_colors.dart';
 
-class ApiOfflineBannerHost extends StatelessWidget {
+/// Delay showing the banner so sub-second false positives on resume do not flash.
+const apiOfflineBannerDebounce = Duration(milliseconds: 1200);
+
+class ApiOfflineBannerHost extends ConsumerStatefulWidget {
   const ApiOfflineBannerHost({super.key, required this.child});
 
   final Widget child;
 
   @override
+  ConsumerState<ApiOfflineBannerHost> createState() =>
+      _ApiOfflineBannerHostState();
+}
+
+class _ApiOfflineBannerHostState extends ConsumerState<ApiOfflineBannerHost>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      recoverApiConnectivity(ref);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    ref.watch(apiConnectivityRecoveryProvider);
     // Keep [child] (the navigator) in a fixed slot. Toggling a sibling
     // above it reparents overlays and trips InheritedElement._dependents.
     return Column(
       children: [
         const _ApiOfflineBannerSlot(),
-        Expanded(child: child),
+        Expanded(child: widget.child),
       ],
     );
   }
 }
 
-class _ApiOfflineBannerSlot extends ConsumerWidget {
+class _ApiOfflineBannerSlot extends ConsumerStatefulWidget {
   const _ApiOfflineBannerSlot();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final availability = ref.watch(apiAvailabilityProvider);
-    return ListenableBuilder(
-      listenable: availability,
-      builder: (context, _) {
-        if (!availability.isUnreachable) return const SizedBox.shrink();
-        return const ApiOfflineBanner();
-      },
-    );
+  ConsumerState<_ApiOfflineBannerSlot> createState() =>
+      _ApiOfflineBannerSlotState();
+}
+
+class _ApiOfflineBannerSlotState extends ConsumerState<_ApiOfflineBannerSlot> {
+  Timer? _debounce;
+  var _showBanner = false;
+  late final ApiAvailability _availability;
+
+  @override
+  void initState() {
+    super.initState();
+    _availability = ref.read(apiAvailabilityProvider);
+    _availability.addListener(_onAvailabilityChanged);
+    _onAvailabilityChanged();
+  }
+
+  @override
+  void dispose() {
+    _availability.removeListener(_onAvailabilityChanged);
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _onAvailabilityChanged() {
+    _onUnreachableChanged(_availability.isUnreachable);
+  }
+
+  void _onUnreachableChanged(bool unreachable) {
+    if (unreachable) {
+      if (_showBanner) return;
+      if (_debounce?.isActive ?? false) return;
+      _debounce = Timer(apiOfflineBannerDebounce, () {
+        if (!mounted) return;
+        if (!_availability.isUnreachable) return;
+        setState(() => _showBanner = true);
+      });
+      return;
+    }
+    _debounce?.cancel();
+    _debounce = null;
+    if (_showBanner) {
+      setState(() => _showBanner = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_showBanner) return const SizedBox.shrink();
+    return const ApiOfflineBanner();
   }
 }
 

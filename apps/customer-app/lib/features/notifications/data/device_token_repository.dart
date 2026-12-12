@@ -23,10 +23,7 @@ class DeviceTokenRepository {
   }
 
   Future<void> unregisterToken(String fcmToken) async {
-    await _apiClient.deleteJson(
-      '/v1/me/devices',
-      body: {'fcmToken': fcmToken},
-    );
+    await _apiClient.deleteJson('/v1/me/devices', body: {'fcmToken': fcmToken});
   }
 }
 

@@ -3,13 +3,14 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/app_loader.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../data/search_mock_data.dart';
 import '../../data/search_models.dart';
-import 'explore_tile.dart';
+import 'explore_feed_widgets.dart';
 import 'search_premium_card.dart';
 
-class ExploreGrid extends StatelessWidget {
+class ExploreGrid extends StatefulWidget {
   const ExploreGrid({
     super.key,
     required this.tiles,
@@ -22,7 +23,20 @@ class ExploreGrid extends StatelessWidget {
     this.onTileTap,
     this.showViewMore = false,
     this.onViewMore,
+    this.showChips = true,
+    this.isFavorite,
+    this.onFavoriteTap,
+    this.foodTiles = const [],
+    this.serviceTiles = const [],
+    this.productBuilder,
   });
+
+  /// Draws a product with its cart control.
+  final ExploreProductBuilder? productBuilder;
+
+  /// Restaurants and service providers previewed on the All tab.
+  final List<ExploreTile> foodTiles;
+  final List<ExploreTile> serviceTiles;
 
   final List<ExploreTile> tiles;
   final ExploreChipId selectedChip;
@@ -35,25 +49,55 @@ class ExploreGrid extends StatelessWidget {
   final bool showViewMore;
   final VoidCallback? onViewMore;
 
+  /// The Explore tab renders the chips as folder tabs above the search bar,
+  /// so it hides this inline row.
+  final bool showChips;
+
+  /// Favourite state for shop cards; the heart is hidden without
+  /// [onFavoriteTap].
+  final bool Function(ExploreTile tile)? isFavorite;
+  final ValueChanged<ExploreTile>? onFavoriteTap;
+
+  @override
+  State<ExploreGrid> createState() => _ExploreGridState();
+}
+
+class _ExploreGridState extends State<ExploreGrid> {
+  final Set<ExploreFilter> _filters = {};
+
+  void _toggle(ExploreFilter filter) {
+    setState(() {
+      if (!_filters.remove(filter)) _filters.add(filter);
+    });
+  }
+
+  List<ExploreTile> get _visibleTiles => widget.tiles
+      .where((tile) => _filters.every((filter) => filter.matches(tile)))
+      .toList();
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
     return Column(
       children: [
-        _ExploreChips(
-          selectedChip: selectedChip,
-          onChipSelected: onChipSelected,
-        ),
+        if (widget.showChips)
+          _ExploreChips(
+            selectedChip: widget.selectedChip,
+            onChipSelected: widget.onChipSelected,
+          ),
         Expanded(
-          child: isLoading
+          child: widget.isLoading
               ? const ExploreSkeletonList()
-              : errorMessage != null
-              ? _ExploreError(message: errorMessage!, onRetry: onRetry)
+              : widget.errorMessage != null
+              ? _ExploreError(
+                  message: widget.errorMessage!,
+                  onRetry: widget.onRetry,
+                )
               : RefreshIndicator(
-                  color: AppColors.homeNavActive,
-                  onRefresh: onRefresh ?? () async {},
-                  child: tiles.isEmpty
+                  color: AppColors.navy,
+                  onRefresh: widget.onRefresh ?? () async {},
+                  child: widget.tiles.isEmpty
                       ? CustomScrollView(
                           physics: const AlwaysScrollableScrollPhysics(
                             parent: BouncingScrollPhysics(),
@@ -65,35 +109,186 @@ class ExploreGrid extends StatelessWidget {
                             ),
                           ],
                         )
-                      : ListView.builder(
+                      : ListView(
                           key: const Key('explore-grid'),
                           physics: const AlwaysScrollableScrollPhysics(
                             parent: BouncingScrollPhysics(),
                           ),
-                          padding: EdgeInsets.only(bottom: r.rh(12)),
-                          itemCount: tiles.length + (showViewMore ? 1 : 0),
-                          itemBuilder: (context, index) {
-                            if (index >= tiles.length) {
-                              return Padding(
-                                padding: EdgeInsets.only(top: r.rh(4)),
-                                child: SearchPremiumCard(
-                                  onUnlockPremium: onViewMore,
-                                ),
-                              );
-                            }
-                            final tile = tiles[index];
-                            return ExplorePostCard(
-                              key: Key('explore-tile-${tile.id}'),
-                              tile: tile,
-                              onTap: () => onTileTap?.call(tile),
-                            );
-                          },
+                          padding: EdgeInsets.only(
+                            top: r.rh(4),
+                            bottom:
+                                r.rh(96) + MediaQuery.paddingOf(context).bottom,
+                          ),
+                          children: _sections(context),
                         ),
                 ),
         ),
       ],
     );
   }
+
+  List<Widget> _sections(BuildContext context) {
+    final r = context.r;
+    final tiles = _visibleTiles;
+    final chip = widget.selectedChip;
+    final copy = _ExploreTabCopy.of(chip);
+    final shops = tiles
+        .where((t) => t.kind != ExploreTileKind.product)
+        .toList();
+    final products = tiles
+        .where((t) => t.kind == ExploreTileKind.product)
+        .toList();
+    Widget header(String title, ExploreChipId? seeAll) => ExploreSectionHeader(
+      title: title,
+      onSeeAll: seeAll == null || seeAll == chip
+          ? null
+          : () => widget.onChipSelected(seeAll),
+    );
+
+    Widget shopCard(BuildContext context, ExploreTile tile, double width) =>
+        ExploreShopCard(
+          key: Key('explore-tile-${tile.id}'),
+          width: width,
+          tile: tile,
+          onTap: () => widget.onTileTap?.call(tile),
+          isFavorite: widget.isFavorite?.call(tile) ?? tile.isFavorite,
+          onFavoriteTap: widget.onFavoriteTap == null || tile.shopId == null
+              ? null
+              : () => widget.onFavoriteTap!(tile),
+        );
+
+    Widget productCard(BuildContext context, ExploreTile tile, double width) =>
+        KeyedSubtree(
+          key: Key('explore-tile-${tile.id}'),
+          child:
+              widget.productBuilder?.call(context, tile, width) ??
+              exploreProductTile(
+                context,
+                tile,
+                width,
+                onTap: () => widget.onTileTap?.call(tile),
+              ),
+        );
+
+    ExploreCardBuilder cardFor(List<ExploreTile> items) =>
+        items.first.kind == ExploreTileKind.product ? productCard : shopCard;
+
+    List<Widget> rail(
+      String title,
+      List<ExploreTile> items, {
+      ExploreChipId? seeAll,
+    }) => items.isEmpty
+        ? const []
+        : [
+            header(title, seeAll),
+            VGapPx(10),
+            ExploreRail(tiles: items.take(10).toList(), card: cardFor(items)),
+            VGapPx(18),
+          ];
+
+    List<Widget> grid(String title, List<ExploreTile> items) => items.isEmpty
+        ? const []
+        : [
+            header(title, null),
+            VGapPx(10),
+            ExploreCardGrid(tiles: items, card: cardFor(items)),
+            VGapPx(18),
+          ];
+
+    List<Widget> nearby() => _filters.isEmpty && shops.length >= 3
+        ? [
+            header(
+              copy.nearbyTitle,
+              chip == ExploreChipId.all ? ExploreChipId.shops : null,
+            ),
+            VGapPx(12),
+            ExploreNewNearbyRow(
+              shops: shops.take(8).toList(),
+              onTap: widget.onTileTap,
+            ),
+            VGapPx(14),
+          ]
+        : const [];
+
+    List<ExploreTile> filtered(List<ExploreTile> items) => items
+        .where((tile) => _filters.every((filter) => filter.matches(tile)))
+        .toList();
+
+    final body = <Widget>[
+      ...switch (chip) {
+        ExploreChipId.all => [
+          ...nearby(),
+          ...rail(
+            'Products near you',
+            products,
+            seeAll: ExploreChipId.products,
+          ),
+          ...rail(
+            'Food near you',
+            filtered(widget.foodTiles),
+            seeAll: ExploreChipId.food,
+          ),
+          ...rail(
+            'Services near you',
+            filtered(widget.serviceTiles),
+            seeAll: ExploreChipId.services,
+          ),
+          ...grid('Shops near you', shops),
+        ],
+        ExploreChipId.shops => [...nearby(), ...grid('All shops', shops)],
+        ExploreChipId.products => [
+          ...grid(copy.moreTitle, products),
+          ...grid('Shops with these products', shops.take(3).toList()),
+        ],
+        ExploreChipId.food => [
+          ...grid('Restaurants', shops),
+          ...grid('Popular dishes', products),
+        ],
+        ExploreChipId.services => grid('Services near you', shops),
+      },
+    ];
+
+    return [
+      ExploreFilterPills(selected: _filters, onToggle: _toggle),
+      VGapPx(18),
+      if (tiles.isEmpty)
+        SizedBox(height: r.rh(360), child: const _ExploreEmpty()),
+      ...body,
+      if (widget.showViewMore)
+        Padding(
+          padding: EdgeInsets.only(top: r.rh(4)),
+          child: SearchPremiumCard(onUnlockPremium: widget.onViewMore),
+        ),
+    ];
+  }
+}
+
+/// Section titles per Explore tab, so each tab reads as its own feed.
+class _ExploreTabCopy {
+  const _ExploreTabCopy(this.nearbyTitle, this.moreTitle);
+
+  final String nearbyTitle;
+  final String moreTitle;
+
+  static _ExploreTabCopy of(ExploreChipId chip) => switch (chip) {
+    ExploreChipId.all => const _ExploreTabCopy('New nearby', 'More near you'),
+    ExploreChipId.shops => const _ExploreTabCopy(
+      'New shops nearby',
+      'More shops to explore',
+    ),
+    ExploreChipId.products => const _ExploreTabCopy(
+      'New nearby',
+      'All products',
+    ),
+    ExploreChipId.food => const _ExploreTabCopy(
+      'New places to eat',
+      'More to eat nearby',
+    ),
+    ExploreChipId.services => const _ExploreTabCopy(
+      'New professionals nearby',
+      'More services nearby',
+    ),
+  };
 }
 
 class _ExploreChips extends StatelessWidget {
@@ -136,7 +331,7 @@ class _ExploreChips extends StatelessWidget {
               ),
               child: Text(
                 chip.label,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   fontWeight: FontWeight.w600,
                   color: selected ? Colors.white : AppColors.textPrimary,
@@ -155,118 +350,8 @@ class ExploreSkeletonList extends StatelessWidget {
   const ExploreSkeletonList({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return ListView.builder(
-      key: const Key('explore-skeleton'),
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.only(bottom: r.rh(12)),
-      itemCount: 4,
-      itemBuilder: (context, index) => const _ExploreSkeletonCard(),
-    );
-  }
-}
-
-class _ExploreSkeletonCard extends StatefulWidget {
-  const _ExploreSkeletonCard();
-
-  @override
-  State<_ExploreSkeletonCard> createState() => _ExploreSkeletonCardState();
-}
-
-class _ExploreSkeletonCardState extends State<_ExploreSkeletonCard>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    final radius = BorderRadius.circular(r.radiusLg);
-
-    return FadeTransition(
-      opacity: Tween<double>(begin: 0.45, end: 1).animate(_controller),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(r.rw(12), r.rh(6), r.rw(12), r.rh(14)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: r.rw(36),
-                  height: r.rw(36),
-                  decoration: const BoxDecoration(
-                    color: AppColors.border,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                HGapPx(10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        height: r.rh(12),
-                        width: r.rw(140),
-                        decoration: BoxDecoration(
-                          color: AppColors.border,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ),
-                      VGapPx(8),
-                      Container(
-                        height: r.rh(10),
-                        width: r.rw(88),
-                        decoration: BoxDecoration(
-                          color: AppColors.border,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            VGapPx(10),
-            ClipRRect(
-              borderRadius: radius,
-              child: Column(
-                children: [
-                  ColoredBox(
-                    color: AppColors.background,
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: r.rh(280),
-                    ),
-                  ),
-                  const ColoredBox(
-                    color: AppColors.homeNavy,
-                    child: SizedBox(width: double.infinity, height: 44),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      const AppLoader(key: Key('explore-skeleton'));
 }
 
 class _ExploreEmpty extends StatelessWidget {
@@ -291,7 +376,7 @@ class _ExploreEmpty extends StatelessWidget {
             Text(
               'Nothing nearby in this category.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(14),
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary,
@@ -301,7 +386,7 @@ class _ExploreEmpty extends StatelessWidget {
             Text(
               'Try another filter or search for a shop or product.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w400,
                 color: AppColors.textMuted,
@@ -330,16 +415,12 @@ class _ExploreError extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              LucideIcons.wifiOff,
-              size: r.sp(32),
-              color: AppColors.error,
-            ),
+            Icon(LucideIcons.wifiOff, size: r.sp(32), color: AppColors.error),
             VGapPx(12),
             Text(
               'Couldn’t load nearby places',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(14),
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
@@ -349,7 +430,7 @@ class _ExploreError extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w400,
                 color: AppColors.textMuted,

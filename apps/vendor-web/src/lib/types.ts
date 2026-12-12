@@ -20,6 +20,7 @@ export type AuthSession = {
 export type ApiError = {
   statusCode: number;
   message: string;
+  code?: string;
 };
 
 export type VendorOperatingHour = {
@@ -56,6 +57,8 @@ export type VendorProfile = {
   deliveryFeeMinor?: number;
   operatingHours?: VendorOperatingHour[];
   paymentProfile?: VendorPaymentProfile | null;
+  orderPopupAlertsEnabled?: boolean;
+  orderInboxNotificationsEnabled?: boolean;
 };
 
 export type VendorHomeDestination = "/onboarding" | "/pending" | "/";

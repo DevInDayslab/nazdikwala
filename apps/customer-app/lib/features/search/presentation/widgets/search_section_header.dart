@@ -28,7 +28,7 @@ class SearchSectionHeader extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(16),
                 fontWeight: FontWeight.w800,
                 color: AppColors.homeNavy,
@@ -46,7 +46,7 @@ class SearchSectionHeader extends StatelessWidget {
                   children: [
                     Text(
                       actionLabel!,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(13),
                         fontWeight: FontWeight.w600,
                         color: AppColors.homeNavActive,

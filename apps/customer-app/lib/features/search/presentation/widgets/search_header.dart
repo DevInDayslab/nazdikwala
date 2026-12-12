@@ -56,7 +56,7 @@ class _LocationLabel extends StatelessWidget {
               city,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(16),
                 fontWeight: FontWeight.w700,
                 color: AppColors.homeNavy,

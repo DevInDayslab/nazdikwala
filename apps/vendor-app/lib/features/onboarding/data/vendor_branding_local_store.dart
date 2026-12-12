@@ -9,6 +9,8 @@ import '../../../core/storage/local_preferences.dart';
 
 const vendorBrandingStorageKey = 'vendor_branding_local_v1';
 
+enum VendorBrandingSlot { cover, profile }
+
 class VendorBrandingPaths {
   const VendorBrandingPaths({this.coverImagePath, this.profileImagePath});
 
@@ -20,77 +22,175 @@ class VendorBrandingPaths {
       (profileImagePath == null || profileImagePath!.isEmpty);
 }
 
+class VendorBrandingLocalState {
+  const VendorBrandingLocalState({
+    this.coverImagePath,
+    this.profileImagePath,
+    this.coverPendingUpload = false,
+    this.profilePendingUpload = false,
+  });
+
+  final String? coverImagePath;
+  final String? profileImagePath;
+  final bool coverPendingUpload;
+  final bool profilePendingUpload;
+
+  VendorBrandingPaths get paths => VendorBrandingPaths(
+        coverImagePath: coverImagePath,
+        profileImagePath: profileImagePath,
+      );
+
+  bool get isEmpty => paths.isEmpty;
+
+  bool get hasPendingUpload => coverPendingUpload || profilePendingUpload;
+}
+
 class VendorBrandingLocalStore {
   VendorBrandingLocalStore(this._prefs);
 
   final SharedPreferences _prefs;
 
   Future<VendorBrandingPaths> read() async {
-    final stored = _readPrefs();
+    final state = await readState();
+    return state.paths;
+  }
+
+  Future<VendorBrandingLocalState> readState() async {
+    final stored = _readStored();
     final cover =
         await _existingPath(stored.coverImagePath) ??
         await _latestDurableFile('cover');
     final profile =
         await _existingPath(stored.profileImagePath) ??
         await _latestDurableFile('profile');
-    return VendorBrandingPaths(
+    return VendorBrandingLocalState(
       coverImagePath: cover,
       profileImagePath: profile,
+      coverPendingUpload:
+          stored.coverPendingUpload && cover != null && cover.isNotEmpty,
+      profilePendingUpload:
+          stored.profilePendingUpload && profile != null && profile.isNotEmpty,
     );
   }
 
-  VendorBrandingPaths _readPrefs() {
+  VendorBrandingLocalState _readStored() {
     final raw = _prefs.getString(vendorBrandingStorageKey);
-    if (raw == null || raw.isEmpty) return const VendorBrandingPaths();
+    if (raw == null || raw.isEmpty) return const VendorBrandingLocalState();
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is! Map) return const VendorBrandingPaths();
-      return VendorBrandingPaths(
+      if (decoded is! Map) return const VendorBrandingLocalState();
+      return VendorBrandingLocalState(
         coverImagePath: decoded['coverImagePath'] as String?,
         profileImagePath: decoded['profileImagePath'] as String?,
+        coverPendingUpload: decoded['coverPendingUpload'] == true,
+        profilePendingUpload: decoded['profilePendingUpload'] == true,
       );
     } catch (_) {
-      return const VendorBrandingPaths();
+      return const VendorBrandingLocalState();
     }
   }
 
-  Future<void> save(VendorBrandingPaths paths) async {
-    if (paths.isEmpty) {
+  Future<void> saveState(VendorBrandingLocalState state) async {
+    if (state.isEmpty && !state.hasPendingUpload) {
       await _prefs.remove(vendorBrandingStorageKey);
       return;
     }
     await _prefs.setString(
       vendorBrandingStorageKey,
       jsonEncode({
-        if (paths.coverImagePath != null)
-          'coverImagePath': paths.coverImagePath,
-        if (paths.profileImagePath != null)
-          'profileImagePath': paths.profileImagePath,
+        if (state.coverImagePath != null) 'coverImagePath': state.coverImagePath,
+        if (state.profileImagePath != null)
+          'profileImagePath': state.profileImagePath,
+        if (state.coverPendingUpload) 'coverPendingUpload': true,
+        if (state.profilePendingUpload) 'profilePendingUpload': true,
       }),
+    );
+  }
+
+  Future<void> save(VendorBrandingPaths paths) async {
+    final existing = _readStored();
+    await saveState(
+      VendorBrandingLocalState(
+        coverImagePath: paths.coverImagePath ?? existing.coverImagePath,
+        profileImagePath: paths.profileImagePath ?? existing.profileImagePath,
+        coverPendingUpload: existing.coverPendingUpload,
+        profilePendingUpload: existing.profilePendingUpload,
+      ),
     );
   }
 
   Future<void> clear() => _prefs.remove(vendorBrandingStorageKey);
 
+  Future<void> markSlotPending(VendorBrandingSlot slot) async {
+    final state = await readState();
+    final next = switch (slot) {
+      VendorBrandingSlot.cover => VendorBrandingLocalState(
+          coverImagePath: state.coverImagePath,
+          profileImagePath: state.profileImagePath,
+          coverPendingUpload: true,
+          profilePendingUpload: state.profilePendingUpload,
+        ),
+      VendorBrandingSlot.profile => VendorBrandingLocalState(
+          coverImagePath: state.coverImagePath,
+          profileImagePath: state.profileImagePath,
+          coverPendingUpload: state.coverPendingUpload,
+          profilePendingUpload: true,
+        ),
+    };
+    await saveState(next);
+  }
+
+  Future<void> markSlotSynced(VendorBrandingSlot slot) async {
+    final state = await readState();
+    final next = switch (slot) {
+      VendorBrandingSlot.cover => VendorBrandingLocalState(
+          coverImagePath: state.coverImagePath,
+          profileImagePath: state.profileImagePath,
+          coverPendingUpload: false,
+          profilePendingUpload: state.profilePendingUpload,
+        ),
+      VendorBrandingSlot.profile => VendorBrandingLocalState(
+          coverImagePath: state.coverImagePath,
+          profileImagePath: state.profileImagePath,
+          coverPendingUpload: state.coverPendingUpload,
+          profilePendingUpload: false,
+        ),
+    };
+    await saveState(next);
+  }
+
   /// Copies picker/temp files into app documents so launch can still upload.
   Future<VendorBrandingPaths> persistDurable(
     VendorBrandingPaths incoming,
   ) async {
-    final existing = await read();
-    final paths = VendorBrandingPaths(
-      coverImagePath: await _resolveDurable(
-        incoming: incoming.coverImagePath,
-        existing: existing.coverImagePath,
-        prefix: 'cover',
-      ),
-      profileImagePath: await _resolveDurable(
-        incoming: incoming.profileImagePath,
-        existing: existing.profileImagePath,
-        prefix: 'profile',
-      ),
+    final existing = await readState();
+    final coverPath = await _resolveDurable(
+      incoming: incoming.coverImagePath,
+      existing: existing.coverImagePath,
+      prefix: 'cover',
     );
-    await save(paths);
-    return paths;
+    final profilePath = await _resolveDurable(
+      incoming: incoming.profileImagePath,
+      existing: existing.profileImagePath,
+      prefix: 'profile',
+    );
+    final coverChanged =
+        incoming.coverImagePath != null &&
+        coverPath != null &&
+        coverPath != existing.coverImagePath;
+    final profileChanged =
+        incoming.profileImagePath != null &&
+        profilePath != null &&
+        profilePath != existing.profileImagePath;
+
+    final state = VendorBrandingLocalState(
+      coverImagePath: coverPath ?? existing.coverImagePath,
+      profileImagePath: profilePath ?? existing.profileImagePath,
+      coverPendingUpload: coverChanged || existing.coverPendingUpload,
+      profilePendingUpload: profileChanged || existing.profilePendingUpload,
+    );
+    await saveState(state);
+    return state.paths;
   }
 }
 

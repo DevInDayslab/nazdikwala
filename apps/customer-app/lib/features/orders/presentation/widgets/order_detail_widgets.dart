@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -32,17 +33,17 @@ class OrderDetailHeader extends StatelessWidget {
       padding: r.headerPadding(bottom: 8),
       child: Row(
         children: [
-          _CircleIconButton(icon: LucideIcons.arrowLeft, onTap: onBack),
+          _CircleIconButton(icon: CupertinoIcons.back, onTap: onBack),
           SizedBox(width: r.headerBackGap),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  order.shopName,
+                  'Your order',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(16),
                     fontWeight: FontWeight.w800,
                     color: AppColors.homeNavy,
@@ -53,7 +54,7 @@ class OrderDetailHeader extends StatelessWidget {
                   order.locationLine,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textMuted,
@@ -151,7 +152,7 @@ class OrderStatusCard extends StatelessWidget {
                   children: [
                     Text(
                       order.statusTitle,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(20),
                         fontWeight: FontWeight.w800,
                         color: AppColors.homeNavy,
@@ -160,7 +161,7 @@ class OrderStatusCard extends StatelessWidget {
                     VGapPx(4),
                     Text(
                       'Order Id: ${order.orderNumber}',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(13),
                         fontWeight: FontWeight.w600,
                         color: AppColors.textSecondary,
@@ -202,7 +203,7 @@ class OrderStatusCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       savings,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(13),
                         fontWeight: FontWeight.w700,
                         color: AppColors.promoPro,
@@ -332,7 +333,7 @@ class _OrderRateCardState extends ConsumerState<OrderRateCard> {
                 Expanded(
                   child: Text(
                     'Rate ${widget.order.shopName}',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(16),
                       fontWeight: FontWeight.w800,
                       color: AppColors.homeNavy,
@@ -380,7 +381,7 @@ class _OrderRateCardState extends ConsumerState<OrderRateCard> {
                   ? 'Tap to rate this order'
                   : 'Add a comment if you like, then submit',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(12),
                 fontWeight: FontWeight.w500,
                 color: AppColors.textMuted,
@@ -392,14 +393,14 @@ class _OrderRateCardState extends ConsumerState<OrderRateCard> {
                 key: const Key('order-rate-comment'),
                 controller: _commentController,
                 maxLines: 3,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   fontWeight: FontWeight.w500,
                   color: AppColors.textPrimary,
                 ),
                 decoration: InputDecoration(
                   hintText: 'How was your order? (optional)',
-                  hintStyle: GoogleFonts.inter(
+                  hintStyle: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     fontWeight: FontWeight.w400,
                     color: AppColors.textMuted,
@@ -439,7 +440,7 @@ class _OrderRateCardState extends ConsumerState<OrderRateCard> {
                   ),
                   child: Text(
                     'Submit review',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(14),
                       fontWeight: FontWeight.w700,
                     ),
@@ -486,7 +487,7 @@ class OrderDriverCard extends StatelessWidget {
               children: [
                 Text(
                   driver.name,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
@@ -495,7 +496,7 @@ class OrderDriverCard extends StatelessWidget {
                 VGapPx(2),
                 Text(
                   driver.serviceName ?? driver.vehicleInfo,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textMuted,
@@ -505,7 +506,7 @@ class OrderDriverCard extends StatelessWidget {
                   VGapPx(2),
                   Text(
                     '${driver.completedDeliveries} orders delivered',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
@@ -535,7 +536,7 @@ class OrderDriverCard extends StatelessWidget {
                   HGapPx(4),
                   Text(
                     driver.rating!.toStringAsFixed(1),
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w800,
                       color: AppColors.success,
@@ -595,7 +596,7 @@ class OrderDetailsSection extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Order Details',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(16),
                       fontWeight: FontWeight.w800,
                       color: AppColors.homeNavy,
@@ -615,7 +616,7 @@ class OrderDetailsSection extends StatelessWidget {
             children: [
               Text(
                 'Total Items: ${order.itemCount}  ·  Bill Amount: ',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w500,
                   color: AppColors.textSecondary,
@@ -624,7 +625,7 @@ class OrderDetailsSection extends StatelessWidget {
               if (original > total)
                 Text(
                   '${OrdersFormatters.inr(original)} ',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textMuted,
@@ -633,7 +634,7 @@ class OrderDetailsSection extends StatelessWidget {
                 ),
               Text(
                 OrdersFormatters.inr(total),
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w800,
                   color: AppColors.homeNavy,
@@ -649,7 +650,9 @@ class OrderDetailsSection extends StatelessWidget {
               onCopyShopId: onCopyShopId,
             ),
             VGapPx(12),
-            ...order.items.map((item) => _OrderItemRow(item: item)),
+            ...order.items.map(
+              (item) => _OrderItemRow(item: item, showVeg: order.isFood),
+            ),
             VGapPx(8),
             Divider(color: AppColors.border.withValues(alpha: 0.85)),
             VGapPx(8),
@@ -693,7 +696,7 @@ class OrderDetailsSection extends StatelessWidget {
               VGapPx(8),
               Text(
                 'Note: ${order.customerNotes}',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w500,
                   color: AppColors.textSecondary,
@@ -762,7 +765,7 @@ class _ShopIdentityCard extends StatelessWidget {
                         order.shopName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(14),
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
@@ -782,7 +785,7 @@ class _ShopIdentityCard extends StatelessWidget {
                 VGapPx(2),
                 Text(
                   order.locality,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textMuted,
@@ -792,8 +795,8 @@ class _ShopIdentityCard extends StatelessWidget {
                 GestureDetector(
                   onTap: onCopyShopId,
                   child: Text(
-                    'Nazdikwala ID: ${order.nazdikwalaId}',
-                    style: GoogleFonts.inter(
+                    'Gloxal ID: ${order.nazdikwalaId}',
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w700,
                       color: AppColors.homeNavActive,
@@ -812,9 +815,12 @@ class _ShopIdentityCard extends StatelessWidget {
 }
 
 class _OrderItemRow extends StatelessWidget {
-  const _OrderItemRow({required this.item});
+  const _OrderItemRow({required this.item, required this.showVeg});
 
   final OrderLineItem item;
+
+  /// The veg / non-veg mark only means something on food.
+  final bool showVeg;
 
   @override
   Widget build(BuildContext context) {
@@ -823,39 +829,57 @@ class _OrderItemRow extends StatelessWidget {
     final mrpTotal = item.mrp == null ? null : item.mrp! * item.quantity;
 
     return Padding(
-      padding: EdgeInsets.only(bottom: r.rh(10)),
+      padding: EdgeInsets.only(bottom: r.rh(14)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (item.isVeg != null)
-            Padding(
-              padding: EdgeInsets.only(top: r.rh(3), right: r.rw(8)),
-              child: Container(
-                width: r.rw(12),
-                height: r.rw(12),
-                decoration: BoxDecoration(
-                  color: item.isVeg! ? AppColors.success : AppColors.error,
-                  borderRadius: BorderRadius.circular(r.rw(3)),
-                ),
-              ),
-            ),
+          OrderThumbnail(size: r.rw(64), imageUrl: item.imageUrl),
+          HGapPx(12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${item.quantity} x ${item.name}',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(13),
+                  item.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.figtree(
+                    fontSize: r.sp(14),
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),
                 ),
+                VGapPx(6),
+                Row(
+                  children: [
+                    if (showVeg && item.isVeg != null) ...[
+                      Container(
+                        width: r.rw(10),
+                        height: r.rw(10),
+                        decoration: BoxDecoration(
+                          color: item.isVeg!
+                              ? AppColors.success
+                              : AppColors.error,
+                          borderRadius: BorderRadius.circular(r.rw(2)),
+                        ),
+                      ),
+                      HGapPx(8),
+                    ],
+                    Text(
+                      'Qty ${item.quantity}',
+                      style: GoogleFonts.figtree(
+                        fontSize: r.sp(13),
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
                 if (item.note != null) ...[
-                  VGapPx(2),
+                  VGapPx(4),
                   Text(
                     item.note!,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
@@ -865,6 +889,7 @@ class _OrderItemRow extends StatelessWidget {
               ],
             ),
           ),
+          HGapPx(8),
           if (total != null)
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -872,7 +897,7 @@ class _OrderItemRow extends StatelessWidget {
                 if (mrpTotal != null && mrpTotal > total)
                   Text(
                     OrdersFormatters.inr(mrpTotal),
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
@@ -881,7 +906,7 @@ class _OrderItemRow extends StatelessWidget {
                   ),
                 Text(
                   OrdersFormatters.inr(total),
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
@@ -924,7 +949,7 @@ class _BillRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(emphasized ? 14 : 12),
                 fontWeight: emphasized ? FontWeight.w800 : FontWeight.w500,
                 color: emphasized
@@ -936,7 +961,7 @@ class _BillRow extends StatelessWidget {
           Text(
             valueLabel ??
                 '${value < 0 ? '-' : ''}${OrdersFormatters.inr(value.abs())}',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(emphasized ? 14 : 12),
               fontWeight: emphasized ? FontWeight.w800 : FontWeight.w700,
               color: color,
@@ -972,7 +997,7 @@ class _MetaChip extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(12),
                 fontWeight: FontWeight.w600,
                 color: AppColors.searchChipText,

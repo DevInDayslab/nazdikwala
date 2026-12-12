@@ -8,12 +8,49 @@ export class AppError extends Error {
   }
 }
 
+export class IntegrationError extends AppError {
+  readonly code: string;
+  readonly retryable: boolean;
+
+  constructor(
+    message: string,
+    statusCode: number,
+    code: string,
+    retryable = false,
+  ) {
+    super(message, statusCode);
+    this.name = "IntegrationError";
+    this.code = code;
+    this.retryable = retryable;
+  }
+}
+
 export function badRequest(message: string) {
   return new AppError(message, 400);
 }
 
 export function unauthorized(message = "Unauthorized") {
   return new AppError(message, 401);
+}
+
+/** Placeholder until operations publishes the real appeals inbox. */
+export const ACCOUNT_DISABLED_APPEAL_EMAIL = "appeals@placeholder.nazdikwala.com";
+
+export class AccountDisabledError extends AppError {
+  readonly code = "ACCOUNT_DISABLED";
+
+  constructor() {
+    super(
+      "Your account has been disabled by the company due to a policy violation. " +
+        `If you wish to appeal, email ${ACCOUNT_DISABLED_APPEAL_EMAIL}.`,
+      403,
+    );
+    this.name = "AccountDisabledError";
+  }
+}
+
+export function accountDisabled() {
+  return new AccountDisabledError();
 }
 
 export function forbidden(message = "Forbidden") {
@@ -34,6 +71,15 @@ export function unprocessable(message: string) {
 
 export function tooManyRequests(message: string) {
   return new AppError(message, 429);
+}
+
+export function integrationError(
+  message: string,
+  statusCode: number,
+  code: string,
+  retryable = false,
+) {
+  return new IntegrationError(message, statusCode, code, retryable);
 }
 
 export function isPgUniqueViolation(error: unknown): boolean {

@@ -1,4 +1,5 @@
 import '../../../core/network/api_client.dart';
+import 'cart_contents_hash.dart';
 import '../data/cart_models.dart';
 import '../data/checkout_order_models.dart';
 import '../data/direct_upi.dart';
@@ -20,9 +21,7 @@ class CheckoutOrderRepository {
   }) async {
     final body = await _apiClient.postJson(
       '/v1/orders',
-      headers: {
-        'Idempotency-Key': _idempotencyKey(vendorId, cartItems),
-      },
+      headers: {'Idempotency-Key': _idempotencyKey(vendorId, cartItems)},
       body: {
         'vendorId': vendorId,
         'fulfillmentType': fulfillmentType,
@@ -52,8 +51,8 @@ class CheckoutOrderRepository {
       return instructions;
     }
 
-    final amount = instructions.amount ??
-        amountMajorFromMinor(instructions.amountMinor);
+    final amount =
+        instructions.amount ?? amountMajorFromMinor(instructions.amountMinor);
     final uri = buildUpiPayUri(
       vendorUpiId: instructions.upiId,
       vendorName: instructions.vendorName ?? 'Vendor',
@@ -78,10 +77,7 @@ class CheckoutOrderRepository {
   }) {
     return _apiClient.postJson(
       '/v1/orders/$orderId/payment-confirmations',
-      body: {
-        'role': 'customer',
-        'screenshotAssetId': screenshotAssetId,
-      },
+      body: {'role': 'customer', 'screenshotAssetId': screenshotAssetId},
     );
   }
 
@@ -135,30 +131,5 @@ class CheckoutOrderRepository {
 }
 
 String _idempotencyKey(String vendorId, List<CartLineItem> items) {
-  return 'order-$vendorId-${_cartContentsHash(items)}';
-}
-
-String _cartContentsHash(List<CartLineItem> items) {
-  final sorted = [...items]
-    ..sort((a, b) {
-      final byProduct = a.productId.compareTo(b.productId);
-      if (byProduct != 0) {
-        return byProduct;
-      }
-      return a.quantity.compareTo(b.quantity);
-    });
-  final canonical = sorted
-      .map((item) => '${item.productId}:${item.quantity}')
-      .join('|');
-  return _fnv1aHex(canonical);
-}
-
-String _fnv1aHex(String input) {
-  const fnvPrime = 0x01000193;
-  var hash = 0x811c9dc5;
-  for (final unit in input.codeUnits) {
-    hash ^= unit;
-    hash = (hash * fnvPrime) & 0xffffffff;
-  }
-  return hash.toRadixString(16).padLeft(8, '0');
+  return 'order-$vendorId-${cartContentsHashForSeller(items, vendorId)}';
 }

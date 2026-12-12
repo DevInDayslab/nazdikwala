@@ -1,3 +1,4 @@
+import '../../../core/copy/shop_operational_copy.dart';
 import '../../products/data/product_models.dart';
 import '../../products/data/products_mock_data.dart';
 import 'cart_formatters.dart';
@@ -10,12 +11,16 @@ class VendorCheckoutFulfillment {
     this.deliveryFeeMinor = 0,
     this.supportsFastDelivery = false,
     this.fastDeliverySurchargeMinor = 0,
+    this.operationalStatus,
   });
 
   final bool supportsDelivery;
   final int deliveryFeeMinor;
   final bool supportsFastDelivery;
   final int fastDeliverySurchargeMinor;
+  final String? operationalStatus;
+
+  bool get isBusy => vendorOperationalStatusIsBusy(operationalStatus);
 
   int get deliveryFeeRupees => (deliveryFeeMinor / 100).round();
 
@@ -23,10 +28,7 @@ class VendorCheckoutFulfillment {
       (fastDeliverySurchargeMinor / 100).round();
 }
 
-enum CheckoutDeliveryMode {
-  pickup,
-  deliveryToAddress,
-}
+enum CheckoutDeliveryMode { pickup, deliveryToAddress }
 
 class CheckoutDeliveryConfig {
   const CheckoutDeliveryConfig({
@@ -49,11 +51,9 @@ class CheckoutDeliveryConfig {
 
   String get pickupLabel => pickupOption?.title ?? 'Pickup by Self';
 
-  String get pickupSubtitle =>
-      pickupOption?.subtitle ?? 'No delivery charges';
+  String get pickupSubtitle => pickupOption?.subtitle ?? 'No delivery charges';
 
-  String get deliveryLabel =>
-      deliveryOption?.title ?? 'Delivery to Address';
+  String get deliveryLabel => deliveryOption?.title ?? 'Delivery to Address';
 
   String get deliverySubtitle =>
       deliveryOption?.subtitle ??
@@ -188,7 +188,8 @@ abstract final class CheckoutDeliveryResolver {
     return CheckoutDeliveryConfig(
       supportsPickup: true,
       supportsDelivery: vendorFulfillment.supportsDelivery,
-      supportsFastDelivery: vendorFulfillment.supportsFastDelivery &&
+      supportsFastDelivery:
+          vendorFulfillment.supportsFastDelivery &&
           vendorFulfillment.supportsDelivery,
       pickupOption: pickupOption,
       deliveryOption: deliveryOption,

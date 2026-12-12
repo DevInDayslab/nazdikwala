@@ -829,6 +829,108 @@ describe("orders API", () => {
     );
   }, 60000);
 
+  it("creates a new order when idempotency key matches a previous terminal order", async () => {
+    if (!hasDatabase) return;
+
+    const discovery = await app.inject({
+      method: "GET",
+      url: `/v1/discovery?lat=${discoveryLat}&lng=${discoveryLng}&radiusMeters=5000`,
+    });
+    const shop = (
+      discovery.json() as {
+        vendors: Array<{ id: string; name: string }>;
+      }
+    ).vendors.find((vendor) => vendor.name === "Punjabi Dhaba");
+    expect(shop).toBeTruthy();
+
+    const catalogue = await app.inject({
+      method: "GET",
+      url: `/v1/vendors/${shop!.id}/catalogue`,
+    });
+    const product = (
+      catalogue.json() as {
+        products: Array<{ id: string }>;
+      }
+    ).products[0];
+    expect(product).toBeTruthy();
+
+    const token = await loginCustomer("43233");
+    const cartPut = await app.inject({
+      method: "PUT",
+      url: "/v1/cart",
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        vendorId: shop!.id,
+        items: [{ productId: product!.id, quantity: 1 }],
+      },
+    });
+    expect(cartPut.statusCode).toBe(200);
+
+    const addressResponse = await app.inject({
+      method: "POST",
+      url: "/v1/me/addresses",
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        label: "Home",
+        addressLine: "12 MP Nagar",
+        city: "Bhopal",
+        postalCode: "462011",
+      },
+    });
+    expect(addressResponse.statusCode).toBe(200);
+    const addressId = (addressResponse.json() as { id: string }).id;
+
+    const idempotencyKey = `order-${shop!.id}-reorder-after-expired`;
+
+    const createFirst = await app.inject({
+      method: "POST",
+      url: "/v1/orders",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "idempotency-key": idempotencyKey,
+      },
+      payload: {
+        vendorId: shop!.id,
+        fulfillmentType: "VENDOR_DELIVERY",
+        paymentMode: "DIRECT_UPI",
+        customerAddressId: addressId,
+      },
+    });
+    expect(createFirst.statusCode).toBe(200);
+    const firstOrderId = (createFirst.json() as { order: { id: string } })
+      .order.id;
+
+    await app.repos!.order.updateOrderStatus({
+      orderId: firstOrderId,
+      fromStatus: "PENDING_VENDOR_ACCEPTANCE",
+      toStatus: "EXPIRED",
+      reason: "Vendor did not respond within 5 minutes",
+    });
+
+    const createSecond = await app.inject({
+      method: "POST",
+      url: "/v1/orders",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "idempotency-key": idempotencyKey,
+      },
+      payload: {
+        vendorId: shop!.id,
+        fulfillmentType: "VENDOR_DELIVERY",
+        paymentMode: "DIRECT_UPI",
+        customerAddressId: addressId,
+      },
+    });
+    expect(createSecond.statusCode).toBe(200);
+    const secondOrderId = (createSecond.json() as { order: { id: string } })
+      .order.id;
+    expect(secondOrderId).not.toBe(firstOrderId);
+    expect(
+      (createSecond.json() as { order: { orderStatus: string } }).order
+        .orderStatus,
+    ).toBe("PENDING_VENDOR_ACCEPTANCE");
+  }, 60000);
+
   it("writes order_status_history when pending orders expire", async () => {
     if (!hasDatabase || !app.repos) return;
 
@@ -887,6 +989,7 @@ describe("orders API", () => {
           discountAmount: "0.00",
           taxAmount: "0.00",
           lineTotal: "10.00",
+          requiresPreparation: true,
         },
       ],
     });
@@ -930,6 +1033,7 @@ describe("orders API", () => {
           discountAmount: "0.00",
           taxAmount: "0.00",
           lineTotal: "10.00",
+          requiresPreparation: true,
         },
       ],
     });
@@ -952,6 +1056,81 @@ describe("orders API", () => {
         (row) =>
           row.fromStatus === "PENDING_VENDOR_ACCEPTANCE" &&
           row.toStatus === "EXPIRED",
+      ),
+    ).toBe(true);
+  }, 60000);
+
+  it("cancels confirmed orders when payment is not made before the deadline", async () => {
+    if (!hasDatabase || !app.repos) return;
+
+    const token = await loginCustomer("43220");
+    const me = await app.inject({
+      method: "GET",
+      url: "/v1/me",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(me.statusCode).toBe(200);
+    const userId = (me.json() as { id: string }).id;
+
+    const vendors = await app.repos.vendor.discoverCandidates({
+      minLat: -90,
+      maxLat: 90,
+      minLng: -180,
+      maxLng: 180,
+    });
+    let vendorId: string | undefined;
+    let product: { id: string; name: string } | undefined;
+    for (const candidate of vendors) {
+      const products = await app.repos.catalog.listAvailableProductsByVendor(
+        candidate.id,
+      );
+      if (products[0]?.product) {
+        vendorId = candidate.id;
+        product = products[0].product;
+        break;
+      }
+    }
+    expect(vendorId).toBeTruthy();
+    expect(product).toBeTruthy();
+
+    const order = await app.repos.order.createOrder({
+      orderNumber: `PAY-EXP-${Date.now()}`,
+      userId: userId!,
+      vendorId: vendorId!,
+      paymentMode: "DIRECT_UPI",
+      fulfillmentType: "SELF_PICKUP",
+      subtotal: "10.00",
+      taxAmount: "0.00",
+      deliveryFee: "0.00",
+      platformFee: "0.00",
+      discountAmount: "0.00",
+      totalAmount: "10.00",
+      expiresAt: new Date(Date.now() - 60_000),
+      orderStatus: "CONFIRMED",
+      paymentStatus: "PENDING",
+      items: [
+        {
+          productId: product!.id,
+          productNameSnapshot: product!.name,
+          quantity: 1,
+          unitPrice: "10.00",
+          mrp: "10.00",
+          discountAmount: "0.00",
+          taxAmount: "0.00",
+          lineTotal: "10.00",
+          requiresPreparation: true,
+        },
+      ],
+    });
+
+    const cancelled = await app.repos.order.cancelUnpaidPaymentExpired();
+    expect(cancelled.some((row) => row.id === order.id)).toBe(true);
+
+    const history = await app.repos.order.listStatusHistory(order.id);
+    expect(
+      history.some(
+        (row) =>
+          row.fromStatus === "CONFIRMED" && row.toStatus === "CANCELLED",
       ),
     ).toBe(true);
   }, 60000);

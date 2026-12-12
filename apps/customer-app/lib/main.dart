@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/app_messenger.dart';
+import 'core/auth/access_token_lifetime.dart';
+import 'core/config/app_config.dart';
 import 'core/config/device_config.dart';
 import 'core/routing/app_router.dart';
 import 'core/network/api_client.dart';
@@ -16,6 +19,8 @@ import 'core/widgets/api_offline_banner.dart';
 import 'features/auth/data/device_registration.dart';
 import 'features/auth/services/otp_service.dart';
 import 'features/notifications/data/fcm_runtime.dart';
+import 'features/onboarding/application/onboarding_provider.dart';
+import 'features/profile/application/profile_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -49,30 +54,79 @@ class CustomerApp extends ConsumerStatefulWidget {
   ConsumerState<CustomerApp> createState() => _CustomerAppState();
 }
 
-class _CustomerAppState extends ConsumerState<CustomerApp> {
+class _CustomerAppState extends ConsumerState<CustomerApp>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Favourites, addresses and the rest of the account live on the server:
+    // load them on launch and after sign-in, not only when Profile is opened.
+    ref.listenManual(
+      onboardingProvider.select((state) => state.isAuthenticated),
+      (_, signedIn) {
+        if (!signedIn) return;
+        // Deferred: providers cannot be changed while widgets are building.
+        unawaited(
+          Future(() {
+            if (mounted) ref.read(profileProvider.notifier).loadProfile();
+          }),
+        );
+      },
+      fireImmediately: true,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_initDeferred());
     });
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshSessionIfNeeded());
+    }
+  }
+
+  Future<void> _refreshSessionIfNeeded() async {
+    if (!AppConfig.useApi || !mounted) return;
+    final storage = ref.read(tokenStorageProvider);
+    final accessToken = await storage.getAccessToken();
+    final refreshToken = await storage.getRefreshToken();
+    if (!accessTokenNeedsRefresh(accessToken) ||
+        refreshToken == null ||
+        refreshToken.isEmpty) {
+      return;
+    }
+    await ref.read(apiClientProvider).refreshSession();
+  }
+
   Future<void> _initDeferred() async {
     await FcmRuntime.initialize();
     if (mounted) FcmRuntime.bind(ref);
+    await _refreshSessionIfNeeded();
   }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Nazdikwala',
+      title: 'Gloxal',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       scaffoldMessengerKey: scaffoldMessengerKey,
       routerConfig: widget._router,
       builder: (context, child) {
-        return ApiOfflineBannerHost(child: child ?? const SizedBox.shrink());
+        // Dark status bar icons by default; screens with a dark header
+        // override this with their own region.
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.dark,
+          child: ApiOfflineBannerHost(child: child ?? const SizedBox.shrink()),
+        );
       },
     );
   }

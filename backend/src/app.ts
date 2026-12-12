@@ -6,25 +6,39 @@ import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { getConfig, validateProductionConfig } from "./config/index.js";
+import {
+  getConfig,
+  validateBillingBabaIntegrationConfig,
+  validateProductionConfig,
+} from "./config/index.js";
+import { resolveAllowedCorsOrigin } from "./http/cors-origin.js";
 import { getDb } from "./db/index.js";
 import * as schema from "./db/schema/index.js";
 import { createRepositories } from "./repositories/index.js";
 import { createServices } from "./services/index.js";
+import { registerBillingBabaIntegrationRoutes } from "./routes/billing-baba-integration.routes.js";
 import { registerV1Routes } from "./routes/v1.routes.js";
 import { registerMasterProductRequestRoutes } from "./routes/master-product-requests.routes.js";
 import {
   registerAdminRoutes,
   registerWebhookRoutes,
 } from "./routes/admin.routes.js";
-import { AppError } from "./utils/errors.js";
+import { IntegrationAppError } from "./integrations/integration-app-error.js";
+import { AccountDisabledError, AppError, IntegrationError } from "./utils/errors.js";
 
 function publicErrorMessage(
+  error: unknown,
   message: string,
   statusCode: number,
   nodeEnv: string,
 ) {
   if (statusCode < 500) {
+    return message;
+  }
+  if (
+    error instanceof IntegrationError ||
+    error instanceof IntegrationAppError
+  ) {
     return message;
   }
   if (nodeEnv === "production" || message.includes("Failed query:")) {
@@ -36,6 +50,7 @@ function publicErrorMessage(
 export function buildApp() {
   const config = getConfig();
   validateProductionConfig(config);
+  validateBillingBabaIntegrationConfig(config);
 
   const app = Fastify({
     logger:
@@ -95,11 +110,23 @@ export function buildApp() {
       request.log.error({ err: error }, "request failed");
     }
 
-    void reply.status(statusCode).send({
+    const payload: Record<string, unknown> = {
       statusCode,
       error: statusCode >= 500 ? "Internal Server Error" : error.name,
-      message: publicErrorMessage(error.message, statusCode, config.nodeEnv),
-    });
+      message: publicErrorMessage(
+        error,
+        error.message,
+        statusCode,
+        config.nodeEnv,
+      ),
+    };
+    if (error instanceof IntegrationError || error instanceof IntegrationAppError) {
+      payload.code = error.code;
+      payload.retryable = error.retryable;
+    } else if (error instanceof AccountDisabledError) {
+      payload.code = error.code;
+    }
+    void reply.status(statusCode).send(payload);
   });
 
   if (config.databaseUrl) {
@@ -109,13 +136,22 @@ export function buildApp() {
       app.decorate("schema", schema);
       const repos = createRepositories(db);
       app.decorate("repos", repos);
-      app.decorate("services", createServices(repos, config));
+      app.decorate("services", createServices(repos, config, db));
     }
   }
 
   void app.register(cors, {
-    origin: config.corsOrigins.length > 0 ? config.corsOrigins : true,
+    origin: (origin, cb) => {
+      if (!origin) {
+        cb(null, true);
+        return;
+      }
+      const allowed = resolveAllowedCorsOrigin(origin, config.corsOrigins);
+      cb(null, allowed ?? false);
+    },
     credentials: true,
+    // @fastify/cors defaults to GET,HEAD,POST only — admin/vendor PATCH routes need PATCH.
+    methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
   });
 
   const staticRoot = resolve(
@@ -166,10 +202,19 @@ export function buildApp() {
   });
 
   if (app.services) {
+    void app.register(registerBillingBabaIntegrationRoutes, { prefix: "/v1" });
     void app.register(registerV1Routes, { prefix: "/v1" });
     void app.register(registerMasterProductRequestRoutes, { prefix: "/v1" });
     void app.register(registerAdminRoutes, { prefix: "/v1" });
     void app.register(registerWebhookRoutes, { prefix: "/v1" });
+    app.addHook("onReady", async () => {
+      app.services!.integrationMaintenance.start();
+      app.services!.integrationOutbox.startWorker();
+    });
+    app.addHook("onClose", async () => {
+      app.services?.integrationMaintenance.stop();
+      app.services?.integrationOutbox.stopWorker();
+    });
   }
 
   return app;

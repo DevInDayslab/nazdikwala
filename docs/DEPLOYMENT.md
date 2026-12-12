@@ -63,14 +63,14 @@ Set secrets in Railway service/environment variables, never in Git, client bundl
 There is no Firebase project checked into this repo. Real push (banner when backgrounded/killed) needs files you download from the Firebase Console — they cannot be generated here:
 
 1. Create (or reuse) a Firebase project.
-2. Add Android apps `com.nazdikwala.customer` and `com.nazdikwala.vendor`, download each `google-services.json` to `apps/customer-app/android/app/` and `apps/vendor-app/android/app/`.
+2. Add Android apps `com.gloxal.customer` and `com.nazdikwala.vendor`, download each `google-services.json` to `apps/customer-app/android/app/` and `apps/vendor-app/android/app/`.
 3. Add iOS apps with the Runner bundle IDs, download each `GoogleService-Info.plist` to `apps/customer-app/ios/Runner/` and `apps/vendor-app/ios/Runner/`.
 4. Uncomment `com.google.gms.google-services` in each app’s `android/settings.gradle.kts` and `android/app/build.gradle.kts`.
 5. Put the same project’s service account on the API: `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY`.
 
 ### Google Sign-In (customer app)
 
-1. In Google Cloud / Firebase for project `nazdikwala-26`, enable Google Sign-In and add an **Android** OAuth client for `com.nazdikwala.customer` with your debug/release SHA-1.
+1. In Google Cloud / Firebase for project `nazdikwala-26`, enable Google Sign-In and add an **Android** OAuth client for `com.gloxal.customer` with your debug/release SHA-1.
 2. Add a **Web** OAuth client — its client ID is the Flutter `serverClientId` (needed so Android returns an ID token).
 3. Re-download `google-services.json` so `oauth_client` is populated.
 4. Set backend `GOOGLE_CLIENT_IDS` to a comma-separated list of those client IDs (Web + Android).

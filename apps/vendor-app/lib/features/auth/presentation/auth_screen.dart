@@ -1,9 +1,11 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/legal/legal_document_screen.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -22,16 +24,35 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _phoneController = TextEditingController();
   final _phoneFocusNode = FocusNode();
   bool _sending = false;
+  bool _agreedToTerms = false;
+  late final TapGestureRecognizer _termsTap = TapGestureRecognizer()
+    ..onTap = () => LegalDocumentScreen.open(context, LegalDocument.terms);
+  late final TapGestureRecognizer _privacyTap = TapGestureRecognizer()
+    ..onTap = () => LegalDocumentScreen.open(context, LegalDocument.privacy);
   String? _phoneError;
 
   @override
   void dispose() {
     _phoneController.dispose();
     _phoneFocusNode.dispose();
+    _termsTap.dispose();
+    _privacyTap.dispose();
     super.dispose();
   }
 
   Future<void> _sendOtp() async {
+    // App Store 1.2: explicit agreement to the terms (zero tolerance for
+    // objectionable content / abusive users) before account creation.
+    if (!_agreedToTerms) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Please agree to the Terms & Privacy Policy to continue.',
+          ),
+        ),
+      );
+      return;
+    }
     final phone = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
     if (phone.length != 10) {
       setState(() {
@@ -60,7 +81,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       if (!mounted) return;
       final message = error is ApiException
           ? error.message
-          : error.toString().replaceFirst('StateError: ', '').replaceFirst('Exception: ', '');
+          : error
+                .toString()
+                .replaceFirst('StateError: ', '')
+                .replaceFirst('Exception: ', '');
       setState(() => _phoneError = message);
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -89,7 +113,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     VGapPx(16),
-                    AppLogo(fontSize: r.sp(22)),
+                    AppLogo(size: r.sp(44)),
                     VGapPx(8),
                     Text(
                       'VENDOR PARTNER',
@@ -177,36 +201,64 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           ),
                         ),
                       ],
-                      VGapPx(20),
-                      _SendOtpButton(r: r, loading: _sending, onPressed: _sendOtp),
-                      VGapPx(18),
-                      Center(
-                        child: Text.rich(
-                          TextSpan(
-                            style: GoogleFonts.inter(
-                              fontSize: r.sp(12),
-                              fontWeight: FontWeight.w400,
-                              color: AppColors.textMuted,
-                              height: 1.5,
+                      VGapPx(16),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: Checkbox(
+                              key: const Key('terms_agreement_checkbox'),
+                              value: _agreedToTerms,
+                              onChanged: (v) =>
+                                  setState(() => _agreedToTerms = v ?? false),
                             ),
-                            children: [
-                              const TextSpan(
-                                text:
-                                    'By continuing you agree to the nazdikwala ',
-                              ),
+                          ),
+                          HGapPx(10),
+                          Expanded(
+                            child: Text.rich(
                               TextSpan(
-                                text: 'Partner Terms',
                                 style: GoogleFonts.inter(
                                   fontSize: r.sp(12),
-                                  fontWeight: FontWeight.w600,
                                   color: AppColors.textSecondary,
+                                  height: 1.4,
                                 ),
+                                children: [
+                                  const TextSpan(
+                                    text: 'I agree to the Gloxal ',
+                                  ),
+                                  TextSpan(
+                                    text: 'Partner Terms',
+                                    recognizer: _termsTap,
+                                    style: GoogleFonts.inter(
+                                      fontSize: r.sp(12),
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.brandOrange,
+                                    ),
+                                  ),
+                                  const TextSpan(text: ' and '),
+                                  TextSpan(
+                                    text: 'Privacy Policy',
+                                    recognizer: _privacyTap,
+                                    style: GoogleFonts.inter(
+                                      fontSize: r.sp(12),
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.brandOrange,
+                                    ),
+                                  ),
+                                  const TextSpan(text: '.'),
+                                ],
                               ),
-                              const TextSpan(text: '.'),
-                            ],
+                            ),
                           ),
-                          textAlign: TextAlign.center,
-                        ),
+                        ],
+                      ),
+                      VGapPx(16),
+                      _SendOtpButton(
+                        r: r,
+                        loading: _sending,
+                        onPressed: _sendOtp,
                       ),
                     ],
                   ),
@@ -260,11 +312,7 @@ class _PhoneInputRow extends StatelessWidget {
               ),
             ),
           ),
-          Container(
-            width: 1,
-            height: r.rh(28),
-            color: AppColors.border,
-          ),
+          Container(width: 1, height: r.rh(28), color: AppColors.border),
           Expanded(
             child: TextField(
               controller: controller,

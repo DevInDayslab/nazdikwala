@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { unauthorized } from "../utils/errors.js";
+import { accountDisabled, unauthorized } from "../utils/errors.js";
 import { verifyAccessToken } from "../utils/jwt.js";
 import type { AuthenticatedRequest } from "../types/auth.js";
 
@@ -17,6 +17,17 @@ export async function authenticate(
   const user = await verifyAccessToken(request.server.config, token);
   if (!user) {
     throw unauthorized("Invalid or expired token");
+  }
+
+  const repos = request.server.repos;
+  if (repos) {
+    const row = await repos.user.getById(user.id);
+    if (!row) {
+      throw unauthorized("Invalid or expired token");
+    }
+    if (!row.isActive && row.role !== "ADMIN") {
+      throw accountDisabled();
+    }
   }
 
   (request as AuthenticatedRequest).user = user;

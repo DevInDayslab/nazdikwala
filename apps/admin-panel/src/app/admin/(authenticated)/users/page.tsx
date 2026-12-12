@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-import { fetchUsers } from "@/lib/admin-api";
+import { fetchUsers, updateUserStatus } from "@/lib/admin-api";
 import { getApiErrorMessage } from "@/features/auth/auth-context";
 import { adminUserDisplayName, type AdminUser } from "@/lib/types";
 import {
@@ -27,6 +27,31 @@ export default function UsersPage() {
   const [role, setRole] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  async function toggleUserBlocked(user: AdminUser) {
+    if (
+      user.isActive &&
+      !window.confirm(
+        `Block ${adminUserDisplayName(user)}? They will not be able to sign in with this phone number.`,
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    try {
+      await updateUserStatus(user.id, !user.isActive);
+      const result = await fetchUsers({
+        limit: LIMIT,
+        offset,
+        search: search || undefined,
+        role: role || undefined,
+      });
+      setUsers(result.data);
+      setTotal(result.total);
+    } catch (err) {
+      setError(getApiErrorMessage(err));
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -97,6 +122,7 @@ export default function UsersPage() {
                   <th>Role</th>
                   <th>Status</th>
                   <th>Joined</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -111,10 +137,19 @@ export default function UsersPage() {
                     <td>{user.role}</td>
                     <td>
                       <StatusBadge
-                        value={user.isActive ? "ACTIVE" : "SUSPENDED"}
+                        value={user.isActive ? "ACTIVE" : "BLOCKED"}
                       />
                     </td>
                     <td>{formatDate(user.createdAt)}</td>
+                    <td>
+                      <button
+                        className="secondary-button small"
+                        onClick={() => void toggleUserBlocked(user)}
+                        type="button"
+                      >
+                        {user.isActive ? "Block" : "Unblock"}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

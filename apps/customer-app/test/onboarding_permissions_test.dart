@@ -47,68 +47,71 @@ void main() {
     );
   });
 
-  test('skips remaining onboarding when both permissions are already allowed',
-      () {
-    expect(
-      nextOnboardingAdvance(
-        hasChosenLocation: true,
-        locationAllowed: true,
-        notificationsAllowed: true,
-      ),
-      OnboardingAdvanceAction.finish,
-    );
-    expect(
-      nextOnboardingAdvance(
-        hasChosenLocation: false,
-        locationAllowed: true,
-        notificationsAllowed: true,
-      ),
-      OnboardingAdvanceAction.captureLocation,
-    );
-  });
+  test(
+    'skips remaining onboarding when both permissions are already allowed',
+    () {
+      expect(
+        nextOnboardingAdvance(
+          hasChosenLocation: true,
+          locationAllowed: true,
+          notificationsAllowed: true,
+        ),
+        OnboardingAdvanceAction.finish,
+      );
+      expect(
+        nextOnboardingAdvance(
+          hasChosenLocation: false,
+          locationAllowed: true,
+          notificationsAllowed: true,
+        ),
+        OnboardingAdvanceAction.captureLocation,
+      );
+    },
+  );
 
-  testWidgets('completeOnboardingSession finishes without waiting on prefs API', (
-    tester,
-  ) async {
-    AppConfig.useApiOverride = true;
-    addTearDown(() => AppConfig.useApiOverride = null);
+  testWidgets(
+    'completeOnboardingSession finishes without waiting on prefs API',
+    (tester) async {
+      AppConfig.useApiOverride = true;
+      addTearDown(() => AppConfig.useApiOverride = null);
 
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final slow = _SlowNotificationRepo();
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final slow = _SlowNotificationRepo();
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          profileRepositoryProvider.overrideWithValue(slow),
-        ],
-        child: MaterialApp(
-          home: Consumer(
-            builder: (context, ref, _) {
-              return TextButton(
-                onPressed: () {
-                  completeOnboardingSession(ref, notificationsEnabled: true);
-                },
-                child: const Text('finish'),
-              );
-            },
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            profileRepositoryProvider.overrideWithValue(slow),
+          ],
+          child: MaterialApp(
+            home: Consumer(
+              builder: (context, ref, _) {
+                return TextButton(
+                  onPressed: () {
+                    completeOnboardingSession(ref, notificationsEnabled: true);
+                  },
+                  child: const Text('finish'),
+                );
+              },
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text('finish'));
-    await tester.pump();
-    await tester.pump();
+      await tester.tap(find.text('finish'));
+      await tester.pump();
+      await tester.pump();
 
-    final container = ProviderScope.containerOf(
-      tester.element(find.text('finish')),
-    );
-    expect(container.read(onboardingProvider).isOnboardingComplete, isTrue);
-    expect(slow.updateStarted, isTrue);
-    expect(slow.updateFinished, isFalse);
-  });
+      final container = ProviderScope.containerOf(
+        tester.element(find.text('finish')),
+      );
+      expect(container.read(onboardingProvider).isOnboardingComplete, isTrue);
+      expect(slow.updateStarted, isTrue);
+      expect(slow.updateFinished, isFalse);
+    },
+  );
 }
 
 class _SlowNotificationRepo extends FakeProfileRepository {

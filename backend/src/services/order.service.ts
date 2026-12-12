@@ -12,6 +12,9 @@ import {
   isCustomerMarkedPaid,
   isTerminalStatus,
   isVendorPaymentConfirmed,
+  orderNeedsPreparationFromLines,
+  requiresPaymentBeforeFulfillment,
+  UNPAID_PAYMENT_DEADLINE_MS,
   vendorNeedsPreparation,
 } from "../domain/order-state-machine.js";
 import {
@@ -83,8 +86,20 @@ export class OrderService {
       notify?: NotificationDispatchService;
       whatsapp?: WhatsAppService;
       payment?: PaymentService;
+      integrationOrder?: Pick<
+        import("./integration-order-bridge.service.js").IntegrationOrderBridgeService,
+        "onOrderChanged" | "kickOutbox" | "persistOutboxForOrderTx"
+      >;
     },
   ) {}
+
+  private notifyIntegration(orderId: string) {
+    const task = this.deps?.integrationOrder?.onOrderChanged(orderId);
+    if (!task) {
+      return;
+    }
+    this.fireAndForget(task, "Billing Baba order bridge failed", orderId);
+  }
 
   private async notifyUser(input: {
     userId: string;
@@ -114,6 +129,21 @@ export class OrderService {
     return vendorNeedsPreparation(category?.slug);
   }
 
+  private async needsPreparationForOrder(
+    orderId: string,
+    vendor: { categoryId: string | null } | null,
+  ) {
+    const items = await this.repos.order.listItems(orderId);
+    if (items.length > 0) {
+      return orderNeedsPreparationFromLines(
+        items.map((item) => ({
+          requiresPreparation: item.requiresPreparation,
+        })),
+      );
+    }
+    return this.needsPreparationForVendor(vendor);
+  }
+
   private fireAndForget(task: Promise<unknown>, label: string, orderId: string) {
     void task.catch((error) => {
       console.error(label, { orderId, error });
@@ -127,13 +157,54 @@ export class OrderService {
   ) {
     await this.expireStaleOrdersForUser(userId);
     const orders = await this.repos.order.listForUser(userId, status, limit);
-    const result = [];
-    for (const order of orders) {
-      const vendor = await this.repos.vendor.findById(order.vendorId);
-      const needsPreparation = await this.needsPreparationForVendor(vendor);
-      result.push(serializeOrderSummary(order, vendor?.name, { needsPreparation }));
+    if (orders.length === 0) return [];
+
+    const orderIds = orders.map((order) => order.id);
+    const itemRows = await this.repos.order.listItemsForOrderIds(orderIds);
+    const itemsByOrderId = new Map<string, typeof itemRows>();
+    for (const item of itemRows) {
+      const list = itemsByOrderId.get(item.orderId) ?? [];
+      list.push(item);
+      itemsByOrderId.set(item.orderId, list);
     }
-    return result;
+
+    const vendorEntries: Array<
+      [
+        string,
+        NonNullable<Awaited<ReturnType<Repositories["vendor"]["findById"]>>>,
+      ]
+    > = [];
+    for (const vendorId of [...new Set(orders.map((order) => order.vendorId))]) {
+      const vendor = await this.repos.vendor.findById(vendorId);
+      if (vendor) vendorEntries.push([vendorId, vendor]);
+    }
+    const vendorById = new Map(vendorEntries);
+
+    const vendorPrepById = new Map(
+      await Promise.all(
+        [...vendorById.entries()].map(async ([vendorId, vendor]) => [
+          vendorId,
+          await this.needsPreparationForVendor(vendor),
+        ] as const),
+      ),
+    );
+
+    return orders.map((order) => {
+      const vendor = vendorById.get(order.vendorId);
+      const items = itemsByOrderId.get(order.id) ?? [];
+      const needsPreparation =
+        items.length > 0
+          ? orderNeedsPreparationFromLines(
+              items.map((item) => ({
+                requiresPreparation: item.requiresPreparation,
+              })),
+            )
+          : (vendorPrepById.get(order.vendorId) ?? true);
+      return serializeOrderSummary(order, vendor?.name, {
+        needsPreparation,
+        itemCount: items.reduce((sum, item) => sum + Number(item.quantity), 0),
+      });
+    });
   }
 
   async getOrder(userId: string, orderId: string, opts?: { vendorId?: string }) {
@@ -190,17 +261,9 @@ export class OrderService {
       throw notFound("Vendor profile not found");
     }
 
-    const [orders, needsPreparation] = await Promise.all([
-      this.repos.order.listForVendor(vendor.id, status, limit),
-      this.needsPreparationForVendor(vendor),
-    ]);
+    const orders = await this.repos.order.listForVendor(vendor.id, status, limit);
 
-    return serializeVendorOrdersForList(
-      this.repos,
-      vendor,
-      orders,
-      needsPreparation,
-    );
+    return serializeVendorOrdersForList(this.repos, vendor, orders);
   }
 
   private async shopCustomerDistance(
@@ -239,6 +302,11 @@ export class OrderService {
       riderPhone.trim(),
     );
     if (!updated) throw notFound("Order not found");
+    await this.repos.vendor.upsertDeliveryContact(
+      vendorId,
+      riderName,
+      riderPhone,
+    );
     publishVendorOrderEvent("order.updated", updated);
 
     return this.serializeVendorOrderMutation(updated, userId);
@@ -296,7 +364,12 @@ export class OrderService {
         }
       : null;
 
-    const needsPreparation = await this.needsPreparationForVendor(vendor);
+    const needsPreparation = orderNeedsPreparationFromLines(
+      items.map((item) => ({
+        requiresPreparation: item.requiresPreparation,
+      })),
+      await this.needsPreparationForVendor(vendor),
+    );
 
     return serializeOrderDetail(order, items, vendor, {
       customer,
@@ -357,17 +430,16 @@ export class OrderService {
       if (cached) return cached;
     }
 
-    const vendor = await this.repos.vendor.findVerifiedById(input.vendorId);
+    const [vendor, paymentProfile, cart] = await Promise.all([
+      this.repos.vendor.findVerifiedById(input.vendorId),
+      this.repos.vendor.getPaymentProfile(input.vendorId),
+      this.repos.cart.findActiveCart(userId, input.vendorId),
+    ]);
     if (!vendor) throw notFound("Vendor not found");
     if (vendor.vendorKind !== "SHOP") {
       throw forbidden("Orders are only supported for shop vendors");
     }
-
-    const paymentProfile = await this.repos.vendor.getPaymentProfile(
-      input.vendorId,
-    );
-
-    const cart = await this.repos.cart.findActiveCart(userId, input.vendorId);
+    const needsPrepPromise = this.needsPreparationForVendor(vendor);
     if (!cart) {
       throw badRequest("Cart is empty for this vendor");
     }
@@ -390,6 +462,9 @@ export class OrderService {
     }
 
     let deliveryAddressSnapshot: string | undefined;
+    let deliveryAddressForDistance: Awaited<
+      ReturnType<Repositories["user"]["getAddress"]>
+    > | undefined;
     if (
       input.fulfillmentType === "VENDOR_DELIVERY" ||
       input.fulfillmentType === "PARTNER_DELIVERY"
@@ -402,6 +477,7 @@ export class OrderService {
         input.customerAddressId,
       );
       if (!address) throw badRequest("Invalid delivery address");
+      deliveryAddressForDistance = address;
       deliveryAddressSnapshot = [
         address.addressLine,
         address.landmark,
@@ -412,13 +488,15 @@ export class OrderService {
         .join(", ");
     }
 
+    const productRows = await this.repos.catalog.findProductsWithInventory(
+      cartItems.map((item) => item.productId),
+    );
+
     let subtotalMinor = 0;
     const orderLineItems = [];
 
     for (const cartItem of cartItems) {
-      const row = await this.repos.catalog.findProductWithInventory(
-        cartItem.productId,
-      );
+      const row = productRows.get(cartItem.productId);
       if (!row || row.product.vendorId !== input.vendorId || !row.product.isActive) {
         throw unprocessable("One or more cart items are no longer available");
       }
@@ -443,6 +521,7 @@ export class OrderService {
         taxAmount: "0.00",
         lineTotal: fromMinorUnits(lineTotalMinor),
         isVeg: row.product.isVeg ? 1 : 0,
+        requiresPreparation: row.product.requiresPreparation,
       });
     }
 
@@ -505,29 +584,39 @@ export class OrderService {
     const paymentStatus = "PENDING" as const;
     const expiresAt = new Date(Date.now() + ACCEPTANCE_WINDOW_MS);
 
-    const order = await this.repos.order.createOrder({
-      orderNumber: generateOrderNumber(),
-      userId,
-      vendorId: input.vendorId,
-      paymentMode: resolvedPaymentMode,
-      fulfillmentType: input.fulfillmentType,
-      subtotal: fromMinorUnits(subtotalMinor),
-      taxAmount: fromMinorUnits(taxMinor),
-      deliveryFee: fromMinorUnits(deliveryFeeMinor),
-      platformFee: fromMinorUnits(platformFeeMinor),
-      discountAmount: fromMinorUnits(discountMinor),
-      totalAmount: fromMinorUnits(totalMinor),
-      couponId,
-      couponLabel,
-      customerAddressId: input.customerAddressId,
-      deliveryAddressSnapshot,
-      customerNotes: input.customerNotes,
-      expiresAt,
-      fastDelivery: input.fastDelivery ? 1 : 0,
-      orderStatus,
-      paymentStatus,
-      items: orderLineItems,
-    });
+    const order = await this.repos.order.createOrder(
+      {
+        orderNumber: generateOrderNumber(),
+        userId,
+        vendorId: input.vendorId,
+        paymentMode: resolvedPaymentMode,
+        fulfillmentType: input.fulfillmentType,
+        subtotal: fromMinorUnits(subtotalMinor),
+        taxAmount: fromMinorUnits(taxMinor),
+        deliveryFee: fromMinorUnits(deliveryFeeMinor),
+        platformFee: fromMinorUnits(platformFeeMinor),
+        discountAmount: fromMinorUnits(discountMinor),
+        totalAmount: fromMinorUnits(totalMinor),
+        couponId,
+        couponLabel,
+        customerAddressId: input.customerAddressId,
+        deliveryAddressSnapshot,
+        customerNotes: input.customerNotes,
+        expiresAt,
+        fastDelivery: input.fastDelivery ? 1 : 0,
+        orderStatus,
+        paymentStatus,
+        items: orderLineItems,
+      },
+      {
+        afterInsert: async (tx, created) => {
+          await this.deps?.integrationOrder?.persistOutboxForOrderTx?.(
+            tx,
+            created,
+          );
+        },
+      },
+    );
 
     if (resolvedPaymentMode !== "RAZORPAY") {
       await this.repos.cart.markCartConverted(cart.id);
@@ -543,6 +632,7 @@ export class OrderService {
     }
 
     publishVendorOrderEvent("order.created", order);
+    this.deps?.integrationOrder?.kickOutbox?.(5);
 
     this.fireAndForget(
       this.notifyUser({
@@ -556,7 +646,7 @@ export class OrderService {
       order.id,
     );
 
-    if (vendor.ownerUserId) {
+    if (vendor.ownerUserId && vendor.orderInboxNotificationsEnabled) {
       this.fireAndForget(
         this.notifyUser({
           userId: vendor.ownerUserId,
@@ -593,8 +683,15 @@ export class OrderService {
       );
     }
 
-    const needsPreparation = await this.needsPreparationForVendor(vendor);
-    const distance = await this.shopCustomerDistance(order, vendor);
+    const needsPreparation = orderNeedsPreparationFromLines(
+      orderLineItems.map((item) => ({
+        requiresPreparation: item.requiresPreparation,
+      })),
+      await needsPrepPromise,
+    );
+    const distance = deliveryAddressForDistance
+      ? serializeShopCustomerDistance(vendor, deliveryAddressForDistance)
+      : null;
     const actions = this.buildActions(order, paymentProfile);
     const response = {
       order: {
@@ -661,6 +758,16 @@ export class OrderService {
       return null;
     }
 
+    // Same cart → same idempotency key; once the prior order is terminal, allow a new one.
+    if (
+      isTerminalStatus(
+        stillThere.orderStatus as Parameters<typeof isTerminalStatus>[0],
+      )
+    ) {
+      await this.repos.order.deleteIdempotency(storedKey);
+      return null;
+    }
+
     return cached;
   }
 
@@ -688,7 +795,10 @@ export class OrderService {
       body: `Order ${order.orderNumber} was cancelled.`,
       data: { orderId: order.id },
     });
-    if (updated) publishVendorOrderEvent("order.updated", updated);
+    if (updated) {
+      publishVendorOrderEvent("order.updated", updated);
+      this.notifyIntegration(orderId);
+    }
 
     return this.getOrder(userId, updated!.id);
   }
@@ -723,12 +833,26 @@ export class OrderService {
         ? order
         : await this.applyAcceptDeliveryFee(order, input.deliveryFeeMinor);
 
+    const acceptedAt = new Date();
+    const timestamps: {
+      acceptedAt: Date;
+      expiresAt?: Date;
+    } = { acceptedAt };
+    if (
+      requiresPaymentBeforeFulfillment(billed.paymentMode) &&
+      billed.paymentStatus === "PENDING"
+    ) {
+      timestamps.expiresAt = new Date(
+        acceptedAt.getTime() + UNPAID_PAYMENT_DEADLINE_MS,
+      );
+    }
+
     const updated = await this.repos.order.updateOrderStatus({
       orderId,
       fromStatus: billed.orderStatus,
       toStatus: "CONFIRMED",
       changedByUserId: userId,
-      timestamps: { acceptedAt: new Date() },
+      timestamps,
     });
 
     await this.notifyUser({
@@ -738,7 +862,10 @@ export class OrderService {
       body: `Your order ${order.orderNumber} was accepted by the shop.`,
       data: { orderId: order.id },
     });
-    if (updated) publishVendorOrderEvent("order.updated", updated);
+    if (updated) {
+      publishVendorOrderEvent("order.updated", updated);
+      this.notifyIntegration(orderId);
+    }
 
     if (this.deps?.whatsapp) {
       try {
@@ -908,7 +1035,7 @@ export class OrderService {
     }
 
     const vendor = await this.repos.vendor.findById(vendorId);
-    const needsPreparation = await this.needsPreparationForVendor(vendor);
+    const needsPreparation = await this.needsPreparationForOrder(orderId, vendor);
     if (
       !canVendorTransition(order.orderStatus, toStatus, {
         fulfillmentType: order.fulfillmentType,
@@ -940,7 +1067,10 @@ export class OrderService {
       body: `Your order ${order.orderNumber} is now ${toStatus.replaceAll("_", " ").toLowerCase()}.`,
       data: { orderId: order.id, status: toStatus },
     });
-    if (updated) publishVendorOrderEvent("order.updated", updated);
+    if (updated) {
+      publishVendorOrderEvent("order.updated", updated);
+      this.notifyIntegration(orderId);
+    }
 
     if (this.deps?.whatsapp) {
       try {
@@ -1082,7 +1212,7 @@ export class OrderService {
       });
 
       const vendor = await this.repos.vendor.findById(order.vendorId);
-      if (vendor?.ownerUserId) {
+      if (vendor?.ownerUserId && vendor.orderInboxNotificationsEnabled) {
         await this.notifyUser({
           userId: vendor.ownerUserId,
           type: "ORDER_UPDATE",
@@ -1226,6 +1356,35 @@ export class OrderService {
     }
   }
 
+  private async cancelUnpaidPaymentIfNeeded(orderId: string) {
+    const order = await this.repos.order.findById(orderId);
+    if (!order) return;
+    if (order.orderStatus !== "CONFIRMED" || order.paymentStatus !== "PENDING") {
+      return;
+    }
+    if (!requiresPaymentBeforeFulfillment(order.paymentMode)) return;
+    if (!order.expiresAt || order.expiresAt.getTime() > Date.now()) return;
+
+    const updated = await this.repos.order.updateOrderStatus({
+      orderId,
+      fromStatus: order.orderStatus,
+      toStatus: "CANCELLED",
+      reason: "Payment was not received within 30 minutes",
+      timestamps: { cancelledAt: new Date(), expiresAt: null },
+    });
+
+    if (!updated) return;
+
+    await this.notifyUser({
+      userId: order.userId,
+      type: "ORDER_UPDATE",
+      title: "Order cancelled",
+      body: `Order ${order.orderNumber} was cancelled because payment was not completed in time.`,
+      data: { orderId: order.id, event: "payment_timeout_cancelled" },
+    });
+    publishVendorOrderEvent("order.updated", updated);
+  }
+
   private async expireOrderIfNeeded(orderId: string) {
     const order = await this.repos.order.findById(orderId);
     if (!order) return;
@@ -1335,6 +1494,7 @@ export class OrderService {
       ) {
         await this.escalateDirectUpiIfNeeded(order.id);
       }
+      await this.cancelUnpaidPaymentIfNeeded(order.id);
       if (order.orderStatus === "DELIVERED") {
         await this.repos.order.completeIfDelivered(order.id);
       }
@@ -2222,5 +2382,19 @@ export class NotificationService {
       id: notification.id,
       readAt: notification.readAt?.toISOString(),
     };
+  }
+
+  async markAllRead(userId: string) {
+    const rows = await this.repos.notification.markAllUnreadForUser(userId);
+    const readAt = new Date().toISOString();
+    return {
+      updatedCount: rows.length,
+      readAt,
+    };
+  }
+
+  async clearInbox(userId: string) {
+    const rows = await this.repos.notification.deleteAllForUser(userId);
+    return { deletedCount: rows.length };
   }
 }

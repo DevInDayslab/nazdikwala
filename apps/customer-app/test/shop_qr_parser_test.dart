@@ -19,14 +19,21 @@ void main() {
     expect(shopIdFromQrPayload('shiv-electronics'), 'shiv-electronics');
   });
 
-  test('reads a shop id from a Nazdikwala shop URL', () {
+  test('reads a shop id from a Gloxal shop URL', () {
     expect(
-      shopIdFromQrPayload('https://nazdikwala.app/home/shops/shiv-electronics'),
+      shopIdFromQrPayload('https://gloxal.app/home/shops/shiv-electronics'),
       'shiv-electronics',
     );
   });
 
-  test('reads a public Nazdikwala code from a vendor QR URL', () {
+  test('reads a public Gloxal code from a vendor QR URL', () {
+    expect(
+      shopIdFromQrPayload('https://gloxal.app/home/shops/NW-SE-3310'),
+      'NW-SE-3310',
+    );
+  });
+
+  test('still reads legacy Nazdikwala QR shop URLs', () {
     expect(
       shopIdFromQrPayload('https://nazdikwala.app/home/shops/NW-SE-3310'),
       'NW-SE-3310',
@@ -50,7 +57,7 @@ void main() {
     expect(fake.codes, isEmpty);
   });
 
-  test('API lookup resolves a Nazdikwala shop code via getVendorByCode', () async {
+  test('API lookup resolves a Gloxal shop code via getVendorByCode', () async {
     final fake = _FakeDiscoveryRepository();
     final shop = await resolveShopFromQrId(
       shopId: 'NW-SE-3310',

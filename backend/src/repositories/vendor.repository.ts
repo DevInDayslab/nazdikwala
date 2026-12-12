@@ -10,6 +10,7 @@ import {
   favorites,
   products,
   orders,
+  vendorDeliveryContacts,
   vendorOperatingHours,
   vendorPaymentProfiles,
   vendors,
@@ -40,6 +41,26 @@ export type VendorTextSearchOptions = {
   minRating?: number;
 };
 
+/** Closing times that count as "late night": 11 PM or later, past midnight, or 24 hours. */
+export const LATE_CLOSE_PATTERN =
+  "^(24 ?(hours|hrs)|11:[0-5][0-9] ?pm|(12|0?[1-5]):[0-5][0-9] ?am|(23|0?[0-5]):[0-5][0-9])$";
+
+const LATE_CLOSE_REGEX = new RegExp(LATE_CLOSE_PATTERN, "i");
+
+export function isLateNightVendor(vendor: {
+  isLateNight: boolean;
+  closeTime: string | null;
+}) {
+  return vendor.isLateNight || LATE_CLOSE_REGEX.test(vendor.closeTime?.trim() ?? "");
+}
+
+function lateNightSql() {
+  return or(
+    eq(vendors.isLateNight, true),
+    sql`trim(${vendors.closeTime}) ~* ${LATE_CLOSE_PATTERN}`,
+  )!;
+}
+
 function vendorDistanceSql(lat: number, lng: number) {
   return sql`((${vendors.latitude})::float - ${lat}) * ((${vendors.latitude})::float - ${lat}) + ((${vendors.longitude})::float - ${lng}) * ((${vendors.longitude})::float - ${lng})`;
 }
@@ -53,7 +74,7 @@ function vendorFilterConditions(options?: VendorTextSearchOptions) {
     conditions.push(eq(vendors.vendorKind, options.vendorKind));
   }
   if (options?.lateNight) {
-    conditions.push(eq(vendors.isLateNight, true));
+    conditions.push(lateNightSql() as ReturnType<typeof eq>);
   }
   if (options?.minRating != null) {
     conditions.push(
@@ -378,7 +399,7 @@ export class VendorRepository {
     }
 
     if (input.lateNight) {
-      conditions.push(eq(vendors.isLateNight, true));
+      conditions.push(lateNightSql());
     }
 
     if (input.minRating != null) {
@@ -670,6 +691,78 @@ export class VendorRepository {
       .orderBy(vendors.createdAt);
   }
 
+  async listDeliveryContacts(vendorId: string) {
+    return this.db
+      .select()
+      .from(vendorDeliveryContacts)
+      .where(eq(vendorDeliveryContacts.vendorId, vendorId))
+      .orderBy(desc(vendorDeliveryContacts.updatedAt));
+  }
+
+  async upsertDeliveryContact(
+    vendorId: string,
+    name: string,
+    phone: string,
+  ) {
+    const normalizedPhone = phone.replace(/\D/g, "").slice(-10);
+    const rows = await this.db
+      .insert(vendorDeliveryContacts)
+      .values({
+        vendorId,
+        name: name.trim(),
+        phone: normalizedPhone,
+      })
+      .onConflictDoUpdate({
+        target: [
+          vendorDeliveryContacts.vendorId,
+          vendorDeliveryContacts.phone,
+        ],
+        set: {
+          name: name.trim(),
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return rows[0]!;
+  }
+
+  async deleteDeliveryContact(vendorId: string, contactId: string) {
+    const rows = await this.db
+      .delete(vendorDeliveryContacts)
+      .where(
+        and(
+          eq(vendorDeliveryContacts.id, contactId),
+          eq(vendorDeliveryContacts.vendorId, vendorId),
+        ),
+      )
+      .returning({ id: vendorDeliveryContacts.id });
+    return rows[0] ?? null;
+  }
+
+  async updateDeliveryContact(
+    vendorId: string,
+    contactId: string,
+    name: string,
+    phone: string,
+  ) {
+    const normalizedPhone = phone.replace(/\D/g, "").slice(-10);
+    const rows = await this.db
+      .update(vendorDeliveryContacts)
+      .set({
+        name: name.trim(),
+        phone: normalizedPhone,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(vendorDeliveryContacts.id, contactId),
+          eq(vendorDeliveryContacts.vendorId, vendorId),
+        ),
+      )
+      .returning();
+    return rows[0] ?? null;
+  }
+
   async updateVerificationStatus(
     vendorId: string,
     status: "VERIFIED" | "REJECTED" | "SUSPENDED",
@@ -681,6 +774,27 @@ export class VendorRepository {
         verificationStatus: status,
         updatedAt: new Date(),
       })
+      .where(eq(vendors.id, vendorId))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async detachOwner(vendorId: string) {
+    const rows = await this.db
+      .update(vendors)
+      .set({
+        ownerUserId: null,
+        operationalStatus: "CLOSED",
+        updatedAt: new Date(),
+      })
+      .where(eq(vendors.id, vendorId))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async deleteById(vendorId: string) {
+    const rows = await this.db
+      .delete(vendors)
       .where(eq(vendors.id, vendorId))
       .returning();
     return rows[0] ?? null;

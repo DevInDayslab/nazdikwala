@@ -1,3 +1,5 @@
+const kMaxCatalogProductPhotos = 5;
+
 /// Vendor catalog list item for the Catalog Manager screen.
 ///
 /// Local preview state until catalogue APIs are wired. [priceLabel] is
@@ -11,10 +13,12 @@ class CatalogItem {
     required this.isAvailable,
     this.description = '',
     this.imageUrl,
+    this.galleryImageUrls = const [],
     this.masterProductId,
     this.masterProductName,
     this.mrpRupees,
     this.catalogSectionId,
+    this.requiresPreparation = true,
   });
 
   final String id;
@@ -28,10 +32,14 @@ class CatalogItem {
 
   /// Optional local asset path or remote URL for the list thumbnail.
   final String? imageUrl;
+
+  /// Up to five product photos (first is also exposed as [imageUrl] for lists).
+  final List<String> galleryImageUrls;
   final String? masterProductId;
   final String? masterProductName;
   final int? mrpRupees;
   final String? catalogSectionId;
+  final bool requiresPreparation;
 
   /// Selling price in rupees parsed from [priceLabel].
   int get priceRupees {
@@ -49,10 +57,12 @@ class CatalogItem {
     String? category,
     bool? isAvailable,
     String? imageUrl,
+    List<String>? galleryImageUrls,
     String? masterProductId,
     String? masterProductName,
     int? mrpRupees,
     String? catalogSectionId,
+    bool? requiresPreparation,
     bool clearMasterProduct = false,
     bool clearCatalogSection = false,
   }) {
@@ -64,6 +74,7 @@ class CatalogItem {
       category: category ?? this.category,
       isAvailable: isAvailable ?? this.isAvailable,
       imageUrl: imageUrl ?? this.imageUrl,
+      galleryImageUrls: galleryImageUrls ?? this.galleryImageUrls,
       masterProductId: clearMasterProduct
           ? null
           : masterProductId ?? this.masterProductId,
@@ -74,8 +85,28 @@ class CatalogItem {
       catalogSectionId: clearCatalogSection
           ? null
           : catalogSectionId ?? this.catalogSectionId,
+      requiresPreparation: requiresPreparation ?? this.requiresPreparation,
     );
   }
+}
+
+List<String> photoUrlsForCatalogItem(CatalogItem? item) {
+  if (item == null) return const [];
+  final seen = <String>{};
+  final out = <String>[];
+  void add(String? raw) {
+    final trimmed = raw?.trim();
+    if (trimmed == null || trimmed.isEmpty || !seen.add(trimmed)) return;
+    out.add(trimmed);
+  }
+
+  add(item.imageUrl);
+  for (final url in item.galleryImageUrls) {
+    add(url);
+  }
+  return out.length > kMaxCatalogProductPhotos
+      ? out.sublist(0, kMaxCatalogProductPhotos)
+      : out;
 }
 
 List<String> mergeCatalogCategories(

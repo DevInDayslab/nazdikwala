@@ -6,13 +6,11 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../application/orders_provider.dart';
 import '../data/orders_models.dart';
+import 'order_detail_navigation.dart';
 import 'widgets/order_track_widgets.dart';
 
 class OrderTrackScreen extends ConsumerWidget {
-  const OrderTrackScreen({
-    super.key,
-    required this.orderId,
-  });
+  const OrderTrackScreen({super.key, required this.orderId});
 
   final String orderId;
 
@@ -28,9 +26,7 @@ class OrderTrackScreen extends ConsumerWidget {
           child: Column(
             children: [
               OrderTrackHeader(onBack: () => popOrGoHome(context)),
-              const Expanded(
-                child: Center(child: Text('Order not found')),
-              ),
+              const Expanded(child: Center(child: Text('Order not found'))),
             ],
           ),
         ),
@@ -54,12 +50,6 @@ class OrderTrackScreen extends ConsumerWidget {
                   VGapPx(8),
                   OrderTrackStatusBanner(order: order),
                   VGapPx(12),
-                  OrderTrackSummaryCard(order: order),
-                  if (order.trackingImageUrl != null && !isDelivered) ...[
-                    VGapPx(12),
-                    OrderTrackMapPreview(imageUrl: order.trackingImageUrl!),
-                  ],
-                  VGapPx(12),
                   OrderTrackTimeline(
                     currentStage: order.currentStage,
                     activityType: order.activityType,
@@ -78,6 +68,25 @@ class OrderTrackScreen extends ConsumerWidget {
                       ),
                     ),
                   ],
+                  VGapPx(16),
+                  Padding(
+                    padding: context.r.screenPadding.copyWith(
+                      top: 0,
+                      bottom: context.r.rh(8),
+                    ),
+                    child: Text(
+                      'Order details',
+                      style: TextStyle(
+                        fontSize: context.r.sp(15),
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                  ),
+                  OrderTrackSummaryCard(
+                    order: order,
+                    onTap: () => openOrderDetail(order.id),
+                  ),
                 ],
               ),
             ),

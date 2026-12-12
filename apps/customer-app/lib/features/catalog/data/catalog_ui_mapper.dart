@@ -58,8 +58,12 @@ abstract final class CatalogUiMapper {
     );
   }
 
-  static ShopProductPreview toShopServicePreview(CatalogServiceItem service) {
+  static ShopProductPreview toShopServicePreview(
+    CatalogServiceItem service, {
+    String? category,
+  }) {
     return ShopProductPreview(
+      category: category,
       id: service.id,
       name: service.name,
       price: _formatMinor(service.priceMinor),
@@ -67,6 +71,21 @@ abstract final class CatalogUiMapper {
       placeholderIcon: LucideIcons.sparkles,
       imageUrl: service.imageUrl,
     );
+  }
+
+  /// Service previews tagged with the name of the section they sit in.
+  static List<ShopProductPreview> toShopServicePreviews(
+    VendorServiceCatalogue catalogue,
+  ) {
+    if (catalogue.services.isNotEmpty) {
+      return catalogue.services.map(toShopServicePreview).toList();
+    }
+    return [
+      for (final group in catalogue.sections)
+        for (final service in group.services)
+          toShopServicePreview(service, category: group.section.name),
+      ...catalogue.unsectionedServices.map(toShopServicePreview),
+    ];
   }
 
   static ShopCatalogueProduct toCatalogueProduct(CatalogProduct product) {
@@ -111,7 +130,9 @@ abstract final class CatalogUiMapper {
       imageColor: _colorFor(product.id),
       placeholderIcon: LucideIcons.package,
       imageUrl: product.imageUrl,
-      galleryImageUrls: [?product.imageUrl],
+      galleryImageUrls: product.galleryImageUrls.isNotEmpty
+          ? product.galleryImageUrls
+          : [?product.imageUrl],
       mrp: _formatMinor(product.mrpMinor),
       salePrice: _formatMinor(product.priceMinor),
       discountPercent: product.discountPercent,

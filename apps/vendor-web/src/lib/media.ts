@@ -1,4 +1,13 @@
-import { apiRequest, API_BASE, resolveMediaUrl } from "./api-client";
+import { apiRequest, getApiBase, resolveMediaUrl } from "./api-client";
+
+function resolveMediaUploadUrl(uploadPath: string): string {
+  if (/^https?:\/\//i.test(uploadPath)) return uploadPath;
+  const base = getApiBase();
+  if (uploadPath.startsWith("/v1/")) {
+    return `${base}${uploadPath.slice("/v1".length)}`;
+  }
+  return `${base}${uploadPath.startsWith("/") ? uploadPath : `/${uploadPath}`}`;
+}
 import { getStoredAccessToken } from "./auth-storage";
 
 function sniffUploadImageMime(bytes: Uint8Array) {
@@ -46,20 +55,22 @@ export async function uploadImageFile(file: File, purpose: string) {
     throw new Error("Upload URL missing from media intent");
   }
 
-  const origin = API_BASE.replace(/\/v1\/?$/, "");
-  const uploadUrl = uploadPath.startsWith("http")
-    ? uploadPath
-    : `${origin}${uploadPath.startsWith("/") ? "" : "/"}${uploadPath}`;
+  const uploadUrl = resolveMediaUploadUrl(uploadPath);
 
   const token = getStoredAccessToken();
-  const response = await fetch(uploadUrl, {
-    method: "PUT",
-    headers: {
-      "Content-Type": contentType,
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: buffer,
-  });
+  let response: Response;
+  try {
+    response = await fetch(uploadUrl, {
+      method: "PUT",
+      headers: {
+        "Content-Type": contentType,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: buffer,
+    });
+  } catch {
+    throw new Error("Could not upload image. Check that the API is running.");
+  }
 
   let uploaded: { url?: string } = {};
   const contentTypeHeader = response.headers.get("content-type");
@@ -70,9 +81,11 @@ export async function uploadImageFile(file: File, purpose: string) {
     throw new Error("Could not upload image");
   }
 
-  const rawUrl = uploaded.url ?? uploadPath;
+  const storagePath =
+    (typeof uploaded.url === "string" && uploaded.url.trim()) || uploadPath;
   return {
-    url: resolveMediaUrl(rawUrl) ?? rawUrl,
+    url: resolveMediaUrl(storagePath) ?? storagePath,
+    storagePath,
     assetId: intent.assetId ?? "",
   };
 }

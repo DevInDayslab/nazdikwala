@@ -7,8 +7,11 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../auth/application/auth_provider.dart';
+import '../../notifications/application/push_notifications_provider.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../application/profile_provider.dart';
 import '../data/profile_models.dart';
@@ -33,6 +36,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   var _hydratedFromApi = false;
   var _isSaving = false;
   var _isUploadingAvatar = false;
+  var _isDeletingAccount = false;
 
   @override
   void initState() {
@@ -141,7 +145,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   padding: EdgeInsets.symmetric(horizontal: r.rw(12)),
                   child: Text(
                     'Gender',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(16),
                       fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
@@ -154,7 +158,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   return ListTile(
                     title: Text(
                       option,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(14),
                         fontWeight: isSelected
                             ? FontWeight.w700
@@ -243,7 +247,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     context.pop();
     unawaited(() async {
       try {
-        await ref.read(profileProvider.notifier).saveProfileDetails(
+        await ref
+            .read(profileProvider.notifier)
+            .saveProfileDetails(
               name: name,
               email: email.isEmpty ? null : email,
               gender: _gender.isEmpty ? null : _gender,
@@ -267,6 +273,60 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   void _discard() {
     context.pop();
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    if (_isDeletingAccount || _isSaving) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete account?'),
+        content: const Text(
+          "This permanently deletes your account and data. You can't undo this.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: AppColors.error),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _deleteAccount();
+  }
+
+  Future<void> _deleteAccount() async {
+    setState(() => _isDeletingAccount = true);
+    try {
+      await ref.read(profileProvider.notifier).deleteAccount();
+      await unregisterCustomerPushNotifications(ref);
+      await ref.read(authRepositoryProvider).logout();
+      ref.read(onboardingProvider.notifier).reset();
+      if (!mounted) return;
+      context.go(AppRoutes.welcome);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isDeletingAccount = false);
+    }
   }
 
   @override
@@ -381,8 +441,25 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   EditProfileActions(
                     onSave: _save,
                     onDiscard: _discard,
-                    isSaving: _isSaving,
+                    isSaving: _isSaving || _isDeletingAccount,
                   ),
+                  VGapPx(16),
+                  if (_isDeletingAccount)
+                    const Center(child: CircularProgressIndicator())
+                  else
+                    Center(
+                      child: TextButton(
+                        onPressed: _confirmDeleteAccount,
+                        child: Text(
+                          'Delete account',
+                          style: GoogleFonts.figtree(
+                            fontSize: r.sp(15),
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.error,
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),

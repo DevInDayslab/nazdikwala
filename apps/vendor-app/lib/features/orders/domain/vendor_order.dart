@@ -10,6 +10,93 @@ enum VendorListOrderStatus {
   rejected,
 }
 
+enum VendorOrderStatusChipStyle {
+  pending,
+  preparing,
+  outForDelivery,
+  delivered,
+  terminal,
+  awaitingPayment,
+  confirmPayment,
+  readyForPickup,
+  accepted,
+}
+
+class VendorOrderStatusChip {
+  const VendorOrderStatusChip({
+    required this.label,
+    required this.style,
+  });
+
+  final String label;
+  final VendorOrderStatusChipStyle style;
+}
+
+VendorOrderStatusChip resolveVendorOrderStatusChip({
+  required VendorListOrderStatus status,
+  String? orderStatus,
+  String? paymentMode,
+  String? paymentStatus,
+  bool needsPreparation = true,
+  bool isPickup = false,
+}) {
+  if (paymentMode == 'DIRECT_UPI' &&
+      paymentStatus == 'PENDING' &&
+      orderStatus == 'CONFIRMED') {
+    return const VendorOrderStatusChip(
+      label: 'AWAITING PAYMENT',
+      style: VendorOrderStatusChipStyle.awaitingPayment,
+    );
+  }
+  if (paymentMode == 'DIRECT_UPI' &&
+      (paymentStatus == 'CUSTOMER_MARKED_PAID' ||
+          paymentStatus == 'DISPUTED')) {
+    return const VendorOrderStatusChip(
+      label: 'CONFIRM PAYMENT',
+      style: VendorOrderStatusChipStyle.confirmPayment,
+    );
+  }
+  if (!needsPreparation &&
+      (orderStatus == 'CONFIRMED' || orderStatus == 'PACKING')) {
+    return VendorOrderStatusChip(
+      label: isPickup ? 'READY FOR PICKUP' : 'ACCEPTED',
+      style: isPickup
+          ? VendorOrderStatusChipStyle.readyForPickup
+          : VendorOrderStatusChipStyle.accepted,
+    );
+  }
+  return switch (status) {
+    VendorListOrderStatus.pending => const VendorOrderStatusChip(
+      label: 'PENDING',
+      style: VendorOrderStatusChipStyle.pending,
+    ),
+    VendorListOrderStatus.preparing => const VendorOrderStatusChip(
+      label: 'PREPARING',
+      style: VendorOrderStatusChipStyle.preparing,
+    ),
+    VendorListOrderStatus.outForDelivery => const VendorOrderStatusChip(
+      label: 'OUT FOR DELIVERY',
+      style: VendorOrderStatusChipStyle.outForDelivery,
+    ),
+    VendorListOrderStatus.delivered => VendorOrderStatusChip(
+      label: vendorFulfilledChipLabel(isPickup: isPickup),
+      style: VendorOrderStatusChipStyle.delivered,
+    ),
+    VendorListOrderStatus.notAccepted => const VendorOrderStatusChip(
+      label: 'NOT ACCEPTED',
+      style: VendorOrderStatusChipStyle.terminal,
+    ),
+    VendorListOrderStatus.cancelled => const VendorOrderStatusChip(
+      label: 'CANCELLED',
+      style: VendorOrderStatusChipStyle.terminal,
+    ),
+    VendorListOrderStatus.rejected => const VendorOrderStatusChip(
+      label: 'REJECTED',
+      style: VendorOrderStatusChipStyle.terminal,
+    ),
+  };
+}
+
 enum VendorOrderDeliveryType { pickup, delivery }
 
 const pickupCollectCopy = 'Customer will collect from your shop';
@@ -21,7 +108,7 @@ bool vendorIsPickup(String? fulfillmentType) =>
 String vendorFulfillmentLabel(String? fulfillmentType) {
   return switch (fulfillmentType) {
     'SELF_PICKUP' => 'Self-pickup',
-    'PARTNER_DELIVERY' => 'Nazdikwala delivery',
+    'PARTNER_DELIVERY' => 'Gloxal delivery',
     _ => 'Merchant delivery',
   };
 }
@@ -62,6 +149,7 @@ class VendorOrder {
     this.expiresAt,
     this.paymentStatus,
     this.paymentMode,
+    this.orderStatus,
     this.needsPreparation = true,
   });
 
@@ -93,11 +181,28 @@ class VendorOrder {
 
   final String? paymentStatus;
   final String? paymentMode;
+
+  /// Raw API `orderStatus` (e.g. CONFIRMED, PACKING).
+  final String? orderStatus;
   final bool needsPreparation;
 
   bool get needsPaymentConfirmation =>
       paymentMode == 'DIRECT_UPI' &&
       (paymentStatus == 'CUSTOMER_MARKED_PAID' || paymentStatus == 'DISPUTED');
+
+  bool get isAwaitingCustomerPayment =>
+      paymentMode == 'DIRECT_UPI' &&
+      paymentStatus == 'PENDING' &&
+      orderStatus == 'CONFIRMED';
+
+  VendorOrderStatusChip get statusChip => resolveVendorOrderStatusChip(
+        status: status,
+        orderStatus: orderStatus,
+        paymentMode: paymentMode,
+        paymentStatus: paymentStatus,
+        needsPreparation: needsPreparation,
+        isPickup: isPickup,
+      );
 
   bool get isPending => status == VendorListOrderStatus.pending;
 

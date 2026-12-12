@@ -39,11 +39,7 @@ class AdRepositoryImpl implements AdRepository {
   }) async {
     final body = await _apiClient.getJson(
       '/v1/ads/placements/home',
-      queryParameters: {
-        'lat': ?lat,
-        'lng': ?lng,
-        'categoryId': ?categoryId,
-      },
+      queryParameters: {'lat': ?lat, 'lng': ?lng, 'categoryId': ?categoryId},
     );
     return _parsePlacements(body);
   }

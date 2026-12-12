@@ -1,87 +1,182 @@
+import 'dart:math' as math;
+
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
-import '../../../../core/widgets/app_logo.dart';
+import '../../../../core/theme/app_text.dart';
+import '../home_address.dart';
+import '../../../../core/routing/routes.dart';
+import '../../../onboarding/application/onboarding_provider.dart';
+import 'home_card_image.dart';
+import '../../../profile/application/profile_provider.dart';
 import '../../../messages/presentation/widgets/messages_icon_button.dart';
 
-class HomeTopBar extends StatelessWidget {
-  const HomeTopBar({super.key, this.onLocationTap});
+class HomeTopBar extends ConsumerWidget {
+  const HomeTopBar({super.key, this.onLocationTap, this.onHero = false});
 
   final VoidCallback? onLocationTap;
 
-  @override
-  Widget build(BuildContext context) {
+  /// Drawn over the hero image or navy: text turns white.
+  final bool onHero;
+
+  /// Height the bar needs, including its own vertical padding.
+  static double heightFor(BuildContext context) {
     final r = context.r;
+    final scaler = MediaQuery.textScalerOf(context);
+    final text = (scaler.scale(r.sp(18)) + scaler.scale(r.sp(12))) * 1.25;
+    return math.max(text, 48) + r.rh(2) * 2 + 2;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final r = context.r;
+    final profile = ref.watch(profileProvider);
+    final location = ref.watch(onboardingProvider);
+    final line = homeAddressLine(location);
+    final ink = onHero ? Colors.white : AppColors.navy;
 
     return Padding(
-      padding: r.homePadding.copyWith(top: r.rh(8), bottom: 0),
-      child: SizedBox(
-        height: r.rw(48),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: r.rw(52)),
-                  child: const HomeBrandTitle(fontSizeDesign: 28),
-                ),
+      padding: r.homePadding.copyWith(top: r.rh(2), bottom: r.rh(2)),
+      child: Row(
+        children: [
+          _Avatar(
+            imageUrl: profile.profileImageUrl,
+            onTap: () => context.go(AppRoutes.profile),
+          ),
+          HGapPx(10),
+          Container(
+            width: 1,
+            height: r.rh(32),
+            color: onHero ? Colors.white30 : AppColors.border,
+          ),
+          HGapPx(10),
+          Expanded(
+            child: InkWell(
+              key: const Key('home-location-button'),
+              onTap: onLocationTap,
+              borderRadius: BorderRadius.circular(r.rw(8)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          homeLocationName(location),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.headline(context, color: ink),
+                        ),
+                      ),
+                      Icon(LucideIcons.chevronDown, size: r.iconSm, color: ink),
+                    ],
+                  ),
+                  if (line.isNotEmpty)
+                    Text(
+                      line,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.caption(
+                        context,
+                        color: onHero ? Colors.white70 : null,
+                      ),
+                    ),
+                ],
               ),
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _LocationButton(onTap: onLocationTap),
-                const MessagesIconButton(),
-              ],
-            ),
-          ],
-        ),
+          ),
+          const MessagesIconButton(),
+        ],
       ),
     );
   }
 }
 
-class _LocationButton extends StatelessWidget {
-  const _LocationButton({this.onTap});
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.imageUrl, required this.onTap});
 
-  final VoidCallback? onTap;
+  final String? imageUrl;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final size = r.rw(36);
+    final url = imageUrl;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: const Key('home-location-button'),
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: Container(
-          width: r.rw(38),
-          height: r.rw(38),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: r.rw(6),
-                offset: Offset(0, r.rh(2)),
+    return GestureDetector(
+      key: const Key('home-avatar-button'),
+      onTap: onTap,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.navySoft,
+              border: Border.all(color: Colors.white, width: 2),
+              boxShadow: const [
+                BoxShadow(color: AppColors.cardShadow, blurRadius: 8),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: url != null && url.isNotEmpty
+                ? CachedNetworkImage(
+                    imageUrl: url,
+                    fit: BoxFit.cover,
+                    memCacheWidth: cachePx(
+                      size,
+                      MediaQuery.devicePixelRatioOf(context),
+                    ),
+                    fadeInDuration: Duration.zero,
+                    placeholder: (_, _) => const _AvatarFallback(),
+                    errorWidget: (_, _, _) => const _AvatarFallback(),
+                  )
+                : const _AvatarFallback(),
+          ),
+          Positioned(
+            right: -r.rw(2),
+            bottom: -r.rw(2),
+            child: Container(
+              padding: EdgeInsets.all(r.rw(3)),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(color: AppColors.cardShadow, blurRadius: 4),
+                ],
               ),
-            ],
+              child: Icon(
+                LucideIcons.menu,
+                size: r.sp(10),
+                color: AppColors.navy,
+              ),
+            ),
           ),
-          child: Icon(
-            Icons.location_on_rounded,
-            size: r.iconSm,
-            color: AppColors.brandOrange,
-          ),
-        ),
+        ],
       ),
+    );
+  }
+}
+
+class _AvatarFallback extends StatelessWidget {
+  const _AvatarFallback();
+
+  @override
+  Widget build(BuildContext context) {
+    return Icon(
+      LucideIcons.user,
+      color: AppColors.navy,
+      size: context.r.iconMd,
     );
   }
 }
@@ -105,7 +200,7 @@ class HomeSectionLabel extends StatelessWidget {
           children: [
             Text(
               title,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(20),
                 height: 1.2,
                 fontWeight: FontWeight.w800,
@@ -116,7 +211,7 @@ class HomeSectionLabel extends StatelessWidget {
               VGapPx(2),
               Text(
                 subtitle!,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   height: 1.2,
                   fontWeight: FontWeight.w400,

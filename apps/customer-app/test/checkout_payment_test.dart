@@ -12,13 +12,10 @@ void main() {
   }
 
   test('checkout offers direct UPI and COD only', () {
-    expect(
-      checkoutSelectableMethods,
-      [
-        CheckoutPaymentMethod.upi,
-        CheckoutPaymentMethod.cod,
-      ],
-    );
+    expect(checkoutSelectableMethods, [
+      CheckoutPaymentMethod.upi,
+      CheckoutPaymentMethod.cod,
+    ]);
     expect(CheckoutPaymentMethod.upi.apiValue, 'DIRECT_UPI');
     expect(CheckoutPaymentMethod.cod.apiValue, 'COD');
   });
@@ -31,9 +28,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
-          body: CheckoutPaymentCard(
-            selectedMethod: CheckoutPaymentMethod.upi,
-          ),
+          body: CheckoutPaymentCard(selectedMethod: CheckoutPaymentMethod.upi),
         ),
       ),
     );
@@ -45,7 +40,7 @@ void main() {
     expect(find.text('Credit / Debit Card'), findsNothing);
     expect(find.text('Netbanking'), findsNothing);
     expect(
-      find.textContaining('Nazdikwala does not hold this money'),
+      find.textContaining('Gloxal does not hold this money'),
       findsOneWidget,
     );
   });

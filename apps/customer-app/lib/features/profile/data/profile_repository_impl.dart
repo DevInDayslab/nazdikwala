@@ -75,6 +75,11 @@ class ProfileRepositoryImpl implements ProfileRepository {
   }
 
   @override
+  Future<void> deleteAccount() async {
+    await _apiClient.deleteJson('/v1/me');
+  }
+
+  @override
   Future<List<SavedAddress>> listAddresses() async {
     final body = await _apiClient.getJson('/v1/me/addresses');
     final data = body['data'] as List<dynamic>? ?? [];

@@ -49,10 +49,7 @@ void main() {
       for (var i = 0; i < 12; i++) _item(name: 'Shop $i', shopId: 'shop-$i'),
     ];
 
-    final merged = mergeSearchShopResults(
-      products: products,
-      vendors: vendors,
-    );
+    final merged = mergeSearchShopResults(products: products, vendors: vendors);
 
     expect(
       merged.map((item) => item.shopId).toSet(),
@@ -76,36 +73,39 @@ void main() {
     expect(merged, hasLength(12));
   });
 
-  test('sponsored insert still stays within 10 unique shops for free users', () {
-    final vendors = [
-      for (var i = 0; i < 10; i++) _item(name: 'Shop $i', shopId: 'shop-$i'),
-    ];
-    final sponsored = [
-      _item(
-        name: 'Ad Shop',
-        shopId: 'shop-ad',
-        productId: 'ad-p',
-        adId: 'ad-1',
-      ),
-      _item(
-        name: 'Shop 0 Ad',
-        shopId: 'shop-0',
-        productId: 'ad-p-0',
-        adId: 'ad-2',
-      ),
-    ];
+  test(
+    'sponsored insert still stays within 10 unique shops for free users',
+    () {
+      final vendors = [
+        for (var i = 0; i < 10; i++) _item(name: 'Shop $i', shopId: 'shop-$i'),
+      ];
+      final sponsored = [
+        _item(
+          name: 'Ad Shop',
+          shopId: 'shop-ad',
+          productId: 'ad-p',
+          adId: 'ad-1',
+        ),
+        _item(
+          name: 'Shop 0 Ad',
+          shopId: 'shop-0',
+          productId: 'ad-p-0',
+          adId: 'ad-2',
+        ),
+      ];
 
-    final merged = mergeSearchShopResults(
-      products: const [],
-      vendors: vendors,
-      sponsored: sponsored,
-    );
+      final merged = mergeSearchShopResults(
+        products: const [],
+        vendors: vendors,
+        sponsored: sponsored,
+      );
 
-    expect(
-      merged.map((item) => item.shopId).toSet(),
-      hasLength(kSearchFreeShopLimit),
-    );
-    expect(merged.any((item) => item.shopId == 'shop-ad'), isFalse);
-    expect(merged.any((item) => item.adId == 'ad-2'), isTrue);
-  });
+      expect(
+        merged.map((item) => item.shopId).toSet(),
+        hasLength(kSearchFreeShopLimit),
+      );
+      expect(merged.any((item) => item.shopId == 'shop-ad'), isFalse);
+      expect(merged.any((item) => item.adId == 'ad-2'), isTrue);
+    },
+  );
 }

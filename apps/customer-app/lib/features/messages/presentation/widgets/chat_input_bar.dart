@@ -47,17 +47,9 @@ class _ChatInputBarState extends State<ChatInputBar> {
     final r = context.r;
 
     return Container(
-      padding: EdgeInsets.fromLTRB(
-        r.rw(12),
-        r.rh(10),
-        r.rw(12),
-        r.rh(10),
-      ),
+      padding: EdgeInsets.fromLTRB(r.rw(12), r.rh(10), r.rw(12), r.rh(10)),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border(
-          top: BorderSide(color: AppColors.border.withValues(alpha: 0.8)),
-        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
@@ -86,16 +78,16 @@ class _ChatInputBarState extends State<ChatInputBar> {
                   }
                 },
                 onSubmitted: (_) => _submit(),
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w400,
                   color: AppColors.textPrimary,
                 ),
                 decoration: InputDecoration(
                   filled: true,
-                  fillColor: AppColors.background,
+                  fillColor: AppColors.surface,
                   hintText: widget.placeholder,
-                  hintStyle: GoogleFonts.inter(
+                  hintStyle: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w400,
                     color: AppColors.textMuted,
@@ -105,15 +97,18 @@ class _ChatInputBarState extends State<ChatInputBar> {
                     vertical: r.rh(11),
                   ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(r.radiusXl),
+                    borderRadius: BorderRadius.circular(r.radiusLg),
                     borderSide: BorderSide.none,
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(r.radiusXl),
-                    borderSide: BorderSide.none,
+                    borderRadius: BorderRadius.circular(r.radiusLg),
+                    borderSide: BorderSide(
+                      color: AppColors.navy.withValues(alpha: 0.28),
+                      width: 1.2,
+                    ),
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(r.radiusXl),
+                    borderRadius: BorderRadius.circular(r.radiusLg),
                     borderSide: BorderSide(
                       color: AppColors.homeNavActive.withValues(alpha: 0.35),
                     ),
@@ -126,22 +121,18 @@ class _ChatInputBarState extends State<ChatInputBar> {
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOut,
               child: Material(
-                color: _canSend && widget.enabled
-                    ? AppColors.homeNavActive
-                    : AppColors.border,
+                color: AppColors.navy,
                 shape: const CircleBorder(),
                 child: InkWell(
                   onTap: _canSend && widget.enabled ? _submit : null,
                   customBorder: const CircleBorder(),
                   child: SizedBox(
-                    width: r.rw(44),
-                    height: r.rw(44),
+                    width: r.rw(46),
+                    height: r.rw(46),
                     child: Icon(
                       LucideIcons.send,
-                      size: r.sp(16),
-                      color: _canSend && widget.enabled
-                          ? Colors.white
-                          : AppColors.textMuted,
+                      size: r.sp(18),
+                      color: Colors.white,
                     ),
                   ),
                 ),
@@ -172,12 +163,7 @@ class ChatReadOnlyNotice extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        r.rw(14),
-        r.rh(12),
-        r.rw(14),
-        r.rh(12),
-      ),
+      padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(12), r.rw(14), r.rh(12)),
       decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(
@@ -205,7 +191,7 @@ class ChatReadOnlyNotice extends StatelessWidget {
             Expanded(
               child: Text(
                 message,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w500,
                   color: AppColors.textSecondary,
@@ -228,7 +214,7 @@ class ChatReadOnlyNotice extends StatelessWidget {
                 ),
                 child: Text(
                   actionLabel!,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w700,
                   ),

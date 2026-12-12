@@ -126,6 +126,7 @@ export function serializeVendorSummary(
         openTime: vendor.openTime,
         closeTime: vendor.closeTime,
       }),
+    operationalStatus: vendor.operationalStatus,
     openTill: vendor.closeTime,
     opensAt: vendor.openTime,
     isLateNight: vendor.isLateNight,
@@ -190,11 +191,19 @@ export function serializeProductSummary(
   const discountPercent =
     mrpMinor > 0 ? Math.round(((mrpMinor - priceMinor) / mrpMinor) * 100) : 0;
 
-  const stockQuantity = options?.inventory?.quantity ?? null;
+  const bbStockRaw = options?.inventory?.availableToSellQuantity;
+  const bbStock =
+    bbStockRaw != null && bbStockRaw !== "" ? Number(bbStockRaw) : null;
+  const stockQuantity =
+    bbStock != null && Number.isFinite(bbStock)
+      ? Math.max(0, Math.floor(bbStock))
+      : (options?.inventory?.quantity ?? null);
   const isAvailable =
     product.isAvailable &&
     (options?.inventory?.isAvailable ?? true) &&
-    (stockQuantity == null || stockQuantity > 0);
+    (bbStock != null && Number.isFinite(bbStock)
+      ? bbStock > 0
+      : stockQuantity == null || stockQuantity > 0);
 
   return {
     id: product.id,
@@ -204,6 +213,9 @@ export function serializeProductSummary(
     name: product.name,
     subtitle: product.subtitle,
     imageUrl: toPublicMediaUrl(product.imageUrl),
+    galleryImageUrls: (product.galleryUrls ?? [])
+      .map((url) => toPublicMediaUrl(url))
+      .filter((url): url is string => Boolean(url)),
     priceMinor,
     mrpMinor,
     discountPercent,
@@ -219,6 +231,7 @@ export function serializeProductSummary(
     stockLeft: stockQuantity,
     masterProductId: product.masterProductId,
     needsReview: product.needsReview,
+    requiresPreparation: product.requiresPreparation,
   };
 }
 
@@ -336,7 +349,7 @@ export function serializeProductDetail(input: {
 export function serializeOrderSummary(
   order: OrderRow,
   vendorName?: string,
-  extras?: { needsPreparation?: boolean },
+  extras?: { needsPreparation?: boolean; itemCount?: number },
 ) {
   return {
     id: order.id,
@@ -354,6 +367,7 @@ export function serializeOrderSummary(
     riderName: order.riderName,
     riderPhone: order.riderPhone,
     needsPreparation: extras?.needsPreparation ?? true,
+    itemCount: extras?.itemCount,
   };
 }
 
@@ -456,6 +470,11 @@ export function serializeOrderDetail(
     rating?: number | null;
   },
 ) {
+  const itemSummaries = items.map(
+    (item) => `${item.quantity}x ${item.productNameSnapshot}`,
+  );
+  const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
+
   return {
     ...serializeOrderSummary(order, vendor.name, {
       needsPreparation: extras?.needsPreparation,
@@ -463,6 +482,8 @@ export function serializeOrderDetail(
     distance: extras?.distance ?? null,
     distanceMeters: extras?.distanceMeters ?? null,
     ...serializeOrderCustomer(extras?.customer),
+    itemCount,
+    itemSummaries,
     shopId: vendor.id,
     shopName: vendor.name,
     nazdikwalaId: vendor.uniqueNazdikwalaId,
@@ -487,6 +508,9 @@ export function serializeOrderDetail(
       lineTotalMinor: toMinorUnits(parseNumeric(item.lineTotal)),
       note: item.note,
       isVeg: item.isVeg === 1,
+      imageUrl: toPublicMediaUrl(
+        (item as { productImageUrl?: string | null }).productImageUrl,
+      ),
     })),
     deliveryAddress: order.deliveryAddressSnapshot,
     customerNotes: order.customerNotes,

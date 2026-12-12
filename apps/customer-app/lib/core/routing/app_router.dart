@@ -21,6 +21,7 @@ import '../../features/onboarding/presentation/location_denied_screen.dart';
 import '../../features/onboarding/presentation/location_screen.dart';
 import '../../features/onboarding/presentation/name_screen.dart';
 import '../../features/onboarding/presentation/notifications_screen.dart';
+import '../../core/auth/account_disabled.dart';
 import '../../features/onboarding/presentation/otp_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
 import '../../features/onboarding/presentation/welcome_screen.dart';
@@ -34,6 +35,7 @@ import '../../features/profile/presentation/premium_upgrade_screen.dart';
 import '../../features/profile/presentation/profile_screens.dart';
 import '../../features/profile/presentation/wallet_screen.dart';
 import '../../features/search/presentation/search_screen.dart';
+import '../../features/search/presentation/search_results_screen.dart';
 import '../../features/events/presentation/events_screen.dart';
 import '../../features/events/presentation/event_detail_screen.dart';
 import '../../features/events/presentation/my_tickets_screen.dart';
@@ -44,6 +46,7 @@ import '../../features/services/presentation/urban_services_screen.dart';
 import '../../features/bookings/presentation/my_bookings_screen.dart';
 import '../../features/shell/presentation/customer_shell.dart';
 import '../../features/products/presentation/product_detail_screen.dart';
+import '../../features/messages/data/messages_models.dart';
 import '../../features/messages/presentation/chat_screen.dart';
 import '../../features/messages/presentation/messages_screen.dart';
 import '../../features/shops/presentation/shop_catalogue_screen.dart';
@@ -122,35 +125,52 @@ GoRouter createAppRouter({
     routes: [
       GoRoute(
         path: AppRoutes.splash,
-        builder: (context, state) => const SplashScreen(),
+        builder: (context, state) => wrap(const SplashScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.accountDisabled,
+        builder: (context, state) => wrap(
+          AccountDisabledScreen(
+            message: state.extra is String ? state.extra as String : null,
+          ),
+        ),
       ),
       GoRoute(
         path: AppRoutes.welcome,
-        builder: (context, state) => const WelcomeScreen(),
+        builder: (context, state) => wrap(const WelcomeScreen()),
       ),
       GoRoute(
         path: AppRoutes.otp,
-        builder: (context, state) => const OtpScreen(),
+        builder: (context, state) => wrap(const OtpScreen()),
       ),
       GoRoute(
         path: AppRoutes.name,
-        builder: (context, state) => const NameScreen(),
+        builder: (context, state) => wrap(const NameScreen()),
       ),
       GoRoute(
         path: AppRoutes.location,
-        builder: (context, state) => const LocationScreen(),
+        builder: (context, state) => wrap(const LocationScreen()),
       ),
       GoRoute(
         path: AppRoutes.locationDenied,
-        builder: (context, state) => const LocationDeniedScreen(),
+        builder: (context, state) => wrap(const LocationDeniedScreen()),
       ),
       GoRoute(
         path: AppRoutes.address,
-        builder: (context, state) => const AddressScreen(),
+        builder: (context, state) => wrap(const AddressScreen()),
       ),
       GoRoute(
         path: AppRoutes.notifications,
-        builder: (context, state) => const NotificationsScreen(),
+        builder: (context, state) => wrap(const NotificationsScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.searchResults,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => wrap(
+          SearchResultsScreen(
+            initialQuery: state.uri.queryParameters['q'] ?? '',
+          ),
+        ),
       ),
       GoRoute(
         path: AppRoutes.messages,
@@ -162,7 +182,15 @@ GoRouter createAppRouter({
             parentNavigatorKey: rootNavigatorKey,
             builder: (context, state) {
               final conversationId = state.pathParameters['conversationId']!;
-              return wrap(ChatScreen(conversationId: conversationId));
+              final launchHint = state.extra is ShopChatLaunchHint
+                  ? state.extra! as ShopChatLaunchHint
+                  : null;
+              return wrap(
+                ChatScreen(
+                  conversationId: conversationId,
+                  launchHint: launchHint,
+                ),
+              );
             },
           ),
         ],
@@ -196,6 +224,37 @@ GoRouter createAppRouter({
             ),
           );
         },
+      ),
+      GoRoute(
+        path: AppRoutes.cart,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => wrap(const CartScreen()),
+        routes: [
+          GoRoute(
+            path: 'checkout/:sellerId',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) {
+              final sellerId = state.pathParameters['sellerId']!;
+              return wrap(CheckoutScreen(sellerId: sellerId));
+            },
+            routes: [
+              GoRoute(
+                path: 'confirmed',
+                parentNavigatorKey: rootNavigatorKey,
+                builder: (context, state) {
+                  final sellerId = state.pathParameters['sellerId']!;
+                  final orderId = state.uri.queryParameters['orderId'];
+                  return wrap(
+                    CheckoutConfirmationScreen(
+                      sellerId: sellerId,
+                      orderId: orderId,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -269,30 +328,8 @@ GoRouter createAppRouter({
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: AppRoutes.cart,
-                builder: (context, state) => const CartScreen(),
-                routes: [
-                  GoRoute(
-                    path: 'checkout/:sellerId',
-                    builder: (context, state) {
-                      final sellerId = state.pathParameters['sellerId']!;
-                      return CheckoutScreen(sellerId: sellerId);
-                    },
-                    routes: [
-                      GoRoute(
-                        path: 'confirmed',
-                        builder: (context, state) {
-                          final sellerId = state.pathParameters['sellerId']!;
-                          final orderId = state.uri.queryParameters['orderId'];
-                          return CheckoutConfirmationScreen(
-                            sellerId: sellerId,
-                            orderId: orderId,
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ],
+                path: AppRoutes.ordersTab,
+                builder: (context, state) => const OrdersScreen(isTab: true),
               ),
             ],
           ),
@@ -364,7 +401,7 @@ GoRouter createAppRouter({
                     path: 'product-wishlist',
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) =>
-                        wrap(const ProductWishlistScreen()),
+                        wrap(const WishlistScreen(showProducts: true)),
                   ),
                   GoRoute(
                     path: 'inbox',
