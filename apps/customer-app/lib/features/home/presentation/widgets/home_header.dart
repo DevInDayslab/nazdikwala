@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +9,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/theme/app_text.dart';
+import '../home_address.dart';
 import '../../../../core/routing/routes.dart';
 import '../../../onboarding/application/onboarding_provider.dart';
 import 'home_card_image.dart';
@@ -14,15 +18,28 @@ import '../../../profile/application/profile_provider.dart';
 import '../../../messages/presentation/widgets/messages_icon_button.dart';
 
 class HomeTopBar extends ConsumerWidget {
-  const HomeTopBar({super.key, this.onLocationTap});
+  const HomeTopBar({super.key, this.onLocationTap, this.onHero = false});
 
   final VoidCallback? onLocationTap;
+
+  /// Drawn over the hero image or navy: text turns white.
+  final bool onHero;
+
+  /// Height the bar needs, including its own vertical padding.
+  static double heightFor(BuildContext context) {
+    final r = context.r;
+    final scaler = MediaQuery.textScalerOf(context);
+    final text = (scaler.scale(r.sp(18)) + scaler.scale(r.sp(12))) * 1.25;
+    return math.max(text, 48) + r.rh(8) * 2 + 2;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final r = context.r;
     final profile = ref.watch(profileProvider);
-    final city = ref.watch(onboardingProvider).city;
+    final location = ref.watch(onboardingProvider);
+    final line = homeAddressLine(location);
+    final ink = onHero ? Colors.white : AppColors.navy;
 
     return Padding(
       padding: r.homePadding.copyWith(top: r.rh(8), bottom: r.rh(8)),
@@ -33,7 +50,11 @@ class HomeTopBar extends ConsumerWidget {
             onTap: () => context.go(AppRoutes.profile),
           ),
           HGapPx(10),
-          Container(width: 1, height: r.rh(32), color: AppColors.border),
+          Container(
+            width: 1,
+            height: r.rh(32),
+            color: onHero ? Colors.white30 : AppColors.border,
+          ),
           HGapPx(10),
           Expanded(
             child: InkWell(
@@ -44,35 +65,29 @@ class HomeTopBar extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'Exploring at',
-                    style: GoogleFonts.figtree(
-                      fontSize: r.sp(12),
-                      color: AppColors.textSecondary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
                   Row(
                     children: [
                       Flexible(
                         child: Text(
-                          city.isEmpty ? 'Choose location' : city,
+                          homeLocationName(location),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.figtree(
-                            fontSize: r.sp(18),
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.navy,
-                          ),
+                          style: AppText.headline(context, color: ink),
                         ),
                       ),
-                      Icon(
-                        LucideIcons.chevronDown,
-                        size: r.iconSm,
-                        color: AppColors.navy,
-                      ),
+                      Icon(LucideIcons.chevronDown, size: r.iconSm, color: ink),
                     ],
                   ),
+                  if (line.isNotEmpty)
+                    Text(
+                      line,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.caption(
+                        context,
+                        color: onHero ? Colors.white70 : null,
+                      ),
+                    ),
                 ],
               ),
             ),
