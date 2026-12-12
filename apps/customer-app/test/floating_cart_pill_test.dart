@@ -30,4 +30,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('View cart'), findsNothing);
   });
+
+  testWidgets('overlaps the last three products, newest on top', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FloatingCartPill(
+            itemCount: 8,
+            priceLabel: '₹80',
+            imageUrls: const [null, null, null, null],
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final circles = [
+      for (var i = 0; i < 3; i++)
+        tester.getRect(find.byKey(ValueKey('cart-thumb-$i'))),
+    ];
+    expect(find.byKey(const ValueKey('cart-thumb-3')), findsNothing);
+    expect(circles[1].left, greaterThan(circles[0].left));
+    expect(circles[1].left, lessThan(circles[0].right));
+    expect(circles[2].left, lessThan(circles[1].right));
+  });
 }

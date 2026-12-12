@@ -238,9 +238,7 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
                     FloatingCartPill(
                       itemCount: showCart ? cart.totalItemCount : 0,
                       priceLabel: CartFormatters.inr(cart.subtotal),
-                      imageUrl: cart.items.isEmpty
-                          ? null
-                          : cart.items.last.imageUrl,
+                      imageUrls: [for (final item in cart.items) item.imageUrl],
                       onTap: () => goToCart(context),
                     ),
                     nav,

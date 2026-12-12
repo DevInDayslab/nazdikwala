@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -14,15 +16,16 @@ class FloatingCartPill extends StatelessWidget {
     required this.itemCount,
     required this.priceLabel,
     required this.onTap,
-    this.imageUrl,
+    this.imageUrls = const [],
   });
 
   final int itemCount;
   final String priceLabel;
   final VoidCallback onTap;
 
-  /// Picture of the latest item, when it has one.
-  final String? imageUrl;
+  /// One entry per product in the cart, newest last; null when it has no
+  /// photo. The last three are shown.
+  final List<String?> imageUrls;
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +46,7 @@ class FloatingCartPill extends StatelessWidget {
           ? _Pill(
               itemCount: itemCount,
               priceLabel: priceLabel,
-              imageUrl: imageUrl,
+              imageUrls: imageUrls,
               onTap: onTap,
             )
           : const SizedBox(width: double.infinity),
@@ -56,13 +59,13 @@ class _Pill extends StatefulWidget {
     required this.itemCount,
     required this.priceLabel,
     required this.onTap,
-    this.imageUrl,
+    required this.imageUrls,
   });
 
   final int itemCount;
   final String priceLabel;
   final VoidCallback onTap;
-  final String? imageUrl;
+  final List<String?> imageUrls;
 
   @override
   State<_Pill> createState() => _PillState();
@@ -124,27 +127,7 @@ class _PillState extends State<_Pill> with SingleTickerProviderStateMixin {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    ClipOval(
-                      child: widget.imageUrl == null
-                          ? Container(
-                              width: picture,
-                              height: picture,
-                              color: Colors.white,
-                              child: Icon(
-                                LucideIcons.shoppingBag,
-                                size: r.sp(20),
-                                color: AppColors.navy,
-                              ),
-                            )
-                          : HomeCardImage(
-                              width: picture,
-                              height: picture,
-                              imageColor: AppColors.tile,
-                              placeholderIcon: LucideIcons.shoppingBag,
-                              imageUrl: widget.imageUrl,
-                              borderRadius: BorderRadius.zero,
-                            ),
-                    ),
+                    _Thumbs(imageUrls: widget.imageUrls, size: picture),
                     HGapPx(10),
                     Column(
                       mainAxisSize: MainAxisSize.min,
@@ -180,6 +163,82 @@ class _PillState extends State<_Pill> with SingleTickerProviderStateMixin {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Overlapping product pictures, the newest on the right and on top.
+class _Thumbs extends StatelessWidget {
+  const _Thumbs({required this.imageUrls, required this.size});
+
+  final List<String?> imageUrls;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final urls = imageUrls.isEmpty
+        ? const <String?>[null]
+        : imageUrls.sublist(math.max(0, imageUrls.length - 3));
+    final step = size * 0.55;
+
+    return SizedBox(
+      width: size + step * (urls.length - 1),
+      height: size,
+      child: Stack(
+        children: [
+          for (var i = 0; i < urls.length; i++)
+            Positioned(
+              key: ValueKey('cart-thumb-$i'),
+              left: step * i,
+              child: _Thumb(url: urls[i], size: size),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Thumb extends StatelessWidget {
+  const _Thumb({required this.url, required this.size});
+
+  final String? url;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final art = size * 0.68;
+    final parcel = Center(
+      child: Image.asset(
+        'assets/images/home/icons3d/parcel-box.png',
+        width: art,
+        height: art,
+        cacheWidth: cachePx(art, MediaQuery.devicePixelRatioOf(context)),
+      ),
+    );
+
+    return Container(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+      ),
+      // The ring separates neighbouring pictures.
+      foregroundDecoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.navy, width: 2),
+      ),
+      child: url == null
+          ? parcel
+          : HomeCardImage(
+              width: size,
+              height: size,
+              imageColor: AppColors.tile,
+              placeholderIcon: LucideIcons.shoppingBag,
+              imageUrl: url,
+              borderRadius: BorderRadius.zero,
+            ),
     );
   }
 }
