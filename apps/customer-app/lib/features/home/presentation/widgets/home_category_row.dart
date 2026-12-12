@@ -1,8 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/theme/app_text.dart';
+import '../../../../core/widgets/fit_or_scroll.dart';
 import 'home_card_image.dart';
 
 abstract final class HomeCategoryAssets {
@@ -45,31 +49,39 @@ class HomeCategoryRow extends StatelessWidget {
   final List<HomeCategoryItem> items;
   final int? selectedIndex;
 
-  /// Full categories plus a partial next tile, so the row reads as scrollable.
-  static const _visibleCount = 7.0;
-  static const _gap = 6.0;
+  static const _gap = 8.0;
+  static const _minItemWidth = 64.0;
 
-  static double itemSizeFor(BuildContext context) {
+  static double _itemWidthFor(BuildContext context, int count) {
     final r = context.r;
-    final pad = r.homePadding.left;
-    final gap = r.rw(_gap);
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final gaps = _visibleCount.ceil() - 1;
-    return (screenWidth - 2 * pad - gaps * gap) / _visibleCount;
+    return fitOrScrollItemWidth(
+      available: MediaQuery.sizeOf(context).width - 2 * r.homePadding.left,
+      count: count,
+      minItemWidth: r.rw(_minItemWidth),
+      gap: r.rw(_gap),
+    );
   }
 
-  static const _labelFontSize = 11.0;
-  static const _labelHeightFactor = 1.2;
+  /// Picture size: the item width, capped so a short row stays in proportion.
+  static double itemSizeFor(BuildContext context, {int count = 7}) =>
+      math.min(_itemWidthFor(context, count), context.r.rw(_minItemWidth));
+
+  static const _labelFontSize = 12.0;
+  static const _labelHeightFactor = 1.25;
   static const _labelGap = 8.0;
 
-  static double heightFor(BuildContext context, {bool showSelection = false}) {
+  static double heightFor(
+    BuildContext context, {
+    bool showSelection = false,
+    int count = 7,
+  }) {
     final r = context.r;
     final labelHeight =
         MediaQuery.textScalerOf(context).scale(r.sp(_labelFontSize)) *
         _labelHeightFactor;
     // Extra 2px covers subpixel rounding from scaled font metrics.
     final selectionHeight = showSelection ? r.rh(4) + r.rh(3) + r.rh(6) : 0;
-    return itemSizeFor(context) +
+    return itemSizeFor(context, count: count) +
         r.rh(_labelGap) +
         labelHeight +
         2 +
@@ -79,12 +91,17 @@ class HomeCategoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final itemSize = itemSizeFor(context);
+    final itemSize = itemSizeFor(context, count: items.length);
+    final itemWidth = _itemWidthFor(context, items.length);
     final gap = r.rw(_gap);
     final showSelection = selectedIndex != null;
 
     return SizedBox(
-      height: heightFor(context, showSelection: showSelection),
+      height: heightFor(
+        context,
+        showSelection: showSelection,
+        count: items.length,
+      ),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -94,7 +111,9 @@ class HomeCategoryRow extends StatelessWidget {
         separatorBuilder: (_, _) => SizedBox(width: gap),
         itemBuilder: (context, index) {
           return _CategoryCircle(
+            key: Key('category-item-$index'),
             item: items[index],
+            width: itemWidth,
             size: itemSize,
             isSelected: showSelection ? index == selectedIndex : null,
           );
@@ -231,12 +250,15 @@ class _CategoryStripItem extends StatelessWidget {
 
 class _CategoryCircle extends StatelessWidget {
   const _CategoryCircle({
+    super.key,
     required this.item,
+    required this.width,
     required this.size,
     this.isSelected,
   });
 
   final HomeCategoryItem item;
+  final double width;
   final double size;
   final bool? isSelected;
 
@@ -251,7 +273,7 @@ class _CategoryCircle extends StatelessWidget {
         onTap: item.onTap,
         borderRadius: BorderRadius.circular(size / 2),
         child: SizedBox(
-          width: size,
+          width: width,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -263,14 +285,10 @@ class _CategoryCircle extends StatelessWidget {
                   item.label,
                   maxLines: 1,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.figtree(
-                    fontSize: r.sp(HomeCategoryRow._labelFontSize),
-                    height: HomeCategoryRow._labelHeightFactor,
-                    fontWeight: selected || isSelected == null
-                        ? FontWeight.w700
-                        : FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: AppText.caption(
+                    context,
+                    color: AppColors.navy,
+                  ).copyWith(fontWeight: selected ? FontWeight.w700 : null),
                 ),
               ),
               if (isSelected != null) ...[

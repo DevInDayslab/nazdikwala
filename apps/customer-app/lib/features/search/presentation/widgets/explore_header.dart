@@ -53,7 +53,11 @@ class ExploreHeaderDelegate extends SliverPersistentHeaderDelegate {
     final fieldHeight = scaler.scale(r.sp(14)) * 1.2 + r.rh(14);
     final searchHeight =
         r.rh(4) + (fieldHeight > r.rw(32) ? fieldHeight : r.rw(32)) + 2;
-    return r.rh(8) + r.rw(92) + r.rw(24) + searchHeight + r.rh(12);
+    return r.rh(8) +
+        r.rw(HomeFolderTabsPanel.tabHeight) +
+        r.rw(24) +
+        searchHeight +
+        r.rh(12);
   }
 
   static double minExtentFor(BuildContext context) {
