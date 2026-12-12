@@ -1,24 +1,27 @@
 "use client";
 
-import { ImageIcon, Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useRef } from "react";
 
 import { resolveMediaUrl } from "@/lib/api-client";
 
+export const MAX_PRODUCT_PHOTOS = 5;
+
+/** A saved photo has only a url; a newly picked one also carries its file. */
+export type ProductPhoto = { url: string; file?: File };
+
 type CatalogItemPhotoPickerProps = {
-  existingImageUrl: string | null;
-  previewUrl: string | null;
+  photos: ProductPhoto[];
   onPick: (file: File | null) => void;
+  onRemove: (index: number) => void;
 };
 
 export function CatalogItemPhotoPicker({
-  existingImageUrl,
-  previewUrl,
+  photos,
   onPick,
+  onRemove,
 }: CatalogItemPhotoPickerProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const resolvedExisting = resolveMediaUrl(existingImageUrl);
-  const displayUrl = previewUrl ?? resolvedExisting;
 
   return (
     <div className="catalog-item-photo-field">
@@ -26,32 +29,45 @@ export function CatalogItemPhotoPicker({
         ref={inputRef}
         accept="image/*"
         className="visually-hidden"
-        onChange={(event) => onPick(event.target.files?.[0] ?? null)}
+        onChange={(event) => {
+          onPick(event.target.files?.[0] ?? null);
+          // Lets the same file be picked again after removing it.
+          event.target.value = "";
+        }}
         type="file"
       />
-      <button
-        aria-label={displayUrl ? "Change product photo" : "Add product photo"}
-        className="catalog-item-photo-hit"
-        onClick={() => inputRef.current?.click()}
-        type="button"
-      >
-        <span className="catalog-item-photo-circle">
-          {displayUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img alt="" className="catalog-item-photo-img" src={displayUrl} />
-          ) : (
-            <span
-              aria-hidden
-              className="catalog-item-photo-img catalog-item-photo-placeholder"
-            >
-              <ImageIcon size={32} strokeWidth={1.5} />
-            </span>
-          )}
-          <span aria-hidden className="catalog-item-photo-add-overlay">
-            <Plus size={28} strokeWidth={2} />
-          </span>
+      {photos.map((photo, index) => (
+        <span className="catalog-item-photo-tile" key={photo.url}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            alt={`Product photo ${index + 1}`}
+            className="catalog-item-photo-img"
+            src={photo.file ? photo.url : (resolveMediaUrl(photo.url) ?? "")}
+          />
+          {index === 0 ? <span className="catalog-item-photo-cover">Cover</span> : null}
+          <button
+            aria-label={`Remove photo ${index + 1}`}
+            className="catalog-item-photo-remove"
+            onClick={() => onRemove(index)}
+            type="button"
+          >
+            <X size={14} />
+          </button>
         </span>
-      </button>
+      ))}
+      {photos.length < MAX_PRODUCT_PHOTOS ? (
+        <button
+          aria-label="Add product photo"
+          className="catalog-item-photo-tile catalog-item-photo-new"
+          onClick={() => inputRef.current?.click()}
+          type="button"
+        >
+          <Plus size={24} />
+          <small>
+            {photos.length}/{MAX_PRODUCT_PHOTOS}
+          </small>
+        </button>
+      ) : null}
     </div>
   );
 }
