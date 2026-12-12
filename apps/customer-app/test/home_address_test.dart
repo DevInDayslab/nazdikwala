@@ -2,7 +2,6 @@ import 'package:customer_app/core/storage/local_preferences.dart';
 import 'package:customer_app/features/home/presentation/home_address.dart';
 import 'package:customer_app/features/home/presentation/widgets/home_header.dart';
 import 'package:customer_app/features/onboarding/application/onboarding_provider.dart';
-import 'package:customer_app/features/onboarding/domain/onboarding_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

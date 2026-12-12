@@ -17,6 +17,7 @@ import '../../search/data/search_models.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../../visual_search/presentation/visual_search_camera_modal.dart';
 import '../application/home_scroll_peek_provider.dart';
+import 'widgets/home_banner_source.dart';
 import 'widgets/home_bottom_nav.dart';
 import '../../shell/presentation/main_tab_scope.dart';
 import 'location_picker_sheet.dart';
@@ -25,8 +26,10 @@ import 'widgets/home_category_row.dart';
 import 'widgets/home_discovery_feed.dart';
 import 'widgets/home_folder_tabs.dart';
 import 'widgets/home_header.dart';
+import 'widgets/home_hero.dart';
 import 'widgets/home_search_bar.dart';
 import 'widgets/home_search_overlay.dart';
+import 'widgets/home_sponsored_banner.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -143,92 +146,102 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       keepChildWhenInactive: true,
       child: Container(
         color: AppColors.homeBg,
-        child: SafeArea(
-          bottom: false,
-          child: ValueListenableBuilder<TextEditingValue>(
-            valueListenable: _searchController,
-            builder: (context, value, _) {
-              final showResults = value.text.trim().isNotEmpty;
-              return PopScope(
-                canPop: !showResults,
-                onPopInvokedWithResult: (didPop, _) {
-                  if (!didPop) {
-                    _clearQuery();
-                  }
-                },
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    RefreshIndicator(
-                      color: AppColors.homeNavActive,
-                      onRefresh: _refreshNearbyShops,
-                      child: CustomScrollView(
-                        controller: _scrollController,
-                        physics: const AlwaysScrollableScrollPhysics(
-                          parent: BouncingScrollPhysics(),
+        child: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _searchController,
+          builder: (context, value, _) {
+            final showResults = value.text.trim().isNotEmpty;
+            return PopScope(
+              canPop: !showResults,
+              onPopInvokedWithResult: (didPop, _) {
+                if (!didPop) {
+                  _clearQuery();
+                }
+              },
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  RefreshIndicator(
+                    color: AppColors.homeNavActive,
+                    edgeOffset: MediaQuery.paddingOf(context).top,
+                    onRefresh: _refreshNearbyShops,
+                    child: CustomScrollView(
+                      controller: _scrollController,
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
+                      ),
+                      slivers: [
+                        SliverPersistentHeader(
+                          pinned: true,
+                          delegate: _hero(context),
                         ),
-                        slivers: [
-                          SliverToBoxAdapter(
-                            child: HomeTopBar(
-                              onLocationTap: () =>
-                                  showLocationPickerSheet(context),
-                            ),
-                          ),
-                          SliverToBoxAdapter(
-                            child: HomeFolderTabsPanel(
-                              tabs: homeFolderTabs(context),
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.only(top: r.rh(18)),
+                            child: HomeCategoryRow(
+                              items: categories,
                               selectedIndex: 0,
-                              child: CompositedTransformTarget(
-                                link: _searchLayerLink,
-                                child: HomeSearchBar(
-                                  controller: _searchController,
-                                  focusNode: _searchFocus,
-                                  onSubmitted: _submit,
-                                  onChanged: _onSearchChanged,
-                                  onCameraTap: () =>
-                                      VisualSearchCameraModal.show(context),
-                                ),
-                              ),
                             ),
                           ),
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.only(top: r.rh(18)),
-                              child: HomeCategoryRow(
-                                items: categories,
-                                selectedIndex: 0,
-                              ),
-                            ),
-                          ),
-                          SliverToBoxAdapter(
-                            child: HomeDiscoveryFeed(
-                              onAdTap: _onAdTap,
-                              onBrandTap: _submit,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (showResults)
-                      Positioned.fill(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _clearQuery,
                         ),
-                      ),
-                    HomeSearchOverlay(
-                      layerLink: _searchLayerLink,
-                      controller: _searchController,
-                      onClose: _clearQuery,
-                      onResultTap: _onResultTap,
+                        SliverToBoxAdapter(
+                          child: HomeDiscoveryFeed(onBrandTap: _submit),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              );
-            },
-          ),
+                  ),
+                  if (showResults)
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _clearQuery,
+                      ),
+                    ),
+                  HomeSearchOverlay(
+                    layerLink: _searchLayerLink,
+                    controller: _searchController,
+                    onClose: _clearQuery,
+                    onResultTap: _onResultTap,
+                  ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
   }
+
+  HomeHeroDelegate _hero(BuildContext context) => HomeHeroDelegate.of(
+    context,
+    bannerBuilder: (headerInset, contentHeight) => Consumer(
+      builder: (context, ref, _) {
+        final ads = watchHomeBanners(ref, onAdTap: _onAdTap);
+        return HomeSponsoredBanner(
+          banners: ads.banners,
+          isLoading: ads.isLoading,
+          headerInset: headerInset,
+          contentHeight: contentHeight,
+        );
+      },
+    ),
+    header: HomeTopBar(
+      onHero: true,
+      onLocationTap: () => showLocationPickerSheet(context),
+    ),
+    tabsBuilder: (searchSlot) => HomeFolderTabsPanel(
+      tabs: homeFolderTabs(context),
+      selectedIndex: 0,
+      child: searchSlot,
+    ),
+    search: CompositedTransformTarget(
+      link: _searchLayerLink,
+      child: HomeSearchBar(
+        controller: _searchController,
+        focusNode: _searchFocus,
+        onSubmitted: _submit,
+        onChanged: _onSearchChanged,
+        onCameraTap: () => VisualSearchCameraModal.show(context),
+      ),
+    ),
+  );
 }

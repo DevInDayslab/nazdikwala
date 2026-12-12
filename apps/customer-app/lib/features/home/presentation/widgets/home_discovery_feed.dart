@@ -3,11 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/config/app_config.dart';
-import '../../../../core/location/location_provider.dart';
 import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_responsive.dart';
-import '../../../ads/application/ad_provider.dart';
-import '../../../ads/domain/ad_placement.dart';
 import '../../../discovery/application/discovery_provider.dart';
 import '../../../discovery/application/discovery_radius.dart';
 import '../../../discovery/data/vendor_ui_mapper.dart';
@@ -19,9 +16,8 @@ import 'home_feed_section.dart';
 import 'home_promo_cards.dart';
 
 class HomeDiscoveryFeed extends ConsumerWidget {
-  const HomeDiscoveryFeed({super.key, this.onAdTap, this.onBrandTap});
+  const HomeDiscoveryFeed({super.key, this.onBrandTap});
 
-  final void Function(AdPlacement placement)? onAdTap;
   final ValueChanged<String>? onBrandTap;
 
   @override
@@ -47,49 +43,6 @@ class HomeDiscoveryFeed extends ConsumerWidget {
       },
       orElse: () =>
           AppConfig.useApi ? const <HomeSellerItem>[] : HomeMockData.topSellers,
-    );
-
-    final locationReady =
-        ref.watch(onboardingProvider).hasUserChosenLocation ||
-        ref.watch(geoLocationProvider).hasValue;
-    final coordinates = ref.watch(currentCoordinatesProvider);
-    final homeAds = locationReady
-        ? ref.watch(
-            homeAdPlacementsProvider((
-              lat: coordinates.latitude,
-              lng: coordinates.longitude,
-              categoryId: null,
-            )),
-          )
-        : const AsyncValue<List<AdPlacement>>.loading();
-
-    final sponsoredBanners = homeAds.maybeWhen(
-      data: (placements) {
-        if (placements.isEmpty) {
-          return AppConfig.useApi
-              ? const <HomeSponsoredBannerData>[]
-              : HomeMockData.sponsoredBanners;
-        }
-        return placements
-            .take(3)
-            .map(
-              (placement) => HomeSponsoredBannerData(
-                adId: placement.id,
-                vendorId: placement.vendorId,
-                productId: placement.productId,
-                imageUrl: placement.imageUrl,
-                badgeLabel: placement.label,
-                headline: placement.title,
-                subtitle: placement.vendorLocality ?? placement.vendorName,
-                ctaLabel: 'Shop now',
-                onTap: () => onAdTap?.call(placement),
-              ),
-            )
-            .toList();
-      },
-      orElse: () => AppConfig.useApi
-          ? const <HomeSponsoredBannerData>[]
-          : HomeMockData.sponsoredBanners,
     );
 
     final productsLoading = discovery.when(
@@ -154,8 +107,6 @@ class HomeDiscoveryFeed extends ConsumerWidget {
         VGapPx(18),
         HomeFeedSection(
           city: city,
-          sponsoredBanners: sponsoredBanners,
-          sponsoredBannersLoading: homeAds.isLoading,
           sellers: sellers,
           sellersLoading: discovery.isLoading && !discovery.hasValue,
           productsLoading: productsLoading,

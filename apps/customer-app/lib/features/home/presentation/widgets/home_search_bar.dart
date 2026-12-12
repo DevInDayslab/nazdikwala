@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -25,6 +26,14 @@ class HomeSearchBar extends StatefulWidget {
   final ValueChanged<String>? onSubmitted;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onCameraTap;
+
+  static double heightFor(BuildContext context) {
+    final r = context.r;
+    return math.max(
+      r.rw(48),
+      MediaQuery.textScalerOf(context).scale(r.sp(14)) * 2.6,
+    );
+  }
 
   @override
   State<HomeSearchBar> createState() => _HomeSearchBarState();
