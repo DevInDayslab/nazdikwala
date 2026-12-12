@@ -338,7 +338,7 @@ class _ExploreChips extends StatelessWidget {
               ),
               child: Text(
                 chip.label,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   fontWeight: FontWeight.w600,
                   color: selected ? Colors.white : AppColors.textPrimary,
@@ -499,7 +499,7 @@ class _ExploreEmpty extends StatelessWidget {
             Text(
               'Nothing nearby in this category.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(14),
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary,
@@ -509,7 +509,7 @@ class _ExploreEmpty extends StatelessWidget {
             Text(
               'Try another filter or search for a shop or product.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w400,
                 color: AppColors.textMuted,
@@ -543,7 +543,7 @@ class _ExploreError extends StatelessWidget {
             Text(
               'Couldn’t load nearby places',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(14),
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
@@ -553,7 +553,7 @@ class _ExploreError extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w400,
                 color: AppColors.textMuted,

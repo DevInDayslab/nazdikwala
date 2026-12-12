@@ -188,7 +188,7 @@ class _NightScene extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = GoogleFonts.inter(
+    final title = GoogleFonts.figtree(
       fontSize: 30,
       fontWeight: FontWeight.w800,
       color: Colors.white,
@@ -233,7 +233,7 @@ class _NightScene extends StatelessWidget {
                       children: [
                         Text(
                           'AFTER HOURS',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 3,
@@ -246,7 +246,7 @@ class _NightScene extends StatelessWidget {
                         Text(
                           'Your neighbourhood is still awake,\nand the deals just got better.',
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
                             color: Colors.white.withValues(alpha: 0.75),
@@ -269,7 +269,7 @@ class _NightScene extends StatelessWidget {
                             ),
                             child: Text(
                               '🌙  Open past 10 PM · near you',
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFFFFB37A),

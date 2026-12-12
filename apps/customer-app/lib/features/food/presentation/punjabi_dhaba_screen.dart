@@ -22,10 +22,7 @@ const foodDiscoveryParams = DiscoveryQueryParams(
 );
 
 class PunjabiDhabaScreen extends ConsumerStatefulWidget {
-  const PunjabiDhabaScreen({
-    super.key,
-    this.restaurantId = _punjabiDhabaCode,
-  });
+  const PunjabiDhabaScreen({super.key, this.restaurantId = _punjabiDhabaCode});
 
   final String restaurantId;
 
@@ -123,7 +120,7 @@ class _FoodErrorScaffold extends StatelessWidget {
                 Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     color: AppColors.textSecondary,
                   ),

@@ -272,7 +272,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
         body: Center(
           child: Text(
             'Shop not found',
-            style: GoogleFonts.inter(color: AppColors.textSecondary),
+            style: GoogleFonts.figtree(color: AppColors.textSecondary),
           ),
         ),
       );
@@ -669,7 +669,7 @@ class _ShopDetailErrorScaffold extends StatelessWidget {
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   color: AppColors.textSecondary,
                 ),
@@ -756,7 +756,7 @@ class _ShopReportSheetState extends State<_ShopReportSheet> {
                     children: [
                       Text(
                         'Report ${widget.shop.name}',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(18),
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
@@ -766,7 +766,7 @@ class _ShopReportSheetState extends State<_ShopReportSheet> {
                       VGapPx(6),
                       Text(
                         'Tell us if this listing looks fraudulent or fake. Reports are reviewed by the team.',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(13),
                           fontWeight: FontWeight.w400,
                           color: AppColors.textSecondary,
@@ -804,14 +804,14 @@ class _ShopReportSheetState extends State<_ShopReportSheet> {
                         required maxLength,
                       }) => null,
                   onChanged: (_) => setState(() {}),
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textPrimary,
                   ),
                   decoration: InputDecoration(
                     hintText: 'Additional details (optional)',
-                    hintStyle: GoogleFonts.inter(
+                    hintStyle: GoogleFonts.figtree(
                       fontSize: r.sp(13),
                       fontWeight: FontWeight.w400,
                       color: AppColors.textMuted,
@@ -854,7 +854,7 @@ class _ShopReportSheetState extends State<_ShopReportSheet> {
                   bottom: r.rh(10),
                   child: Text(
                     '$detailsLength/500',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
@@ -886,7 +886,7 @@ class _ShopReportSheetState extends State<_ShopReportSheet> {
                 ),
                 child: Text(
                   'Submit',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(15),
                     fontWeight: FontWeight.w700,
                   ),
@@ -999,7 +999,7 @@ class _ShopReportReasonTile extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,

@@ -85,9 +85,9 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
       return;
     }
     if (_selectedTimeSlot == null || _selectedTimeSlot!.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select a time slot')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Select a time slot')));
       return;
     }
 
@@ -106,7 +106,9 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
 
     setState(() => _booking = true);
     try {
-      await ref.read(serviceBookingRepositoryProvider).createBooking(
+      await ref
+          .read(serviceBookingRepositoryProvider)
+          .createBooking(
             serviceId: selectedItem.serviceId,
             bookingDate: _bookingDateIso(),
             bookingTime: _selectedTimeSlot!,
@@ -138,21 +140,23 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
     final r = context.r;
     final categoriesAsync = ref.watch(urbanServiceCategoriesProvider);
     final dates = ServicesMockData.dateOptions();
-    final String resolvedCategoryId = _selectedCategoryId ??
+    final String resolvedCategoryId =
+        _selectedCategoryId ??
         categoriesAsync.maybeWhen(
           data: (categories) =>
               categories.isNotEmpty ? categories.first.id : 'salons-grooming',
           orElse: () => 'salons-grooming',
         ) ??
         'salons-grooming';
-    final vendorsAsync =
-        ref.watch(urbanServiceVendorsProvider(resolvedCategoryId));
+    final vendorsAsync = ref.watch(
+      urbanServiceVendorsProvider(resolvedCategoryId),
+    );
     final vendors = vendorsAsync.maybeWhen(
       data: (list) => list,
       orElse: () => const <DiscoveryVendor>[],
     );
-    final selectedVendorId = _selectedVendorId ??
-        (vendors.isNotEmpty ? vendors.first.id : null);
+    final selectedVendorId =
+        _selectedVendorId ?? (vendors.isNotEmpty ? vendors.first.id : null);
     final servicesAsync = selectedVendorId == null
         ? const AsyncValue.data(<CatalogServiceItem>[])
         : ref.watch(urbanVendorServicesProvider(selectedVendorId));
@@ -182,7 +186,7 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
                       Expanded(
                         child: Text(
                           'Urban Services',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(22),
                             fontWeight: FontWeight.w800,
                             color: AppColors.textPrimary,
@@ -196,7 +200,7 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
                     padding: EdgeInsets.only(left: r.rw(48)),
                     child: Text(
                       'Book trusted help nearby',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(13),
                         fontWeight: FontWeight.w400,
                         color: AppColors.textMuted,
@@ -237,10 +241,8 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
                 children: [
                   vendorsAsync.when(
                     skipLoadingOnReload: true,
-                    loading: () => const SkeletonListBody(
-                      itemCount: 4,
-                      shrinkWrap: true,
-                    ),
+                    loading: () =>
+                        const SkeletonListBody(itemCount: 4, shrinkWrap: true),
                     error: (_, _) => const Padding(
                       padding: EdgeInsets.all(24),
                       child: Text('Unable to load service providers'),
@@ -251,7 +253,7 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
                           padding: EdgeInsets.all(r.rw(24)),
                           child: Text(
                             'No verified providers in this category nearby yet.',
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(13),
                               color: AppColors.textSecondary,
                             ),
@@ -293,7 +295,7 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
                       padding: EdgeInsets.symmetric(horizontal: r.rw(24)),
                       child: Text(
                         'Services will appear here when providers are available.',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(13),
                           color: AppColors.textSecondary,
                         ),

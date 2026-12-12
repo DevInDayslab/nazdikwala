@@ -34,6 +34,7 @@ abstract final class AppRoutes {
     if (orderId == null || orderId.isEmpty) return base;
     return '$base?orderId=$orderId';
   }
+
   static const profile = '/profile';
   static const profileEdit = '/profile/edit';
   static const profileAddresses = '/profile/addresses';

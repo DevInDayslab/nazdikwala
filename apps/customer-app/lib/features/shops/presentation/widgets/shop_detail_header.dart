@@ -144,7 +144,7 @@ class _ShopBannerOverlay extends StatelessWidget {
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(shop.offer != null ? 16 : 18),
             fontWeight: FontWeight.w800,
             color: Colors.white,
@@ -157,7 +157,7 @@ class _ShopBannerOverlay extends StatelessWidget {
           statusText,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(12),
             fontWeight: FontWeight.w700,
             color: isBusy
@@ -284,7 +284,7 @@ class ShopDetailCompactBar extends StatelessWidget {
                         shop.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(16),
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
@@ -352,7 +352,7 @@ class ShopOpenStatusChip extends StatelessWidget {
                   ? 'Open till ${shop.openTill}'
                   : shop.statusLabel)
             : shop.reopenLabel,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(10),
           fontWeight: FontWeight.w700,
           color: accent,
@@ -453,7 +453,7 @@ class ShopDetailInfoCard extends StatelessWidget {
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(19),
                       fontWeight: FontWeight.w800,
                       color: AppColors.navy,
@@ -496,7 +496,7 @@ class ShopDetailInfoCard extends StatelessWidget {
                 HGapPx(8),
                 Text(
                   '${_formatCount(shop.completedOrdersCount!)} ',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w700,
                     color: AppColors.navy,
@@ -504,7 +504,7 @@ class ShopDetailInfoCard extends StatelessWidget {
                 ),
                 Text(
                   'orders completed',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textSecondary,
@@ -587,7 +587,7 @@ class _RatingPill extends StatelessWidget {
           HGapPx(4),
           Text(
             hasRating ? rating.toStringAsFixed(1) : 'New on Gloxal',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w800,
               color: AppColors.navy,
@@ -597,7 +597,7 @@ class _RatingPill extends StatelessWidget {
             HGapPx(3),
             Text(
               '($count)',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(12),
                 fontWeight: FontWeight.w500,
                 color: AppColors.textSecondary,
@@ -647,7 +647,7 @@ class _ShopMetaLine extends StatelessWidget {
             text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(12),
               fontWeight: textColor != null ? FontWeight.w600 : FontWeight.w500,
               color: textColor ?? AppColors.textSecondary,
@@ -704,7 +704,7 @@ class _ActionTile extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w600,
                     color: AppColors.navy,

@@ -93,7 +93,7 @@ class _FilterChip extends StatelessWidget {
               HGapPx(6),
               Text(
                 label,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w600,
                   color: isSelected ? Colors.white : AppColors.textPrimary,
@@ -194,7 +194,7 @@ class _QuickFilterChip extends StatelessWidget {
           ),
           child: Text(
             label,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(11),
               fontWeight: FontWeight.w600,
               color: isPrimary

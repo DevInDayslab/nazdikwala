@@ -68,7 +68,7 @@ class _TrustItem extends StatelessWidget {
         HGapPx(5),
         Text(
           label,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(12),
             fontWeight: FontWeight.w600,
             color: color,

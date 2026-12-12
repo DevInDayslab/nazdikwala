@@ -15,17 +15,12 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-        ],
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
         child: const MaterialApp(home: SplashScreen()),
       ),
     );
 
-    expect(
-      find.text(AppConstants.tagline),
-      findsOneWidget,
-    );
+    expect(find.text(AppConstants.tagline), findsOneWidget);
 
     addTearDown(() => tester.binding.setSurfaceSize(null));
   });

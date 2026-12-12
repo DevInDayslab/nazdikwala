@@ -53,7 +53,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                     SizedBox(width: r.headerBackGap),
                     Text(
                       'Messages',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(24),
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
@@ -77,7 +77,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
               children: [
                 Text(
                   'Could not load messages',
-                  style: GoogleFonts.inter(color: AppColors.textMuted),
+                  style: GoogleFonts.figtree(color: AppColors.textMuted),
                 ),
                 VGapPx(12),
                 TextButton(
@@ -113,7 +113,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                           children: [
                             Text(
                               'Messages',
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(24),
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.textPrimary,
@@ -125,7 +125,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                               unreadCount > 0
                                   ? '$unreadCount unread conversation${unreadCount == 1 ? '' : 's'}'
                                   : 'Chats with sellers, orders & support',
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(13),
                                 fontWeight: FontWeight.w400,
                                 color: AppColors.textMuted,
@@ -148,7 +148,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                           ),
                           child: Text(
                             '$unreadCount new',
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(11),
                               fontWeight: FontWeight.w700,
                               color: AppColors.homeNavActive,
@@ -272,7 +272,7 @@ class _FilterChip extends StatelessWidget {
           ),
           child: Text(
             label,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(12),
               fontWeight: FontWeight.w600,
               color: selected ? Colors.white : AppColors.textSecondary,
@@ -329,7 +329,7 @@ class MessagesEmptyState extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(17),
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
@@ -339,7 +339,7 @@ class MessagesEmptyState extends StatelessWidget {
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w400,
                 color: AppColors.textMuted,

@@ -64,7 +64,7 @@ class MessagesIconButton extends ConsumerWidget {
                         alignment: Alignment.center,
                         child: Text(
                           unreadCount > 9 ? '9+' : '$unreadCount',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(9),
                             fontWeight: FontWeight.w700,
                             color: Colors.white,

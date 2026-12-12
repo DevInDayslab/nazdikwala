@@ -242,7 +242,7 @@ class _FolderTabContent extends StatelessWidget {
                         : tab.label.replaceFirst(' ', '\n'),
                     maxLines: 2,
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(10.5),
                       height: 1.1,
                       fontWeight: FontWeight.w700,

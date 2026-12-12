@@ -5,11 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('DiscoveryQuery sends lateNight=true', () {
-    const query = DiscoveryQuery(
-      lat: 23.25,
-      lng: 77.41,
-      lateNight: true,
-    );
+    const query = DiscoveryQuery(lat: 23.25, lng: 77.41, lateNight: true);
 
     expect(query.toQueryParameters()['lateNight'], isTrue);
   });
@@ -21,7 +17,10 @@ void main() {
     expect(homeDiscoveryParams.limit, kDiscoveryPageLimit);
     expect(shopsDiscoveryParams.limit, kDiscoveryPageLimit);
     expect(shopsDiscoveryParams.radiusMeters, kPremiumDefaultRadiusMeters);
-    expect(exploreDiscoveryParams.radiusMeters, homeDiscoveryParams.radiusMeters);
+    expect(
+      exploreDiscoveryParams.radiusMeters,
+      homeDiscoveryParams.radiusMeters,
+    );
     expect(kVendorProductsPreviewLimit, 10);
     expect(kSearchTabRadiusMeters, 5000);
   });

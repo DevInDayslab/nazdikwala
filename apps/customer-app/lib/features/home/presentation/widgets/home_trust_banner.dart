@@ -34,7 +34,7 @@ class HomeTrustBanner extends StatelessWidget {
           Text(
             headline,
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(12),
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,

@@ -62,7 +62,7 @@ class HomeShopIdField extends StatelessWidget {
                   alignment: Alignment.center,
                   child: Text(
                     'ID',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(13),
                       fontWeight: FontWeight.w800,
                       color: Colors.white,
@@ -76,7 +76,7 @@ class HomeShopIdField extends StatelessWidget {
                     children: [
                       Text(
                         'Have a Shop ID?',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(14),
                           fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
@@ -85,7 +85,7 @@ class HomeShopIdField extends StatelessWidget {
                       VGapPx(2),
                       Text(
                         'Jump straight to any verified store',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(11),
                           fontWeight: FontWeight.w400,
                           color: AppColors.textMuted,

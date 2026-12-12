@@ -101,7 +101,7 @@ class ShopSheetHeader extends StatelessWidget {
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(16),
                   fontWeight: FontWeight.w800,
                   color: AppColors.navy,
@@ -113,7 +113,7 @@ class ShopSheetHeader extends StatelessWidget {
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textSecondary,
@@ -177,7 +177,7 @@ class ShopSheetAction extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(15),
                         fontWeight: FontWeight.w700,
                         color: color,
@@ -189,7 +189,7 @@ class ShopSheetAction extends StatelessWidget {
                         subtitle!,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(12),
                           fontWeight: FontWeight.w500,
                           color: AppColors.textSecondary,
@@ -338,7 +338,7 @@ class ShopInfoSheet extends StatelessWidget {
                   children: [
                     Text(
                       status,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(15),
                         fontWeight: FontWeight.w800,
                         color: color,
@@ -347,7 +347,7 @@ class ShopInfoSheet extends StatelessWidget {
                     VGapPx(2),
                     Text(
                       'Today ${shop.hoursRange}',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(13),
                         fontWeight: FontWeight.w500,
                         color: AppColors.textSecondary,
@@ -424,7 +424,7 @@ class _InfoRow extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(11),
                     fontWeight: FontWeight.w600,
                     color: AppColors.textMuted,
@@ -433,7 +433,7 @@ class _InfoRow extends StatelessWidget {
                 VGapPx(2),
                 Text(
                   value,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w600,
                     color: valueColor ?? AppColors.navy,
@@ -478,7 +478,7 @@ class _CopyButton extends StatelessWidget {
         foregroundColor: AppColors.navy,
         backgroundColor: AppColors.navySoft,
         shape: const StadiumBorder(),
-        textStyle: GoogleFonts.inter(
+        textStyle: GoogleFonts.figtree(
           fontSize: r.sp(12),
           fontWeight: FontWeight.w700,
         ),

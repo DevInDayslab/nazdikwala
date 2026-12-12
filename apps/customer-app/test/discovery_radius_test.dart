@@ -17,17 +17,11 @@ void main() {
 
   test('chips only change the request radius for Premium', () {
     expect(
-      clientDiscoveryRadius(
-        isPremium: false,
-        premiumRadiusMeters: 50000,
-      ),
+      clientDiscoveryRadius(isPremium: false, premiumRadiusMeters: 50000),
       kFreeDiscoveryRadiusMeters,
     );
     expect(
-      clientDiscoveryRadius(
-        isPremium: true,
-        premiumRadiusMeters: 15000,
-      ),
+      clientDiscoveryRadius(isPremium: true, premiumRadiusMeters: 15000),
       15000,
     );
   });

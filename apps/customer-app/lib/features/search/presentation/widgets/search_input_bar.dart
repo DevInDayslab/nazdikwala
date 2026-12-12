@@ -64,7 +64,7 @@ class _SearchInputBarState extends State<SearchInputBar> {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final placeholderStyle = GoogleFonts.inter(
+    final placeholderStyle = GoogleFonts.figtree(
       fontSize: r.sp(13),
       fontWeight: FontWeight.w400,
       color: AppColors.textMuted,
@@ -157,7 +157,7 @@ class _SearchInputBarState extends State<SearchInputBar> {
                     onTapOutside: (_) =>
                         FocusManager.instance.primaryFocus?.unfocus(),
                     cursorColor: AppColors.homeNavActive,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(14),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textPrimary,

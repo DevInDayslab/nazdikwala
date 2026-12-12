@@ -25,22 +25,22 @@ class DefaultFirebaseOptions {
   }
 
   static FirebaseOptions get android => _options(
-        appId: FirebaseConfig.androidAppId.isNotEmpty
-            ? FirebaseConfig.androidAppId
-            : FirebaseConfig.appId,
-        apiKey: FirebaseConfig.apiKey,
-        iosBundleId: 'com.gloxal.customer',
-      );
+    appId: FirebaseConfig.androidAppId.isNotEmpty
+        ? FirebaseConfig.androidAppId
+        : FirebaseConfig.appId,
+    apiKey: FirebaseConfig.apiKey,
+    iosBundleId: 'com.gloxal.customer',
+  );
 
   static FirebaseOptions get ios => _options(
-        appId: FirebaseConfig.iosAppId.isNotEmpty
-            ? FirebaseConfig.iosAppId
-            : FirebaseConfig.appId,
-        apiKey: FirebaseConfig.iosApiKey.isNotEmpty
-            ? FirebaseConfig.iosApiKey
-            : FirebaseConfig.apiKey,
-        iosBundleId: 'com.gloxal.customer',
-      );
+    appId: FirebaseConfig.iosAppId.isNotEmpty
+        ? FirebaseConfig.iosAppId
+        : FirebaseConfig.appId,
+    apiKey: FirebaseConfig.iosApiKey.isNotEmpty
+        ? FirebaseConfig.iosApiKey
+        : FirebaseConfig.apiKey,
+    iosBundleId: 'com.gloxal.customer',
+  );
 
   static FirebaseOptions _options({
     required String appId,
@@ -58,8 +58,9 @@ class DefaultFirebaseOptions {
       appId: appId,
       messagingSenderId: FirebaseConfig.messagingSenderId,
       projectId: FirebaseConfig.projectId,
-      storageBucket:
-          FirebaseConfig.storageBucket.isEmpty ? null : FirebaseConfig.storageBucket,
+      storageBucket: FirebaseConfig.storageBucket.isEmpty
+          ? null
+          : FirebaseConfig.storageBucket,
       iosBundleId: iosBundleId,
     );
   }

@@ -44,13 +44,7 @@ void main() {
     ];
 
     final h1 = cartContentsHashForSeller(items, sellerId);
-    final h2 = cartContentsHashForSeller(
-      [
-        items[1],
-        items[0],
-      ],
-      sellerId,
-    );
+    final h2 = cartContentsHashForSeller([items[1], items[0]], sellerId);
     expect(h1, h2);
     expect(cartContentsHashForSeller(items, 'shop-b'), isNot(h1));
   });

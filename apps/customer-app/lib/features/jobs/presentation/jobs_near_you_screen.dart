@@ -50,7 +50,7 @@ class _JobsNearYouScreenState extends ConsumerState<JobsNearYouScreen> {
                   Expanded(
                     child: Text(
                       'Jobs Near You',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(22),
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
@@ -72,7 +72,7 @@ class _JobsNearYouScreenState extends ConsumerState<JobsNearYouScreen> {
                     return Center(
                       child: Text(
                         'No jobs found nearby yet.',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(14),
                           color: AppColors.textMuted,
                         ),
@@ -111,9 +111,9 @@ class _JobsNearYouScreenState extends ConsumerState<JobsNearYouScreen> {
       final message = job.applyAction == JobApplyAction.applyNow
           ? 'Application submitted for ${job.title}'
           : 'Opening WhatsApp for ${job.title}';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
       return;
     }
 
@@ -122,19 +122,23 @@ class _JobsNearYouScreenState extends ConsumerState<JobsNearYouScreen> {
       return;
     }
 
-    ref.read(jobsRepositoryProvider).applyToJob(job.id).then((_) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Application submitted for ${job.title}')),
-      );
-    }).catchError((_) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not apply. Sign in and try again.'),
-        ),
-      );
-    });
+    ref
+        .read(jobsRepositoryProvider)
+        .applyToJob(job.id)
+        .then((_) {
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Application submitted for ${job.title}')),
+          );
+        })
+        .catchError((_) {
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not apply. Sign in and try again.'),
+            ),
+          );
+        });
   }
 
   Future<void> _openWhatsApp(BuildContext context, JobListing job) async {
@@ -155,9 +159,9 @@ class _JobsNearYouScreenState extends ConsumerState<JobsNearYouScreen> {
     final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!context.mounted) return;
     if (!launched) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open WhatsApp')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Could not open WhatsApp')));
     }
   }
 }

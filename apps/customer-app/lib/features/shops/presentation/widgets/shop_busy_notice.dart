@@ -29,7 +29,7 @@ class ShopHighDemandNotice extends StatelessWidget {
           Expanded(
             child: Text(
               shopBusyCustomerNotice,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(12),
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary,

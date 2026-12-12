@@ -67,7 +67,9 @@ void main() {
         ],
         child: MaterialApp(
           builder: (context, child) {
-            return ApiOfflineBannerHost(child: child ?? const SizedBox.shrink());
+            return ApiOfflineBannerHost(
+              child: child ?? const SizedBox.shrink(),
+            );
           },
           home: Builder(
             builder: (context) {

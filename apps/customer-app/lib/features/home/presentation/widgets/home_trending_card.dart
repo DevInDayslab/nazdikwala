@@ -86,7 +86,7 @@ class HomeTrendingCard extends StatelessWidget {
                           ),
                           child: Text(
                             badge,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(10),
                               fontWeight: FontWeight.w700,
                               color: Colors.white,
@@ -111,7 +111,7 @@ class HomeTrendingCard extends StatelessWidget {
                           item.name,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(11.5),
                             fontWeight: FontWeight.w600,
                             color: AppColors.navy,
@@ -130,7 +130,7 @@ class HomeTrendingCard extends StatelessWidget {
                               HGapPx(2),
                               Text(
                                 item.rating.toStringAsFixed(1),
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.figtree(
                                   fontSize: r.sp(10.5),
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.textSecondary,
@@ -149,7 +149,7 @@ class HomeTrendingCard extends StatelessWidget {
                             children: [
                               Text(
                                 item.salePrice,
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.figtree(
                                   fontSize: r.sp(14),
                                   fontWeight: FontWeight.w800,
                                   color: AppColors.navy,
@@ -160,7 +160,7 @@ class HomeTrendingCard extends StatelessWidget {
                                 Text(
                                   item.originalPrice,
                                   maxLines: 1,
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.figtree(
                                     fontSize: r.sp(10),
                                     color: AppColors.textMuted,
                                     decoration: TextDecoration.lineThrough,
@@ -207,7 +207,7 @@ class _AddControl extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
     final height = r.rw(28);
-    final textStyle = GoogleFonts.inter(
+    final textStyle = GoogleFonts.figtree(
       fontSize: r.sp(12),
       fontWeight: FontWeight.w700,
       color: quantity > 0 ? Colors.white : AppColors.navy,

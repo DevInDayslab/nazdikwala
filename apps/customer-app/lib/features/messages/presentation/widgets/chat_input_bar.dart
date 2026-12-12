@@ -78,7 +78,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                   }
                 },
                 onSubmitted: (_) => _submit(),
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w400,
                   color: AppColors.textPrimary,
@@ -87,7 +87,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                   filled: true,
                   fillColor: AppColors.surface,
                   hintText: widget.placeholder,
-                  hintStyle: GoogleFonts.inter(
+                  hintStyle: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w400,
                     color: AppColors.textMuted,
@@ -191,7 +191,7 @@ class ChatReadOnlyNotice extends StatelessWidget {
             Expanded(
               child: Text(
                 message,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w500,
                   color: AppColors.textSecondary,
@@ -214,7 +214,7 @@ class ChatReadOnlyNotice extends StatelessWidget {
                 ),
                 child: Text(
                   actionLabel!,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w700,
                   ),

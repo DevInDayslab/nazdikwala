@@ -80,7 +80,7 @@ Future<void> _pickReportReason(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
               'Why are you reporting this chat?',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontWeight: FontWeight.w700,
                 fontSize: 15,
               ),

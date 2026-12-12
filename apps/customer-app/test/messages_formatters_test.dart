@@ -9,7 +9,9 @@ void main() {
   });
 
   test('parseApiTimestamp returns local DateTime for Z-suffixed strings', () {
-    final local = MessagesFormatters.parseApiTimestamp('2024-06-15T12:00:00.000Z');
+    final local = MessagesFormatters.parseApiTimestamp(
+      '2024-06-15T12:00:00.000Z',
+    );
     expect(local, isNotNull);
     expect(local!.isUtc, isFalse);
     expect(local.hour, 17);
@@ -33,10 +35,17 @@ void main() {
     );
     final seen = delivered.copyWith(isRead: true);
 
-    expect(MessagesFormatters.outgoingReceipt(sending),
-        OutgoingMessageReceipt.sending);
-    expect(MessagesFormatters.outgoingReceipt(delivered),
-        OutgoingMessageReceipt.delivered);
-    expect(MessagesFormatters.outgoingReceipt(seen), OutgoingMessageReceipt.seen);
+    expect(
+      MessagesFormatters.outgoingReceipt(sending),
+      OutgoingMessageReceipt.sending,
+    );
+    expect(
+      MessagesFormatters.outgoingReceipt(delivered),
+      OutgoingMessageReceipt.delivered,
+    );
+    expect(
+      MessagesFormatters.outgoingReceipt(seen),
+      OutgoingMessageReceipt.seen,
+    );
   });
 }

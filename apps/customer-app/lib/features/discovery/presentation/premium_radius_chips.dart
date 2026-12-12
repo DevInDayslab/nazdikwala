@@ -76,7 +76,7 @@ class _RadiusChip extends StatelessWidget {
           ),
           child: Text(
             '$km km',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(12),
               fontWeight: FontWeight.w600,
               color: isSelected ? Colors.white : AppColors.textPrimary,

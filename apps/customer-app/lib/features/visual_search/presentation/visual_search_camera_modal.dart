@@ -155,8 +155,11 @@ class _VisualSearchCameraModalState
     final image = await picker.pickImage(source: ImageSource.gallery);
     if (image == null) return;
     final bytes = await image.readAsBytes();
-    final contentType = image.mimeType ??
-        (image.path.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
+    final contentType =
+        image.mimeType ??
+        (image.path.toLowerCase().endsWith('.png')
+            ? 'image/png'
+            : 'image/jpeg');
     await _identifyBytes(bytes, contentType);
   }
 
@@ -298,19 +301,17 @@ class _ResultsSheet extends StatelessWidget {
     final caption = searching
         ? 'Identifying this photo…'
         : empty
-            ? (result?.message ?? 'No nearby in-stock matches.')
-            : matches.isEmpty
-                ? 'Take a photo or choose one from your gallery.'
-                : 'Nearby in-stock matches';
+        ? (result?.message ?? 'No nearby in-stock matches.')
+        : matches.isEmpty
+        ? 'Take a photo or choose one from your gallery.'
+        : 'Nearby in-stock matches';
 
     return Container(
       width: double.infinity,
       constraints: BoxConstraints(maxHeight: r.rh(320)),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(r.radiusXl),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(r.radiusXl)),
       ),
       child: SafeArea(
         top: false,
@@ -332,7 +333,7 @@ class _ResultsSheet extends StatelessWidget {
                   Expanded(
                     child: Text(
                       searching ? 'Identifying product…' : 'Visual search',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(15),
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -344,7 +345,7 @@ class _ResultsSheet extends StatelessWidget {
               VGapPx(8),
               Text(
                 caption,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   color: AppColors.textMuted,
                 ),
@@ -353,7 +354,7 @@ class _ResultsSheet extends StatelessWidget {
                 VGapPx(8),
                 Text(
                   errorMessage!,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     color: AppColors.error,
                   ),
@@ -396,7 +397,7 @@ class _ResultsSheet extends StatelessWidget {
                                       match.name,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.inter(
+                                      style: GoogleFonts.figtree(
                                         fontSize: r.sp(13),
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -405,7 +406,7 @@ class _ResultsSheet extends StatelessWidget {
                                       VGapPx(2),
                                       Text(
                                         'Sponsored',
-                                        style: GoogleFonts.inter(
+                                        style: GoogleFonts.figtree(
                                           fontSize: r.sp(10),
                                           fontWeight: FontWeight.w600,
                                           color: AppColors.searchChipText,
@@ -495,7 +496,7 @@ class _CameraBackground extends StatelessWidget {
                 Text(
                   errorMessage!,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     color: Colors.white,
                   ),

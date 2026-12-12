@@ -381,7 +381,7 @@ class _NavItem extends StatelessWidget {
               child: Text(
                 data.label,
                 maxLines: 1,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(10.5),
                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
                   color: color,
@@ -414,7 +414,7 @@ class _Badge extends StatelessWidget {
       child: Text(
         count > 99 ? '99+' : '$count',
         textAlign: TextAlign.center,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(9),
           fontWeight: FontWeight.w700,
           color: Colors.white,
@@ -452,7 +452,7 @@ class _LateNightButton extends StatelessWidget {
               Text(
                 'Late Night',
                 maxLines: 1,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(8.5),
                   fontWeight: FontWeight.w700,
                   color: Colors.white,

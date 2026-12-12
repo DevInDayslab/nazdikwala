@@ -46,7 +46,7 @@ class HomeTopBar extends ConsumerWidget {
                 children: [
                   Text(
                     'Exploring at',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       color: AppColors.textSecondary,
                       fontWeight: FontWeight.w500,
@@ -59,7 +59,7 @@ class HomeTopBar extends ConsumerWidget {
                           city.isEmpty ? 'Choose location' : city,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(18),
                             fontWeight: FontWeight.w800,
                             color: AppColors.navy,
@@ -221,7 +221,7 @@ class HomeSectionLabel extends StatelessWidget {
           children: [
             Text(
               title,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(20),
                 height: 1.2,
                 fontWeight: FontWeight.w800,
@@ -232,7 +232,7 @@ class HomeSectionLabel extends StatelessWidget {
               VGapPx(2),
               Text(
                 subtitle!,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   height: 1.2,
                   fontWeight: FontWeight.w400,

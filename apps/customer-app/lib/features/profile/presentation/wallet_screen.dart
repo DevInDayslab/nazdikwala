@@ -108,7 +108,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               children: [
                 Text(
                   'Available balance',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     color: AppColors.textMuted,
                   ),
@@ -116,7 +116,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                 VGapPx(6),
                 Text(
                   '₹${profile.walletBalance}',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(28),
                     fontWeight: FontWeight.w800,
                     color: AppColors.homeNavy,
@@ -128,7 +128,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           VGapPx(16),
           Text(
             'Top up',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(14),
               fontWeight: FontWeight.w700,
             ),
@@ -150,7 +150,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           VGapPx(22),
           Text(
             'Transactions',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(14),
               fontWeight: FontWeight.w700,
             ),
@@ -173,7 +173,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                 ),
                 trailing: Text(
                   '${credit ? '+' : ''}₹${txn.amount.abs()}',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontWeight: FontWeight.w700,
                     color: credit ? AppColors.success : AppColors.error,
                   ),

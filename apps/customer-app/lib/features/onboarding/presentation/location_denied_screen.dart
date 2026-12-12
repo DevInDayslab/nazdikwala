@@ -39,9 +39,9 @@ class _LocationDeniedScreenState extends ConsumerState<LocationDeniedScreen> {
       await advanceOnboarding(context, ref);
     } on DeviceLocationException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
     } on Exception {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -173,10 +173,7 @@ class _LocationDeniedScreenState extends ConsumerState<LocationDeniedScreen> {
 }
 
 class _StepRow extends StatelessWidget {
-  const _StepRow({
-    required this.number,
-    required this.text,
-  });
+  const _StepRow({required this.number, required this.text});
 
   final String number;
   final String text;
@@ -203,9 +200,7 @@ class _StepRow extends StatelessWidget {
           ),
         ),
         HGapPx(12),
-        Expanded(
-          child: Text(text, style: r.bodyMedium),
-        ),
+        Expanded(child: Text(text, style: r.bodyMedium)),
       ],
     );
   }

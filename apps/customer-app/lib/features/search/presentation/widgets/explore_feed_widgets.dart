@@ -103,7 +103,7 @@ class ExploreFilterPills extends StatelessWidget {
                   HGapPx(6),
                   Text(
                     filter.label,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(13),
                       fontWeight: FontWeight.w600,
                       color: active ? Colors.white : AppColors.navy,
@@ -138,7 +138,7 @@ class ExploreSectionHeader extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(20),
                 fontWeight: FontWeight.w800,
                 color: AppColors.navy,
@@ -156,7 +156,7 @@ class ExploreSectionHeader extends StatelessWidget {
                   children: [
                     Text(
                       'See all',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(14),
                         fontWeight: FontWeight.w600,
                         color: AppColors.brandOrange,
@@ -228,7 +228,7 @@ class ExploreNewNearbyRow extends StatelessWidget {
                     maxLines: 2,
                     textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w600,
                       color: AppColors.navy,
@@ -275,7 +275,7 @@ class _RatingLabel extends StatelessWidget {
         HGapPx(3),
         Text(
           rating.toStringAsFixed(1),
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(size),
             fontWeight: FontWeight.w700,
             color: AppColors.navy,
@@ -285,7 +285,7 @@ class _RatingLabel extends StatelessWidget {
           HGapPx(3),
           Text(
             '(${_compactCount(count!)})',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(size - 1),
               fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
@@ -320,7 +320,7 @@ class _OpenStatus extends StatelessWidget {
             isOpen ? 'Open now' : 'Closed',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w600,
               color: color,
@@ -352,7 +352,7 @@ class _ImageBadge extends StatelessWidget {
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(11),
           fontWeight: FontWeight.w700,
           color: Colors.white,
@@ -530,7 +530,7 @@ class ExploreShopCard extends StatelessWidget {
                               tile.headerTitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(16),
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.navy,
@@ -543,7 +543,7 @@ class ExploreShopCard extends StatelessWidget {
                                 meta,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.figtree(
                                   fontSize: r.sp(12),
                                   fontWeight: FontWeight.w500,
                                   color: AppColors.textSecondary,
@@ -614,7 +614,7 @@ class _NavyPillButton extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
@@ -761,7 +761,7 @@ class ExploreProductCard extends StatelessWidget {
                         tile.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(13),
                           fontWeight: FontWeight.w600,
                           color: AppColors.navy,
@@ -786,7 +786,7 @@ class ExploreProductCard extends StatelessWidget {
                           ].join(' • '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(12),
                             fontWeight: FontWeight.w500,
                             color: AppColors.textSecondary,
@@ -804,7 +804,7 @@ class ExploreProductCard extends StatelessWidget {
                                 price,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.figtree(
                                   fontSize: r.sp(16),
                                   fontWeight: FontWeight.w800,
                                   color: AppColors.navy,
@@ -819,7 +819,7 @@ class ExploreProductCard extends StatelessWidget {
                                   tile.originalPrice!,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.figtree(
                                     fontSize: r.sp(11),
                                     fontWeight: FontWeight.w500,
                                     color: AppColors.textMuted,
@@ -836,7 +836,7 @@ class ExploreProductCard extends StatelessWidget {
                           tile.offer!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(12),
                             fontWeight: FontWeight.w700,
                             color: AppColors.brandOrange,
@@ -856,7 +856,7 @@ class ExploreProductCard extends StatelessWidget {
                           textAlign: TextAlign.center,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(12),
                             fontWeight: FontWeight.w700,
                             color: AppColors.navy,

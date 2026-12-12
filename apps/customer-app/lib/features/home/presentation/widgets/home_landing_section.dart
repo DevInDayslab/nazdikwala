@@ -186,7 +186,7 @@ class _LandingHeader extends StatelessWidget {
                                         location,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.inter(
+                                        style: GoogleFonts.figtree(
                                           fontSize: r.sp(10),
                                           fontWeight: FontWeight.w700,
                                           color: AppColors.textPrimary,
@@ -203,7 +203,7 @@ class _LandingHeader extends StatelessWidget {
                                 ),
                                 Text(
                                   'Change',
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.figtree(
                                     fontSize: r.sp(8),
                                     fontWeight: FontWeight.w600,
                                     color: AppColors.brandOrange,
@@ -240,7 +240,7 @@ class _LandingHeader extends StatelessWidget {
           Text(
             AppConstants.tagline,
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w400,
               color: AppColors.textMuted,
@@ -406,7 +406,7 @@ class _LandingSearchBar extends StatelessWidget {
                           children: [
                             Text(
                               'Ask anything...',
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(14),
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.textPrimary,
@@ -417,7 +417,7 @@ class _LandingSearchBar extends StatelessWidget {
                               'Products, services, jobs, food, hotels or Shop ID',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(11),
                                 fontWeight: FontWeight.w400,
                                 color: AppColors.textMuted,
@@ -480,7 +480,7 @@ class _LandingSearchBar extends StatelessWidget {
                     HGapPx(5),
                     Text(
                       'Quick Find',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(12),
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
@@ -542,7 +542,7 @@ class _LandingAiCard extends StatelessWidget {
                 Expanded(
                   child: Text.rich(
                     TextSpan(
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(13),
                         fontWeight: FontWeight.w400,
                         color: AppColors.textSecondary,
@@ -552,7 +552,7 @@ class _LandingAiCard extends StatelessWidget {
                         const TextSpan(text: "Hi! I'm "),
                         TextSpan(
                           text: 'Nazdi AI',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontWeight: FontWeight.w700,
                             color: AppColors.homeAiAccent,
                           ),
@@ -605,7 +605,7 @@ class _LandingQuickSearches extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Quick searches',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w700,
                     color: AppColors.textSecondary,
@@ -614,7 +614,7 @@ class _LandingQuickSearches extends StatelessWidget {
               ),
               Text(
                 'See all >',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w500,
                   color: AppColors.textMuted,
@@ -689,7 +689,7 @@ class _LandingUtilityRow extends StatelessWidget {
                           alignment: Alignment.center,
                           child: Text(
                             'ID',
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(13),
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
@@ -700,7 +700,7 @@ class _LandingUtilityRow extends StatelessWidget {
                         Expanded(
                           child: Text(
                             'Enter Shop ID',
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(13),
                               fontWeight: FontWeight.w400,
                               color: AppColors.textMuted,
@@ -833,7 +833,7 @@ class _TrustItem extends StatelessWidget {
         Text(
           label,
           textAlign: TextAlign.center,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(10),
             fontWeight: FontWeight.w600,
             color: AppColors.textSecondary,

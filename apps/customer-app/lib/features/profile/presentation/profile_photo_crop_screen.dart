@@ -153,7 +153,7 @@ class _ProfilePhotoCropScreenState
         elevation: 0,
         title: Text(
           'Edit profile photo',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(17),
             fontWeight: FontWeight.w700,
             color: Colors.white,
@@ -170,7 +170,7 @@ class _ProfilePhotoCropScreenState
             onPressed: busy ? null : () => _save(_viewportSize(context)),
             child: Text(
               'Use photo',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(14),
                 fontWeight: FontWeight.w700,
                 color: AppColors.brandOrange,
@@ -226,7 +226,7 @@ class _ProfilePhotoCropScreenState
               child: Text(
                 'Pinch to zoom · drag to position · matches your profile avatar (1:1)',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12.5),
                   fontWeight: FontWeight.w400,
                   color: AppColors.textMuted,
@@ -261,7 +261,7 @@ class _ProfilePhotoCropScreenState
                       ),
                       label: Text(
                         'Rotate',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(14),
                           fontWeight: FontWeight.w700,
                         ),
@@ -297,7 +297,7 @@ class _ProfilePhotoCropScreenState
                             )
                           : Text(
                               'Save crop',
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(14),
                                 fontWeight: FontWeight.w700,
                               ),

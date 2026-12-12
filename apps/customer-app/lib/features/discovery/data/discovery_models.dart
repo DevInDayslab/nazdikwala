@@ -297,10 +297,7 @@ List<SearchProductHit> _parseProductHits(dynamic raw) {
 }
 
 class SearchProductHit {
-  const SearchProductHit({
-    required this.product,
-    required this.vendor,
-  });
+  const SearchProductHit({required this.product, required this.vendor});
 
   final DiscoveryProduct product;
   final DiscoveryVendor vendor;

@@ -45,7 +45,7 @@ class ShopsSectionHeader extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(16),
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
@@ -69,7 +69,7 @@ class ShopsSectionHeader extends StatelessWidget {
                     children: [
                       Text(
                         'See all',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(12),
                           fontWeight: FontWeight.w600,
                           color: AppColors.homeNavActive,
@@ -134,7 +134,7 @@ class ShopsSearchBar extends StatelessWidget {
                     'Search Shops',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(13),
                       fontWeight: FontWeight.w400,
                       color: AppColors.textMuted,
@@ -163,7 +163,7 @@ class ShopsSearchBar extends StatelessWidget {
                         HGapPx(5),
                         Text(
                           'Search',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(12),
                             fontWeight: FontWeight.w700,
                             color: Colors.white,

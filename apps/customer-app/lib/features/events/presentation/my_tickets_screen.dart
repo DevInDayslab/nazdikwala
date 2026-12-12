@@ -67,7 +67,7 @@ class MyTicketsScreen extends ConsumerWidget {
                                   ticket.eventTitle ?? 'Event',
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.figtree(
                                     fontWeight: FontWeight.w800,
                                     fontSize: r.sp(15),
                                     color: AppColors.navy,
@@ -80,7 +80,7 @@ class MyTicketsScreen extends ConsumerWidget {
                                       child: Text(
                                         ticket.ticketCode,
                                         overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.inter(
+                                        style: GoogleFonts.figtree(
                                           fontSize: r.sp(12),
                                           fontWeight: FontWeight.w600,
                                           color: AppColors.textSecondary,
@@ -141,7 +141,7 @@ class TicketStatusChip extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(11),
           fontWeight: FontWeight.w700,
           color: color,

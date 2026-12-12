@@ -100,7 +100,7 @@ class HomeProductCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(9),
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.textPrimary,
@@ -226,7 +226,7 @@ class _OverlayQuickAdd extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: r.rw(4)),
               child: Text(
                 quantity > 99 ? '99+' : '$quantity',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w800,
                   color: accent,
@@ -291,7 +291,7 @@ class _PriceRow extends StatelessWidget {
             if (originalPrice != salePrice) ...[
               Text(
                 originalPrice,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(11),
                   fontWeight: FontWeight.w500,
                   color: AppColors.textMuted,
@@ -304,7 +304,7 @@ class _PriceRow extends StatelessWidget {
             ],
             Text(
               salePrice,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(12),
                 fontWeight: FontWeight.w800,
                 color: AppColors.homeNavActive,

@@ -49,7 +49,9 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
-          customerMainTabIndexProvider.overrideWith(_SearchTabActiveNotifier.new),
+          customerMainTabIndexProvider.overrideWith(
+            _SearchTabActiveNotifier.new,
+          ),
         ],
         child: const MaterialApp(home: Scaffold(body: SearchScreen())),
       ),
@@ -146,7 +148,9 @@ void main() {
     expect(tapped?.id, tile.id);
   });
 
-  testWidgets('loading explore keeps chips and shows skeletons', (tester) async {
+  testWidgets('loading explore keeps chips and shows skeletons', (
+    tester,
+  ) async {
     await setPhoneSize(tester);
 
     await tester.pumpWidget(
@@ -189,7 +193,9 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
-          customerMainTabIndexProvider.overrideWith(_SearchTabActiveNotifier.new),
+          customerMainTabIndexProvider.overrideWith(
+            _SearchTabActiveNotifier.new,
+          ),
           discoveryResultProvider.overrideWith((ref, params) => gate.future),
         ],
         child: const MaterialApp(home: Scaffold(body: SearchScreen())),

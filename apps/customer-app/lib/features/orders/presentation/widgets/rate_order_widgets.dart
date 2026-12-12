@@ -26,7 +26,7 @@ class RateOrderHeader extends StatelessWidget {
           SizedBox(width: r.headerBackGap),
           Text(
             'Rate Your Order',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(20),
               fontWeight: FontWeight.w800,
               color: AppColors.homeNavy,
@@ -117,7 +117,7 @@ class RateOrderProductCard extends StatelessWidget {
           Text(
             order.productName,
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(16),
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
@@ -127,7 +127,7 @@ class RateOrderProductCard extends StatelessWidget {
           Text(
             '${order.sellerName} · ${order.deliveredLabel}',
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
@@ -180,7 +180,7 @@ class RateOrderCommentCard extends StatelessWidget {
         children: [
           Text(
             'Add a comment (optional)',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(14),
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
@@ -190,14 +190,14 @@ class RateOrderCommentCard extends StatelessWidget {
           TextField(
             controller: controller,
             maxLines: 4,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textPrimary,
             ),
             decoration: InputDecoration(
               hintText: 'Great product, quick pickup and fair pricing...',
-              hintStyle: GoogleFonts.inter(
+              hintStyle: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w400,
                 color: AppColors.textMuted,
@@ -248,7 +248,7 @@ class RateOrderProblemSection extends StatelessWidget {
           VGapPx(16),
           Text(
             'Having a problem instead?',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(15),
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
@@ -257,7 +257,7 @@ class RateOrderProblemSection extends StatelessWidget {
           VGapPx(4),
           Text(
             'Report this seller if something felt wrong',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
@@ -294,7 +294,7 @@ class RateOrderProblemSection extends StatelessWidget {
                 child: Text(
                   'Reports are reviewed by our trust & safety team',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(11),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textMuted,
@@ -342,7 +342,7 @@ class _ReportChip extends StatelessWidget {
               HGapPx(6),
               Text(
                 label,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w700,
                   color: AppColors.error,
@@ -392,7 +392,7 @@ class RateOrderSubmitBar extends StatelessWidget {
           ),
           child: Text(
             'Submit Review',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(15),
               fontWeight: FontWeight.w700,
             ),
@@ -506,7 +506,7 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
           Text(
             'Rate ${widget.storeName}',
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(18),
               fontWeight: FontWeight.w800,
               color: AppColors.homeNavy,
@@ -516,7 +516,7 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
           Text(
             'Tap a star and send your review',
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
@@ -550,14 +550,14 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
             controller: _commentController,
             enabled: !_submitting,
             maxLines: 3,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textPrimary,
             ),
             decoration: InputDecoration(
               hintText: 'Write a comment (optional)',
-              hintStyle: GoogleFonts.inter(
+              hintStyle: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w400,
                 color: AppColors.textMuted,
@@ -585,7 +585,7 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
             onPressed: _submitting ? null : () => Navigator.of(context).pop(),
             child: Text(
               'Not now',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w600,
                 color: AppColors.textMuted,
@@ -620,7 +620,7 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
                     )
                   : Text(
                       'Submit review',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(14),
                         fontWeight: FontWeight.w700,
                       ),

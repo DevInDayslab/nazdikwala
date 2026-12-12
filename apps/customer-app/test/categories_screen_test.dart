@@ -66,7 +66,9 @@ void main() {
     expect(find.text('Stores in spotlight'), findsOneWidget);
   });
 
-  testWidgets('shows browse skeleton while API categories load', (tester) async {
+  testWidgets('shows browse skeleton while API categories load', (
+    tester,
+  ) async {
     await setPhoneSize(tester);
     AppConfig.useApiOverride = true;
     addTearDown(() => AppConfig.useApiOverride = null);
@@ -88,12 +90,12 @@ void main() {
         discoveryCategoriesProvider('SHOP').overrideWith((ref) async {
           return completer.future;
         }),
-        discoveryCategoriesProvider('SERVICE_PROVIDER').overrideWith(
-          (ref) async => const <DiscoveryCategory>[],
-        ),
-        discoveryResultProvider(shopsDiscoveryParams).overrideWith(
-          (ref) async => const DiscoveryResult(),
-        ),
+        discoveryCategoriesProvider(
+          'SERVICE_PROVIDER',
+        ).overrideWith((ref) async => const <DiscoveryCategory>[]),
+        discoveryResultProvider(
+          shopsDiscoveryParams,
+        ).overrideWith((ref) async => const DiscoveryResult()),
       ],
     );
     await tester.pump();
@@ -129,14 +131,12 @@ void main() {
             ),
           ],
         ),
-        discoveryCategoriesProvider('SERVICE_PROVIDER').overrideWith(
-          (ref) async => const <DiscoveryCategory>[],
-        ),
+        discoveryCategoriesProvider(
+          'SERVICE_PROVIDER',
+        ).overrideWith((ref) async => const <DiscoveryCategory>[]),
         discoveryResultProvider(shopsDiscoveryParams).overrideWith(
           (ref) async => const DiscoveryResult(
-            vendors: [
-              DiscoveryVendor(id: 'v1', name: 'Corner Store'),
-            ],
+            vendors: [DiscoveryVendor(id: 'v1', name: 'Corner Store')],
           ),
         ),
       ],
@@ -175,12 +175,12 @@ void main() {
             ),
           ],
         ),
-        discoveryCategoriesProvider('SERVICE_PROVIDER').overrideWith(
-          (ref) async => const <DiscoveryCategory>[],
-        ),
-        discoveryResultProvider(shopsDiscoveryParams).overrideWith(
-          (ref) async => const DiscoveryResult(),
-        ),
+        discoveryCategoriesProvider(
+          'SERVICE_PROVIDER',
+        ).overrideWith((ref) async => const <DiscoveryCategory>[]),
+        discoveryResultProvider(
+          shopsDiscoveryParams,
+        ).overrideWith((ref) async => const DiscoveryResult()),
       ],
     );
     await tester.pump();

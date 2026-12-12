@@ -255,7 +255,7 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
                         ? Center(
                             child: Text(
                               'No products match these filters',
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(13),
                                 color: AppColors.textSecondary,
                               ),

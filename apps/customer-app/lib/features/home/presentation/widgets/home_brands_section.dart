@@ -38,7 +38,7 @@ class HomeBrandsSection extends StatelessWidget {
             children: [
               Text(
                 'All brands',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(18),
                   fontWeight: FontWeight.w800,
                   color: AppColors.navy,
@@ -120,7 +120,7 @@ class _BrandChip extends StatelessWidget {
       child: Text(
         brand.name,
         maxLines: 1,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(11),
           fontWeight: FontWeight.w800,
           color: AppColors.navy,
@@ -190,7 +190,7 @@ class _BrandChip extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(11),
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,

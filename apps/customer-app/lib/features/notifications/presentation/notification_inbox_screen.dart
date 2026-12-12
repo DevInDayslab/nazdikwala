@@ -136,7 +136,7 @@ class _InboxTile extends StatelessWidget {
                             item.title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(14),
                               fontWeight: unread
                                   ? FontWeight.w800
@@ -149,7 +149,7 @@ class _InboxTile extends StatelessWidget {
                           HGapPx(8),
                           Text(
                             time,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(11),
                               color: AppColors.textMuted,
                             ),
@@ -163,7 +163,7 @@ class _InboxTile extends StatelessWidget {
                         item.body,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(13),
                           color: AppColors.textSecondary,
                           height: 1.4,

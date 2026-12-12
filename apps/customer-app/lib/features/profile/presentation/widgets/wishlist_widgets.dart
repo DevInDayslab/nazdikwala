@@ -99,7 +99,7 @@ class WishlistSavedToast extends StatelessWidget {
           Expanded(
             child: Text(
               'Saved to wishlist',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w600,
                 color: Colors.white,
@@ -116,7 +116,7 @@ class WishlistSavedToast extends StatelessWidget {
             ),
             child: Text(
               'See all items',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w700,
                 color: _addGreen,
@@ -220,7 +220,7 @@ class WishlistProductCard extends StatelessWidget {
                     item.quantityLabel ?? '1 unit',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textSecondary,
@@ -244,7 +244,7 @@ class WishlistProductCard extends StatelessWidget {
                 children: [
                   Text(
                     item.displaySalePrice,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(16),
                       fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
@@ -254,7 +254,7 @@ class WishlistProductCard extends StatelessWidget {
                     HGapPx(6),
                     Text(
                       item.displayMrp,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(12),
                         fontWeight: FontWeight.w500,
                         color: AppColors.textMuted,
@@ -271,7 +271,7 @@ class WishlistProductCard extends StatelessWidget {
                 '${item.discountPercent}% OFF on MRP',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(11),
                   fontWeight: FontWeight.w600,
                   color: _promoBlue,
@@ -283,7 +283,7 @@ class WishlistProductCard extends StatelessWidget {
               item.name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
@@ -295,7 +295,7 @@ class WishlistProductCard extends StatelessWidget {
               item.storeName,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(11),
                 fontWeight: FontWeight.w500,
                 color: AppColors.textMuted,
@@ -332,7 +332,7 @@ class _AddButton extends StatelessWidget {
           ),
           child: Text(
             'ADD',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(12),
               fontWeight: FontWeight.w800,
               color: _addGreen,
@@ -371,7 +371,7 @@ class _QtyStepper extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: r.rw(6)),
             child: Text(
               '$quantity',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(12),
                 fontWeight: FontWeight.w800,
                 color: Colors.white,

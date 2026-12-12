@@ -96,7 +96,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
         (order.paymentStatus == OrderPaymentStatus.disputed ||
             order.paymentMode == OrderPaymentMode.directUpi);
 
-    final actionLabelStyle = GoogleFonts.inter(
+    final actionLabelStyle = GoogleFonts.figtree(
       fontSize: r.sp(13),
       fontWeight: FontWeight.w700,
     );

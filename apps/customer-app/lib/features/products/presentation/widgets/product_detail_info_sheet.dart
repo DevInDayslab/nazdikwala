@@ -69,7 +69,7 @@ class ProductDetailInfoSheet extends StatelessWidget {
                     HGapPx(4),
                     Text(
                       '${product.rating.toStringAsFixed(1)} (${product.reviewCountLabel})',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(12),
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -100,7 +100,7 @@ class ProductDetailInfoSheet extends StatelessWidget {
                       HGapPx(4),
                       Text(
                         'Verified',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(11),
                           fontWeight: FontWeight.w700,
                           color: AppColors.promoGreen,
@@ -115,7 +115,7 @@ class ProductDetailInfoSheet extends StatelessWidget {
           VGapPx(12),
           Text(
             product.name,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(20),
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
@@ -125,7 +125,7 @@ class ProductDetailInfoSheet extends StatelessWidget {
           VGapPx(6),
           Text(
             product.netQuantityDisplay,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
@@ -143,7 +143,7 @@ class ProductDetailInfoSheet extends StatelessWidget {
             ),
             child: Text(
               product.salePrice,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(18),
                 fontWeight: FontWeight.w800,
                 color: Colors.white,
@@ -157,7 +157,7 @@ class ProductDetailInfoSheet extends StatelessWidget {
             children: [
               Text(
                 'MRP ${product.mrp} (incl. of all taxes)',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w500,
                   color: AppColors.textMuted,
@@ -166,7 +166,7 @@ class ProductDetailInfoSheet extends StatelessWidget {
               if (product.savingsLabel.isNotEmpty)
                 Text(
                   product.savingsLabel,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w800,
                     color: AppColors.promoGreen,
@@ -212,7 +212,7 @@ class ProductDetailInfoSheet extends StatelessWidget {
                         'View all ${product.seller.name} products',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(13),
                           fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
@@ -296,7 +296,7 @@ class _DealTimerState extends State<_DealTimer> {
           HGapPx(8),
           Text(
             'Deal expires in',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(12),
               fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
@@ -305,7 +305,7 @@ class _DealTimerState extends State<_DealTimer> {
           const Spacer(),
           Text(
             '$hours:$minutes:$seconds',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w800,
               color: AppColors.brandOrange,

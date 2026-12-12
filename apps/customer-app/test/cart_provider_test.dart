@@ -233,16 +233,16 @@ void main() {
   test('collapseCartLines keeps the last row per product', () {
     const seller = 'shop-1';
     CartLineItem line(int qty) => CartLineItem(
-          productId: 'butter-chicken',
-          productName: 'Butter Chicken',
-          sellerId: seller,
-          sellerName: 'Punjabi Dhaba',
-          unitPrice: 220,
-          mrp: 260,
-          quantity: qty,
-          imageColor: Color(0xFF7C2D12),
-          placeholderIcon: LucideIcons.package,
-        );
+      productId: 'butter-chicken',
+      productName: 'Butter Chicken',
+      sellerId: seller,
+      sellerName: 'Punjabi Dhaba',
+      unitPrice: 220,
+      mrp: 260,
+      quantity: qty,
+      imageColor: Color(0xFF7C2D12),
+      placeholderIcon: LucideIcons.package,
+    );
 
     final collapsed = collapseCartLines([line(9), line(10), line(12)]);
     expect(collapsed.length, 1);
@@ -250,32 +250,35 @@ void main() {
   });
 
   group('local persistence', () {
-    test('cart reloads from SharedPreferences after provider dispose', () async {
-      AppConfig.useApiOverride = true;
+    test(
+      'cart reloads from SharedPreferences after provider dispose',
+      () async {
+        AppConfig.useApiOverride = true;
 
-      final prefs = await mockCustomerPrefs();
-      final container = ProviderContainer(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-      );
-      addTearDown(container.dispose);
+        final prefs = await mockCustomerPrefs();
+        final container = ProviderContainer(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        );
+        addTearDown(container.dispose);
 
-      final notifier = container.read(cartProvider.notifier);
-      await notifier.clearCart();
-      notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
-      await Future<void>.delayed(Duration.zero);
-      await Future<void>.delayed(Duration.zero);
+        final notifier = container.read(cartProvider.notifier);
+        await notifier.clearCart();
+        notifier.addProduct(ProductsMockData.detailFor('iphone-15'));
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
 
-      container.dispose();
+        container.dispose();
 
-      final reloaded = ProviderContainer(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-      );
-      addTearDown(reloaded.dispose);
+        final reloaded = ProviderContainer(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        );
+        addTearDown(reloaded.dispose);
 
-      final cart = reloaded.read(cartProvider);
-      expect(cart.items, hasLength(1));
-      expect(cart.items.single.productId, 'iphone-15');
-    });
+        final cart = reloaded.read(cartProvider);
+        expect(cart.items, hasLength(1));
+        expect(cart.items.single.productId, 'iphone-15');
+      },
+    );
 
     test('cart local store round-trips line items', () async {
       final prefs = await mockCustomerPrefs();

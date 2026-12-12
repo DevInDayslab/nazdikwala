@@ -211,7 +211,7 @@ class _HeroOverlayCopy extends StatelessWidget {
           key: const Key('product-detail-hero-title'),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(20),
             fontWeight: FontWeight.w800,
             height: 1.2,
@@ -230,7 +230,7 @@ class _HeroOverlayCopy extends StatelessWidget {
           '${product.salePrice}  ·  ${product.netQuantityDisplay}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(13),
             fontWeight: FontWeight.w600,
             color: Colors.white.withValues(alpha: 0.92),

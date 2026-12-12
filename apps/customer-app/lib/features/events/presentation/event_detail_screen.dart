@@ -39,7 +39,7 @@ class EventDetailScreen extends ConsumerWidget {
                   Expanded(
                     child: Text(
                       'Event',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(18),
                         fontWeight: FontWeight.w800,
                       ),
@@ -143,7 +143,7 @@ class _EventDetailBodyState extends ConsumerState<_EventDetailBody> {
       children: [
         Text(
           event.title,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(22),
             fontWeight: FontWeight.w800,
           ),
@@ -151,7 +151,7 @@ class _EventDetailBodyState extends ConsumerState<_EventDetailBody> {
         VGapPx(8),
         Text(
           event.statusLabel,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(12),
             fontWeight: FontWeight.w700,
             color: AppColors.homeNavActive,
@@ -160,7 +160,7 @@ class _EventDetailBodyState extends ConsumerState<_EventDetailBody> {
         VGapPx(8),
         Text(
           event.venueName,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(14),
             color: AppColors.textSecondary,
           ),
@@ -169,7 +169,7 @@ class _EventDetailBodyState extends ConsumerState<_EventDetailBody> {
           VGapPx(4),
           Text(
             event.address!,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               color: AppColors.textMuted,
             ),
@@ -178,7 +178,7 @@ class _EventDetailBodyState extends ConsumerState<_EventDetailBody> {
         VGapPx(8),
         Text(
           event.startsAt.toLocal().toString(),
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(13),
             fontWeight: FontWeight.w600,
           ),
@@ -187,7 +187,7 @@ class _EventDetailBodyState extends ConsumerState<_EventDetailBody> {
           VGapPx(16),
           Text(
             event.description!,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(14),
               color: AppColors.textSecondary,
             ),
@@ -196,7 +196,7 @@ class _EventDetailBodyState extends ConsumerState<_EventDetailBody> {
         VGapPx(20),
         Text(
           '${event.priceLabel} per ticket',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(16),
             fontWeight: FontWeight.w800,
           ),
@@ -212,7 +212,7 @@ class _EventDetailBodyState extends ConsumerState<_EventDetailBody> {
             ),
             Text(
               '$_quantity',
-              style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+              style: GoogleFonts.figtree(fontWeight: FontWeight.w700),
             ),
             IconButton(
               onPressed: _quantity < 10

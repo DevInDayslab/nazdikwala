@@ -81,7 +81,7 @@ class _OfferBanner extends StatelessWidget {
                   offer.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(15),
                     fontWeight: FontWeight.w800,
                     color: AppColors.brandOrange,
@@ -93,7 +93,7 @@ class _OfferBanner extends StatelessWidget {
                     offer.subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textSecondary,
@@ -154,7 +154,7 @@ class ShopDetailLinkRow extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(15),
                         fontWeight: FontWeight.w700,
                         color: AppColors.navy,
@@ -164,7 +164,7 @@ class ShopDetailLinkRow extends StatelessWidget {
                       VGapPx(4),
                       Text(
                         subtitle!,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(12),
                           fontWeight: FontWeight.w400,
                           color: AppColors.textMuted,
@@ -214,7 +214,7 @@ class _ShopDetailAboutSectionState extends State<ShopDetailAboutSection> {
       children: [
         Text(
           'About ${widget.shopName}',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(16),
             fontWeight: FontWeight.w800,
             color: AppColors.textPrimary,
@@ -236,7 +236,7 @@ class _ShopDetailAboutSectionState extends State<ShopDetailAboutSection> {
                 widget.about,
                 maxLines: _expanded ? null : 4,
                 overflow: _expanded ? null : TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   fontWeight: FontWeight.w400,
                   color: AppColors.textSecondary,
@@ -249,7 +249,7 @@ class _ShopDetailAboutSectionState extends State<ShopDetailAboutSection> {
                   onTap: () => setState(() => _expanded = !_expanded),
                   child: Text(
                     _expanded ? 'less' : 'more',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(13),
                       fontWeight: FontWeight.w700,
                       color: AppColors.homeNavActive,
@@ -282,7 +282,7 @@ class ShopDetailGallerySection extends StatelessWidget {
       children: [
         Text(
           'Gallery',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(16),
             fontWeight: FontWeight.w800,
             color: AppColors.textPrimary,
@@ -317,7 +317,7 @@ class ShopDetailGallerySection extends StatelessWidget {
                       item.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(11),
                         fontWeight: FontWeight.w600,
                         color: AppColors.textSecondary,
@@ -388,7 +388,7 @@ class ShopDetailRatingsSection extends StatelessWidget {
                   HGapPx(12),
                   Text(
                     rating == 0 ? '—' : '${rating.toStringAsFixed(1)}/5',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(22),
                       fontWeight: FontWeight.w800,
                       color: AppColors.navy,
@@ -398,7 +398,7 @@ class ShopDetailRatingsSection extends StatelessWidget {
                   Expanded(
                     child: Text(
                       'Based on ${shop.reviewCount ?? '0'} ratings',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(14),
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -471,7 +471,7 @@ class _ReviewAvatar extends StatelessWidget {
             alignment: Alignment.center,
             child: Text(
               review.initials,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(18),
                 fontWeight: FontWeight.w800,
                 color: Colors.white,
@@ -494,7 +494,7 @@ class _ReviewAvatar extends StatelessWidget {
                 ),
                 child: Text(
                   review.rating.toStringAsFixed(1),
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(9),
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
@@ -537,7 +537,7 @@ class _ReviewHighlightCard extends StatelessWidget {
                   'Review highlights',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
@@ -560,7 +560,7 @@ class _ReviewHighlightCard extends StatelessWidget {
           VGapPx(8),
           Text(
             text,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w400,
               color: AppColors.textSecondary,
@@ -696,7 +696,7 @@ class _CategoryChips extends StatelessWidget {
                 ),
                 child: Text(
                   value ?? 'All',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     color: isSelected ? Colors.white : AppColors.navy,
@@ -748,7 +748,7 @@ class _ShopCatalogueEmpty extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(19),
               fontWeight: FontWeight.w800,
               color: AppColors.navy,
@@ -758,7 +758,7 @@ class _ShopCatalogueEmpty extends StatelessWidget {
           Text(
             "This shop hasn't added anything here yet. Check back soon, or ask them directly.",
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
@@ -772,7 +772,7 @@ class _ShopCatalogueEmpty extends StatelessWidget {
               icon: Icon(LucideIcons.messageCircle, size: r.sp(18)),
               label: Text(
                 'Chat with shop',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(15),
                   fontWeight: FontWeight.w700,
                 ),
@@ -1014,7 +1014,7 @@ class _MenuCarouselCard extends StatelessWidget {
               product.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
@@ -1024,7 +1024,7 @@ class _MenuCarouselCard extends StatelessWidget {
             VGapPx(2),
             Text(
               product.price,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(12),
                 fontWeight: FontWeight.w600,
                 color: AppColors.textMuted,
@@ -1057,7 +1057,7 @@ class ShopDetailSimilarSection extends StatelessWidget {
             Expanded(
               child: Text(
                 'More like this',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(16),
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
@@ -1139,7 +1139,7 @@ class _SimilarShopCard extends StatelessWidget {
                             shop.offer!,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(9),
                               fontWeight: FontWeight.w700,
                               color: Colors.white,
@@ -1163,7 +1163,7 @@ class _SimilarShopCard extends StatelessWidget {
                         ),
                         child: Text(
                           'delivery',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(9),
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
@@ -1178,7 +1178,7 @@ class _SimilarShopCard extends StatelessWidget {
                 shop.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
@@ -1198,7 +1198,7 @@ class _SimilarShopCard extends StatelessWidget {
                       '${shop.rating?.toStringAsFixed(1) ?? '—'} (${shop.reviewCount ?? '0'})',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(11),
                         fontWeight: FontWeight.w600,
                         color: AppColors.textSecondary,
@@ -1215,7 +1215,7 @@ class _SimilarShopCard extends StatelessWidget {
                 ].join(', '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(11),
                   fontWeight: FontWeight.w500,
                   color: AppColors.textMuted,
@@ -1337,7 +1337,7 @@ class _ShopProductTile extends ConsumerWidget {
             product.name,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(12.5),
               fontWeight: FontWeight.w500,
               color: AppColors.navy,
@@ -1348,7 +1348,7 @@ class _ShopProductTile extends ConsumerWidget {
           Text(
             product.price,
             maxLines: 1,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(14),
               fontWeight: FontWeight.w800,
               color: AppColors.navy,
@@ -1387,7 +1387,7 @@ class _ShopProductTile extends ConsumerWidget {
                       ),
                       child: Text(
                         'ADD',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(12),
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.4,
@@ -1441,7 +1441,7 @@ class _QuantityStepper extends StatelessWidget {
             child: Text(
               '$quantity',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(14),
                 fontWeight: FontWeight.w800,
                 color: Colors.white,

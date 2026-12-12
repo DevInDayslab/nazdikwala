@@ -203,7 +203,7 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
                       : _lateNightSelected
                       ? 'Late Night Deals'
                       : 'Shops Near You',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(22),
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
@@ -218,7 +218,7 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
                       : _lateNightSelected
                       ? 'Shops open late near you'
                       : 'Find the best shops around you',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     fontWeight: FontWeight.w400,
                     color: AppColors.textMuted,
@@ -581,7 +581,7 @@ class _EmptyState extends StatelessWidget {
                   ? 'No late-night shops nearby yet'
                   : 'No shops found nearby',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(15),
                 fontWeight: FontWeight.w600,
                 color: AppColors.textSecondary,
@@ -593,7 +593,7 @@ class _EmptyState extends StatelessWidget {
                   ? 'Shops that stay open late will show up here.'
                   : 'Try widening your search or check your connection.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 color: AppColors.textMuted,
               ),

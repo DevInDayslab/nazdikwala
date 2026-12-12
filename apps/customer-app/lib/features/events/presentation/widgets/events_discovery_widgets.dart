@@ -37,7 +37,7 @@ class EventsDiscoveryHeader extends StatelessWidget {
               children: [
                 Text(
                   'Fun & Events',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(22),
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
@@ -47,7 +47,7 @@ class EventsDiscoveryHeader extends StatelessWidget {
                 const VGapPx(2),
                 Text(
                   'Discover events, activities & experiences near you',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     color: AppColors.textMuted,
                     height: 1.3,
@@ -105,7 +105,7 @@ class _NearbyPill extends StatelessWidget {
                   text,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,
@@ -168,7 +168,7 @@ class EventsHeroCard extends StatelessWidget {
                   children: [
                     Text(
                       'Discover Fun Around You',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(18),
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
@@ -177,7 +177,7 @@ class EventsHeroCard extends StatelessWidget {
                     VGapPx(r.rh(6)),
                     Text(
                       'Events, activities, meetups and more nearby.',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(13),
                         color: AppColors.textSecondary,
                         height: 1.35,
@@ -200,7 +200,7 @@ class EventsHeroCard extends StatelessWidget {
                       icon: Icon(LucideIcons.arrowRight, size: r.iconSm),
                       label: Text(
                         'Explore Events',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontWeight: FontWeight.w700,
                           fontSize: r.sp(13),
                         ),
@@ -403,7 +403,7 @@ class _OutlineChip extends StatelessWidget {
               HGapPx(r.rw(6)),
               Text(
                 label,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
@@ -436,7 +436,7 @@ class EventsSectionTitle extends StatelessWidget {
       padding: r.screenPadding.copyWith(top: r.rh(18), bottom: r.rh(10)),
       child: Text(
         'Upcoming Events',
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(17),
           fontWeight: FontWeight.w800,
           color: AppColors.textPrimary,
@@ -507,7 +507,7 @@ class EventDiscoveryCard extends StatelessWidget {
                               event.title,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(14),
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.textPrimary,
@@ -521,7 +521,7 @@ class EventDiscoveryCard extends StatelessWidget {
                       VGapPx(r.rh(4)),
                       Text(
                         event.venueName,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(12),
                           color: AppColors.textMuted,
                         ),
@@ -578,7 +578,7 @@ class _StatusBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(10),
           fontWeight: FontWeight.w700,
           color: fg,
@@ -607,7 +607,7 @@ class _MetaRow extends StatelessWidget {
             text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(11),
               color: AppColors.textSecondary,
             ),

@@ -158,7 +158,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                         child: Text(
                           AppConstants.tagline,
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             color: AppColors.textSecondary,
                             fontSize: r.sp(14),
                             fontWeight: FontWeight.w500,

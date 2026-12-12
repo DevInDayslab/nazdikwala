@@ -47,7 +47,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: JobListingCard(job: listing(isSponsored: false), onApply: () {}),
+          body: JobListingCard(
+            job: listing(isSponsored: false),
+            onApply: () {},
+          ),
         ),
       ),
     );

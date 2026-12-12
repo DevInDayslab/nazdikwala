@@ -89,7 +89,7 @@ class _ServiceCard extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(12),
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
@@ -103,7 +103,7 @@ class _ServiceCard extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(11),
                 fontWeight: FontWeight.w500,
                 color: AppColors.textMuted,

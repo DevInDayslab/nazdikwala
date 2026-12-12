@@ -69,7 +69,7 @@ class _TicketQrBody extends StatelessWidget {
                     Expanded(
                       child: Text(
                         ticket.eventTitle ?? 'Event',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(19),
                           fontWeight: FontWeight.w800,
                           color: Colors.white,
@@ -100,7 +100,7 @@ class _TicketQrBody extends StatelessWidget {
                         children: [
                           Text(
                             'Ticket code',
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(12),
                               color: AppColors.textMuted,
                             ),
@@ -108,7 +108,7 @@ class _TicketQrBody extends StatelessWidget {
                           VGapPx(2),
                           Text(
                             ticket.ticketCode,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(15),
                               fontWeight: FontWeight.w800,
                               color: AppColors.navy,
@@ -159,7 +159,7 @@ class _TicketQrBody extends StatelessWidget {
                 child: Text(
                   'Show this QR at the gate. Each person needs their own ticket.',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     color: AppColors.textSecondary,
                     height: 1.45,

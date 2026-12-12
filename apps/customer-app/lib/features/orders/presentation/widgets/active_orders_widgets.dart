@@ -306,7 +306,7 @@ class OrderProgressTracker extends StatelessWidget {
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(9),
                   fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
                   color: isCurrent
@@ -401,7 +401,7 @@ class _DriverRow extends StatelessWidget {
             children: [
               Text(
                 driver.name,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
@@ -410,7 +410,7 @@ class _DriverRow extends StatelessWidget {
               VGapPx(2),
               Text(
                 driver.vehicleInfo,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w500,
                   color: AppColors.textMuted,

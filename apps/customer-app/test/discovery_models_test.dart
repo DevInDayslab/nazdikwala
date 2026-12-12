@@ -14,28 +14,31 @@ void main() {
     expect(vendor.distanceMeters, 151);
   });
 
-  test('DiscoveryVendor parses matchLabel, isSponsored, and matchedProduct', () {
-    final vendor = DiscoveryVendor.fromJson({
-      'id': 'vendor-2',
-      'name': 'Shiv Electronics',
-      'rating': 4.8,
-      'distance': '180 m',
-      'isSponsored': true,
-      'matchLabel': 'Exact Match',
-      'matchedProduct': {
-        'id': 'product-1',
-        'name': 'iPhone 15',
-        'priceMinor': 6999900,
-        'mrpMinor': 7999900,
-      },
-    });
+  test(
+    'DiscoveryVendor parses matchLabel, isSponsored, and matchedProduct',
+    () {
+      final vendor = DiscoveryVendor.fromJson({
+        'id': 'vendor-2',
+        'name': 'Shiv Electronics',
+        'rating': 4.8,
+        'distance': '180 m',
+        'isSponsored': true,
+        'matchLabel': 'Exact Match',
+        'matchedProduct': {
+          'id': 'product-1',
+          'name': 'iPhone 15',
+          'priceMinor': 6999900,
+          'mrpMinor': 7999900,
+        },
+      });
 
-    expect(vendor.isSponsored, isTrue);
-    expect(vendor.matchLabel, 'Exact Match');
-    expect(vendor.matchedProduct?.id, 'product-1');
-    expect(vendor.matchedProduct?.vendorId, 'vendor-2');
-    expect(vendor.matchedProduct?.name, 'iPhone 15');
-  });
+      expect(vendor.isSponsored, isTrue);
+      expect(vendor.matchLabel, 'Exact Match');
+      expect(vendor.matchedProduct?.id, 'product-1');
+      expect(vendor.matchedProduct?.vendorId, 'vendor-2');
+      expect(vendor.matchedProduct?.name, 'iPhone 15');
+    },
+  );
 
   test('SearchResult.fromDiscovery preserves vendor order and products', () {
     final discovery = DiscoveryResult(
@@ -95,11 +98,7 @@ void main() {
       ),
     );
     final unlabeled = VendorUiMapper.toSearchResultFromVendor(
-      const DiscoveryVendor(
-        id: 'v2',
-        name: 'Local Kirana',
-        rating: 4.9,
-      ),
+      const DiscoveryVendor(id: 'v2', name: 'Local Kirana', rating: 4.9),
     );
 
     expect(labeled.badge, SearchResultBadgeType.topRatedSeller);

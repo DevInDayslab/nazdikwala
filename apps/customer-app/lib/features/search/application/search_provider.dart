@@ -92,10 +92,7 @@ class DebouncedSearchQueryNotifier extends Notifier<String> {
     return '';
   }
 
-  void setQuery(
-    String query, {
-    Duration delay = searchDebounceDuration,
-  }) {
+  void setQuery(String query, {Duration delay = searchDebounceDuration}) {
     final trimmed = query.trim();
     _timer?.cancel();
     if (trimmed.isEmpty) {

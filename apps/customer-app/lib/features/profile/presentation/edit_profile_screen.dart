@@ -145,7 +145,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   padding: EdgeInsets.symmetric(horizontal: r.rw(12)),
                   child: Text(
                     'Gender',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(16),
                       fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
@@ -158,7 +158,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   return ListTile(
                     title: Text(
                       option,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(14),
                         fontWeight: isSelected
                             ? FontWeight.w700
@@ -452,7 +452,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         onPressed: _confirmDeleteAccount,
                         child: Text(
                           'Delete account',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(15),
                             fontWeight: FontWeight.w600,
                             color: AppColors.error,

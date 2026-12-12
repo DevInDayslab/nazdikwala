@@ -86,7 +86,7 @@ class ChatHeader extends StatelessWidget {
                             conversation.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(16),
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
@@ -96,7 +96,7 @@ class ChatHeader extends StatelessWidget {
                             VGapPx(3),
                             Text(
                               conversation.presenceLabel,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(11),
                                 fontWeight: FontWeight.w500,
                                 color: conversation.isOnline

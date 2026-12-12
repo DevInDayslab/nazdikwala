@@ -383,7 +383,7 @@ class ChatQuickReplies extends StatelessWidget {
                         text,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(11),
                           fontWeight: FontWeight.w500,
                           color: AppColors.navy,
@@ -440,7 +440,7 @@ class ChatEmptyThreadState extends StatelessWidget {
             Text(
               'Chat with ${conversation.title}',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(19),
                 fontWeight: FontWeight.w800,
                 color: AppColors.navy,
@@ -452,7 +452,7 @@ class ChatEmptyThreadState extends StatelessWidget {
                   ? 'Ask about items, timings or prices.'
                   : 'Send a message to begin the conversation.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(14),
                 fontWeight: FontWeight.w500,
                 color: AppColors.textSecondary,

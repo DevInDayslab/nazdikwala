@@ -4,11 +4,7 @@ import '../constants/app_constants.dart';
 import '../theme/app_responsive.dart';
 
 class AppLogo extends StatelessWidget {
-  const AppLogo({
-    super.key,
-    this.sizeFraction = 0.185,
-    this.size,
-  });
+  const AppLogo({super.key, this.sizeFraction = 0.185, this.size});
 
   final double sizeFraction;
   final double? size;
@@ -29,10 +25,7 @@ class AppLogo extends StatelessWidget {
 }
 
 class HomeBrandTitle extends StatelessWidget {
-  const HomeBrandTitle({
-    super.key,
-    this.fontSizeDesign = 28,
-  });
+  const HomeBrandTitle({super.key, this.fontSizeDesign = 28});
 
   final double fontSizeDesign;
 

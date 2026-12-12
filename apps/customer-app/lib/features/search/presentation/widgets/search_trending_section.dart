@@ -36,7 +36,7 @@ class SearchTrendingSection extends StatelessWidget {
                   onTap: () => onSelect?.call(tag),
                   child: Text(
                     tag.label,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(14),
                       fontWeight: FontWeight.w600,
                       color: AppColors.homeNavActive,

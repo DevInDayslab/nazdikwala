@@ -46,7 +46,9 @@ Future<void> completeOnboardingSession(
   await ref.read(onboardingProvider.notifier).completeOnboarding();
   if (AppConfig.useApi) {
     unawaited(
-      ref.read(profileProvider.notifier).updateNotificationPreferences(
+      ref
+          .read(profileProvider.notifier)
+          .updateNotificationPreferences(
             orderUpdates: true,
             offersAndDeals: true,
             smsAlerts: notificationsEnabled,
@@ -64,8 +66,9 @@ Future<void> advanceOnboarding(
   var locationAllowed = false;
   var notificationsAllowed = false;
   try {
-    locationAllowed =
-        await ref.read(locationServiceProvider).hasUsablePermission();
+    locationAllowed = await ref
+        .read(locationServiceProvider)
+        .hasUsablePermission();
   } on Object {
     locationAllowed = false;
   }

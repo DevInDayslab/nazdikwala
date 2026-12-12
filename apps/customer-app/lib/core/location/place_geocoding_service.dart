@@ -25,7 +25,7 @@ abstract class PlaceGeocodingService {
 
 class PlatformPlaceGeocodingService implements PlaceGeocodingService {
   PlatformPlaceGeocodingService({Geocoding? geocoding})
-      : _geocoding = geocoding ?? Geocoding();
+    : _geocoding = geocoding ?? Geocoding();
 
   static const _maxResults = 8;
 

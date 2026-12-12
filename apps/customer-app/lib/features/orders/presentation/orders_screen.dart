@@ -191,7 +191,7 @@ class _SectionLabel extends StatelessWidget {
       padding: r.screenPadding.copyWith(top: 0, bottom: r.rh(10)),
       child: Text(
         label,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(13),
           fontWeight: FontWeight.w700,
           color: AppColors.textMuted,

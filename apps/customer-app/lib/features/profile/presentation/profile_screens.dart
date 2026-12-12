@@ -435,7 +435,7 @@ class _FavoriteShopCard extends StatelessWidget {
                       shop.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(15),
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -448,7 +448,7 @@ class _FavoriteShopCard extends StatelessWidget {
                           : (shop.nazdikwalaId ?? 'Saved shop'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(12),
                         color: AppColors.textMuted,
                       ),
@@ -510,7 +510,7 @@ class HelpCenterScreen extends StatelessWidget {
                     children: [
                       Text(
                         'How can we help?',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(19),
                           fontWeight: FontWeight.w800,
                           color: Colors.white,
@@ -519,7 +519,7 @@ class HelpCenterScreen extends StatelessWidget {
                       VGapPx(6),
                       Text(
                         'Find quick answers below, or reach our team directly.',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(13),
                           color: Colors.white.withValues(alpha: 0.78),
                           height: 1.4,
@@ -570,7 +570,7 @@ class HelpCenterScreen extends StatelessWidget {
           VGapPx(22),
           Text(
             'Frequently asked',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(16),
               fontWeight: FontWeight.w800,
               color: AppColors.navy,
@@ -624,7 +624,7 @@ class _HelpContactTile extends StatelessWidget {
                 VGapPx(10),
                 Text(
                   title,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w800,
                     color: AppColors.navy,
@@ -635,7 +635,7 @@ class _HelpContactTile extends StatelessWidget {
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     color: AppColors.textSecondary,
                   ),
@@ -662,7 +662,7 @@ class TermsScreen extends StatelessWidget {
         padding: r.screenPadding.copyWith(top: r.rh(12), bottom: r.rh(24)),
         child: Text(
           LegalContent.terms,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(13),
             height: 1.6,
             color: AppColors.textSecondary,
@@ -718,7 +718,7 @@ class _SavedAddressesEmpty extends StatelessWidget {
             Text(
               'No saved addresses',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(16),
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
@@ -728,7 +728,7 @@ class _SavedAddressesEmpty extends StatelessWidget {
             Text(
               'Add an address for faster checkout',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w400,
                 color: AppColors.textMuted,
@@ -748,7 +748,7 @@ class _SavedAddressesEmpty extends StatelessWidget {
               icon: Icon(LucideIcons.plus, size: r.sp(16), color: Colors.white),
               label: Text(
                 'Add address',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
@@ -804,7 +804,7 @@ class _AddAddressTile extends StatelessWidget {
               HGapPx(12),
               Text(
                 'Add new address',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w600,
                   color: AppColors.homeNavActive,
@@ -899,7 +899,7 @@ class _AddressCard extends StatelessWidget {
                                     address.label,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.inter(
+                                    style: GoogleFonts.figtree(
                                       fontSize: r.sp(14),
                                       fontWeight: FontWeight.w700,
                                       color: AppColors.textPrimary,
@@ -922,7 +922,7 @@ class _AddressCard extends StatelessWidget {
                                     ),
                                     child: Text(
                                       'Default',
-                                      style: GoogleFonts.inter(
+                                      style: GoogleFonts.figtree(
                                         fontSize: r.sp(10),
                                         fontWeight: FontWeight.w700,
                                         color: AppColors.homeNavActive,
@@ -935,7 +935,7 @@ class _AddressCard extends StatelessWidget {
                             VGapPx(6),
                             Text(
                               address.fullLine,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(12),
                                 fontWeight: FontWeight.w400,
                                 color: AppColors.textSecondary,
@@ -1025,7 +1025,7 @@ PopupMenuItem<_AddressAction> _addressMenuItem(
         HGapPx(10),
         Text(
           label,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(13),
             fontWeight: FontWeight.w500,
             color: color,
@@ -1168,7 +1168,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
             VGapPx(16),
             Text(
               widget.address == null ? 'Add address' : 'Edit address',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(18),
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
@@ -1232,7 +1232,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                       Expanded(
                         child: Text(
                           'Set as default',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(14),
                             fontWeight: FontWeight.w600,
                             color: AppColors.textPrimary,
@@ -1262,7 +1262,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
               ),
               child: Text(
                 'Save address',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w700,
                 ),
@@ -1307,7 +1307,7 @@ class _AddressSheetField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(12),
             fontWeight: FontWeight.w600,
             color: AppColors.textSecondary,
@@ -1319,7 +1319,7 @@ class _AddressSheetField extends StatelessWidget {
           keyboardType: keyboardType,
           inputFormatters: inputFormatters,
           onChanged: onChanged,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(14),
             fontWeight: FontWeight.w500,
             color: AppColors.textPrimary,
@@ -1327,12 +1327,12 @@ class _AddressSheetField extends StatelessWidget {
           decoration: InputDecoration(
             hintText: hint,
             errorText: errorText,
-            errorStyle: GoogleFonts.inter(
+            errorStyle: GoogleFonts.figtree(
               fontSize: r.sp(11),
               fontWeight: FontWeight.w500,
               color: AppColors.error,
             ),
-            hintStyle: GoogleFonts.inter(
+            hintStyle: GoogleFonts.figtree(
               fontSize: r.sp(14),
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
@@ -1400,7 +1400,7 @@ class _FaqTileState extends State<_FaqTile> {
                   Expanded(
                     child: Text(
                       widget.faq.question,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(14),
                         fontWeight: FontWeight.w700,
                         color: AppColors.navy,
@@ -1428,7 +1428,7 @@ class _FaqTileState extends State<_FaqTile> {
                         padding: EdgeInsets.only(top: r.rh(8)),
                         child: Text(
                           widget.faq.answer,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(13),
                             color: AppColors.textSecondary,
                             height: 1.5,

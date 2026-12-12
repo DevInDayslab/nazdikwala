@@ -66,7 +66,7 @@ class HomeActiveOrderPeekBar extends StatelessWidget {
                             headline,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(14),
                               fontWeight: FontWeight.w800,
                               color: AppColors.textPrimary,
@@ -77,7 +77,7 @@ class HomeActiveOrderPeekBar extends StatelessWidget {
                             status,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(11),
                               fontWeight: FontWeight.w600,
                               color: AppColors.homeNavActive,
@@ -90,7 +90,7 @@ class HomeActiveOrderPeekBar extends StatelessWidget {
                       HGapPx(8),
                       Text(
                         '$eta min',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(11),
                           fontWeight: FontWeight.w700,
                           color: AppColors.textMuted,

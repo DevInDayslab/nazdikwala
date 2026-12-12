@@ -7,11 +7,7 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../data/jobs_models.dart';
 
 class JobListingCard extends StatelessWidget {
-  const JobListingCard({
-    super.key,
-    required this.job,
-    required this.onApply,
-  });
+  const JobListingCard({super.key, required this.job, required this.onApply});
 
   final JobListing job;
   final VoidCallback onApply;
@@ -66,7 +62,7 @@ class JobListingCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.end,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w700,
                       color: AppColors.success,
@@ -92,7 +88,7 @@ class JobListingCard extends StatelessWidget {
                 ),
                 child: Text(
                   'Sponsored',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(9),
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
@@ -106,7 +102,7 @@ class JobListingCard extends StatelessWidget {
             job.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(15),
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
@@ -118,7 +114,7 @@ class JobListingCard extends StatelessWidget {
             job.subtitle,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
@@ -133,7 +129,7 @@ class JobListingCard extends StatelessWidget {
                   job.salaryLabel,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(16),
                     fontWeight: FontWeight.w800,
                     color: AppColors.promoGreen,
@@ -159,7 +155,7 @@ class JobListingCard extends StatelessWidget {
                   ),
                   child: Text(
                     'Apply Now',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(13),
                       fontWeight: FontWeight.w700,
                     ),
@@ -185,7 +181,7 @@ class JobListingCard extends StatelessWidget {
                   icon: Icon(LucideIcons.messageCircle, size: r.sp(14)),
                   label: Text(
                     'WhatsApp',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(13),
                       fontWeight: FontWeight.w700,
                     ),

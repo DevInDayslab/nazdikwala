@@ -43,9 +43,7 @@ Future<void> handleSessionExpired(
   await ref.read(onboardingProvider.notifier).clearStaleSessionFlags();
 
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(message)),
-  );
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   context.go(AppRoutes.welcome);
 }
 

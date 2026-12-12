@@ -36,9 +36,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (context, state) => const Scaffold(
-            body: HomeTopBar(),
-          ),
+          builder: (context, state) => const Scaffold(body: HomeTopBar()),
         ),
         GoRoute(
           path: AppRoutes.messages,
@@ -51,10 +49,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-        child: MaterialApp.router(
-          theme: AppTheme.light,
-          routerConfig: router,
-        ),
+        child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
       ),
     );
     await tester.pump();

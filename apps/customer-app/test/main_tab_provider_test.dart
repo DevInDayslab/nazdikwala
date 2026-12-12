@@ -17,9 +17,9 @@ void main() {
     addTearDown(container.dispose);
 
     expect(container.read(customerMainTabIndexProvider), HomeNavItem.home);
-    container.read(customerMainTabIndexProvider.notifier).setTab(
-          HomeNavItem.search,
-        );
+    container
+        .read(customerMainTabIndexProvider.notifier)
+        .setTab(HomeNavItem.search);
     expect(container.read(customerMainTabIndexProvider), HomeNavItem.search);
   });
 }

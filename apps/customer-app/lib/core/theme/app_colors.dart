@@ -28,6 +28,8 @@ abstract final class AppColors {
   static const navySoft = Color(0xFFEEF0F8);
   static const tabInactive = Color(0xFFF3F4F8);
   static const cardShadow = Color(0x1412184A);
+  static const tile = Color(0xFFF3F4F8);
+  static const pageTint = Color(0xFFF5F6FA);
 
   // Home screen
   static const homeBg = Color(0xFFFFFFFF);

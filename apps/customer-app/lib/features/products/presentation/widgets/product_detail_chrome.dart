@@ -122,7 +122,7 @@ class ProductDetailCompactBar extends StatelessWidget {
                         product.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(16),
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
@@ -133,7 +133,7 @@ class ProductDetailCompactBar extends StatelessWidget {
                         product.salePrice,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(12),
                           fontWeight: FontWeight.w700,
                           color: AppColors.textSecondary,

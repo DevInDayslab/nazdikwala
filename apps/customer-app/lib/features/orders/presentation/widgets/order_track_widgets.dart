@@ -28,7 +28,7 @@ class OrderTrackHeader extends StatelessWidget {
           SizedBox(width: r.headerBackGap),
           Text(
             'Track Order',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(20),
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
@@ -86,7 +86,7 @@ class OrderTrackSummaryCard extends StatelessWidget {
                   order.productName,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(15),
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
@@ -96,7 +96,7 @@ class OrderTrackSummaryCard extends StatelessWidget {
                 VGapPx(6),
                 Text(
                   order.sellerName,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textSecondary,
@@ -105,7 +105,7 @@ class OrderTrackSummaryCard extends StatelessWidget {
                 VGapPx(4),
                 Text(
                   'Order #${order.orderNumber}',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(11),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textMuted,
@@ -174,7 +174,7 @@ class OrderTrackStatusBanner extends StatelessWidget {
               children: [
                 Text(
                   showEta ? 'Estimated arrival' : activeOrderStatusLabel(order),
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w600,
                     color: Colors.white.withValues(alpha: 0.75),
@@ -183,7 +183,7 @@ class OrderTrackStatusBanner extends StatelessWidget {
                 VGapPx(4),
                 Text(
                   showEta ? '$eta min' : activeOrderStatusSubtitle(order),
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(showEta ? 26 : 15),
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
@@ -194,7 +194,7 @@ class OrderTrackStatusBanner extends StatelessWidget {
                   VGapPx(4),
                   Text(
                     activeOrderStatusLabel(order),
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w600,
                       color: AppColors.brandOrange,
@@ -275,7 +275,7 @@ class OrderTrackTimeline extends StatelessWidget {
         children: [
           Text(
             'Order updates',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(15),
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
@@ -383,7 +383,7 @@ class _TimelineRow extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(13),
                       fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600,
                       color: titleColor,
@@ -392,7 +392,7 @@ class _TimelineRow extends StatelessWidget {
                   VGapPx(2),
                   Text(
                     subtitle,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
@@ -475,7 +475,7 @@ class OrderTrackMapPreview extends StatelessWidget {
                   HGapPx(6),
                   Text(
                     'Live location',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w600,
                       color: Colors.white,
@@ -533,7 +533,7 @@ class OrderDriverSection extends StatelessWidget {
               children: [
                 Text(
                   'Delivery partner',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(10),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textMuted,
@@ -542,7 +542,7 @@ class OrderDriverSection extends StatelessWidget {
                 VGapPx(2),
                 Text(
                   driver.name,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
@@ -550,7 +550,7 @@ class OrderDriverSection extends StatelessWidget {
                 ),
                 Text(
                   driver.vehicleInfo,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(11),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textMuted,

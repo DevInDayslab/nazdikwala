@@ -66,7 +66,7 @@ class SponsoredShopCard extends StatelessWidget {
                       ),
                       child: Text(
                         'Sponsored',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(9),
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
@@ -86,7 +86,7 @@ class SponsoredShopCard extends StatelessWidget {
                         shop.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(14),
                           fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
@@ -99,7 +99,7 @@ class SponsoredShopCard extends StatelessWidget {
                           shop.offer!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(11),
                             fontWeight: FontWeight.w600,
                             color: AppColors.promoGreen,
@@ -175,7 +175,7 @@ class TopRatedShopCard extends StatelessWidget {
                         shop.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(13),
                           fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
@@ -187,7 +187,7 @@ class TopRatedShopCard extends StatelessWidget {
                         '● Open · ${shop.distance}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(11),
                           fontWeight: FontWeight.w500,
                           color: AppColors.promoGreen,
@@ -282,7 +282,7 @@ class ShopListCard extends StatelessWidget {
                           shop.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(13),
                             fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
@@ -294,7 +294,7 @@ class ShopListCard extends StatelessWidget {
                           '${shop.category ?? 'Local shop'} · ${shop.rating}★ (${shop.reviewCount}) · ${shop.distance ?? 'Nearby'}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(11),
                             fontWeight: FontWeight.w400,
                             color: AppColors.textMuted,
@@ -307,7 +307,7 @@ class ShopListCard extends StatelessWidget {
                             shop.offer!,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(12),
                               fontWeight: FontWeight.w700,
                               color: AppColors.promoGreen,

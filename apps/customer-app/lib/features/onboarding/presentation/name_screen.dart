@@ -101,9 +101,7 @@ class _NameScreenState extends ConsumerState<NameScreen> {
                   children: [
                     VGapPx(16),
                     const Center(
-                      child: OnboardingIllustration(
-                        asset: 'name_id',
-                      ),
+                      child: OnboardingIllustration(asset: 'name_id'),
                     ),
                     VGapPx(20),
                     const OnboardingTitle(

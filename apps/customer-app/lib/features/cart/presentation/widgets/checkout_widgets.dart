@@ -28,7 +28,7 @@ class CheckoutHeader extends StatelessWidget {
           Expanded(
             child: Text(
               'Checkout',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(20),
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
@@ -67,7 +67,7 @@ class CheckoutSecureBadge extends StatelessWidget {
           HGapPx(4),
           Text(
             '100% Secure',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(10),
               fontWeight: FontWeight.w700,
               color: AppColors.textSecondary,
@@ -129,7 +129,7 @@ class CheckoutOrderSummaryCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Order Summary',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(16),
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
@@ -138,7 +138,7 @@ class CheckoutOrderSummaryCard extends StatelessWidget {
               ),
               Text(
                 CartFormatters.inr(group.itemTotal),
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(15),
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
@@ -151,7 +151,7 @@ class CheckoutOrderSummaryCard extends StatelessWidget {
             '${group.itemCount} ${group.itemCount == 1 ? 'item' : 'items'} from ${group.sellerName}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(12),
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
@@ -186,7 +186,7 @@ class CheckoutOrderSummaryCard extends StatelessWidget {
                             item.productName,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(13),
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
@@ -196,7 +196,7 @@ class CheckoutOrderSummaryCard extends StatelessWidget {
                           VGapPx(4),
                           Text(
                             'Qty ${item.quantity} × ${CartFormatters.inr(item.unitPrice)}',
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(11),
                               fontWeight: FontWeight.w500,
                               color: AppColors.textMuted,
@@ -208,7 +208,7 @@ class CheckoutOrderSummaryCard extends StatelessWidget {
                     HGapPx(8),
                     Text(
                       CartFormatters.inr(item.lineTotal),
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(13),
                         fontWeight: FontWeight.w700,
                         color: AppColors.textSecondary,
@@ -261,7 +261,7 @@ class CheckoutSavingsBanner extends StatelessWidget {
           Expanded(
             child: Text(
               'You save ${CartFormatters.inr(savings)} on this order',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(12),
                 fontWeight: FontWeight.w600,
                 color: AppColors.promoGreen,
@@ -312,7 +312,7 @@ class CheckoutDeliveryOptionCard extends StatelessWidget {
         children: [
           Text(
             'Delivery option',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(15),
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
@@ -375,7 +375,7 @@ class _CheckoutDeliveryOptionRow extends StatelessWidget {
           VGapPx(10),
           Text(
             selected.title,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w700,
               color: AppColors.navy,
@@ -384,7 +384,7 @@ class _CheckoutDeliveryOptionRow extends StatelessWidget {
           VGapPx(2),
           Text(
             selected.subtitle,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(12),
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
@@ -437,7 +437,7 @@ class _CheckoutDeliveryOptionTile extends StatelessWidget {
               HGapPx(6),
               Text(
                 label,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   fontWeight: FontWeight.w700,
                   color: color,
@@ -505,7 +505,7 @@ class CheckoutFastDeliveryCard extends StatelessWidget {
               children: [
                 Text(
                   'Fast delivery',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
@@ -518,7 +518,7 @@ class CheckoutFastDeliveryCard extends StatelessWidget {
                       : 'Priority handling · arrives sooner',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(11),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textMuted,
@@ -569,7 +569,7 @@ class CheckoutAddressCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Delivering to Address',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(15),
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
@@ -585,7 +585,7 @@ class CheckoutAddressCard extends StatelessWidget {
                 ),
                 child: Text(
                   hasAddress ? 'Change' : 'Add',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     fontWeight: FontWeight.w700,
                     color: AppColors.homeNavActive,
@@ -597,7 +597,7 @@ class CheckoutAddressCard extends StatelessWidget {
           VGapPx(8),
           Text(
             hasAddress ? addressLine : 'Add a saved address for delivery',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
@@ -642,7 +642,7 @@ class CheckoutDeliveryFeeCard extends StatelessWidget {
               HGapPx(8),
               Text(
                 'Delivery Fee',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(15),
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
@@ -656,7 +656,7 @@ class CheckoutDeliveryFeeCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Standard delivery',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textMuted,
@@ -665,7 +665,7 @@ class CheckoutDeliveryFeeCard extends StatelessWidget {
               ),
               Text(
                 CartFormatters.inr(standardFee),
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w700,
                   color: AppColors.textSecondary,
@@ -680,7 +680,7 @@ class CheckoutDeliveryFeeCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Fast delivery',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(13),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
@@ -689,7 +689,7 @@ class CheckoutDeliveryFeeCard extends StatelessWidget {
                 ),
                 Text(
                   CartFormatters.inr(fastDeliverySurcharge),
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w700,
                     color: AppColors.textSecondary,

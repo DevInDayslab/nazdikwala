@@ -64,7 +64,7 @@ class _MessagesSearchBarState extends State<MessagesSearchBar> {
                 setState(() => _hasText = value.isNotEmpty);
                 widget.onChanged(value);
               },
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(14),
                 fontWeight: FontWeight.w500,
                 color: AppColors.textPrimary,
@@ -78,7 +78,7 @@ class _MessagesSearchBarState extends State<MessagesSearchBar> {
                 errorBorder: InputBorder.none,
                 focusedErrorBorder: InputBorder.none,
                 hintText: widget.hintText,
-                hintStyle: GoogleFonts.inter(
+                hintStyle: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w400,
                   color: AppColors.textMuted,

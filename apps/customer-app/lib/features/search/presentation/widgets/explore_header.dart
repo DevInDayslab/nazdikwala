@@ -207,7 +207,7 @@ class ExploreCompactTabs extends StatelessWidget {
                       child: Text(
                         tabs[i].label,
                         maxLines: 1,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(13),
                           height: 1.2,
                           fontWeight: i == selectedIndex
@@ -358,7 +358,7 @@ class _CompactPill extends StatelessWidget {
         child: Text(
           tab.label,
           maxLines: 1,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(13),
             height: 1.2,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w600,

@@ -231,7 +231,7 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
               VGapPx(16),
               Text(
                 product.name,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(16),
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
@@ -240,7 +240,7 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
               VGapPx(6),
               Text(
                 product.netQuantityDisplay,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   color: AppColors.textSecondary,
                 ),
@@ -248,7 +248,7 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
               VGapPx(12),
               Text(
                 'Sold by ${product.seller.name} · ${product.seller.distance}',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
@@ -258,7 +258,7 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
               Text(
                 product.information ??
                     'Pickup and seller delivery where available.',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   height: 1.4,
                   color: AppColors.textSecondary,
@@ -344,7 +344,7 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
                     Expanded(
                       child: Text(
                         'Product images',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(16),
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,

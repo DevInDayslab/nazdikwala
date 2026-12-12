@@ -55,7 +55,7 @@ class MessagesListTile extends StatelessWidget {
                             conversation.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(15),
                               fontWeight: isUnread
                                   ? FontWeight.w800
@@ -67,7 +67,7 @@ class MessagesListTile extends StatelessWidget {
                         HGapPx(8),
                         Text(
                           conversation.timeLabel,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(11),
                             fontWeight: isUnread
                                 ? FontWeight.w700
@@ -88,7 +88,7 @@ class MessagesListTile extends StatelessWidget {
                             conversation.lastMessagePreview,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(12),
                               fontWeight: isUnread
                                   ? FontWeight.w600
@@ -115,7 +115,7 @@ class MessagesListTile extends StatelessWidget {
                               unreadCount > 99
                                   ? '99+'
                                   : '${unreadCount > 0 ? unreadCount : 1}',
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(10),
                                 fontWeight: FontWeight.w700,
                                 color: Colors.white,

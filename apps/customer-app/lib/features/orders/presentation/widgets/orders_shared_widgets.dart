@@ -31,7 +31,7 @@ class OrdersHeader extends StatelessWidget {
           Expanded(
             child: Text(
               'My Orders',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(24),
                 fontWeight: FontWeight.w800,
                 color: AppColors.homeNavy,
@@ -170,7 +170,7 @@ class _CategoryTab extends StatelessWidget {
             ),
             child: Text(
               label,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w700,
                 color: selected ? Colors.white : AppColors.textSecondary,
@@ -294,7 +294,7 @@ class OrderStoreHeader extends StatelessWidget {
                         storeName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(15),
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
@@ -304,7 +304,7 @@ class OrderStoreHeader extends StatelessWidget {
                     HGapPx(8),
                     Text(
                       OrdersFormatters.inr(totalAmount),
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(15),
                         fontWeight: FontWeight.w800,
                         color: AppColors.homeNavy,
@@ -320,7 +320,7 @@ class OrderStoreHeader extends StatelessWidget {
                 VGapPx(2),
                 Text(
                   locality,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textMuted,
@@ -334,7 +334,7 @@ class OrderStoreHeader extends StatelessWidget {
                   VGapPx(3),
                   Text(
                     dateLabel!,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
@@ -366,7 +366,7 @@ class OrderSavingsRow extends StatelessWidget {
             'Saved with offer',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(12),
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
@@ -376,7 +376,7 @@ class OrderSavingsRow extends StatelessWidget {
         HGapPx(6),
         Text(
           OrdersFormatters.inr(amount),
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(12),
             fontWeight: FontWeight.w700,
             color: AppColors.promoGreen,
@@ -432,7 +432,7 @@ class OrderLineItemsBox extends StatelessWidget {
                   '${preview.quantity} X ${preview.name}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
@@ -444,7 +444,7 @@ class OrderLineItemsBox extends StatelessWidget {
                     preview.note!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
@@ -455,7 +455,7 @@ class OrderLineItemsBox extends StatelessWidget {
                   VGapPx(2),
                   Text(
                     '+$extraCount more',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
@@ -539,7 +539,7 @@ class OrderFulfillmentStatusRow extends StatelessWidget {
               HGapPx(6),
               Text(
                 _label,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(11),
                   fontWeight: FontWeight.w700,
                   color: AppColors.searchChipText,
@@ -560,7 +560,7 @@ class OrderFulfillmentStatusRow extends StatelessWidget {
             statusMessage,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(12),
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
@@ -673,7 +673,7 @@ class OrderGhostButton extends StatelessWidget {
           child: Text(
             label,
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w700,
               color: foreground,
@@ -723,7 +723,7 @@ class OrdersPromoBanner extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w600,
                 color: AppColors.homeNavy,
@@ -744,7 +744,7 @@ class OrdersPromoBanner extends StatelessWidget {
                 ),
                 child: Text(
                   actionLabel,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     fontWeight: FontWeight.w800,
                     color: Colors.white,

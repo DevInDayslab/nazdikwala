@@ -41,7 +41,7 @@ class HomeSectionHeader extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(19),
                     fontWeight: FontWeight.w800,
                     color: AppColors.navy,
@@ -53,7 +53,7 @@ class HomeSectionHeader extends StatelessWidget {
                     subtitle!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w400,
                       color: AppColors.textMuted,
@@ -79,7 +79,7 @@ class HomeSectionHeader extends StatelessWidget {
                     children: [
                       Text(
                         actionLabel,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(12),
                           fontWeight: FontWeight.w600,
                           color: AppColors.brandOrange,

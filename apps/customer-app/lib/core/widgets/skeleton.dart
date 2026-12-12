@@ -218,22 +218,38 @@ class SkeletonChatBody extends StatelessWidget {
           children: [
             Align(
               alignment: Alignment.centerLeft,
-              child: SkeletonBar(height: r.rh(36), width: r.rw(180), radius: 12),
+              child: SkeletonBar(
+                height: r.rh(36),
+                width: r.rw(180),
+                radius: 12,
+              ),
             ),
             SizedBox(height: r.rh(12)),
             Align(
               alignment: Alignment.centerRight,
-              child: SkeletonBar(height: r.rh(36), width: r.rw(140), radius: 12),
+              child: SkeletonBar(
+                height: r.rh(36),
+                width: r.rw(140),
+                radius: 12,
+              ),
             ),
             SizedBox(height: r.rh(12)),
             Align(
               alignment: Alignment.centerLeft,
-              child: SkeletonBar(height: r.rh(48), width: r.rw(220), radius: 12),
+              child: SkeletonBar(
+                height: r.rh(48),
+                width: r.rw(220),
+                radius: 12,
+              ),
             ),
             SizedBox(height: r.rh(12)),
             Align(
               alignment: Alignment.centerRight,
-              child: SkeletonBar(height: r.rh(36), width: r.rw(100), radius: 12),
+              child: SkeletonBar(
+                height: r.rh(36),
+                width: r.rw(100),
+                radius: 12,
+              ),
             ),
           ],
         ),

@@ -55,7 +55,10 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
     final city = _cityController.text.trim();
     final pincode = _pincodeController.text.trim();
 
-    if (houseNumber.isEmpty || street.isEmpty || city.isEmpty || pincode.isEmpty) {
+    if (houseNumber.isEmpty ||
+        street.isEmpty ||
+        city.isEmpty ||
+        pincode.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please complete your address details')),
       );
@@ -63,7 +66,9 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
     }
 
     setState(() => _isSaving = true);
-    ref.read(onboardingProvider.notifier).setAddress(
+    ref
+        .read(onboardingProvider.notifier)
+        .setAddress(
           houseNumber: houseNumber,
           street: street,
           city: city,
@@ -73,7 +78,9 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
 
     try {
       if (AppConfig.useApi) {
-        await ref.read(profileProvider.notifier).createAddressFromOnboarding(
+        await ref
+            .read(profileProvider.notifier)
+            .createAddressFromOnboarding(
               houseNumber: houseNumber,
               street: street,
               city: city,
@@ -85,9 +92,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            error.toString().replaceFirst('Exception: ', ''),
-          ),
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
         ),
       );
       setState(() => _isSaving = false);
@@ -137,7 +142,9 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
                     ),
                     VGapPx(20),
                     _LocationDetectedCard(
-                      summary: locationPickerSubtitle(ref.watch(onboardingProvider)),
+                      summary: locationPickerSubtitle(
+                        ref.watch(onboardingProvider),
+                      ),
                       onChange: () => context.push(AppRoutes.location),
                     ),
                     VGapPx(12),
@@ -254,10 +261,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
 }
 
 class _LocationDetectedCard extends StatelessWidget {
-  const _LocationDetectedCard({
-    required this.summary,
-    required this.onChange,
-  });
+  const _LocationDetectedCard({required this.summary, required this.onChange});
 
   final String summary;
   final VoidCallback onChange;
@@ -294,10 +298,7 @@ class _LocationDetectedCard extends StatelessWidget {
                   ),
                 ),
                 SizedBox(height: r.rh(2)),
-                Text(
-                  summary,
-                  style: r.labelSmall,
-                ),
+                Text(summary, style: r.labelSmall),
               ],
             ),
           ),
@@ -334,10 +335,7 @@ class _LabelChip extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: r.rw(16),
-          vertical: r.rh(10),
-        ),
+        padding: EdgeInsets.symmetric(horizontal: r.rw(16), vertical: r.rh(10)),
         decoration: BoxDecoration(
           color: isSelected ? AppColors.primary : AppColors.surface,
           borderRadius: BorderRadius.circular(r.rw(24)),

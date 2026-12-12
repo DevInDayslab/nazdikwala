@@ -184,7 +184,7 @@ class _DealLockedBannerState extends State<DealLockedBanner> {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(22),
               fontWeight: FontWeight.w800,
               color: AppColors.navy,
@@ -194,7 +194,7 @@ class _DealLockedBannerState extends State<DealLockedBanner> {
           Text(
             subtitle.replaceAll(suffix, ''),
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
@@ -209,7 +209,7 @@ class _DealLockedBannerState extends State<DealLockedBanner> {
             VGapPx(6),
             Text(
               widget.timestamp,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(12),
                 fontWeight: FontWeight.w600,
                 color: AppColors.textMuted,
@@ -252,7 +252,7 @@ class _OrderNumberPill extends StatelessWidget {
             children: [
               Text(
                 'Order #$orderNumber',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   fontWeight: FontWeight.w700,
                   color: AppColors.navy,
@@ -282,7 +282,7 @@ class ConfirmationActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final label = GoogleFonts.inter(
+    final label = GoogleFonts.figtree(
       fontSize: r.sp(15),
       fontWeight: FontWeight.w700,
     );
@@ -373,7 +373,7 @@ class ConfirmationProductCard extends StatelessWidget {
                       primaryItem.productName,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(14),
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
@@ -385,7 +385,7 @@ class ConfirmationProductCard extends StatelessWidget {
                       'Sold by ${group.sellerName}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(12),
                         fontWeight: FontWeight.w500,
                         color: AppColors.textMuted,
@@ -395,7 +395,7 @@ class ConfirmationProductCard extends StatelessWidget {
                       VGapPx(2),
                       Text(
                         '+$extraItemCount more ${extraItemCount == 1 ? 'item' : 'items'}',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(11),
                           fontWeight: FontWeight.w600,
                           color: AppColors.homeNavActive,
@@ -421,7 +421,7 @@ class ConfirmationProductCard extends StatelessWidget {
               ),
               child: Text(
                 'Total savings ${CartFormatters.inr(group.totalSavings)}',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(11),
                   fontWeight: FontWeight.w600,
                   color: AppColors.promoGreen,
@@ -448,7 +448,7 @@ class ConfirmationProductCard extends StatelessWidget {
             children: [
               Text(
                 'You Pay to Seller',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary,
@@ -457,7 +457,7 @@ class ConfirmationProductCard extends StatelessWidget {
               const Spacer(),
               Text(
                 CartFormatters.inr(totalPayable),
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(16),
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
@@ -485,7 +485,7 @@ class _PayRow extends StatelessWidget {
       children: [
         Text(
           label,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(12),
             fontWeight: FontWeight.w500,
             color: AppColors.textMuted,
@@ -494,7 +494,7 @@ class _PayRow extends StatelessWidget {
         const Spacer(),
         Text(
           value,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(12),
             fontWeight: FontWeight.w600,
             color: AppColors.textSecondary,
@@ -518,7 +518,7 @@ class ConfirmationSectionTitle extends StatelessWidget {
       padding: r.screenPadding.copyWith(top: 0, bottom: 0),
       child: Text(
         title,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(12),
           fontWeight: FontWeight.w700,
           color: AppColors.textMuted,
@@ -567,7 +567,7 @@ class ConfirmationDeliveryCard extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
@@ -579,7 +579,7 @@ class ConfirmationDeliveryCard extends StatelessWidget {
                     addressLine!,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
@@ -644,7 +644,7 @@ class ConfirmationConnectSellerCard extends StatelessWidget {
                   sellerName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
@@ -653,7 +653,7 @@ class ConfirmationConnectSellerCard extends StatelessWidget {
                 VGapPx(2),
                 Text(
                   'Typically replies in 5 mins',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textMuted,
@@ -679,7 +679,7 @@ class ConfirmationConnectSellerCard extends StatelessWidget {
             icon: Icon(LucideIcons.messageCircle, size: r.sp(14)),
             label: Text(
               'Chat',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w700,
               ),
@@ -800,7 +800,7 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Payment goes directly to the seller. Gloxal does not hold this payment.',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textSecondary,
@@ -825,7 +825,7 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
               icon: Icon(LucideIcons.smartphone, size: r.sp(16)),
               label: Text(
                 'Pay with UPI app',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w700,
                 ),
@@ -852,7 +852,7 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
                 isMarkingPaid
                     ? 'Submitting...'
                     : 'I Have Paid ${CartFormatters.inr(tokenAmount)}',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w700,
                 ),
@@ -883,7 +883,7 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
                 children: [
                   Text(
                     'UPI ID',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w600,
                       color: AppColors.textMuted,
@@ -892,7 +892,7 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
                   VGapPx(4),
                   Text(
                     upiId,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(14),
                       fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,
@@ -906,7 +906,7 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
               icon: Icon(LucideIcons.copy, size: r.sp(14)),
               label: Text(
                 'Copy',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   fontWeight: FontWeight.w700,
                 ),
@@ -942,7 +942,7 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
             VGapPx(10),
             Text(
               'Scan seller QR to pay token',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(12),
                 fontWeight: FontWeight.w500,
                 color: AppColors.textMuted,
@@ -961,7 +961,7 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
         ),
         child: Text(
           bankDetails,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(13),
             fontWeight: FontWeight.w600,
             color: AppColors.textPrimary,
@@ -995,7 +995,7 @@ class _PaymentTab extends StatelessWidget {
           children: [
             Text(
               label,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 color: selected ? AppColors.homeNavActive : AppColors.textMuted,
@@ -1050,7 +1050,7 @@ class ConfirmationWaitingCard extends StatelessWidget {
                   (sellerNotified
                       ? 'Seller notified of your payment'
                       : 'Waiting for seller confirmation'),
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w600,
                 color: AppColors.textSecondary,
@@ -1060,7 +1060,7 @@ class ConfirmationWaitingCard extends StatelessWidget {
           if (!hideTimestamp)
             Text(
               timestamp,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w700,
                 color: AppColors.brandOrange,

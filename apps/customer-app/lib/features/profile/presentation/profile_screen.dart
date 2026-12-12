@@ -156,7 +156,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                     Text(
                       'Profile',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(22),
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,

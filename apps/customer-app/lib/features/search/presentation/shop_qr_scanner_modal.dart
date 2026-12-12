@@ -210,7 +210,7 @@ class _QrBottomSheet extends StatelessWidget {
                           : hasError
                           ? 'QR not recognised'
                           : 'Scan shop QR',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(15),
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -226,7 +226,7 @@ class _QrBottomSheet extends StatelessWidget {
                     : hasError
                     ? errorMessage!
                     : 'Scan any shop QR and find them on Gloxal',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w400,
                   color: AppColors.textMuted,
@@ -276,7 +276,7 @@ class _QrHintCard extends StatelessWidget {
           Expanded(
             child: Text(
               'Align the shop QR inside the orange frame',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w500,
                 color: AppColors.textPrimary,
@@ -329,7 +329,7 @@ class _ShopResultCard extends StatelessWidget {
                   shop.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
@@ -341,7 +341,7 @@ class _ShopResultCard extends StatelessWidget {
                     meta,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w400,
                       color: AppColors.textMuted,
@@ -380,7 +380,7 @@ class _ScannerError extends StatelessWidget {
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   color: Colors.white,
                 ),

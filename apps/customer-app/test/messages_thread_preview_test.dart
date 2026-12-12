@@ -36,9 +36,6 @@ void main() {
 
     final display = state.displayConversations.single;
     expect(display.lastMessagePreview, 'Do you have two stores?');
-    expect(
-      display.timeLabel,
-      MessagesFormatters.relativeListTime(newer),
-    );
+    expect(display.timeLabel, MessagesFormatters.relativeListTime(newer));
   });
 }

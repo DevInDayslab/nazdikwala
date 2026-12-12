@@ -60,7 +60,7 @@ class HomeCategoryCard extends StatelessWidget {
               const Spacer(),
               Text(
                 title,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
@@ -71,7 +71,7 @@ class HomeCategoryCard extends StatelessWidget {
                 subtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(11),
                   fontWeight: FontWeight.w400,
                   color: AppColors.textMuted,

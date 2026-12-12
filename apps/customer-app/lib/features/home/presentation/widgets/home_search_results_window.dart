@@ -74,7 +74,7 @@ class HomeSearchResultsWindow extends StatelessWidget {
                           : results.isEmpty
                           ? 'No matches'
                           : '${results.length} result${results.length == 1 ? '' : 's'}',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(13),
                         fontWeight: FontWeight.w600,
                         color: AppColors.textSecondary,
@@ -115,7 +115,7 @@ class HomeSearchResultsWindow extends StatelessWidget {
                     Text(
                       errorMessage!,
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(13),
                         fontWeight: FontWeight.w400,
                         color: AppColors.error,
@@ -143,7 +143,7 @@ class HomeSearchResultsWindow extends StatelessWidget {
                     Text(
                       'No matches for "$query"',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(13),
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
@@ -153,7 +153,7 @@ class HomeSearchResultsWindow extends StatelessWidget {
                     Text(
                       'Try a nearby shop, product, or service.',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(12),
                         fontWeight: FontWeight.w400,
                         color: AppColors.textMuted,
@@ -257,7 +257,7 @@ class _ResultRow extends StatelessWidget {
                     item.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(13),
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
@@ -268,7 +268,7 @@ class _ResultRow extends StatelessWidget {
                     '${item.sellerName} · $meta',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w400,
                       color: AppColors.textMuted,
@@ -280,7 +280,7 @@ class _ResultRow extends StatelessWidget {
                       item.specification,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(11),
                         fontWeight: FontWeight.w400,
                         color: AppColors.textSecondary,
@@ -293,7 +293,7 @@ class _ResultRow extends StatelessWidget {
             HGapPx(8),
             Text(
               item.price,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
@@ -320,7 +320,7 @@ class _SponsoredChip extends StatelessWidget {
       ),
       child: Text(
         'Sponsored',
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(9),
           fontWeight: FontWeight.w700,
           color: AppColors.searchChipText,
@@ -365,7 +365,7 @@ class _MatchLabelChip extends StatelessWidget {
       ),
       child: Text(
         searchBadgeLabel(type),
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(9),
           fontWeight: FontWeight.w700,
           color: fg,

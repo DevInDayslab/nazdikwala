@@ -132,7 +132,7 @@ class _CategoriesSearchBarState extends State<CategoriesSearchBar> {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final placeholderStyle = GoogleFonts.inter(
+    final placeholderStyle = GoogleFonts.figtree(
       fontSize: r.sp(13),
       fontWeight: FontWeight.w400,
       color: AppColors.textMuted,
@@ -245,7 +245,7 @@ class CategoriesSectionTitle extends StatelessWidget {
       ),
       child: Text(
         title,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(18),
           fontWeight: FontWeight.w800,
           color: AppColors.homeNavy,
@@ -392,7 +392,7 @@ class CategoryGridTile extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(12),
                         height: 1.25,
                         fontWeight: FontWeight.w700,
@@ -448,7 +448,7 @@ class CategorySpotlightCard extends StatelessWidget {
                         store.title,
                         maxLines: 1,
                         softWrap: false,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(13),
                           fontWeight: FontWeight.w800,
                           height: 1.2,

@@ -54,7 +54,7 @@ class SearchPremiumCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       'Unlock Premium Benefits',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(15),
                         fontWeight: FontWeight.w800,
                         color: Colors.white,
@@ -66,7 +66,7 @@ class SearchPremiumCard extends StatelessWidget {
               VGapPx(6),
               Text(
                 'See every shop in your area',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w400,
                   color: Colors.white.withValues(alpha: 0.75),
@@ -115,7 +115,7 @@ class _PremiumButton extends StatelessWidget {
           child: Center(
             child: Text(
               label,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(12),
                 fontWeight: FontWeight.w700,
                 color: Colors.white,

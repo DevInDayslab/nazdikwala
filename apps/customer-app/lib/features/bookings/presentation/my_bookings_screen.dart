@@ -89,7 +89,7 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen>
                     Expanded(
                       child: Text(
                         'My Bookings',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(22),
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
@@ -129,7 +129,7 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen>
                   Expanded(
                     child: Text(
                       'My Bookings',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(22),
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
@@ -159,11 +159,11 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen>
                   ),
                   labelColor: Colors.white,
                   unselectedLabelColor: AppColors.navy,
-                  labelStyle: GoogleFonts.inter(
+                  labelStyle: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w700,
                   ),
-                  unselectedLabelStyle: GoogleFonts.inter(
+                  unselectedLabelStyle: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w600,
                   ),
@@ -323,7 +323,7 @@ class _TableBookingCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   booking.vendorName ?? 'Restaurant',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(15),
                     fontWeight: FontWeight.w800,
                   ),
@@ -335,7 +335,7 @@ class _TableBookingCard extends StatelessWidget {
           VGapPx(8),
           Text(
             '${booking.guestCount} guests · ${booking.bookingDate} · ${booking.bookingTime}',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               color: AppColors.textSecondary,
             ),
@@ -395,7 +395,7 @@ class _ServiceBookingCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   booking.serviceName ?? 'Service',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(15),
                     fontWeight: FontWeight.w800,
                   ),
@@ -408,7 +408,7 @@ class _ServiceBookingCard extends StatelessWidget {
           if (booking.vendorName != null)
             Text(
               booking.vendorName!,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(12),
                 color: AppColors.textMuted,
               ),
@@ -416,7 +416,7 @@ class _ServiceBookingCard extends StatelessWidget {
           VGapPx(8),
           Text(
             '${booking.bookingDate} · ${booking.bookingTime}',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               color: AppColors.textSecondary,
             ),
@@ -462,7 +462,7 @@ class _StatusChip extends StatelessWidget {
       ),
       child: Text(
         status.replaceAll('_', ' '),
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(11),
           fontWeight: FontWeight.w700,
           color: color,

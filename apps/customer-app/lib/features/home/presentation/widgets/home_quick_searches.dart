@@ -48,7 +48,7 @@ class HomeQuickSearchChip extends StatelessWidget {
               HGapPx(6),
               Text(
                 label,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary,
@@ -99,7 +99,7 @@ class HomeQuickSearches extends StatelessWidget {
               HGapPx(8),
               Text(
                 'Popular right now',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(15),
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,

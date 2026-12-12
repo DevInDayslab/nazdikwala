@@ -241,7 +241,7 @@ class _SponsoredBannerSlide extends StatelessWidget {
                       ),
                       child: Text(
                         data.badgeLabel,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(10),
                           fontWeight: FontWeight.w800,
                           color: data.backgroundStart,
@@ -271,7 +271,7 @@ class _SponsoredBannerSlide extends StatelessWidget {
                             HGapPx(4),
                             Text(
                               data.etaLabel!,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(9),
                                 fontWeight: FontWeight.w800,
                                 color: Colors.white,
@@ -287,7 +287,7 @@ class _SponsoredBannerSlide extends StatelessWidget {
                   data.headline,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(17),
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
@@ -300,7 +300,7 @@ class _SponsoredBannerSlide extends StatelessWidget {
                     data.subtitle!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w400,
                       color: Colors.white.withValues(alpha: 0.75),
@@ -326,7 +326,7 @@ class _SponsoredBannerSlide extends StatelessWidget {
                       children: [
                         Text(
                           '${data.ctaLabel!}: ',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(11),
                             fontWeight: FontWeight.w500,
                             color: Colors.white.withValues(alpha: 0.85),
@@ -334,7 +334,7 @@ class _SponsoredBannerSlide extends StatelessWidget {
                         ),
                         Text(
                           data.promoCode!,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(12),
                             fontWeight: FontWeight.w800,
                             color: data.accentColor,
@@ -545,7 +545,7 @@ class _HouseSlide extends StatelessWidget {
                   Text(
                     data.title,
                     maxLines: 2,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(19),
                       fontWeight: FontWeight.w800,
                       color: AppColors.navy,
@@ -558,7 +558,7 @@ class _HouseSlide extends StatelessWidget {
                     data.subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w500,
                       color: AppColors.navy.withValues(alpha: 0.8),
@@ -579,7 +579,7 @@ class _HouseSlide extends StatelessWidget {
                       children: [
                         Text(
                           data.cta,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(12),
                             fontWeight: FontWeight.w700,
                             color: Colors.white,

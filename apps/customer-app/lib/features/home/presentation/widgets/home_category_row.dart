@@ -202,7 +202,7 @@ class _CategoryStripItem extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(HomeCategoryStrip._labelFontSize),
                   height: HomeCategoryStrip._labelHeightFactor,
                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
@@ -263,7 +263,7 @@ class _CategoryCircle extends StatelessWidget {
                   item.label,
                   maxLines: 1,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(HomeCategoryRow._labelFontSize),
                     height: HomeCategoryRow._labelHeightFactor,
                     fontWeight: selected || isSelected == null

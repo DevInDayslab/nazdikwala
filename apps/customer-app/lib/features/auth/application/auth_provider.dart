@@ -188,7 +188,9 @@ Future<AuthSession> completeAppleLoginSession(
       ? null
       : _tenDigitPhone(phone);
 
-  final session = await ref.read(authRepositoryProvider).loginWithApple(
+  final session = await ref
+      .read(authRepositoryProvider)
+      .loginWithApple(
         idToken: idToken,
         phone: normalizedPhone,
         name: displayName,
@@ -196,9 +198,7 @@ Future<AuthSession> completeAppleLoginSession(
       );
 
   if (session.accessToken.isEmpty) {
-    throw Exception(
-      'Apple login succeeded but no session token was returned.',
-    );
+    throw Exception('Apple login succeeded but no session token was returned.');
   }
 
   await registerDeviceIfSignedIn(ref);

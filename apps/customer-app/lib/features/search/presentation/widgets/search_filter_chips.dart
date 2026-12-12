@@ -67,7 +67,7 @@ class _FilterChip extends StatelessWidget {
         children: [
           Text(
             label,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(12),
               fontWeight: FontWeight.w600,
               color: AppColors.searchChipText,

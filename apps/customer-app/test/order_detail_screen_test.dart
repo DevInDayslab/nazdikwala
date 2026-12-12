@@ -47,9 +47,7 @@ void main() {
     expect(find.textContaining('Free Delivery'), findsOneWidget);
   });
 
-  testWidgets('pickup order shows Gloxal ID and self pickup', (
-    tester,
-  ) async {
+  testWidgets('pickup order shows Gloxal ID and self pickup', (tester) async {
     await setPhoneSize(tester);
 
     await pumpCustomerMaterialApp(

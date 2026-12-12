@@ -138,7 +138,7 @@ class ChatDayDivider extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(11),
             fontWeight: FontWeight.w600,
             color: AppColors.textSecondary,
@@ -189,7 +189,7 @@ class ChatMessageBubble extends StatelessWidget {
         ? (isGroupedWithNext ? r.rw(10) : r.radiusLg)
         : (isGroupedWithNext ? r.rw(10) : r.rw(4));
 
-    final timeStyle = GoogleFonts.inter(
+    final timeStyle = GoogleFonts.figtree(
       fontSize: r.sp(10),
       fontWeight: FontWeight.w500,
       color: isOutgoing
@@ -233,7 +233,7 @@ class ChatMessageBubble extends StatelessWidget {
                   : EdgeInsets.fromLTRB(r.rw(8), r.rh(8), r.rw(8), 0),
               child: Text(
                 message.text,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w500,
                   color: textColor,
@@ -356,7 +356,7 @@ class _SystemMessageBubble extends StatelessWidget {
                     children: [
                       Text(
                         message.text,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(12),
                           fontWeight: FontWeight.w600,
                           color: AppColors.textPrimary,
@@ -366,7 +366,7 @@ class _SystemMessageBubble extends StatelessWidget {
                       VGapPx(4),
                       Text(
                         MessagesFormatters.bubbleTimeLabel(message.timestamp),
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(10),
                           fontWeight: FontWeight.w500,
                           color: AppColors.textMuted,

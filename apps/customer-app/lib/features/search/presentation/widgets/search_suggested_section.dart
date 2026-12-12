@@ -121,7 +121,7 @@ class SearchSuggestedCard extends StatelessWidget {
                               '${item.distance} · ${item.category}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(11),
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.homeNavActive,
@@ -135,7 +135,7 @@ class SearchSuggestedCard extends StatelessWidget {
                         item.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(15),
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
@@ -147,7 +147,7 @@ class SearchSuggestedCard extends StatelessWidget {
                         item.offerLabel ?? 'Trusted nearby seller',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(12),
                           fontWeight: FontWeight.w400,
                           color: AppColors.textMuted,
@@ -201,7 +201,7 @@ class _Cover extends StatelessWidget {
                 ),
                 child: Text(
                   (item.badgeLabel ?? item.category).toUpperCase(),
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(10),
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
@@ -234,7 +234,7 @@ class _Cover extends StatelessWidget {
                     HGapPx(3),
                     Text(
                       item.rating.toStringAsFixed(1),
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(10),
                         fontWeight: FontWeight.w800,
                         color: Colors.white,

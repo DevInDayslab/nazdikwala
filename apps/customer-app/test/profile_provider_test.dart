@@ -96,31 +96,33 @@ void main() {
     expect(profile.dateOfBirth, bornOn);
   });
 
-  test('saveProfileDetails applies local name before the API returns', () async {
-    AppConfig.useApiOverride = true;
-    addTearDown(() => AppConfig.useApiOverride = null);
+  test(
+    'saveProfileDetails applies local name before the API returns',
+    () async {
+      AppConfig.useApiOverride = true;
+      addTearDown(() => AppConfig.useApiOverride = null);
 
-    final slow = _SlowSaveRepo();
-    addTearDown(() {
-      if (!slow.gate.isCompleted) slow.gate.complete();
-    });
-    final container = await createApiProfileContainer(
-      overrides: [profileRepositoryProvider.overrideWithValue(slow)],
-    );
-    addTearDown(container.dispose);
+      final slow = _SlowSaveRepo();
+      addTearDown(() {
+        if (!slow.gate.isCompleted) slow.gate.complete();
+      });
+      final container = await createApiProfileContainer(
+        overrides: [profileRepositoryProvider.overrideWithValue(slow)],
+      );
+      addTearDown(container.dispose);
 
-    final pending = container.read(profileProvider.notifier).saveProfileDetails(
-          name: 'Asha Kumar',
-          email: 'asha@email.com',
-        );
-    expect(container.read(profileProvider).name, 'Asha Kumar');
-    expect(container.read(profileProvider).email, 'asha@email.com');
-    expect(slow.finished, isFalse);
+      final pending = container
+          .read(profileProvider.notifier)
+          .saveProfileDetails(name: 'Asha Kumar', email: 'asha@email.com');
+      expect(container.read(profileProvider).name, 'Asha Kumar');
+      expect(container.read(profileProvider).email, 'asha@email.com');
+      expect(slow.finished, isFalse);
 
-    slow.gate.complete();
-    await pending;
-    expect(slow.finished, isTrue);
-  });
+      slow.gate.complete();
+      await pending;
+      expect(slow.finished, isTrue);
+    },
+  );
 
   test(
     'updateProfileImage uploads then stores the returned media URL',
@@ -334,10 +336,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     const userId = 'user-photo-cache';
-    await ProfilePhotoLocalStore(prefs).save(
-      userId: userId,
-      profileImageUrl: '/media/users/avatar.jpg',
-    );
+    await ProfilePhotoLocalStore(
+      prefs,
+    ).save(userId: userId, profileImageUrl: '/media/users/avatar.jpg');
 
     final container = ProviderContainer(
       overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
@@ -350,37 +351,40 @@ void main() {
     );
   });
 
-  test('build hydrates wallet from local cache for active session user', () async {
-    AppConfig.useApiOverride = true;
-    addTearDown(() => AppConfig.useApiOverride = false);
+  test(
+    'build hydrates wallet from local cache for active session user',
+    () async {
+      AppConfig.useApiOverride = true;
+      addTearDown(() => AppConfig.useApiOverride = false);
 
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    const userId = 'user-wallet-cache';
-    final txnDate = DateTime(2025, 6, 1);
-    await WalletLocalStore(prefs).save(
-      userId,
-      CustomerWallet(
-        balanceMinor: 12500,
-        transactions: [
-          WalletTransaction(
-            id: 'txn-1',
-            title: 'Top-up',
-            date: txnDate,
-            amount: 125,
-          ),
-        ],
-      ),
-    );
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      const userId = 'user-wallet-cache';
+      final txnDate = DateTime(2025, 6, 1);
+      await WalletLocalStore(prefs).save(
+        userId,
+        CustomerWallet(
+          balanceMinor: 12500,
+          transactions: [
+            WalletTransaction(
+              id: 'txn-1',
+              title: 'Top-up',
+              date: txnDate,
+              amount: 125,
+            ),
+          ],
+        ),
+      );
 
-    final container = ProviderContainer(
-      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-    );
-    addTearDown(container.dispose);
+      final container = ProviderContainer(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      );
+      addTearDown(container.dispose);
 
-    expect(container.read(profileProvider).walletBalance, 125);
-    expect(container.read(profileProvider).transactions, hasLength(1));
-  });
+      expect(container.read(profileProvider).walletBalance, 125);
+      expect(container.read(profileProvider).transactions, hasLength(1));
+    },
+  );
 
   test('payPremiumWithWallet activates premium and refreshes wallet', () async {
     AppConfig.useApiOverride = true;

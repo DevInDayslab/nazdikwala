@@ -35,7 +35,7 @@ class ProductDetailFulfillmentSection extends StatelessWidget {
         children: [
           Text(
             'How do you want to receive your order?',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(14),
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
@@ -71,7 +71,7 @@ class ProductDetailFulfillmentSection extends StatelessWidget {
                             children: [
                               Text(
                                 option.title,
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.figtree(
                                   fontSize: r.sp(14),
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.textPrimary,
@@ -80,7 +80,7 @@ class ProductDetailFulfillmentSection extends StatelessWidget {
                               VGapPx(2),
                               Text(
                                 option.subtitle,
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.figtree(
                                   fontSize: r.sp(12),
                                   fontWeight: FontWeight.w400,
                                   color: AppColors.textMuted,
@@ -175,9 +175,9 @@ class _ProductDetailBottomBarState
     if (_notifying || _notified) return;
     setState(() => _notifying = true);
     try {
-      await ref.read(apiClientProvider).postJson(
-        '/v1/products/${widget.product.id}/restock-requests',
-      );
+      await ref
+          .read(apiClientProvider)
+          .postJson('/v1/products/${widget.product.id}/restock-requests');
       if (!mounted) return;
       setState(() {
         _notified = true;
@@ -186,9 +186,9 @@ class _ProductDetailBottomBarState
     } on Object catch (error) {
       if (!mounted) return;
       setState(() => _notifying = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -272,7 +272,7 @@ class _ProductDetailBottomBarState
                             : (_notified ? 'We will notify you' : 'Notify me'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(15),
                           fontWeight: FontWeight.w800,
                         ),
@@ -339,7 +339,7 @@ class _CartIconButton extends StatelessWidget {
                     alignment: Alignment.center,
                     child: Text(
                       count > 99 ? '99+' : '$count',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(9),
                         fontWeight: FontWeight.w800,
                         color: Colors.white,
@@ -391,7 +391,7 @@ class _ProductQtyStepper extends StatelessWidget {
               '$quantity',
               key: const Key('product-detail-qty'),
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(16),
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
@@ -410,11 +410,7 @@ class _ProductQtyStepper extends StatelessWidget {
 }
 
 class _QtyIconButton extends StatelessWidget {
-  const _QtyIconButton({
-    super.key,
-    required this.icon,
-    required this.onTap,
-  });
+  const _QtyIconButton({super.key, required this.icon, required this.onTap});
 
   final IconData icon;
   final VoidCallback onTap;
@@ -496,7 +492,7 @@ class _AddedToCartPopup extends StatelessWidget {
                       children: [
                         Text(
                           'Added to cart',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(13),
                             fontWeight: FontWeight.w700,
                             color: AppColors.success,
@@ -507,7 +503,7 @@ class _AddedToCartPopup extends StatelessWidget {
                           productName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(12),
                             fontWeight: FontWeight.w500,
                             color: AppColors.textSecondary,

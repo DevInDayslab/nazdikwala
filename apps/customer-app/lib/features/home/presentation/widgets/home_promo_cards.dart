@@ -146,7 +146,7 @@ class _PromoCard extends StatelessWidget {
                       title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(15),
                         fontWeight: FontWeight.w800,
                         color: AppColors.navy,
@@ -162,7 +162,7 @@ class _PromoCard extends StatelessWidget {
                       subtitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(10),
                         fontWeight: FontWeight.w500,
                         color: AppColors.textSecondary,
@@ -222,7 +222,7 @@ class _Pill extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: fontSize,
                 fontWeight: FontWeight.w700,
                 color: Colors.white,

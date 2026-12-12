@@ -58,7 +58,7 @@ class HomeSellerCard extends StatelessWidget {
                         item.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(13),
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
@@ -180,7 +180,7 @@ class _CoverChip extends StatelessWidget {
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(9),
           fontWeight: FontWeight.w700,
           color: foreground,
@@ -217,7 +217,7 @@ class _RatingChip extends StatelessWidget {
           HGapPx(3),
           Text(
             rating.toStringAsFixed(1),
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(10),
               fontWeight: FontWeight.w800,
               color: Colors.white,
@@ -238,7 +238,7 @@ class _SellerMeta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final metaStyle = GoogleFonts.inter(
+    final metaStyle = GoogleFonts.figtree(
       fontSize: r.sp(11),
       fontWeight: FontWeight.w500,
       color: AppColors.textSecondary,

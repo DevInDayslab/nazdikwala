@@ -74,7 +74,7 @@ class ProfileHeroCard extends StatelessWidget {
                   name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(16),
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
@@ -84,7 +84,7 @@ class ProfileHeroCard extends StatelessWidget {
                 VGapPx(4),
                 Text(
                   phone,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
                     color: Colors.white.withValues(alpha: 0.8),
@@ -103,7 +103,7 @@ class ProfileHeroCard extends StatelessWidget {
                     ),
                     child: Text(
                       'Premium',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(10),
                         fontWeight: FontWeight.w700,
                         color: AppColors.brandOrange,
@@ -116,7 +116,7 @@ class ProfileHeroCard extends StatelessWidget {
                   email,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w400,
                     color: Colors.white.withValues(alpha: 0.6),
@@ -307,7 +307,7 @@ class _StatCell extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w700,
                       color: AppColors.navy,
@@ -325,7 +325,7 @@ class _StatCell extends StatelessWidget {
                       value,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(13.5),
                         fontWeight: FontWeight.w800,
                         color: AppColors.brandOrange,
@@ -485,7 +485,7 @@ class ProfilePremiumBanner extends StatelessWidget {
                               children: [
                                 Text(
                                   'Go Premium',
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.figtree(
                                     fontSize: r.sp(17),
                                     fontWeight: FontWeight.w800,
                                     color: Colors.white,
@@ -496,7 +496,7 @@ class ProfilePremiumBanner extends StatelessWidget {
                                   'City-wide search & price history',
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.figtree(
                                     fontSize: r.sp(12.5),
                                     fontWeight: FontWeight.w500,
                                     color: Colors.white.withValues(alpha: 0.9),
@@ -520,7 +520,7 @@ class ProfilePremiumBanner extends StatelessWidget {
                               children: [
                                 Text(
                                   'Upgrade',
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.figtree(
                                     fontSize: r.sp(12.5),
                                     fontWeight: FontWeight.w800,
                                     color: AppColors.brandOrange,
@@ -580,7 +580,7 @@ class ProfileSectionTitle extends StatelessWidget {
       padding: r.screenPadding.copyWith(top: r.rh(18), bottom: r.rh(8)),
       child: Text(
         title,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(15),
           fontWeight: FontWeight.w800,
           color: AppColors.textPrimary,
@@ -699,7 +699,7 @@ class ProfileMenuTile extends StatelessWidget {
                   children: [
                     Text(
                       item.label,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(14),
                         fontWeight: FontWeight.w600,
                         color: color,
@@ -712,7 +712,7 @@ class ProfileMenuTile extends StatelessWidget {
                       VGapPx(2),
                       Text(
                         item.subtitle!,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(11),
                           fontWeight: FontWeight.w500,
                           color: AppColors.textMuted,
@@ -772,7 +772,7 @@ class ProfileSubScreenScaffold extends StatelessWidget {
                   Expanded(
                     child: Text(
                       title,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(22),
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
@@ -831,7 +831,7 @@ class ProfileEmptyState extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(17),
                 fontWeight: FontWeight.w800,
                 color: AppColors.navy,
@@ -842,7 +842,7 @@ class ProfileEmptyState extends StatelessWidget {
               Text(
                 subtitle!,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   color: AppColors.textSecondary,
                   height: 1.45,
@@ -864,7 +864,7 @@ class ProfileEmptyState extends StatelessWidget {
                 ),
                 child: Text(
                   actionLabel!,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w700,
                   ),

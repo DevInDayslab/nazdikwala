@@ -16,11 +16,7 @@ class GeoCoordinates {
   );
 }
 
-enum GeoLocationSource {
-  device,
-  savedAddress,
-  fallback,
-}
+enum GeoLocationSource { device, savedAddress, fallback }
 
 enum GeoLocationStatus {
   loading,

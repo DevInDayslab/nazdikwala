@@ -67,7 +67,7 @@ class _CheckoutTotalCardState extends State<CheckoutTotalCard> {
                               'Total Amount',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(14),
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textPrimary,
@@ -88,7 +88,7 @@ class _CheckoutTotalCardState extends State<CheckoutTotalCard> {
                     HGapPx(8),
                     Text(
                       CartFormatters.inr(widget.totalPayable),
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(20),
                         fontWeight: FontWeight.w800,
                         color: AppColors.homeNavActive,
@@ -137,7 +137,7 @@ class _CheckoutTotalCardState extends State<CheckoutTotalCard> {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       'Calculated at order placement',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(11),
                         fontWeight: FontWeight.w400,
                         color: AppColors.textMuted,
@@ -194,7 +194,7 @@ class _AmountRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final style = GoogleFonts.inter(
+    final style = GoogleFonts.figtree(
       fontSize: r.sp(emphasized ? 14 : 13),
       fontWeight: emphasized ? FontWeight.w800 : FontWeight.w500,
       color: AppColors.textSecondary,
@@ -260,7 +260,7 @@ class CheckoutPaymentCard extends StatelessWidget {
             ),
             child: Text(
               'Payment method',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(15),
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
@@ -299,7 +299,7 @@ class CheckoutPaymentCard extends StatelessWidget {
                           children: [
                             Text(
                               method.optionTitle,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(13),
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.textPrimary,
@@ -308,7 +308,7 @@ class CheckoutPaymentCard extends StatelessWidget {
                             VGapPx(4),
                             Text(
                               method.optionHint,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(11),
                                 fontWeight: FontWeight.w500,
                                 color: AppColors.textMuted,
@@ -344,7 +344,7 @@ class CheckoutPaymentCard extends StatelessWidget {
                       CheckoutPaymentMethod.upi =>
                         'UPI opens only after the shop accepts. Gloxal does not hold this payment.',
                     },
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
@@ -447,7 +447,7 @@ class CheckoutBottomBar extends StatelessWidget {
                 children: [
                   Text(
                     'Pay using',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
@@ -461,7 +461,7 @@ class CheckoutBottomBar extends StatelessWidget {
                           selectedMethod.shortLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(14),
                             fontWeight: FontWeight.w800,
                             color: AppColors.textPrimary,
@@ -514,7 +514,7 @@ class CheckoutBottomBar extends StatelessWidget {
                                 loadingLabel!,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.figtree(
                                   fontSize: r.sp(13),
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -528,7 +528,7 @@ class CheckoutBottomBar extends StatelessWidget {
                         child: Text(
                           'Place order  •  ${CartFormatters.inr(totalPayable)}',
                           maxLines: 1,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(15),
                             fontWeight: FontWeight.w700,
                           ),

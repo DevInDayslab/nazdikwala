@@ -73,7 +73,8 @@ class RestaurantBookingSheet extends ConsumerStatefulWidget {
       _RestaurantBookingSheetState();
 }
 
-class _RestaurantBookingSheetState extends ConsumerState<RestaurantBookingSheet> {
+class _RestaurantBookingSheetState
+    extends ConsumerState<RestaurantBookingSheet> {
   late String _selectedGuests;
   late String _selectedTimeSlot;
 
@@ -125,7 +126,7 @@ class _RestaurantBookingSheetState extends ConsumerState<RestaurantBookingSheet>
             VGapPx(16),
             Text(
               'Book a table',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(18),
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
@@ -134,7 +135,7 @@ class _RestaurantBookingSheetState extends ConsumerState<RestaurantBookingSheet>
             VGapPx(4),
             Text(
               restaurant.name,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w500,
                 color: AppColors.textMuted,
@@ -176,7 +177,7 @@ class _RestaurantBookingSheetState extends ConsumerState<RestaurantBookingSheet>
               ),
               child: Text(
                 'Book Table',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(15),
                   fontWeight: FontWeight.w700,
                 ),
@@ -201,13 +202,15 @@ class _RestaurantBookingSheetState extends ConsumerState<RestaurantBookingSheet>
 
     if (AppConfig.useApi) {
       try {
-        await ref.read(tableBookingRepositoryProvider).createBooking(
-          vendorId: restaurant.id,
-          bookingDate: _bookingDateIso(),
-          bookingTime: _selectedTimeSlot,
-          guestCount: guestCount,
-          estimatedAmountMinor: estimatedMinor,
-        );
+        await ref
+            .read(tableBookingRepositoryProvider)
+            .createBooking(
+              vendorId: restaurant.id,
+              bookingDate: _bookingDateIso(),
+              bookingTime: _selectedTimeSlot,
+              guestCount: guestCount,
+              estimatedAmountMinor: estimatedMinor,
+            );
         if (!context.mounted) return;
         Navigator.pop(context);
         _showBookingSnack(
@@ -319,7 +322,7 @@ class _ShopTableBookingSheetState extends ConsumerState<ShopTableBookingSheet> {
             VGapPx(16),
             Text(
               'Book a table',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(18),
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
@@ -328,7 +331,7 @@ class _ShopTableBookingSheetState extends ConsumerState<ShopTableBookingSheet> {
             VGapPx(4),
             Text(
               widget.shopName,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w500,
                 color: AppColors.textMuted,
@@ -379,7 +382,7 @@ class _ShopTableBookingSheetState extends ConsumerState<ShopTableBookingSheet> {
                     )
                   : Text(
                       'Book Table',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(15),
                         fontWeight: FontWeight.w700,
                       ),
@@ -408,13 +411,15 @@ class _ShopTableBookingSheetState extends ConsumerState<ShopTableBookingSheet> {
         '${now.day.toString().padLeft(2, '0')}';
 
     try {
-      await ref.read(tableBookingRepositoryProvider).createBooking(
-        vendorId: widget.vendorId,
-        bookingDate: bookingDate,
-        bookingTime: _selectedTimeSlot,
-        guestCount: guestCount,
-        estimatedAmountMinor: estimatedMinor,
-      );
+      await ref
+          .read(tableBookingRepositoryProvider)
+          .createBooking(
+            vendorId: widget.vendorId,
+            bookingDate: bookingDate,
+            bookingTime: _selectedTimeSlot,
+            guestCount: guestCount,
+            estimatedAmountMinor: estimatedMinor,
+          );
       if (!context.mounted) return;
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -467,7 +472,7 @@ class _OptionRow extends StatelessWidget {
             HGapPx(8),
             Text(
               title,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(14),
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
@@ -527,7 +532,7 @@ class _ChoiceChip extends StatelessWidget {
           child: Center(
             child: Text(
               label,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w700,
                 color: selected ? Colors.white : AppColors.textPrimary,
@@ -570,7 +575,7 @@ class _BillEstimateCard extends StatelessWidget {
         children: [
           Text(
             'Bill estimate',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(14),
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
@@ -614,7 +619,7 @@ class _BillRow extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
@@ -623,7 +628,7 @@ class _BillRow extends StatelessWidget {
         ),
         Text(
           value,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(13),
             fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,

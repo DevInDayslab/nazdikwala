@@ -280,7 +280,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                     VGapPx(24),
                     Text(
                       'Mobile Number',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(14),
                         fontWeight: FontWeight.w700,
                         color: AppColors.welcomeButton,
@@ -308,7 +308,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                       VGapPx(8),
                       Text(
                         _phoneError!,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(13),
                           fontWeight: FontWeight.w500,
                           color: AppColors.error,
@@ -341,7 +341,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                         Expanded(
                           child: Text.rich(
                             TextSpan(
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(13),
                                 color: AppColors.textSecondary,
                                 height: 1.2,
@@ -351,7 +351,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                                 TextSpan(
                                   text: 'Terms',
                                   recognizer: _termsTap,
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.figtree(
                                     fontSize: r.sp(13),
                                     fontWeight: FontWeight.w700,
                                     color: AppColors.brandOrange,
@@ -361,7 +361,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                                 TextSpan(
                                   text: 'Privacy Policy',
                                   recognizer: _privacyTap,
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.figtree(
                                     fontSize: r.sp(13),
                                     fontWeight: FontWeight.w700,
                                     color: AppColors.brandOrange,
@@ -392,7 +392,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                           padding: EdgeInsets.symmetric(horizontal: r.rw(14)),
                           child: Text(
                             'or',
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(13),
                               color: AppColors.textMuted,
                               fontWeight: FontWeight.w400,
@@ -485,7 +485,7 @@ class _PhoneInputField extends StatelessWidget {
               SizedBox(width: r.rw(8)),
               Text(
                 AppConstants.countryCode,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(16),
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
@@ -508,7 +508,7 @@ class _PhoneInputField extends StatelessWidget {
                   focusNode: focusNode,
                   keyboardType: TextInputType.phone,
                   onChanged: (_) => onChanged?.call(),
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(16),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textPrimary,
@@ -520,7 +520,7 @@ class _PhoneInputField extends StatelessWidget {
                   ],
                   decoration: InputDecoration(
                     hintText: '98765 43210',
-                    hintStyle: GoogleFonts.inter(
+                    hintStyle: GoogleFonts.figtree(
                       fontSize: r.sp(16),
                       color: AppColors.textMuted,
                       fontWeight: FontWeight.w400,
@@ -578,7 +578,7 @@ class _SendOtpButton extends StatelessWidget {
           elevation: 0,
           shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(borderRadius: radius),
-          textStyle: GoogleFonts.inter(
+          textStyle: GoogleFonts.figtree(
             fontSize: r.sp(14),
             fontWeight: FontWeight.w700,
           ),
@@ -632,7 +632,7 @@ class _ContinueWithAppleButton extends StatelessWidget {
           disabledForegroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(borderRadius: radius),
-          textStyle: GoogleFonts.inter(
+          textStyle: GoogleFonts.figtree(
             fontSize: r.sp(14),
             fontWeight: FontWeight.w700,
           ),
@@ -684,7 +684,7 @@ class _ContinueWithGoogleButton extends StatelessWidget {
           disabledForegroundColor: AppColors.textPrimary,
           side: const BorderSide(color: AppColors.inputBorder, width: 1.5),
           shape: RoundedRectangleBorder(borderRadius: radius),
-          textStyle: GoogleFonts.inter(
+          textStyle: GoogleFonts.figtree(
             fontSize: r.sp(14),
             fontWeight: FontWeight.w700,
           ),

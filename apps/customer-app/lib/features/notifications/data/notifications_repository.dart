@@ -67,7 +67,9 @@ class NotificationsRepository {
   }
 }
 
-final notificationsRepositoryProvider = Provider<NotificationsRepository>((ref) {
+final notificationsRepositoryProvider = Provider<NotificationsRepository>((
+  ref,
+) {
   return NotificationsRepository(ref.watch(apiClientProvider));
 });
 
@@ -92,7 +94,10 @@ class NotificationInboxNotifier extends AsyncNotifier<List<InboxNotification>> {
       final readAt = DateTime.now().toUtc().toIso8601String();
       state = AsyncData([
         for (final item in items)
-          if (item.id == notificationId) item.copyWith(readAt: readAt) else item,
+          if (item.id == notificationId)
+            item.copyWith(readAt: readAt)
+          else
+            item,
       ]);
     } on Object {
       // Best-effort; unread state stays until the next successful tap or refresh.

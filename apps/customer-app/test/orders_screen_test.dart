@@ -44,9 +44,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: OrdersHeader(onBack: () {}),
-        ),
+        home: Scaffold(body: OrdersHeader(onBack: () {})),
       ),
     );
     await tester.pump();
@@ -76,34 +74,37 @@ void main() {
     expect(find.text('City Pharmacy'), findsNothing);
   });
 
-  testWidgets('reviewed and cancelled orders hide Rate and center Order Again', (
-    tester,
-  ) async {
-    await setPhoneSize(tester);
-    final reviewed = OrdersMockData.pastOrders.firstWhere(
-      (order) => order.id == 'past-shiv',
-    );
-    final cancelled = OrdersMockData.pastOrders.firstWhere(
-      (order) => order.id == 'past-spicy',
-    );
+  testWidgets(
+    'reviewed and cancelled orders hide Rate and center Order Again',
+    (tester) async {
+      await setPhoneSize(tester);
+      final reviewed = OrdersMockData.pastOrders.firstWhere(
+        (order) => order.id == 'past-shiv',
+      );
+      final cancelled = OrdersMockData.pastOrders.firstWhere(
+        (order) => order.id == 'past-spicy',
+      );
 
-    await pumpCustomerMaterialApp(
-      tester,
-      home: Scaffold(
-        body: CustomScrollView(
-          slivers: [PastOrdersList(orders: [reviewed, cancelled])],
+      await pumpCustomerMaterialApp(
+        tester,
+        home: Scaffold(
+          body: CustomScrollView(
+            slivers: [
+              PastOrdersList(orders: [reviewed, cancelled]),
+            ],
+          ),
         ),
-      ),
-    );
-    await tester.pump();
+      );
+      await tester.pump();
 
-    expect(find.text('Rate Order'), findsNothing);
-    expect(find.text('Order Again'), findsNWidgets(2));
-    expect(
-      tester.getCenter(find.text('Order Again').first).dx,
-      closeTo(195, 24),
-    );
-  });
+      expect(find.text('Rate Order'), findsNothing);
+      expect(find.text('Order Again'), findsNWidgets(2));
+      expect(
+        tester.getCenter(find.text('Order Again').first).dx,
+        closeTo(195, 24),
+      );
+    },
+  );
 
   testWidgets('Rate Order opens a review sheet instead of details', (
     tester,

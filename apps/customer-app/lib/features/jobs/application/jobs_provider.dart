@@ -20,14 +20,16 @@ final jobsListProvider = FutureProvider<List<JobListing>>((ref) async {
   final coords = ref.watch(currentCoordinatesProvider);
 
   try {
-    final body = await ref.watch(apiClientProvider).getJson(
-      '/v1/jobs',
-      queryParameters: {
-        'lat': coords.latitude,
-        'lng': coords.longitude,
-        'radiusMeters': 50000,
-      },
-    );
+    final body = await ref
+        .watch(apiClientProvider)
+        .getJson(
+          '/v1/jobs',
+          queryParameters: {
+            'lat': coords.latitude,
+            'lng': coords.longitude,
+            'radiusMeters': 50000,
+          },
+        );
     final data = body['data'] as List<dynamic>? ?? [];
     if (data.isEmpty) {
       return const <JobListing>[];
@@ -41,10 +43,7 @@ final jobsListProvider = FutureProvider<List<JobListing>>((ref) async {
   }
 });
 
-JobListing _jobFromJson(
-  Map<String, dynamic> json,
-  GeoCoordinates coords,
-) {
+JobListing _jobFromJson(Map<String, dynamic> json, GeoCoordinates coords) {
   final salaryMin = json['salaryMinMinor'] as int?;
   final salaryMax = json['salaryMaxMinor'] as int?;
   final salaryLabel = _formatSalary(salaryMin, salaryMax);
@@ -71,10 +70,12 @@ JobListing _jobFromJson(
     icon: LucideIcons.briefcase,
     iconColor: AppColors.categoryJobs,
     iconBgColor: AppColors.categoryJobsBg,
-    applyAction:
-        hasWhatsapp ? JobApplyAction.whatsApp : JobApplyAction.applyNow,
+    applyAction: hasWhatsapp
+        ? JobApplyAction.whatsApp
+        : JobApplyAction.applyNow,
     whatsappNumber: hasWhatsapp ? vendorWhatsapp.trim() : null,
-    isSponsored: json['isSponsored'] as bool? ?? json['isBoosted'] as bool? ?? false,
+    isSponsored:
+        json['isSponsored'] as bool? ?? json['isBoosted'] as bool? ?? false,
     adId: json['adId'] as String?,
   );
 }

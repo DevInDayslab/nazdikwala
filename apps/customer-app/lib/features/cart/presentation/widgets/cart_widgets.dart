@@ -32,7 +32,7 @@ class CartHeader extends StatelessWidget {
           Expanded(
             child: Text(
               'My Cart',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(24),
                 fontWeight: FontWeight.w800,
                 color: AppColors.homeNavy,
@@ -66,7 +66,7 @@ class _HeaderCountBadge extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         '$count',
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(13),
           fontWeight: FontWeight.w800,
           color: Colors.white,
@@ -149,7 +149,7 @@ class _CategoryTab extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(13),
             fontWeight: FontWeight.w700,
             color: selected ? Colors.white : AppColors.navy,
@@ -173,7 +173,7 @@ class CartSectionLabel extends StatelessWidget {
       padding: r.screenPadding.copyWith(top: 0, bottom: r.rh(10)),
       child: Text(
         label,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(13),
           fontWeight: FontWeight.w700,
           color: AppColors.textMuted,
@@ -324,7 +324,7 @@ class _CartStoreHeader extends StatelessWidget {
                         sellerName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(15),
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
@@ -342,7 +342,7 @@ class _CartStoreHeader extends StatelessWidget {
                   VGapPx(4),
                   Text(
                     locality,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
@@ -358,7 +358,7 @@ class _CartStoreHeader extends StatelessWidget {
                           'Saved with offer',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(12),
                             fontWeight: FontWeight.w500,
                             color: AppColors.textMuted,
@@ -368,7 +368,7 @@ class _CartStoreHeader extends StatelessWidget {
                       HGapPx(6),
                       Text(
                         CartFormatters.inr(savedAmount!),
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(12),
                           fontWeight: FontWeight.w700,
                           color: _cartAccent,
@@ -453,7 +453,7 @@ class _CartSellerOrderSummary extends StatelessWidget {
       children: [
         Text(
           'Bill summary',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(14),
             fontWeight: FontWeight.w800,
             color: AppColors.navy,
@@ -507,7 +507,7 @@ class _CartBillLine extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: size,
               fontWeight: weight,
               color: emphasised ? AppColors.navy : AppColors.textSecondary,
@@ -516,7 +516,7 @@ class _CartBillLine extends StatelessWidget {
         ),
         Text(
           value,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: size,
             fontWeight: emphasised ? FontWeight.w800 : FontWeight.w600,
             color: valueColor ?? AppColors.navy,
@@ -547,7 +547,7 @@ class _AddMoreItemsButton extends StatelessWidget {
             HGapPx(6),
             Text(
               'Add more items',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w700,
                 color: AppColors.navy,
@@ -569,7 +569,7 @@ class CartCheckoutButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final style = GoogleFonts.inter(
+    final style = GoogleFonts.figtree(
       fontSize: r.sp(15),
       fontWeight: FontWeight.w700,
       color: Colors.white,
@@ -642,7 +642,7 @@ class CartLineItemRow extends StatelessWidget {
                       item.productName,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(14),
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -669,7 +669,7 @@ class CartLineItemRow extends StatelessWidget {
                 children: [
                   Text(
                     CartFormatters.inr(item.lineTotal),
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(14),
                       fontWeight: FontWeight.w800,
                       color: AppColors.navy,
@@ -679,7 +679,7 @@ class CartLineItemRow extends StatelessWidget {
                     HGapPx(6),
                     Text(
                       CartFormatters.inr(item.mrp * item.quantity),
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(12),
                         fontWeight: FontWeight.w500,
                         color: AppColors.textMuted,
@@ -704,7 +704,7 @@ class CartLineItemRow extends StatelessWidget {
                         'Saved ${CartFormatters.inr(item.lineSavings)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(11),
                           fontWeight: FontWeight.w600,
                           color: _cartAccent,
@@ -754,7 +754,7 @@ class CartQuantityStepper extends StatelessWidget {
             alignment: Alignment.center,
             child: Text(
               '$quantity',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w800,
                 color: AppColors.homeNavActive,
@@ -839,7 +839,7 @@ class CartCouponCard extends StatelessWidget {
                     applied
                         ? (couponLabel ?? 'Coupon applied')
                         : 'Apply coupon',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(14),
                       fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
@@ -850,7 +850,7 @@ class CartCouponCard extends StatelessWidget {
                     applied
                         ? 'Tap to remove coupon'
                         : 'Save more with available offers',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
@@ -861,7 +861,7 @@ class CartCouponCard extends StatelessWidget {
             ),
             Text(
               applied ? 'Remove' : 'Apply',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w700,
                 color: applied ? _cartAccent : AppColors.homeNavActive,
@@ -913,7 +913,7 @@ class _CartBillDetailsState extends State<CartBillDetails> {
                 Expanded(
                   child: Text(
                     'Bill details',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(15),
                       fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
@@ -922,7 +922,7 @@ class _CartBillDetailsState extends State<CartBillDetails> {
                 ),
                 Text(
                   CartFormatters.inr(widget.grandTotal),
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(15),
                     fontWeight: FontWeight.w800,
                     color: AppColors.homeNavy,
@@ -985,7 +985,7 @@ class _CartBillDetailsState extends State<CartBillDetails> {
                   children: [
                     Text(
                       'To pay',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(15),
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
@@ -994,7 +994,7 @@ class _CartBillDetailsState extends State<CartBillDetails> {
                     const Spacer(),
                     Text(
                       CartFormatters.inr(widget.grandTotal),
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(18),
                         fontWeight: FontWeight.w800,
                         color: AppColors.homeNavy,
@@ -1035,7 +1035,7 @@ class _SummaryRow extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
@@ -1044,7 +1044,7 @@ class _SummaryRow extends StatelessWidget {
         ),
         Text(
           value,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(13),
             fontWeight: FontWeight.w700,
             color: valueColor ?? AppColors.textPrimary,
@@ -1082,7 +1082,7 @@ class CartEmptyState extends StatelessWidget {
                     Text(
                       'Empty Cart',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(24),
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
@@ -1093,7 +1093,7 @@ class CartEmptyState extends StatelessWidget {
                     Text(
                       "Looks like you haven't added anything yet.\nStart exploring nearby shops!",
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(14),
                         fontWeight: FontWeight.w400,
                         color: AppColors.textMuted,
@@ -1165,7 +1165,7 @@ class _EmptyCartCta extends StatelessWidget {
             child: Center(
               child: Text(
                 label,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w600,
                   color: outlined ? color : Colors.white,

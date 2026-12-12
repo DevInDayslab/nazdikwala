@@ -128,7 +128,7 @@ class _ViewMoreButton extends StatelessWidget {
             children: [
               Text(
                 'View More',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w700,
                   color: AppColors.homeNavActive,

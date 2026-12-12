@@ -42,7 +42,7 @@ class ProductDetailProductRail extends StatelessWidget {
           ),
           child: Text(
             title,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(16),
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
@@ -159,7 +159,7 @@ class _RailCard extends StatelessWidget {
                       ),
                       child: Text(
                         product.salePrice,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(11),
                           fontWeight: FontWeight.w800,
                           color: Colors.white,
@@ -172,7 +172,7 @@ class _RailCard extends StatelessWidget {
                         product.mrp,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(11),
                           fontWeight: FontWeight.w500,
                           color: AppColors.textMuted,
@@ -188,7 +188,7 @@ class _RailCard extends StatelessWidget {
                     product.savingsLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w700,
                       color: AppColors.promoGreen,
@@ -200,7 +200,7 @@ class _RailCard extends StatelessWidget {
                   product.name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
@@ -212,7 +212,7 @@ class _RailCard extends StatelessWidget {
                   product.quantityLabel ?? product.subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(11),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textMuted,
@@ -229,7 +229,7 @@ class _RailCard extends StatelessWidget {
                     HGapPx(2),
                     Text(
                       '${product.rating.toStringAsFixed(1)}(${product.reviewCountLabel})',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(11),
                         fontWeight: FontWeight.w600,
                         color: AppColors.textSecondary,
@@ -272,7 +272,7 @@ class _AddChip extends StatelessWidget {
           ),
           child: Text(
             'ADD',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(11),
               fontWeight: FontWeight.w800,
               color: AppColors.homeNavActive,

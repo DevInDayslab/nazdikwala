@@ -209,8 +209,9 @@ class VendorCatalogue {
     return VendorCatalogue(
       sections: (json['sections'] as List<dynamic>? ?? [])
           .map(
-            (item) =>
-                CatalogSectionGroup.fromProductsJson(item as Map<String, dynamic>),
+            (item) => CatalogSectionGroup.fromProductsJson(
+              item as Map<String, dynamic>,
+            ),
           )
           .toList(),
       unsectionedProducts: (json['unsectionedProducts'] as List<dynamic>? ?? [])
@@ -252,17 +253,16 @@ class VendorServiceCatalogue {
     return VendorServiceCatalogue(
       sections: (json['sections'] as List<dynamic>? ?? [])
           .map(
-            (item) =>
-                CatalogSectionGroup.fromServicesJson(item as Map<String, dynamic>),
+            (item) => CatalogSectionGroup.fromServicesJson(
+              item as Map<String, dynamic>,
+            ),
           )
           .toList(),
-      unsectionedServices:
-          (json['unsectionedServices'] as List<dynamic>? ?? [])
-              .map(
-                (item) =>
-                    CatalogServiceItem.fromJson(item as Map<String, dynamic>),
-              )
-              .toList(),
+      unsectionedServices: (json['unsectionedServices'] as List<dynamic>? ?? [])
+          .map(
+            (item) => CatalogServiceItem.fromJson(item as Map<String, dynamic>),
+          )
+          .toList(),
       services: (json['services'] as List<dynamic>? ?? [])
           .map(
             (item) => CatalogServiceItem.fromJson(item as Map<String, dynamic>),
@@ -411,17 +411,15 @@ class ProductDetailResponse extends CatalogProduct {
           .toList(),
       priceHistory: (json['priceHistory'] as List<dynamic>? ?? [])
           .map(
-            (item) => ProductPriceHistoryEntry.fromJson(
-              item as Map<String, dynamic>,
-            ),
+            (item) =>
+                ProductPriceHistoryEntry.fromJson(item as Map<String, dynamic>),
           )
           .toList(),
       nearbySellers: (json['nearbySellers'] as List<dynamic>? ?? [])
           .whereType<Map>()
           .map(
-            (item) => NearbySkuSellerEntry.fromJson(
-              Map<String, dynamic>.from(item),
-            ),
+            (item) =>
+                NearbySkuSellerEntry.fromJson(Map<String, dynamic>.from(item)),
           )
           .toList(),
       seller: json['seller'] as Map<String, dynamic>?,
