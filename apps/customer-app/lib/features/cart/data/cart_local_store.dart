@@ -27,9 +27,7 @@ class CartLocalStore {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       final itemsJson = decoded['items'] as List<dynamic>? ?? [];
       final items = itemsJson
-          .map(
-            (item) => _lineFromJson(item as Map<String, dynamic>),
-          )
+          .map((item) => _lineFromJson(item as Map<String, dynamic>))
           .toList();
       final couponJson = decoded['appliedCoupon'] as Map<String, dynamic>?;
       AppliedCoupon? coupon;

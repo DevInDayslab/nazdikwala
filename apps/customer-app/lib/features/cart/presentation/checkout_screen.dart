@@ -236,7 +236,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
 
     HapticFeedback.mediumImpact();
-    ref.read(pendingPlaceOrderProvider.notifier).stage(pendingOrderId, optimisticDetail);
+    ref
+        .read(pendingPlaceOrderProvider.notifier)
+        .stage(pendingOrderId, optimisticDetail);
     ref.read(ordersProvider.notifier).stageActiveOrder(optimisticActive);
     ref.read(cartProvider.notifier).removeSellerItems(widget.sellerId);
     ref.read(profileProvider.notifier).recordPlacedOrder();
@@ -433,10 +435,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   CartCouponCard(
                     applied: couponForSeller != null,
                     couponLabel: couponForSeller?.label,
-                    onApply: () => _handleCouponTap(
-                      couponForSeller != null,
-                      deliveryFee,
-                    ),
+                    onApply: () =>
+                        _handleCouponTap(couponForSeller != null, deliveryFee),
                   ),
                   VGapPx(14),
                   CartBillDetails(

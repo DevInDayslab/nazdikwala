@@ -118,10 +118,7 @@ class HomeLandingSection extends StatelessWidget {
         VGapPx(16),
         _LandingQuickSearches(onSearchTap: onQuickSearchTap),
         VGapPx(14),
-        _LandingUtilityRow(
-          onShopIdTap: onShopIdTap,
-          onScanQrTap: onScanQrTap,
-        ),
+        _LandingUtilityRow(onShopIdTap: onShopIdTap, onScanQrTap: onScanQrTap),
         VGapPx(16),
         const _LandingTrustRow(),
         VGapPx(8),
@@ -560,7 +557,9 @@ class _LandingAiCard extends StatelessWidget {
                             color: AppColors.homeAiAccent,
                           ),
                         ),
-                        const TextSpan(text: ' 👋 Need help finding something?'),
+                        const TextSpan(
+                          text: ' 👋 Need help finding something?',
+                        ),
                       ],
                     ),
                   ),
@@ -647,10 +646,7 @@ class _LandingQuickSearches extends StatelessWidget {
 }
 
 class _LandingUtilityRow extends StatelessWidget {
-  const _LandingUtilityRow({
-    this.onShopIdTap,
-    this.onScanQrTap,
-  });
+  const _LandingUtilityRow({this.onShopIdTap, this.onScanQrTap});
 
   final VoidCallback? onShopIdTap;
   final VoidCallback? onScanQrTap;
@@ -667,11 +663,77 @@ class _LandingUtilityRow extends StatelessWidget {
           children: [
             Expanded(
               child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: onShopIdTap,
+                  borderRadius: BorderRadius.circular(r.radiusXl),
+                  child: Ink(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: r.rw(6),
+                      vertical: r.rh(6),
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(r.radiusXl),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: r.rw(40),
+                          height: r.rw(40),
+                          decoration: BoxDecoration(
+                            color: AppColors.brandOrange,
+                            borderRadius: BorderRadius.circular(r.radiusSm),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            'ID',
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(13),
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        HGapPx(10),
+                        Expanded(
+                          child: Text(
+                            'Enter Shop ID',
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(13),
+                              fontWeight: FontWeight.w400,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          width: r.rw(36),
+                          height: r.rw(36),
+                          decoration: const BoxDecoration(
+                            color: AppColors.brandOrange,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            LucideIcons.arrowRight,
+                            size: r.iconSm,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            HGapPx(10),
+            Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: onShopIdTap,
+                onTap: onScanQrTap,
                 borderRadius: BorderRadius.circular(r.radiusXl),
                 child: Ink(
+                  width: r.rw(48),
                   padding: EdgeInsets.symmetric(
                     horizontal: r.rw(6),
                     vertical: r.rh(6),
@@ -681,83 +743,17 @@ class _LandingUtilityRow extends StatelessWidget {
                     borderRadius: BorderRadius.circular(r.radiusXl),
                     border: Border.all(color: AppColors.border),
                   ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: r.rw(40),
-                        height: r.rw(40),
-                        decoration: BoxDecoration(
-                          color: AppColors.brandOrange,
-                          borderRadius: BorderRadius.circular(r.radiusSm),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          'ID',
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(13),
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                      HGapPx(10),
-                      Expanded(
-                        child: Text(
-                          'Enter Shop ID',
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(13),
-                            fontWeight: FontWeight.w400,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                      ),
-                      Container(
-                        width: r.rw(36),
-                        height: r.rw(36),
-                        decoration: const BoxDecoration(
-                          color: AppColors.brandOrange,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          LucideIcons.arrowRight,
-                          size: r.iconSm,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
+                  child: Center(
+                    child: Icon(
+                      LucideIcons.qrCode,
+                      size: r.sp(20),
+                      color: AppColors.brandOrange,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          HGapPx(10),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onScanQrTap,
-              borderRadius: BorderRadius.circular(r.radiusXl),
-              child: Ink(
-                width: r.rw(48),
-                padding: EdgeInsets.symmetric(
-                  horizontal: r.rw(6),
-                  vertical: r.rh(6),
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(r.radiusXl),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Center(
-                  child: Icon(
-                    LucideIcons.qrCode,
-                    size: r.sp(20),
-                    color: AppColors.brandOrange,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+          ],
         ),
       ),
     );

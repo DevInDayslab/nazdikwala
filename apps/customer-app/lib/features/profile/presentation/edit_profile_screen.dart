@@ -247,7 +247,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     context.pop();
     unawaited(() async {
       try {
-        await ref.read(profileProvider.notifier).saveProfileDetails(
+        await ref
+            .read(profileProvider.notifier)
+            .saveProfileDetails(
               name: name,
               email: email.isEmpty ? null : email,
               gender: _gender.isEmpty ? null : _gender,

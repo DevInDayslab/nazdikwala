@@ -1,0 +1,27 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "gloxal-website",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "run",
+        "--filter",
+        "website",
+        "dev"
+      ],
+      "port": 3004
+    },
+    {
+      "name": "gloxal-vendor-web",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "run",
+        "--filter",
+        "vendor-web",
+        "dev"
+      ],
+      "port": 3002
+    }
+  ]
+}

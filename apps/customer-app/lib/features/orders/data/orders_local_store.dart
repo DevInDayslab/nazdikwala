@@ -73,10 +73,8 @@ class OrdersLocalStore {
             .map((row) => _pastFromJson(row as Map<String, dynamic>))
             .toList(),
         reviews: reviewsJson.map(
-          (key, value) => MapEntry(
-            key,
-            _reviewFromJson(value as Map<String, dynamic>),
-          ),
+          (key, value) =>
+              MapEntry(key, _reviewFromJson(value as Map<String, dynamic>)),
         ),
         syncedAt: DateTime.tryParse(decoded['syncedAt'] as String? ?? ''),
       );

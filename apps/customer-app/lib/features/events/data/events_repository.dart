@@ -120,7 +120,8 @@ class EventTicketSession {
   });
 
   factory EventTicketSession.fromJson(Map<String, dynamic> json) {
-    final ticketsJson = json['tickets'] as List<dynamic>? ??
+    final ticketsJson =
+        json['tickets'] as List<dynamic>? ??
         (json['ticket'] is Map ? [json['ticket']] : <dynamic>[]);
     final tickets = ticketsJson
         .map((item) => EventTicket.fromJson(item as Map<String, dynamic>))
@@ -166,7 +167,10 @@ class EventsRepository {
     return LocalEvent.fromJson(body);
   }
 
-  Future<EventTicketSession> purchaseTickets(String eventId, {int quantity = 1}) async {
+  Future<EventTicketSession> purchaseTickets(
+    String eventId, {
+    int quantity = 1,
+  }) async {
     final body = await _apiClient.postJson(
       '/v1/events/$eventId/tickets',
       body: {'quantity': quantity},

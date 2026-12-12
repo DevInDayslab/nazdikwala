@@ -122,10 +122,9 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
 
     Future<void> openDispute() async {
       try {
-        await ref.read(ordersRepositoryProvider).createDispute(
-              orderId: order.id,
-              reason: 'Payment or order issue',
-            );
+        await ref
+            .read(ordersRepositoryProvider)
+            .createDispute(orderId: order.id, reason: 'Payment or order issue');
         ref.invalidate(orderDetailProvider(widget.orderId));
       } on Object catch (error) {
         _showMessage(error.toString());
@@ -151,8 +150,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
       return FilledButton.icon(
         key: const Key('order-cancel-button'),
         style: filledStyle,
-        onPressed:
-            canCancel && !_cancelling ? () => _cancelOrder(order) : null,
+        onPressed: canCancel && !_cancelling ? () => _cancelOrder(order) : null,
         icon: _cancelling
             ? SizedBox(
                 height: r.sp(16),

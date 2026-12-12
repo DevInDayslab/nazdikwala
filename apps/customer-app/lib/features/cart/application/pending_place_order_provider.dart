@@ -30,7 +30,8 @@ class PendingPlaceOrderNotifier extends Notifier<PendingPlaceOrderState> {
 
   void stage(String pendingOrderId, OrderDetail detail) {
     final details = Map<String, OrderDetail>.from(state.details);
-    final failures = Map<String, String>.from(state.failures)..remove(pendingOrderId);
+    final failures = Map<String, String>.from(state.failures)
+      ..remove(pendingOrderId);
     details[pendingOrderId] = detail;
     state = state.copyWith(details: details, failures: failures);
   }
@@ -52,5 +53,5 @@ class PendingPlaceOrderNotifier extends Notifier<PendingPlaceOrderState> {
 
 final pendingPlaceOrderProvider =
     NotifierProvider<PendingPlaceOrderNotifier, PendingPlaceOrderState>(
-  PendingPlaceOrderNotifier.new,
-);
+      PendingPlaceOrderNotifier.new,
+    );

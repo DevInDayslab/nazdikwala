@@ -8,11 +8,7 @@ import '../../data/home_feed_models.dart';
 import 'home_card_image.dart';
 
 class HomeSellerCard extends StatelessWidget {
-  const HomeSellerCard({
-    super.key,
-    required this.item,
-    this.onTap,
-  });
+  const HomeSellerCard({super.key, required this.item, this.onTap});
 
   final HomeSellerItem item;
   final VoidCallback? onTap;
@@ -33,9 +29,7 @@ class HomeSellerCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.surface,
             borderRadius: radius,
-            border: Border.all(
-              color: AppColors.border.withValues(alpha: 0.7),
-            ),
+            border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.05),
@@ -94,9 +88,7 @@ class _SellerCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final imageRadius = BorderRadius.vertical(
-      top: Radius.circular(r.radiusLg),
-    );
+    final imageRadius = BorderRadius.vertical(top: Radius.circular(r.radiusLg));
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -121,10 +113,7 @@ class _SellerCover extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Color(0x99000000),
-                    ],
+                    colors: [Colors.transparent, Color(0x99000000)],
                   ),
                 ),
               ),
@@ -182,10 +171,7 @@ class _CoverChip extends StatelessWidget {
     final r = context.r;
 
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(8),
-        vertical: r.rh(4),
-      ),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(8), vertical: r.rh(4)),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(r.radiusSm),
@@ -215,10 +201,7 @@ class _RatingChip extends StatelessWidget {
     final r = context.r;
 
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(6),
-        vertical: r.rh(4),
-      ),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(6), vertical: r.rh(4)),
       decoration: BoxDecoration(
         color: AppColors.homeNavy.withValues(alpha: 0.88),
         borderRadius: BorderRadius.circular(r.radiusSm),

@@ -19,7 +19,9 @@ final ordersProvider = NotifierProvider<OrdersNotifier, OrdersState>(
 );
 
 final pastOrdersProvider =
-    NotifierProvider<PastOrdersNotifier, List<PastOrder>>(PastOrdersNotifier.new);
+    NotifierProvider<PastOrdersNotifier, List<PastOrder>>(
+      PastOrdersNotifier.new,
+    );
 
 final orderDetailProvider = FutureProvider.family<OrderDetail?, String>((
   ref,
@@ -183,8 +185,9 @@ class OrdersNotifier extends Notifier<OrdersState> {
   Future<void> refresh() => _loadFromApi();
 
   void stageActiveOrder(ActiveOrder order) {
-    final rest =
-        state.activeOrders.where((existing) => existing.id != order.id);
+    final rest = state.activeOrders.where(
+      (existing) => existing.id != order.id,
+    );
     final next = [order, ...rest];
     state = state.copyWith(activeOrders: next);
     unawaited(_persistActiveOrders(next));
@@ -202,8 +205,9 @@ class OrdersNotifier extends Notifier<OrdersState> {
   }
 
   void removeStagedOrder(String orderId) {
-    final next =
-        state.activeOrders.where((order) => order.id != orderId).toList();
+    final next = state.activeOrders
+        .where((order) => order.id != orderId)
+        .toList();
     if (next.length == state.activeOrders.length) return;
     state = state.copyWith(activeOrders: next);
     unawaited(_persistActiveOrders(next));
@@ -404,11 +408,9 @@ class OrdersNotifier extends Notifier<OrdersState> {
     required bool restorePendingOnFailure,
   }) async {
     try {
-      await ref.read(ordersRepositoryProvider).submitReview(
-            orderId: orderId,
-            rating: rating,
-            comment: comment,
-          );
+      await ref
+          .read(ordersRepositoryProvider)
+          .submitReview(orderId: orderId, rating: rating, comment: comment);
     } on Object {
       final rolled = Map<String, OrderReview>.from(state.reviews);
       if (previousReview != null) {
@@ -418,8 +420,9 @@ class OrdersNotifier extends Notifier<OrdersState> {
       }
       state = state.copyWith(
         reviews: rolled,
-        pendingReviewOrderId:
-            restorePendingOnFailure ? orderId : state.pendingReviewOrderId,
+        pendingReviewOrderId: restorePendingOnFailure
+            ? orderId
+            : state.pendingReviewOrderId,
         clearPendingReview: !restorePendingOnFailure,
       );
       unawaited(_persistReviews(rolled));
@@ -475,7 +478,9 @@ class OrdersNotifier extends Notifier<OrdersState> {
     final userId = _sessionUserId();
     if (userId.isEmpty) return;
     try {
-      await ref.read(ordersLocalStoreProvider).saveSnapshot(
+      await ref
+          .read(ordersLocalStoreProvider)
+          .saveSnapshot(
             userId: userId,
             activeOrders: active,
             reviews: state.reviews,
@@ -487,10 +492,9 @@ class OrdersNotifier extends Notifier<OrdersState> {
     final userId = _sessionUserId();
     if (userId.isEmpty) return;
     try {
-      await ref.read(ordersLocalStoreProvider).saveSnapshot(
-            userId: userId,
-            reviews: reviews,
-          );
+      await ref
+          .read(ordersLocalStoreProvider)
+          .saveSnapshot(userId: userId, reviews: reviews);
     } catch (_) {}
   }
 }
@@ -547,10 +551,9 @@ class PastOrdersNotifier extends Notifier<List<PastOrder>> {
     final userId = _sessionUserId();
     if (userId.isEmpty) return;
     try {
-      await ref.read(ordersLocalStoreProvider).saveSnapshot(
-            userId: userId,
-            pastOrders: past,
-          );
+      await ref
+          .read(ordersLocalStoreProvider)
+          .saveSnapshot(userId: userId, pastOrders: past);
     } catch (_) {}
   }
 }

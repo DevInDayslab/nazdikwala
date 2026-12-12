@@ -6,10 +6,7 @@ import '../../../../core/theme/app_responsive.dart';
 import 'home_trust_row.dart';
 
 class HomeTrustBanner extends StatelessWidget {
-  const HomeTrustBanner({
-    super.key,
-    required this.headline,
-  });
+  const HomeTrustBanner({super.key, required this.headline});
 
   final String headline;
 
@@ -19,10 +16,7 @@ class HomeTrustBanner extends StatelessWidget {
 
     return Container(
       margin: r.homePadding.copyWith(top: 0, bottom: 0),
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(16),
-        vertical: r.rh(16),
-      ),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(16), vertical: r.rh(16)),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(r.radiusLg),

@@ -24,7 +24,8 @@ class ProfilePhotoCropScreen extends ConsumerStatefulWidget {
       _ProfilePhotoCropScreenState();
 }
 
-class _ProfilePhotoCropScreenState extends ConsumerState<ProfilePhotoCropScreen> {
+class _ProfilePhotoCropScreenState
+    extends ConsumerState<ProfilePhotoCropScreen> {
   late String _workingPath;
   double _scale = 1;
   double _baseScale = 1;
@@ -84,7 +85,9 @@ class _ProfilePhotoCropScreenState extends ConsumerState<ProfilePhotoCropScreen>
     if (_saving || _rotating) return;
     setState(() => _saving = true);
     try {
-      final path = await ref.read(profilePhotoCropServiceProvider).cropToProfile(
+      final path = await ref
+          .read(profilePhotoCropServiceProvider)
+          .cropToProfile(
             sourcePath: _workingPath,
             scale: _scale,
             focalOffset: _offset,
@@ -275,8 +278,8 @@ class _ProfilePhotoCropScreenState extends ConsumerState<ProfilePhotoCropScreen>
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.brandOrange,
                         foregroundColor: Colors.white,
-                        disabledBackgroundColor:
-                            AppColors.brandOrange.withValues(alpha: 0.45),
+                        disabledBackgroundColor: AppColors.brandOrange
+                            .withValues(alpha: 0.45),
                         elevation: 0,
                         padding: EdgeInsets.symmetric(vertical: r.rh(14)),
                         shape: RoundedRectangleBorder(

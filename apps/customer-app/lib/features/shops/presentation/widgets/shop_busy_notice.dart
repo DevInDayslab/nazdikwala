@@ -24,11 +24,7 @@ class ShopHighDemandNotice extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            LucideIcons.clock,
-            size: r.iconMd,
-            color: AppColors.warning,
-          ),
+          Icon(LucideIcons.clock, size: r.iconMd, color: AppColors.warning),
           HGapPx(10),
           Expanded(
             child: Text(

@@ -41,10 +41,7 @@ class EditProfileHeader extends StatelessWidget {
       padding: r.headerPadding(top: 4),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: AppBackButton(
-          onPressed: onBack,
-          color: AppColors.homeNavActive,
-        ),
+        child: AppBackButton(onPressed: onBack, color: AppColors.homeNavActive),
       ),
     );
   }
@@ -170,38 +167,38 @@ class EditProfileAvatar extends StatelessWidget {
                 child: onChangeAvatar == null
                     ? const SizedBox.shrink()
                     : Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: isUploading ? null : onChangeAvatar,
-                    customBorder: const CircleBorder(),
-                    child: Ink(
-                      width: cameraSize,
-                      height: cameraSize,
-                      decoration: BoxDecoration(
-                        color: AppColors.homeNavActive,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppColors.homeBg,
-                          width: r.rw(2),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.homeNavActive.withValues(
-                              alpha: 0.28,
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: isUploading ? null : onChangeAvatar,
+                          customBorder: const CircleBorder(),
+                          child: Ink(
+                            width: cameraSize,
+                            height: cameraSize,
+                            decoration: BoxDecoration(
+                              color: AppColors.homeNavActive,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppColors.homeBg,
+                                width: r.rw(2),
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.homeNavActive.withValues(
+                                    alpha: 0.28,
+                                  ),
+                                  blurRadius: r.rw(8),
+                                  offset: Offset(0, r.rh(2)),
+                                ),
+                              ],
                             ),
-                            blurRadius: r.rw(8),
-                            offset: Offset(0, r.rh(2)),
+                            child: Icon(
+                              LucideIcons.camera,
+                              size: r.sp(14),
+                              color: Colors.white,
+                            ),
                           ),
-                        ],
+                        ),
                       ),
-                      child: Icon(
-                        LucideIcons.camera,
-                        size: r.sp(14),
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
               ),
             ],
           ),

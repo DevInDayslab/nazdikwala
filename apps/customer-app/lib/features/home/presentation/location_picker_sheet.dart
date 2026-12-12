@@ -92,7 +92,9 @@ class _LocationPickerSheetState extends ConsumerState<LocationPickerSheet> {
     });
 
     try {
-      final results = await ref.read(placeGeocodingServiceProvider).search(query);
+      final results = await ref
+          .read(placeGeocodingServiceProvider)
+          .search(query);
       if (!mounted || token != _searchToken) {
         return;
       }
@@ -132,14 +134,18 @@ class _LocationPickerSheetState extends ConsumerState<LocationPickerSheet> {
     if (address.latitude == null || address.longitude == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('This address has no map location. Search a place instead.'),
+          content: Text(
+            'This address has no map location. Search a place instead.',
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
       return;
     }
 
-    ref.read(onboardingProvider.notifier).setAddress(
+    ref
+        .read(onboardingProvider.notifier)
+        .setAddress(
           houseNumber: address.houseNumber,
           street: address.street,
           city: address.city,

@@ -45,7 +45,9 @@ Future<void> completeCheckoutPlaceOrder(
   void showRootMessage(String message) {
     final context = rootNavigatorKey.currentContext;
     if (context == null || !context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   final cartNotifier = ref.read(cartProvider.notifier);
@@ -60,7 +62,9 @@ Future<void> completeCheckoutPlaceOrder(
     await ensureApiSession(ref);
     await cartNotifier.syncSellerCartIfNeeded(payload.sellerId);
 
-    final order = await ref.read(checkoutOrderRepositoryProvider).createOrder(
+    final order = await ref
+        .read(checkoutOrderRepositoryProvider)
+        .createOrder(
           vendorId: payload.sellerId,
           cartItems: payload.cartLines,
           fulfillmentType: payload.fulfillmentType,

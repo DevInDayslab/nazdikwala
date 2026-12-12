@@ -1,10 +1,6 @@
 import '../data/messages_models.dart';
 
-enum OutgoingMessageReceipt {
-  sending,
-  delivered,
-  seen,
-}
+enum OutgoingMessageReceipt { sending, delivered, seen }
 
 abstract final class MessagesFormatters {
   /// Parses API ISO-8601 timestamps (often UTC with `Z`) into local [DateTime].
@@ -59,11 +55,7 @@ abstract final class MessagesFormatters {
     final local = timestamp.toLocal();
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final messageDay = DateTime(
-      local.year,
-      local.month,
-      local.day,
-    );
+    final messageDay = DateTime(local.year, local.month, local.day);
 
     if (messageDay == today) {
       return 'Today';
@@ -110,10 +102,7 @@ abstract final class MessagesFormatters {
     return current.timestamp.difference(previous.timestamp).inMinutes < 5;
   }
 
-  static bool isGroupedWithNext(
-    ChatMessage current,
-    ChatMessage? next,
-  ) {
+  static bool isGroupedWithNext(ChatMessage current, ChatMessage? next) {
     if (next == null) return false;
     if (current.sender != next.sender) return false;
     if (current.sender == MessageSender.system) return false;

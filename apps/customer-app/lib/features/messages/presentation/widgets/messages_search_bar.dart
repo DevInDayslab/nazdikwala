@@ -40,10 +40,7 @@ class _MessagesSearchBarState extends State<MessagesSearchBar> {
     final r = context.r;
 
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(14),
-        vertical: r.rh(4),
-      ),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(14), vertical: r.rh(4)),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(r.radiusXl),
@@ -58,11 +55,7 @@ class _MessagesSearchBarState extends State<MessagesSearchBar> {
       ),
       child: Row(
         children: [
-          Icon(
-            LucideIcons.search,
-            size: r.iconSm,
-            color: AppColors.textMuted,
-          ),
+          Icon(LucideIcons.search, size: r.iconSm, color: AppColors.textMuted),
           HGapPx(10),
           Expanded(
             child: TextField(

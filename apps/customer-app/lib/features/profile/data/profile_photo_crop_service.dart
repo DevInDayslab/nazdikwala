@@ -84,6 +84,8 @@ class ProfilePhotoCropService {
   }
 }
 
-final profilePhotoCropServiceProvider = Provider<ProfilePhotoCropService>((ref) {
+final profilePhotoCropServiceProvider = Provider<ProfilePhotoCropService>((
+  ref,
+) {
   return ProfilePhotoCropService();
 });

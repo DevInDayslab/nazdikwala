@@ -95,10 +95,7 @@ class HomeSearchResultsWindow extends StatelessWidget {
             ),
             Divider(height: 1, color: AppColors.border.withValues(alpha: 0.8)),
             if (isLoading)
-              const SizedBox(
-                height: 220,
-                child: SkeletonListBody(itemCount: 3),
-              )
+              const SizedBox(height: 220, child: SkeletonListBody(itemCount: 3))
             else if (errorMessage != null)
               Padding(
                 padding: EdgeInsets.fromLTRB(
@@ -250,7 +247,8 @@ class _ResultRow extends StatelessWidget {
                       runSpacing: r.rh(4),
                       children: [
                         if (item.isSponsored) const _SponsoredChip(),
-                        if (item.badge != null) _MatchLabelChip(type: item.badge!),
+                        if (item.badge != null)
+                          _MatchLabelChip(type: item.badge!),
                       ],
                     ),
                     VGapPx(4),

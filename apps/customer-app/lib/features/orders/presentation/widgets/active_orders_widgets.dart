@@ -29,7 +29,9 @@ String activeOrderStatusMessage(ActiveOrder order) {
     OrderStage.packing => 'Packing',
     OrderStage.outForDelivery => 'Out for delivery',
     OrderStage.delivered =>
-      order.activityType == OrderActivityType.pickup ? 'Picked up' : 'Delivered',
+      order.activityType == OrderActivityType.pickup
+          ? 'Picked up'
+          : 'Delivered',
   };
 }
 

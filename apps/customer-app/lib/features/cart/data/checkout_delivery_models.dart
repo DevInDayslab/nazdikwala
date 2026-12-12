@@ -28,10 +28,7 @@ class VendorCheckoutFulfillment {
       (fastDeliverySurchargeMinor / 100).round();
 }
 
-enum CheckoutDeliveryMode {
-  pickup,
-  deliveryToAddress,
-}
+enum CheckoutDeliveryMode { pickup, deliveryToAddress }
 
 class CheckoutDeliveryConfig {
   const CheckoutDeliveryConfig({
@@ -54,11 +51,9 @@ class CheckoutDeliveryConfig {
 
   String get pickupLabel => pickupOption?.title ?? 'Pickup by Self';
 
-  String get pickupSubtitle =>
-      pickupOption?.subtitle ?? 'No delivery charges';
+  String get pickupSubtitle => pickupOption?.subtitle ?? 'No delivery charges';
 
-  String get deliveryLabel =>
-      deliveryOption?.title ?? 'Delivery to Address';
+  String get deliveryLabel => deliveryOption?.title ?? 'Delivery to Address';
 
   String get deliverySubtitle =>
       deliveryOption?.subtitle ??
@@ -193,7 +188,8 @@ abstract final class CheckoutDeliveryResolver {
     return CheckoutDeliveryConfig(
       supportsPickup: true,
       supportsDelivery: vendorFulfillment.supportsDelivery,
-      supportsFastDelivery: vendorFulfillment.supportsFastDelivery &&
+      supportsFastDelivery:
+          vendorFulfillment.supportsFastDelivery &&
           vendorFulfillment.supportsDelivery,
       pickupOption: pickupOption,
       deliveryOption: deliveryOption,

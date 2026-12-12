@@ -108,7 +108,9 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final catalogueAsync = ref.watch(vendorShopCatalogueProvider(widget.shopId));
+    final catalogueAsync = ref.watch(
+      vendorShopCatalogueProvider(widget.shopId),
+    );
     final addresses = ref.watch(profileAddressesProvider);
     final wishlist = ref.watch(
       profileProvider.select((state) => state.wishlist),

@@ -37,16 +37,9 @@ class HomeCardImage extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.hardEdge,
         children: [
-          ClipRRect(
-            borderRadius: radius,
-            child: _buildImage(context),
-          ),
+          ClipRRect(borderRadius: radius, child: _buildImage(context)),
           if (badge != null)
-            Positioned(
-              top: r.rh(6),
-              left: r.rw(6),
-              child: badge!,
-            ),
+            Positioned(top: r.rh(6), left: r.rw(6), child: badge!),
         ],
       ),
     );
@@ -123,13 +116,11 @@ class HomeCardImage extends StatelessWidget {
       errorWidget: (context, url, error) => placeholder(),
     );
   }
-
 }
 
-bool get _inWidgetTest =>
-    WidgetsBinding.instance.runtimeType.toString().contains(
-      'TestWidgetsFlutterBinding',
-    );
+bool get _inWidgetTest => WidgetsBinding.instance.runtimeType
+    .toString()
+    .contains('TestWidgetsFlutterBinding');
 
 int? cachePx(double logical, double pixelRatio) {
   if (!logical.isFinite || logical <= 0) return null;

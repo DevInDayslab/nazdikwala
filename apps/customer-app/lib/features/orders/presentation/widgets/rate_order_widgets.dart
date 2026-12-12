@@ -146,9 +146,7 @@ class RateOrderProductCard extends StatelessWidget {
                   child: Icon(
                     filled ? Icons.star_rounded : Icons.star_outline_rounded,
                     size: r.sp(30),
-                    color: filled
-                        ? const Color(0xFFF59E0B)
-                        : AppColors.border,
+                    color: filled ? const Color(0xFFF59E0B) : AppColors.border,
                   ),
                 ),
               );
@@ -161,10 +159,7 @@ class RateOrderProductCard extends StatelessWidget {
 }
 
 class RateOrderCommentCard extends StatelessWidget {
-  const RateOrderCommentCard({
-    super.key,
-    required this.controller,
-  });
+  const RateOrderCommentCard({super.key, required this.controller});
 
   final TextEditingController controller;
 
@@ -362,10 +357,7 @@ class _ReportChip extends StatelessWidget {
 }
 
 class RateOrderSubmitBar extends StatelessWidget {
-  const RateOrderSubmitBar({
-    super.key,
-    required this.onSubmit,
-  });
+  const RateOrderSubmitBar({super.key, required this.onSubmit});
 
   final VoidCallback onSubmit;
 
@@ -425,10 +417,8 @@ Future<void> showRateOrderSheet(
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(r.radiusXl)),
     ),
-    builder: (context) => RateOrderSheet(
-      orderId: orderId,
-      storeName: storeName,
-    ),
+    builder: (context) =>
+        RateOrderSheet(orderId: orderId, storeName: storeName),
   );
 }
 
@@ -469,7 +459,9 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
 
     setState(() => _submitting = true);
     final messenger = ScaffoldMessenger.of(context);
-    await ref.read(ordersProvider.notifier).submitReview(
+    await ref
+        .read(ordersProvider.notifier)
+        .submitReview(
           widget.orderId,
           rating: rating,
           comment: _commentController.text,
@@ -546,9 +538,7 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
                   child: Icon(
                     filled ? Icons.star_rounded : Icons.star_outline_rounded,
                     size: r.sp(34),
-                    color: filled
-                        ? const Color(0xFFF59E0B)
-                        : AppColors.border,
+                    color: filled ? const Color(0xFFF59E0B) : AppColors.border,
                   ),
                 ),
               );
@@ -612,8 +602,9 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.homeNavActive,
                 foregroundColor: Colors.white,
-                disabledBackgroundColor:
-                    AppColors.homeNavActive.withValues(alpha: 0.4),
+                disabledBackgroundColor: AppColors.homeNavActive.withValues(
+                  alpha: 0.4,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(r.radiusMd),
                 ),

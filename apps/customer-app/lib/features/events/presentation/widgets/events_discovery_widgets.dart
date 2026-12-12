@@ -228,13 +228,49 @@ class EventsCategoryCarousel extends StatelessWidget {
   final ValueChanged<EventDiscoveryCategory> onSelected;
 
   static const _items = [
-  (EventDiscoveryCategory.all, 'All', LucideIcons.layoutGrid, AppColors.categoryFun, AppColors.categoryFunBg),
-  (EventDiscoveryCategory.music, 'Music', LucideIcons.music, Color(0xFFEC4899), Color(0xFFFCE4EC)),
-  (EventDiscoveryCategory.comedy, 'Comedy', LucideIcons.drama, Color(0xFFF97316), Color(0xFFFFF3E0)),
-  (EventDiscoveryCategory.adventure, 'Adventure', LucideIcons.mountain, Color(0xFF22C55E), Color(0xFFE8F5E9)),
-  (EventDiscoveryCategory.workshops, 'Workshops', LucideIcons.calendar, Color(0xFF3B82F6), Color(0xFFEFF6FF)),
-  (EventDiscoveryCategory.sports, 'Sports', LucideIcons.trophy, AppColors.categoryJobs, AppColors.categoryJobsBg),
-];
+    (
+      EventDiscoveryCategory.all,
+      'All',
+      LucideIcons.layoutGrid,
+      AppColors.categoryFun,
+      AppColors.categoryFunBg,
+    ),
+    (
+      EventDiscoveryCategory.music,
+      'Music',
+      LucideIcons.music,
+      Color(0xFFEC4899),
+      Color(0xFFFCE4EC),
+    ),
+    (
+      EventDiscoveryCategory.comedy,
+      'Comedy',
+      LucideIcons.drama,
+      Color(0xFFF97316),
+      Color(0xFFFFF3E0),
+    ),
+    (
+      EventDiscoveryCategory.adventure,
+      'Adventure',
+      LucideIcons.mountain,
+      Color(0xFF22C55E),
+      Color(0xFFE8F5E9),
+    ),
+    (
+      EventDiscoveryCategory.workshops,
+      'Workshops',
+      LucideIcons.calendar,
+      Color(0xFF3B82F6),
+      Color(0xFFEFF6FF),
+    ),
+    (
+      EventDiscoveryCategory.sports,
+      'Sports',
+      LucideIcons.trophy,
+      AppColors.categoryJobs,
+      AppColors.categoryJobsBg,
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -288,7 +324,12 @@ class EventsFilterBar extends StatelessWidget {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(r.screenPadding.left, r.rh(14), r.screenPadding.right, 0),
+      padding: EdgeInsets.fromLTRB(
+        r.screenPadding.left,
+        r.rh(14),
+        r.screenPadding.right,
+        0,
+      ),
       child: Row(
         children: [
           _OutlineChip(
@@ -346,7 +387,10 @@ class _OutlineChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(r.radiusXl),
         child: Ink(
-          padding: EdgeInsets.symmetric(horizontal: r.rw(12), vertical: r.rh(8)),
+          padding: EdgeInsets.symmetric(
+            horizontal: r.rw(12),
+            vertical: r.rh(8),
+          ),
           decoration: BoxDecoration(
             color: AppColors.surface,
             borderRadius: BorderRadius.circular(r.radiusXl),
@@ -483,10 +527,7 @@ class EventDiscoveryCard extends StatelessWidget {
                         ),
                       ),
                       VGapPx(r.rh(8)),
-                      _MetaRow(
-                        icon: LucideIcons.calendar,
-                        text: dateText,
-                      ),
+                      _MetaRow(icon: LucideIcons.calendar, text: dateText),
                       VGapPx(r.rh(4)),
                       _MetaRow(icon: LucideIcons.mapPin, text: locationLine),
                     ],
@@ -522,7 +563,10 @@ class _StatusBadge extends StatelessWidget {
     final (bg, fg) = switch (tone) {
       'success' => (AppColors.successBg, AppColors.success),
       'warning' => (AppColors.warningBg, AppColors.warning),
-      'muted' => (AppColors.border.withValues(alpha: 0.35), AppColors.textMuted),
+      'muted' => (
+        AppColors.border.withValues(alpha: 0.35),
+        AppColors.textMuted,
+      ),
       _ => (AppColors.categoryFunBg, AppColors.categoryFun),
     };
 

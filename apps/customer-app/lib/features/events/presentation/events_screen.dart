@@ -81,14 +81,13 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
         if (meters > _radiusKm * 1000) return false;
       }
       return true;
-    }).toList()
-      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    }).toList()..sort((a, b) => a.startsAt.compareTo(b.startsAt));
   }
 
   String _distanceLabel(LocalEvent event) {
     final lat = event.latitude;
     final lng = event.longitude;
-  if (lat == null || lng == null) {
+    if (lat == null || lng == null) {
       return event.city ?? '';
     }
     final coords = ref.watch(currentCoordinatesProvider);
@@ -144,17 +143,17 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
   }
 
   String get _dateFilterLabel => switch (_dateFilter) {
-        EventsDateFilter.any => 'Any Date',
-        EventsDateFilter.today => 'Today',
-        EventsDateFilter.thisWeek => 'This Week',
-      };
+    EventsDateFilter.any => 'Any Date',
+    EventsDateFilter.today => 'Today',
+    EventsDateFilter.thisWeek => 'This Week',
+  };
 
   String get _priceFilterLabel => switch (_priceFilter) {
-        EventsPriceFilter.any => 'Price',
-        EventsPriceFilter.free => 'Free',
-        EventsPriceFilter.under500 => 'Under ₹500',
-        EventsPriceFilter.paid => 'Paid',
-      };
+    EventsPriceFilter.any => 'Price',
+    EventsPriceFilter.free => 'Free',
+    EventsPriceFilter.under500 => 'Under ₹500',
+    EventsPriceFilter.paid => 'Paid',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -162,8 +161,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
     final eventsAsync = ref.watch(localEventsProvider);
     final onboarding = ref.watch(onboardingProvider);
     final locationLabel = locationPickerTitle(onboarding);
-    final shortLocation =
-        locationLabel.length > 10 ? 'Nearby' : locationLabel;
+    final shortLocation = locationLabel.length > 10 ? 'Nearby' : locationLabel;
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -295,30 +293,30 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                           )
                         else
                           SliverList(
-                            delegate: SliverChildBuilderDelegate(
-                              (context, index) {
-                                final event = filtered[index];
-                                return EventDiscoveryCard(
-                                  event: event,
-                                  distanceLabel: _distanceLabel(event),
-                                  saved: _savedIds.contains(event.id),
-                                  onTap: () => context.push(
-                                    AppRoutes.eventDetailPath(event.id),
-                                    extra: event,
-                                  ),
-                                  onSaveToggle: () {
-                                    setState(() {
-                                      if (_savedIds.contains(event.id)) {
-                                        _savedIds.remove(event.id);
-                                      } else {
-                                        _savedIds.add(event.id);
-                                      }
-                                    });
-                                  },
-                                );
-                              },
-                              childCount: filtered.length,
-                            ),
+                            delegate: SliverChildBuilderDelegate((
+                              context,
+                              index,
+                            ) {
+                              final event = filtered[index];
+                              return EventDiscoveryCard(
+                                event: event,
+                                distanceLabel: _distanceLabel(event),
+                                saved: _savedIds.contains(event.id),
+                                onTap: () => context.push(
+                                  AppRoutes.eventDetailPath(event.id),
+                                  extra: event,
+                                ),
+                                onSaveToggle: () {
+                                  setState(() {
+                                    if (_savedIds.contains(event.id)) {
+                                      _savedIds.remove(event.id);
+                                    } else {
+                                      _savedIds.add(event.id);
+                                    }
+                                  });
+                                },
+                              );
+                            }, childCount: filtered.length),
                           ),
                         SliverToBoxAdapter(child: VGapPx(24)),
                       ],

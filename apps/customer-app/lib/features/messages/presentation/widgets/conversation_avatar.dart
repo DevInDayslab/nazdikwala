@@ -81,7 +81,9 @@ class ConversationAvatar extends StatelessWidget {
               color: _isOnline ? AppColors.success : const Color(0xFF9CA3AF),
               shape: BoxShape.circle,
               border: Border.all(
-                color: onDarkHeader ? AppColors.homeNavActive : AppColors.surface,
+                color: onDarkHeader
+                    ? AppColors.homeNavActive
+                    : AppColors.surface,
                 width: 2,
               ),
             ),

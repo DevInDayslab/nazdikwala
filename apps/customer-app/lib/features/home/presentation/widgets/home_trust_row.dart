@@ -6,10 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 
 class HomeTrustRow extends StatelessWidget {
-  const HomeTrustRow({
-    super.key,
-    this.compact = false,
-  });
+  const HomeTrustRow({super.key, this.compact = false});
 
   final bool compact;
 

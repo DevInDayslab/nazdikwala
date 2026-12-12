@@ -107,8 +107,9 @@ class _EventDetailBodyState extends ConsumerState<_EventDetailBody> {
               ? profile.phone
               : onboarding.phoneNumber,
           email: profile.email,
-          customerName:
-              profile.name.isNotEmpty ? profile.name : onboarding.fullName,
+          customerName: profile.name.isNotEmpty
+              ? profile.name
+              : onboarding.fullName,
         );
         await repo.verifyPurchase(
           razorpayOrderId: paid.orderId,
@@ -118,12 +119,16 @@ class _EventDetailBodyState extends ConsumerState<_EventDetailBody> {
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Ticket ${session.ticket.ticketCode} confirmed')),
+        SnackBar(
+          content: Text('Ticket ${session.ticket.ticketCode} confirmed'),
+        ),
       );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
       );
     } finally {
       if (mounted) setState(() => _buying = false);
@@ -200,12 +205,19 @@ class _EventDetailBodyState extends ConsumerState<_EventDetailBody> {
         Row(
           children: [
             IconButton(
-              onPressed: _quantity > 1 ? () => setState(() => _quantity--) : null,
+              onPressed: _quantity > 1
+                  ? () => setState(() => _quantity--)
+                  : null,
               icon: const Icon(Icons.remove_circle_outline),
             ),
-            Text('$_quantity', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+            Text(
+              '$_quantity',
+              style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+            ),
             IconButton(
-              onPressed: _quantity < 10 ? () => setState(() => _quantity++) : null,
+              onPressed: _quantity < 10
+                  ? () => setState(() => _quantity++)
+                  : null,
               icon: const Icon(Icons.add_circle_outline),
             ),
             const Spacer(),

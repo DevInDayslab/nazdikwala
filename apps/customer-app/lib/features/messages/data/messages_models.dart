@@ -2,17 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'messages_formatters.dart';
 
-enum ConversationKind {
-  orderUpdate,
-  seller,
-  support,
-}
+enum ConversationKind { orderUpdate, seller, support }
 
-enum MessageSender {
-  customer,
-  seller,
-  system,
-}
+enum MessageSender { customer, seller, system }
 
 class Conversation {
   const Conversation({
@@ -144,7 +136,8 @@ bool isShopChatPlaceholderId(String conversationId) {
   return conversationId.startsWith(shopChatPlaceholderPrefix);
 }
 
-String shopChatPlaceholderId(String shopId) => '$shopChatPlaceholderPrefix$shopId';
+String shopChatPlaceholderId(String shopId) =>
+    '$shopChatPlaceholderPrefix$shopId';
 
 String shopIdFromChatPlaceholder(String conversationId) {
   return conversationId.substring(shopChatPlaceholderPrefix.length);
@@ -228,13 +221,13 @@ class MessagesState {
   }
 
   int get unreadCount => conversations.fold(
-        0,
-        (sum, conversation) =>
-            sum +
-            (conversation.unreadCount > 0
-                ? conversation.unreadCount
-                : (conversation.hasUnread ? 1 : 0)),
-      );
+    0,
+    (sum, conversation) =>
+        sum +
+        (conversation.unreadCount > 0
+            ? conversation.unreadCount
+            : (conversation.hasUnread ? 1 : 0)),
+  );
 
   int get unreadConversationCount =>
       conversations.where((conversation) => conversation.hasUnread).length;

@@ -41,6 +41,8 @@ class ServiceBookingRepository {
   }
 }
 
-final serviceBookingRepositoryProvider = Provider<ServiceBookingRepository>((ref) {
+final serviceBookingRepositoryProvider = Provider<ServiceBookingRepository>((
+  ref,
+) {
   return ServiceBookingRepository(ref.watch(apiClientProvider));
 });

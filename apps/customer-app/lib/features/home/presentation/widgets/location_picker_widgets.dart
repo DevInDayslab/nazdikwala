@@ -416,11 +416,7 @@ class _LocationListTile extends StatelessWidget {
 }
 
 class _RoundIconButton extends StatelessWidget {
-  const _RoundIconButton({
-    super.key,
-    required this.icon,
-    required this.onTap,
-  });
+  const _RoundIconButton({super.key, required this.icon, required this.onTap});
 
   final IconData icon;
   final VoidCallback onTap;

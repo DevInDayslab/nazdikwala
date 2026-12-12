@@ -1,13 +1,6 @@
 import '../data/events_repository.dart';
 
-enum EventDiscoveryCategory {
-  all,
-  music,
-  comedy,
-  adventure,
-  workshops,
-  sports,
-}
+enum EventDiscoveryCategory { all, music, comedy, adventure, workshops, sports }
 
 enum EventsDateFilter { any, today, thisWeek }
 

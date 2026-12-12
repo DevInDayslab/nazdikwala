@@ -721,7 +721,10 @@ class ProfileNotifier extends Notifier<ProfileState> {
     } catch (_) {}
   }
 
-  Future<void> _syncProfilePhotoCache(String userId, String? profileImageUrl) async {
+  Future<void> _syncProfilePhotoCache(
+    String userId,
+    String? profileImageUrl,
+  ) async {
     await _persistProfilePhoto(userId, profileImageUrl);
   }
 

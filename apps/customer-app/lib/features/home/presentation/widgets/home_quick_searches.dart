@@ -6,11 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 
 class HomeQuickSearchChip extends StatelessWidget {
-  const HomeQuickSearchChip({
-    super.key,
-    required this.label,
-    this.onTap,
-  });
+  const HomeQuickSearchChip({super.key, required this.label, this.onTap});
 
   final String label;
   final VoidCallback? onTap;
@@ -67,10 +63,7 @@ class HomeQuickSearchChip extends StatelessWidget {
 }
 
 class HomeQuickSearches extends StatelessWidget {
-  const HomeQuickSearches({
-    super.key,
-    this.onSearchTap,
-  });
+  const HomeQuickSearches({super.key, this.onSearchTap});
 
   final ValueChanged<String>? onSearchTap;
 

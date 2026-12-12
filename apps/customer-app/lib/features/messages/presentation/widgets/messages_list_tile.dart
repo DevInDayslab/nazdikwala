@@ -57,8 +57,9 @@ class MessagesListTile extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
                               fontSize: r.sp(15),
-                              fontWeight:
-                                  isUnread ? FontWeight.w800 : FontWeight.w700,
+                              fontWeight: isUnread
+                                  ? FontWeight.w800
+                                  : FontWeight.w700,
                               color: AppColors.textPrimary,
                             ),
                           ),
@@ -68,8 +69,9 @@ class MessagesListTile extends StatelessWidget {
                           conversation.timeLabel,
                           style: GoogleFonts.inter(
                             fontSize: r.sp(11),
-                            fontWeight:
-                                isUnread ? FontWeight.w700 : FontWeight.w500,
+                            fontWeight: isUnread
+                                ? FontWeight.w700
+                                : FontWeight.w500,
                             color: isUnread
                                 ? AppColors.homeNavActive
                                 : AppColors.textMuted,
