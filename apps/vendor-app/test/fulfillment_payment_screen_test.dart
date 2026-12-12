@@ -126,8 +126,8 @@ void main() {
     expect(find.text('PAYMENT SETUP — 0% COMMISSION'), findsOneWidget);
     expect(find.text('UPI QR (optional)'), findsOneWidget);
     expect(find.text('Upload your UPI QR'), findsOneWidget);
-    expect(find.text('UPI verified'), findsNothing);
-    expect(find.text('gloxal@upi.com'), findsOneWidget);
+    expect(find.text('UPI ID format looks right'), findsNothing);
+    expect(find.text('shopname@okaxis'), findsOneWidget);
     expect(find.text('Next'), findsOneWidget);
     expect(find.text('DELIVERY MODE'), findsNothing);
     expect(find.text('Launch My Store'), findsNothing);

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/logout_dialog.dart';
+import '../../auth/application/vendor_logout.dart';
 import '../../../core/cache/shop_image_memory_cache.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/copy/shop_operational_copy.dart';
@@ -339,9 +341,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
   }
 
   Future<void> _openRiders() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const StoreRidersScreen()),
-    );
+    await Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => const StoreRidersScreen()));
   }
 
   Future<void> _setOperationalStatus(String next) async {
@@ -375,8 +377,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
 
     final hours = ref.read(operatingHoursProvider);
     final goingLive = next == 'OPEN' || next == 'BUSY';
-    final outsideSchedule =
-        goingLive && !hours.isOpenAt(DateTime.now());
+    final outsideSchedule = goingLive && !hours.isOpenAt(DateTime.now());
 
     if (outsideSchedule && mounted) {
       final today = hours.scheduleFor(Weekday.fromDateTime(DateTime.now()));
@@ -408,7 +409,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
 
     setState(() => _cycledStatus = next);
     unawaited(
-      ref.read(operatingHoursProvider.notifier).setManualAvailability(goingLive),
+      ref
+          .read(operatingHoursProvider.notifier)
+          .setManualAvailability(goingLive),
     );
     if (AppConfig.useApi) {
       unawaited(() async {
@@ -554,42 +557,10 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
     );
   }
 
-  void _confirmLogout() {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Log out?'),
-        content: const Text(
-          'You will need to sign in again to access your account.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () async {
-              Navigator.of(dialogContext).pop();
-              await unregisterVendorPushNotifications(ref);
-              await ref.read(authRepositoryProvider).logout();
-              await ref.read(vendorProfileLocalStoreProvider).clear();
-              ShopImageMemoryCache.clear();
-              ref.invalidate(authSessionProvider);
-              ref.invalidate(myVendorProvider);
-              if (!mounted) return;
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute<void>(builder: (_) => const AuthScreen()),
-                (_) => false,
-              );
-            },
-            child: const Text(
-              'Log out',
-              style: TextStyle(color: AppColors.error),
-            ),
-          ),
-        ],
-      ),
-    );
+  Future<void> _confirmLogout() async {
+    final confirmed = await showLogoutDialog(context);
+    if (!confirmed || !mounted) return;
+    await signOutVendor(context, ref);
   }
 
   void _onStoreMenuItemTap(StoreMenuItem item) {
@@ -662,7 +633,11 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
         path = cropped;
       }
 
-      final saved = await saveVendorBrandingImage(ref, slot: slot, filePath: path);
+      final saved = await saveVendorBrandingImage(
+        ref,
+        slot: slot,
+        filePath: path,
+      );
       if (!mounted) return;
       if (!saved.uploaded) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -697,9 +672,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
         final trimmed = name.trim();
         await ref.read(vendorProfileLocalStoreProvider).saveShopName(trimmed);
         if (AppConfig.useApi) {
-          await ref
-              .read(vendorProfileProvider.notifier)
-              .updateProfile({'name': trimmed});
+          await ref.read(vendorProfileProvider.notifier).updateProfile({
+            'name': trimmed,
+          });
         } else {
           ref.invalidate(myVendorProvider);
         }
@@ -740,8 +715,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
       MaterialPageRoute(
         builder: (_) => AddEditItemScreen(
           initialItem: item,
-          categorySlug:
-              ref.read(myVendorProvider).asData?.value?.categorySlug,
+          categorySlug: ref.read(myVendorProvider).asData?.value?.categorySlug,
           categories: ref.read(catalogProvider.notifier).categories,
           onAddCategory: (name, {imagePath}) => ref
               .read(catalogProvider.notifier)
@@ -821,11 +795,11 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
       detailsLoader: detailsLoader,
       onReportCustomer: details.orderId != null
           ? () => showReportCustomerSheet(
-                context: context,
-                ref: ref,
-                customerName: details.customerName,
-                orderId: details.orderId,
-              )
+              context: context,
+              ref: ref,
+              customerName: details.customerName,
+              orderId: details.orderId,
+            )
           : null,
       onMarkReadyForPickup: (current) =>
           _advanceOrderStatus(order, toStatus: current.markReadyApiStatus!),
@@ -886,9 +860,9 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
                   await ref.read(ordersProvider.notifier).rejectOrder(order);
                 } catch (error) {
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(error.toString())),
-                  );
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text(error.toString())));
                 }
               }());
               _refreshDashboard();
@@ -1240,8 +1214,8 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
         final bbIntegration = ref.watch(billingBabaIntegrationProvider);
         final bbSubtitle = bbIntegration.connected
             ? (bbIntegration.status?.displayBusinessName != null
-                ? 'Billing Baba · ${bbIntegration.status!.displayBusinessName}'
-                : 'Billing Baba · Linked')
+                  ? 'Billing Baba · ${bbIntegration.status!.displayBusinessName}'
+                  : 'Billing Baba · Linked')
             : 'Billing Baba POS';
         return StoreScreen(
           shopName: shopName,
