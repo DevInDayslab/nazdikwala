@@ -49,9 +49,9 @@ class HomeCategoryRow extends StatelessWidget {
   final List<HomeCategoryItem> items;
   final int? selectedIndex;
 
-  static const _gap = 8.0;
-  static const _minItemWidth = 60.0;
-  static const _pictureSize = 48.0;
+  static const _gap = 0.0;
+  static const _minItemWidth = 64.0;
+  static const _pictureSize = 58.0;
 
   static double _itemWidthFor(BuildContext context, int count) {
     final r = context.r;
@@ -81,7 +81,7 @@ class HomeCategoryRow extends StatelessWidget {
         MediaQuery.textScalerOf(context).scale(r.sp(_labelFontSize)) *
         _labelHeightFactor;
     // Extra 2px covers subpixel rounding from scaled font metrics.
-    final selectionHeight = showSelection ? r.rh(4) + r.rh(3) + r.rh(2) : 0;
+    final selectionHeight = showSelection ? r.rh(6) + r.rh(3) + 1 : 0;
     return itemSizeFor(context, count: count) +
         r.rh(_labelGap) +
         labelHeight +
@@ -97,7 +97,13 @@ class HomeCategoryRow extends StatelessWidget {
     final gap = r.rw(_gap);
     final showSelection = selectedIndex != null;
 
-    return SizedBox(
+    return Container(
+      // Hairline the selection marker sits on.
+      decoration: showSelection
+          ? const BoxDecoration(
+              border: Border(bottom: BorderSide(color: AppColors.border)),
+            )
+          : null,
       height: heightFor(
         context,
         showSelection: showSelection,
@@ -293,18 +299,19 @@ class _CategoryCircle extends StatelessWidget {
                 ),
               ),
               if (isSelected != null) ...[
-                VGapPx(4),
+                VGapPx(6),
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
                   curve: Curves.easeOut,
                   height: r.rh(3),
-                  width: selected ? r.rw(28) : 0,
+                  width: selected ? width : 0,
                   decoration: BoxDecoration(
                     color: AppColors.brandOrange,
-                    borderRadius: BorderRadius.circular(r.rw(2)),
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(r.rw(3)),
+                    ),
                   ),
                 ),
-                VGapPx(2),
               ],
             ],
           ),
