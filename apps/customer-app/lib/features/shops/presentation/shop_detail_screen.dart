@@ -142,22 +142,15 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
   }
 
   void _openBooking(ShopItem shop) {
-    if (AppConfig.useApi) {
-      showShopTableBookingSheet(
-        context: context,
-        vendorId: shop.id,
-        shopName: shop.name,
-      );
-      return;
-    }
-
     final restaurant = FoodMockData.tryRestaurantFor(shop.id);
-    if (shop.isRestaurant && restaurant != null) {
+    if (!AppConfig.useApi && restaurant != null) {
       showRestaurantBookingSheet(context: context, restaurant: restaurant);
       return;
     }
-    _showMessage(
-      shop.isRestaurant ? 'Table booking coming soon' : 'Booking coming soon',
+    showShopTableBookingSheet(
+      context: context,
+      vendorId: shop.id,
+      shopName: shop.name,
     );
   }
 

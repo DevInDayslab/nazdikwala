@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_url_resolver.dart';
-import '../../discovery/application/discovery_provider.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../orders/data/orders_local_store.dart';
 import '../../orders/data/orders_mock_data.dart';
@@ -120,7 +119,6 @@ class ProfileNotifier extends Notifier<ProfileState> {
         _applyWalletToState(wallet);
         unawaited(_persistWallet(profile.id, wallet));
       }
-      unawaited(_seedFavoritesIfEmpty(favorites));
       unawaited(refreshSubscription());
     } catch (error) {
       state = state.copyWith(
@@ -150,39 +148,6 @@ class ProfileNotifier extends Notifier<ProfileState> {
       state = state.copyWith(addresses: SavedAddress.dedupe(addresses));
     } catch (error) {
       state = state.copyWith(errorMessage: _errorMessage(error));
-    }
-  }
-
-  Future<void> _seedFavoritesIfEmpty(List<FavoriteShop> favorites) async {
-    if (favorites.isNotEmpty) return;
-    final seeded = await _ensureFavorites(favorites);
-    if (seeded.length != favorites.length) {
-      state = state.copyWith(favorites: seeded);
-    }
-  }
-
-  Future<List<FavoriteShop>> _ensureFavorites(
-    List<FavoriteShop> favorites,
-  ) async {
-    if (favorites.isNotEmpty) {
-      return favorites;
-    }
-
-    try {
-      final discovery = await ref.read(
-        discoveryResultProvider(shopsDiscoveryParams).future,
-      );
-      final vendors = discovery.vendors.take(3).toList();
-      if (vendors.isEmpty) {
-        return favorites;
-      }
-
-      for (final vendor in vendors) {
-        await _repository.addFavorite(vendor.id);
-      }
-      return _repository.listFavorites();
-    } on Object {
-      return favorites;
     }
   }
 

@@ -60,7 +60,10 @@ Future<void> completeCheckoutPlaceOrder(
     }
 
     await ensureApiSession(ref);
-    await cartNotifier.syncSellerCartIfNeeded(payload.sellerId);
+    await cartNotifier.syncSellerCartIfNeeded(
+      payload.sellerId,
+      lines: payload.cartLines,
+    );
 
     final order = await ref
         .read(checkoutOrderRepositoryProvider)

@@ -14,6 +14,7 @@ class HomeTrendingCard extends StatelessWidget {
     this.onAdd,
     this.onIncrement,
     this.onDecrement,
+    this.tileWidth,
   });
 
   final HomeProductItem item;
@@ -21,6 +22,9 @@ class HomeTrendingCard extends StatelessWidget {
   final VoidCallback? onAdd;
   final VoidCallback? onIncrement;
   final VoidCallback? onDecrement;
+
+  /// For grids; rows use [width].
+  final double? tileWidth;
 
   static double width(AppResponsive r) => ProductTile.width(r);
 
@@ -31,6 +35,7 @@ class HomeTrendingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasDiscount = item.discountPercent > 0;
     return ProductTile(
+      tileWidth: tileWidth,
       name: item.name,
       price: item.salePrice,
       originalPrice: hasDiscount ? item.originalPrice : null,

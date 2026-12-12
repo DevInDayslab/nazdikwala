@@ -24,7 +24,6 @@ import '../../../search/application/explore_products_provider.dart';
 import '../../../shops/presentation/shop_navigation.dart';
 import 'home_card_image.dart';
 import 'home_feed_sections.dart';
-import 'home_product_card.dart';
 
 /// The best rated shops and services around, with their products.
 class TopRatedTab extends ConsumerStatefulWidget {
@@ -319,13 +318,13 @@ class _Products extends ConsumerWidget {
                   for (final hit in shown)
                     SizedBox(
                       width: width,
-                      height: HomeProductCard.tileHeightForWidth(width, r),
                       child: Consumer(
                         builder: (context, ref, _) => buildHomeFeedProductCard(
                           context,
                           ref,
                           VendorUiMapper.toHomeProduct(hit.product),
                           hit.vendor,
+                          tileWidth: width,
                         ),
                       ),
                     ),

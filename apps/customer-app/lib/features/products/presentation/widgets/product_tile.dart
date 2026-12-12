@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/network/api_url_resolver.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_text.dart';
@@ -140,7 +141,7 @@ class ProductTile extends StatelessWidget {
                       borderRadius: radius,
                       border: Border.all(color: AppColors.border),
                     ),
-                    child: imageUrl == null
+                    child: ApiUrlResolver.resolve(imageUrl) == null
                         ? const _NoPhoto()
                         : HomeCardImage(
                             width: side,
@@ -282,15 +283,6 @@ class _NoPhoto extends StatelessWidget {
             width: art,
             height: art,
             cacheWidth: cachePx(art, MediaQuery.devicePixelRatioOf(context)),
-          ),
-          VGapPx(2),
-          Text(
-            'Photo coming soon',
-            textScaler: TextScaler.noScaling,
-            style: AppText.caption(
-              context,
-              color: AppColors.textMuted,
-            ).copyWith(fontSize: r.sp(9)),
           ),
         ],
       ),

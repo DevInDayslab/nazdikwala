@@ -58,15 +58,6 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
   bool _didPrimeGeo = false;
   bool _scrollingToTab = false;
 
-  void _showComingSoon(String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature coming soon'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
   final _searchController = TextEditingController();
 
   @override
@@ -86,16 +77,14 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
     _openSearch();
   }
 
-  void _openDestination({String? shopId, String? route, String? comingSoon}) {
+  void _openDestination({String? shopId, String? route}) {
     if (shopId != null && shopId.isNotEmpty) {
       openShopDetail(context, shopId);
       return;
     }
     if (route != null && route.isNotEmpty) {
       context.push(route);
-      return;
     }
-    _showComingSoon(comingSoon ?? 'This category');
   }
 
   void _openTile(CategoryTileData item) {
@@ -108,19 +97,11 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
       context.push('${AppRoutes.shopsNearYou}?category=$slug');
       return;
     }
-    _openDestination(
-      shopId: item.shopId,
-      route: item.route,
-      comingSoon: item.comingSoon,
-    );
+    _openDestination(shopId: item.shopId, route: item.route);
   }
 
   void _openSpotlight(CategorySpotlightStore store) {
-    _openDestination(
-      shopId: store.shopId,
-      route: store.route,
-      comingSoon: store.comingSoon,
-    );
+    _openDestination(shopId: store.shopId, route: store.route);
   }
 
   Future<void> _scrollToSection(String sectionId) async {

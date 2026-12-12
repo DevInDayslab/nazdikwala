@@ -16,7 +16,7 @@ class HomeFeedSection extends StatelessWidget {
     this.sellersLoading = false,
     this.productsLoading = false,
     this.onSellersSeeAll,
-    this.productVendor,
+    this.productVendors = const {},
     this.onBrandTap,
   });
 
@@ -26,7 +26,9 @@ class HomeFeedSection extends StatelessWidget {
   final bool sellersLoading;
   final bool productsLoading;
   final VoidCallback? onSellersSeeAll;
-  final DiscoveryVendor? productVendor;
+
+  /// The shop each product comes from, by shop id.
+  final Map<String, DiscoveryVendor> productVendors;
   final ValueChanged<String>? onBrandTap;
 
   @override
@@ -37,7 +39,7 @@ class HomeFeedSection extends StatelessWidget {
         HomeProductsSection(
           products: products,
           isLoading: productsLoading,
-          productVendor: productVendor,
+          productVendors: productVendors,
           onSeeAll: onSellersSeeAll,
         ),
         if (onBrandTap != null) ...[

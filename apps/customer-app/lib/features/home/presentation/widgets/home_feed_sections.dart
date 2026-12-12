@@ -14,7 +14,6 @@ import '../../../products/data/products_mock_data.dart';
 import '../../../shops/data/shops_models.dart';
 import '../../data/home_feed_models.dart';
 import '../../../shops/presentation/shop_navigation.dart';
-import 'home_product_card.dart';
 import 'home_trending_card.dart';
 import 'home_section_header.dart';
 import 'home_seller_card.dart';
@@ -222,11 +221,12 @@ Widget buildHomeFeedProductCard(
   BuildContext context,
   WidgetRef ref,
   HomeProductItem item,
-  DiscoveryVendor? vendor,
-) {
+  DiscoveryVendor? vendor, {
+  double? tileWidth,
+}) {
   final shopId = item.shopId;
   if (shopId == null) {
-    return HomeProductCard(item: item);
+    return HomeTrendingCard(item: item, tileWidth: tileWidth);
   }
 
   final lineKey = '$shopId::${item.id}';
@@ -238,9 +238,9 @@ Widget buildHomeFeedProductCard(
   final shop = shopForHomeProduct(item, vendor);
   final product = productDetailForHomeCart(item, shop);
 
-  return HomeProductCard(
+  return HomeTrendingCard(
     item: item,
-    enableQuickAdd: true,
+    tileWidth: tileWidth,
     cartQuantity: quantity,
     onAdd: () => addProductToCart(context, ref, product),
     onIncrement: () =>
@@ -255,13 +255,13 @@ class HomeProductsSection extends ConsumerWidget {
     super.key,
     required this.products,
     this.isLoading = false,
-    this.productVendor,
+    this.productVendors = const {},
     this.onSeeAll,
   });
 
   final List<HomeProductItem> products;
   final bool isLoading;
-  final DiscoveryVendor? productVendor;
+  final Map<String, DiscoveryVendor> productVendors;
   final VoidCallback? onSeeAll;
 
   static const _skeletonCount = 4;
@@ -301,7 +301,8 @@ class HomeProductsSection extends ConsumerWidget {
                   child: const _ProductCardShell(),
                 );
               }
-              return _trendingCard(ref, products[index], productVendor);
+              final item = products[index];
+              return _trendingCard(ref, item, productVendors[item.shopId]);
             },
           ),
         ),

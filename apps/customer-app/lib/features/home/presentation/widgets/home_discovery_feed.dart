@@ -10,6 +10,7 @@ import '../../../discovery/application/discovery_radius.dart';
 import '../../../discovery/data/vendor_ui_mapper.dart';
 import '../../../onboarding/application/onboarding_provider.dart';
 import '../../../profile/application/profile_provider.dart';
+import '../../../search/application/explore_products_provider.dart';
 import '../../data/home_feed_models.dart';
 import '../../data/home_mock_data.dart';
 import 'home_feed_section.dart';
@@ -45,51 +46,21 @@ class HomeDiscoveryFeed extends ConsumerWidget {
           AppConfig.useApi ? const <HomeSellerItem>[] : HomeMockData.topSellers,
     );
 
-    final productsLoading = discovery.when(
-      skipLoadingOnReload: true,
-      data: (result) {
-        if (result.vendors.isEmpty) {
-          return false;
-        }
-        return ref
-            .watch(vendorProductsProvider(result.vendors.first.id))
-            .isLoading;
-      },
-      error: (_, _) => false,
-      loading: () => true,
-    );
-
-    final products = discovery.maybeWhen(
-      data: (result) {
-        if (result.vendors.isEmpty) {
-          return AppConfig.useApi
-              ? const <HomeProductItem>[]
-              : HomeMockData.topProducts;
-        }
-        final vendor = result.vendors.first;
-        return ref
-            .watch(vendorProductsProvider(vendor.id))
-            .maybeWhen(
-              data: (productList) {
-                if (productList.isEmpty) {
-                  return AppConfig.useApi
-                      ? const <HomeProductItem>[]
-                      : HomeMockData.topProducts;
-                }
-                return productList
-                    .take(4)
-                    .map(VendorUiMapper.toHomeProduct)
-                    .toList();
-              },
-              orElse: () => AppConfig.useApi
-                  ? const <HomeProductItem>[]
-                  : HomeMockData.topProducts,
-            );
-      },
-      orElse: () => AppConfig.useApi
-          ? const <HomeProductItem>[]
-          : HomeMockData.topProducts,
-    );
+    // Borrowed from several shops: the nearest one may list nothing.
+    final vendors = discovery.asData?.value.vendors ?? const [];
+    final hits = watchExploreProducts(ref, vendors);
+    final productsLoading =
+        (discovery.isLoading && !discovery.hasValue) ||
+        (hits.isEmpty &&
+            vendors
+                .take(kExploreProductShops)
+                .any((v) => ref.watch(vendorProductsProvider(v.id)).isLoading));
+    final products = AppConfig.useApi
+        ? [
+            for (final hit in hits.take(8))
+              VendorUiMapper.toHomeProduct(hit.product),
+          ]
+        : HomeMockData.topProducts;
 
     return Column(
       children: [
@@ -111,11 +82,7 @@ class HomeDiscoveryFeed extends ConsumerWidget {
           sellersLoading: discovery.isLoading && !discovery.hasValue,
           productsLoading: productsLoading,
           products: products,
-          productVendor: discovery.maybeWhen(
-            data: (result) =>
-                result.vendors.isEmpty ? null : result.vendors.first,
-            orElse: () => null,
-          ),
+          productVendors: {for (final hit in hits) hit.vendor.id: hit.vendor},
           onSellersSeeAll: () => context.push(AppRoutes.shopsNearYou),
           onBrandTap: onBrandTap,
         ),

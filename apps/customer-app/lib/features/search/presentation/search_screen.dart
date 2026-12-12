@@ -78,15 +78,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     }
   }
 
-  void _showComingSoon(String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature coming soon'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
   Future<void> _submit(String query) {
     final trimmed = query.trim();
     _controller
@@ -111,9 +102,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     final query = category.query;
     if (query != null && query.isNotEmpty) {
       _submit(query);
-      return;
     }
-    _showComingSoon(category.label);
   }
 
   void _onExploreTileTap(ExploreTile tile) {

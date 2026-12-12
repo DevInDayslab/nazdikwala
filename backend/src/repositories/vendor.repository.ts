@@ -41,6 +41,26 @@ export type VendorTextSearchOptions = {
   minRating?: number;
 };
 
+/** Closing times that count as "late night": 11 PM or later, past midnight, or 24 hours. */
+export const LATE_CLOSE_PATTERN =
+  "^(24 ?(hours|hrs)|11:[0-5][0-9] ?pm|(12|0?[1-5]):[0-5][0-9] ?am|(23|0?[0-5]):[0-5][0-9])$";
+
+const LATE_CLOSE_REGEX = new RegExp(LATE_CLOSE_PATTERN, "i");
+
+export function isLateNightVendor(vendor: {
+  isLateNight: boolean;
+  closeTime: string | null;
+}) {
+  return vendor.isLateNight || LATE_CLOSE_REGEX.test(vendor.closeTime?.trim() ?? "");
+}
+
+function lateNightSql() {
+  return or(
+    eq(vendors.isLateNight, true),
+    sql`trim(${vendors.closeTime}) ~* ${LATE_CLOSE_PATTERN}`,
+  )!;
+}
+
 function vendorDistanceSql(lat: number, lng: number) {
   return sql`((${vendors.latitude})::float - ${lat}) * ((${vendors.latitude})::float - ${lat}) + ((${vendors.longitude})::float - ${lng}) * ((${vendors.longitude})::float - ${lng})`;
 }
@@ -54,7 +74,7 @@ function vendorFilterConditions(options?: VendorTextSearchOptions) {
     conditions.push(eq(vendors.vendorKind, options.vendorKind));
   }
   if (options?.lateNight) {
-    conditions.push(eq(vendors.isLateNight, true));
+    conditions.push(lateNightSql() as ReturnType<typeof eq>);
   }
   if (options?.minRating != null) {
     conditions.push(
@@ -379,7 +399,7 @@ export class VendorRepository {
     }
 
     if (input.lateNight) {
-      conditions.push(eq(vendors.isLateNight, true));
+      conditions.push(lateNightSql());
     }
 
     if (input.minRating != null) {

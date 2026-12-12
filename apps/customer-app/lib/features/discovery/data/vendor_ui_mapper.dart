@@ -209,6 +209,7 @@ abstract final class VendorUiMapper {
       isSponsored: vendor.isSponsored,
       shopId: vendor.id,
       distance: vendor.distance,
+      distanceMeters: vendor.distanceMeters,
       offer: vendor.offer,
       rating: vendor.rating,
       category: vendor.category,
@@ -233,6 +234,7 @@ abstract final class VendorUiMapper {
       shopId: hit.vendor.id,
       sellerName: hit.vendor.name,
       distance: hit.vendor.distance,
+      distanceMeters: hit.vendor.distanceMeters,
       rating: hit.product.rating,
       reviewCount: hit.product.reviewCount,
       isOpen: hit.vendor.isOpen,
@@ -257,7 +259,6 @@ abstract final class VendorUiMapper {
       placeholderIcon: _iconFor(category.name, vendorKind: category.vendorKind),
       imageUrl: category.imageUrl ?? _shopCategoryImages[category.slug],
       route: null,
-      comingSoon: null,
       categorySlug: category.slug,
     );
   }

@@ -41,7 +41,10 @@ extension ExploreFilterX on ExploreFilter {
 
   bool matches(ExploreTile tile) => switch (this) {
     ExploreFilter.openNow => tile.isOpen == true,
-    ExploreFilter.underOneKm => _withinOneKm(tile.distance),
+    ExploreFilter.underOneKm =>
+      tile.distanceMeters != null
+          ? tile.distanceMeters! <= 1000
+          : _withinOneKm(tile.distance),
     ExploreFilter.topRated => (tile.rating ?? 0) >= 4,
     ExploreFilter.offers => tile.offer != null && tile.offer!.isNotEmpty,
     ExploreFilter.lateNight => tile.isLateNight,

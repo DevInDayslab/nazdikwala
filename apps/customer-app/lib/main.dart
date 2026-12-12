@@ -19,6 +19,8 @@ import 'core/widgets/api_offline_banner.dart';
 import 'features/auth/data/device_registration.dart';
 import 'features/auth/services/otp_service.dart';
 import 'features/notifications/data/fcm_runtime.dart';
+import 'features/onboarding/application/onboarding_provider.dart';
+import 'features/profile/application/profile_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -58,6 +60,21 @@ class _CustomerAppState extends ConsumerState<CustomerApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Favourites, addresses and the rest of the account live on the server:
+    // load them on launch and after sign-in, not only when Profile is opened.
+    ref.listenManual(
+      onboardingProvider.select((state) => state.isAuthenticated),
+      (_, signedIn) {
+        if (!signedIn) return;
+        // Deferred: providers cannot be changed while widgets are building.
+        unawaited(
+          Future(() {
+            if (mounted) ref.read(profileProvider.notifier).loadProfile();
+          }),
+        );
+      },
+      fireImmediately: true,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_initDeferred());
     });

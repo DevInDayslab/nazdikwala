@@ -201,11 +201,24 @@ class CartNotifier extends Notifier<CartState> {
   }
 
   /// Skips the network round-trip when checkout already synced this cart.
-  Future<void> syncSellerCartIfNeeded(String sellerId) async {
-    if (isSellerCartServerSynced(sellerId)) {
+  ///
+  /// Order placement passes [lines]: by then the shop has already been taken
+  /// out of the local cart, so there is nothing left in [state] to send.
+  Future<void> syncSellerCartIfNeeded(
+    String sellerId, {
+    List<CartLineItem>? lines,
+  }) async {
+    if (lines == null) {
+      if (!isSellerCartServerSynced(sellerId)) await syncSellerCart(sellerId);
       return;
     }
-    await syncSellerCart(sellerId);
+    if (_serverCartHashBySeller[sellerId] ==
+        cartContentsHashForSeller(lines, sellerId)) {
+      return;
+    }
+    await ref
+        .read(cartRepositoryProvider)
+        .replaceCart(vendorId: sellerId, items: lines);
   }
 
   /// Pushes this shop's lines to the server so `POST /v1/orders` can read the cart.

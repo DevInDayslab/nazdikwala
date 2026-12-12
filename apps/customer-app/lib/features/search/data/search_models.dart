@@ -227,6 +227,7 @@ class ExploreTile {
     this.shopId,
     this.sellerName,
     this.distance,
+    this.distanceMeters,
     this.offer,
     this.ctaLabel,
     this.rating,
@@ -252,6 +253,9 @@ class ExploreTile {
   final String? shopId;
   final String? sellerName;
   final String? distance;
+
+  /// Exact distance from the API; [distance] is rounded for display.
+  final int? distanceMeters;
   final String? offer;
   final String? ctaLabel;
   final double? rating;
