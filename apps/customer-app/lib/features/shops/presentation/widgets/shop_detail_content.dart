@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../products/presentation/widgets/product_tile.dart';
+import '../../../products/presentation/product_navigation.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../cart/application/cart_provider.dart';
@@ -1244,19 +1246,15 @@ class _ShopProductRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final scaler = MediaQuery.textScalerOf(context);
-    // Three cards across, as in the design, with a hint of the next.
-    final available =
-        MediaQuery.sizeOf(context).width -
-        r.screenPadding.left -
-        r.screenPadding.right;
-    final width = ((available - r.rw(20)) / 3).clamp(r.rw(104), r.rw(140));
     final height =
-        (width - r.rw(16)) * 0.82 +
-        scaler.scale(r.sp(12.5)) * 1.3 * 2 +
-        scaler.scale(r.sp(14)) * 1.3 +
-        (quickAdd ? r.rh(30) + r.rh(8) : 0) +
-        r.rh(34);
+        ProductTile.height(
+          context,
+          showAdd: quickAdd,
+          offer: false,
+          rating: false,
+        ) +
+        // The list's own padding, below.
+        r.rh(8);
 
     return SizedBox(
       height: height,
@@ -1272,7 +1270,7 @@ class _ShopProductRail extends StatelessWidget {
         itemCount: products.length,
         separatorBuilder: (_, _) => HGapPx(10),
         itemBuilder: (context, index) => SizedBox(
-          width: width,
+          width: ProductTile.width(r),
           child: _ShopProductTile(
             shop: shop,
             product: products[index],
@@ -1297,7 +1295,6 @@ class _ShopProductTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final r = context.r;
     final lineKey = '${shop.id}::${product.id}';
     final quantity = ref.watch(
       cartProvider.select(
@@ -1305,152 +1302,21 @@ class _ShopProductTile extends ConsumerWidget {
       ),
     );
 
-    return Container(
-      padding: EdgeInsets.all(r.rw(8)),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.navySoft),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.cardShadow,
-            blurRadius: r.rw(12),
-            offset: Offset(0, r.rh(4)),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          LayoutBuilder(
-            builder: (context, c) => HomeCardImage(
-              width: c.maxWidth,
-              height: c.maxWidth * 0.82,
-              imageColor: product.imageColor,
-              placeholderIcon: product.placeholderIcon,
-              imageUrl: product.imageUrl,
-              borderRadius: BorderRadius.circular(r.radiusMd),
-            ),
-          ),
-          VGapPx(8),
-          Text(
-            product.name,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.figtree(
-              fontSize: r.sp(12.5),
-              fontWeight: FontWeight.w500,
-              color: AppColors.navy,
-              height: 1.3,
-            ),
-          ),
-          const Spacer(),
-          Text(
-            product.price,
-            maxLines: 1,
-            style: GoogleFonts.figtree(
-              fontSize: r.sp(14),
-              fontWeight: FontWeight.w800,
-              color: AppColors.navy,
-              height: 1.3,
-            ),
-          ),
-          if (quickAdd) ...[
-            VGapPx(8),
-            SizedBox(
-              height: r.rh(30),
-              width: double.infinity,
-              child: quantity > 0
-                  ? _QuantityStepper(
-                      quantity: quantity,
-                      onDecrement: () => ref
-                          .read(cartProvider.notifier)
-                          .decrementQuantity(lineKey),
-                      onIncrement: () => ref
-                          .read(cartProvider.notifier)
-                          .incrementQuantity(lineKey),
-                    )
-                  : OutlinedButton(
-                      onPressed: () => addProductToCart(
-                        context,
-                        ref,
-                        product.toProductDetail(shop),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        foregroundColor: AppColors.navy,
-                        side: const BorderSide(
-                          color: AppColors.navy,
-                          width: 1.3,
-                        ),
-                        shape: const StadiumBorder(),
-                      ),
-                      child: Text(
-                        'ADD',
-                        style: GoogleFonts.figtree(
-                          fontSize: r.sp(12),
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.4,
-                        ),
-                      ),
-                    ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
+    final cart = ref.read(cartProvider.notifier);
+    final detail = product.toProductDetail(shop);
 
-class _QuantityStepper extends StatelessWidget {
-  const _QuantityStepper({
-    required this.quantity,
-    required this.onDecrement,
-    required this.onIncrement,
-  });
-
-  final int quantity;
-  final VoidCallback onDecrement;
-  final VoidCallback onIncrement;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    Widget button(IconData icon, String label, VoidCallback onTap) => Semantics(
-      button: true,
-      label: label,
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: SizedBox(
-          width: r.rw(34),
-          height: double.infinity,
-          child: Icon(icon, size: r.sp(15), color: Colors.white),
-        ),
-      ),
-    );
-
-    return Material(
-      color: AppColors.navy,
-      shape: const StadiumBorder(),
-      child: Row(
-        children: [
-          button(LucideIcons.minus, 'Remove one', onDecrement),
-          Expanded(
-            child: Text(
-              '$quantity',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.figtree(
-                fontSize: r.sp(14),
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-              ),
-            ),
-          ),
-          button(LucideIcons.plus, 'Add one', onIncrement),
-        ],
-      ),
+    return ProductTile(
+      name: product.name,
+      price: product.price,
+      imageColor: product.imageColor,
+      placeholderIcon: product.placeholderIcon,
+      imageUrl: product.imageUrl,
+      onTap: () => openProductDetail(context, product.id),
+      showAdd: quickAdd,
+      quantity: quantity,
+      onAdd: () => addProductToCart(context, ref, detail),
+      onIncrement: () => cart.incrementQuantity(lineKey),
+      onDecrement: () => cart.decrementQuantity(lineKey),
     );
   }
 }

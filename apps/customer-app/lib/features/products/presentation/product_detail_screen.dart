@@ -400,33 +400,59 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
         .watch(profileProvider.select((state) => state.wishlist))
         .map((item) => item.productId)
         .toSet();
-    final catalogueAsync = widget.vendorId == null || widget.shop == null
+    // A product handed over by the cart or a shop list arrives without its
+    // shop, so take it from the seller.
+    final vendorId =
+        widget.vendorId ??
+        (AppConfig.useApi && product.seller.shopId.isNotEmpty
+            ? product.seller.shopId
+            : null);
+    final shop =
+        widget.shop ??
+        ShopItem(
+          id: vendorId ?? product.seller.shopId,
+          name: product.seller.name,
+          imageColor: product.seller.imageColor,
+          placeholderIcon: product.seller.placeholderIcon,
+          imageUrl: product.seller.imageUrl,
+        );
+    final catalogueAsync = vendorId == null
         ? null
-        : ref.watch(vendorCatalogueProvider(widget.vendorId!));
-    final relatedProducts =
-        catalogueAsync?.maybeWhen(
-          data: (catalogue) => catalogue.allProducts
-              .where((item) => item.id != product.id)
-              .map(
-                (item) => CatalogUiMapper.toProductDetailFromCatalogProduct(
-                  product: item,
-                  shop: widget.shop!,
-                ),
-              )
-              .toList(),
-          orElse: () => <ProductDetail>[],
-        ) ??
-        <ProductDetail>[];
-    final similar = relatedProducts.isNotEmpty
-        ? relatedProducts.take(6).toList()
-        : (AppConfig.useApi
-              ? const <ProductDetail>[]
-              : ProductsMockData.similarTo(product.id));
-    final alsoLike = relatedProducts.length > 1
-        ? relatedProducts.skip(1).take(6).toList()
-        : (AppConfig.useApi
-              ? const <ProductDetail>[]
-              : ProductsMockData.youMightAlsoLike(product.id));
+        : ref.watch(vendorCatalogueProvider(vendorId));
+    // From the seller's own catalogue: "similar" shares this product's
+    // section or a word of its name; the shop strip has all the others.
+    final catalogue = catalogueAsync?.asData?.value;
+    final listed = catalogue?.allProducts
+        .where((item) => item.id == product.id)
+        .firstOrNull;
+    final sectionId = listed?.catalogSectionId;
+    final photos = listed?.galleryImageUrls ?? const <String>[];
+    Set<String> words(String name) => name
+        .toLowerCase()
+        .split(RegExp(r'[^a-z]+'))
+        .where((word) => word.length > 2)
+        .toSet();
+    final nameWords = words(product.name);
+    final similar = <ProductDetail>[];
+    final fromShop = <ProductDetail>[];
+    for (final item in catalogue?.allProducts ?? const <CatalogProduct>[]) {
+      if (item.id == product.id) continue;
+      final detail = CatalogUiMapper.toProductDetailFromCatalogProduct(
+        product: item,
+        shop: shop,
+      );
+      fromShop.add(detail);
+      final sameSection =
+          sectionId != null && item.catalogSectionId == sectionId;
+      if (sameSection || words(item.name).any(nameWords.contains)) {
+        similar.add(detail);
+      }
+    }
+    final hasCatalogue = similar.isNotEmpty || fromShop.isNotEmpty;
+    if (!hasCatalogue && !AppConfig.useApi) {
+      similar.addAll(ProductsMockData.similarTo(product.id));
+      fromShop.addAll(ProductsMockData.youMightAlsoLike(product.id));
+    }
 
     return Scaffold(
       backgroundColor: AppColors.homeBg,
@@ -442,6 +468,9 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
                     SliverToBoxAdapter(
                       child: ProductDetailGallery(
                         product: product,
+                        photos: photos.length > product.galleryImages.length
+                            ? photos
+                            : product.galleryImages,
                         height: heroHeight,
                         wishlisted: wishlisted,
                         onBack: () => popOrGoHome(context),
@@ -453,7 +482,29 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
                     SliverToBoxAdapter(
                       child: Column(
                         children: [
-                          ProductDetailInfoSheet(
+                          ProductDetailInfoSheet(product: product),
+                          VGapPx(8),
+                          ProductDetailProductRail(
+                            title: 'Similar Products',
+                            products: similar.take(10).toList(),
+                            wishlistedIds: wishlistedIds,
+                            onOpen: _openProduct,
+                            onAdd: (item) =>
+                                addProductToCart(context, ref, item),
+                            onToggleWishlist: _toggleWishlist,
+                          ),
+                          ProductDetailProductRail(
+                            title: hasCatalogue
+                                ? 'More from ${product.seller.name}'
+                                : 'You might also like',
+                            products: fromShop.take(10).toList(),
+                            wishlistedIds: wishlistedIds,
+                            onOpen: _openProduct,
+                            onAdd: (item) =>
+                                addProductToCart(context, ref, item),
+                            onToggleWishlist: _toggleWishlist,
+                          ),
+                          ProductDetailShopLink(
                             product: product,
                             onOpenShop: _openShop,
                           ),
@@ -483,25 +534,6 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
                           ),
                           VGapPx(8),
                           ProductDetailAccordions(product: product),
-                          VGapPx(8),
-                          ProductDetailProductRail(
-                            title: 'Similar Products',
-                            products: similar,
-                            wishlistedIds: wishlistedIds,
-                            onOpen: _openProduct,
-                            onAdd: (item) =>
-                                addProductToCart(context, ref, item),
-                            onToggleWishlist: _toggleWishlist,
-                          ),
-                          ProductDetailProductRail(
-                            title: 'You might also like',
-                            products: alsoLike,
-                            wishlistedIds: wishlistedIds,
-                            onOpen: _openProduct,
-                            onAdd: (item) =>
-                                addProductToCart(context, ref, item),
-                            onToggleWishlist: _toggleWishlist,
-                          ),
                           VGapPx(36),
                         ],
                       ),

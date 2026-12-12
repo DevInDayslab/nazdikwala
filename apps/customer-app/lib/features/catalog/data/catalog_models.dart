@@ -36,6 +36,7 @@ class CatalogProduct {
     this.catalogSectionName,
     this.subtitle,
     this.imageUrl,
+    this.galleryImageUrls = const [],
     this.priceMinor = 0,
     this.mrpMinor = 0,
     this.discountPercent = 0,
@@ -60,6 +61,9 @@ class CatalogProduct {
       name: json['name'] as String,
       subtitle: json['subtitle'] as String?,
       imageUrl: json['imageUrl'] as String?,
+      galleryImageUrls: (json['galleryImageUrls'] as List<dynamic>? ?? [])
+          .whereType<String>()
+          .toList(),
       priceMinor: json['priceMinor'] as int? ?? 0,
       mrpMinor: json['mrpMinor'] as int? ?? 0,
       discountPercent: json['discountPercent'] as int? ?? 0,
@@ -83,6 +87,7 @@ class CatalogProduct {
   final String name;
   final String? subtitle;
   final String? imageUrl;
+  final List<String> galleryImageUrls;
   final int priceMinor;
   final int mrpMinor;
   final int discountPercent;
@@ -363,7 +368,7 @@ class ProductDetailResponse extends CatalogProduct {
     super.supportsDelivery,
     super.deliveryFeeMinor,
     this.description,
-    this.galleryImageUrls = const [],
+    super.galleryImageUrls,
     this.returnPolicyLabel,
     this.information,
     this.highlights = const [],
@@ -429,7 +434,6 @@ class ProductDetailResponse extends CatalogProduct {
   }
 
   final String? description;
-  final List<String> galleryImageUrls;
   final String? returnPolicyLabel;
   final String? information;
   final List<MapEntry<String, String>> highlights;

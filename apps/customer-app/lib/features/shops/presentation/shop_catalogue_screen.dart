@@ -261,68 +261,83 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
                               ),
                             ),
                           )
-                        : GridView.builder(
-                            padding: EdgeInsets.fromLTRB(
-                              r.rw(6),
-                              r.rh(6),
-                              r.rw(8),
-                              r.rh(showBanner ? 108 : 24),
-                            ),
-                            physics: const BouncingScrollPhysics(),
-                            itemCount: visible.length,
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  mainAxisSpacing: r.rh(6),
-                                  crossAxisSpacing: r.rw(6),
-                                  mainAxisExtent: r.rh(320),
+                        : LayoutBuilder(
+                            builder: (context, constraints) {
+                              final gap = r.rw(6);
+                              final space = constraints.maxWidth - r.rw(14);
+                              // Three across, two on very narrow screens.
+                              final columns = space < r.rw(300) ? 2 : 3;
+                              final tile =
+                                  (space - gap * (columns - 1)) / columns;
+                              return GridView.builder(
+                                padding: EdgeInsets.fromLTRB(
+                                  r.rw(6),
+                                  r.rh(6),
+                                  r.rw(8),
+                                  r.rh(showBanner ? 108 : 24),
                                 ),
-                            itemBuilder: (context, index) {
-                              final product = visible[index];
-                              final lineKey = '${shop.id}::${product.id}';
-                              final quantity = cart.quantityFor(
-                                sellerId: shop.id,
-                                productId: product.id,
-                              );
-                              return ShopCatalogueProductCard(
-                                product: product,
-                                quantity: quantity,
-                                wishlisted: wishlist.any(
-                                  (item) => item.productId == product.id,
-                                ),
-                                onOpen: () => openProductDetail(
-                                  context,
-                                  product.id,
-                                  product: product.toProductDetail(shop),
-                                ),
-                                onAdd: () {
-                                  addProductToCart(
-                                    context,
-                                    ref,
-                                    product.toProductDetail(shop),
+                                physics: const BouncingScrollPhysics(),
+                                itemCount: visible.length,
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: columns,
+                                      mainAxisSpacing: r.rh(8),
+                                      crossAxisSpacing: gap,
+                                      mainAxisExtent:
+                                          ShopCatalogueProductCard.height(
+                                            context,
+                                            tile,
+                                          ),
+                                    ),
+                                itemBuilder: (context, index) {
+                                  final product = visible[index];
+                                  final lineKey = '${shop.id}::${product.id}';
+                                  final quantity = cart.quantityFor(
+                                    sellerId: shop.id,
+                                    productId: product.id,
                                   );
-                                },
-                                onIncrement: () {
-                                  ref
-                                      .read(cartProvider.notifier)
-                                      .incrementQuantity(lineKey);
-                                },
-                                onDecrement: () {
-                                  ref
-                                      .read(cartProvider.notifier)
-                                      .decrementQuantity(lineKey);
-                                },
-                                onToggleWishlist: () {
-                                  final added = ref
-                                      .read(profileProvider.notifier)
-                                      .toggleWishlist(
-                                        WishlistItem.fromProduct(
-                                          product.toProductDetail(shop),
-                                        ),
+                                  return ShopCatalogueProductCard(
+                                    width: tile,
+                                    product: product,
+                                    quantity: quantity,
+                                    wishlisted: wishlist.any(
+                                      (item) => item.productId == product.id,
+                                    ),
+                                    onOpen: () => openProductDetail(
+                                      context,
+                                      product.id,
+                                      product: product.toProductDetail(shop),
+                                    ),
+                                    onAdd: () {
+                                      addProductToCart(
+                                        context,
+                                        ref,
+                                        product.toProductDetail(shop),
                                       );
-                                  if (added) {
-                                    showWishlistSavedToast(context);
-                                  }
+                                    },
+                                    onIncrement: () {
+                                      ref
+                                          .read(cartProvider.notifier)
+                                          .incrementQuantity(lineKey);
+                                    },
+                                    onDecrement: () {
+                                      ref
+                                          .read(cartProvider.notifier)
+                                          .decrementQuantity(lineKey);
+                                    },
+                                    onToggleWishlist: () {
+                                      final added = ref
+                                          .read(profileProvider.notifier)
+                                          .toggleWishlist(
+                                            WishlistItem.fromProduct(
+                                              product.toProductDetail(shop),
+                                            ),
+                                          );
+                                      if (added) {
+                                        showWishlistSavedToast(context);
+                                      }
+                                    },
+                                  );
                                 },
                               );
                             },

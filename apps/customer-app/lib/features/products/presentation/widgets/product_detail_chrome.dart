@@ -29,31 +29,18 @@ class ProductDetailCircleButton extends StatelessWidget {
       width: r.rw(38),
       height: r.rw(38),
       child: Material(
-        color: Colors.transparent,
+        color: onLightBackground ? AppColors.homeBg : AppColors.surface,
+        shape: const CircleBorder(),
+        elevation: onLightBackground ? 0 : 2,
+        shadowColor: Colors.black38,
         child: InkWell(
           onTap: onTap,
           customBorder: const CircleBorder(),
-          child: Ink(
-            decoration: BoxDecoration(
-              color: onLightBackground ? AppColors.homeBg : AppColors.surface,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.border.withValues(alpha: 0.8),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.18),
-                  blurRadius: r.rw(8),
-                  offset: Offset(0, r.rh(2)),
-                ),
-              ],
-            ),
-            child: Icon(
-              icon,
-              size: r.sp(16),
-              color: filled ? AppColors.error : AppColors.homeNavy,
-              fill: filled ? 1 : 0,
-            ),
+          child: Icon(
+            icon,
+            size: r.sp(17),
+            color: filled ? AppColors.error : AppColors.homeNavy,
+            fill: filled ? 1 : 0,
           ),
         ),
       ),

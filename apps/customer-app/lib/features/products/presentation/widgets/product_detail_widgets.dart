@@ -54,7 +54,7 @@ class ProductDetailFulfillmentSection extends StatelessWidget {
                   child: Ink(
                     padding: EdgeInsets.all(r.rw(14)),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: isSelected ? AppColors.tile : AppColors.surface,
                       borderRadius: BorderRadius.circular(r.radiusLg),
                       border: Border.all(
                         color: isSelected
@@ -65,6 +65,22 @@ class ProductDetailFulfillmentSection extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
+                        CircleAvatar(
+                          radius: r.rw(18),
+                          backgroundColor: isSelected
+                              ? AppColors.homeNavActive
+                              : AppColors.tile,
+                          child: Icon(
+                            option.type == ProductFulfillmentType.pickup
+                                ? LucideIcons.store
+                                : LucideIcons.bike,
+                            size: r.sp(17),
+                            color: isSelected
+                                ? Colors.white
+                                : AppColors.homeNavy,
+                          ),
+                        ),
+                        HGapPx(12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,

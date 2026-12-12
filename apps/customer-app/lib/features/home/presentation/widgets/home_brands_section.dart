@@ -117,8 +117,10 @@ class _BrandChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final logoWidth = width * 0.62;
-    final logoHeight = r.rw(32);
+    // The logo files are trimmed to the mark, so one box sizes them all:
+    // square marks fill its height, wordmarks (Samsung, Sony) its width.
+    final logoWidth = width * 0.76;
+    final logoHeight = width * 0.42;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final radius = BorderRadius.circular(r.rw(16));
 
@@ -148,8 +150,6 @@ class _BrandChip extends StatelessWidget {
                   child: brand.logoAsset != null
                       ? Image.asset(
                           brand.logoAsset!,
-                          // Square marks are capped by height, wordmarks
-                          // (Samsung, Sony) by width, so both read.
                           width: logoWidth,
                           height: logoHeight,
                           fit: BoxFit.contain,

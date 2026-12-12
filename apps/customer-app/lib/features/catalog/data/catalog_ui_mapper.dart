@@ -130,7 +130,9 @@ abstract final class CatalogUiMapper {
       imageColor: _colorFor(product.id),
       placeholderIcon: LucideIcons.package,
       imageUrl: product.imageUrl,
-      galleryImageUrls: [?product.imageUrl],
+      galleryImageUrls: product.galleryImageUrls.isNotEmpty
+          ? product.galleryImageUrls
+          : [?product.imageUrl],
       mrp: _formatMinor(product.mrpMinor),
       salePrice: _formatMinor(product.priceMinor),
       discountPercent: product.discountPercent,

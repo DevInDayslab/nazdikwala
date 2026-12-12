@@ -46,10 +46,10 @@ void main() {
     tester,
   ) async {
     await pump(tester, 0, 1);
-    final image = tester.getRect(find.byKey(const Key('home-trending-frame')));
-    expect(image.width, 156);
-    expect(image.height, 156);
-    final add = tester.getRect(find.byKey(const Key('home-trending-add')));
+    final image = tester.getRect(find.byKey(const Key('product-tile-frame')));
+    expect(image.width, 108);
+    expect(image.height, 108);
+    final add = tester.getRect(find.byKey(const Key('product-tile-add')));
     expect(add.top, lessThan(image.bottom));
     expect(add.bottom, greaterThan(image.bottom));
     expect(
@@ -58,7 +58,7 @@ void main() {
     );
     expect(find.text('17% OFF'), findsOneWidget);
     // No photo: an illustration, not a bare icon.
-    expect(find.byKey(const Key('home-trending-no-photo')), findsOneWidget);
+    expect(find.byKey(const Key('product-tile-no-photo')), findsOneWidget);
   });
 
   testWidgets('large text fits and the stepper takes ADD\'s place', (
@@ -66,8 +66,9 @@ void main() {
   ) async {
     await pump(tester, 3, 1.3);
     expect(tester.takeException(), isNull);
-    expect(find.byKey(const Key('home-trending-add')), findsNothing);
-    final image = tester.getRect(find.byKey(const Key('home-trending-frame')));
+    expect(find.byKey(const Key('product-tile-add')), findsNothing);
+    expect(find.byKey(const Key('product-tile-stepper')), findsOneWidget);
+    final image = tester.getRect(find.byKey(const Key('product-tile-frame')));
     expect(tester.getRect(find.text('3')).center.dy, closeTo(image.bottom, 2));
   });
 }

@@ -101,7 +101,6 @@ void main() {
 
     expect(find.text('Running Shoes'), findsWidgets);
     expect(find.text('₹3,499'), findsWidgets);
-    expect(find.byKey(const Key('product-detail-hero-title')), findsOneWidget);
     expect(find.byKey(const Key('product-detail-back')), findsOneWidget);
     expect(find.byKey(const Key('product-detail-wishlist')), findsOneWidget);
     expect(find.byKey(const Key('product-detail-share')), findsOneWidget);
@@ -176,6 +175,13 @@ void main() {
 
     expect(find.text('View all Fresh Mart products'), findsOneWidget);
 
+    // It sits below the product strips.
+    // Mid-screen, clear of the compact bar that slides in at the top.
+    await Scrollable.ensureVisible(
+      tester.element(find.text('View all Fresh Mart products')),
+      alignment: 0.5,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('View all Fresh Mart products'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));

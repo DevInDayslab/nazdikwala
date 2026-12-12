@@ -105,12 +105,12 @@ class _PillState extends State<_Pill> with SingleTickerProviderStateMixin {
     final r = context.r;
     final items =
         '${widget.itemCount} ${widget.itemCount == 1 ? 'item' : 'items'}';
-    final picture = r.rw(40);
+    final picture = r.rw(34);
 
     return Center(
       heightFactor: 1,
       child: Padding(
-        padding: EdgeInsets.symmetric(vertical: r.rw(6)),
+        padding: EdgeInsets.symmetric(vertical: r.rw(5)),
         child: ScaleTransition(
           scale: _scale,
           child: Material(
@@ -123,7 +123,7 @@ class _PillState extends State<_Pill> with SingleTickerProviderStateMixin {
               onTap: widget.onTap,
               customBorder: const StadiumBorder(),
               child: Padding(
-                padding: EdgeInsets.all(r.rw(6)),
+                padding: EdgeInsets.all(r.rw(5)),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -135,24 +135,24 @@ class _PillState extends State<_Pill> with SingleTickerProviderStateMixin {
                       children: [
                         Text(
                           'View cart',
-                          style: AppText.title(context, color: Colors.white),
+                          style: AppText.label(context, color: Colors.white),
                         ),
                         Text(
                           '$items • ${widget.priceLabel}',
                           style: AppText.caption(
                             context,
                             color: Colors.white70,
-                          ),
+                          ).copyWith(fontSize: r.sp(11)),
                         ),
                       ],
                     ),
                     HGapPx(12),
                     CircleAvatar(
-                      radius: r.rw(16),
+                      radius: r.rw(14),
                       backgroundColor: AppColors.brandOrange,
                       child: Icon(
                         LucideIcons.chevronRight,
-                        size: r.sp(18),
+                        size: r.sp(16),
                         color: Colors.white,
                       ),
                     ),

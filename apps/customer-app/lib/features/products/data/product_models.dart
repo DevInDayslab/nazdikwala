@@ -167,7 +167,8 @@ class ProductDetail {
           ? label
           : 'Net quantity: $label';
     }
-    return 'Net quantity: $subtitle';
+    final fallback = subtitle.trim();
+    return fallback.isEmpty ? '' : 'Net quantity: $fallback';
   }
 
   String get reviewCountLabel {

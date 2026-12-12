@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../data/product_models.dart';
 import 'product_detail_chrome.dart';
+import 'product_photo_viewer.dart';
 
 class ProductDetailGallery extends StatefulWidget {
   const ProductDetailGallery({
     super.key,
     required this.product,
+    required this.photos,
     required this.height,
     required this.wishlisted,
     required this.onBack,
@@ -20,6 +22,7 @@ class ProductDetailGallery extends StatefulWidget {
   });
 
   final ProductDetail product;
+  final List<String> photos;
   final double height;
   final bool wishlisted;
   final VoidCallback onBack;
@@ -40,7 +43,17 @@ class _ProductDetailGalleryState extends State<ProductDetailGallery> {
   late final PageController _controller;
   int _index = 0;
 
-  List<String> get _images => widget.product.galleryImages;
+  List<String> get _images => widget.photos;
+
+  Future<void> _openFullScreen(int index) async {
+    final last = await showProductPhotoViewer(
+      context,
+      photos: _images,
+      initialIndex: index,
+    );
+    // Leave the carousel on the photo the shopper ended on.
+    if (last != null && _controller.hasClients) _controller.jumpToPage(last);
+  }
 
   @override
   void initState() {
@@ -75,17 +88,21 @@ class _ProductDetailGalleryState extends State<ProductDetailGallery> {
               itemCount: count,
               onPageChanged: (value) => setState(() => _index = value),
               itemBuilder: (context, index) {
-                return ColoredBox(
-                  color: const Color(0xFFF3F4F6),
-                  child: HomeCardImage(
-                    width: double.infinity,
-                    height: widget.height,
-                    imageColor: widget.product.imageColor,
-                    placeholderIcon: widget.product.placeholderIcon,
-                    imageUrl: images.isEmpty
-                        ? widget.product.imageUrl
-                        : images[index],
-                    borderRadius: BorderRadius.zero,
+                return GestureDetector(
+                  key: ValueKey('product-photo-$index'),
+                  onTap: images.isEmpty ? null : () => _openFullScreen(index),
+                  child: ColoredBox(
+                    color: const Color(0xFFF3F4F6),
+                    child: HomeCardImage(
+                      width: double.infinity,
+                      height: widget.height,
+                      imageColor: widget.product.imageColor,
+                      placeholderIcon: widget.product.placeholderIcon,
+                      imageUrl: images.isEmpty
+                          ? widget.product.imageUrl
+                          : images[index],
+                      borderRadius: BorderRadius.zero,
+                    ),
                   ),
                 );
               },
@@ -100,27 +117,7 @@ class _ProductDetailGalleryState extends State<ProductDetailGallery> {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Color(0x99000000), Colors.transparent],
-                  ),
-                ),
-              ),
-            ),
-            const Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: 168,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Color(0x99000000),
-                      Color(0xE6000000),
-                    ],
-                    stops: [0.0, 0.45, 1.0],
+                    colors: [Color(0x33000000), Colors.transparent],
                   ),
                 ),
               ),
@@ -129,7 +126,7 @@ class _ProductDetailGalleryState extends State<ProductDetailGallery> {
               Positioned(
                 left: 0,
                 right: 0,
-                bottom: r.rh(78),
+                bottom: r.rh(14),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: List.generate(count.clamp(1, 10), (index) {
@@ -141,19 +138,13 @@ class _ProductDetailGalleryState extends State<ProductDetailGallery> {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: active
-                            ? Colors.white
-                            : Colors.white.withValues(alpha: 0.45),
+                            ? AppColors.homeNavy
+                            : AppColors.homeNavy.withValues(alpha: 0.25),
                       ),
                     );
                   }),
                 ),
               ),
-            Positioned(
-              left: r.screenPadding.left,
-              right: r.screenPadding.right,
-              bottom: r.rh(18),
-              child: _HeroOverlayCopy(product: widget.product),
-            ),
             Positioned(
               top: topInset + r.rh(8),
               left: r.screenPadding.left,
@@ -189,61 +180,6 @@ class _ProductDetailGalleryState extends State<ProductDetailGallery> {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _HeroOverlayCopy extends StatelessWidget {
-  const _HeroOverlayCopy({required this.product});
-
-  final ProductDetail product;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          product.name,
-          key: const Key('product-detail-hero-title'),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.figtree(
-            fontSize: r.sp(20),
-            fontWeight: FontWeight.w800,
-            height: 1.2,
-            color: Colors.white,
-            shadows: const [
-              Shadow(
-                color: Color(0x66000000),
-                blurRadius: 8,
-                offset: Offset(0, 1),
-              ),
-            ],
-          ),
-        ),
-        VGapPx(6),
-        Text(
-          '${product.salePrice}  ·  ${product.netQuantityDisplay}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.figtree(
-            fontSize: r.sp(13),
-            fontWeight: FontWeight.w600,
-            color: Colors.white.withValues(alpha: 0.92),
-            shadows: const [
-              Shadow(
-                color: Color(0x66000000),
-                blurRadius: 6,
-                offset: Offset(0, 1),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

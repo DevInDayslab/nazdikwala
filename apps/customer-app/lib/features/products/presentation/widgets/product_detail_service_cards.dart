@@ -22,36 +22,42 @@ class ProductDetailServiceCards extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
     final isPickup = fulfillment == ProductFulfillmentType.pickup;
+    final away = product.seller.distance;
+    // An unknown distance arrives as zero.
+    final distance = RegExp(r'^0(\.0+)?\s*k?m\b').hasMatch(away) ? null : away;
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: r.screenPadding.left),
-      child: Row(
-        children: [
-          Expanded(
-            child: _ServiceCard(
-              icon: LucideIcons.packageX,
-              title: product.returnPolicyLabel,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _ServiceCard(
+                icon: LucideIcons.packageX,
+                title: product.returnPolicyLabel,
+              ),
             ),
-          ),
-          HGapPx(10),
-          Expanded(
-            child: isPickup
-                ? _ServiceCard(
-                    key: const Key('product-detail-directions'),
-                    icon: LucideIcons.navigation,
-                    title: 'Directions',
-                    subtitle: product.seller.distance,
-                    onTap: onOpenDirections,
-                  )
-                : _ServiceCard(
-                    icon: LucideIcons.zap,
-                    title: product.hasDelivery
-                        ? 'Seller delivery'
-                        : 'Pickup only',
-                    subtitle: product.seller.distance,
-                  ),
-          ),
-        ],
+            HGapPx(10),
+            Expanded(
+              child: isPickup
+                  ? _ServiceCard(
+                      key: const Key('product-detail-directions'),
+                      icon: LucideIcons.navigation,
+                      title: 'Directions',
+                      subtitle: distance,
+                      onTap: onOpenDirections,
+                    )
+                  : _ServiceCard(
+                      icon: LucideIcons.zap,
+                      title: product.hasDelivery
+                          ? 'Seller delivery'
+                          : 'Pickup only',
+                      subtitle: distance,
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -76,16 +82,21 @@ class _ServiceCard extends StatelessWidget {
     final r = context.r;
 
     final card = Container(
-      padding: EdgeInsets.symmetric(horizontal: r.rw(12), vertical: r.rh(16)),
+      padding: EdgeInsets.all(r.rw(12)),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(r.radiusLg),
         border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
       ),
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: r.sp(26), color: AppColors.homeNavy),
-          VGapPx(10),
+          CircleAvatar(
+            radius: r.rw(20),
+            backgroundColor: AppColors.tile,
+            child: Icon(icon, size: r.sp(19), color: AppColors.homeNavy),
+          ),
+          VGapPx(8),
           Text(
             title,
             textAlign: TextAlign.center,
