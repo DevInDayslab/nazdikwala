@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/theme/app_text.dart';
 import '../../../../core/widgets/app_back_button.dart';
 import '../../data/cart_formatters.dart';
 import '../../data/cart_models.dart';
 import '../../data/checkout_delivery_models.dart';
+import 'cart_widgets.dart';
 
 class CheckoutHeader extends StatelessWidget {
   const CheckoutHeader({super.key, required this.onBack});
@@ -28,49 +29,7 @@ class CheckoutHeader extends StatelessWidget {
           Expanded(
             child: Text(
               'Checkout',
-              style: GoogleFonts.figtree(
-                fontSize: r.sp(20),
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ),
-          const CheckoutSecureBadge(),
-        ],
-      ),
-    );
-  }
-}
-
-class CheckoutSecureBadge extends StatelessWidget {
-  const CheckoutSecureBadge({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: r.rw(8), vertical: r.rh(5)),
-      decoration: BoxDecoration(
-        color: AppColors.homeBg,
-        borderRadius: BorderRadius.circular(r.radiusSm),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.9)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            LucideIcons.lock,
-            size: r.sp(11),
-            color: AppColors.textSecondary,
-          ),
-          HGapPx(4),
-          Text(
-            '100% Secure',
-            style: GoogleFonts.figtree(
-              fontSize: r.sp(10),
-              fontWeight: FontWeight.w700,
-              color: AppColors.textSecondary,
+              style: AppText.display(context).copyWith(fontSize: r.sp(22)),
             ),
           ),
         ],
@@ -95,15 +54,7 @@ class CheckoutCard extends StatelessWidget {
       padding: padding ?? EdgeInsets.all(r.rw(16)),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusXl),
-        border: Border.all(color: AppColors.navySoft),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.cardShadow,
-            blurRadius: r.rw(14),
-            offset: Offset(0, r.rh(4)),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(r.rw(16)),
       ),
       child: child,
     );
@@ -111,165 +62,180 @@ class CheckoutCard extends StatelessWidget {
 }
 
 class CheckoutOrderSummaryCard extends StatelessWidget {
-  const CheckoutOrderSummaryCard({super.key, required this.group});
+  const CheckoutOrderSummaryCard({
+    super.key,
+    required this.group,
+    this.onIncrement,
+    this.onDecrement,
+    this.isWishlisted,
+    this.onToggleWishlist,
+  });
 
   final CartSellerGroup group;
+
+  /// Both take the line key. Without them the card is read-only.
+  final ValueChanged<String>? onIncrement;
+  final ValueChanged<String>? onDecrement;
+
+  final bool Function(CartLineItem item)? isWishlisted;
+  final ValueChanged<CartLineItem>? onToggleWishlist;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
     return CheckoutCard(
-      padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(16), r.rw(16), r.rh(12)),
+      padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(14), r.rw(14), r.rh(14)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
+              Container(
+                width: r.rw(36),
+                height: r.rw(36),
+                decoration: BoxDecoration(
+                  color: AppColors.navy.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(r.rw(10)),
+                ),
+                child: Icon(
+                  LucideIcons.shoppingBag,
+                  size: r.sp(17),
+                  color: AppColors.navy,
+                ),
+              ),
+              HGapPx(10),
               Expanded(
-                child: Text(
-                  'Order Summary',
-                  style: GoogleFonts.figtree(
-                    fontSize: r.sp(16),
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              Text(
-                CartFormatters.inr(group.itemTotal),
-                style: GoogleFonts.figtree(
-                  fontSize: r.sp(15),
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
-          ),
-          VGapPx(4),
-          Text(
-            '${group.itemCount} ${group.itemCount == 1 ? 'item' : 'items'} from ${group.sellerName}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.figtree(
-              fontSize: r.sp(12),
-              fontWeight: FontWeight.w500,
-              color: AppColors.textMuted,
-            ),
-          ),
-          VGapPx(12),
-          ...group.items.asMap().entries.map((entry) {
-            final index = entry.key;
-            final item = entry.value;
-            final isLast = index == group.items.length - 1;
-            final imageSize = r.rw(48);
-
-            return Column(
-              children: [
-                Row(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    HomeCardImage(
-                      width: imageSize,
-                      height: imageSize,
-                      imageColor: item.imageColor,
-                      placeholderIcon: item.placeholderIcon,
-                      imageUrl: item.imageUrl,
-                      borderRadius: BorderRadius.circular(r.radiusSm),
-                    ),
-                    HGapPx(10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.productName,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.figtree(
-                              fontSize: r.sp(13),
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
-                              height: 1.3,
-                            ),
-                          ),
-                          VGapPx(4),
-                          Text(
-                            'Qty ${item.quantity} × ${CartFormatters.inr(item.unitPrice)}',
-                            style: GoogleFonts.figtree(
-                              fontSize: r.sp(11),
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    HGapPx(8),
                     Text(
-                      CartFormatters.inr(item.lineTotal),
-                      style: GoogleFonts.figtree(
-                        fontSize: r.sp(13),
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textSecondary,
+                      'Order summary',
+                      style: AppText.title(context, color: AppColors.navy),
+                    ),
+                    Text(
+                      '${group.itemCount} ${group.itemCount == 1 ? 'item' : 'items'} from ${group.sellerName}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.caption(
+                        context,
+                        color: AppColors.textMuted,
                       ),
                     ),
                   ],
                 ),
-                if (!isLast) ...[
-                  VGapPx(10),
-                  Divider(
-                    height: 1,
-                    color: AppColors.border.withValues(alpha: 0.6),
-                  ),
-                  VGapPx(10),
-                ],
-              ],
-            );
-          }),
+              ),
+            ],
+          ),
+          VGapPx(6),
+          for (final item in group.items) ...[
+            Divider(
+              height: r.rh(20),
+              color: AppColors.border.withValues(alpha: 0.6),
+            ),
+            _line(context, item),
+          ],
         ],
       ),
     );
   }
-}
 
-class CheckoutSavingsBanner extends StatelessWidget {
-  const CheckoutSavingsBanner({super.key, required this.savings});
-
-  final int savings;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _line(BuildContext context, CartLineItem item) {
     final r = context.r;
+    final imageSize = r.rw(68);
+    final saved = isWishlisted?.call(item) ?? false;
 
-    return Container(
-      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-      padding: EdgeInsets.symmetric(horizontal: r.rw(14), vertical: r.rh(10)),
-      decoration: BoxDecoration(
-        color: AppColors.promoGreenBg,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.promoGreen.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            LucideIcons.badgePercent,
-            size: r.sp(16),
-            color: AppColors.promoGreen,
-          ),
-          HGapPx(8),
-          Expanded(
-            child: Text(
-              'You save ${CartFormatters.inr(savings)} on this order',
-              style: GoogleFonts.figtree(
-                fontSize: r.sp(12),
-                fontWeight: FontWeight.w600,
-                color: AppColors.promoGreen,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        HomeCardImage(
+          width: imageSize,
+          height: imageSize,
+          imageColor: item.imageColor,
+          placeholderIcon: item.placeholderIcon,
+          imageUrl: item.imageUrl,
+          borderRadius: BorderRadius.circular(r.radiusMd),
+        ),
+        HGapPx(12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                item.productName,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.label(context, color: AppColors.textPrimary),
               ),
-            ),
+              VGapPx(4),
+              Wrap(
+                spacing: r.rw(6),
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    CartFormatters.inr(item.lineTotal),
+                    style: AppText.title(context, color: AppColors.navy),
+                  ),
+                  if (item.lineSavings > 0)
+                    Text(
+                      CartFormatters.inr(item.mrp * item.quantity),
+                      style: AppText.caption(
+                        context,
+                        color: AppColors.textMuted,
+                      ).copyWith(decoration: TextDecoration.lineThrough),
+                    ),
+                ],
+              ),
+              if (item.lineSavings > 0)
+                Text(
+                  'You save ${CartFormatters.inr(item.lineSavings)}',
+                  style: AppText.caption(context, color: AppColors.promoGreen),
+                ),
+              if (onToggleWishlist != null)
+                InkWell(
+                  key: Key('checkout-wishlist-${item.productId}'),
+                  onTap: () => onToggleWishlist!(item),
+                  borderRadius: BorderRadius.circular(r.radiusSm),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: r.rh(6)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          saved ? Icons.favorite : LucideIcons.heart,
+                          size: r.sp(14),
+                          color: saved
+                              ? AppColors.brandOrange
+                              : AppColors.textSecondary,
+                        ),
+                        HGapPx(5),
+                        Flexible(
+                          child: Text(
+                            saved ? 'In wishlist' : 'Add to wishlist',
+                            style: AppText.caption(
+                              context,
+                              color: saved
+                                  ? AppColors.brandOrange
+                                  : AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (onIncrement != null && onDecrement != null) ...[
+          HGapPx(8),
+          CartQuantityStepper(
+            quantity: item.quantity,
+            onIncrement: () => onIncrement!(item.lineKey),
+            onDecrement: () => onDecrement!(item.lineKey),
           ),
         ],
-      ),
+      ],
     );
   }
 }
@@ -288,7 +254,6 @@ class CheckoutDeliveryOptionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final r = context.r;
     final options = <_DeliveryOptionData>[
       if (config.supportsPickup)
         _DeliveryOptionData(
@@ -312,11 +277,7 @@ class CheckoutDeliveryOptionCard extends StatelessWidget {
         children: [
           Text(
             'Delivery option',
-            style: GoogleFonts.figtree(
-              fontSize: r.sp(15),
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-            ),
+            style: AppText.title(context, color: AppColors.textPrimary),
           ),
           VGapPx(12),
           _CheckoutDeliveryOptionRow(
@@ -375,21 +336,12 @@ class _CheckoutDeliveryOptionRow extends StatelessWidget {
           VGapPx(10),
           Text(
             selected.title,
-            style: GoogleFonts.figtree(
-              fontSize: r.sp(13),
-              fontWeight: FontWeight.w700,
-              color: AppColors.navy,
-            ),
+            style: AppText.label(context, color: AppColors.navy),
           ),
           VGapPx(2),
           Text(
             selected.subtitle,
-            style: GoogleFonts.figtree(
-              fontSize: r.sp(12),
-              fontWeight: FontWeight.w500,
-              color: AppColors.textMuted,
-              height: 1.35,
-            ),
+            style: AppText.caption(context, color: AppColors.textMuted),
           ),
         ],
       ],
@@ -435,14 +387,7 @@ class _CheckoutDeliveryOptionTile extends StatelessWidget {
             children: [
               Icon(option.icon, size: r.sp(16), color: color),
               HGapPx(6),
-              Text(
-                label,
-                style: GoogleFonts.figtree(
-                  fontSize: r.sp(13),
-                  fontWeight: FontWeight.w700,
-                  color: color,
-                ),
-              ),
+              Text(label, style: AppText.label(context, color: color)),
             ],
           ),
         ),
@@ -505,11 +450,7 @@ class CheckoutFastDeliveryCard extends StatelessWidget {
               children: [
                 Text(
                   'Fast delivery',
-                  style: GoogleFonts.figtree(
-                    fontSize: r.sp(13),
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: AppText.label(context, color: AppColors.textPrimary),
                 ),
                 VGapPx(2),
                 Text(
@@ -518,11 +459,7 @@ class CheckoutFastDeliveryCard extends StatelessWidget {
                       : 'Priority handling · arrives sooner',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.figtree(
-                    fontSize: r.sp(11),
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textMuted,
-                  ),
+                  style: AppText.caption(context, color: AppColors.textMuted),
                 ),
               ],
             ),
@@ -538,72 +475,78 @@ class CheckoutFastDeliveryCard extends StatelessWidget {
   }
 }
 
+/// Where the order is going, or where to collect it.
 class CheckoutAddressCard extends StatelessWidget {
   const CheckoutAddressCard({
     super.key,
     required this.addressLine,
-    required this.onChange,
+    this.onChange,
     this.hasAddress = true,
+    this.title = 'Delivering to',
+    this.icon = LucideIcons.mapPin,
   });
 
+  final String title;
+  final IconData icon;
   final String addressLine;
-  final VoidCallback onChange;
+  final VoidCallback? onChange;
   final bool hasAddress;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return CheckoutCard(
-      child: Column(
+    // A strip pinned above the pay bar, so it stays in view while scrolling.
+    return Container(
+      padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(10), r.rw(8), r.rh(10)),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(
+          top: BorderSide(color: AppColors.border),
+          bottom: BorderSide(color: AppColors.border),
+        ),
+      ),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(
-                LucideIcons.mapPin,
-                size: r.sp(16),
-                color: AppColors.homeNavActive,
-              ),
-              HGapPx(8),
-              Expanded(
-                child: Text(
-                  'Delivering to Address',
-                  style: GoogleFonts.figtree(
-                    fontSize: r.sp(15),
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: onChange,
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.symmetric(horizontal: r.rw(4)),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: Text(
-                  hasAddress ? 'Change' : 'Add',
-                  style: GoogleFonts.figtree(
-                    fontSize: r.sp(13),
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.homeNavActive,
-                  ),
-                ),
-              ),
-            ],
+          Container(
+            width: r.rw(40),
+            height: r.rw(40),
+            decoration: BoxDecoration(
+              color: AppColors.tile,
+              borderRadius: BorderRadius.circular(r.rw(12)),
+            ),
+            child: Icon(icon, size: r.sp(18), color: AppColors.navy),
           ),
-          VGapPx(8),
-          Text(
-            hasAddress ? addressLine : 'Add a saved address for delivery',
-            style: GoogleFonts.figtree(
-              fontSize: r.sp(13),
-              fontWeight: FontWeight.w500,
-              color: AppColors.textMuted,
-              height: 1.45,
+          HGapPx(12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.title(context),
+                ),
+                VGapPx(2),
+                Text(
+                  hasAddress ? addressLine : 'Add a saved address for delivery',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.caption(context, color: AppColors.textMuted),
+                ),
+              ],
             ),
           ),
+          if (onChange != null)
+            TextButton(
+              onPressed: onChange,
+              child: Text(
+                hasAddress ? 'Change' : 'Add',
+                style: AppText.label(context, color: AppColors.homeNavActive),
+              ),
+            ),
         ],
       ),
     );
@@ -642,11 +585,7 @@ class CheckoutDeliveryFeeCard extends StatelessWidget {
               HGapPx(8),
               Text(
                 'Delivery Fee',
-                style: GoogleFonts.figtree(
-                  fontSize: r.sp(15),
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
+                style: AppText.title(context, color: AppColors.textPrimary),
               ),
             ],
           ),
@@ -656,20 +595,12 @@ class CheckoutDeliveryFeeCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Standard delivery',
-                  style: GoogleFonts.figtree(
-                    fontSize: r.sp(13),
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textMuted,
-                  ),
+                  style: AppText.body(context, color: AppColors.textMuted),
                 ),
               ),
               Text(
                 CartFormatters.inr(standardFee),
-                style: GoogleFonts.figtree(
-                  fontSize: r.sp(14),
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textSecondary,
-                ),
+                style: AppText.title(context, color: AppColors.textSecondary),
               ),
             ],
           ),
@@ -680,20 +611,12 @@ class CheckoutDeliveryFeeCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Fast delivery',
-                    style: GoogleFonts.figtree(
-                      fontSize: r.sp(13),
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textMuted,
-                    ),
+                    style: AppText.body(context, color: AppColors.textMuted),
                   ),
                 ),
                 Text(
                   CartFormatters.inr(fastDeliverySurcharge),
-                  style: GoogleFonts.figtree(
-                    fontSize: r.sp(14),
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary,
-                  ),
+                  style: AppText.title(context, color: AppColors.textSecondary),
                 ),
               ],
             ),

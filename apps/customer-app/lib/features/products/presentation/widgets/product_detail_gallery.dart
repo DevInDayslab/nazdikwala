@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -6,6 +7,7 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../data/product_models.dart';
 import 'product_detail_chrome.dart';
+import 'product_detail_widgets.dart';
 import 'product_photo_viewer.dart';
 
 class ProductDetailGallery extends StatefulWidget {
@@ -30,7 +32,7 @@ class ProductDetailGallery extends StatefulWidget {
   final VoidCallback onShare;
   final VoidCallback onMore;
 
-  static double coverHeightFor(AppResponsive r) => r.rh(312);
+  static double coverHeightFor(AppResponsive r) => r.rh(376);
 
   static BorderRadius imageRadiusFor(AppResponsive r) =>
       BorderRadius.vertical(bottom: Radius.circular(r.rw(28)));
@@ -50,6 +52,7 @@ class _ProductDetailGalleryState extends State<ProductDetailGallery> {
       context,
       photos: _images,
       initialIndex: index,
+      footer: ProductDetailBottomBar(product: widget.product),
     );
     // Leave the carousel on the photo the shopper ended on.
     if (last != null && _controller.hasClients) _controller.jumpToPage(last);
@@ -73,51 +76,63 @@ class _ProductDetailGalleryState extends State<ProductDetailGallery> {
     final topInset = MediaQuery.paddingOf(context).top;
     final images = _images;
     final count = images.isEmpty ? 1 : images.length;
-    final radius = ProductDetailGallery.imageRadiusFor(r);
 
     return SizedBox(
       height: widget.height,
       width: double.infinity,
       child: ClipRRect(
-        borderRadius: radius,
+        borderRadius: ProductDetailGallery.imageRadiusFor(r),
         child: Stack(
           fit: StackFit.expand,
           children: [
-            PageView.builder(
-              controller: _controller,
-              itemCount: count,
-              onPageChanged: (value) => setState(() => _index = value),
-              itemBuilder: (context, index) {
-                return GestureDetector(
-                  key: ValueKey('product-photo-$index'),
-                  onTap: images.isEmpty ? null : () => _openFullScreen(index),
-                  child: ColoredBox(
-                    color: const Color(0xFFF3F4F6),
-                    child: HomeCardImage(
-                      width: double.infinity,
-                      height: widget.height,
-                      imageColor: widget.product.imageColor,
-                      placeholderIcon: widget.product.placeholderIcon,
-                      imageUrl: images.isEmpty
-                          ? widget.product.imageUrl
-                          : images[index],
-                      borderRadius: BorderRadius.zero,
-                    ),
-                  ),
-                );
-              },
+            ColoredBox(
+              color: const Color(0xFFF3F4F6),
+              child: Padding(
+                // Clear of the buttons above and the dots below.
+                padding: EdgeInsets.only(
+                  top: topInset + r.rh(52),
+                  bottom: count > 1 ? r.rh(34) : r.rh(8),
+                ),
+                child: PageView.builder(
+                  controller: _controller,
+                  itemCount: count,
+                  onPageChanged: (value) => setState(() => _index = value),
+                  itemBuilder: (context, index) {
+                    return GestureDetector(
+                      key: ValueKey('product-photo-$index'),
+                      onTap: images.isEmpty
+                          ? null
+                          : () => _openFullScreen(index),
+                      child: HomeCardImage(
+                        width: MediaQuery.sizeOf(context).width,
+                        height: widget.height,
+                        fit: BoxFit.contain,
+                        imageColor: widget.product.imageColor,
+                        placeholderIcon: widget.product.placeholderIcon,
+                        imageUrl: images.isEmpty
+                            ? widget.product.imageUrl
+                            : images[index],
+                        borderRadius: BorderRadius.zero,
+                      ),
+                    );
+                  },
+                ),
+              ),
             ),
+            // Keeps the status bar and buttons readable.
             Positioned(
               left: 0,
               right: 0,
               top: 0,
               height: topInset + r.rh(96),
-              child: const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x33000000), Colors.transparent],
+              child: const IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x33000000), Colors.transparent],
+                    ),
                   ),
                 ),
               ),
@@ -130,16 +145,15 @@ class _ProductDetailGalleryState extends State<ProductDetailGallery> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: List.generate(count.clamp(1, 10), (index) {
-                    final active = index == _index;
                     return Container(
-                      width: r.rw(active ? 7 : 6),
-                      height: r.rw(active ? 7 : 6),
+                      width: r.rw(6),
+                      height: r.rw(6),
                       margin: EdgeInsets.symmetric(horizontal: r.rw(3)),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: active
-                            ? AppColors.homeNavy
-                            : AppColors.homeNavy.withValues(alpha: 0.25),
+                        color: index == _index
+                            ? AppColors.navy
+                            : AppColors.border,
                       ),
                     );
                   }),
@@ -153,7 +167,7 @@ class _ProductDetailGalleryState extends State<ProductDetailGallery> {
                 children: [
                   ProductDetailCircleButton(
                     key: const Key('product-detail-back'),
-                    icon: LucideIcons.arrowLeft,
+                    icon: CupertinoIcons.back,
                     onTap: widget.onBack,
                   ),
                   const Spacer(),

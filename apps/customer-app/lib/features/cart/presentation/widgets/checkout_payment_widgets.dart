@@ -438,105 +438,60 @@ class CheckoutBottomBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Pay using',
-                    style: GoogleFonts.figtree(
-                      fontSize: r.sp(11),
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textMuted,
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: isLoading ? null : onProceed,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.brandOrange,
+              foregroundColor: Colors.white,
+              disabledBackgroundColor: AppColors.brandOrange.withValues(
+                alpha: 0.5,
+              ),
+              minimumSize: Size.fromHeight(r.rh(52)),
+              padding: EdgeInsets.symmetric(horizontal: r.rw(18)),
+              shape: const StadiumBorder(),
+            ),
+            child: isLoading
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: r.rw(18),
+                        height: r.rw(18),
+                        child: const CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.white,
+                        ),
+                      ),
+                      if (loadingLabel != null && loadingLabel!.isNotEmpty) ...[
+                        HGapPx(8),
+                        Flexible(
+                          child: Text(
+                            loadingLabel!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.figtree(
+                              fontSize: r.sp(13),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  )
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Place order  •  ${CartFormatters.inr(totalPayable)}',
+                      maxLines: 1,
+                      style: GoogleFonts.figtree(
+                        fontSize: r.sp(15),
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                  VGapPx(2),
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          selectedMethod.shortLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.figtree(
-                            fontSize: r.sp(14),
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      HGapPx(2),
-                      Icon(
-                        LucideIcons.chevronDown,
-                        size: r.sp(14),
-                        color: AppColors.textPrimary,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            HGapPx(12),
-            Flexible(
-              flex: 2,
-              child: FilledButton(
-                onPressed: isLoading ? null : onProceed,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.navy,
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: AppColors.homeNavActive.withValues(
-                    alpha: 0.5,
-                  ),
-                  minimumSize: Size(r.rw(168), r.rh(48)),
-                  padding: EdgeInsets.symmetric(horizontal: r.rw(18)),
-                  shape: const StadiumBorder(),
-                ),
-                child: isLoading
-                    ? Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            width: r.rw(18),
-                            height: r.rw(18),
-                            child: const CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: Colors.white,
-                            ),
-                          ),
-                          if (loadingLabel != null &&
-                              loadingLabel!.isNotEmpty) ...[
-                            HGapPx(8),
-                            Flexible(
-                              child: Text(
-                                loadingLabel!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.figtree(
-                                  fontSize: r.sp(13),
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      )
-                    : FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          'Place order  •  ${CartFormatters.inr(totalPayable)}',
-                          maxLines: 1,
-                          style: GoogleFonts.figtree(
-                            fontSize: r.sp(15),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

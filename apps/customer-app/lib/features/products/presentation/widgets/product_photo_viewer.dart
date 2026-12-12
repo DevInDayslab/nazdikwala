@@ -12,21 +12,30 @@ Future<int?> showProductPhotoViewer(
   BuildContext context, {
   required List<String> photos,
   int initialIndex = 0,
+  Widget? footer,
 }) {
   return Navigator.of(context, rootNavigator: true).push<int>(
     MaterialPageRoute(
       fullscreenDialog: true,
-      builder: (_) =>
-          _ProductPhotoViewer(photos: photos, initialIndex: initialIndex),
+      builder: (_) => _ProductPhotoViewer(
+        photos: photos,
+        initialIndex: initialIndex,
+        footer: footer,
+      ),
     ),
   );
 }
 
 class _ProductPhotoViewer extends StatefulWidget {
-  const _ProductPhotoViewer({required this.photos, required this.initialIndex});
+  const _ProductPhotoViewer({
+    required this.photos,
+    required this.initialIndex,
+    this.footer,
+  });
 
   final List<String> photos;
   final int initialIndex;
+  final Widget? footer;
 
   @override
   State<_ProductPhotoViewer> createState() => _ProductPhotoViewerState();
@@ -60,27 +69,29 @@ class _ProductPhotoViewerState extends State<_ProductPhotoViewer> {
       child: Scaffold(
         backgroundColor: AppColors.surface,
         body: SafeArea(
+          bottom: widget.footer == null,
           child: Column(
             children: [
               Padding(
-                padding: EdgeInsets.symmetric(horizontal: r.rw(8)),
+                padding: EdgeInsets.all(r.rw(12)),
                 child: Row(
                   children: [
-                    IconButton(
+                    if (widget.photos.length > 1)
+                      Text(
+                        '${_index + 1} / ${widget.photos.length}',
+                        style: AppText.label(context, color: AppColors.navy),
+                      ),
+                    const Spacer(),
+                    IconButton.filled(
                       key: const Key('photo-viewer-close'),
                       tooltip: 'Close',
-                      onPressed: () => Navigator.of(context).pop(_index),
-                      icon: const Icon(LucideIcons.x, color: AppColors.navy),
-                    ),
-                    const Spacer(),
-                    if (widget.photos.length > 1)
-                      Padding(
-                        padding: EdgeInsets.only(right: r.rw(12)),
-                        child: Text(
-                          '${_index + 1} / ${widget.photos.length}',
-                          style: AppText.label(context, color: AppColors.navy),
-                        ),
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.navy,
+                        foregroundColor: Colors.white,
                       ),
+                      onPressed: () => Navigator.of(context).pop(_index),
+                      icon: const Icon(LucideIcons.x),
+                    ),
                   ],
                 ),
               ),
@@ -108,6 +119,44 @@ class _ProductPhotoViewerState extends State<_ProductPhotoViewer> {
                   ),
                 ),
               ),
+              if (widget.photos.length > 1)
+                SizedBox(
+                  height: r.rw(64),
+                  child: Center(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      scrollDirection: Axis.horizontal,
+                      padding: EdgeInsets.symmetric(horizontal: r.rw(16)),
+                      itemCount: widget.photos.length,
+                      separatorBuilder: (_, _) => HGapPx(10),
+                      itemBuilder: (context, index) => GestureDetector(
+                        onTap: () => _controller.jumpToPage(index),
+                        child: Container(
+                          width: r.rw(64),
+                          padding: EdgeInsets.all(r.rw(6)),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(r.rw(12)),
+                            border: Border.all(
+                              color: index == _index
+                                  ? AppColors.navy
+                                  : AppColors.border,
+                              width: index == _index ? 2 : 1,
+                            ),
+                          ),
+                          child: cachedRemoteImage(
+                            context: context,
+                            url: widget.photos[index],
+                            width: r.rw(52),
+                            height: r.rw(52),
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              VGapPx(16),
+              ?widget.footer,
             ],
           ),
         ),

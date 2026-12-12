@@ -174,13 +174,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 avatarUrl: avatarUrl,
                 isPremium: profile.isPremium,
                 onEdit: () => context.push(AppRoutes.profileEdit),
+                footer: profile.isPremium
+                    ? null
+                    : ProfilePremiumBanner(
+                        isPremium: false,
+                        onUpgrade: () => context.push(AppRoutes.profilePremium),
+                      ),
               ),
               VGapPx(14),
-              ProfilePremiumBanner(
-                isPremium: profile.isPremium,
-                onUpgrade: () => context.push(AppRoutes.profilePremium),
-              ),
-              if (!profile.isPremium) VGapPx(14),
               ProfileQuickStats(
                 ordersCount: ordersCount,
                 wishlistCount: savedCount,

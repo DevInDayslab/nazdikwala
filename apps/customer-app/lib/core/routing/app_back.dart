@@ -11,6 +11,7 @@ bool isTabRootPath(String path) {
       path == AppRoutes.search ||
       path == AppRoutes.categories ||
       path == AppRoutes.cart ||
+      path == AppRoutes.ordersTab ||
       path == AppRoutes.profile;
 }
 

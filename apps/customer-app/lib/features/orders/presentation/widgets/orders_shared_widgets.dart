@@ -27,7 +27,9 @@ class OrdersHeader extends StatelessWidget {
           if (onBack != null) ...[
             AppBackButton(onPressed: onBack!),
             SizedBox(width: r.headerBackGap),
-          ],
+          ] else
+            // As a tab, line the title up with the cards below.
+            SizedBox(width: r.rw(16) - r.headerPadding().left),
           Expanded(
             child: Text(
               'My Orders',
@@ -224,15 +226,7 @@ class OrdersCardChrome extends StatelessWidget {
       padding: EdgeInsets.all(r.rw(14)),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: r.rw(8),
-            offset: Offset(0, r.rh(2)),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(r.rw(16)),
       ),
       child: child,
     );
@@ -266,7 +260,7 @@ class OrderStoreHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final logoSize = r.rw(52);
+    final logoSize = r.rw(44);
 
     return GestureDetector(
       onTap: onTap,

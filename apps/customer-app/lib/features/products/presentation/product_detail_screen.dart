@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -13,7 +14,10 @@ import '../../../core/theme/app_responsive.dart';
 import '../../../core/utils/maps_launcher.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../catalog/data/catalog_models.dart';
+import '../../cart/application/cart_provider.dart';
+import '../../cart/data/cart_formatters.dart';
 import '../../cart/presentation/cart_navigation.dart';
+import '../../cart/presentation/floating_cart_pill.dart';
 import '../../home/presentation/widgets/home_card_image.dart';
 import '../../profile/application/profile_provider.dart';
 import '../../profile/data/profile_models.dart';
@@ -396,6 +400,7 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final cart = ref.watch(cartProvider);
     final heroHeight = ProductDetailGallery.coverHeightFor(r);
     final wishlisted = ref.watch(
       profileProvider.select(
@@ -461,107 +466,126 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
       fromShop.addAll(ProductsMockData.youMightAlsoLike(product.id));
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.homeBg,
-      body: Column(
-        children: [
-          Expanded(
-            child: Stack(
-              children: [
-                CustomScrollView(
-                  controller: _scrollController,
-                  physics: const BouncingScrollPhysics(),
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: ProductDetailGallery(
-                        product: product,
-                        photos: photos.length > product.galleryImages.length
-                            ? photos
-                            : product.galleryImages,
-                        height: heroHeight,
-                        wishlisted: wishlisted,
-                        onBack: () => popOrGoHome(context),
-                        onToggleWishlist: () => _toggleWishlist(product),
-                        onShare: _share,
-                        onMore: _showMoreSheet,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Dark status bar icons on these pale headers.
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: AppColors.tile,
+        body: Column(
+          children: [
+            Expanded(
+              child: Stack(
+                children: [
+                  CustomScrollView(
+                    controller: _scrollController,
+                    physics: const BouncingScrollPhysics(),
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: ProductDetailGallery(
+                          product: product,
+                          photos: photos.length > product.galleryImages.length
+                              ? photos
+                              : product.galleryImages,
+                          height: heroHeight,
+                          wishlisted: wishlisted,
+                          onBack: () => popOrGoHome(context),
+                          onToggleWishlist: () => _toggleWishlist(product),
+                          onShare: _share,
+                          onMore: _showMoreSheet,
+                        ),
                       ),
-                    ),
-                    SliverToBoxAdapter(
-                      child: Column(
-                        children: [
-                          ProductDetailInfoSheet(product: product),
-                          VGapPx(8),
-                          ProductDetailProductRail(
-                            title: 'Similar Products',
-                            products: similar.take(10).toList(),
-                            wishlistedIds: wishlistedIds,
-                            onOpen: _openProduct,
-                            onAdd: (item) =>
-                                addProductToCart(context, ref, item),
-                            onToggleWishlist: _toggleWishlist,
-                          ),
-                          ProductDetailProductRail(
-                            title: hasCatalogue
-                                ? 'More from ${product.seller.name}'
-                                : 'You might also like',
-                            products: fromShop.take(10).toList(),
-                            wishlistedIds: wishlistedIds,
-                            onOpen: _openProduct,
-                            onAdd: (item) =>
-                                addProductToCart(context, ref, item),
-                            onToggleWishlist: _toggleWishlist,
-                          ),
-                          ProductDetailShopLink(
-                            product: product,
-                            onOpenShop: _openShop,
-                            onViewStore: _viewStore,
-                          ),
-                          VGapPx(12),
-                          ProductDetailPriceHistory(
-                            entries: product.priceHistory,
-                            nearbySellers: product.nearbySellers,
-                            isPremium: ref.watch(profileProvider).isPremium,
-                            onUpgrade: () =>
-                                context.push(AppRoutes.profilePremium),
-                            onOpenSeller: (seller) =>
-                                openProductDetail(context, seller.productId),
-                          ),
-                          VGapPx(12),
-                          ProductDetailFulfillmentSection(
-                            options: product.fulfillmentOptions,
-                            selected: _fulfillment,
-                            onSelected: (value) {
-                              setState(() => _fulfillment = value);
-                            },
-                          ),
-                          VGapPx(16),
-                          ProductDetailServiceCards(
-                            product: product,
-                            fulfillment: _fulfillment,
-                            onOpenDirections: _openShopDirections,
-                          ),
-                          VGapPx(8),
-                          ProductDetailAccordions(product: product),
-                          VGapPx(36),
+                      SliverToBoxAdapter(
+                        child: Column(
+                          children: [
+                            ProductDetailInfoSheet(product: product),
+                            ProductDetailShopLink(
+                              product: product,
+                              onOpenShop: _openShop,
+                              onViewStore: _viewStore,
+                            ),
+                            ProductDetailProductRail(
+                              title: 'Similar Products',
+                              products: similar.take(10).toList(),
+                              wishlistedIds: wishlistedIds,
+                              onOpen: _openProduct,
+                              onAdd: (item) =>
+                                  addProductToCart(context, ref, item),
+                              onToggleWishlist: _toggleWishlist,
+                            ),
+                            ProductDetailProductRail(
+                              title: hasCatalogue
+                                  ? 'More from ${product.seller.name}'
+                                  : 'You might also like',
+                              products: fromShop.take(10).toList(),
+                              wishlistedIds: wishlistedIds,
+                              onOpen: _openProduct,
+                              onAdd: (item) =>
+                                  addProductToCart(context, ref, item),
+                              onToggleWishlist: _toggleWishlist,
+                            ),
+                            VGapPx(12),
+                            ProductDetailFulfillmentSection(
+                              options: product.fulfillmentOptions,
+                              selected: _fulfillment,
+                              onSelected: (value) {
+                                setState(() => _fulfillment = value);
+                              },
+                            ),
+                            VGapPx(16),
+                            ProductDetailServiceCards(
+                              product: product,
+                              fulfillment: _fulfillment,
+                              onOpenDirections: _openShopDirections,
+                            ),
+                            VGapPx(12),
+                            ProductDetailAccordions(product: product),
+                            VGapPx(12),
+                            ProductDetailPriceHistory(
+                              entries: product.priceHistory,
+                              nearbySellers: product.nearbySellers,
+                              isPremium: ref.watch(profileProvider).isPremium,
+                              onUpgrade: () =>
+                                  context.push(AppRoutes.profilePremium),
+                              onOpenSeller: (seller) =>
+                                  openProductDetail(context, seller.productId),
+                            ),
+                            VGapPx(12),
+                            VGapPx(88),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: r.rh(8),
+                    child: Center(
+                      child: FloatingCartPill(
+                        itemCount: cart.totalItemCount,
+                        priceLabel: CartFormatters.inr(cart.subtotal),
+                        imageUrls: [
+                          for (final item in cart.items) item.imageUrl,
                         ],
+                        onTap: () => goToCart(context),
                       ),
                     ),
-                  ],
-                ),
-                ProductDetailCompactBar(
-                  product: product,
-                  wishlisted: wishlisted,
-                  visible: _showCompactBar,
-                  onBack: () => popOrGoHome(context),
-                  onToggleWishlist: () => _toggleWishlist(product),
-                  onShare: _share,
-                  onMore: _showMoreSheet,
-                ),
-              ],
+                  ),
+                  ProductDetailCompactBar(
+                    product: product,
+                    wishlisted: wishlisted,
+                    visible: _showCompactBar,
+                    onBack: () => popOrGoHome(context),
+                    onToggleWishlist: () => _toggleWishlist(product),
+                    onShare: _share,
+                    onMore: _showMoreSheet,
+                  ),
+                ],
+              ),
             ),
-          ),
-          ProductDetailBottomBar(product: product),
-        ],
+            ProductDetailBottomBar(product: product),
+          ],
+        ),
       ),
     );
   }

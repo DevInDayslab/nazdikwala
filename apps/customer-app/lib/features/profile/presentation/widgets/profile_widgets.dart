@@ -16,6 +16,7 @@ class ProfileHeroCard extends StatelessWidget {
     required this.avatarUrl,
     required this.isPremium,
     required this.onEdit,
+    this.footer,
   });
 
   final String name;
@@ -25,36 +26,23 @@ class ProfileHeroCard extends StatelessWidget {
   final bool isPremium;
   final VoidCallback onEdit;
 
+  /// Joined to the bottom of the card (the premium strip).
+  final Widget? footer;
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final avatarSize = r.rw(56);
 
-    return Container(
-      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-      padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(14), r.rw(12), r.rh(14)),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1C2466), AppColors.navy],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.navy.withValues(alpha: 0.25),
-            blurRadius: r.rw(18),
-            offset: Offset(0, r.rh(8)),
-          ),
-        ],
-      ),
+    final details = Padding(
+      padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(16), r.rw(12), r.rh(16)),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(2.5),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: 0.9),
+              color: AppColors.tile,
             ),
             child: HomeCardImage(
               width: avatarSize,
@@ -77,7 +65,7 @@ class ProfileHeroCard extends StatelessWidget {
                   style: GoogleFonts.figtree(
                     fontSize: r.sp(16),
                     fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                    color: AppColors.navy,
                     height: 1.2,
                   ),
                 ),
@@ -87,7 +75,7 @@ class ProfileHeroCard extends StatelessWidget {
                   style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
-                    color: Colors.white.withValues(alpha: 0.8),
+                    color: AppColors.textSecondary,
                   ),
                 ),
                 if (isPremium) ...[
@@ -119,7 +107,7 @@ class ProfileHeroCard extends StatelessWidget {
                   style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w400,
-                    color: Colors.white.withValues(alpha: 0.6),
+                    color: AppColors.textMuted,
                   ),
                 ),
               ],
@@ -129,6 +117,28 @@ class ProfileHeroCard extends StatelessWidget {
           _CircleActionButton(icon: LucideIcons.pencil, onTap: onEdit),
         ],
       ),
+    );
+
+    return Container(
+      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusXl),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.10),
+            blurRadius: r.rw(18),
+            offset: Offset(0, r.rh(6)),
+          ),
+        ],
+      ),
+      // Drawn on top so the premium strip does not cover it.
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(r.radiusXl),
+        border: Border.all(color: AppColors.navySoft, width: 1.2),
+      ),
+      child: Column(children: [details, ?footer]),
     );
   }
 }
@@ -152,11 +162,10 @@ class _CircleActionButton extends StatelessWidget {
           width: r.rw(38),
           height: r.rw(38),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.14),
+            color: AppColors.tile,
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
           ),
-          child: Icon(icon, size: r.iconSm, color: Colors.white),
+          child: Icon(icon, size: r.iconSm, color: AppColors.navy),
         ),
       ),
     );
@@ -407,139 +416,126 @@ class ProfilePremiumBanner extends StatelessWidget {
     }
 
     final r = context.r;
-    final radius = BorderRadius.circular(r.radiusXl);
 
-    return Padding(
-      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-      child: Semantics(
-        button: true,
-        label: 'Go Premium. City-wide search and price history',
-        excludeSemantics: true,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFFFF8A3D), AppColors.brandOrange],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.brandOrange.withValues(alpha: 0.32),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
+    return Semantics(
+      button: true,
+      label: 'Go Premium. City-wide search and price history',
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFF8A3D), AppColors.brandOrange],
           ),
-          child: ClipRRect(
-            borderRadius: radius,
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                onTap: onUpgrade,
-                child: Stack(
-                  children: [
-                    Positioned(
-                      right: r.rw(-24),
-                      top: r.rh(-30),
-                      child: _PremiumGlow(size: r.rw(110)),
+        ),
+        child: ClipRect(
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: onUpgrade,
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: r.rw(-24),
+                    top: r.rh(-30),
+                    child: _PremiumGlow(size: r.rw(110)),
+                  ),
+                  Positioned(
+                    right: r.rw(60),
+                    bottom: r.rh(-40),
+                    child: _PremiumGlow(size: r.rw(70)),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      r.rw(14),
+                      r.rh(16),
+                      r.rw(14),
+                      r.rh(16),
                     ),
-                    Positioned(
-                      right: r.rw(60),
-                      bottom: r.rh(-40),
-                      child: _PremiumGlow(size: r.rw(70)),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        r.rw(14),
-                        r.rh(16),
-                        r.rw(14),
-                        r.rh(16),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: r.rw(46),
-                            height: r.rw(46),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.1),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                            child: Icon(
-                              LucideIcons.crown,
-                              size: r.sp(22),
-                              color: AppColors.brandOrange,
-                            ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: r.rw(46),
+                          height: r.rw(46),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.1),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
                           ),
-                          HGapPx(12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Go Premium',
-                                  style: GoogleFonts.figtree(
-                                    fontSize: r.sp(17),
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                VGapPx(2),
-                                Text(
-                                  'City-wide search & price history',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.figtree(
-                                    fontSize: r.sp(12.5),
-                                    fontWeight: FontWeight.w500,
-                                    color: Colors.white.withValues(alpha: 0.9),
-                                  ),
-                                ),
-                              ],
-                            ),
+                          child: Icon(
+                            LucideIcons.crown,
+                            size: r.sp(22),
+                            color: AppColors.brandOrange,
                           ),
-                          HGapPx(8),
-                          Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: r.rw(12),
-                              vertical: r.rh(8),
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Upgrade',
-                                  style: GoogleFonts.figtree(
-                                    fontSize: r.sp(12.5),
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.brandOrange,
-                                  ),
+                        ),
+                        HGapPx(12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Go Premium',
+                                style: GoogleFonts.figtree(
+                                  fontSize: r.sp(17),
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
                                 ),
-                                HGapPx(4),
-                                Icon(
-                                  LucideIcons.arrowRight,
-                                  size: r.sp(14),
+                              ),
+                              VGapPx(2),
+                              Text(
+                                'City-wide search & price history',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.figtree(
+                                  fontSize: r.sp(12.5),
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        HGapPx(8),
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: r.rw(12),
+                            vertical: r.rh(8),
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Upgrade',
+                                style: GoogleFonts.figtree(
+                                  fontSize: r.sp(12.5),
+                                  fontWeight: FontWeight.w800,
                                   color: AppColors.brandOrange,
                                 ),
-                              ],
-                            ),
+                              ),
+                              HGapPx(4),
+                              Icon(
+                                LucideIcons.arrowRight,
+                                size: r.sp(14),
+                                color: AppColors.brandOrange,
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),

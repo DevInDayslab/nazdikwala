@@ -406,6 +406,9 @@ class ProfileNotifier extends Notifier<ProfileState> {
   }
 
   Future<void> deleteAddress(String addressId) async {
+    if (state.addresses.length <= 1) {
+      throw Exception('Keep at least one address. Add another one first.');
+    }
     if (!AppConfig.useApi) {
       _deleteAddressLocally(addressId);
       return;

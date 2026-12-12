@@ -1,3 +1,4 @@
+import 'package:customer_app/features/messages/application/messages_provider.dart';
 import 'dart:async';
 
 import 'package:customer_app/core/config/app_config.dart';
@@ -39,6 +40,7 @@ void main() {
       tester,
       home: const CategoriesScreen(),
       overrides: [
+        messagesUnreadBadgeProvider.overrideWith((ref) => 0),
         customerMainTabIndexProvider.overrideWith(
           _CategoriesTabActiveNotifier.new,
         ),
@@ -84,6 +86,7 @@ void main() {
       tester,
       home: const CategoriesScreen(),
       overrides: [
+        messagesUnreadBadgeProvider.overrideWith((ref) => 0),
         customerMainTabIndexProvider.overrideWith(
           _CategoriesTabActiveNotifier.new,
         ),
@@ -118,6 +121,7 @@ void main() {
       tester,
       home: const CategoriesScreen(),
       overrides: [
+        messagesUnreadBadgeProvider.overrideWith((ref) => 0),
         customerMainTabIndexProvider.overrideWith(
           _CategoriesTabActiveNotifier.new,
         ),
@@ -162,6 +166,7 @@ void main() {
       tester,
       home: const CategoriesScreen(),
       overrides: [
+        messagesUnreadBadgeProvider.overrideWith((ref) => 0),
         customerMainTabIndexProvider.overrideWith(
           _CategoriesTabActiveNotifier.new,
         ),

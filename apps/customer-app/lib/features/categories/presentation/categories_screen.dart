@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -54,6 +55,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
 
   String _selectedSectionId = CategoriesMockData.chips.first.sectionId;
   bool _didPrimeGeo = false;
+  bool _scrollingToTab = false;
 
   void _showComingSoon(String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -112,12 +114,38 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
     if (target == null) {
       return;
     }
+    _scrollingToTab = true;
     await Scrollable.ensureVisible(
       target,
       duration: const Duration(milliseconds: 280),
       curve: Curves.easeOut,
       alignment: 0.08,
     );
+    _scrollingToTab = false;
+  }
+
+  /// Keeps the selected tab on the section the reader has scrolled to.
+  bool _followScroll(ScrollNotification notification) {
+    if (_scrollingToTab ||
+        notification.depth != 0 ||
+        notification is! ScrollUpdateNotification) {
+      return false;
+    }
+    final readingLine = MediaQuery.sizeOf(context).height * 0.4;
+    var current = CategoriesMockData.chips.first.sectionId;
+    for (final chip in CategoriesMockData.chips) {
+      final box = _sectionKeys[chip.sectionId]?.currentContext
+          ?.findRenderObject();
+      if (box is RenderBox &&
+          box.attached &&
+          box.localToGlobal(Offset.zero).dy <= readingLine) {
+        current = chip.sectionId;
+      }
+    }
+    if (current != _selectedSectionId) {
+      setState(() => _selectedSectionId = current);
+    }
+    return false;
   }
 
   List<CategorySectionData> _sections(
@@ -272,8 +300,6 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
           return foodTiles.isNotEmpty;
         case 'jobs':
           return CategoriesMockData.jobsNearby.items.isNotEmpty;
-        case 'spotlight':
-          return spotlightStores.isNotEmpty;
         case 'lifestyle':
           return lifestylePicks.isNotEmpty;
         case 'experiences':
@@ -286,120 +312,127 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
         ? CategoriesMockData.chips
         : visibleChips;
 
-    return Scaffold(
-      backgroundColor: AppColors.homeBg,
-      body: SafeArea(
-        bottom: false,
-        child: CustomScrollView(
-          key: const Key('categories-scroll'),
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            SliverPersistentHeader(
-              pinned: true,
-              floating: true,
-              delegate: ExploreHeaderDelegate(
-                vsync: this,
-                scrollableCompactTabs: true,
-                tabs: [
-                  for (final chip in headerChips)
-                    categoriesFolderTabFor(
-                      chip,
-                      onTap: initialLoading
-                          ? null
-                          : () => _scrollToSection(chip.sectionId),
-                    ),
-                ],
-                selectedIndex: headerChips
-                    .indexWhere((c) => c.sectionId == _selectedSectionId)
-                    .clamp(0, headerChips.length - 1),
-                searchBar: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: r.rw(4)),
-                  child: CategoriesSearchBar(
-                    onTap: _openSearch,
-                    onCameraTap: () => VisualSearchCameraModal.show(context),
-                  ),
-                ),
-                maxExtent: ExploreHeaderDelegate.maxExtentFor(context),
-                minExtent: ExploreHeaderDelegate.minExtentFor(context),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 280),
-                switchInCurve: Curves.easeOut,
-                switchOutCurve: Curves.easeIn,
-                transitionBuilder: (child, animation) =>
-                    FadeTransition(opacity: animation, child: child),
-                child: initialLoading
-                    ? const CategoriesBrowseSkeleton(
-                        key: ValueKey('categories-browse-loading'),
-                      )
-                    : Column(
-                        key: const ValueKey('categories-browse-loaded'),
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final section in sections)
-                            if (section.items.isNotEmpty) ...[
-                              KeyedSubtree(
-                                key: _sectionKeys[section.id],
-                                child: CategoriesSectionTitle(
-                                  title: section.title,
-                                ),
-                              ),
-                              CategoriesTileRow(
-                                items: section.items,
-                                onTap: _openTile,
-                                rows: section.items.length >= 6 ? 2 : 1,
-                              ),
-                            ],
-                          if (spotlightStores.isNotEmpty) ...[
-                            KeyedSubtree(
-                              key: _sectionKeys['spotlight'],
-                              child: const CategoriesSectionTitle(
-                                title: 'Stores in spotlight',
-                              ),
-                            ),
-                            CategoriesSpotlightRow(
-                              key: const Key('spotlight-stores'),
-                              stores: spotlightStores,
-                              onTap: _openSpotlight,
-                            ),
-                          ],
-                          if (lifestylePicks.isNotEmpty) ...[
-                            KeyedSubtree(
-                              key: _sectionKeys['lifestyle'],
-                              child: const CategoriesSectionTitle(
-                                title: 'Picks for your lifestyle',
-                              ),
-                            ),
-                            CategoriesSpotlightRow(
-                              key: const Key('lifestyle-picks'),
-                              stores: lifestylePicks,
-                              onTap: _openSpotlight,
-                            ),
-                          ],
-                          if (experienceItems.isNotEmpty) ...[
-                            KeyedSubtree(
-                              key: _sectionKeys['experiences'],
-                              child: CategoriesSectionTitle(
-                                title: CategoriesMockData.experiences.title,
-                              ),
-                            ),
-                            CategoriesTileRow(
-                              items: experienceItems,
-                              onTap: _openTile,
-                            ),
-                          ],
-                          VGapPx(28),
-                        ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        // Shows behind the status bar, above the header.
+        backgroundColor: AppColors.headerTop,
+        body: SafeArea(
+          bottom: false,
+          child: ColoredBox(
+            color: AppColors.homeBg,
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _followScroll,
+              child: CustomScrollView(
+                key: const Key('categories-scroll'),
+                physics: const BouncingScrollPhysics(),
+                slivers: [
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: ExploreHeaderDelegate(
+                      tabs: [
+                        for (final chip in headerChips)
+                          categoriesFolderTabFor(
+                            chip,
+                            onTap: initialLoading
+                                ? null
+                                : () => _scrollToSection(chip.sectionId),
+                          ),
+                      ],
+                      selectedIndex: headerChips
+                          .indexWhere((c) => c.sectionId == _selectedSectionId)
+                          .clamp(0, headerChips.length - 1),
+                      searchBar: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: r.rw(4)),
+                        child: CategoriesSearchBar(
+                          onTap: _openSearch,
+                          onCameraTap: () =>
+                              VisualSearchCameraModal.show(context),
+                        ),
                       ),
+                      extent: ExploreHeaderDelegate.extentFor(context),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 280),
+                      switchInCurve: Curves.easeOut,
+                      switchOutCurve: Curves.easeIn,
+                      transitionBuilder: (child, animation) =>
+                          FadeTransition(opacity: animation, child: child),
+                      child: initialLoading
+                          ? const CategoriesBrowseSkeleton(
+                              key: ValueKey('categories-browse-loading'),
+                            )
+                          : Column(
+                              key: const ValueKey('categories-browse-loaded'),
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SizedBox.shrink(key: _sectionKeys['all']),
+                                if (spotlightStores.isNotEmpty) ...[
+                                  const CategoriesSectionTitle(
+                                    title: 'Stores in spotlight',
+                                  ),
+                                  CategoriesSpotlightRow(
+                                    key: const Key('spotlight-stores'),
+                                    stores: spotlightStores,
+                                    onTap: _openSpotlight,
+                                  ),
+                                ],
+                                for (final section in sections)
+                                  if (section.items.isNotEmpty) ...[
+                                    KeyedSubtree(
+                                      key: _sectionKeys[section.id],
+                                      child: CategoriesSectionTitle(
+                                        title: section.title,
+                                      ),
+                                    ),
+                                    CategoriesTileRow(
+                                      items: section.items,
+                                      onTap: _openTile,
+                                    ),
+                                  ],
+                                if (lifestylePicks.isNotEmpty) ...[
+                                  KeyedSubtree(
+                                    key: _sectionKeys['lifestyle'],
+                                    child: const CategoriesSectionTitle(
+                                      title: 'Picks for your lifestyle',
+                                    ),
+                                  ),
+                                  CategoriesSpotlightRow(
+                                    key: const Key('lifestyle-picks'),
+                                    stores: lifestylePicks,
+                                    onTap: _openSpotlight,
+                                  ),
+                                ],
+                                if (experienceItems.isNotEmpty) ...[
+                                  KeyedSubtree(
+                                    key: _sectionKeys['experiences'],
+                                    child: CategoriesSectionTitle(
+                                      title:
+                                          CategoriesMockData.experiences.title,
+                                    ),
+                                  ),
+                                  CategoriesTileRow(
+                                    items: experienceItems,
+                                    onTap: _openTile,
+                                  ),
+                                ],
+                                VGapPx(28),
+                              ],
+                            ),
+                    ),
+                  ),
+                  // Clear the floating bottom bar (shell uses extendBody).
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: MediaQuery.paddingOf(context).bottom,
+                    ),
+                  ),
+                ],
               ),
             ),
-            // Clear the floating bottom bar (shell uses extendBody).
-            SliverToBoxAdapter(
-              child: SizedBox(height: MediaQuery.paddingOf(context).bottom),
-            ),
-          ],
+          ),
         ),
       ),
     );

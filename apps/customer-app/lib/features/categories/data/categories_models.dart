@@ -48,6 +48,11 @@ class CategorySpotlightStore {
     this.shopId,
     this.route,
     this.comingSoon,
+    this.category,
+    this.distance,
+    this.rating,
+    this.isOpen,
+    this.offer,
   });
 
   final String id;
@@ -58,6 +63,11 @@ class CategorySpotlightStore {
   final String? shopId;
   final String? route;
   final String? comingSoon;
+  final String? category;
+  final String? distance;
+  final double? rating;
+  final bool? isOpen;
+  final String? offer;
 }
 
 class CategoryChipData {

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -68,7 +69,7 @@ class _RateOrderBackButton extends StatelessWidget {
             ],
           ),
           child: Icon(
-            LucideIcons.arrowLeft,
+            CupertinoIcons.back,
             size: r.iconSm,
             color: AppColors.homeNavActive,
           ),
@@ -409,16 +410,18 @@ Future<void> showRateOrderSheet(
   required String storeName,
 }) {
   final r = context.r;
-  return showModalBottomSheet<void>(
+  return showDialog<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: AppColors.surface,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(r.radiusXl)),
+    builder: (context) => Dialog(
+      backgroundColor: AppColors.surface,
+      insetPadding: EdgeInsets.symmetric(horizontal: r.rw(24), vertical: 24),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(r.rw(20)),
+      ),
+      child: SingleChildScrollView(
+        child: RateOrderSheet(orderId: orderId, storeName: storeName),
+      ),
     ),
-    builder: (context) =>
-        RateOrderSheet(orderId: orderId, storeName: storeName),
   );
 }
 
@@ -481,28 +484,13 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Padding(
       key: const Key('rate-order-sheet'),
-      padding: EdgeInsets.fromLTRB(
-        r.homePadding.left,
-        r.rh(12),
-        r.homePadding.right,
-        r.rh(16) + bottomInset,
-      ),
+      padding: EdgeInsets.fromLTRB(r.rw(20), r.rh(20), r.rw(20), r.rh(16)),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: r.rw(36),
-            height: r.rh(4),
-            decoration: BoxDecoration(
-              color: AppColors.border,
-              borderRadius: BorderRadius.circular(r.rw(999)),
-            ),
-          ),
-          VGapPx(16),
           Text(
             'Rate ${widget.storeName}',
             textAlign: TextAlign.center,

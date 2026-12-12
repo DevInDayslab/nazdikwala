@@ -268,10 +268,24 @@ abstract final class VendorUiMapper {
       title: vendor.name,
       backgroundColor: _colorFor(vendor.id).withValues(alpha: 0.12),
       placeholderIcon: _iconFor(vendor.category, vendorKind: vendor.vendorKind),
-      imageUrl: vendor.coverImageUrl ?? vendor.imageUrl,
+      // Shops without a photo show their category artwork.
+      imageUrl:
+          vendor.coverImageUrl ??
+          vendor.imageUrl ??
+          _shopCategoryImages[_slug(vendor.category)],
       shopId: vendor.id,
+      category: vendor.category,
+      distance: vendor.distance,
+      rating: vendor.rating.toDouble(),
+      isOpen: vendor.isOpen,
+      offer: vendor.offer,
     );
   }
+
+  static String _slug(String? name) => (name ?? '')
+      .toLowerCase()
+      .replaceAll(RegExp('[^a-z0-9]+'), '-')
+      .replaceAll(RegExp(r'^-|-$'), '');
 
   static const _shopCategoryImages = {
     'electronics-mobiles': 'assets/images/categories/electronics-mobiles.png',

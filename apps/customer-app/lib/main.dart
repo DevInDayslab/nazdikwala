@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -103,7 +104,12 @@ class _CustomerAppState extends ConsumerState<CustomerApp>
       scaffoldMessengerKey: scaffoldMessengerKey,
       routerConfig: widget._router,
       builder: (context, child) {
-        return ApiOfflineBannerHost(child: child ?? const SizedBox.shrink());
+        // Dark status bar icons by default; screens with a dark header
+        // override this with their own region.
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.dark,
+          child: ApiOfflineBannerHost(child: child ?? const SizedBox.shrink()),
+        );
       },
     );
   }

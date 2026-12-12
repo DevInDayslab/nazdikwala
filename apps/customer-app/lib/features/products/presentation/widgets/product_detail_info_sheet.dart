@@ -22,23 +22,11 @@ class ProductDetailInfoSheet extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      margin: EdgeInsets.only(top: r.rh(8)),
-      padding: EdgeInsets.fromLTRB(
-        r.screenPadding.left,
-        r.rh(20),
-        r.screenPadding.right,
-        r.rh(16),
-      ),
+      margin: EdgeInsets.fromLTRB(r.rw(12), r.rh(12), r.rw(12), 0),
+      padding: EdgeInsets.all(r.rw(16)),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(r.rw(28))),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: r.rw(16),
-            offset: Offset(0, -r.rh(4)),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(r.rw(16)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -111,26 +99,15 @@ class ProductDetailInfoSheet extends StatelessWidget {
                   ),
                   style: AppText.caption(context, color: AppColors.textMuted),
                 ),
-              if (product.savingsLabel.isNotEmpty)
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: r.rw(6),
-                    vertical: r.rw(3),
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.searchBadgeOrangeBg,
-                    borderRadius: BorderRadius.circular(r.rw(6)),
-                  ),
-                  child: Text(
-                    product.savingsLabel.replaceAll(' on MRP', ''),
-                    style: AppText.caption(
-                      context,
-                      color: AppColors.searchBadgeOrange,
-                    ).copyWith(fontWeight: FontWeight.w800),
-                  ),
-                ),
             ],
           ),
+          if (product.savingsLabel.isNotEmpty) ...[
+            VGapPx(4),
+            Text(
+              product.savingsLabel,
+              style: AppText.label(context, color: AppColors.brandOrange),
+            ),
+          ],
           VGapPx(2),
           Text(
             'Inclusive of all taxes',
@@ -164,13 +141,12 @@ class ProductDetailShopLink extends StatelessWidget {
     final r = context.r;
 
     return Padding(
-      padding: r.screenPadding.copyWith(top: r.rh(8), bottom: 0),
+      padding: EdgeInsets.fromLTRB(r.rw(12), r.rh(10), r.rw(12), 0),
       child: Material(
         color: AppColors.surface,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(r.radiusLg),
-          side: BorderSide(color: AppColors.border.withValues(alpha: 0.9)),
+          borderRadius: BorderRadius.circular(r.rw(16)),
         ),
         child: Column(
           children: [

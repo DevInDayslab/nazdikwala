@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../onboarding/application/onboarding_provider.dart';
+import '../../../core/theme/app_text.dart';
+import '../../../core/location/save_chosen_place.dart';
+import '../../../core/location/place_suggestion.dart';
 import '../../../core/legal/legal_content.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1067,22 +1071,66 @@ String? savedAddressPincodeError(String pincode) {
   return null;
 }
 
-class _AddressFormSheet extends StatefulWidget {
+/// The add-address form on its own, saving the result as the default.
+Future<void> showAddAddressSheet(
+  BuildContext context, {
+  PlaceSuggestion? prefill,
+}) {
+  final container = ProviderScope.containerOf(context);
+  return showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    backgroundColor: AppColors.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(context.r.radiusXl),
+      ),
+    ),
+    builder: (sheetContext) => _AddressFormSheet(
+      prefill: prefill,
+      isFirstAddress: true,
+      onSave: (saved) async {
+        try {
+          await container.read(profileProvider.notifier).addAddress(saved);
+          if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+        } catch (error) {
+          if (!sheetContext.mounted) return;
+          ScaffoldMessenger.of(sheetContext).showSnackBar(
+            SnackBar(
+              content: Text(error.toString().replaceFirst('Exception: ', '')),
+            ),
+          );
+        }
+      },
+    ),
+  );
+}
+
+class _AddressFormSheet extends ConsumerStatefulWidget {
   const _AddressFormSheet({
     required this.onSave,
     this.address,
     this.isFirstAddress = false,
+    this.prefill,
   });
 
   final SavedAddress? address;
+  final PlaceSuggestion? prefill;
   final bool isFirstAddress;
   final Future<void> Function(SavedAddress) onSave;
 
   @override
-  State<_AddressFormSheet> createState() => _AddressFormSheetState();
+  ConsumerState<_AddressFormSheet> createState() => _AddressFormSheetState();
 }
 
-class _AddressFormSheetState extends State<_AddressFormSheet> {
+class _AddressFormSheetState extends ConsumerState<_AddressFormSheet> {
+  double? _latitude;
+  double? _longitude;
+  var _locating = false;
+  var _saving = false;
+  String? _locationError;
+
   late final TextEditingController _labelController;
   late final TextEditingController _houseController;
   late final TextEditingController _streetController;
@@ -1102,9 +1150,63 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     _labelController = TextEditingController(text: address?.label ?? 'Home');
     _houseController = TextEditingController(text: address?.houseNumber ?? '');
     _streetController = TextEditingController(text: address?.street ?? '');
-    _cityController = TextEditingController(text: address?.city ?? 'Bhopal');
+    _cityController = TextEditingController(
+      text: address?.city ?? ref.read(onboardingProvider).city,
+    );
     _pincodeController = TextEditingController(text: address?.pincode ?? '');
     _isDefault = address?.isDefault ?? widget.isFirstAddress;
+    _latitude = address?.latitude;
+    _longitude = address?.longitude;
+    final prefill = widget.prefill;
+    if (prefill != null) {
+      _fill(prefill);
+    } else if (address == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _useCurrentLocation(onlyEmpty: true);
+      });
+    }
+  }
+
+  /// With [onlyEmpty], whatever the shopper already typed is left alone.
+  void _fill(PlaceSuggestion place, {bool onlyEmpty = false}) {
+    // With no city the geocoder only echoed the coordinates back.
+    if (place.city.isNotEmpty) {
+      void put(TextEditingController field, String value) {
+        if (!onlyEmpty || field.text.trim().isEmpty) field.text = value;
+      }
+
+      put(_streetController, place.name);
+      put(_cityController, place.city);
+      put(_pincodeController, place.pincode);
+    }
+    _latitude = place.latitude;
+    _longitude = place.longitude;
+  }
+
+  Future<void> _useCurrentLocation({bool onlyEmpty = false}) async {
+    if (_locating) return;
+    setState(() {
+      _locating = true;
+      _locationError = null;
+    });
+    try {
+      final place = await captureDevicePlace(ref);
+      if (!mounted) return;
+      setState(() {
+        _fill(place, onlyEmpty: onlyEmpty);
+        if (place.city.isEmpty) {
+          _locationError = 'Found you, but not the address. Type it below.';
+        }
+      });
+    } on DeviceLocationException catch (error) {
+      if (mounted) setState(() => _locationError = error.message);
+    } on Exception {
+      if (mounted) {
+        setState(() => _locationError = 'Could not detect your location');
+      }
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
   }
 
   @override
@@ -1146,7 +1248,21 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
   }
 
   Future<void> _save() async {
-    if (!_validate()) return;
+    if (_saving || !_validate()) return;
+
+    setState(() => _saving = true);
+    // Every new address carries the shopper's location.
+    if (widget.address == null && _latitude == null) {
+      await _useCurrentLocation(onlyEmpty: true);
+      if (!mounted) return;
+      if (_latitude == null) {
+        setState(() {
+          _saving = false;
+          _locationError ??= 'Turn on location to save this address.';
+        });
+        return;
+      }
+    }
 
     await widget.onSave(
       SavedAddress(
@@ -1157,8 +1273,11 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
         city: _cityController.text.trim(),
         pincode: _pincodeController.text.trim(),
         isDefault: _isDefault,
+        latitude: _latitude,
+        longitude: _longitude,
       ),
     );
+    if (mounted) setState(() => _saving = false);
   }
 
   @override
@@ -1197,6 +1316,24 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
               ),
             ),
             VGapPx(16),
+            OutlinedButton.icon(
+              key: const Key('address-use-current-location'),
+              onPressed: _locating ? null : () => _useCurrentLocation(),
+              icon: const Icon(LucideIcons.locateFixed, size: 18),
+              label: Text(_locating ? 'Finding you…' : 'Use current location'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.navy,
+                minimumSize: Size.fromHeight(r.rh(46)),
+              ),
+            ),
+            if (_locationError != null) ...[
+              VGapPx(6),
+              Text(
+                _locationError!,
+                style: AppText.caption(context, color: AppColors.error),
+              ),
+            ],
+            VGapPx(12),
             _AddressSheetField(
               label: 'Label',
               hint: 'e.g. Home, Work',

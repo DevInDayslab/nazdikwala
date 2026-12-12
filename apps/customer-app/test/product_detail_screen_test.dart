@@ -118,7 +118,7 @@ void main() {
     await tester.pump();
 
     expect(container.read(cartProvider).totalItemCount, 1);
-    expect(find.text('View Cart'), findsOneWidget);
+    expect(find.text('View cart'), findsOneWidget);
     expect(find.byKey(const Key('product-detail-qty')), findsOneWidget);
     expect(find.text('1'), findsWidgets);
 
@@ -132,7 +132,7 @@ void main() {
     await tester.pump();
 
     expect(container.read(cartProvider).totalItemCount, 1);
-    expect(find.text('View Cart'), findsOneWidget);
+    expect(find.text('View cart'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('product-detail-qty-decrement')));
     await tester.pump();

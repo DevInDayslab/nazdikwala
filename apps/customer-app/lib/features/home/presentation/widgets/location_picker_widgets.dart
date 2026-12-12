@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -56,7 +57,7 @@ class LocationPickerHeader extends StatelessWidget {
           if (onClose != null)
             _RoundIconButton(
               key: const Key('location-picker-close'),
-              icon: LucideIcons.arrowLeft,
+              icon: CupertinoIcons.back,
               onTap: onClose!,
             )
           else

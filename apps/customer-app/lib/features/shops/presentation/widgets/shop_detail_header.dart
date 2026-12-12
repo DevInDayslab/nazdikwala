@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -99,7 +100,7 @@ class ShopDetailHero extends StatelessWidget {
           right: r.screenPadding.right,
           child: Row(
             children: [
-              ShopDetailGlassButton(icon: LucideIcons.arrowLeft, onTap: onBack),
+              ShopDetailGlassButton(icon: CupertinoIcons.back, onTap: onBack),
               const Spacer(),
               ShopDetailGlassButton(
                 icon: LucideIcons.heart,

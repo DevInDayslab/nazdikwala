@@ -8,7 +8,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import 'late_night_intro.dart';
 
-enum HomeNavItem { home, search, categories, cart, profile }
+enum HomeNavItem { home, search, categories, orders, profile }
 
 /// Bottom bar. iOS uses the native UITabBar (Liquid Glass on iOS 26), with
 /// Late Night Deals as a separate native glass button. Other platforms use a
@@ -17,7 +17,6 @@ class HomeBottomNav extends StatelessWidget {
   const HomeBottomNav({
     super.key,
     this.selected = HomeNavItem.home,
-    this.cartBadgeCount = 0,
     this.onItemSelected,
     this.onLateNightTap,
     this.onSubPage = false,
@@ -25,7 +24,6 @@ class HomeBottomNav extends StatelessWidget {
   });
 
   final HomeNavItem selected;
-  final int cartBadgeCount;
   final ValueChanged<HomeNavItem>? onItemSelected;
   final VoidCallback? onLateNightTap;
 
@@ -43,14 +41,12 @@ class HomeBottomNav extends StatelessWidget {
         selected: selected,
         onSubPage: onSubPage,
         lateNightOpen: lateNightOpen,
-        cartBadgeCount: cartBadgeCount,
         onItemSelected: onItemSelected,
         onLateNightTap: onLateNightTap,
       );
     }
     return _CustomNav(
       selected: selected,
-      cartBadgeCount: cartBadgeCount,
       onItemSelected: onItemSelected,
       onLateNightTap: onLateNightTap,
       lateNightOpen: lateNightOpen,
@@ -63,7 +59,6 @@ class _NativeIosNav extends StatefulWidget {
     required this.selected,
     required this.onSubPage,
     this.lateNightOpen = false,
-    required this.cartBadgeCount,
     this.onItemSelected,
     this.onLateNightTap,
   });
@@ -73,7 +68,6 @@ class _NativeIosNav extends StatefulWidget {
 
   /// The Late Night page is showing: the button skips the intro.
   final bool lateNightOpen;
-  final int cartBadgeCount;
   final ValueChanged<HomeNavItem>? onItemSelected;
   final VoidCallback? onLateNightTap;
 
@@ -96,7 +90,7 @@ class _NativeIosNavState extends State<_NativeIosNav> {
     HomeNavItem.home,
     HomeNavItem.search,
     HomeNavItem.categories,
-    HomeNavItem.cart,
+    HomeNavItem.orders,
   ];
 
   void _onTap(int index) {
@@ -106,9 +100,6 @@ class _NativeIosNavState extends State<_NativeIosNav> {
   @override
   Widget build(BuildContext context) {
     final index = _tabs.indexOf(widget.selected);
-    final cart = widget.cartBadgeCount > 0
-        ? 'Cart (${widget.cartBadgeCount > 99 ? '99+' : widget.cartBadgeCount})'
-        : 'Cart';
     // The native bar already keeps its own space above the home
     // indicator, so only a small fixed gap is added (Apple's own apps float
     // the bar ~20pt above the screen edge).
@@ -140,7 +131,7 @@ class _NativeIosNavState extends State<_NativeIosNav> {
                     label: 'Categories',
                     icon: CNSymbol('square.grid.2x2'),
                   ),
-                  CNTabBarItem(label: cart, icon: const CNSymbol('cart')),
+                  const CNTabBarItem(label: 'Orders', icon: CNSymbol('bag')),
                 ],
                 // The plugin drops taps on the index it thinks is current.
                 // On a pushed page report none (-1): the native bar keeps
@@ -193,7 +184,6 @@ class _NativeIosNavState extends State<_NativeIosNav> {
 class _CustomNav extends StatelessWidget {
   const _CustomNav({
     this.selected = HomeNavItem.home,
-    this.cartBadgeCount = 0,
     this.onItemSelected,
     this.onLateNightTap,
     this.lateNightOpen = false,
@@ -201,7 +191,6 @@ class _CustomNav extends StatelessWidget {
 
   final HomeNavItem selected;
   final bool lateNightOpen;
-  final int cartBadgeCount;
   final ValueChanged<HomeNavItem>? onItemSelected;
 
   final VoidCallback? onLateNightTap;
@@ -233,10 +222,10 @@ class _CustomNav extends StatelessWidget {
         'Categories',
       ),
       NavItemData(
-        HomeNavItem.cart,
-        LucideIcons.shoppingCart,
-        Icons.shopping_cart_rounded,
-        'Cart',
+        HomeNavItem.orders,
+        LucideIcons.shoppingBag,
+        Icons.shopping_bag_rounded,
+        'Orders',
       ),
     ];
 
@@ -261,9 +250,6 @@ class _CustomNav extends StatelessWidget {
                             child: _NavItem(
                               data: data,
                               isSelected: selected == data.tab,
-                              badgeCount: data.tab == HomeNavItem.cart
-                                  ? cartBadgeCount
-                                  : 0,
                               onTap: () => onItemSelected?.call(data.tab),
                             ),
                           ),
@@ -323,16 +309,10 @@ class _Glass extends StatelessWidget {
 }
 
 class _NavItem extends StatelessWidget {
-  const _NavItem({
-    required this.data,
-    required this.isSelected,
-    this.badgeCount = 0,
-    this.onTap,
-  });
+  const _NavItem({required this.data, required this.isSelected, this.onTap});
 
   final NavItemData data;
   final bool isSelected;
-  final int badgeCount;
   final VoidCallback? onTap;
 
   @override
@@ -355,25 +335,14 @@ class _NavItem extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  child: Icon(
-                    isSelected ? data.activeIcon : data.icon,
-                    key: ValueKey(isSelected),
-                    size: r.sp(isSelected ? 24 : 22),
-                    color: color,
-                  ),
-                ),
-                if (badgeCount > 0)
-                  Positioned(
-                    right: -r.rw(8),
-                    top: -r.rw(5),
-                    child: _Badge(count: badgeCount),
-                  ),
-              ],
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              child: Icon(
+                isSelected ? data.activeIcon : data.icon,
+                key: ValueKey(isSelected),
+                size: r.sp(isSelected ? 24 : 22),
+                color: color,
+              ),
             ),
             VGapPx(3),
             FittedBox(
@@ -390,35 +359,6 @@ class _NavItem extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Badge extends StatelessWidget {
-  const _Badge({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    return Container(
-      constraints: BoxConstraints(minWidth: r.rw(16)),
-      padding: EdgeInsets.symmetric(horizontal: r.rw(4), vertical: r.rw(1.5)),
-      decoration: const ShapeDecoration(
-        color: AppColors.brandOrange,
-        shape: StadiumBorder(),
-      ),
-      child: Text(
-        count > 99 ? '99+' : '$count',
-        textAlign: TextAlign.center,
-        style: GoogleFonts.figtree(
-          fontSize: r.sp(9),
-          fontWeight: FontWeight.w700,
-          color: Colors.white,
-          height: 1.1,
         ),
       ),
     );

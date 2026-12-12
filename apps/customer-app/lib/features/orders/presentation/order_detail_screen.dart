@@ -108,11 +108,10 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
         borderRadius: BorderRadius.circular(r.radiusLg),
       ),
     );
-    final filledStyle = FilledButton.styleFrom(
-      backgroundColor: AppColors.homeNavActive,
-      foregroundColor: Colors.white,
-      disabledBackgroundColor: AppColors.homeNavActive.withValues(alpha: 0.45),
-      disabledForegroundColor: Colors.white.withValues(alpha: 0.85),
+    final cancelStyle = OutlinedButton.styleFrom(
+      foregroundColor: AppColors.error,
+      backgroundColor: AppColors.surface,
+      side: const BorderSide(color: AppColors.border),
       minimumSize: Size(0, r.rh(48)),
       padding: EdgeInsets.symmetric(horizontal: r.rw(8)),
       shape: RoundedRectangleBorder(
@@ -147,9 +146,9 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     }
 
     Widget cancelButton() {
-      return FilledButton.icon(
+      return OutlinedButton.icon(
         key: const Key('order-cancel-button'),
-        style: filledStyle,
+        style: cancelStyle,
         onPressed: canCancel && !_cancelling ? () => _cancelOrder(order) : null,
         icon: _cancelling
             ? SizedBox(
@@ -157,7 +156,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                 width: r.sp(16),
                 child: const CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: Colors.white,
+                  color: AppColors.error,
                 ),
               )
             : Icon(LucideIcons.circleX, size: r.sp(16)),
@@ -232,189 +231,203 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
         .watch(pendingPlaceOrderProvider)
         .failureFor(widget.orderId);
 
-    return Scaffold(
-      backgroundColor: AppColors.homeBg,
-      body: SafeArea(
-        bottom: false,
-        child: detailAsync.when(
-          skipLoadingOnReload: true,
-          loading: () => Column(
-            children: [
-              Padding(
-                padding: context.r.headerPadding(),
-                child: const Align(
-                  alignment: Alignment.centerLeft,
-                  child: AppBackButton(),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: AppColors.tile,
+        body: SafeArea(
+          bottom: false,
+          child: detailAsync.when(
+            skipLoadingOnReload: true,
+            loading: () => Column(
+              children: [
+                Padding(
+                  padding: context.r.headerPadding(),
+                  child: const Align(
+                    alignment: Alignment.centerLeft,
+                    child: AppBackButton(),
+                  ),
                 ),
-              ),
-              const Expanded(child: SkeletonListBody()),
-            ],
-          ),
-          error: (error, _) => Column(
-            children: [
-              Padding(
-                padding: context.r.headerPadding(),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: const AppBackButton(),
+                const Expanded(child: SkeletonListBody()),
+              ],
+            ),
+            error: (error, _) => Column(
+              children: [
+                Padding(
+                  padding: context.r.headerPadding(),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: const AppBackButton(),
+                  ),
                 ),
-              ),
-              Expanded(child: Center(child: Text(error.toString()))),
-            ],
-          ),
-          data: (base) {
-            if (base == null) {
+                Expanded(child: Center(child: Text(error.toString()))),
+              ],
+            ),
+            data: (base) {
+              if (base == null) {
+                return Column(
+                  children: [
+                    Padding(
+                      padding: context.r.headerPadding(),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: const AppBackButton(),
+                      ),
+                    ),
+                    const Expanded(
+                      child: OrdersEmptyState(message: 'Order not found'),
+                    ),
+                  ],
+                );
+              }
+
+              final order = _mergeLiveState(base)!;
+
               return Column(
                 children: [
-                  Padding(
-                    padding: context.r.headerPadding(),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: const AppBackButton(),
+                  OrderDetailHeader(
+                    order: order,
+                    onBack: () => popOrGoHome(context),
+                    onChat: () => openOrderChat(
+                      context,
+                      order.id,
+                      vendorId: order.shopId,
                     ),
                   ),
-                  const Expanded(
-                    child: OrdersEmptyState(message: 'Order not found'),
+                  if (placeFailure != null) ...[
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        context.r.rw(16),
+                        8,
+                        context.r.rw(16),
+                        0,
+                      ),
+                      child: Material(
+                        color: AppColors.errorBg,
+                        borderRadius: BorderRadius.circular(context.r.radiusMd),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                            placeFailure,
+                            style: TextStyle(
+                              color: AppColors.error,
+                              fontSize: context.r.sp(13),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  Expanded(
+                    child: ListView(
+                      physics: const BouncingScrollPhysics(),
+                      padding: EdgeInsets.only(bottom: context.r.rh(28)),
+                      children: [
+                        VGapPx(8),
+                        OrderStatusCard(order: order),
+                        if (order.canRate) ...[
+                          VGapPx(12),
+                          OrderRateCard(
+                            order: order,
+                            expanded: _rateExpanded,
+                            onToggle: () {
+                              setState(() => _rateExpanded = !_rateExpanded);
+                            },
+                          ),
+                        ],
+                        if (order.driver != null &&
+                            order.fulfillmentType ==
+                                OrderFulfillmentType.partnerDelivery) ...[
+                          VGapPx(12),
+                          OrderDriverCard(driver: order.driver!),
+                        ],
+                        VGapPx(12),
+                        if (AppConfig.useApi &&
+                            order.paymentMode == OrderPaymentMode.directUpi &&
+                            (order.canPayDirectUpi ||
+                                order.isPaymentVerificationPending ||
+                                order.rawOrderStatus ==
+                                    'PENDING_VENDOR_ACCEPTANCE')) ...[
+                          DirectUpiPaymentSection(
+                            orderId: order.id,
+                            sellerId: order.shopId,
+                            onOrderUpdated: (updated) {
+                              final fingerprint =
+                                  '${updated.orderStatus}|${updated.paymentStatus}';
+                              if (_paymentFingerprint == fingerprint) return;
+                              _paymentFingerprint = fingerprint;
+                              ref.invalidate(
+                                orderDetailProvider(widget.orderId),
+                              );
+                              ref.read(ordersProvider.notifier).refresh();
+                            },
+                          ),
+                          VGapPx(12),
+                        ],
+                        if (AppConfig.useApi && order.canPayRazorpay) ...[
+                          CheckoutRazorpayPaySection(
+                            orderId: order.id,
+                            showSectionTitle: false,
+                            onPaid: () {
+                              ref.invalidate(
+                                orderDetailProvider(widget.orderId),
+                              );
+                              ref.read(ordersProvider.notifier).refresh();
+                            },
+                          ),
+                          VGapPx(12),
+                        ],
+                        if (order.refunds.isNotEmpty) ...[
+                          Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: context.r.rw(16),
+                            ),
+                            child: Text(
+                              'Refund: ${order.refunds.first.status}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          VGapPx(12),
+                        ],
+                        OrderDetailsSection(
+                          order: order,
+                          expanded: _detailsExpanded,
+                          onToggle: () {
+                            setState(
+                              () => _detailsExpanded = !_detailsExpanded,
+                            );
+                          },
+                          onCallShop: () => launchPhoneCall(
+                            order.shopPhone,
+                            onError: _showMessage,
+                          ),
+                          onCopyShopId: () async {
+                            await Clipboard.setData(
+                              ClipboardData(text: order.nazdikwalaId),
+                            );
+                            if (!mounted) return;
+                            _showMessage('Gloxal ID copied');
+                          },
+                          onReorder: () {
+                            if (order.shopId.isEmpty) {
+                              _showMessage('Shop is no longer available');
+                              return;
+                            }
+                            openShopCatalogue(context, order.shopId);
+                          },
+                        ),
+                        VGapPx(12),
+                        _orderActionsSection(order),
+                      ],
+                    ),
                   ),
                 ],
               );
-            }
-
-            final order = _mergeLiveState(base)!;
-
-            return Column(
-              children: [
-                OrderDetailHeader(
-                  order: order,
-                  onBack: () => popOrGoHome(context),
-                  onChat: () =>
-                      openOrderChat(context, order.id, vendorId: order.shopId),
-                ),
-                if (placeFailure != null) ...[
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      context.r.rw(16),
-                      8,
-                      context.r.rw(16),
-                      0,
-                    ),
-                    child: Material(
-                      color: AppColors.errorBg,
-                      borderRadius: BorderRadius.circular(context.r.radiusMd),
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Text(
-                          placeFailure,
-                          style: TextStyle(
-                            color: AppColors.error,
-                            fontSize: context.r.sp(13),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-                Expanded(
-                  child: ListView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: EdgeInsets.only(bottom: context.r.rh(28)),
-                    children: [
-                      VGapPx(8),
-                      OrderStatusCard(order: order),
-                      if (order.canRate) ...[
-                        VGapPx(12),
-                        OrderRateCard(
-                          order: order,
-                          expanded: _rateExpanded,
-                          onToggle: () {
-                            setState(() => _rateExpanded = !_rateExpanded);
-                          },
-                        ),
-                      ],
-                      if (order.driver != null &&
-                          order.fulfillmentType ==
-                              OrderFulfillmentType.partnerDelivery) ...[
-                        VGapPx(12),
-                        OrderDriverCard(driver: order.driver!),
-                      ],
-                      VGapPx(12),
-                      if (AppConfig.useApi &&
-                          order.paymentMode == OrderPaymentMode.directUpi &&
-                          (order.canPayDirectUpi ||
-                              order.isPaymentVerificationPending ||
-                              order.rawOrderStatus ==
-                                  'PENDING_VENDOR_ACCEPTANCE')) ...[
-                        DirectUpiPaymentSection(
-                          orderId: order.id,
-                          sellerId: order.shopId,
-                          onOrderUpdated: (updated) {
-                            final fingerprint =
-                                '${updated.orderStatus}|${updated.paymentStatus}';
-                            if (_paymentFingerprint == fingerprint) return;
-                            _paymentFingerprint = fingerprint;
-                            ref.invalidate(orderDetailProvider(widget.orderId));
-                            ref.read(ordersProvider.notifier).refresh();
-                          },
-                        ),
-                        VGapPx(12),
-                      ],
-                      if (AppConfig.useApi && order.canPayRazorpay) ...[
-                        CheckoutRazorpayPaySection(
-                          orderId: order.id,
-                          showSectionTitle: false,
-                          onPaid: () {
-                            ref.invalidate(orderDetailProvider(widget.orderId));
-                            ref.read(ordersProvider.notifier).refresh();
-                          },
-                        ),
-                        VGapPx(12),
-                      ],
-                      if (order.refunds.isNotEmpty) ...[
-                        Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: context.r.rw(16),
-                          ),
-                          child: Text(
-                            'Refund: ${order.refunds.first.status}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        VGapPx(12),
-                      ],
-                      _orderActionsSection(order),
-                      VGapPx(12),
-                      OrderDetailsSection(
-                        order: order,
-                        expanded: _detailsExpanded,
-                        onToggle: () {
-                          setState(() => _detailsExpanded = !_detailsExpanded);
-                        },
-                        onCallShop: () => launchPhoneCall(
-                          order.shopPhone,
-                          onError: _showMessage,
-                        ),
-                        onCopyShopId: () async {
-                          await Clipboard.setData(
-                            ClipboardData(text: order.nazdikwalaId),
-                          );
-                          if (!mounted) return;
-                          _showMessage('Gloxal ID copied');
-                        },
-                        onReorder: () {
-                          if (order.shopId.isEmpty) {
-                            _showMessage('Shop is no longer available');
-                            return;
-                          }
-                          openShopCatalogue(context, order.shopId);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            );
-          },
+            },
+          ),
         ),
       ),
     );

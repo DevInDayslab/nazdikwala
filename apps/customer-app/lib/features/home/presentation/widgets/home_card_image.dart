@@ -17,6 +17,7 @@ class HomeCardImage extends StatelessWidget {
     this.imageUrl,
     this.badge,
     this.borderRadius,
+    this.fit = BoxFit.cover,
   });
 
   final double width;
@@ -26,6 +27,7 @@ class HomeCardImage extends StatelessWidget {
   final String? imageUrl;
   final Widget? badge;
   final BorderRadius? borderRadius;
+  final BoxFit fit;
 
   @override
   Widget build(BuildContext context) {
@@ -60,9 +62,9 @@ class HomeCardImage extends StatelessWidget {
           file,
           width: width,
           height: height,
-          fit: BoxFit.cover,
+          fit: fit,
           cacheWidth: cachePx(width, pixelRatio),
-          cacheHeight: cachePx(height, pixelRatio),
+          cacheHeight: fit == BoxFit.cover ? cachePx(height, pixelRatio) : null,
           errorBuilder: (context, error, stackTrace) => placeholder(),
         );
       }
@@ -78,7 +80,7 @@ class HomeCardImage extends StatelessWidget {
         url,
         width: width,
         height: height,
-        fit: BoxFit.cover,
+        fit: fit,
         errorBuilder: (context, error, stackTrace) => placeholder(),
       );
     }
@@ -92,9 +94,9 @@ class HomeCardImage extends StatelessWidget {
         url,
         width: width,
         height: height,
-        fit: BoxFit.cover,
+        fit: fit,
         cacheWidth: cacheWidth,
-        cacheHeight: cacheHeight,
+        cacheHeight: fit == BoxFit.cover ? cacheHeight : null,
         errorBuilder: (context, error, stackTrace) => placeholder(),
       );
     }
@@ -103,9 +105,9 @@ class HomeCardImage extends StatelessWidget {
       imageUrl: url,
       width: width,
       height: height,
-      fit: BoxFit.cover,
+      fit: fit,
       memCacheWidth: cacheWidth,
-      memCacheHeight: cacheHeight,
+      memCacheHeight: fit == BoxFit.cover ? cacheHeight : null,
       fadeInDuration: Duration.zero,
       fadeOutDuration: Duration.zero,
       placeholder: (context, url) => placeholder(),

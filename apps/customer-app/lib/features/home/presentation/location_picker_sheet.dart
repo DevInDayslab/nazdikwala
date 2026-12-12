@@ -9,31 +9,41 @@ import '../../../core/location/location_provider.dart';
 import '../../../core/location/save_chosen_place.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/theme/app_text.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../profile/application/profile_provider.dart';
 import '../../profile/data/profile_models.dart';
+import '../../profile/presentation/profile_screens.dart';
 import '../data/location_picker_filters.dart';
 import '../../../core/location/place_geocoding_service.dart';
 import '../../../core/location/place_suggestion.dart';
 import 'widgets/location_picker_widgets.dart';
 
-Future<void> showLocationPickerSheet(BuildContext context) {
+/// With [forDelivery], a saved address can be chosen even without a map pin.
+Future<void> showLocationPickerSheet(
+  BuildContext context, {
+  bool forDelivery = false,
+}) {
   final r = context.r;
 
   return showModalBottomSheet<void>(
     context: context,
+    // Above the tab bar and View cart.
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: AppColors.surface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(r.radiusXl)),
     ),
-    builder: (context) => const LocationPickerSheet(),
+    builder: (context) => LocationPickerSheet(forDelivery: forDelivery),
   );
 }
 
 class LocationPickerSheet extends ConsumerStatefulWidget {
-  const LocationPickerSheet({super.key});
+  const LocationPickerSheet({super.key, this.forDelivery = false});
+
+  final bool forDelivery;
 
   @override
   ConsumerState<LocationPickerSheet> createState() =>
@@ -56,6 +66,9 @@ class _LocationPickerSheetState extends ConsumerState<LocationPickerSheet> {
   void initState() {
     super.initState();
     _searchController = TextEditingController();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(profileProvider.notifier).loadProfile();
+    });
   }
 
   @override
@@ -132,6 +145,11 @@ class _LocationPickerSheetState extends ConsumerState<LocationPickerSheet> {
 
   void _applyAddress(SavedAddress address) {
     if (address.latitude == null || address.longitude == null) {
+      if (widget.forDelivery) {
+        ref.read(profileProvider.notifier).setDefaultAddress(address.id);
+        Navigator.of(context).pop();
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -159,8 +177,13 @@ class _LocationPickerSheetState extends ConsumerState<LocationPickerSheet> {
     Navigator.of(context).pop();
   }
 
-  void _applySuggestion(PlaceSuggestion suggestion) {
+  Future<void> _applySuggestion(PlaceSuggestion suggestion) async {
     saveChosenPlace(ref, suggestion);
+    // Delivery needs a house number too, so confirm it as a saved address.
+    if (widget.forDelivery) {
+      await showAddAddressSheet(context, prefill: suggestion);
+      if (!mounted) return;
+    }
     Navigator.of(context).pop();
   }
 
@@ -172,7 +195,7 @@ class _LocationPickerSheetState extends ConsumerState<LocationPickerSheet> {
       if (!mounted) {
         return;
       }
-      _applySuggestion(suggestion);
+      await _applySuggestion(suggestion);
     } on DeviceLocationException catch (error) {
       if (!mounted) {
         return;
@@ -254,6 +277,18 @@ class _LocationPickerSheetState extends ConsumerState<LocationPickerSheet> {
               padding: EdgeInsets.only(bottom: r.rh(24)),
               children: [
                 const LocationPickerSectionLabel(label: 'SAVED ADDRESSES'),
+                ListTile(
+                  key: const Key('location-add-address'),
+                  leading: const Icon(
+                    Icons.add_rounded,
+                    color: AppColors.brandOrange,
+                  ),
+                  title: Text(
+                    'Add new address',
+                    style: AppText.title(context, color: AppColors.brandOrange),
+                  ),
+                  onTap: () => showAddAddressSheet(context),
+                ),
                 if (addresses.isEmpty)
                   const LocationPickerEmptyHint(
                     message: 'No saved addresses match your search',

@@ -309,42 +309,44 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      // Home leaves light icons behind, which vanish on this white page.
-      value: SystemUiOverlayStyle.dark,
-      child: SafeArea(
-        bottom: false,
-        child: NestedScrollView(
-          physics: const BouncingScrollPhysics(),
-          floatHeaderSlivers: true,
-          headerSliverBuilder: (context, innerBoxIsScrolled) => [
-            SliverPersistentHeader(
-              pinned: true,
-              floating: true,
-              delegate: ExploreHeaderDelegate(
-                vsync: this,
-                tabs: _exploreFolderTabs(),
-                selectedIndex: ExploreChipId.values.indexOf(_selectedChip),
-                searchBar: searchBar,
-                maxExtent: ExploreHeaderDelegate.maxExtentFor(context),
-                minExtent: ExploreHeaderDelegate.minExtentFor(context),
-              ),
-            ),
-            if (isPremium)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.only(top: context.r.rh(10)),
-                  child: PremiumRadiusChips(
-                    selectedMeters: ref.watch(premiumRadiusMetersProvider),
-                    onSelected: (meters) => ref
-                        .read(premiumRadiusMetersProvider.notifier)
-                        .setRadiusMeters(meters),
+      value: SystemUiOverlayStyle.light,
+      // Carries the header colour up behind the status bar.
+      child: ColoredBox(
+        color: AppColors.headerTop,
+        child: SafeArea(
+          bottom: false,
+          child: ColoredBox(
+            color: AppColors.homeBg,
+            child: NestedScrollView(
+              physics: const BouncingScrollPhysics(),
+              headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: ExploreHeaderDelegate(
+                    tabs: _exploreFolderTabs(),
+                    selectedIndex: ExploreChipId.values.indexOf(_selectedChip),
+                    searchBar: searchBar,
+                    extent: ExploreHeaderDelegate.extentFor(context),
                   ),
                 ),
+                if (isPremium)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.only(top: context.r.rh(10)),
+                      child: PremiumRadiusChips(
+                        selectedMeters: ref.watch(premiumRadiusMetersProvider),
+                        onSelected: (meters) => ref
+                            .read(premiumRadiusMetersProvider.notifier)
+                            .setRadiusMeters(meters),
+                      ),
+                    ),
+                  ),
+              ],
+              body: ListenableBuilder(
+                listenable: Listenable.merge([_controller, _focusNode]),
+                builder: (context, _) => _buildSearchBody(context),
               ),
-          ],
-          body: ListenableBuilder(
-            listenable: Listenable.merge([_controller, _focusNode]),
-            builder: (context, _) => _buildSearchBody(context),
+            ),
           ),
         ),
       ),

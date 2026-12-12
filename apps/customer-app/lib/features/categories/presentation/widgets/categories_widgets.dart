@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/theme/app_text.dart';
 import '../../../../core/widgets/app_loader.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../home/presentation/widgets/home_category_row.dart';
@@ -57,7 +58,7 @@ HomeFolderTab categoriesFolderTabFor(
         background: AppColors.categoryJobsBg,
         asset: HomeCategoryAssets.jobs,
       );
-    case 'spotlight':
+    case 'all':
       return (
         icon: LucideIcons.layoutGrid,
         color: AppColors.textSecondary,
@@ -206,6 +207,26 @@ class _CategoriesSearchBarState extends State<CategoriesSearchBar> {
                   ),
                 ),
                 GestureDetector(
+                  key: const Key('categories-search-mic'),
+                  onTap: () => ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      const SnackBar(
+                        content: Text('Voice search is coming soon'),
+                      ),
+                    ),
+                  behavior: HitTestBehavior.opaque,
+                  child: SizedBox.square(
+                    dimension: r.rw(36),
+                    child: Icon(
+                      LucideIcons.mic,
+                      size: r.sp(18),
+                      color: AppColors.navy,
+                    ),
+                  ),
+                ),
+                Container(width: 1, height: r.rw(22), color: AppColors.border),
+                GestureDetector(
                   onTap: widget.onCameraTap,
                   behavior: HitTestBehavior.opaque,
                   child: SizedBox(
@@ -214,7 +235,7 @@ class _CategoriesSearchBarState extends State<CategoriesSearchBar> {
                     child: Icon(
                       LucideIcons.camera,
                       size: r.sp(18),
-                      color: AppColors.textMuted,
+                      color: AppColors.navy,
                     ),
                   ),
                 ),
@@ -237,71 +258,24 @@ class CategoriesSectionTitle extends StatelessWidget {
     final r = context.r;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        r.homePadding.left,
-        r.rh(22),
-        r.homePadding.left,
-        r.rh(12),
-      ),
-      child: Text(
-        title,
-        style: GoogleFonts.figtree(
-          fontSize: r.sp(18),
-          fontWeight: FontWeight.w800,
-          color: AppColors.homeNavy,
-        ),
-      ),
+      padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(20), r.rw(16), r.rh(12)),
+      child: Text(title, style: AppText.headline(context)),
     );
   }
 }
 
+/// Four-across grid of picture tiles with the name underneath.
 class CategoriesTileRow extends StatelessWidget {
   const CategoriesTileRow({
     super.key,
     required this.items,
     required this.onTap,
-    this.rows = 1,
   });
 
   final List<CategoryTileData> items;
   final ValueChanged<CategoryTileData> onTap;
-  final int rows;
 
-  /// Partial next tile so the row reads as a horizontal carousel.
-  static const _singleRowVisibleCount = 3.35;
-  static const _doubleRowVisibleCount = 3.25;
-  static const _labelFontSize = 11.0;
-  static const _labelHeightFactor = 1.2;
-  static const _labelGap = 6.0;
-  static const _rowGap = 12.0;
-
-  static double itemWidthFor(BuildContext context, {int rows = 1}) {
-    final r = context.r;
-    final leftPad = r.homePadding.left;
-    final gap = r.rw(10);
-    final visibleCount = rows >= 2
-        ? _doubleRowVisibleCount
-        : _singleRowVisibleCount;
-    return (MediaQuery.sizeOf(context).width - leftPad - 3 * gap) /
-        visibleCount;
-  }
-
-  static double itemHeightFor(BuildContext context, {int rows = 1}) {
-    final r = context.r;
-    final labelHeight =
-        MediaQuery.textScalerOf(context).scale(r.sp(_labelFontSize)) *
-        _labelHeightFactor;
-    return itemWidthFor(context, rows: rows) +
-        r.rh(_labelGap) +
-        labelHeight +
-        2;
-  }
-
-  static double heightFor(BuildContext context, {int rows = 1}) {
-    final r = context.r;
-    final rowGap = rows >= 2 ? r.rh(_rowGap) : 0.0;
-    return itemHeightFor(context, rows: rows) * rows + rowGap * (rows - 1);
-  }
+  static const _columns = 4;
 
   @override
   Widget build(BuildContext context) {
@@ -310,16 +284,19 @@ class CategoriesTileRow extends StatelessWidget {
     }
 
     final r = context.r;
-    final gap = r.rw(12);
+    final gap = r.rw(10);
 
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: r.homePadding.left),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(16)),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final tileWidth = (constraints.maxWidth - gap * 2) / 3;
+          // Floored so rounding never pushes the fourth tile to a new row.
+          final tileWidth =
+              ((constraints.maxWidth - gap * (_columns - 1)) / _columns)
+                  .floorToDouble();
           return Wrap(
             spacing: gap,
-            runSpacing: gap,
+            runSpacing: r.rh(14),
             children: [
               for (final item in items)
                 SizedBox(
@@ -343,135 +320,188 @@ class CategoryGridTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final radius = BorderRadius.circular(r.rw(16));
 
-    final radius = BorderRadius.circular(r.radiusLg);
-    final labelHeight =
-        MediaQuery.textScalerOf(context).scale(r.sp(12)) * 1.25 * 2;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
         borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.cardShadow,
-            blurRadius: r.rw(16),
-            offset: Offset(0, r.rh(6)),
-          ),
-        ],
-      ),
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            children: [
-              AspectRatio(
-                aspectRatio: 1,
+        child: Column(
+          children: [
+            AspectRatio(
+              aspectRatio: 1,
+              child: ClipRRect(
+                borderRadius: radius,
                 child: ColoredBox(
-                  color: item.backgroundColor,
-                  child: _CategoryFillImage(
-                    imageUrl: item.imageUrl,
-                    imageColor: item.backgroundColor,
-                    placeholderIcon: item.placeholderIcon,
-                    borderRadius: 0,
-                  ),
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: r.rw(6),
-                  vertical: r.rh(8),
-                ),
-                child: SizedBox(
-                  height: labelHeight,
-                  child: Center(
-                    child: Text(
-                      item.label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.figtree(
-                        fontSize: r.sp(12),
-                        height: 1.25,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.1,
-                        color: AppColors.navy,
-                      ),
+                  color: AppColors.tile,
+                  // Slight zoom trims the rounded edges baked into some art.
+                  child: Transform.scale(
+                    scale: 1.06,
+                    child: _CategoryFillImage(
+                      imageUrl: item.imageUrl,
+                      imageColor: item.backgroundColor,
+                      placeholderIcon: item.placeholderIcon,
+                      borderRadius: 0,
                     ),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+            VGapPx(6),
+            Text(
+              item.label,
+              // Three, so long names like "AC & Appliance Repair" stay whole.
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: AppText.caption(context, color: AppColors.navy),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
+/// Shop card: profile picture, who it is and a way in.
 class CategorySpotlightCard extends StatelessWidget {
   const CategorySpotlightCard({super.key, required this.store, this.onTap});
 
   final CategorySpotlightStore store;
   final VoidCallback? onTap;
 
+  static const avatarSize = 46.0;
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final radius = BorderRadius.circular(r.rw(16));
+    final avatar = r.rw(avatarSize);
+    final radius = BorderRadius.circular(r.rw(18));
+    final rating = store.rating ?? 0;
+    final offer = store.offer?.trim() ?? '';
+    final category = store.category?.trim() ?? '';
+    final muted = AppText.caption(context, color: AppColors.textMuted);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
+    return DecoratedBox(
+      decoration: BoxDecoration(
         borderRadius: radius,
-        child: Ink(
-          decoration: BoxDecoration(
-            color: store.backgroundColor,
-            borderRadius: radius,
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14121845),
+            blurRadius: 14,
+            offset: Offset(0, 4),
           ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final imageHeight = constraints.maxHeight * 0.58;
-              return Stack(
+        ],
+      ),
+      child: Material(
+        color: AppColors.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: const BorderSide(color: AppColors.border),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.all(r.rw(12)),
+              child: Row(
                 children: [
-                  Positioned(
-                    left: r.rw(10),
-                    top: r.rh(10),
-                    right: r.rw(8),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        store.title,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: GoogleFonts.figtree(
-                          fontSize: r.sp(13),
-                          fontWeight: FontWeight.w800,
-                          height: 1.2,
-                          color: AppColors.homeNavy,
+                  Container(
+                    width: avatar,
+                    height: avatar,
+                    padding: EdgeInsets.all(r.rw(4)),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: store.imageUrl?.trim().isNotEmpty ?? false
+                        ? _CategoryFillImage(
+                            imageUrl: store.imageUrl,
+                            imageColor: AppColors.surface,
+                            placeholderIcon: store.placeholderIcon,
+                            borderRadius: avatar,
+                          )
+                        : Image.asset('assets/images/home/chat_shopfront.png'),
+                  ),
+                  HGapPx(10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          store.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.title(context),
                         ),
-                      ),
+                        Text(
+                          [
+                            category.isEmpty ? 'Local shop' : category,
+                            if (offer.isNotEmpty) offer,
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: muted,
+                        ),
+                        VGapPx(2),
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              const TextSpan(
+                                text: '★ ',
+                                style: TextStyle(color: Color(0xFFF59E0B)),
+                              ),
+                              TextSpan(
+                                text: rating > 0
+                                    ? rating.toStringAsFixed(1)
+                                    : 'New',
+                              ),
+                              if (store.distance != null)
+                                TextSpan(text: '  ·  ${store.distance}'),
+                              if (store.isOpen != null)
+                                TextSpan(
+                                  text: store.isOpen!
+                                      ? '  ·  Open'
+                                      : '  ·  Closed',
+                                  style: TextStyle(
+                                    color: store.isOpen!
+                                        ? AppColors.success
+                                        : AppColors.textMuted,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.caption(
+                            context,
+                            color: AppColors.navy,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  Positioned(
-                    left: r.rw(8),
-                    right: r.rw(8),
-                    bottom: r.rh(8),
-                    height: imageHeight,
-                    child: _CategoryFillImage(
-                      imageUrl: store.imageUrl,
-                      imageColor: store.backgroundColor,
-                      placeholderIcon: store.placeholderIcon,
-                      borderRadius: r.rw(12),
+                  HGapPx(8),
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: r.rw(14),
+                      vertical: r.rh(8),
+                    ),
+                    decoration: const ShapeDecoration(
+                      color: AppColors.navy,
+                      shape: StadiumBorder(),
+                    ),
+                    child: Text(
+                      'View store',
+                      style: AppText.caption(context, color: Colors.white),
                     ),
                   ),
                 ],
-              );
-            },
+              ),
+            ),
           ),
         ),
       ),
@@ -479,7 +509,8 @@ class CategorySpotlightCard extends StatelessWidget {
   }
 }
 
-class CategoriesSpotlightRow extends StatelessWidget {
+/// One shop at a time, moving on by itself, with page dots.
+class CategoriesSpotlightRow extends StatefulWidget {
   const CategoriesSpotlightRow({
     super.key,
     required this.stores,
@@ -489,50 +520,113 @@ class CategoriesSpotlightRow extends StatelessWidget {
   final List<CategorySpotlightStore> stores;
   final ValueChanged<CategorySpotlightStore> onTap;
 
-  /// Partial next card so the row reads as a horizontal carousel.
-  static const _visibleCount = 2.45;
+  @override
+  State<CategoriesSpotlightRow> createState() => _CategoriesSpotlightRowState();
+}
 
-  static double cardWidthFor(BuildContext context) {
-    final r = context.r;
-    final leftPad = r.homePadding.left;
-    final gap = r.rw(10);
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    return (screenWidth - leftPad - 2 * gap) / _visibleCount;
+class _CategoriesSpotlightRowState extends State<CategoriesSpotlightRow> {
+  final _controller = PageController(viewportFraction: 0.92);
+  Timer? _timer;
+  int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _restartTimer();
   }
 
-  static double cardHeightFor(BuildContext context) =>
-      cardWidthFor(context) * 1.28;
+  /// Restarted on every page change, so a swipe gets the full pause too.
+  void _restartTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted || !_controller.hasClients || widget.stores.length < 2) {
+        return;
+      }
+      // Stay put on a hidden tab or when the phone asks for less motion.
+      if (!TickerMode.getValuesNotifier(context).value.enabled ||
+          MediaQuery.disableAnimationsOf(context)) {
+        return;
+      }
+      _controller.animateToPage(
+        (_page + 1) % widget.stores.length,
+        duration: const Duration(milliseconds: 450),
+        curve: Curves.easeInOut,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final stores = widget.stores;
     if (stores.isEmpty) {
       return const SizedBox.shrink();
     }
 
     final r = context.r;
-    final cardWidth = cardWidthFor(context);
-    final cardHeight = cardHeightFor(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    // The round picture or three lines of text, plus padding.
+    final avatar = r.rw(CategorySpotlightCard.avatarSize);
+    final text =
+        (scaler.scale(r.sp(15)) + scaler.scale(r.sp(12)) * 2) * 1.35 + r.rh(2);
+    final height = (text > avatar ? text : avatar) + r.rw(24) + r.rh(22);
 
-    return SizedBox(
-      height: cardHeight,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.symmetric(horizontal: r.homePadding.left),
-        itemCount: stores.length,
-        separatorBuilder: (_, _) => HGapPx(10),
-        itemBuilder: (context, index) {
-          final store = stores[index];
-          return SizedBox(
-            width: cardWidth,
-            height: cardHeight,
-            child: CategorySpotlightCard(
-              store: store,
-              onTap: () => onTap(store),
-            ),
-          );
-        },
-      ),
+    return Column(
+      children: [
+        SizedBox(
+          height: height,
+          child: PageView.builder(
+            controller: _controller,
+            itemCount: stores.length,
+            onPageChanged: (page) {
+              setState(() => _page = page);
+              _restartTimer();
+            },
+            itemBuilder: (context, index) {
+              final store = stores[index];
+              return Padding(
+                padding: EdgeInsets.fromLTRB(
+                  r.rw(5),
+                  r.rh(2),
+                  r.rw(5),
+                  r.rh(12),
+                ),
+                child: CategorySpotlightCard(
+                  store: store,
+                  onTap: () => widget.onTap(store),
+                ),
+              );
+            },
+          ),
+        ),
+        if (stores.length > 1) ...[
+          VGapPx(8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < stores.length; i++)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  margin: EdgeInsets.symmetric(horizontal: r.rw(3)),
+                  width: r.rw(i == _page ? 16 : 6),
+                  height: r.rw(6),
+                  decoration: BoxDecoration(
+                    color: i == _page
+                        ? AppColors.brandOrange
+                        : AppColors.border,
+                    borderRadius: BorderRadius.circular(r.rw(3)),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

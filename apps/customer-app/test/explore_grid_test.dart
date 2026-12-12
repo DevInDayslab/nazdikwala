@@ -1,3 +1,4 @@
+import 'package:customer_app/features/messages/application/messages_provider.dart';
 import 'package:customer_app/features/products/presentation/widgets/product_tile.dart';
 import 'dart:async';
 
@@ -50,6 +51,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          messagesUnreadBadgeProvider.overrideWith((ref) => 0),
           sharedPreferencesProvider.overrideWithValue(prefs),
           customerMainTabIndexProvider.overrideWith(
             _SearchTabActiveNotifier.new,
@@ -196,6 +198,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          messagesUnreadBadgeProvider.overrideWith((ref) => 0),
           sharedPreferencesProvider.overrideWithValue(prefs),
           customerMainTabIndexProvider.overrideWith(
             _SearchTabActiveNotifier.new,

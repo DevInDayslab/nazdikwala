@@ -28,6 +28,7 @@ abstract final class AppRoutes {
   static String trackOrderPath(String orderId) =>
       '/profile/orders/track/$orderId';
   static const cart = '/cart';
+  static const ordersTab = '/orders';
   static String checkoutPath(String sellerId) => '/cart/checkout/$sellerId';
   static String checkoutConfirmationPath(String sellerId, {String? orderId}) {
     final base = '/cart/checkout/$sellerId/confirmed';

@@ -24,6 +24,7 @@ import '../../orders/presentation/order_detail_navigation.dart';
 import '../../orders/presentation/widgets/rate_order_widgets.dart';
 import '../../profile/application/profile_provider.dart';
 import '../application/customer_main_tab_provider.dart';
+import '../../profile/presentation/require_address.dart';
 
 class CustomerShell extends ConsumerStatefulWidget {
   const CustomerShell({super.key, required this.navigationShell});
@@ -39,7 +40,7 @@ const _tabRoots = {
   AppRoutes.home,
   AppRoutes.search,
   AppRoutes.categories,
-  AppRoutes.cart,
+  AppRoutes.ordersTab,
   AppRoutes.profile,
 };
 
@@ -50,6 +51,9 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) requireSavedAddress(context, ref);
+    });
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -119,9 +123,9 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
     final dismissedOrderPeekId = ref.watch(
       homeActiveOrderPeekDismissedProvider,
     );
-    final activeOrder = selected == HomeNavItem.home
-        ? primaryHomeActiveOrder(ref.watch(ordersProvider).activeOrders)
-        : null;
+    final activeOrder = primaryHomeActiveOrder(
+      ref.watch(ordersProvider).activeOrders,
+    );
     final showActiveOrderPeek = isHomeActiveOrderPeekVisible(
       activeOrder,
       dismissedOrderPeekId,
@@ -164,25 +168,6 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
         bottomNavigationBar: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (showActiveOrderPeek && activeOrder != null)
-              Dismissible(
-                key: ValueKey<String>('home-order-peek-${activeOrder.id}'),
-                direction: DismissDirection.horizontal,
-                onDismissed: (_) {
-                  ref
-                      .read(homeActiveOrderPeekDismissedProvider.notifier)
-                      .dismiss(activeOrder.id);
-                },
-                child: HomeActiveOrderPeekBar(
-                  order: activeOrder,
-                  onOpen: () => openOrderDetail(activeOrder.id),
-                  onDismiss: () {
-                    ref
-                        .read(homeActiveOrderPeekDismissedProvider.notifier)
-                        .dismiss(activeOrder.id);
-                  },
-                ),
-              ),
             // Rebuild on every route change (the shell itself doesn't when
             // a page is pushed inside a tab) so the bar knows about it.
             ListenableBuilder(
@@ -198,11 +183,8 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
                   // is the page actually showing.
                   top.matchedLocation,
                 );
-                final showCart =
-                    !onSubPage &&
-                    (selected == HomeNavItem.home ||
-                        selected == HomeNavItem.search ||
-                        selected == HomeNavItem.categories);
+                // Cart has no tab, so its bar follows the shopper to every tab.
+                final showCart = !onSubPage;
                 final nav = HomeBottomNav(
                   selected: selected,
                   lateNightOpen: lateNightOpen,
@@ -213,7 +195,6 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
                       : () => context.push(
                           '${AppRoutes.shopsNearYou}?lateNight=true',
                         ),
-                  cartBadgeCount: cart.totalItemCount,
                   onItemSelected: (item) {
                     ref
                         .read(customerMainTabIndexProvider.notifier)
@@ -235,6 +216,20 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // Same slot as View cart; above it when both apply.
+                    if (showCart && showActiveOrderPeek && activeOrder != null)
+                      Dismissible(
+                        key: ValueKey<String>(
+                          'home-order-peek-${activeOrder.id}',
+                        ),
+                        onDismissed: (_) => ref
+                            .read(homeActiveOrderPeekDismissedProvider.notifier)
+                            .dismiss(activeOrder.id),
+                        child: HomeActiveOrderPeekBar(
+                          order: activeOrder,
+                          onOpen: () => openOrderDetail(activeOrder.id),
+                        ),
+                      ),
                     FloatingCartPill(
                       itemCount: showCart ? cart.totalItemCount : 0,
                       priceLabel: CartFormatters.inr(cart.subtotal),

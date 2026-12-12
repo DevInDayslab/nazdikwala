@@ -215,6 +215,37 @@ GoRouter createAppRouter({
           );
         },
       ),
+      GoRoute(
+        path: AppRoutes.cart,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => wrap(const CartScreen()),
+        routes: [
+          GoRoute(
+            path: 'checkout/:sellerId',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) {
+              final sellerId = state.pathParameters['sellerId']!;
+              return wrap(CheckoutScreen(sellerId: sellerId));
+            },
+            routes: [
+              GoRoute(
+                path: 'confirmed',
+                parentNavigatorKey: rootNavigatorKey,
+                builder: (context, state) {
+                  final sellerId = state.pathParameters['sellerId']!;
+                  final orderId = state.uri.queryParameters['orderId'];
+                  return wrap(
+                    CheckoutConfirmationScreen(
+                      sellerId: sellerId,
+                      orderId: orderId,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return CustomerShell(navigationShell: navigationShell);
@@ -287,30 +318,8 @@ GoRouter createAppRouter({
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: AppRoutes.cart,
-                builder: (context, state) => const CartScreen(),
-                routes: [
-                  GoRoute(
-                    path: 'checkout/:sellerId',
-                    builder: (context, state) {
-                      final sellerId = state.pathParameters['sellerId']!;
-                      return CheckoutScreen(sellerId: sellerId);
-                    },
-                    routes: [
-                      GoRoute(
-                        path: 'confirmed',
-                        builder: (context, state) {
-                          final sellerId = state.pathParameters['sellerId']!;
-                          final orderId = state.uri.queryParameters['orderId'];
-                          return CheckoutConfirmationScreen(
-                            sellerId: sellerId,
-                            orderId: orderId,
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ],
+                path: AppRoutes.ordersTab,
+                builder: (context, state) => const OrdersScreen(isTab: true),
               ),
             ],
           ),

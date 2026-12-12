@@ -5,7 +5,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/app_back_button.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/theme/app_text.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../shops/data/shops_mock_data.dart';
 import '../../../shops/presentation/shop_navigation.dart';
@@ -17,9 +19,10 @@ const _cartAccent = AppColors.promoGreen;
 enum CartCategoryFilter { all, delivery, pickup }
 
 class CartHeader extends StatelessWidget {
-  const CartHeader({super.key, required this.itemCount});
+  const CartHeader({super.key, required this.itemCount, this.onBack});
 
   final int itemCount;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -29,48 +32,33 @@ class CartHeader extends StatelessWidget {
       padding: r.screenPadding.copyWith(top: r.rh(8), bottom: 0),
       child: Row(
         children: [
+          if (onBack != null) ...[
+            AppBackButton(onPressed: onBack!),
+            SizedBox(width: r.headerBackGap),
+          ],
           Expanded(
-            child: Text(
-              'My Cart',
-              style: GoogleFonts.figtree(
-                fontSize: r.sp(24),
-                fontWeight: FontWeight.w800,
-                color: AppColors.homeNavy,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'My Cart',
+                  style: AppText.display(
+                    context,
+                    color: AppColors.homeNavy,
+                  ).copyWith(fontSize: r.sp(22)),
+                ),
+                if (itemCount > 0)
+                  Text(
+                    '$itemCount ${itemCount == 1 ? 'item' : 'items'} in your cart',
+                    style: AppText.caption(
+                      context,
+                      color: AppColors.brandOrange,
+                    ),
+                  ),
+              ],
             ),
           ),
-          _HeaderCountBadge(count: itemCount),
         ],
-      ),
-    );
-  }
-}
-
-class _HeaderCountBadge extends StatelessWidget {
-  const _HeaderCountBadge({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Container(
-      constraints: BoxConstraints(minWidth: r.rw(30)),
-      height: r.rw(30),
-      padding: EdgeInsets.symmetric(horizontal: r.rw(9)),
-      decoration: const ShapeDecoration(
-        color: AppColors.navy,
-        shape: StadiumBorder(),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        '$count',
-        style: GoogleFonts.figtree(
-          fontSize: r.sp(13),
-          fontWeight: FontWeight.w800,
-          color: Colors.white,
-        ),
       ),
     );
   }
@@ -197,15 +185,7 @@ class CartCardChrome extends StatelessWidget {
       padding: EdgeInsets.all(r.rw(16)),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusXl),
-        border: Border.all(color: AppColors.navySoft),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.cardShadow,
-            blurRadius: r.rw(14),
-            offset: Offset(0, r.rh(4)),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(r.rw(16)),
       ),
       child: child,
     );
@@ -219,14 +199,16 @@ class CartSellerSection extends StatelessWidget {
     required this.onIncrement,
     required this.onDecrement,
     required this.onRemove,
-    required this.onCheckout,
+    this.onCheckout,
   });
 
   final CartSellerGroup group;
   final ValueChanged<String> onIncrement;
   final ValueChanged<String> onDecrement;
   final ValueChanged<String> onRemove;
-  final VoidCallback onCheckout;
+
+  /// Null when the screen pins the checkout button itself.
+  final VoidCallback? onCheckout;
 
   @override
   Widget build(BuildContext context) {
@@ -266,8 +248,10 @@ class CartSellerSection extends StatelessWidget {
             totalMrp: group.totalMrp,
             savings: group.totalSavings,
           ),
-          VGapPx(14),
-          CartCheckoutButton(onTap: onCheckout, amount: group.itemTotal),
+          if (onCheckout != null) ...[
+            VGapPx(14),
+            CartCheckoutButton(onTap: onCheckout!, amount: group.itemTotal),
+          ],
         ],
       ),
     );
@@ -296,7 +280,7 @@ class _CartStoreHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final logoSize = r.rw(52);
+    final logoSize = r.rw(40);
 
     return GestureDetector(
       onTap: onTap,
@@ -307,7 +291,7 @@ class _CartStoreHeader extends StatelessWidget {
           HomeCardImage(
             width: logoSize,
             height: logoSize,
-            imageColor: imageColor,
+            imageColor: AppColors.brandOrange,
             placeholderIcon: placeholderIcon,
             imageUrl: imageUrl,
             borderRadius: BorderRadius.circular(r.radiusMd),
@@ -351,36 +335,22 @@ class _CartStoreHeader extends StatelessWidget {
                 ],
                 if (savedAmount != null) ...[
                   VGapPx(6),
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          'Saved with offer',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.figtree(
-                            fontSize: r.sp(12),
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: r.rw(8),
+                      vertical: r.rh(3),
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.promoGreenBg,
+                      borderRadius: BorderRadius.circular(r.rw(999)),
+                    ),
+                    child: Text(
+                      'You save ${CartFormatters.inr(savedAmount!)} with offers',
+                      style: AppText.caption(
+                        context,
+                        color: AppColors.promoGreen,
                       ),
-                      HGapPx(6),
-                      Text(
-                        CartFormatters.inr(savedAmount!),
-                        style: GoogleFonts.figtree(
-                          fontSize: r.sp(12),
-                          fontWeight: FontWeight.w700,
-                          color: _cartAccent,
-                        ),
-                      ),
-                      HGapPx(4),
-                      Icon(
-                        Icons.monetization_on_rounded,
-                        size: r.sp(14),
-                        color: const Color(0xFFF59E0B),
-                      ),
-                    ],
+                    ),
                   ),
                 ],
               ],
@@ -473,10 +443,20 @@ class _CartSellerOrderSummary extends StatelessWidget {
           ),
         ],
         VGapPx(10),
-        _CartBillLine(
-          label: 'Items total',
-          value: CartFormatters.inr(itemTotal),
-          emphasised: true,
+        Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: r.rw(12),
+            vertical: r.rh(10),
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.brandOrange.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(r.radiusMd),
+          ),
+          child: _CartBillLine(
+            label: 'Items total',
+            value: CartFormatters.inr(itemTotal),
+            emphasised: true,
+          ),
         ),
       ],
     );
@@ -543,14 +523,18 @@ class _AddMoreItemsButton extends StatelessWidget {
         padding: EdgeInsets.symmetric(vertical: r.rh(14)),
         child: Row(
           children: [
-            Icon(LucideIcons.plus, size: r.sp(16), color: AppColors.navy),
+            Icon(
+              LucideIcons.plus,
+              size: r.sp(16),
+              color: AppColors.brandOrange,
+            ),
             HGapPx(6),
             Text(
               'Add more items',
               style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w700,
-                color: AppColors.navy,
+                color: AppColors.brandOrange,
               ),
             ),
           ],
@@ -576,7 +560,7 @@ class CartCheckoutButton extends StatelessWidget {
     );
 
     return Material(
-      color: AppColors.navy,
+      color: AppColors.brandOrange,
       shape: const StadiumBorder(),
       child: InkWell(
         onTap: onTap,
@@ -616,7 +600,7 @@ class CartLineItemRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
     final hasSavings = item.mrp > item.unitPrice;
-    final thumb = r.rw(64);
+    final thumb = r.rw(56);
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -634,88 +618,50 @@ class CartLineItemRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      item.productName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.figtree(
-                        fontSize: r.sp(14),
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                        height: 1.25,
-                      ),
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: onRemove,
-                    behavior: HitTestBehavior.opaque,
-                    child: Padding(
-                      padding: EdgeInsets.only(left: r.rw(8), bottom: r.rw(4)),
-                      child: Icon(
-                        LucideIcons.trash2,
-                        size: r.sp(17),
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ),
-                ],
+              Text(
+                item.productName,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.title(context),
               ),
               VGapPx(4),
-              Row(
+              // Wraps when the name column is narrow or the text is large.
+              Wrap(
+                spacing: r.rw(6),
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
                     CartFormatters.inr(item.lineTotal),
-                    style: GoogleFonts.figtree(
-                      fontSize: r.sp(14),
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.navy,
-                    ),
+                    style: AppText.price(context),
                   ),
-                  if (hasSavings) ...[
-                    HGapPx(6),
+                  if (hasSavings)
                     Text(
                       CartFormatters.inr(item.mrp * item.quantity),
-                      style: GoogleFonts.figtree(
-                        fontSize: r.sp(12),
-                        fontWeight: FontWeight.w500,
+                      style: AppText.caption(
+                        context,
                         color: AppColors.textMuted,
-                        decoration: TextDecoration.lineThrough,
-                      ),
+                      ).copyWith(decoration: TextDecoration.lineThrough),
                     ),
-                  ],
                 ],
               ),
-              VGapPx(8),
-              Row(
-                children: [
-                  CartQuantityStepper(
-                    quantity: item.quantity,
-                    onIncrement: onIncrement,
-                    onDecrement: onDecrement,
-                  ),
-                  if (hasSavings) ...[
-                    HGapPx(10),
-                    Flexible(
-                      child: Text(
-                        'Saved ${CartFormatters.inr(item.lineSavings)}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.figtree(
-                          fontSize: r.sp(11),
-                          fontWeight: FontWeight.w600,
-                          color: _cartAccent,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+              if (hasSavings) ...[
+                VGapPx(4),
+                Text(
+                  'Saved ${CartFormatters.inr(item.lineSavings)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.caption(context, color: _cartAccent),
+                ),
+              ],
             ],
           ),
+        ),
+        HGapPx(8),
+        // At one, "minus" removes the line, so it shows as a bin.
+        CartQuantityStepper(
+          quantity: item.quantity,
+          onIncrement: onIncrement,
+          onDecrement: item.quantity > 1 ? onDecrement : onRemove,
         ),
       ],
     );
@@ -741,14 +687,16 @@ class CartQuantityStepper extends StatelessWidget {
     return Container(
       height: r.rw(30),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.brandOrange,
         borderRadius: BorderRadius.circular(r.rw(999)),
-        border: Border.all(color: AppColors.navy.withValues(alpha: 0.22)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _StepperButton(icon: LucideIcons.minus, onTap: onDecrement),
+          _StepperButton(
+            icon: quantity > 1 ? LucideIcons.minus : LucideIcons.trash2,
+            onTap: onDecrement,
+          ),
           Container(
             width: r.rw(28),
             alignment: Alignment.center,
@@ -757,7 +705,7 @@ class CartQuantityStepper extends StatelessWidget {
               style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w800,
-                color: AppColors.homeNavActive,
+                color: Colors.white,
               ),
             ),
           ),
@@ -786,89 +734,172 @@ class _StepperButton extends StatelessWidget {
         child: SizedBox(
           width: r.rw(30),
           height: r.rw(30),
-          child: Icon(icon, size: r.sp(14), color: AppColors.homeNavActive),
+          child: Icon(icon, size: r.sp(14), color: Colors.white),
         ),
       ),
     );
   }
 }
 
-class CartCouponCard extends StatelessWidget {
+/// Opens downwards to take a code, so checkout never leaves the page.
+class CartCouponCard extends StatefulWidget {
   const CartCouponCard({
     super.key,
     required this.applied,
     this.couponLabel,
-    required this.onApply,
-    this.onRemove,
+    required this.onSubmit,
+    required this.onRemove,
   });
 
   final bool applied;
   final String? couponLabel;
-  final VoidCallback onApply;
-  final VoidCallback? onRemove;
+
+  /// Returns why the code was refused, or null once it is applied.
+  final Future<String?> Function(String code) onSubmit;
+  final VoidCallback onRemove;
+
+  @override
+  State<CartCouponCard> createState() => _CartCouponCardState();
+}
+
+class _CartCouponCardState extends State<CartCouponCard> {
+  final _code = TextEditingController();
+  bool _open = false;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final code = _code.text.trim();
+    if (code.isEmpty || _busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = await widget.onSubmit(code);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = error;
+      if (error == null) {
+        _open = false;
+        _code.clear();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final applied = widget.applied;
+    final accent = applied ? _cartAccent : AppColors.navy;
 
-    return GestureDetector(
-      onTap: onApply,
-      child: CartCardChrome(
-        child: Row(
-          children: [
-            Container(
-              width: r.rw(40),
-              height: r.rw(40),
-              decoration: BoxDecoration(
-                color: (applied ? _cartAccent : AppColors.homeNavActive)
-                    .withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(r.radiusMd),
-              ),
-              child: Icon(
-                LucideIcons.ticket,
-                size: r.sp(18),
-                color: applied ? _cartAccent : AppColors.homeNavActive,
-              ),
-            ),
-            HGapPx(12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    applied
-                        ? (couponLabel ?? 'Coupon applied')
-                        : 'Apply coupon',
-                    style: GoogleFonts.figtree(
-                      fontSize: r.sp(14),
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
+    return CartCardChrome(
+      child: Column(
+        children: [
+          InkWell(
+            key: const Key('coupon-toggle'),
+            onTap: applied
+                ? widget.onRemove
+                : () => setState(() {
+                    _open = !_open;
+                    _error = null;
+                  }),
+            borderRadius: BorderRadius.circular(r.radiusMd),
+            child: Row(
+              children: [
+                Container(
+                  width: r.rw(40),
+                  height: r.rw(40),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(r.radiusMd),
+                  ),
+                  child: Icon(
+                    LucideIcons.ticketPercent,
+                    size: r.sp(19),
+                    color: accent,
+                  ),
+                ),
+                HGapPx(12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        applied
+                            ? (widget.couponLabel ?? 'Coupon applied')
+                            : 'Apply coupon',
+                        style: AppText.title(context, color: AppColors.navy),
+                      ),
+                      Text(
+                        applied
+                            ? 'Saving on this order'
+                            : 'Have a code? Enter it here',
+                        style: AppText.caption(
+                          context,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (applied)
+                  Text('Remove', style: AppText.label(context, color: accent))
+                else
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: Icon(
+                      LucideIcons.chevronDown,
+                      size: r.sp(18),
+                      color: accent,
                     ),
                   ),
-                  VGapPx(2),
-                  Text(
-                    applied
-                        ? 'Tap to remove coupon'
-                        : 'Save more with available offers',
-                    style: GoogleFonts.figtree(
-                      fontSize: r.sp(12),
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textMuted,
+              ],
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            alignment: Alignment.topCenter,
+            child: !_open || applied
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: EdgeInsets.only(top: r.rh(12)),
+                    child: TextField(
+                      key: const Key('coupon-code-field'),
+                      controller: _code,
+                      autofocus: true,
+                      enabled: !_busy,
+                      textCapitalization: TextCapitalization.characters,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _submit(),
+                      // Keeps the field above the keyboard and the pay bar.
+                      scrollPadding: EdgeInsets.only(bottom: r.rh(180)),
+                      style: AppText.title(context, color: AppColors.navy),
+                      decoration: InputDecoration(
+                        hintText: 'Enter coupon code',
+                        errorText: _error,
+                        errorMaxLines: 2,
+                        filled: true,
+                        fillColor: AppColors.tile,
+                        suffixIcon: TextButton(
+                          onPressed: _busy ? null : _submit,
+                          child: Text(
+                            _busy ? 'Checking…' : 'Apply',
+                            style: AppText.label(context, color: accent),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ],
-              ),
-            ),
-            Text(
-              applied ? 'Remove' : 'Apply',
-              style: GoogleFonts.figtree(
-                fontSize: r.sp(13),
-                fontWeight: FontWeight.w700,
-                color: applied ? _cartAccent : AppColors.homeNavActive,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1002,6 +1033,27 @@ class _CartBillDetailsState extends State<CartBillDetails> {
                     ),
                   ],
                 ),
+                if (widget.totalSavings > 0) ...[
+                  VGapPx(12),
+                  Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: r.rw(12),
+                      vertical: r.rh(8),
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.promoGreenBg,
+                      borderRadius: BorderRadius.circular(r.radiusMd),
+                    ),
+                    child: Text(
+                      'You save ${CartFormatters.inr(widget.totalSavings)} on this order',
+                      style: AppText.label(
+                        context,
+                        color: AppColors.promoGreen,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
             crossFadeState: _expanded

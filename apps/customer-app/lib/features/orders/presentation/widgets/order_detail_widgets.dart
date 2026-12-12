@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -32,7 +33,7 @@ class OrderDetailHeader extends StatelessWidget {
       padding: r.headerPadding(bottom: 8),
       child: Row(
         children: [
-          _CircleIconButton(icon: LucideIcons.arrowLeft, onTap: onBack),
+          _CircleIconButton(icon: CupertinoIcons.back, onTap: onBack),
           SizedBox(width: r.headerBackGap),
           Expanded(
             child: Column(
