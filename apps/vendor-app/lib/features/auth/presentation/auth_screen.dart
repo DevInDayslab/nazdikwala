@@ -10,6 +10,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_logo.dart';
+import '../../../core/widgets/support_sheet.dart';
 import '../application/auth_provider.dart';
 import 'otp_screen.dart';
 
@@ -24,7 +25,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _phoneController = TextEditingController();
   final _phoneFocusNode = FocusNode();
   bool _sending = false;
-  bool _agreedToTerms = false;
   late final TapGestureRecognizer _termsTap = TapGestureRecognizer()
     ..onTap = () => LegalDocumentScreen.open(context, LegalDocument.terms);
   late final TapGestureRecognizer _privacyTap = TapGestureRecognizer()
@@ -41,18 +41,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   Future<void> _sendOtp() async {
-    // App Store 1.2: explicit agreement to the terms (zero tolerance for
-    // objectionable content / abusive users) before account creation.
-    if (!_agreedToTerms) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Please agree to the Terms & Privacy Policy to continue.',
-          ),
-        ),
-      );
-      return;
-    }
     final phone = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
     if (phone.length != 10) {
       setState(() {
@@ -95,6 +83,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   Widget build(BuildContext context) {
     final r = context.r;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    // The header gives up its room so the button stays above the keyboard.
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final linkStyle = GoogleFonts.inter(
+      fontSize: r.sp(13),
+      fontWeight: FontWeight.w700,
+      color: AppColors.textPrimary,
+      decoration: TextDecoration.underline,
+    );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
@@ -107,166 +103,256 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           children: [
             SafeArea(
               bottom: false,
-              child: Padding(
-                padding: r.screenPadding,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    VGapPx(16),
-                    AppLogo(size: r.sp(44)),
-                    VGapPx(8),
-                    Text(
-                      'VENDOR PARTNER',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(11),
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.vendorDarkTextMuted,
-                        letterSpacing: 1.4,
-                        height: 1.1,
-                      ),
-                    ),
-                    VGapPx(28),
-                    Text(
-                      'Grow your local\nbusiness today.',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(32),
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.vendorDarkText,
-                        height: 1.18,
-                        letterSpacing: -0.6,
-                      ),
-                    ),
-                    VGapPx(14),
-                    Text(
-                      'List your shop, get discovered by customers nearby, and receive payments directly with zero commission.',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(14.5),
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.vendorDarkTextMuted,
-                        height: 1.55,
-                      ),
-                    ),
-                    VGapPx(28),
-                  ],
-                ),
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                alignment: Alignment.topCenter,
+                child: _LoginHeader(compact: typing),
               ),
             ),
             Expanded(
               child: DecoratedBox(
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(r.rw(28)),
-                  ),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
                 ),
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(
-                    r.screenPadding.horizontal / 2,
-                    r.rh(28),
-                    r.screenPadding.horizontal / 2,
-                    bottomInset > 0 ? bottomInset + r.rh(12) : r.rh(24),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'ENTER MOBILE NUMBER',
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(11),
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textMuted,
-                          letterSpacing: 1.2,
+                child: CustomScrollView(
+                  slivers: [
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          20,
+                          24,
+                          20,
+                          typing ? 16 : bottomInset + 8,
                         ),
-                      ),
-                      VGapPx(12),
-                      _PhoneInputRow(
-                        r: r,
-                        controller: _phoneController,
-                        focusNode: _phoneFocusNode,
-                        errorText: _phoneError,
-                        onChanged: () {
-                          if (_phoneError != null) {
-                            setState(() => _phoneError = null);
-                          }
-                        },
-                      ),
-                      if (_phoneError != null) ...[
-                        VGapPx(8),
-                        Text(
-                          _phoneError!,
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(13),
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.error,
-                          ),
-                        ),
-                      ],
-                      VGapPx(16),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: Checkbox(
-                              key: const Key('terms_agreement_checkbox'),
-                              value: _agreedToTerms,
-                              onChanged: (v) =>
-                                  setState(() => _agreedToTerms = v ?? false),
-                            ),
-                          ),
-                          HGapPx(10),
-                          Expanded(
-                            child: Text.rich(
-                              TextSpan(
-                                style: GoogleFonts.inter(
-                                  fontSize: r.sp(12),
-                                  color: AppColors.textSecondary,
-                                  height: 1.4,
-                                ),
-                                children: [
-                                  const TextSpan(
-                                    text: 'I agree to the Gloxal ',
-                                  ),
-                                  TextSpan(
-                                    text: 'Partner Terms',
-                                    recognizer: _termsTap,
-                                    style: GoogleFonts.inter(
-                                      fontSize: r.sp(12),
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.brandOrange,
-                                    ),
-                                  ),
-                                  const TextSpan(text: ' and '),
-                                  TextSpan(
-                                    text: 'Privacy Policy',
-                                    recognizer: _privacyTap,
-                                    style: GoogleFonts.inter(
-                                      fontSize: r.sp(12),
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.brandOrange,
-                                    ),
-                                  ),
-                                  const TextSpan(text: '.'),
-                                ],
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Log in or register your shop',
+                              style: GoogleFonts.inter(
+                                fontSize: r.sp(19),
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.vendorDark,
+                                letterSpacing: -0.3,
                               ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 4),
+                            Text(
+                              'We will text a one-time code to your mobile.',
+                              style: GoogleFonts.inter(
+                                fontSize: r.sp(13),
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            _PhoneInputRow(
+                              r: r,
+                              controller: _phoneController,
+                              focusNode: _phoneFocusNode,
+                              errorText: _phoneError,
+                              onChanged: () {
+                                if (_phoneError != null) {
+                                  setState(() => _phoneError = null);
+                                }
+                              },
+                            ),
+                            if (_phoneError != null) ...[
+                              VGapPx(8),
+                              Text(
+                                _phoneError!,
+                                style: GoogleFonts.inter(
+                                  fontSize: r.sp(13),
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.error,
+                                ),
+                              ),
+                            ],
+                            VGapPx(16),
+                            _SendOtpButton(
+                              r: r,
+                              loading: _sending,
+                              onPressed: _sendOtp,
+                            ),
+                            if (!typing) ...[
+                              const SizedBox(height: 4),
+                              Center(
+                                child: TextButton.icon(
+                                  onPressed: () => showSupportSheet(context),
+                                  icon: const Icon(
+                                    Icons.help_outline_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Need help signing in?'),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: AppColors.textSecondary,
+                                    minimumSize: const Size(48, 48),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const Spacer(),
+                            const SizedBox(height: 16),
+                            // App Store 1.2: the terms are stated, with links,
+                            // before an account can be created.
+                            SizedBox(
+                              width: double.infinity,
+                              child: Text.rich(
+                                TextSpan(
+                                  style: GoogleFonts.inter(
+                                    fontSize: r.sp(13),
+                                    color: AppColors.textSecondary,
+                                    height: 1.8,
+                                  ),
+                                  children: [
+                                    const TextSpan(
+                                      text:
+                                          'By continuing, you agree to the '
+                                          'Gloxal\n',
+                                    ),
+                                    TextSpan(
+                                      text: 'Partner Terms',
+                                      recognizer: _termsTap,
+                                      style: linkStyle,
+                                    ),
+                                    const TextSpan(text: ' and '),
+                                    TextSpan(
+                                      text: 'Privacy Policy',
+                                      recognizer: _privacyTap,
+                                      style: linkStyle,
+                                    ),
+                                    const TextSpan(text: '.'),
+                                  ],
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      VGapPx(16),
-                      _SendOtpButton(
-                        r: r,
-                        loading: _sending,
-                        onPressed: _sendOtp,
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _LoginHeader extends StatelessWidget {
+  const _LoginHeader({required this.compact});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 12, 20, compact ? 16 : 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              AppLogo(size: r.sp(36)),
+              const SizedBox(width: 10),
+              Text(
+                'Gloxal',
+                style: GoogleFonts.inter(
+                  fontSize: r.sp(19),
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.vendorDarkText,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.brandOrange.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  'PARTNER',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(10),
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.brandOrange,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (!compact) ...[
+            const SizedBox(height: 28),
+            Text(
+              'Grow your local\nbusiness today.',
+              style: GoogleFonts.inter(
+                fontSize: r.sp(30),
+                fontWeight: FontWeight.w800,
+                color: AppColors.vendorDarkText,
+                height: 1.18,
+                letterSpacing: -0.6,
+              ),
+            ),
+            const SizedBox(height: 20),
+            const _Benefit(
+              icon: Icons.storefront_rounded,
+              text: 'Get discovered by customers nearby',
+            ),
+            const _Benefit(
+              icon: Icons.account_balance_wallet_outlined,
+              text: 'Payments come straight to your UPI',
+            ),
+            const _Benefit(
+              icon: Icons.percent_rounded,
+              text: 'Zero commission on orders',
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Benefit extends StatelessWidget {
+  const _Benefit({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 16, color: AppColors.brandOrange),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              text,
+              style: GoogleFonts.inter(
+                fontSize: context.r.sp(13.5),
+                fontWeight: FontWeight.w500,
+                color: Colors.white.withValues(alpha: 0.82),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

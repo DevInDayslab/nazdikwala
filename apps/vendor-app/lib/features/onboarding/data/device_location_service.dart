@@ -1,7 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 class DevicePosition {
   const DevicePosition({
@@ -15,11 +15,7 @@ class DevicePosition {
   final double accuracyMeters;
 }
 
-enum LocationPermissionOutcome {
-  granted,
-  denied,
-  permanentlyDenied,
-}
+enum LocationPermissionOutcome { granted, denied, permanentlyDenied }
 
 /// Platform location access — wrapped for tests / substitution.
 abstract class DeviceLocationService {
@@ -36,21 +32,21 @@ class GeolocatorDeviceLocationService implements DeviceLocationService {
   @override
   Future<bool> isServiceEnabled() => Geolocator.isLocationServiceEnabled();
 
+  // Geolocator rather than permission_handler: the latter only shows the iOS
+  // prompt when a Podfile macro is set, and reports "blocked" otherwise.
   @override
   Future<LocationPermissionOutcome> requestPermission() async {
-    var status = await Permission.locationWhenInUse.status;
-    if (status.isGranted) {
-      return LocationPermissionOutcome.granted;
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
     }
-
-    status = await Permission.locationWhenInUse.request();
-    if (status.isGranted) {
-      return LocationPermissionOutcome.granted;
-    }
-    if (status.isPermanentlyDenied) {
-      return LocationPermissionOutcome.permanentlyDenied;
-    }
-    return LocationPermissionOutcome.denied;
+    return switch (permission) {
+      LocationPermission.always ||
+      LocationPermission.whileInUse => LocationPermissionOutcome.granted,
+      LocationPermission.deniedForever =>
+        LocationPermissionOutcome.permanentlyDenied,
+      _ => LocationPermissionOutcome.denied,
+    };
   }
 
   @override
@@ -83,7 +79,8 @@ class GeolocatorDeviceLocationService implements DeviceLocationService {
       }
       final place = places.first;
       final localityBits = <String>[
-        if ((place.subLocality ?? '').trim().isNotEmpty) place.subLocality!.trim(),
+        if ((place.subLocality ?? '').trim().isNotEmpty)
+          place.subLocality!.trim(),
         if ((place.locality ?? '').trim().isNotEmpty) place.locality!.trim(),
         if ((place.subAdministrativeArea ?? '').trim().isNotEmpty &&
             (place.locality ?? '').trim().isEmpty)
@@ -106,3 +103,46 @@ class GeolocatorDeviceLocationService implements DeviceLocationService {
 final deviceLocationServiceProvider = Provider<DeviceLocationService>((ref) {
   return GeolocatorDeviceLocationService();
 });
+
+/// Turning device location on, separate from reading a position.
+class LocationSwitch {
+  const LocationSwitch();
+
+  /// Android shows the system "turn on location" dialog over the app. iOS has
+  /// no such dialog, so it can only send the user to Settings.
+  Future<void> promptEnable() async {
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      await Geolocator.openLocationSettings();
+      return;
+    }
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      await Geolocator.openLocationSettings();
+      return;
+    }
+    try {
+      // Asking for a fix while location is off raises the dialog.
+      await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          timeLimit: Duration(seconds: 20),
+        ),
+      );
+    } on Object {
+      // Declined or timed out; the card keeps showing the recovery actions.
+    }
+  }
+
+  Future<bool> hasPermission() async {
+    final permission = await Geolocator.checkPermission();
+    return permission == LocationPermission.always ||
+        permission == LocationPermission.whileInUse;
+  }
+}
+
+final locationSwitchProvider = Provider<LocationSwitch>(
+  (ref) => const LocationSwitch(),
+);

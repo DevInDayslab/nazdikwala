@@ -8,6 +8,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/network/media_upload_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/utils/upi.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../onboarding/domain/fulfillment_onboarding_config.dart';
 import '../../onboarding/presentation/widgets/upi_qr_upload_card.dart';
@@ -64,17 +65,7 @@ class _PaymentFulfillmentScreenState
     _initialized = true;
   }
 
-  bool get _isValidUpi {
-    final trimmed = _upiController.text.trim();
-    if (trimmed.length < 5 || !trimmed.contains('@')) return false;
-    final parts = trimmed.split('@');
-    if (parts.length != 2) return false;
-    final valid = RegExp(r'^[a-zA-Z0-9.\-_]+$');
-    return parts[0].isNotEmpty &&
-        parts[1].length >= 2 &&
-        valid.hasMatch(parts[0]) &&
-        valid.hasMatch(parts[1]);
-  }
+  bool get _isValidUpi => isValidUpiId(_upiController.text);
 
   bool get _isFeeValid =>
       !_supportsDelivery || isValidVendorFeeRupees(_feeController.text);
@@ -85,19 +76,18 @@ class _PaymentFulfillmentScreenState
     if (!_canSave) return;
     setState(() => _saving = true);
     try {
-      final fee = _supportsDelivery
-          ? int.parse(_feeController.text.trim())
-          : 0;
+      final fee = _supportsDelivery ? int.parse(_feeController.text.trim()) : 0;
       if (AppConfig.useApi) {
         String? uploadedQr;
         final localQr = _upiQrLocalPath;
         if (localQr != null && localQr.isNotEmpty) {
-          uploadedQr = await ref.read(mediaUploadServiceProvider).uploadImageFile(
-                filePath: localQr,
-                purpose: 'upi_qr',
-              );
+          uploadedQr = await ref
+              .read(mediaUploadServiceProvider)
+              .uploadImageFile(filePath: localQr, purpose: 'upi_qr');
         }
-        await ref.read(vendorProfileProvider.notifier).savePaymentFulfillment(
+        await ref
+            .read(vendorProfileProvider.notifier)
+            .savePaymentFulfillment(
               supportsDelivery: _supportsDelivery,
               supportsBooking: _supportsBooking,
               deliveryFeeRupees: fee,
@@ -116,9 +106,9 @@ class _PaymentFulfillmentScreenState
       Navigator.of(context).maybePop();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -161,9 +151,8 @@ class _PaymentFulfillmentScreenState
           ),
         ),
       ),
-      error: (error, _) => Scaffold(
-        body: Center(child: Text(error.toString())),
-      ),
+      error: (error, _) =>
+          Scaffold(body: Center(child: Text(error.toString()))),
       data: (profile) {
         if (profile != null) {
           _applyProfile(profile);
@@ -272,8 +261,9 @@ class _PaymentFulfillmentScreenState
                               fillColor: AppColors.surface,
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(r.rw(14)),
-                                borderSide:
-                                    const BorderSide(color: AppColors.border),
+                                borderSide: const BorderSide(
+                                  color: AppColors.border,
+                                ),
                               ),
                             ),
                           ),
@@ -281,7 +271,7 @@ class _PaymentFulfillmentScreenState
                           Text(
                             _isValidUpi
                                 ? 'UPI ID looks valid'
-                                : 'Enter a valid UPI ID (name@bank)',
+                                : 'Enter a valid UPI ID like name@okaxis',
                             style: GoogleFonts.inter(
                               fontSize: r.sp(12),
                               fontWeight: FontWeight.w500,
@@ -314,8 +304,8 @@ class _PaymentFulfillmentScreenState
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.vendorDark,
                           foregroundColor: Colors.white,
-                          disabledBackgroundColor:
-                              AppColors.vendorDark.withValues(alpha: 0.4),
+                          disabledBackgroundColor: AppColors.vendorDark
+                              .withValues(alpha: 0.4),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(r.rw(14)),
                           ),

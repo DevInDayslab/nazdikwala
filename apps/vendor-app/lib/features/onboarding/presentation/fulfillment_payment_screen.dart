@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/utils/upi.dart';
 import '../application/vendor_onboarding_provider.dart';
 import '../domain/fulfillment_onboarding_config.dart';
 import '../domain/onboarding_steps.dart';
@@ -61,7 +62,7 @@ class _FulfillmentPaymentScreenState
     super.dispose();
   }
 
-  bool get _isUpiVerified => _isValidUpiId(_upiController.text);
+  bool get _isUpiVerified => isValidUpiId(_upiController.text);
 
   bool get _feeRequired => _config.showsFeeFor(_mode);
 
@@ -70,24 +71,12 @@ class _FulfillmentPaymentScreenState
 
   bool get _canContinue => _isUpiVerified && _isFeeValid;
 
-  static bool _isValidUpiId(String value) {
-    final trimmed = value.trim();
-    if (trimmed.length < 5 || !trimmed.contains('@')) return false;
-    final parts = trimmed.split('@');
-    if (parts.length != 2) return false;
-    final handle = parts[0];
-    final psp = parts[1];
-    if (handle.isEmpty || psp.length < 2) return false;
-    final valid = RegExp(r'^[a-zA-Z0-9.\-_]+$');
-    return valid.hasMatch(handle) && valid.hasMatch(psp);
-  }
-
   void _onContinue() {
     if (!_canContinue) return;
-    final fee = _feeRequired
-        ? double.parse(_feeController.text.trim())
-        : 0.0;
-    ref.read(vendorOnboardingDraftProvider.notifier).update(
+    final fee = _feeRequired ? double.parse(_feeController.text.trim()) : 0.0;
+    ref
+        .read(vendorOnboardingDraftProvider.notifier)
+        .update(
           (draft) => draft.copyWith(
             shopName: widget.shopName,
             vertical: widget.vertical,
@@ -180,7 +169,8 @@ class _FulfillmentPaymentScreenState
                         _FeeField(
                           label: _config.feeLabel,
                           controller: _feeController,
-                          showError: _feeController.text.trim().isNotEmpty &&
+                          showError:
+                              _feeController.text.trim().isNotEmpty &&
                               !_isFeeValid,
                         ),
                         VGapPx(8),
@@ -212,13 +202,13 @@ class _FulfillmentPaymentScreenState
                         const SizedBox.shrink()
                       else if (_isUpiVerified)
                         const _UpiStatus(
-                          message: 'UPI verified',
+                          message: 'UPI ID format looks right',
                           color: AppColors.success,
                           icon: Icons.check_circle_rounded,
                         )
                       else
                         const _UpiStatus(
-                          message: 'Enter a valid UPI ID (name@bank)',
+                          message: 'Enter a valid UPI ID like name@okaxis',
                           color: AppColors.error,
                           icon: Icons.error_outline_rounded,
                         ),
@@ -280,10 +270,7 @@ class _BackButton extends StatelessWidget {
 }
 
 class _StepProgress extends StatelessWidget {
-  const _StepProgress({
-    required this.currentStep,
-    required this.totalSteps,
-  });
+  const _StepProgress({required this.currentStep, required this.totalSteps});
 
   final int currentStep;
   final int totalSteps;
@@ -312,8 +299,7 @@ class _StepProgress extends StatelessWidget {
                   height: r.rh(4),
                   margin: EdgeInsets.only(left: index == 0 ? 0 : r.rw(4)),
                   decoration: BoxDecoration(
-                    color:
-                        isActive ? AppColors.brandOrange : AppColors.border,
+                    color: isActive ? AppColors.brandOrange : AppColors.border,
                     borderRadius: BorderRadius.circular(r.rw(4)),
                   ),
                 ),
@@ -443,10 +429,7 @@ class _FeeField extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(16),
-        vertical: r.rh(4),
-      ),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(16), vertical: r.rh(4)),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(r.rw(14)),
@@ -540,6 +523,8 @@ class _UpiField extends StatelessWidget {
     return TextField(
       key: const Key('upi_id_field'),
       controller: controller,
+      // Keeps the validity message under the field clear of the keyboard.
+      scrollPadding: const EdgeInsets.only(bottom: 130),
       keyboardType: TextInputType.emailAddress,
       autocorrect: false,
       style: GoogleFonts.inter(
@@ -554,7 +539,7 @@ class _UpiField extends StatelessWidget {
           fontWeight: FontWeight.w500,
           color: AppColors.textMuted,
         ),
-        hintText: 'gloxal@upi.com',
+        hintText: 'shopname@okaxis',
         hintStyle: GoogleFonts.inter(
           fontSize: r.sp(15),
           fontWeight: FontWeight.w500,
@@ -575,8 +560,7 @@ class _UpiField extends StatelessWidget {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(r.rw(14)),
-          borderSide:
-              const BorderSide(color: AppColors.vendorDark, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.vendorDark, width: 1.5),
         ),
       ),
     );
@@ -638,8 +622,9 @@ class _LaunchButton extends StatelessWidget {
         onPressed: enabled ? onPressed : null,
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.brandOrange,
-          disabledBackgroundColor:
-              AppColors.brandOrange.withValues(alpha: 0.45),
+          disabledBackgroundColor: AppColors.brandOrange.withValues(
+            alpha: 0.45,
+          ),
           foregroundColor: Colors.white,
           disabledForegroundColor: Colors.white70,
           elevation: 0,
