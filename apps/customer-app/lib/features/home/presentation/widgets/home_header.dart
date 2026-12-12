@@ -113,7 +113,7 @@ class _Avatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final size = r.rw(40);
+    final size = r.rw(36);
     final url = imageUrl;
 
     return GestureDetector(
@@ -203,13 +203,13 @@ class _CircleIconButton extends StatelessWidget {
         height: 48,
         child: Center(
           child: Container(
-            width: r.rw(38),
-            height: r.rw(38),
+            width: r.rw(34),
+            height: r.rw(34),
             decoration: BoxDecoration(
               color: AppColors.navySoft,
               borderRadius: BorderRadius.circular(r.radiusMd),
             ),
-            child: Icon(icon, size: r.sp(19), color: AppColors.navy),
+            child: Icon(icon, size: r.sp(17), color: AppColors.navy),
           ),
         ),
       ),

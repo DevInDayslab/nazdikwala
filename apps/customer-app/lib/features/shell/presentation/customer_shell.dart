@@ -13,10 +13,9 @@ import '../../cart/data/cart_formatters.dart';
 import '../../cart/presentation/cart_navigation.dart';
 import '../../home/application/home_active_order_peek.dart';
 import '../../home/application/home_active_order_peek_dismiss_provider.dart';
-import '../../home/application/home_scroll_peek_provider.dart';
 import '../../home/presentation/widgets/home_active_order_peek_bar.dart';
 import '../../home/presentation/widgets/home_bottom_nav.dart';
-import '../../shops/presentation/widgets/shop_catalogue_widgets.dart';
+import '../../cart/presentation/floating_cart_pill.dart';
 import '../../notifications/application/push_notifications_provider.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../messages/application/messages_provider.dart';
@@ -117,7 +116,6 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
         ? HomeNavItem.values[branchIndex]
         : HomeNavItem.home;
     final cart = ref.watch(cartProvider);
-    final cartPeekVisible = ref.watch(homeScrollCartPeekProvider);
     final dismissedOrderPeekId = ref.watch(
       homeActiveOrderPeekDismissedProvider,
     );
@@ -128,18 +126,6 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
       activeOrder,
       dismissedOrderPeekId,
     );
-    final showHomeViewCart =
-        selected == HomeNavItem.home &&
-        cart.totalItemCount > 0 &&
-        cartPeekVisible &&
-        !showActiveOrderPeek;
-
-    ref.listen<HomeNavItem>(customerMainTabIndexProvider, (previous, next) {
-      if (next != HomeNavItem.home) {
-        ref.read(homeScrollCartPeekProvider.notifier).reset();
-      }
-    });
-
     ref.listen<String?>(
       ordersProvider.select((state) => state.pendingReviewOrderId),
       (previous, next) {
@@ -197,12 +183,6 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
                   },
                 ),
               ),
-            _HomeViewCartPeek(
-              visible: showHomeViewCart,
-              itemCount: cart.totalItemCount,
-              priceLabel: CartFormatters.inr(cart.subtotal),
-              onTap: () => goToCart(context),
-            ),
             // Rebuild on every route change (the shell itself doesn't when
             // a page is pushed inside a tab) so the bar knows about it.
             ListenableBuilder(
@@ -213,18 +193,20 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
                     top is ImperativeRouteMatch &&
                     top.matches.uri.path == AppRoutes.shopsNearYou &&
                     top.matches.uri.queryParameters['lateNight'] == 'true';
-                return HomeBottomNav(
+                final onSubPage = !_tabRoots.contains(
+                  // `uri` stays on the tab root after a push; the top match
+                  // is the page actually showing.
+                  top.matchedLocation,
+                );
+                final showCart =
+                    !onSubPage &&
+                    (selected == HomeNavItem.home ||
+                        selected == HomeNavItem.search ||
+                        selected == HomeNavItem.categories);
+                final nav = HomeBottomNav(
                   selected: selected,
                   lateNightOpen: lateNightOpen,
-                  onSubPage: !_tabRoots.contains(
-                    // `uri` stays on the tab root after a push; the top match is
-                    // the page actually showing.
-                    router
-                        .routerDelegate
-                        .currentConfiguration
-                        .last
-                        .matchedLocation,
-                  ),
+                  onSubPage: onSubPage,
                   // Already on Late Night: tapping again does nothing.
                   onLateNightTap: lateNightOpen
                       ? () {}
@@ -250,52 +232,23 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
                     }
                   },
                 );
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FloatingCartPill(
+                      itemCount: showCart ? cart.totalItemCount : 0,
+                      priceLabel: CartFormatters.inr(cart.subtotal),
+                      imageUrl: cart.items.isEmpty
+                          ? null
+                          : cart.items.last.imageUrl,
+                      onTap: () => goToCart(context),
+                    ),
+                    nav,
+                  ],
+                );
               },
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HomeViewCartPeek extends StatelessWidget {
-  const _HomeViewCartPeek({
-    required this.visible,
-    required this.itemCount,
-    required this.priceLabel,
-    required this.onTap,
-  });
-
-  final bool visible;
-  final int itemCount;
-  final String priceLabel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    const duration = Duration(milliseconds: 320);
-    final showBar = visible && itemCount > 0;
-
-    return ClipRect(
-      child: AnimatedAlign(
-        duration: duration,
-        curve: showBar ? Curves.easeOutCubic : Curves.easeInCubic,
-        heightFactor: showBar ? 1 : 0,
-        alignment: Alignment.bottomCenter,
-        child: AnimatedSlide(
-          duration: duration,
-          curve: showBar ? Curves.easeOutCubic : Curves.easeInCubic,
-          offset: showBar ? Offset.zero : const Offset(0, 1),
-          child: IgnorePointer(
-            ignoring: !showBar,
-            child: ShopCatalogueViewCartBar(
-              key: const Key('home-view-cart-peek'),
-              itemCount: itemCount,
-              priceLabel: priceLabel,
-              onTap: onTap,
-            ),
-          ),
         ),
       ),
     );

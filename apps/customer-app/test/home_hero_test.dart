@@ -92,4 +92,29 @@ void main() {
     expect(tester.takeException(), isNull);
     await drain(tester);
   });
+
+  testWidgets('a loading banner still fills the width', (tester) async {
+    phone(tester);
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            // Loose constraints, as inside the hero's stack.
+            body: Stack(
+              children: [
+                HomeSponsoredBanner(
+                  headerInset: 200,
+                  contentHeight: 150,
+                  banners: [],
+                  isLoading: true,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byType(HomeSponsoredBanner)).width, 390);
+    await drain(tester);
+  });
 }

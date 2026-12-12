@@ -56,5 +56,8 @@ import '../../data/home_mock_data.dart';
         : HomeMockData.sponsoredBanners,
   );
 
-  return (banners: sponsoredBanners, isLoading: homeAds.isLoading);
+  return (
+    banners: sponsoredBanners,
+    isLoading: homeAds.isLoading && !homeAds.hasValue,
+  );
 }

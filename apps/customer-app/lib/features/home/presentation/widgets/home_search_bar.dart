@@ -8,8 +8,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../search/presentation/shop_qr_scanner_modal.dart';
-import '../../../search/presentation/widgets/search_bar_camera_search_icon.dart';
-import '../../../visual_search/presentation/visual_search_camera_modal.dart';
 
 class HomeSearchBar extends StatefulWidget {
   const HomeSearchBar({
@@ -18,14 +16,12 @@ class HomeSearchBar extends StatefulWidget {
     this.focusNode,
     this.onSubmitted,
     this.onChanged,
-    this.onCameraTap,
   });
 
   final TextEditingController controller;
   final FocusNode? focusNode;
   final ValueChanged<String>? onSubmitted;
   final ValueChanged<String>? onChanged;
-  final VoidCallback? onCameraTap;
 
   static double heightFor(BuildContext context) {
     final r = context.r;
@@ -191,17 +187,6 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
                 ..showSnackBar(
                   const SnackBar(content: Text('Voice search is coming soon')),
                 ),
-            ),
-            const _BarDivider(),
-            SearchBarCameraSearchIcon(
-              controller: widget.controller,
-              size: 32,
-              idleColor: AppColors.navy,
-              onCameraTap:
-                  widget.onCameraTap ??
-                  () => VisualSearchCameraModal.show(context),
-              onSearchTap: () =>
-                  widget.onSubmitted?.call(widget.controller.text),
             ),
             const _BarDivider(),
             _BarIcon(

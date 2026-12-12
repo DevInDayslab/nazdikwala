@@ -43,20 +43,21 @@ void main() {
     );
   }
 
-  testWidgets('square picture with ADD over its lower right corner', (
+  testWidgets('wide picture with the offer on it and ADD on its corner', (
     tester,
   ) async {
     await pump(tester, 0, 1);
     final image = tester.getRect(find.byType(HomeCardImage));
-    expect(image.width, 136);
-    expect(image.height, 136);
+    expect(image.width, 164);
+    expect(image.height, 148);
     final add = tester.getRect(find.byKey(const Key('home-trending-add')));
     expect(add.top, lessThan(image.bottom));
     expect(add.bottom, greaterThan(image.bottom));
     expect(add.center.dx, greaterThan(image.center.dx));
+    expect(image.contains(tester.getCenter(find.text('17% OFF'))), isTrue);
     expect(
-      tester.getTopLeft(find.text('17% OFF')).dy,
-      greaterThan(tester.getTopLeft(find.text('₹10')).dy),
+      tester.getTopLeft(find.text('₹10')).dy,
+      greaterThan(tester.getTopLeft(find.textContaining('rather long')).dy),
     );
   });
 

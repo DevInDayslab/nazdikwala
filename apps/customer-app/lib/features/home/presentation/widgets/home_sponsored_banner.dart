@@ -167,6 +167,8 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
     final contentPadding = EdgeInsets.only(top: widget.headerInset);
 
     return SizedBox(
+      // Full width even with no child (loading), whatever the parent allows.
+      width: double.infinity,
       height: widget.headerInset + widget.contentHeight,
       child: ValueListenableBuilder<Color>(
         valueListenable: _color,

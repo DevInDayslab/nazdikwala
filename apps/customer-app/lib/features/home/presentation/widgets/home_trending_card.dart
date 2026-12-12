@@ -25,30 +25,29 @@ class HomeTrendingCard extends StatelessWidget {
   final VoidCallback? onIncrement;
   final VoidCallback? onDecrement;
 
-  static double width(AppResponsive r) => r.rw(136);
+  static double width(AppResponsive r) => r.rw(164);
+  static double imageHeight(AppResponsive r) => r.rw(148);
 
-  /// Picture, half of the ADD button, then up to five lines of text.
+  /// Picture, half of the ADD button, a two-line name and the price.
   static double height(BuildContext context) {
     final r = context.r;
     final scaler = MediaQuery.textScalerOf(context);
     double line(double size) => scaler.scale(r.sp(size)) * 1.25;
-    return width(r) +
+    return imageHeight(r) +
         r.rw(15) +
-        r.rw(6) +
+        r.rw(4) +
+        line(15) * 2 +
         line(16) +
-        line(12) +
-        line(13) * 2 +
-        line(12) +
-        r.rw(10);
+        r.rw(8);
   }
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final w = width(r);
-    final control = r.rw(30);
+    final h = imageHeight(r);
+    final control = r.rw(32);
     final hasDiscount = item.discountPercent > 0;
-    final hasRating = item.rating > 0;
 
     return SizedBox(
       width: w,
@@ -60,19 +59,49 @@ class HomeTrendingCard extends StatelessWidget {
           children: [
             SizedBox(
               width: w,
-              height: w + control / 2,
+              height: h + control / 2,
               child: Stack(
                 children: [
                   HomeCardImage(
                     width: w,
-                    height: w,
+                    height: h,
                     imageColor: item.imageColor,
                     placeholderIcon: item.placeholderIcon,
                     imageUrl: item.imageUrl,
-                    borderRadius: BorderRadius.circular(r.rw(12)),
+                    borderRadius: BorderRadius.circular(r.rw(16)),
                   ),
+                  if (hasDiscount)
+                    Positioned(
+                      left: 0,
+                      top: r.rw(10),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: r.rw(8),
+                          vertical: r.rw(3),
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.navy.withValues(alpha: 0.86),
+                          borderRadius: BorderRadius.horizontal(
+                            right: Radius.circular(r.rw(8)),
+                          ),
+                        ),
+                        child: Text(
+                          '${item.discountPercent}% OFF',
+                          style: AppText.caption(
+                            context,
+                            color: Colors.white,
+                          ).copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  if (item.rating > 0)
+                    Positioned(
+                      left: r.rw(8),
+                      top: h - r.rw(11),
+                      child: _RatingPill(rating: item.rating),
+                    ),
                   Positioned(
-                    right: r.rw(6),
+                    right: r.rw(8),
                     bottom: 0,
                     child: _AddControl(
                       quantity: cartQuantity,
@@ -85,7 +114,13 @@ class HomeTrendingCard extends StatelessWidget {
                 ],
               ),
             ),
-            SizedBox(height: r.rw(6)),
+            SizedBox(height: r.rw(4)),
+            Text(
+              item.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.title(context),
+            ),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
@@ -95,7 +130,7 @@ class HomeTrendingCard extends StatelessWidget {
                 children: [
                   Text(item.salePrice, style: AppText.price(context)),
                   if (hasDiscount) ...[
-                    HGapPx(4),
+                    HGapPx(6),
                     Text(
                       item.originalPrice,
                       style: AppText.caption(
@@ -107,40 +142,41 @@ class HomeTrendingCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (hasDiscount)
-              Text(
-                '${item.discountPercent}% OFF',
-                style: AppText.caption(
-                  context,
-                  color: AppColors.brandOrange,
-                ).copyWith(fontWeight: FontWeight.w700),
-              ),
-            Text(
-              item.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.body(
-                context,
-                color: AppColors.navy,
-              ).copyWith(fontSize: r.sp(13), height: 1.25),
-            ),
-            if (hasRating)
-              Row(
-                children: [
-                  Icon(
-                    Icons.star_rounded,
-                    size: r.sp(13),
-                    color: AppColors.brandOrange,
-                  ),
-                  HGapPx(2),
-                  Text(
-                    item.rating.toStringAsFixed(1),
-                    style: AppText.caption(context),
-                  ),
-                ],
-              ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _RatingPill extends StatelessWidget {
+  const _RatingPill({required this.rating});
+
+  final double rating;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: r.rw(7), vertical: r.rw(2)),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1B6E3C),
+        borderRadius: BorderRadius.circular(r.rw(20)),
+        border: Border.all(color: Colors.white, width: 1.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            rating.toStringAsFixed(1),
+            style: AppText.caption(
+              context,
+              color: Colors.white,
+            ).copyWith(fontWeight: FontWeight.w700),
+          ),
+          HGapPx(2),
+          Icon(Icons.star_rounded, size: r.sp(12), color: Colors.white),
+        ],
       ),
     );
   }

@@ -51,7 +51,7 @@ class HomeCategoryRow extends StatelessWidget {
 
   static const _gap = 0.0;
   static const _minItemWidth = 64.0;
-  static const _pictureSize = 58.0;
+  static const _pictureSize = 48.0;
 
   static double _itemWidthFor(BuildContext context, int count) {
     final r = context.r;

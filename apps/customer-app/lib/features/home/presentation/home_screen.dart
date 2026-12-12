@@ -16,7 +16,6 @@ import '../../products/presentation/product_navigation.dart';
 import '../../search/application/search_provider.dart';
 import '../../search/data/search_models.dart';
 import '../../shops/presentation/shop_navigation.dart';
-import '../../visual_search/presentation/visual_search_camera_modal.dart';
 import '../application/home_scroll_peek_provider.dart';
 import 'widgets/home_banner_source.dart';
 import 'widgets/home_bottom_nav.dart';
@@ -179,7 +178,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     child: CustomScrollView(
                       controller: _scrollController,
                       physics: const AlwaysScrollableScrollPhysics(
-                        parent: BouncingScrollPhysics(),
+                        parent: ClampingScrollPhysics(),
                       ),
                       slivers: [
                         SliverPersistentHeader(
@@ -288,7 +287,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         focusNode: _searchFocus,
         onSubmitted: _submit,
         onChanged: _onSearchChanged,
-        onCameraTap: () => VisualSearchCameraModal.show(context),
       ),
     ),
   );

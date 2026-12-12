@@ -45,7 +45,7 @@ class HomeFolderTabsPanel extends StatefulWidget {
   final Widget child;
 
   static const tabHeight = 68.0;
-  static const heroTabHeight = 88.0;
+  static const heroTabHeight = 80.0;
   static const _minHeroTabWidth = 104.0;
   static const _minTabWidth = 140.0;
   static const _panelRadius = 26.0;
@@ -357,7 +357,7 @@ class _FolderTabContent extends StatelessWidget {
         : selected
         ? Colors.white
         : AppColors.navy;
-    final size = r.rw(onHero ? 44 : HomeFolderTabsPanel._imageSize);
+    final size = r.rw(onHero ? 36 : HomeFolderTabsPanel._imageSize);
     final picture = SizedBox.square(
       dimension: size,
       child: tab.imageAsset == null

@@ -24,7 +24,6 @@ import '../../products/presentation/product_navigation.dart';
 import '../../profile/application/profile_provider.dart';
 import '../../search/application/search_provider.dart';
 import '../../search/data/search_models.dart';
-import '../../visual_search/presentation/visual_search_camera_modal.dart';
 import '../data/shops_mock_data.dart';
 import '../data/shops_models.dart';
 import 'widgets/shops_cards.dart';
@@ -366,8 +365,6 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
                           focusNode: _searchFocus,
                           onSubmitted: _submitSearch,
                           onChanged: _onSearchChanged,
-                          onCameraTap: () =>
-                              VisualSearchCameraModal.show(context),
                         ),
                       ),
                       VGapPx(12),
