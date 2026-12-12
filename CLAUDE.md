@@ -24,12 +24,23 @@
 - Maintain accessible contrast and touch targets.
 - Use subtle, purposeful animations.
 
+## Testing and Token Use
+- Visual, hands-on testing in the simulator is the primary way to verify UI work.
+- Do not write new or long automated tests unless the user asks for them. A short
+  test is acceptable only for risky business logic (money, cart, orders, auth)
+  that cannot be checked by using the app.
+- Run only the existing tests that cover the changed code, not the full suite. If
+  a change breaks one, fix it with the smallest possible edit.
+- Save tokens: keep command output short, and take only the screenshots needed to
+  check the change.
+
 ## Mandatory Quality Assurance
 After implementing a screen:
 1. Run dart format.
 2. Run flutter analyze.
-3. Run relevant Flutter tests.
-4. Launch the screen in a simulator.
+3. Launch the screen in a simulator.
+4. Use it by hand: tap through the icons, buttons and options that changed and
+   confirm each one looks right and does what it should.
 5. Capture and inspect screenshots.
 6. Identify and fix visual inconsistencies.
 7. Repeat until the screen meets the design requirements.
