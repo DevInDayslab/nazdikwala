@@ -7,6 +7,7 @@ import '../../../products/presentation/widgets/product_tile.dart';
 import '../../../products/presentation/product_navigation.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/widgets/app_loader.dart';
 import '../../../cart/application/cart_provider.dart';
 import '../../../cart/presentation/cart_navigation.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
@@ -854,43 +855,7 @@ class _ShopProductsSkeleton extends StatelessWidget {
   const _ShopProductsSkeleton();
 
   @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Padding(
-      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-      child: Row(
-        children: [
-          for (var i = 0; i < 4; i++) ...[
-            if (i > 0) HGapPx(10),
-            Expanded(
-              child: Column(
-                children: [
-                  AspectRatio(
-                    aspectRatio: 1,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AppColors.background,
-                        borderRadius: BorderRadius.circular(r.rw(16)),
-                      ),
-                    ),
-                  ),
-                  VGapPx(8),
-                  Container(
-                    height: r.rh(10),
-                    decoration: BoxDecoration(
-                      color: AppColors.border,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const AppLoader();
 }
 
 class _ShopMenuCarousel extends StatefulWidget {

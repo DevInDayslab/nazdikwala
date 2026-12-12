@@ -122,7 +122,7 @@ void main() {
         isA<DeviceLocationException>().having(
           (error) => error.message,
           'message',
-          'Could not detect your current location',
+          'Could not detect your location. Try again or choose manually.',
         ),
       ),
     );
@@ -192,7 +192,7 @@ void main() {
     expect(requested, isFalse);
   });
 
-  test('GPS request uses a 20 second timeLimit', () async {
+  test('GPS request uses a 10 second timeLimit', () async {
     Duration? timeLimit;
     final service = _service(
       lastKnown: null,
@@ -204,7 +204,7 @@ void main() {
 
     await service.readDevicePosition();
 
-    expect(timeLimit, const Duration(seconds: 20));
+    expect(timeLimit, const Duration(seconds: 10));
   });
 
   test('maps disabled GPS to a service-disabled failure', () async {

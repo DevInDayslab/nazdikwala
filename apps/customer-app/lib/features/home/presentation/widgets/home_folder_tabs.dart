@@ -33,6 +33,7 @@ class HomeFolderTabsPanel extends StatefulWidget {
     required this.child,
     this.onHero = false,
     this.heroColor,
+    this.minTabWidth,
   });
 
   /// Over hero artwork: pictures above names, no panel of its own. The
@@ -43,6 +44,9 @@ class HomeFolderTabsPanel extends StatefulWidget {
   final List<HomeFolderTab> tabs;
   final int selectedIndex;
   final Widget child;
+
+  /// Narrowest a tab may get before the row scrolls.
+  final double? minTabWidth;
 
   static const tabHeight = 68.0;
   static const heroTabHeight = 80.0;
@@ -146,9 +150,10 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
             available: _viewport,
             count: tabs.length,
             minItemWidth: r.rw(
-              onHero
-                  ? HomeFolderTabsPanel._minHeroTabWidth
-                  : HomeFolderTabsPanel._minTabWidth,
+              widget.minTabWidth ??
+                  (onHero
+                      ? HomeFolderTabsPanel._minHeroTabWidth
+                      : HomeFolderTabsPanel._minTabWidth),
             ),
           );
           final total = _tabWidth * tabs.length;
@@ -361,7 +366,7 @@ class _FolderTabContent extends StatelessWidget {
     final picture = SizedBox.square(
       dimension: size,
       child: tab.imageAsset == null
-          ? Icon(tab.icon, size: size * 0.75, color: textColor)
+          ? Icon(tab.icon, size: size * 0.68, color: textColor)
           : Image.asset(
               tab.imageAsset!,
               fit: BoxFit.contain,

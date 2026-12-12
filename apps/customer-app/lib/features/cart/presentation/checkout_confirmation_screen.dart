@@ -136,10 +136,7 @@ class _CheckoutConfirmationScreenState
     if (_order == null && _loadError == null) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 8),
-        child: SizedBox(
-          height: 180,
-          child: SkeletonListBody(itemCount: 3, showAvatar: false),
-        ),
+        child: SizedBox(height: 180, child: SkeletonListBody()),
       );
     }
     if (_order == null) {

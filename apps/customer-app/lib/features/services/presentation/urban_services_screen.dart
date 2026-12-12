@@ -241,8 +241,7 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
                 children: [
                   vendorsAsync.when(
                     skipLoadingOnReload: true,
-                    loading: () =>
-                        const SkeletonListBody(itemCount: 4, shrinkWrap: true),
+                    loading: () => const SkeletonListBody(),
                     error: (_, _) => const Padding(
                       padding: EdgeInsets.all(24),
                       child: Text('Unable to load service providers'),

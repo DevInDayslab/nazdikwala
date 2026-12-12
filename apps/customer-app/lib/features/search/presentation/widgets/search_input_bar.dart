@@ -17,6 +17,12 @@ class SearchInputBar extends StatefulWidget {
     this.onChanged,
     this.onCameraTap,
     this.onQrTap,
+    this.hints = const [
+      'Search Products',
+      'Search Services',
+      'Search Jobs',
+      'Search Shops',
+    ],
   });
 
   final TextEditingController controller;
@@ -26,18 +32,14 @@ class SearchInputBar extends StatefulWidget {
   final VoidCallback? onCameraTap;
   final VoidCallback? onQrTap;
 
+  /// Placeholder texts, cycled when there is more than one.
+  final List<String> hints;
+
   @override
   State<SearchInputBar> createState() => _SearchInputBarState();
 }
 
 class _SearchInputBarState extends State<SearchInputBar> {
-  static const _placeholders = [
-    'Search Products',
-    'Search Services',
-    'Search Jobs',
-    'Search Shops',
-  ];
-
   static const _cycleDuration = Duration(seconds: 2);
   static const _animationDuration = Duration(milliseconds: 350);
 
@@ -48,9 +50,9 @@ class _SearchInputBarState extends State<SearchInputBar> {
   void initState() {
     super.initState();
     _timer = Timer.periodic(_cycleDuration, (_) {
-      if (!mounted) return;
+      if (!mounted || widget.hints.length < 2) return;
       setState(() {
-        _index = (_index + 1) % _placeholders.length;
+        _index = (_index + 1) % widget.hints.length;
       });
     });
   }
@@ -137,8 +139,10 @@ class _SearchInputBarState extends State<SearchInputBar> {
                               );
                             },
                             child: Text(
-                              _placeholders[_index],
-                              key: ValueKey(_index),
+                              widget.hints[_index % widget.hints.length],
+                              key: ValueKey(
+                                widget.hints[_index % widget.hints.length],
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: placeholderStyle,

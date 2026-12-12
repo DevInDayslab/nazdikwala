@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/theme/app_text.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../data/search_models.dart';
 
@@ -138,12 +139,7 @@ class ExploreSectionHeader extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.figtree(
-                fontSize: r.sp(20),
-                fontWeight: FontWeight.w800,
-                color: AppColors.navy,
-                letterSpacing: -0.3,
-              ),
+              style: AppText.headline(context),
             ),
           ),
           if (onSeeAll != null)
@@ -156,9 +152,8 @@ class ExploreSectionHeader extends StatelessWidget {
                   children: [
                     Text(
                       'See all',
-                      style: GoogleFonts.figtree(
-                        fontSize: r.sp(14),
-                        fontWeight: FontWeight.w600,
+                      style: AppText.label(
+                        context,
                         color: AppColors.brandOrange,
                       ),
                     ),
@@ -228,12 +223,7 @@ class ExploreNewNearbyRow extends StatelessWidget {
                     maxLines: 2,
                     textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.figtree(
-                      fontSize: r.sp(12),
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.navy,
-                      height: 1.25,
-                    ),
+                    style: AppText.caption(context, color: AppColors.navy),
                   ),
                 ],
               ),
@@ -410,7 +400,7 @@ class _FavoriteButton extends StatelessWidget {
 }
 
 /// Featured shop: large cover with offer and favourite, then avatar, name,
-/// category and distance, rating and open status, and a navy CTA.
+/// category and distance, rating and open status. The whole card opens the shop.
 class ExploreShopCard extends StatelessWidget {
   const ExploreShopCard({
     super.key,
@@ -511,17 +501,6 @@ class ExploreShopCard extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      ClipOval(
-                        child: HomeCardImage(
-                          width: r.rw(48),
-                          height: r.rw(48),
-                          imageColor: tile.imageColor,
-                          placeholderIcon: tile.placeholderIcon,
-                          imageUrl: tile.imageUrl,
-                          borderRadius: BorderRadius.zero,
-                        ),
-                      ),
-                      HGapPx(10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -530,12 +509,7 @@ class ExploreShopCard extends StatelessWidget {
                               tile.headerTitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.figtree(
-                                fontSize: r.sp(16),
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.navy,
-                                height: 1.2,
-                              ),
+                              style: AppText.title(context),
                             ),
                             if (meta.isNotEmpty) ...[
                               VGapPx(2),
@@ -543,11 +517,7 @@ class ExploreShopCard extends StatelessWidget {
                                 meta,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.figtree(
-                                  fontSize: r.sp(12),
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.textSecondary,
-                                ),
+                                style: AppText.caption(context),
                               ),
                             ],
                             if (hasRating || tile.isOpen != null) ...[
@@ -579,54 +549,16 @@ class ExploreShopCard extends StatelessWidget {
                         ),
                       ),
                       HGapPx(8),
-                      _NavyPillButton(label: tile.ctaText, onTap: onTap),
+                      Icon(
+                        LucideIcons.chevronRight,
+                        size: r.iconMd,
+                        color: AppColors.textMuted,
+                      ),
                     ],
                   ),
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NavyPillButton extends StatelessWidget {
-  const _NavyPillButton({required this.label, this.onTap});
-
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    return Material(
-      color: AppColors.navy,
-      borderRadius: BorderRadius.circular(r.rw(22)),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(r.rw(22)),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(9), r.rw(10), r.rh(9)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: GoogleFonts.figtree(
-                  fontSize: r.sp(13),
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
-              ),
-              HGapPx(4),
-              Icon(
-                LucideIcons.chevronRight,
-                size: r.sp(16),
-                color: Colors.white,
-              ),
-            ],
           ),
         ),
       ),
@@ -761,12 +693,7 @@ class ExploreProductCard extends StatelessWidget {
                         tile.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.figtree(
-                          fontSize: r.sp(13),
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.navy,
-                          height: 1.25,
-                        ),
+                        style: AppText.label(context, color: AppColors.navy),
                       ),
                       if ((tile.rating ?? 0) > 0) ...[
                         VGapPx(3),
@@ -786,11 +713,7 @@ class ExploreProductCard extends StatelessWidget {
                           ].join(' • '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.figtree(
-                            fontSize: r.sp(12),
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.textSecondary,
-                          ),
+                          style: AppText.caption(context),
                         ),
                       ],
                       if (price != null) ...[
@@ -804,11 +727,7 @@ class ExploreProductCard extends StatelessWidget {
                                 price,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.figtree(
-                                  fontSize: r.sp(16),
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.navy,
-                                ),
+                                style: AppText.price(context),
                               ),
                             ),
                             if (tile.originalPrice != null &&
@@ -819,12 +738,13 @@ class ExploreProductCard extends StatelessWidget {
                                   tile.originalPrice!,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.figtree(
-                                    fontSize: r.sp(11),
-                                    fontWeight: FontWeight.w500,
-                                    color: AppColors.textMuted,
-                                    decoration: TextDecoration.lineThrough,
-                                  ),
+                                  style:
+                                      AppText.caption(
+                                        context,
+                                        color: AppColors.textMuted,
+                                      ).copyWith(
+                                        decoration: TextDecoration.lineThrough,
+                                      ),
                                 ),
                               ),
                             ],
@@ -836,33 +756,35 @@ class ExploreProductCard extends StatelessWidget {
                           tile.offer!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.figtree(
-                            fontSize: r.sp(12),
-                            fontWeight: FontWeight.w700,
+                          style: AppText.caption(
+                            context,
                             color: AppColors.brandOrange,
                           ),
                         ),
                       ],
                       const Spacer(),
-                      Container(
-                        width: double.infinity,
-                        padding: EdgeInsets.symmetric(vertical: r.rh(5)),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(r.rw(18)),
-                          border: Border.all(color: AppColors.navy, width: 1.2),
-                        ),
-                        child: Text(
-                          tile.ctaText,
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.figtree(
-                            fontSize: r.sp(12),
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.navy,
+                      if (isProduct)
+                        Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.symmetric(vertical: r.rh(5)),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(r.rw(18)),
+                            border: Border.all(
+                              color: AppColors.navy,
+                              width: 1.2,
+                            ),
+                          ),
+                          child: Text(
+                            tile.ctaText,
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.caption(
+                              context,
+                              color: AppColors.navy,
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),

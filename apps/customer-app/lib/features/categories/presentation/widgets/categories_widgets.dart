@@ -6,7 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
-import '../../../../core/widgets/skeleton.dart';
+import '../../../../core/widgets/app_loader.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../../home/presentation/widgets/home_category_row.dart';
 import '../../../home/presentation/widgets/home_folder_tabs.dart';
@@ -542,95 +542,8 @@ class CategoriesBrowseSkeleton extends StatelessWidget {
   const CategoriesBrowseSkeleton({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    final tileWidth = CategoriesTileRow.itemWidthFor(context);
-    final tileRowHeight = CategoriesTileRow.heightFor(context);
-    final spotlightHeight = CategoriesSpotlightRow.cardHeightFor(context);
-    final spotlightWidth = CategoriesSpotlightRow.cardWidthFor(context);
-
-    return SkeletonPulse(
-      child: Column(
-        key: const Key('categories-browse-skeleton'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var section = 0; section < 3; section++) ...[
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                r.homePadding.left,
-                r.rh(22),
-                r.homePadding.left,
-                r.rh(12),
-              ),
-              child: SkeletonBar(
-                height: r.rh(18),
-                width: r.rw(128 + section * 24.0),
-                radius: 4,
-              ),
-            ),
-            SizedBox(
-              height: tileRowHeight,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const NeverScrollableScrollPhysics(),
-                padding: EdgeInsets.symmetric(horizontal: r.homePadding.left),
-                itemCount: 4,
-                separatorBuilder: (_, _) => HGapPx(10),
-                itemBuilder: (_, _) {
-                  return SizedBox(
-                    width: tileWidth,
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: SkeletonBar(
-                            height: double.infinity,
-                            radius: r.rw(16),
-                          ),
-                        ),
-                        VGapPx(6),
-                        SkeletonBar(
-                          height: r.rh(11),
-                          width: r.rw(52),
-                          radius: 4,
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              r.homePadding.left,
-              r.rh(22),
-              r.homePadding.left,
-              r.rh(12),
-            ),
-            child: SkeletonBar(height: r.rh(18), width: r.rw(168), radius: 4),
-          ),
-          SizedBox(
-            height: spotlightHeight,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: EdgeInsets.symmetric(horizontal: r.homePadding.left),
-              itemCount: 3,
-              separatorBuilder: (_, _) => HGapPx(10),
-              itemBuilder: (_, _) {
-                return SkeletonBar(
-                  height: spotlightHeight,
-                  width: spotlightWidth,
-                  radius: r.rw(16),
-                );
-              },
-            ),
-          ),
-          VGapPx(28),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      const AppLoader(key: Key('categories-browse-skeleton'));
 }
 
 class _CategoryFillImage extends StatelessWidget {

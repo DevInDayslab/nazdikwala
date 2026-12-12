@@ -303,7 +303,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               CheckoutHeader(onBack: () => popOrGoHome(context)),
               VGapPx(12),
               CheckoutOrderSummaryCard(group: group),
-              const Expanded(child: SkeletonListBody(showAvatar: false)),
+              const Expanded(child: SkeletonListBody()),
               CheckoutBottomBar(
                 totalPayable: group.itemTotal,
                 selectedMethod: _paymentMethod,

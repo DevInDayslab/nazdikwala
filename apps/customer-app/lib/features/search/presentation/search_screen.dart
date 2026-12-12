@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -247,6 +248,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       child: SearchInputBar(
         controller: _controller,
         focusNode: _focusNode,
+        hints: [_searchHint(_selectedChip)],
         onSubmitted: _submit,
         onChanged: _onQueryChanged,
         onCameraTap: () => VisualSearchCameraModal.show(context),
@@ -254,40 +256,44 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       ),
     );
 
-    return SafeArea(
-      bottom: false,
-      child: NestedScrollView(
-        physics: const BouncingScrollPhysics(),
-        floatHeaderSlivers: true,
-        headerSliverBuilder: (context, innerBoxIsScrolled) => [
-          SliverPersistentHeader(
-            pinned: true,
-            floating: true,
-            delegate: ExploreHeaderDelegate(
-              vsync: this,
-              tabs: _exploreFolderTabs(),
-              selectedIndex: ExploreChipId.values.indexOf(_selectedChip),
-              searchBar: searchBar,
-              maxExtent: ExploreHeaderDelegate.maxExtentFor(context),
-              minExtent: ExploreHeaderDelegate.minExtentFor(context),
-            ),
-          ),
-          if (isPremium)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.only(top: context.r.rh(10)),
-                child: PremiumRadiusChips(
-                  selectedMeters: ref.watch(premiumRadiusMetersProvider),
-                  onSelected: (meters) => ref
-                      .read(premiumRadiusMetersProvider.notifier)
-                      .setRadiusMeters(meters),
-                ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Home leaves light icons behind, which vanish on this white page.
+      value: SystemUiOverlayStyle.dark,
+      child: SafeArea(
+        bottom: false,
+        child: NestedScrollView(
+          physics: const BouncingScrollPhysics(),
+          floatHeaderSlivers: true,
+          headerSliverBuilder: (context, innerBoxIsScrolled) => [
+            SliverPersistentHeader(
+              pinned: true,
+              floating: true,
+              delegate: ExploreHeaderDelegate(
+                vsync: this,
+                tabs: _exploreFolderTabs(),
+                selectedIndex: ExploreChipId.values.indexOf(_selectedChip),
+                searchBar: searchBar,
+                maxExtent: ExploreHeaderDelegate.maxExtentFor(context),
+                minExtent: ExploreHeaderDelegate.minExtentFor(context),
               ),
             ),
-        ],
-        body: ListenableBuilder(
-          listenable: Listenable.merge([_controller, _focusNode]),
-          builder: (context, _) => _buildSearchBody(context),
+            if (isPremium)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.only(top: context.r.rh(10)),
+                  child: PremiumRadiusChips(
+                    selectedMeters: ref.watch(premiumRadiusMetersProvider),
+                    onSelected: (meters) => ref
+                        .read(premiumRadiusMetersProvider.notifier)
+                        .setRadiusMeters(meters),
+                  ),
+                ),
+              ),
+          ],
+          body: ListenableBuilder(
+            listenable: Listenable.merge([_controller, _focusNode]),
+            builder: (context, _) => _buildSearchBody(context),
+          ),
         ),
       ),
     );
@@ -495,6 +501,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
         );
     }
   }
+
+  String _searchHint(ExploreChipId chip) => switch (chip) {
+    ExploreChipId.all => 'Search shops, products, services',
+    ExploreChipId.shops => 'Search shops',
+    ExploreChipId.products => 'Search products',
+    ExploreChipId.food => 'Search food and restaurants',
+    ExploreChipId.services => 'Search services',
+  };
 
   List<HomeFolderTab> _exploreFolderTabs() {
     HomeFolderTab tab(ExploreChipId id, String label, {String? asset}) =>

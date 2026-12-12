@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/app_loader.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../data/search_mock_data.dart';
 import '../../data/search_models.dart';
@@ -357,124 +358,8 @@ class ExploreSkeletonList extends StatelessWidget {
   const ExploreSkeletonList({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return ListView.builder(
-      key: const Key('explore-skeleton'),
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.only(
-        bottom: r.rh(12) + MediaQuery.paddingOf(context).bottom,
-      ),
-      itemCount: 4,
-      itemBuilder: (context, index) => const _ExploreSkeletonCard(),
-    );
-  }
-}
-
-class _ExploreSkeletonCard extends StatefulWidget {
-  const _ExploreSkeletonCard();
-
-  @override
-  State<_ExploreSkeletonCard> createState() => _ExploreSkeletonCardState();
-}
-
-class _ExploreSkeletonCardState extends State<_ExploreSkeletonCard>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    final radius = BorderRadius.circular(r.radiusXl);
-
-    return FadeTransition(
-      opacity: Tween<double>(begin: 0.45, end: 1).animate(_controller),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          r.screenPadding.left,
-          r.rh(6),
-          r.screenPadding.right,
-          r.rh(14),
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(color: AppColors.navySoft),
-          ),
-          child: Column(
-            children: [
-              Container(
-                height: r.rh(170),
-                decoration: BoxDecoration(
-                  color: AppColors.navySoft,
-                  borderRadius: BorderRadius.vertical(top: radius.topLeft),
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.all(r.rw(12)),
-                child: Row(
-                  children: [
-                    Container(
-                      width: r.rw(46),
-                      height: r.rw(46),
-                      decoration: const BoxDecoration(
-                        color: AppColors.navySoft,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    HGapPx(10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _bar(r.rw(150), r.rh(12)),
-                          VGapPx(8),
-                          _bar(r.rw(96), r.rh(10)),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      width: r.rw(96),
-                      height: r.rh(36),
-                      decoration: BoxDecoration(
-                        color: AppColors.navySoft,
-                        borderRadius: BorderRadius.circular(r.rw(20)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _bar(double width, double height) => Container(
-    width: width,
-    height: height,
-    decoration: BoxDecoration(
-      color: AppColors.navySoft,
-      borderRadius: BorderRadius.circular(6),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      const AppLoader(key: Key('explore-skeleton'));
 }
 
 class _ExploreEmpty extends StatelessWidget {

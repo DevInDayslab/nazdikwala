@@ -97,6 +97,7 @@ class ExploreHeaderDelegate extends SliverPersistentHeaderDelegate {
                       child: Padding(
                         padding: EdgeInsets.only(top: context.r.rh(8)),
                         child: HomeFolderTabsPanel(
+                          minTabWidth: 88,
                           tabs: tabs,
                           selectedIndex: selectedIndex,
                           child: searchBar,

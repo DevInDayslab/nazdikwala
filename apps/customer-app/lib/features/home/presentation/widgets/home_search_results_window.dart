@@ -95,7 +95,7 @@ class HomeSearchResultsWindow extends StatelessWidget {
             ),
             Divider(height: 1, color: AppColors.border.withValues(alpha: 0.8)),
             if (isLoading)
-              const SizedBox(height: 220, child: SkeletonListBody(itemCount: 3))
+              const SizedBox(height: 220, child: SkeletonListBody())
             else if (errorMessage != null)
               Padding(
                 padding: EdgeInsets.fromLTRB(

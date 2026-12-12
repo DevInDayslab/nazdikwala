@@ -28,14 +28,8 @@ class OtpScreen extends ConsumerStatefulWidget {
 class _OtpScreenState extends ConsumerState<OtpScreen> {
   static const _otpLength = AppConstants.otpLength;
 
-  late final List<TextEditingController> _controllers = List.generate(
-    _otpLength,
-    (_) => TextEditingController(),
-  );
-  late final List<FocusNode> _focusNodes = List.generate(
-    _otpLength,
-    (_) => FocusNode(),
-  );
+  final _codeController = TextEditingController();
+  final _codeFocusNode = FocusNode();
   int _secondsRemaining = 30;
   Timer? _timer;
   String? _errorMessage;
@@ -46,26 +40,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   void initState() {
     super.initState();
     _startTimer();
-    for (var i = 0; i < _otpLength; i++) {
-      final index = i;
-      _focusNodes[index].onKeyEvent = (node, event) {
-        if (event is! KeyDownEvent ||
-            event.logicalKey != LogicalKeyboardKey.backspace) {
-          return KeyEventResult.ignored;
-        }
-
-        if (_controllers[index].text.isEmpty && index > 0) {
-          _controllers[index - 1].clear();
-          _focusNodes[index - 1].requestFocus();
-          setState(() => _errorMessage = null);
-          return KeyEventResult.handled;
-        }
-
-        return KeyEventResult.ignored;
-      };
-    }
+    _codeFocusNode.addListener(() => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _focusNodes.first.requestFocus();
+      _codeFocusNode.requestFocus();
     });
   }
 
@@ -84,62 +61,22 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   @override
   void dispose() {
     _timer?.cancel();
-    for (final controller in _controllers) {
-      controller.dispose();
-    }
-    for (final node in _focusNodes) {
-      node.dispose();
-    }
+    _codeController.dispose();
+    _codeFocusNode.dispose();
     super.dispose();
   }
 
-  String get _otp => _controllers.map((c) => c.text).join();
+  String get _otp => _codeController.text;
 
   void _clearOtp() {
-    for (final controller in _controllers) {
-      controller.clear();
-    }
+    _codeController.clear();
     setState(() => _errorMessage = null);
-    _focusNodes.first.requestFocus();
+    _codeFocusNode.requestFocus();
   }
 
-  void _onDigitChanged(int index, String value) {
-    if (value.length > 1) {
-      final digits = value.replaceAll(RegExp(r'\D'), '');
-      if (digits.isEmpty) {
-        _controllers[index].clear();
-        return;
-      }
-      if (digits.length < _otpLength) {
-        // Typing over a filled box: keep only the newly typed digit.
-        _controllers[index].text = digits[digits.length - 1];
-        if (index < _otpLength - 1) _focusNodes[index + 1].requestFocus();
-      } else {
-        // Autofill / paste of the full code: spread across every box.
-        for (var i = 0; i < _otpLength; i++) {
-          _controllers[i].text = digits[i];
-        }
-        _focusNodes[_otpLength - 1].requestFocus();
-      }
-      setState(() => _errorMessage = null);
-      if (_otp.length == _otpLength) _verifyOtp();
-      return;
-    }
-
-    if (value.isEmpty) {
-      setState(() => _errorMessage = null);
-      return;
-    }
-
-    if (index < _otpLength - 1) {
-      _focusNodes[index + 1].requestFocus();
-    }
-
+  void _onCodeChanged(String value) {
     setState(() => _errorMessage = null);
-
-    if (_otp.length == _otpLength) {
-      _verifyOtp();
-    }
+    if (value.length == _otpLength) _verifyOtp();
   }
 
   Future<void> _verifyOtp() async {
@@ -265,7 +202,6 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     final phone = ref.watch(onboardingProvider).phoneNumber;
     final formattedPhone =
         '${AppConstants.countryCode} ${phone.substring(0, 5)} ${phone.substring(5)}';
-    final boxGap = r.rw(10);
 
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
@@ -331,80 +267,11 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                         ),
                       ),
                       VGapPx(32),
-                      AutofillGroup(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: List.generate(_otpLength, (index) {
-                            final hasError = _errorMessage != null;
-
-                            return SizedBox(
-                              width:
-                                  r.rw(48) +
-                                  (index < _otpLength - 1 ? boxGap : 0),
-                              child: Padding(
-                                padding: EdgeInsets.only(
-                                  right: index < _otpLength - 1 ? boxGap : 0,
-                                ),
-                                child: TextField(
-                                  controller: _controllers[index],
-                                  focusNode: _focusNodes[index],
-                                  textAlign: TextAlign.center,
-                                  keyboardType: TextInputType.number,
-                                  autofillHints: const [
-                                    AutofillHints.oneTimeCode,
-                                  ],
-                                  style: TextStyle(
-                                    fontSize: r.sp(20),
-                                    fontWeight: FontWeight.w700,
-                                    color: hasError
-                                        ? AppColors.error
-                                        : AppColors.textPrimary,
-                                  ),
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                    LengthLimitingTextInputFormatter(
-                                      _otpLength,
-                                    ),
-                                  ],
-                                  decoration: InputDecoration(
-                                    counterText: '',
-                                    contentPadding: EdgeInsets.symmetric(
-                                      vertical: r.rh(10),
-                                    ),
-                                    enabledBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        r.radiusSm,
-                                      ),
-                                      borderSide: BorderSide(
-                                        color: hasError
-                                            ? AppColors.error
-                                            : AppColors.inputBorder,
-                                        width: hasError ? 1.5 : 1,
-                                      ),
-                                    ),
-                                    focusedBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        r.radiusSm,
-                                      ),
-                                      borderSide: BorderSide(
-                                        color: hasError
-                                            ? AppColors.error
-                                            : AppColors.brandOrange,
-                                        width: 2,
-                                      ),
-                                    ),
-                                  ),
-                                  onChanged: (value) =>
-                                      _onDigitChanged(index, value),
-                                  onTap: () => _controllers[index].selection =
-                                      TextSelection.collapsed(
-                                        offset: _controllers[index].text.length,
-                                      ),
-                                ),
-                              ),
-                            );
-                          }),
-                        ),
+                      _CodeBoxes(
+                        controller: _codeController,
+                        focusNode: _codeFocusNode,
+                        hasError: _errorMessage != null,
+                        onChanged: _onCodeChanged,
                       ),
                       if (_errorMessage != null) ...[
                         VGapPx(12),
@@ -509,6 +376,108 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Six digit boxes drawn over one invisible text field, so the on-screen
+/// keyboard's backspace, paste and code autofill all work as in any field.
+class _CodeBoxes extends StatelessWidget {
+  const _CodeBoxes({
+    required this.controller,
+    required this.focusNode,
+    required this.hasError,
+    required this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final bool hasError;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    const length = AppConstants.otpLength;
+    final code = controller.text;
+    final active = code.length.clamp(0, length - 1);
+
+    return Stack(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < length; i++) ...[
+              if (i > 0) SizedBox(width: r.rw(10)),
+              _box(context, i, code, focusNode.hasFocus && i == active),
+            ],
+          ],
+        ),
+        Positioned.fill(
+          child: AutofillGroup(
+            child: TextField(
+              controller: controller,
+              focusNode: focusNode,
+              expands: true,
+              maxLines: null,
+              keyboardType: TextInputType.number,
+              autofillHints: const [AutofillHints.oneTimeCode],
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(length),
+              ],
+              showCursor: false,
+              style: const TextStyle(color: Colors.transparent),
+              decoration: const InputDecoration(
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+              ),
+              onChanged: onChanged,
+              // Editing always happens at the end of the code.
+              onTap: () => controller.selection = TextSelection.collapsed(
+                offset: controller.text.length,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _box(BuildContext context, int index, String code, bool active) {
+    final r = context.r;
+    final color = hasError
+        ? AppColors.error
+        : active
+        ? AppColors.brandOrange
+        : AppColors.inputBorder;
+
+    return Container(
+      key: Key('otp-box-$index'),
+      width: r.rw(48),
+      padding: EdgeInsets.symmetric(vertical: r.rh(10)),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(r.radiusSm),
+        border: Border.all(
+          color: color,
+          width: active
+              ? 2
+              : hasError
+              ? 1.5
+              : 1,
+        ),
+      ),
+      child: Text(
+        index < code.length ? code[index] : '',
+        style: TextStyle(
+          fontSize: r.sp(20),
+          fontWeight: FontWeight.w700,
+          color: hasError ? AppColors.error : AppColors.textPrimary,
         ),
       ),
     );

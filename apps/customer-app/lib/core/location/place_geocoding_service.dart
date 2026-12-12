@@ -73,10 +73,10 @@ class PlatformPlaceGeocodingService implements PlaceGeocodingService {
     required double longitude,
   }) async {
     try {
-      final places = await _geocoding.placemarkFromCoordinates(
-        latitude,
-        longitude,
-      );
+      // The platform geocoder can stay silent on a poor network.
+      final places = await _geocoding
+          .placemarkFromCoordinates(latitude, longitude)
+          .timeout(const Duration(seconds: 8));
       if (places.isEmpty) {
         return _coordinateFallback(latitude, longitude);
       }
