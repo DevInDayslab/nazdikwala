@@ -48,8 +48,7 @@ class AppResponsive {
 
   /// Horizontal page gutter used across screens.
   /// Matches the home feed (~12 design px on a 390-wide layout).
-  EdgeInsets get screenPadding =>
-      EdgeInsets.symmetric(horizontal: w(0.03075));
+  EdgeInsets get screenPadding => EdgeInsets.symmetric(horizontal: w(0.03075));
 
   /// Same as [screenPadding]. Kept for existing home-feed call sites.
   EdgeInsets get homePadding => screenPadding;
@@ -84,49 +83,47 @@ class AppResponsive {
   double get iconMd => sp(20);
   double get iconLg => sp(28);
 
-  TextStyle get titleLarge => GoogleFonts.inter(
-        fontSize: sp(26),
-        fontWeight: FontWeight.w800,
-        color: AppColors.textPrimary,
-        height: 1.2,
-      );
+  TextStyle get titleLarge => GoogleFonts.figtree(
+    fontSize: sp(26),
+    fontWeight: FontWeight.w800,
+    color: AppColors.textPrimary,
+    height: 1.2,
+  );
 
-  TextStyle get titleMedium => GoogleFonts.inter(
-        fontSize: sp(22),
-        fontWeight: FontWeight.w800,
-        color: AppColors.textPrimary,
-      );
+  TextStyle get titleMedium => GoogleFonts.figtree(
+    fontSize: sp(22),
+    fontWeight: FontWeight.w800,
+    color: AppColors.textPrimary,
+  );
 
-  TextStyle get bodyLarge => GoogleFonts.inter(
-        fontSize: sp(15),
-        fontWeight: FontWeight.w400,
-        color: AppColors.textSecondary,
-        height: 1.5,
-      );
+  TextStyle get bodyLarge => GoogleFonts.figtree(
+    fontSize: sp(15),
+    fontWeight: FontWeight.w400,
+    color: AppColors.textSecondary,
+    height: 1.5,
+  );
 
-  TextStyle get bodyMedium => GoogleFonts.inter(
-        fontSize: sp(14),
-        fontWeight: FontWeight.w400,
-        color: AppColors.textSecondary,
-        height: 1.4,
-      );
+  TextStyle get bodyMedium => GoogleFonts.figtree(
+    fontSize: sp(14),
+    fontWeight: FontWeight.w400,
+    color: AppColors.textSecondary,
+    height: 1.4,
+  );
 
-  TextStyle get labelMedium => GoogleFonts.inter(
-        fontSize: sp(13),
-        fontWeight: FontWeight.w600,
-        color: AppColors.textSecondary,
-      );
+  TextStyle get labelMedium => GoogleFonts.figtree(
+    fontSize: sp(13),
+    fontWeight: FontWeight.w600,
+    color: AppColors.textSecondary,
+  );
 
-  TextStyle get labelSmall => GoogleFonts.inter(
-        fontSize: sp(12),
-        fontWeight: FontWeight.w500,
-        color: AppColors.textMuted,
-      );
+  TextStyle get labelSmall => GoogleFonts.figtree(
+    fontSize: sp(12),
+    fontWeight: FontWeight.w500,
+    color: AppColors.textMuted,
+  );
 
-  TextStyle get buttonText => GoogleFonts.inter(
-        fontSize: sp(16),
-        fontWeight: FontWeight.w600,
-      );
+  TextStyle get buttonText =>
+      GoogleFonts.figtree(fontSize: sp(16), fontWeight: FontWeight.w600);
 }
 
 extension ResponsiveContext on BuildContext {

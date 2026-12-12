@@ -22,10 +22,7 @@ void openChat(
         .read(messagesProvider.notifier)
         .markConversationReadLocally(conversationId);
   }
-  context.push(
-    AppRoutes.chatPath(conversationId),
-    extra: launchHint,
-  );
+  context.push(AppRoutes.chatPath(conversationId), extra: launchHint);
 }
 
 Future<void> openShopChat(
@@ -44,8 +41,10 @@ Future<void> openShopChat(
   }
 
   final container = ProviderScope.containerOf(context);
-  final existing =
-      container.read(messagesProvider).value?.conversationForShop(shopId);
+  final existing = container
+      .read(messagesProvider)
+      .value
+      ?.conversationForShop(shopId);
   if (existing != null) {
     openChat(context, existing.id);
     return;
@@ -54,9 +53,7 @@ Future<void> openShopChat(
   openChat(
     context,
     shopChatPlaceholderId(shopId),
-    launchHint:
-        launchHint ??
-        ShopChatLaunchHint(shopId: shopId, title: 'Shop'),
+    launchHint: launchHint ?? ShopChatLaunchHint(shopId: shopId, title: 'Shop'),
   );
 }
 
@@ -87,8 +84,8 @@ Future<void> openOrderChat(
     openChat(context, conversationId);
   } catch (error) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Could not open chat: $error')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Could not open chat: $error')));
   }
 }

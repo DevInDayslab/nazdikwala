@@ -45,7 +45,8 @@ class AdPlacement {
       title: json['title'] as String? ?? '',
       isSponsored: json['isSponsored'] as bool? ?? true,
       label: json['label'] as String? ?? 'Sponsored',
-      imageUrl: json['imageUrl'] as String? ??
+      imageUrl:
+          json['imageUrl'] as String? ??
           product?['imageUrl'] as String? ??
           vendor?['coverImageUrl'] as String?,
       productId: product?['id'] as String?,

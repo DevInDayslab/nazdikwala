@@ -46,42 +46,38 @@ class HomeCategoryCard extends StatelessWidget {
             ],
           ),
           child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: r.rw(34),
-            height: r.rw(34),
-            decoration: BoxDecoration(
-              color: iconBgColor,
-              borderRadius: BorderRadius.circular(r.radiusSm),
-            ),
-            child: Icon(
-              icon,
-              size: r.sp(18),
-              color: iconColor,
-            ),
-          ),
-          const Spacer(),
-          Text(
-            title,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(14),
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          VGapPx(2),
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(11),
-              fontWeight: FontWeight.w400,
-              color: AppColors.textMuted,
-            ),
-          ),
-        ],
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: r.rw(34),
+                height: r.rw(34),
+                decoration: BoxDecoration(
+                  color: iconBgColor,
+                  borderRadius: BorderRadius.circular(r.radiusSm),
+                ),
+                child: Icon(icon, size: r.sp(18), color: iconColor),
+              ),
+              const Spacer(),
+              Text(
+                title,
+                style: GoogleFonts.figtree(
+                  fontSize: r.sp(14),
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              VGapPx(2),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.figtree(
+                  fontSize: r.sp(11),
+                  fontWeight: FontWeight.w400,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
           ),
         ),
       ),

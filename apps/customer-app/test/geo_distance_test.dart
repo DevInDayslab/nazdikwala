@@ -14,10 +14,7 @@ void main() {
 
   test('hides chips when destination coordinates are missing', () {
     expect(
-      distanceLabelBetween(
-        originLatitude: 23.2599,
-        originLongitude: 77.4126,
-      ),
+      distanceLabelBetween(originLatitude: 23.2599, originLongitude: 77.4126),
       '',
     );
   });

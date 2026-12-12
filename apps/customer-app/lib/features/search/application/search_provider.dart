@@ -92,10 +92,7 @@ class DebouncedSearchQueryNotifier extends Notifier<String> {
     return '';
   }
 
-  void setQuery(
-    String query, {
-    Duration delay = searchDebounceDuration,
-  }) {
+  void setQuery(String query, {Duration delay = searchDebounceDuration}) {
     final trimmed = query.trim();
     _timer?.cancel();
     if (trimmed.isEmpty) {
@@ -130,4 +127,23 @@ final homeDebouncedSearchQueryProvider =
 final exploreDebouncedSearchQueryProvider =
     NotifierProvider<DebouncedSearchQueryNotifier, String>(
       DebouncedSearchQueryNotifier.new,
+    );
+
+/// A query waiting for the Explore tab to run it.
+class PendingSearchQueryNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String query) => state = query;
+
+  String? take() {
+    final query = state;
+    state = null;
+    return query;
+  }
+}
+
+final pendingSearchQueryProvider =
+    NotifierProvider<PendingSearchQueryNotifier, String?>(
+      PendingSearchQueryNotifier.new,
     );

@@ -122,10 +122,7 @@ void main() {
   }
 
   test('location picker filters saved addresses', () {
-    final matches = filterSavedAddresses([
-      homeAddress,
-      workAddress,
-    ], 'arera');
+    final matches = filterSavedAddresses([homeAddress, workAddress], 'arera');
     expect(matches, hasLength(1));
     expect(matches.single.label, 'Work');
   });
@@ -278,39 +275,40 @@ void main() {
     expect(find.text('open-location-picker'), findsOneWidget);
   });
 
-  testWidgets('failed geocoding search shows an error instead of Bhopal mocks', (
-    tester,
-  ) async {
-    await setPhoneSize(tester);
-    SharedPreferences.setMockInitialValues({});
-    final sharedPrefs = await SharedPreferences.getInstance();
+  testWidgets(
+    'failed geocoding search shows an error instead of Bhopal mocks',
+    (tester) async {
+      await setPhoneSize(tester);
+      SharedPreferences.setMockInitialValues({});
+      final sharedPrefs = await SharedPreferences.getInstance();
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(sharedPrefs),
-          placeGeocodingServiceProvider.overrideWithValue(
-            _ThrowingPlaceGeocodingService(),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(sharedPrefs),
+            placeGeocodingServiceProvider.overrideWithValue(
+              _ThrowingPlaceGeocodingService(),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const Scaffold(body: LocationPickerSheet()),
           ),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.light,
-          home: const Scaffold(body: LocationPickerSheet()),
         ),
-      ),
-    );
-    await tester.pump();
+      );
+      await tester.pump();
 
-    await tester.enterText(
-      find.byKey(const Key('location-picker-search')),
-      'Mumbai',
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+      await tester.enterText(
+        find.byKey(const Key('location-picker-search')),
+        'Mumbai',
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('Could not search places. Try again.'), findsOneWidget);
-    expect(find.text('MP Nagar, Bhopal'), findsNothing);
-  });
+      expect(find.text('Could not search places. Try again.'), findsOneWidget);
+      expect(find.text('MP Nagar, Bhopal'), findsNothing);
+    },
+  );
 }
 
 class _ThrowingPlaceGeocodingService implements PlaceGeocodingService {

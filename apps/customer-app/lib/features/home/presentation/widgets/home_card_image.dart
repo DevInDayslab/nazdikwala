@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/network/api_url_resolver.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 
 class HomeCardImage extends StatelessWidget {
@@ -16,6 +17,7 @@ class HomeCardImage extends StatelessWidget {
     this.imageUrl,
     this.badge,
     this.borderRadius,
+    this.fit = BoxFit.cover,
   });
 
   final double width;
@@ -25,6 +27,7 @@ class HomeCardImage extends StatelessWidget {
   final String? imageUrl;
   final Widget? badge;
   final BorderRadius? borderRadius;
+  final BoxFit fit;
 
   @override
   Widget build(BuildContext context) {
@@ -37,16 +40,9 @@ class HomeCardImage extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.hardEdge,
         children: [
-          ClipRRect(
-            borderRadius: radius,
-            child: _buildImage(context),
-          ),
+          ClipRRect(borderRadius: radius, child: _buildImage(context)),
           if (badge != null)
-            Positioned(
-              top: r.rh(6),
-              left: r.rw(6),
-              child: badge!,
-            ),
+            Positioned(top: r.rh(6), left: r.rw(6), child: badge!),
         ],
       ),
     );
@@ -54,12 +50,7 @@ class HomeCardImage extends StatelessWidget {
 
   Widget _buildImage(BuildContext context) {
     Widget placeholder() {
-      return _Placeholder(
-        color: imageColor,
-        icon: placeholderIcon,
-        width: width,
-        height: height,
-      );
+      return _Placeholder(icon: placeholderIcon, width: width, height: height);
     }
 
     final raw = imageUrl?.trim();
@@ -71,9 +62,9 @@ class HomeCardImage extends StatelessWidget {
           file,
           width: width,
           height: height,
-          fit: BoxFit.cover,
+          fit: fit,
           cacheWidth: cachePx(width, pixelRatio),
-          cacheHeight: cachePx(height, pixelRatio),
+          cacheHeight: fit == BoxFit.cover ? cachePx(height, pixelRatio) : null,
           errorBuilder: (context, error, stackTrace) => placeholder(),
         );
       }
@@ -89,7 +80,7 @@ class HomeCardImage extends StatelessWidget {
         url,
         width: width,
         height: height,
-        fit: BoxFit.cover,
+        fit: fit,
         errorBuilder: (context, error, stackTrace) => placeholder(),
       );
     }
@@ -103,9 +94,9 @@ class HomeCardImage extends StatelessWidget {
         url,
         width: width,
         height: height,
-        fit: BoxFit.cover,
+        fit: fit,
         cacheWidth: cacheWidth,
-        cacheHeight: cacheHeight,
+        cacheHeight: fit == BoxFit.cover ? cacheHeight : null,
         errorBuilder: (context, error, stackTrace) => placeholder(),
       );
     }
@@ -114,22 +105,20 @@ class HomeCardImage extends StatelessWidget {
       imageUrl: url,
       width: width,
       height: height,
-      fit: BoxFit.cover,
+      fit: fit,
       memCacheWidth: cacheWidth,
-      memCacheHeight: cacheHeight,
+      memCacheHeight: fit == BoxFit.cover ? cacheHeight : null,
       fadeInDuration: Duration.zero,
       fadeOutDuration: Duration.zero,
       placeholder: (context, url) => placeholder(),
       errorWidget: (context, url, error) => placeholder(),
     );
   }
-
 }
 
-bool get _inWidgetTest =>
-    WidgetsBinding.instance.runtimeType.toString().contains(
-      'TestWidgetsFlutterBinding',
-    );
+bool get _inWidgetTest => WidgetsBinding.instance.runtimeType
+    .toString()
+    .contains('TestWidgetsFlutterBinding');
 
 int? cachePx(double logical, double pixelRatio) {
   if (!logical.isFinite || logical <= 0) return null;
@@ -175,13 +164,11 @@ Widget cachedRemoteImage({
 
 class _Placeholder extends StatelessWidget {
   const _Placeholder({
-    required this.color,
     required this.icon,
     required this.width,
     required this.height,
   });
 
-  final Color color;
   final IconData icon;
   final double width;
   final double height;
@@ -193,12 +180,8 @@ class _Placeholder extends StatelessWidget {
     return Container(
       width: double.infinity,
       height: double.infinity,
-      color: color,
-      child: Icon(
-        icon,
-        size: side * 0.42,
-        color: Colors.white.withValues(alpha: 0.85),
-      ),
+      color: AppColors.tile,
+      child: Icon(icon, size: side * 0.36, color: AppColors.textMuted),
     );
   }
 }

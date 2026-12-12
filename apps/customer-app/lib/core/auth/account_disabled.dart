@@ -17,10 +17,7 @@ bool isAccountDisabledError(Object error) {
 }
 
 void navigateToAccountDisabled(BuildContext context, {String? message}) {
-  context.go(
-    AppRoutes.accountDisabled,
-    extra: message,
-  );
+  context.go(AppRoutes.accountDisabled, extra: message);
 }
 
 class AccountDisabledScreen extends StatelessWidget {
@@ -49,8 +46,8 @@ class AccountDisabledScreen extends StatelessWidget {
                 'Account disabled',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 16),
               Text(
@@ -67,10 +64,7 @@ class AccountDisabledScreen extends StatelessWidget {
               const SizedBox(height: 8),
               TextButton(
                 onPressed: () => launchUrl(
-                  Uri(
-                    scheme: 'mailto',
-                    path: accountDisabledAppealEmail,
-                  ),
+                  Uri(scheme: 'mailto', path: accountDisabledAppealEmail),
                 ),
                 child: Text(accountDisabledAppealEmail),
               ),

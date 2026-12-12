@@ -24,7 +24,8 @@ class ProfilePhotoCropScreen extends ConsumerStatefulWidget {
       _ProfilePhotoCropScreenState();
 }
 
-class _ProfilePhotoCropScreenState extends ConsumerState<ProfilePhotoCropScreen> {
+class _ProfilePhotoCropScreenState
+    extends ConsumerState<ProfilePhotoCropScreen> {
   late String _workingPath;
   double _scale = 1;
   double _baseScale = 1;
@@ -84,7 +85,9 @@ class _ProfilePhotoCropScreenState extends ConsumerState<ProfilePhotoCropScreen>
     if (_saving || _rotating) return;
     setState(() => _saving = true);
     try {
-      final path = await ref.read(profilePhotoCropServiceProvider).cropToProfile(
+      final path = await ref
+          .read(profilePhotoCropServiceProvider)
+          .cropToProfile(
             sourcePath: _workingPath,
             scale: _scale,
             focalOffset: _offset,
@@ -150,7 +153,7 @@ class _ProfilePhotoCropScreenState extends ConsumerState<ProfilePhotoCropScreen>
         elevation: 0,
         title: Text(
           'Edit profile photo',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(17),
             fontWeight: FontWeight.w700,
             color: Colors.white,
@@ -167,7 +170,7 @@ class _ProfilePhotoCropScreenState extends ConsumerState<ProfilePhotoCropScreen>
             onPressed: busy ? null : () => _save(_viewportSize(context)),
             child: Text(
               'Use photo',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(14),
                 fontWeight: FontWeight.w700,
                 color: AppColors.brandOrange,
@@ -223,7 +226,7 @@ class _ProfilePhotoCropScreenState extends ConsumerState<ProfilePhotoCropScreen>
               child: Text(
                 'Pinch to zoom · drag to position · matches your profile avatar (1:1)',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12.5),
                   fontWeight: FontWeight.w400,
                   color: AppColors.textMuted,
@@ -258,7 +261,7 @@ class _ProfilePhotoCropScreenState extends ConsumerState<ProfilePhotoCropScreen>
                       ),
                       label: Text(
                         'Rotate',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(14),
                           fontWeight: FontWeight.w700,
                         ),
@@ -275,8 +278,8 @@ class _ProfilePhotoCropScreenState extends ConsumerState<ProfilePhotoCropScreen>
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.brandOrange,
                         foregroundColor: Colors.white,
-                        disabledBackgroundColor:
-                            AppColors.brandOrange.withValues(alpha: 0.45),
+                        disabledBackgroundColor: AppColors.brandOrange
+                            .withValues(alpha: 0.45),
                         elevation: 0,
                         padding: EdgeInsets.symmetric(vertical: r.rh(14)),
                         shape: RoundedRectangleBorder(
@@ -294,7 +297,7 @@ class _ProfilePhotoCropScreenState extends ConsumerState<ProfilePhotoCropScreen>
                             )
                           : Text(
                               'Save crop',
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(14),
                                 fontWeight: FontWeight.w700,
                               ),

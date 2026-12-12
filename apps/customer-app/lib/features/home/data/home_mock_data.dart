@@ -4,6 +4,51 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'home_feed_models.dart';
 
 abstract final class HomeMockData {
+  /// Sample brands until the backend exposes a brands endpoint.
+  /// Tapping one runs a normal product search for its name.
+  static const sampleBrands = [
+    HomeBrand(
+      name: 'Samsung',
+      domain: 'samsung.com',
+      logoAsset: 'assets/images/home/brands/samsung.png',
+    ),
+    HomeBrand(
+      name: 'Apple',
+      domain: 'apple.com',
+      logoAsset: 'assets/images/home/brands/apple.png',
+    ),
+    HomeBrand(
+      name: 'boAt',
+      domain: 'boat-lifestyle.com',
+      logoAsset: 'assets/images/home/brands/boat.png',
+    ),
+    HomeBrand(
+      name: 'Xiaomi',
+      domain: 'mi.com',
+      logoAsset: 'assets/images/home/brands/xiaomi.png',
+    ),
+    HomeBrand(
+      name: 'OnePlus',
+      domain: 'oneplus.in',
+      logoAsset: 'assets/images/home/brands/oneplus.png',
+    ),
+    HomeBrand(
+      name: 'HP',
+      domain: 'hp.com',
+      logoAsset: 'assets/images/home/brands/hp.png',
+    ),
+    HomeBrand(
+      name: 'Sony',
+      domain: 'sony.co.in',
+      logoAsset: 'assets/images/home/brands/sony.png',
+    ),
+    HomeBrand(
+      name: 'Adidas',
+      domain: 'adidas.co.in',
+      logoAsset: 'assets/images/home/brands/adidas.png',
+    ),
+  ];
+
   static const sponsoredBanners = [
     HomeSponsoredBannerData(
       badgeLabel: 'SPONSORED',

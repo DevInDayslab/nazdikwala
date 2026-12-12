@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -26,7 +27,7 @@ class RateOrderHeader extends StatelessWidget {
           SizedBox(width: r.headerBackGap),
           Text(
             'Rate Your Order',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(20),
               fontWeight: FontWeight.w800,
               color: AppColors.homeNavy,
@@ -68,7 +69,7 @@ class _RateOrderBackButton extends StatelessWidget {
             ],
           ),
           child: Icon(
-            LucideIcons.arrowLeft,
+            CupertinoIcons.back,
             size: r.iconSm,
             color: AppColors.homeNavActive,
           ),
@@ -117,7 +118,7 @@ class RateOrderProductCard extends StatelessWidget {
           Text(
             order.productName,
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(16),
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
@@ -127,7 +128,7 @@ class RateOrderProductCard extends StatelessWidget {
           Text(
             '${order.sellerName} · ${order.deliveredLabel}',
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
@@ -146,9 +147,7 @@ class RateOrderProductCard extends StatelessWidget {
                   child: Icon(
                     filled ? Icons.star_rounded : Icons.star_outline_rounded,
                     size: r.sp(30),
-                    color: filled
-                        ? const Color(0xFFF59E0B)
-                        : AppColors.border,
+                    color: filled ? const Color(0xFFF59E0B) : AppColors.border,
                   ),
                 ),
               );
@@ -161,10 +160,7 @@ class RateOrderProductCard extends StatelessWidget {
 }
 
 class RateOrderCommentCard extends StatelessWidget {
-  const RateOrderCommentCard({
-    super.key,
-    required this.controller,
-  });
+  const RateOrderCommentCard({super.key, required this.controller});
 
   final TextEditingController controller;
 
@@ -185,7 +181,7 @@ class RateOrderCommentCard extends StatelessWidget {
         children: [
           Text(
             'Add a comment (optional)',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(14),
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
@@ -195,14 +191,14 @@ class RateOrderCommentCard extends StatelessWidget {
           TextField(
             controller: controller,
             maxLines: 4,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textPrimary,
             ),
             decoration: InputDecoration(
               hintText: 'Great product, quick pickup and fair pricing...',
-              hintStyle: GoogleFonts.inter(
+              hintStyle: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w400,
                 color: AppColors.textMuted,
@@ -253,7 +249,7 @@ class RateOrderProblemSection extends StatelessWidget {
           VGapPx(16),
           Text(
             'Having a problem instead?',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(15),
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
@@ -262,7 +258,7 @@ class RateOrderProblemSection extends StatelessWidget {
           VGapPx(4),
           Text(
             'Report this seller if something felt wrong',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
@@ -299,7 +295,7 @@ class RateOrderProblemSection extends StatelessWidget {
                 child: Text(
                   'Reports are reviewed by our trust & safety team',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(11),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textMuted,
@@ -347,7 +343,7 @@ class _ReportChip extends StatelessWidget {
               HGapPx(6),
               Text(
                 label,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w700,
                   color: AppColors.error,
@@ -362,10 +358,7 @@ class _ReportChip extends StatelessWidget {
 }
 
 class RateOrderSubmitBar extends StatelessWidget {
-  const RateOrderSubmitBar({
-    super.key,
-    required this.onSubmit,
-  });
+  const RateOrderSubmitBar({super.key, required this.onSubmit});
 
   final VoidCallback onSubmit;
 
@@ -400,7 +393,7 @@ class RateOrderSubmitBar extends StatelessWidget {
           ),
           child: Text(
             'Submit Review',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(15),
               fontWeight: FontWeight.w700,
             ),
@@ -417,17 +410,17 @@ Future<void> showRateOrderSheet(
   required String storeName,
 }) {
   final r = context.r;
-  return showModalBottomSheet<void>(
+  return showDialog<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: AppColors.surface,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(r.radiusXl)),
-    ),
-    builder: (context) => RateOrderSheet(
-      orderId: orderId,
-      storeName: storeName,
+    builder: (context) => Dialog(
+      backgroundColor: AppColors.surface,
+      insetPadding: EdgeInsets.symmetric(horizontal: r.rw(24), vertical: 24),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(r.rw(20)),
+      ),
+      child: SingleChildScrollView(
+        child: RateOrderSheet(orderId: orderId, storeName: storeName),
+      ),
     ),
   );
 }
@@ -469,7 +462,9 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
 
     setState(() => _submitting = true);
     final messenger = ScaffoldMessenger.of(context);
-    await ref.read(ordersProvider.notifier).submitReview(
+    await ref
+        .read(ordersProvider.notifier)
+        .submitReview(
           widget.orderId,
           rating: rating,
           comment: _commentController.text,
@@ -489,32 +484,17 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Padding(
       key: const Key('rate-order-sheet'),
-      padding: EdgeInsets.fromLTRB(
-        r.homePadding.left,
-        r.rh(12),
-        r.homePadding.right,
-        r.rh(16) + bottomInset,
-      ),
+      padding: EdgeInsets.fromLTRB(r.rw(20), r.rh(20), r.rw(20), r.rh(16)),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: r.rw(36),
-            height: r.rh(4),
-            decoration: BoxDecoration(
-              color: AppColors.border,
-              borderRadius: BorderRadius.circular(r.rw(999)),
-            ),
-          ),
-          VGapPx(16),
           Text(
             'Rate ${widget.storeName}',
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(18),
               fontWeight: FontWeight.w800,
               color: AppColors.homeNavy,
@@ -524,7 +504,7 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
           Text(
             'Tap a star and send your review',
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
@@ -546,9 +526,7 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
                   child: Icon(
                     filled ? Icons.star_rounded : Icons.star_outline_rounded,
                     size: r.sp(34),
-                    color: filled
-                        ? const Color(0xFFF59E0B)
-                        : AppColors.border,
+                    color: filled ? const Color(0xFFF59E0B) : AppColors.border,
                   ),
                 ),
               );
@@ -560,14 +538,14 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
             controller: _commentController,
             enabled: !_submitting,
             maxLines: 3,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textPrimary,
             ),
             decoration: InputDecoration(
               hintText: 'Write a comment (optional)',
-              hintStyle: GoogleFonts.inter(
+              hintStyle: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w400,
                 color: AppColors.textMuted,
@@ -595,7 +573,7 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
             onPressed: _submitting ? null : () => Navigator.of(context).pop(),
             child: Text(
               'Not now',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w600,
                 color: AppColors.textMuted,
@@ -612,8 +590,9 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.homeNavActive,
                 foregroundColor: Colors.white,
-                disabledBackgroundColor:
-                    AppColors.homeNavActive.withValues(alpha: 0.4),
+                disabledBackgroundColor: AppColors.homeNavActive.withValues(
+                  alpha: 0.4,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(r.radiusMd),
                 ),
@@ -629,7 +608,7 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
                     )
                   : Text(
                       'Submit review',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(14),
                         fontWeight: FontWeight.w700,
                       ),

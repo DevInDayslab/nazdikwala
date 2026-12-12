@@ -13,9 +13,9 @@ class AuthRepositoryImpl implements AuthRepository {
     WalletLocalStore? walletLocalStore,
     OrdersLocalStore? ordersLocalStore,
     ProfilePhotoLocalStore? profilePhotoLocalStore,
-  })  : _walletLocalStore = walletLocalStore,
-        _ordersLocalStore = ordersLocalStore,
-        _profilePhotoLocalStore = profilePhotoLocalStore;
+  }) : _walletLocalStore = walletLocalStore,
+       _ordersLocalStore = ordersLocalStore,
+       _profilePhotoLocalStore = profilePhotoLocalStore;
 
   final ApiClient _apiClient;
   final TokenStorage _tokenStorage;
@@ -30,10 +30,7 @@ class AuthRepositoryImpl implements AuthRepository {
   }) async {
     final body = await _apiClient.postJson(
       '/v1/auth/login',
-      body: {
-        'phone': phone,
-        'access_token': accessToken,
-      },
+      body: {'phone': phone, 'access_token': accessToken},
     );
 
     return _sessionFromAuthResponse(body, fallbackPhone: phone);
@@ -77,10 +74,7 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> requestOtp(String phone) async {
-    await _apiClient.postJson(
-      '/v1/auth/otp/request',
-      body: {'phone': phone},
-    );
+    await _apiClient.postJson('/v1/auth/otp/request', body: {'phone': phone});
   }
 
   @override
@@ -91,8 +85,8 @@ class AuthRepositoryImpl implements AuthRepository {
     );
     final allowed = body['allowed'] as bool? ?? false;
     if (!allowed) {
-      final message = body['message'] as String? ??
-          'Mobile number already registered';
+      final message =
+          body['message'] as String? ?? 'Mobile number already registered';
       throw ApiException(message, statusCode: 409);
     }
   }

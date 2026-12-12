@@ -6,10 +6,7 @@ abstract class AuthRepository {
     required String accessToken,
   });
 
-  Future<AuthSession> loginWithGoogle({
-    required String idToken,
-    String? phone,
-  });
+  Future<AuthSession> loginWithGoogle({required String idToken, String? phone});
 
   Future<AuthSession> loginWithApple({
     required String idToken,

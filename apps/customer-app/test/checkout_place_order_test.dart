@@ -28,10 +28,7 @@ void main() {
       isFalse,
     );
     expect(
-      shouldClearSellerCartAfterPlace(
-        isRazorpay: true,
-        razorpayCaptured: true,
-      ),
+      shouldClearSellerCartAfterPlace(isRazorpay: true, razorpayCaptured: true),
       isTrue,
     );
     expect(
@@ -43,41 +40,37 @@ void main() {
     );
   });
 
-  testWidgets(
-    'placed order replaces checkout with order details',
-    (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('placed order replaces checkout with order details', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-      final prefs = await prefsWithCompletedSession();
-      final router = createAppRouter(prefs: prefs);
-      addTearDown(router.dispose);
+    final prefs = await prefsWithCompletedSession();
+    final router = createAppRouter(prefs: prefs);
+    addTearDown(router.dispose);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-          child: MaterialApp.router(
-            theme: AppTheme.light,
-            routerConfig: router,
-          ),
-        ),
-      );
-      await tester.pump();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+      ),
+    );
+    await tester.pump();
 
-      router.go(AppRoutes.checkoutPath('ravi-electronics'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(router.state.uri.path, AppRoutes.checkoutPath('ravi-electronics'));
+    router.go(AppRoutes.checkoutPath('ravi-electronics'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(router.state.uri.path, AppRoutes.checkoutPath('ravi-electronics'));
 
-      openPlacedOrder('past-dhaba');
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+    openPlacedOrder('past-dhaba');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
-      expect(router.state.uri.path, AppRoutes.orderDetailPath('past-dhaba'));
-      expect(find.text('No items found for this seller.'), findsNothing);
-      expect(find.text('Punjabi Dhaba'), findsWidgets);
-    },
-  );
+    expect(router.state.uri.path, AppRoutes.orderDetailPath('past-dhaba'));
+    expect(find.text('No items found for this seller.'), findsNothing);
+    expect(find.text('Punjabi Dhaba'), findsWidgets);
+  });
 }

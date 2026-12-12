@@ -47,9 +47,7 @@ void main() {
     expect(find.textContaining('Free Delivery'), findsOneWidget);
   });
 
-  testWidgets('pickup order shows Gloxal ID and self pickup', (
-    tester,
-  ) async {
+  testWidgets('pickup order shows Gloxal ID and self pickup', (tester) async {
     await setPhoneSize(tester);
 
     await pumpCustomerMaterialApp(
@@ -152,12 +150,14 @@ void main() {
       200,
     );
 
-    final button = tester.widget<FilledButton>(
+    final button = tester.widget<OutlinedButton>(
       find.byKey(const Key('order-cancel-button')),
     );
     expect(button.onPressed, isNotNull);
     expect(find.byKey(const Key('order-cancel-blocked-reason')), findsNothing);
 
+    await tester.ensureVisible(find.byKey(const Key('order-cancel-button')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('order-cancel-button')));
     await tester.pumpAndSettle();
     expect(find.text('Cancel this order?'), findsOneWidget);
@@ -178,7 +178,7 @@ void main() {
       200,
     );
 
-    final button = tester.widget<FilledButton>(
+    final button = tester.widget<OutlinedButton>(
       find.byKey(const Key('order-cancel-button')),
     );
     expect(button.onPressed, isNull);

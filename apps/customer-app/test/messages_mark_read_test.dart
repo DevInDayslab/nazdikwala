@@ -51,48 +51,55 @@ void main() {
     AppConfig.useApiOverride = null;
   });
 
-  test('markConversationReadLocally clears unread before inbox refresh catches up',
-      () async {
-    final repo = _FakeMessagesRepository(const [
-      ApiConversationSummary(
-        id: 'c1',
-        vendorId: 'v1',
-        vendorName: 'Store',
-        lastMessagePreview: 'Hello',
-        timeLabel: 'now',
-        unreadCount: 3,
-        isRead: false,
-        kind: 'SELLER',
-      ),
-    ]);
-    final container = ProviderContainer(
-      overrides: [messagesRepositoryProvider.overrideWithValue(repo)],
-    );
-    addTearDown(container.dispose);
+  test(
+    'markConversationReadLocally clears unread before inbox refresh catches up',
+    () async {
+      final repo = _FakeMessagesRepository(const [
+        ApiConversationSummary(
+          id: 'c1',
+          vendorId: 'v1',
+          vendorName: 'Store',
+          lastMessagePreview: 'Hello',
+          timeLabel: 'now',
+          unreadCount: 3,
+          isRead: false,
+          kind: 'SELLER',
+        ),
+      ]);
+      final container = ProviderContainer(
+        overrides: [messagesRepositoryProvider.overrideWithValue(repo)],
+      );
+      addTearDown(container.dispose);
 
-    await container.read(messagesProvider.future);
-    final notifier = container.read(messagesProvider.notifier);
-    notifier.markConversationReadLocally('c1');
+      await container.read(messagesProvider.future);
+      final notifier = container.read(messagesProvider.notifier);
+      notifier.markConversationReadLocally('c1');
 
-    final afterLocal = container.read(messagesProvider).value!.conversationById('c1')!;
-    expect(afterLocal.hasUnread, isFalse);
+      final afterLocal = container
+          .read(messagesProvider)
+          .value!
+          .conversationById('c1')!;
+      expect(afterLocal.hasUnread, isFalse);
 
-    repo.summaries = const [
-      ApiConversationSummary(
-        id: 'c1',
-        vendorId: 'v1',
-        vendorName: 'Store',
-        lastMessagePreview: 'Hello',
-        timeLabel: 'now',
-        unreadCount: 3,
-        isRead: false,
-        kind: 'SELLER',
-      ),
-    ];
-    await notifier.refresh();
+      repo.summaries = const [
+        ApiConversationSummary(
+          id: 'c1',
+          vendorId: 'v1',
+          vendorName: 'Store',
+          lastMessagePreview: 'Hello',
+          timeLabel: 'now',
+          unreadCount: 3,
+          isRead: false,
+          kind: 'SELLER',
+        ),
+      ];
+      await notifier.refresh();
 
-    final afterRefresh =
-        container.read(messagesProvider).value!.conversationById('c1')!;
-    expect(afterRefresh.hasUnread, isFalse);
-  });
+      final afterRefresh = container
+          .read(messagesProvider)
+          .value!
+          .conversationById('c1')!;
+      expect(afterRefresh.hasUnread, isFalse);
+    },
+  );
 }

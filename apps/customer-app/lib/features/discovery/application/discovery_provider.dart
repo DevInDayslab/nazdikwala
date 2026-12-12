@@ -15,96 +15,99 @@ final discoveryRepositoryProvider = Provider<DiscoveryRepository>((ref) {
 });
 
 final discoveryCategoriesProvider =
-    FutureProvider.family<List<DiscoveryCategory>, String?>(
-  (ref, vendorKind) async {
-    if (!AppConfig.useApi) {
-      return const [];
-    }
-    return ref.watch(discoveryRepositoryProvider).listCategories(
-          vendorKind: vendorKind,
-        );
-  },
-);
+    FutureProvider.family<List<DiscoveryCategory>, String?>((
+      ref,
+      vendorKind,
+    ) async {
+      if (!AppConfig.useApi) {
+        return const [];
+      }
+      return ref
+          .watch(discoveryRepositoryProvider)
+          .listCategories(vendorKind: vendorKind);
+    });
 
 final discoveryQueryProvider =
-    Provider.family<DiscoveryQuery, DiscoveryQueryParams>(
-  (ref, params) {
-    final coordinates = ref.watch(currentCoordinatesProvider);
-    return DiscoveryQuery(
-      lat: coordinates.latitude,
-      lng: coordinates.longitude,
-      radiusMeters: params.radiusMeters,
-      query: params.query,
-      category: params.category,
-      vendorKind: params.vendorKind,
-      openNow: params.openNow,
-      lateNight: params.lateNight,
-      minRating: params.minRating,
-      sortBy: params.sortBy,
-      surface: params.surface,
-      limit: params.limit,
-      cursor: params.cursor,
-    );
-  },
-);
+    Provider.family<DiscoveryQuery, DiscoveryQueryParams>((ref, params) {
+      final coordinates = ref.watch(currentCoordinatesProvider);
+      return DiscoveryQuery(
+        lat: coordinates.latitude,
+        lng: coordinates.longitude,
+        radiusMeters: params.radiusMeters,
+        query: params.query,
+        category: params.category,
+        vendorKind: params.vendorKind,
+        openNow: params.openNow,
+        lateNight: params.lateNight,
+        minRating: params.minRating,
+        sortBy: params.sortBy,
+        surface: params.surface,
+        limit: params.limit,
+        cursor: params.cursor,
+      );
+    });
 
 final discoveryResultProvider =
-    FutureProvider.family<DiscoveryResult, DiscoveryQueryParams>(
-  (ref, params) async {
-    if (!AppConfig.useApi) {
-      return const DiscoveryResult();
-    }
-    await awaitResolvedCoordinates(ref);
-    final query = ref.watch(discoveryQueryProvider(params));
-    return ref.watch(discoveryRepositoryProvider).discover(query);
-  },
-);
+    FutureProvider.family<DiscoveryResult, DiscoveryQueryParams>((
+      ref,
+      params,
+    ) async {
+      if (!AppConfig.useApi) {
+        return const DiscoveryResult();
+      }
+      await awaitResolvedCoordinates(ref);
+      final query = ref.watch(discoveryQueryProvider(params));
+      return ref.watch(discoveryRepositoryProvider).discover(query);
+    });
 
-final vendorDetailProvider = FutureProvider.family<DiscoveryVendor, String>(
-  (ref, vendorId) async {
-    await awaitResolvedCoordinates(ref);
-    final coordinates = ref.watch(currentCoordinatesProvider);
-    return ref.watch(discoveryRepositoryProvider).getVendor(
-          vendorId,
-          lat: coordinates.latitude,
-          lng: coordinates.longitude,
-        );
-  },
-);
+final vendorDetailProvider = FutureProvider.family<DiscoveryVendor, String>((
+  ref,
+  vendorId,
+) async {
+  await awaitResolvedCoordinates(ref);
+  final coordinates = ref.watch(currentCoordinatesProvider);
+  return ref
+      .watch(discoveryRepositoryProvider)
+      .getVendor(
+        vendorId,
+        lat: coordinates.latitude,
+        lng: coordinates.longitude,
+      );
+});
 
 const kVendorProductsPreviewLimit = 10;
 
 final vendorProductsProvider =
-    FutureProvider.family<List<DiscoveryProduct>, String>(
-  (ref, vendorId) {
-    return ref.watch(discoveryRepositoryProvider).getVendorProducts(
-          vendorId,
-          limit: kVendorProductsPreviewLimit,
-        );
-  },
-);
+    FutureProvider.family<List<DiscoveryProduct>, String>((ref, vendorId) {
+      return ref
+          .watch(discoveryRepositoryProvider)
+          .getVendorProducts(vendorId, limit: kVendorProductsPreviewLimit);
+    });
 
 const kDiscoveryPageLimit = 100;
 const kSearchTabRadiusMeters = kFreeDiscoveryRadiusMeters;
 const kSearchSurface = 'search';
 
-final searchTabResultsProvider = FutureProvider.family<SearchResult, String>(
-  (ref, query) async {
-    final trimmed = query.trim();
-    if (!AppConfig.useApi || trimmed.isEmpty) {
-      return const SearchResult();
-    }
-    final coordinates = ref.watch(currentCoordinatesProvider);
-    return ref.watch(discoveryRepositoryProvider).search(
-          trimmed,
-          lat: coordinates.latitude,
-          lng: coordinates.longitude,
-          radiusMeters: ref.watch(premiumRadiusMetersProvider),
-          limit: kDiscoveryPageLimit,
-          surface: kSearchSurface,
-        );
-  },
-);
+final searchTabResultsProvider = FutureProvider.family<SearchResult, String>((
+  ref,
+  query,
+) async {
+  final trimmed = query.trim();
+  if (!AppConfig.useApi || trimmed.isEmpty) {
+    return const SearchResult();
+  }
+  final coordinates = ref.watch(currentCoordinatesProvider);
+  return ref
+      .watch(discoveryRepositoryProvider)
+      .search(
+        trimmed,
+        lat: coordinates.latitude,
+        lng: coordinates.longitude,
+        radiusMeters: ref.watch(premiumRadiusMetersProvider),
+        limit: kDiscoveryPageLimit,
+        surface: kSearchSurface,
+      );
+});
 
 final searchResultsProvider = searchTabResultsProvider;
 
@@ -233,13 +236,17 @@ const topRatedDiscoveryParams = DiscoveryQueryParams(
   limit: kDiscoveryPageLimit,
 );
 
-final searchTrendingProvider = FutureProvider<List<SearchTrendingTag>>((ref) async {
+final searchTrendingProvider = FutureProvider<List<SearchTrendingTag>>((
+  ref,
+) async {
   if (!AppConfig.useApi) {
     return SearchMockData.trending;
   }
   await awaitResolvedCoordinates(ref);
   final coordinates = ref.watch(currentCoordinatesProvider);
-  final tags = await ref.watch(discoveryRepositoryProvider).trending(
+  final tags = await ref
+      .watch(discoveryRepositoryProvider)
+      .trending(
         lat: coordinates.latitude,
         lng: coordinates.longitude,
         radiusMeters: ref.watch(premiumRadiusMetersProvider),

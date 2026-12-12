@@ -1023,6 +1023,7 @@ export const adminCouponStatusBodySchema = z.object({
 });
 
 export const adminBroadcastBodySchema = z.object({
+  type: z.enum(["SYSTEM", "PROMOTION"]).optional(),
   userId: z.string().uuid().optional(),
   role: z.enum(["CUSTOMER", "VENDOR", "DELIVERY_PARTNER"]).optional(),
   title: z.string().trim().min(1).max(255),

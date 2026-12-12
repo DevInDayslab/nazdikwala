@@ -16,8 +16,7 @@ void main() {
   });
 
   test('accessTokenNeedsRefresh is false when exp is far in the future', () {
-    final future =
-        DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000 + 3600;
+    final future = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000 + 3600;
     expect(accessTokenNeedsRefresh(fakeJwt(exp: future)), isFalse);
   });
 }

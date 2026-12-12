@@ -13,6 +13,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
   }
+
   test('builds a URL-encoded UPI pay deep link', () {
     final uri = buildUpiPayUri(
       vendorUpiId: 'shop@upi',

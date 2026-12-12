@@ -1,17 +1,26 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/theme/app_text.dart';
+import '../../../../core/widgets/fit_or_scroll.dart';
 import 'home_card_image.dart';
 
 abstract final class HomeCategoryAssets {
-  static const shop = 'assets/images/home/category_shop.png';
-  static const services = 'assets/images/home/category_services.png';
-  static const jobs = 'assets/images/home/category_jobs.png';
-  static const food = 'assets/images/home/category_food.png';
-  static const fun = 'assets/images/home/category_fun.png';
-  static const stay = 'assets/images/home/category_stay.png';
+  static const _dir = 'assets/images/home/icons3d';
+  static const shop = '$_dir/shopping-bag.png';
+  static const services = '$_dir/wrench.png';
+  static const jobs = '$_dir/briefcase.png';
+  static const food = '$_dir/burger.png';
+  static const fun = '$_dir/popcorn.png';
+  static const stay = '$_dir/bed.png';
+  static const nearbyDeals = '$_dir/price-tag.png';
+  static const globalSearch = '$_dir/globe-on-stand.png';
+  static const topRated = '$_dir/star.png';
+  static const favourites = '$_dir/red-heart.png';
   static const more = 'assets/images/home/category_more.png';
 }
 
@@ -34,49 +43,71 @@ class HomeCategoryItem {
 }
 
 class HomeCategoryRow extends StatelessWidget {
-  const HomeCategoryRow({
-    super.key,
-    required this.items,
-    this.selectedIndex,
-  });
+  const HomeCategoryRow({super.key, required this.items, this.selectedIndex});
 
   final List<HomeCategoryItem> items;
   final int? selectedIndex;
 
-  /// Full categories plus a partial next tile, so the row reads as scrollable.
-  static const _visibleCount = 4.4;
+  static const _gap = 0.0;
+  static const _minItemWidth = 64.0;
+  static const _pictureSize = 48.0;
 
-  static double itemSizeFor(BuildContext context) {
+  static double _itemWidthFor(BuildContext context, int count) {
     final r = context.r;
-    final leftPad = r.homePadding.left;
-    final gap = r.rw(12);
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    return (screenWidth - leftPad - 4 * gap) / _visibleCount;
+    return fitOrScrollItemWidth(
+      available: MediaQuery.sizeOf(context).width - 2 * r.homePadding.left,
+      count: count,
+      minItemWidth: r.rw(_minItemWidth),
+      gap: r.rw(_gap),
+    );
   }
 
-  static const _labelFontSize = 11.0;
-  static const _labelHeightFactor = 1.2;
-  static const _labelGap = 8.0;
+  /// Picture size: the item width, capped so a short row stays in proportion.
+  static double itemSizeFor(BuildContext context, {int count = 7}) =>
+      math.min(_itemWidthFor(context, count), context.r.rw(_pictureSize));
 
-  static double heightFor(BuildContext context, {bool showSelection = false}) {
+  static const _labelFontSize = 12.0;
+  static const _labelHeightFactor = 1.25;
+  static const _labelGap = 4.0;
+
+  static double heightFor(
+    BuildContext context, {
+    bool showSelection = false,
+    int count = 7,
+  }) {
     final r = context.r;
     final labelHeight =
         MediaQuery.textScalerOf(context).scale(r.sp(_labelFontSize)) *
         _labelHeightFactor;
     // Extra 2px covers subpixel rounding from scaled font metrics.
-    final selectionHeight = showSelection ? r.rh(4) + r.rh(3) + r.rh(6) : 0;
-    return itemSizeFor(context) + r.rh(_labelGap) + labelHeight + 2 + selectionHeight;
+    final selectionHeight = showSelection ? r.rh(6) + r.rh(3) + 1 : 0;
+    return itemSizeFor(context, count: count) +
+        r.rh(_labelGap) +
+        labelHeight +
+        2 +
+        selectionHeight;
   }
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final itemSize = itemSizeFor(context);
-    final gap = r.rw(12);
+    final itemSize = itemSizeFor(context, count: items.length);
+    final itemWidth = _itemWidthFor(context, items.length);
+    final gap = r.rw(_gap);
     final showSelection = selectedIndex != null;
 
-    return SizedBox(
-      height: heightFor(context, showSelection: showSelection),
+    return Container(
+      // Hairline the selection marker sits on.
+      decoration: showSelection
+          ? const BoxDecoration(
+              border: Border(bottom: BorderSide(color: AppColors.border)),
+            )
+          : null,
+      height: heightFor(
+        context,
+        showSelection: showSelection,
+        count: items.length,
+      ),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -86,7 +117,9 @@ class HomeCategoryRow extends StatelessWidget {
         separatorBuilder: (_, _) => SizedBox(width: gap),
         itemBuilder: (context, index) {
           return _CategoryCircle(
+            key: Key('category-item-$index'),
             item: items[index],
+            width: itemWidth,
             size: itemSize,
             isSelected: showSelection ? index == selectedIndex : null,
           );
@@ -98,11 +131,7 @@ class HomeCategoryRow extends StatelessWidget {
 
 /// Compact sticky carousel shown under the search bar after the explore row collapses.
 class HomeCategoryStrip extends StatelessWidget {
-  const HomeCategoryStrip({
-    super.key,
-    required this.items,
-    this.selectedIndex,
-  });
+  const HomeCategoryStrip({super.key, required this.items, this.selectedIndex});
 
   final List<HomeCategoryItem> items;
   final int? selectedIndex;
@@ -198,7 +227,7 @@ class _CategoryStripItem extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(HomeCategoryStrip._labelFontSize),
                   height: HomeCategoryStrip._labelHeightFactor,
                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
@@ -227,12 +256,15 @@ class _CategoryStripItem extends StatelessWidget {
 
 class _CategoryCircle extends StatelessWidget {
   const _CategoryCircle({
+    super.key,
     required this.item,
+    required this.width,
     required this.size,
     this.isSelected,
   });
 
   final HomeCategoryItem item;
+  final double width;
   final double size;
   final bool? isSelected;
 
@@ -247,39 +279,38 @@ class _CategoryCircle extends StatelessWidget {
         onTap: item.onTap,
         borderRadius: BorderRadius.circular(size / 2),
         child: SizedBox(
-          width: size,
+          width: width,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               _CategoryGlyph(item: item, size: size),
-              VGapPx(8),
-              Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(HomeCategoryRow._labelFontSize),
-                  height: HomeCategoryRow._labelHeightFactor,
-                  fontWeight: selected || isSelected == null
-                      ? FontWeight.w700
-                      : FontWeight.w600,
-                  color: AppColors.textPrimary,
+              VGapPx(4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: AppText.caption(
+                    context,
+                    color: AppColors.navy,
+                  ).copyWith(fontWeight: selected ? FontWeight.w700 : null),
                 ),
               ),
               if (isSelected != null) ...[
-                VGapPx(4),
+                VGapPx(6),
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
                   curve: Curves.easeOut,
                   height: r.rh(3),
-                  width: selected ? r.rw(28) : 0,
+                  width: selected ? width : 0,
                   decoration: BoxDecoration(
-                    color: AppColors.homeNavy,
-                    borderRadius: BorderRadius.circular(r.rw(2)),
+                    color: AppColors.brandOrange,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(r.rw(3)),
+                    ),
                   ),
                 ),
-                VGapPx(6),
               ],
             ],
           ),
@@ -290,69 +321,35 @@ class _CategoryCircle extends StatelessWidget {
 }
 
 class _CategoryGlyph extends StatelessWidget {
-  const _CategoryGlyph({
-    required this.item,
-    required this.size,
-  });
+  const _CategoryGlyph({required this.item, required this.size});
 
   final HomeCategoryItem item;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    final r = context.r;
     final asset = item.imageAsset;
-    final plateLight = Color.lerp(Colors.white, item.iconColor, 0.22)!;
-    final plateDeep = Color.lerp(Colors.white, item.iconColor, 0.38)!;
-    final rim = item.iconColor.withValues(alpha: 0.42);
-
-    return Container(
+    return SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [plateLight, plateDeep],
-        ),
-        border: Border.all(color: rim, width: (size * 0.03).clamp(1.4, 2.4)),
-        boxShadow: [
-          BoxShadow(
-            color: item.iconColor.withValues(alpha: 0.32),
-            blurRadius: r.rw(12),
-            offset: Offset(0, r.rh(4)),
-          ),
-          BoxShadow(
-            color: item.iconColor.withValues(alpha: 0.12),
-            blurRadius: r.rw(4),
-            offset: Offset(0, r.rh(1)),
-          ),
-        ],
-      ),
-      child: ClipOval(
-        child: asset != null
-            ? Transform.scale(
-                scale: 1.12,
-                child: Image.asset(
-                  asset,
-                  width: size,
-                  height: size,
-                  fit: BoxFit.cover,
-                  filterQuality: FilterQuality.medium,
-                  cacheWidth: cachePx(size, View.of(context).devicePixelRatio),
-                  cacheHeight: cachePx(size, View.of(context).devicePixelRatio),
+      child: asset != null
+          ? Padding(
+              padding: EdgeInsets.all(size * 0.06),
+              child: Image.asset(
+                asset,
+                fit: BoxFit.contain,
+                cacheWidth: cachePx(
+                  size,
+                  MediaQuery.devicePixelRatioOf(context),
                 ),
-              )
-            : ColoredBox(
-                color: plateLight,
-                child: Icon(
-                  item.icon,
-                  size: size * 0.42,
-                  color: item.iconColor,
-                ),
+                filterQuality: FilterQuality.medium,
+                errorBuilder: (_, _, _) =>
+                    Icon(item.icon, color: AppColors.navy, size: size * 0.5),
               ),
-      ),
+            )
+          : Center(
+              child: Icon(item.icon, color: AppColors.navy, size: size * 0.6),
+            ),
     );
   }
 }

@@ -21,9 +21,7 @@ class CheckoutOrderRepository {
   }) async {
     final body = await _apiClient.postJson(
       '/v1/orders',
-      headers: {
-        'Idempotency-Key': _idempotencyKey(vendorId, cartItems),
-      },
+      headers: {'Idempotency-Key': _idempotencyKey(vendorId, cartItems)},
       body: {
         'vendorId': vendorId,
         'fulfillmentType': fulfillmentType,
@@ -53,8 +51,8 @@ class CheckoutOrderRepository {
       return instructions;
     }
 
-    final amount = instructions.amount ??
-        amountMajorFromMinor(instructions.amountMinor);
+    final amount =
+        instructions.amount ?? amountMajorFromMinor(instructions.amountMinor);
     final uri = buildUpiPayUri(
       vendorUpiId: instructions.upiId,
       vendorName: instructions.vendorName ?? 'Vendor',
@@ -79,10 +77,7 @@ class CheckoutOrderRepository {
   }) {
     return _apiClient.postJson(
       '/v1/orders/$orderId/payment-confirmations',
-      body: {
-        'role': 'customer',
-        'screenshotAssetId': screenshotAssetId,
-      },
+      body: {'role': 'customer', 'screenshotAssetId': screenshotAssetId},
     );
   }
 

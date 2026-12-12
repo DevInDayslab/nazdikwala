@@ -21,9 +21,7 @@ abstract final class FirebaseConfig {
       projectId.isNotEmpty &&
       messagingSenderId.isNotEmpty &&
       apiKey.isNotEmpty &&
-      (androidAppId.isNotEmpty ||
-          iosAppId.isNotEmpty ||
-          appId.isNotEmpty);
+      (androidAppId.isNotEmpty || iosAppId.isNotEmpty || appId.isNotEmpty);
 
   static Future<void> load() async {
     try {

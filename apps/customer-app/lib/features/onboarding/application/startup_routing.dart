@@ -108,7 +108,9 @@ String? redirectForAuthGuard({
   }
 
   if (!onboarding.hasUserChosenLocation) {
-    if (path == AppRoutes.location || path == AppRoutes.locationDenied) {
+    if (path == AppRoutes.location ||
+        path == AppRoutes.locationDenied ||
+        path == AppRoutes.name) {
       return null;
     }
     if (path == AppRoutes.welcome || path == AppRoutes.otp) {

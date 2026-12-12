@@ -4,12 +4,14 @@ import '../data/booking_models.dart';
 import '../data/service_booking_repository.dart';
 import '../data/table_booking_repository.dart';
 
-final customerTableBookingsProvider =
-    FutureProvider<List<TableBooking>>((ref) async {
+final customerTableBookingsProvider = FutureProvider<List<TableBooking>>((
+  ref,
+) async {
   return ref.watch(tableBookingRepositoryProvider).listBookings();
 });
 
-final customerServiceBookingsProvider =
-    FutureProvider<List<ServiceBooking>>((ref) async {
+final customerServiceBookingsProvider = FutureProvider<List<ServiceBooking>>((
+  ref,
+) async {
   return ref.watch(serviceBookingRepositoryProvider).listBookings();
 });

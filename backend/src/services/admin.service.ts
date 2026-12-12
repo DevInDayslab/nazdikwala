@@ -1420,6 +1420,7 @@ export class AdminService {
   }
 
   async broadcastNotification(input: {
+    type?: "SYSTEM" | "PROMOTION";
     userId?: string;
     role?: "CUSTOMER" | "VENDOR" | "DELIVERY_PARTNER";
     title: string;
@@ -1432,7 +1433,7 @@ export class AdminService {
     if (input.userId) {
       await this.notificationDispatch.notify({
         userId: input.userId,
-        type: "SYSTEM",
+        type: input.type ?? "SYSTEM",
         title: input.title,
         body: input.body,
       });
@@ -1453,7 +1454,7 @@ export class AdminService {
     for (const user of users.rows) {
       await this.notificationDispatch.notify({
         userId: user.id,
-        type: "SYSTEM",
+        type: input.type ?? "SYSTEM",
         title: input.title,
         body: input.body,
       });

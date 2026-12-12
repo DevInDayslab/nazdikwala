@@ -405,6 +405,7 @@ export function fetchNotifications(limit = 50) {
 }
 
 export function broadcastNotification(body: {
+  type?: "SYSTEM" | "PROMOTION";
   userId?: string;
   role?: string;
   title: string;

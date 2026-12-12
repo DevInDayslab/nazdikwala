@@ -18,9 +18,6 @@ void main() {
     );
     expect(inferEventCategoryId(comedy), 'comedy');
     expect(inferEventCategoryId(trek), 'adventure');
-    expect(
-      matchesEventCategory(comedy, EventDiscoveryCategory.comedy),
-      isTrue,
-    );
+    expect(matchesEventCategory(comedy, EventDiscoveryCategory.comedy), isTrue);
   });
 }

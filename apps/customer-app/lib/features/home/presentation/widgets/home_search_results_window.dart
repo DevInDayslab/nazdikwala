@@ -20,6 +20,7 @@ class HomeSearchResultsWindow extends StatelessWidget {
     this.onResultTap,
     this.onUnlockPremium,
     this.showPremiumUpsell = false,
+    this.fullPage = false,
   });
 
   final String query;
@@ -31,6 +32,9 @@ class HomeSearchResultsWindow extends StatelessWidget {
   final VoidCallback? onUnlockPremium;
   final bool showPremiumUpsell;
 
+  /// Fills the page instead of floating as a card over it.
+  final bool fullPage;
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
@@ -40,28 +44,32 @@ class HomeSearchResultsWindow extends StatelessWidget {
       color: Colors.transparent,
       child: Container(
         width: double.infinity,
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(r.rw(18)),
-          border: Border.all(color: AppColors.border),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.14),
-              blurRadius: r.rw(22),
-              offset: Offset(0, r.rh(8)),
-            ),
-          ],
-        ),
+        constraints: fullPage
+            ? const BoxConstraints.expand()
+            : BoxConstraints(maxHeight: maxHeight),
+        decoration: fullPage
+            ? const BoxDecoration(color: AppColors.surface)
+            : BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(r.rw(18)),
+                border: Border.all(color: AppColors.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.14),
+                    blurRadius: r.rw(22),
+                    offset: Offset(0, r.rh(8)),
+                  ),
+                ],
+              ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(
-                r.rw(14),
+                r.rw(fullPage ? 16 : 14),
                 r.rh(12),
                 r.rw(6),
-                r.rh(8),
+                fullPage ? r.rh(12) : r.rh(8),
               ),
               child: Row(
                 children: [
@@ -74,31 +82,29 @@ class HomeSearchResultsWindow extends StatelessWidget {
                           : results.isEmpty
                           ? 'No matches'
                           : '${results.length} result${results.length == 1 ? '' : 's'}',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(13),
                         fontWeight: FontWeight.w600,
                         color: AppColors.textSecondary,
                       ),
                     ),
                   ),
-                  IconButton(
-                    onPressed: onClose,
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      LucideIcons.x,
-                      size: r.sp(16),
-                      color: AppColors.textMuted,
+                  if (!fullPage)
+                    IconButton(
+                      onPressed: onClose,
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        LucideIcons.x,
+                        size: r.sp(16),
+                        color: AppColors.textMuted,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
             Divider(height: 1, color: AppColors.border.withValues(alpha: 0.8)),
             if (isLoading)
-              const SizedBox(
-                height: 220,
-                child: SkeletonListBody(itemCount: 3),
-              )
+              const SizedBox(height: 220, child: SkeletonListBody())
             else if (errorMessage != null)
               Padding(
                 padding: EdgeInsets.fromLTRB(
@@ -118,7 +124,7 @@ class HomeSearchResultsWindow extends StatelessWidget {
                     Text(
                       errorMessage!,
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(13),
                         fontWeight: FontWeight.w400,
                         color: AppColors.error,
@@ -146,7 +152,7 @@ class HomeSearchResultsWindow extends StatelessWidget {
                     Text(
                       'No matches for "$query"',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(13),
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
@@ -156,7 +162,7 @@ class HomeSearchResultsWindow extends StatelessWidget {
                     Text(
                       'Try a nearby shop, product, or service.',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(12),
                         fontWeight: FontWeight.w400,
                         color: AppColors.textMuted,
@@ -168,7 +174,9 @@ class HomeSearchResultsWindow extends StatelessWidget {
             else
               Flexible(
                 child: ListView.separated(
-                  shrinkWrap: true,
+                  shrinkWrap: !fullPage,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: EdgeInsets.symmetric(vertical: r.rh(6)),
                   itemCount: results.length + (showPremiumUpsell ? 1 : 0),
                   separatorBuilder: (context, index) {
@@ -228,7 +236,7 @@ class _ResultRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: r.rw(12), vertical: r.rh(8)),
+        padding: EdgeInsets.symmetric(horizontal: r.rw(16), vertical: r.rh(8)),
         child: Row(
           children: [
             HomeCardImage(
@@ -250,7 +258,8 @@ class _ResultRow extends StatelessWidget {
                       runSpacing: r.rh(4),
                       children: [
                         if (item.isSponsored) const _SponsoredChip(),
-                        if (item.badge != null) _MatchLabelChip(type: item.badge!),
+                        if (item.badge != null)
+                          _MatchLabelChip(type: item.badge!),
                       ],
                     ),
                     VGapPx(4),
@@ -259,7 +268,7 @@ class _ResultRow extends StatelessWidget {
                     item.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(13),
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
@@ -270,7 +279,7 @@ class _ResultRow extends StatelessWidget {
                     '${item.sellerName} · $meta',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(11),
                       fontWeight: FontWeight.w400,
                       color: AppColors.textMuted,
@@ -282,7 +291,7 @@ class _ResultRow extends StatelessWidget {
                       item.specification,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(11),
                         fontWeight: FontWeight.w400,
                         color: AppColors.textSecondary,
@@ -295,7 +304,7 @@ class _ResultRow extends StatelessWidget {
             HGapPx(8),
             Text(
               item.price,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
@@ -322,7 +331,7 @@ class _SponsoredChip extends StatelessWidget {
       ),
       child: Text(
         'Sponsored',
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(9),
           fontWeight: FontWeight.w700,
           color: AppColors.searchChipText,
@@ -367,7 +376,7 @@ class _MatchLabelChip extends StatelessWidget {
       ),
       child: Text(
         searchBadgeLabel(type),
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(9),
           fontWeight: FontWeight.w700,
           color: fg,

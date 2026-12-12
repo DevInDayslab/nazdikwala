@@ -2,24 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_responsive.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_responsive.dart';
 
-class MessagesSearchBar extends StatefulWidget {
-  const MessagesSearchBar({
+class AppSearchBar extends StatefulWidget {
+  const AppSearchBar({
     super.key,
     required this.onChanged,
-    this.hintText = 'Search chats, orders, sellers...',
+    required this.hintText,
   });
 
   final ValueChanged<String> onChanged;
   final String hintText;
 
   @override
-  State<MessagesSearchBar> createState() => _MessagesSearchBarState();
+  State<AppSearchBar> createState() => _AppSearchBarState();
 }
 
-class _MessagesSearchBarState extends State<MessagesSearchBar> {
+class _AppSearchBarState extends State<AppSearchBar> {
   final _controller = TextEditingController();
   bool _hasText = false;
 
@@ -40,29 +40,15 @@ class _MessagesSearchBarState extends State<MessagesSearchBar> {
     final r = context.r;
 
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(14),
-        vertical: r.rh(4),
-      ),
+      constraints: BoxConstraints(minHeight: r.rw(48)),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(14)),
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusXl),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: r.rw(8),
-            offset: Offset(0, r.rh(2)),
-          ),
-        ],
+        color: AppColors.tile,
+        borderRadius: BorderRadius.circular(r.radiusLg),
       ),
       child: Row(
         children: [
-          Icon(
-            LucideIcons.search,
-            size: r.iconSm,
-            color: AppColors.textMuted,
-          ),
+          Icon(LucideIcons.search, size: r.iconSm, color: AppColors.textMuted),
           HGapPx(10),
           Expanded(
             child: TextField(
@@ -71,13 +57,14 @@ class _MessagesSearchBarState extends State<MessagesSearchBar> {
                 setState(() => _hasText = value.isNotEmpty);
                 widget.onChanged(value);
               },
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(14),
                 fontWeight: FontWeight.w500,
                 color: AppColors.textPrimary,
               ),
               decoration: InputDecoration(
                 isDense: true,
+                filled: false,
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
@@ -85,7 +72,7 @@ class _MessagesSearchBarState extends State<MessagesSearchBar> {
                 errorBorder: InputBorder.none,
                 focusedErrorBorder: InputBorder.none,
                 hintText: widget.hintText,
-                hintStyle: GoogleFonts.inter(
+                hintStyle: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w400,
                   color: AppColors.textMuted,

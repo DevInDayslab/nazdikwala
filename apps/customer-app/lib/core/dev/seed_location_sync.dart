@@ -26,10 +26,7 @@ abstract final class SeedLocationSync {
     try {
       await apiClient.postJson(
         '/v1/dev/relocate-vendors',
-        body: {
-          'lat': coords.latitude,
-          'lng': coords.longitude,
-        },
+        body: {'lat': coords.latitude, 'lng': coords.longitude},
       );
       _lastSyncedLat = coords.latitude;
       _lastSyncedLng = coords.longitude;

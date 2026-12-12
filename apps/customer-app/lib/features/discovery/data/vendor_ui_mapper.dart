@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../cart/data/cart_formatters.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../categories/data/categories_models.dart';
@@ -104,6 +106,7 @@ abstract final class VendorUiMapper {
       placeholderIcon: LucideIcons.package,
       imageUrl: product.imageUrl,
       shopId: product.vendorId,
+      rating: product.rating,
     );
   }
 
@@ -206,8 +209,14 @@ abstract final class VendorUiMapper {
       isSponsored: vendor.isSponsored,
       shopId: vendor.id,
       distance: vendor.distance,
+      distanceMeters: vendor.distanceMeters,
       offer: vendor.offer,
       rating: vendor.rating,
+      category: vendor.category,
+      isOpen: vendor.isOpen,
+      isLateNight: vendor.isLateNight,
+      isFavorite: vendor.isFavorite,
+      reviewCount: vendor.reviewCount,
     );
   }
 
@@ -225,9 +234,22 @@ abstract final class VendorUiMapper {
       shopId: hit.vendor.id,
       sellerName: hit.vendor.name,
       distance: hit.vendor.distance,
+      distanceMeters: hit.vendor.distanceMeters,
       rating: hit.product.rating,
+      reviewCount: hit.product.reviewCount,
+      isOpen: hit.vendor.isOpen,
+      isLateNight: hit.vendor.isLateNight,
+      price: _inr(hit.product.priceMinor),
+      originalPrice: hit.product.mrpMinor > hit.product.priceMinor
+          ? _inr(hit.product.mrpMinor)
+          : null,
+      offer: hit.product.discountPercent > 0
+          ? '${hit.product.discountPercent}% OFF'
+          : null,
     );
   }
+
+  static String _inr(int minor) => CartFormatters.inr((minor / 100).round());
 
   static CategoryTileData toCategoryTile(DiscoveryCategory category) {
     return CategoryTileData(
@@ -237,7 +259,6 @@ abstract final class VendorUiMapper {
       placeholderIcon: _iconFor(category.name, vendorKind: category.vendorKind),
       imageUrl: category.imageUrl ?? _shopCategoryImages[category.slug],
       route: null,
-      comingSoon: null,
       categorySlug: category.slug,
     );
   }
@@ -248,10 +269,24 @@ abstract final class VendorUiMapper {
       title: vendor.name,
       backgroundColor: _colorFor(vendor.id).withValues(alpha: 0.12),
       placeholderIcon: _iconFor(vendor.category, vendorKind: vendor.vendorKind),
-      imageUrl: vendor.coverImageUrl ?? vendor.imageUrl,
+      // Shops without a photo show their category artwork.
+      imageUrl:
+          vendor.coverImageUrl ??
+          vendor.imageUrl ??
+          _shopCategoryImages[_slug(vendor.category)],
       shopId: vendor.id,
+      category: vendor.category,
+      distance: vendor.distance,
+      rating: vendor.rating.toDouble(),
+      isOpen: vendor.isOpen,
+      offer: vendor.offer,
     );
   }
+
+  static String _slug(String? name) => (name ?? '')
+      .toLowerCase()
+      .replaceAll(RegExp('[^a-z0-9]+'), '-')
+      .replaceAll(RegExp(r'^-|-$'), '');
 
   static const _shopCategoryImages = {
     'electronics-mobiles': 'assets/images/categories/electronics-mobiles.png',
@@ -269,14 +304,16 @@ abstract final class VendorUiMapper {
     'stationery-books': 'assets/images/categories/stationery-books.png',
     'ac-appliance-repair': 'assets/images/categories/ac-appliance-repair.png',
     'carpenters-furniture': 'assets/images/categories/carpenters-furniture.png',
-    'cleaning-pest-control': 'assets/images/categories/cleaning-pest-control.png',
+    'cleaning-pest-control':
+        'assets/images/categories/cleaning-pest-control.png',
     'cooks-catering': 'assets/images/categories/cooks-catering.png',
     'electricians': 'assets/images/categories/electricians.png',
     'movers-packers': 'assets/images/categories/movers-packers.png',
     'painters': 'assets/images/categories/painters.png',
     'plumbers': 'assets/images/categories/plumbers.png',
     'salons-grooming': 'assets/images/categories/salons-grooming.png',
-    'tailoring-alterations': 'assets/images/categories/tailoring-alterations.png',
+    'tailoring-alterations':
+        'assets/images/categories/tailoring-alterations.png',
     'bakery-sweets': 'assets/images/categories/bakery-sweets.png',
     'cafe-beverages': 'assets/images/categories/cafe-beverages.png',
     'restaurant-food': 'assets/images/categories/restaurant-food.png',

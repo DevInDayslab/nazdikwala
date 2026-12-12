@@ -1,3 +1,4 @@
+import 'package:customer_app/features/messages/application/messages_provider.dart';
 import 'dart:async';
 
 import 'package:customer_app/core/config/app_config.dart';
@@ -39,6 +40,7 @@ void main() {
       tester,
       home: const CategoriesScreen(),
       overrides: [
+        messagesUnreadBadgeProvider.overrideWith((ref) => 0),
         customerMainTabIndexProvider.overrideWith(
           _CategoriesTabActiveNotifier.new,
         ),
@@ -66,7 +68,9 @@ void main() {
     expect(find.text('Stores in spotlight'), findsOneWidget);
   });
 
-  testWidgets('shows browse skeleton while API categories load', (tester) async {
+  testWidgets('shows browse skeleton while API categories load', (
+    tester,
+  ) async {
     await setPhoneSize(tester);
     AppConfig.useApiOverride = true;
     addTearDown(() => AppConfig.useApiOverride = null);
@@ -82,18 +86,19 @@ void main() {
       tester,
       home: const CategoriesScreen(),
       overrides: [
+        messagesUnreadBadgeProvider.overrideWith((ref) => 0),
         customerMainTabIndexProvider.overrideWith(
           _CategoriesTabActiveNotifier.new,
         ),
         discoveryCategoriesProvider('SHOP').overrideWith((ref) async {
           return completer.future;
         }),
-        discoveryCategoriesProvider('SERVICE_PROVIDER').overrideWith(
-          (ref) async => const <DiscoveryCategory>[],
-        ),
-        discoveryResultProvider(shopsDiscoveryParams).overrideWith(
-          (ref) async => const DiscoveryResult(),
-        ),
+        discoveryCategoriesProvider(
+          'SERVICE_PROVIDER',
+        ).overrideWith((ref) async => const <DiscoveryCategory>[]),
+        discoveryResultProvider(
+          shopsDiscoveryParams,
+        ).overrideWith((ref) async => const DiscoveryResult()),
       ],
     );
     await tester.pump();
@@ -116,6 +121,7 @@ void main() {
       tester,
       home: const CategoriesScreen(),
       overrides: [
+        messagesUnreadBadgeProvider.overrideWith((ref) => 0),
         customerMainTabIndexProvider.overrideWith(
           _CategoriesTabActiveNotifier.new,
         ),
@@ -129,14 +135,12 @@ void main() {
             ),
           ],
         ),
-        discoveryCategoriesProvider('SERVICE_PROVIDER').overrideWith(
-          (ref) async => const <DiscoveryCategory>[],
-        ),
+        discoveryCategoriesProvider(
+          'SERVICE_PROVIDER',
+        ).overrideWith((ref) async => const <DiscoveryCategory>[]),
         discoveryResultProvider(shopsDiscoveryParams).overrideWith(
           (ref) async => const DiscoveryResult(
-            vendors: [
-              DiscoveryVendor(id: 'v1', name: 'Corner Store'),
-            ],
+            vendors: [DiscoveryVendor(id: 'v1', name: 'Corner Store')],
           ),
         ),
       ],
@@ -162,6 +166,7 @@ void main() {
       tester,
       home: const CategoriesScreen(),
       overrides: [
+        messagesUnreadBadgeProvider.overrideWith((ref) => 0),
         customerMainTabIndexProvider.overrideWith(
           _CategoriesTabActiveNotifier.new,
         ),
@@ -175,12 +180,12 @@ void main() {
             ),
           ],
         ),
-        discoveryCategoriesProvider('SERVICE_PROVIDER').overrideWith(
-          (ref) async => const <DiscoveryCategory>[],
-        ),
-        discoveryResultProvider(shopsDiscoveryParams).overrideWith(
-          (ref) async => const DiscoveryResult(),
-        ),
+        discoveryCategoriesProvider(
+          'SERVICE_PROVIDER',
+        ).overrideWith((ref) async => const <DiscoveryCategory>[]),
+        discoveryResultProvider(
+          shopsDiscoveryParams,
+        ).overrideWith((ref) async => const DiscoveryResult()),
       ],
     );
     await tester.pump();

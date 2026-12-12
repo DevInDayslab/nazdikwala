@@ -35,8 +35,8 @@ Future<bool> onboardingNotificationPermissionAllowed() async {
       // Do not call Firebase.initializeApp during routing (e.g. after name step);
       // defer init to the notifications screen request path.
       if (Firebase.apps.isEmpty) return false;
-      final settings =
-          await FirebaseMessaging.instance.getNotificationSettings();
+      final settings = await FirebaseMessaging.instance
+          .getNotificationSettings();
       return _messagingPermissionGranted(settings);
     }
     return LocationService.isPermissionUsable(

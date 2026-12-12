@@ -2,28 +2,28 @@ import 'package:customer_app/features/profile/data/profile_models.dart';
 import 'package:customer_app/features/profile/repository/profile_repository.dart';
 
 class FakeProfileRepository implements ProfileRepository {
-  FakeProfileRepository({
-    UserProfile? user,
-    List<SavedAddress>? addresses,
-  })  : user = user ??
-            const UserProfile(
-              id: 'user-1',
-              phone: '+919876543210',
-              name: 'Rahul Sharma',
-              email: 'rahul.sharma@email.com',
+  FakeProfileRepository({UserProfile? user, List<SavedAddress>? addresses})
+    : user =
+          user ??
+          const UserProfile(
+            id: 'user-1',
+            phone: '+919876543210',
+            name: 'Rahul Sharma',
+            email: 'rahul.sharma@email.com',
+          ),
+      addresses =
+          addresses ??
+          const [
+            SavedAddress(
+              id: 'addr-1',
+              label: 'Home',
+              houseNumber: '24B',
+              street: 'MP Nagar Zone 2',
+              city: 'Bhopal',
+              pincode: '462011',
+              isDefault: true,
             ),
-        addresses = addresses ??
-            const [
-              SavedAddress(
-                id: 'addr-1',
-                label: 'Home',
-                houseNumber: '24B',
-                street: 'MP Nagar Zone 2',
-                city: 'Bhopal',
-                pincode: '462011',
-                isDefault: true,
-              ),
-            ];
+          ];
 
   UserProfile user;
   List<SavedAddress> addresses;
@@ -116,8 +116,7 @@ class FakeProfileRepository implements ProfileRepository {
 
   @override
   Future<void> removeFavorite(String vendorId) async {
-    favorites =
-        favorites.where((shop) => shop.vendorId != vendorId).toList();
+    favorites = favorites.where((shop) => shop.vendorId != vendorId).toList();
   }
 
   @override

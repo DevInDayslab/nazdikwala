@@ -15,11 +15,11 @@ abstract final class CategoriesMockData {
   static const _sage = Color(0xFFE8F4EE);
 
   static const chips = [
+    CategoryChipData(sectionId: 'all', label: 'All'),
     CategoryChipData(sectionId: 'shop', label: 'Shop'),
     CategoryChipData(sectionId: 'services', label: 'Services'),
     CategoryChipData(sectionId: 'food', label: 'Food'),
     CategoryChipData(sectionId: 'jobs', label: 'Jobs'),
-    CategoryChipData(sectionId: 'spotlight', label: 'Spotlight'),
     CategoryChipData(sectionId: 'lifestyle', label: 'Lifestyle'),
     CategoryChipData(sectionId: 'experiences', label: 'Fun & Stay'),
   ];

@@ -29,7 +29,9 @@ String activeOrderStatusMessage(ActiveOrder order) {
     OrderStage.packing => 'Packing',
     OrderStage.outForDelivery => 'Out for delivery',
     OrderStage.delivered =>
-      order.activityType == OrderActivityType.pickup ? 'Picked up' : 'Delivered',
+      order.activityType == OrderActivityType.pickup
+          ? 'Picked up'
+          : 'Delivered',
   };
 }
 
@@ -37,14 +39,12 @@ class ActiveOrdersSliver extends StatelessWidget {
   const ActiveOrdersSliver({
     super.key,
     required this.orders,
-    this.onHelp,
     this.onRate,
     this.onReorder,
     this.onOpen,
   });
 
   final List<ActiveOrder> orders;
-  final ValueChanged<ActiveOrder>? onHelp;
   final ValueChanged<ActiveOrder>? onRate;
   final ValueChanged<ActiveOrder>? onReorder;
   final ValueChanged<ActiveOrder>? onOpen;
@@ -59,7 +59,6 @@ class ActiveOrdersSliver extends StatelessWidget {
         if (order.showDetailedTracking) {
           return ActiveOrderTrackingCard(
             order: order,
-            onHelp: () => onHelp?.call(order),
             onRate: () => onRate?.call(order),
             onReorder: () => onReorder?.call(order),
             onOpen: () => onOpen?.call(order),
@@ -67,7 +66,6 @@ class ActiveOrdersSliver extends StatelessWidget {
         }
         return ActiveOrderSummaryCard(
           order: order,
-          onHelp: () => onHelp?.call(order),
           onOpen: () => onOpen?.call(order),
         );
       },
@@ -79,14 +77,12 @@ class ActiveOrderTrackingCard extends ConsumerWidget {
   const ActiveOrderTrackingCard({
     super.key,
     required this.order,
-    this.onHelp,
     this.onRate,
     this.onReorder,
     this.onOpen,
   });
 
   final ActiveOrder order;
-  final VoidCallback? onHelp;
   final VoidCallback? onRate;
   final VoidCallback? onReorder;
   final VoidCallback? onOpen;
@@ -104,7 +100,12 @@ class ActiveOrderTrackingCard extends ConsumerWidget {
         children: [
           OrderStoreHeader(
             storeName: order.sellerName,
-            locality: order.locality,
+            detail: orderDetailLine(
+              order.items.isEmpty
+                  ? order.itemCount
+                  : order.items.fold<int>(0, (n, item) => n + item.quantity),
+              order.activityType,
+            ),
             totalAmount: order.totalAmount,
             imageColor: order.imageColor,
             placeholderIcon: order.placeholderIcon,
@@ -144,13 +145,6 @@ class ActiveOrderTrackingCard extends ConsumerWidget {
             VGapPx(14),
             _DriverRow(driver: order.driver!, orderId: order.id),
           ],
-          VGapPx(12),
-          Divider(height: 1, color: AppColors.border.withValues(alpha: 0.85)),
-          VGapPx(12),
-          OrderFulfillmentStatusRow(
-            activityType: order.activityType,
-            statusMessage: activeOrderStatusMessage(order),
-          ),
           VGapPx(14),
           if (_delivered && alreadyReviewed)
             OrderCenteredAction(label: 'Order Again', onTap: onReorder ?? () {})
@@ -162,13 +156,15 @@ class ActiveOrderTrackingCard extends ConsumerWidget {
               onRight: onReorder ?? () {},
             )
           else
-            OrderCardActions(
-              leftLabel: order.etaMinutes == null
-                  ? 'Track Order'
-                  : 'ETA ${order.etaMinutes} min',
-              rightLabel: 'Need Help',
-              onLeft: onOpen ?? () {},
-              onRight: onHelp ?? () {},
+            SizedBox(
+              width: double.infinity,
+              child: OrderGhostButton(
+                label: order.etaMinutes == null
+                    ? 'Track Order'
+                    : 'Track Order · ${order.etaMinutes} min',
+                onTap: onOpen ?? () {},
+                emphasized: true,
+              ),
             ),
         ],
       ),
@@ -177,15 +173,9 @@ class ActiveOrderTrackingCard extends ConsumerWidget {
 }
 
 class ActiveOrderSummaryCard extends StatelessWidget {
-  const ActiveOrderSummaryCard({
-    super.key,
-    required this.order,
-    this.onHelp,
-    this.onOpen,
-  });
+  const ActiveOrderSummaryCard({super.key, required this.order, this.onOpen});
 
   final ActiveOrder order;
-  final VoidCallback? onHelp;
   final VoidCallback? onOpen;
 
   @override
@@ -196,7 +186,12 @@ class ActiveOrderSummaryCard extends StatelessWidget {
         children: [
           OrderStoreHeader(
             storeName: order.sellerName,
-            locality: order.locality,
+            detail: orderDetailLine(
+              order.items.isEmpty
+                  ? order.itemCount
+                  : order.items.fold<int>(0, (n, item) => n + item.quantity),
+              order.activityType,
+            ),
             totalAmount: order.totalAmount,
             imageColor: order.imageColor,
             placeholderIcon: order.placeholderIcon,
@@ -217,11 +212,13 @@ class ActiveOrderSummaryCard extends StatelessWidget {
             statusMessage: order.statusLabel ?? 'In progress',
           ),
           VGapPx(14),
-          OrderCardActions(
-            leftLabel: 'View Status',
-            rightLabel: 'Need Help',
-            onLeft: onOpen ?? () {},
-            onRight: onHelp ?? () {},
+          SizedBox(
+            width: double.infinity,
+            child: OrderGhostButton(
+              label: 'View Status',
+              onTap: onOpen ?? () {},
+              emphasized: true,
+            ),
           ),
         ],
       ),
@@ -304,7 +301,7 @@ class OrderProgressTracker extends StatelessWidget {
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(9),
                   fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
                   color: isCurrent
@@ -399,7 +396,7 @@ class _DriverRow extends StatelessWidget {
             children: [
               Text(
                 driver.name,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
@@ -408,7 +405,7 @@ class _DriverRow extends StatelessWidget {
               VGapPx(2),
               Text(
                 driver.vehicleInfo,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w500,
                   color: AppColors.textMuted,

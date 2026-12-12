@@ -1,11 +1,6 @@
 import 'package:flutter/material.dart';
 
-enum SearchResultBadgeType {
-  exactMatch,
-  topRatedSeller,
-  nearby,
-  bestseller,
-}
+enum SearchResultBadgeType { exactMatch, topRatedSeller, nearby, bestseller }
 
 SearchResultBadgeType? searchBadgeFromMatchLabel(String? matchLabel) {
   if (matchLabel == null || matchLabel.trim().isEmpty) {
@@ -232,9 +227,17 @@ class ExploreTile {
     this.shopId,
     this.sellerName,
     this.distance,
+    this.distanceMeters,
     this.offer,
     this.ctaLabel,
     this.rating,
+    this.category,
+    this.isOpen,
+    this.isLateNight = false,
+    this.isFavorite = false,
+    this.reviewCount,
+    this.price,
+    this.originalPrice,
   });
 
   final String id;
@@ -250,9 +253,29 @@ class ExploreTile {
   final String? shopId;
   final String? sellerName;
   final String? distance;
+
+  /// Exact distance from the API; [distance] is rounded for display.
+  final int? distanceMeters;
   final String? offer;
   final String? ctaLabel;
   final double? rating;
+
+  /// Shop category, e.g. "Tailoring & Alterations".
+  final String? category;
+
+  /// Null when the source does not report opening status.
+  final bool? isOpen;
+  final bool isLateNight;
+  final bool isFavorite;
+
+  /// Number of ratings behind [rating].
+  final int? reviewCount;
+
+  /// Product selling price, already formatted (e.g. "₹2,499").
+  final String? price;
+
+  /// Product MRP when it is higher than [price].
+  final String? originalPrice;
 
   String get headerTitle => sellerName ?? title;
 

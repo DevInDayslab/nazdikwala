@@ -24,7 +24,10 @@ bool accessTokenNeedsRefresh(
   if (token == null || token.isEmpty) return true;
   final exp = jwtExpiresAtEpochSeconds(token);
   if (exp == null) return false;
-  final expiresAt = DateTime.fromMillisecondsSinceEpoch(exp * 1000, isUtc: true);
+  final expiresAt = DateTime.fromMillisecondsSinceEpoch(
+    exp * 1000,
+    isUtc: true,
+  );
   final refreshAfter = expiresAt.subtract(refreshLeadTime);
   return DateTime.now().toUtc().isAfter(refreshAfter);
 }

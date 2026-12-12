@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
@@ -33,6 +34,7 @@ import 'widgets/cart_widgets.dart';
 import '../../shops/presentation/widgets/shop_busy_notice.dart';
 import 'widgets/checkout_payment_widgets.dart';
 import 'widgets/checkout_widgets.dart';
+import '../../home/presentation/location_picker_sheet.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key, required this.sellerId});
@@ -51,6 +53,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(profileProvider.notifier).loadProfile();
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(profileProvider.notifier).refreshAddresses();
       if (AppConfig.useApi) {
@@ -90,6 +95,19 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       addresses: ref.read(profileProvider).addresses,
       onboarding: ref.read(onboardingProvider),
     );
+  }
+
+  /// The area shown on Home, so the shopper can judge the trip to the shop.
+  String _currentAreaLine() {
+    final onboarding = ref.read(onboardingProvider);
+    final area = [
+      onboarding.street,
+      onboarding.city,
+      onboarding.pincode,
+    ].map((part) => part.trim()).where((part) => part.isNotEmpty).join(', ');
+    return area.isEmpty
+        ? 'Collect your order at the shop'
+        : 'You are near $area';
   }
 
   Future<void> _openSavedAddresses() {
@@ -236,7 +254,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
 
     HapticFeedback.mediumImpact();
-    ref.read(pendingPlaceOrderProvider.notifier).stage(pendingOrderId, optimisticDetail);
+    ref
+        .read(pendingPlaceOrderProvider.notifier)
+        .stage(pendingOrderId, optimisticDetail);
     ref.read(ordersProvider.notifier).stageActiveOrder(optimisticActive);
     ref.read(cartProvider.notifier).removeSellerItems(widget.sellerId);
     ref.read(profileProvider.notifier).recordPlacedOrder();
@@ -272,7 +292,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
     if (group == null) {
       return Scaffold(
-        backgroundColor: AppColors.homeBg,
+        backgroundColor: AppColors.tile,
         body: SafeArea(
           child: Column(
             children: [
@@ -293,7 +313,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     return fulfillmentAsync.when(
       skipLoadingOnReload: true,
       loading: () => Scaffold(
-        backgroundColor: AppColors.homeBg,
+        backgroundColor: AppColors.tile,
         body: SafeArea(
           bottom: false,
           child: Column(
@@ -301,7 +321,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               CheckoutHeader(onBack: () => popOrGoHome(context)),
               VGapPx(12),
               CheckoutOrderSummaryCard(group: group),
-              const Expanded(child: SkeletonListBody(showAvatar: false)),
+              const Expanded(child: SkeletonListBody()),
               CheckoutBottomBar(
                 totalPayable: group.itemTotal,
                 selectedMethod: _paymentMethod,
@@ -314,7 +334,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         ),
       ),
       error: (error, _) => Scaffold(
-        backgroundColor: AppColors.homeBg,
+        backgroundColor: AppColors.tile,
         body: SafeArea(
           child: Column(
             children: [
@@ -376,8 +396,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       couponDiscountRupees: couponDiscount,
     );
 
+    final wishlistedIds = ref.watch(
+      profileProvider.select(
+        (profile) => {for (final item in profile.wishlist) item.productId},
+      ),
+    );
+
     return Scaffold(
-      backgroundColor: AppColors.homeBg,
+      backgroundColor: AppColors.tile,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -388,28 +414,26 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               child: ListView(
                 physics: const BouncingScrollPhysics(),
                 children: [
-                  CheckoutOrderSummaryCard(group: group),
-                  if (vendorFulfillment.isBusy) ...[
-                    VGapPx(12),
-                    const ShopHighDemandNotice(),
-                  ],
-                  if (group.totalSavings > 0) ...[
-                    VGapPx(12),
-                    CheckoutSavingsBanner(savings: group.totalSavings),
-                  ],
+                  CheckoutOrderSummaryCard(
+                    group: group,
+                    onIncrement: ref
+                        .read(cartProvider.notifier)
+                        .incrementQuantity,
+                    onDecrement: ref
+                        .read(cartProvider.notifier)
+                        .decrementQuantity,
+                    isWishlisted: (item) =>
+                        wishlistedIds.contains(item.productId),
+                    onToggleWishlist: _toggleWishlist,
+                  ),
                   VGapPx(12),
                   CheckoutDeliveryOptionCard(
                     config: deliveryConfig,
                     selection: resolvedSelection,
                     onModeSelected: deliveryNotifier.setMode,
                   ),
+                  VGapPx(12),
                   if (isDelivery) ...[
-                    VGapPx(12),
-                    CheckoutAddressCard(
-                      addressLine: _formatAddress(),
-                      hasAddress: _selectedAddress() != null,
-                      onChange: _openSavedAddresses,
-                    ),
                     if (deliveryConfig.supportsFastDelivery) ...[
                       VGapPx(12),
                       CheckoutFastDeliveryCard(
@@ -429,16 +453,19 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       ),
                     ],
                   ],
+                  if (vendorFulfillment.isBusy) ...[
+                    VGapPx(12),
+                    const ShopHighDemandNotice(),
+                  ],
                   VGapPx(12),
                   CartCouponCard(
                     applied: couponForSeller != null,
                     couponLabel: couponForSeller?.label,
-                    onApply: () => _handleCouponTap(
-                      couponForSeller != null,
-                      deliveryFee,
-                    ),
+                    onSubmit: (code) => _applyCoupon(code, deliveryFee),
+                    onRemove: () =>
+                        ref.read(cartProvider.notifier).clearCoupon(),
                   ),
-                  VGapPx(14),
+                  VGapPx(12),
                   CartBillDetails(
                     totalMrp: group.totalMrp,
                     subtotal: group.itemTotal,
@@ -458,6 +485,19 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ],
               ),
             ),
+            if (isDelivery)
+              CheckoutAddressCard(
+                addressLine: _formatAddress(),
+                hasAddress: _selectedAddress() != null,
+                onChange: () =>
+                    showLocationPickerSheet(context, forDelivery: true),
+              )
+            else
+              CheckoutAddressCard(
+                title: 'Pick up from ${group.sellerName}',
+                icon: LucideIcons.store,
+                addressLine: _currentAreaLine(),
+              ),
             CheckoutBottomBar(
               totalPayable: totalPayable,
               selectedMethod: _paymentMethod,
@@ -471,57 +511,43 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
   }
 
-  Future<void> _handleCouponTap(bool couponApplied, int deliveryFee) async {
-    final notifier = ref.read(cartProvider.notifier);
-    if (couponApplied) {
-      notifier.clearCoupon();
-      return;
-    }
-
-    if (!AppConfig.useApi) {
-      _showMessage('Coupons require API mode');
-      return;
-    }
-
-    final code = await showDialog<String>(
-      context: context,
-      builder: (context) {
-        final controller = TextEditingController();
-        return AlertDialog(
-          title: const Text('Apply coupon'),
-          content: TextField(
-            controller: controller,
-            textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(hintText: 'Enter coupon code'),
+  void _toggleWishlist(CartLineItem item) {
+    final added = ref
+        .read(profileProvider.notifier)
+        .toggleWishlist(
+          WishlistItem(
+            id: 'wl-${item.productId}',
+            productId: item.productId,
+            name: item.productName,
+            storeName: item.sellerName,
+            price: item.unitPrice,
+            mrp: item.mrp,
+            imageColor: item.imageColor,
+            placeholderIcon: item.placeholderIcon,
+            imageUrl: item.imageUrl,
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, controller.text.trim()),
-              child: const Text('Apply'),
-            ),
-          ],
         );
-      },
-    );
+    _showMessage(added ? 'Added to wishlist' : 'Removed from wishlist');
+  }
 
-    if (code == null || code.isEmpty) return;
-
+  Future<String?> _applyCoupon(String code, int deliveryFee) async {
+    if (!AppConfig.useApi) {
+      return 'Coupons require API mode';
+    }
     try {
-      await notifier.applyCoupon(
-        code: code,
-        vendorId: widget.sellerId,
-        paymentMode: _paymentMethod.apiValue,
-        deliveryFeeMinor: deliveryFee * 100,
-      );
-      _showMessage('Coupon applied');
+      await ref
+          .read(cartProvider.notifier)
+          .applyCoupon(
+            code: code,
+            vendorId: widget.sellerId,
+            paymentMode: _paymentMethod.apiValue,
+            deliveryFeeMinor: deliveryFee * 100,
+          );
+      return null;
     } on ApiException catch (error) {
-      _showMessage(error.message);
+      return error.message;
     } on Object catch (error) {
-      _showMessage(error.toString());
+      return error.toString();
     }
   }
 }

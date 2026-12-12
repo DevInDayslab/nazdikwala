@@ -109,7 +109,7 @@ class _CategoryChip extends StatelessWidget {
               HGapPx(6),
               Text(
                 category.label,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w600,
                   color: selected ? Colors.white : AppColors.textPrimary,
@@ -174,7 +174,7 @@ class ServiceProviderCard extends StatelessWidget {
                   provider.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(15),
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
@@ -193,7 +193,7 @@ class ServiceProviderCard extends StatelessWidget {
                     HGapPx(4),
                     Text(
                       provider.rating.toStringAsFixed(1),
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(12),
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -205,7 +205,7 @@ class ServiceProviderCard extends StatelessWidget {
                         _providerMeta(provider),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(12),
                           fontWeight: FontWeight.w500,
                           color: AppColors.textMuted,
@@ -239,7 +239,7 @@ class ServiceProviderCard extends StatelessWidget {
                         HGapPx(6),
                         Text(
                           'Available today',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(11),
                             fontWeight: FontWeight.w700,
                             color: AppColors.success,
@@ -254,10 +254,7 @@ class ServiceProviderCard extends StatelessWidget {
           ),
           if (onCall != null) ...[
             HGapPx(8),
-            _IconActionButton(
-              icon: LucideIcons.phone,
-              onTap: onCall!,
-            ),
+            _IconActionButton(icon: LucideIcons.phone, onTap: onCall!),
           ],
         ],
       ),
@@ -306,11 +303,7 @@ class _IconActionButton extends StatelessWidget {
               ),
             ],
           ),
-          child: Icon(
-            icon,
-            size: r.iconSm,
-            color: AppColors.homeNavActive,
-          ),
+          child: Icon(icon, size: r.iconSm, color: AppColors.homeNavActive),
         ),
       ),
     );
@@ -408,7 +401,7 @@ class _PricingRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   item.label,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,
@@ -417,7 +410,7 @@ class _PricingRow extends StatelessWidget {
               ),
               Text(
                 CartFormatters.inr(item.price),
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w800,
                   color: selected
@@ -483,10 +476,7 @@ class ServiceDatePicker extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _SectionTitle(
-            title: 'Select date',
-            icon: LucideIcons.calendar,
-          ),
+          const _SectionTitle(title: 'Select date', icon: LucideIcons.calendar),
           VGapPx(12),
           Row(
             children: [
@@ -547,7 +537,7 @@ class _DateCard extends StatelessWidget {
             children: [
               Text(
                 date.dayLabel,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(11),
                   fontWeight: FontWeight.w600,
                   color: selected
@@ -558,7 +548,7 @@ class _DateCard extends StatelessWidget {
               VGapPx(4),
               Text(
                 date.dateLabel,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(16),
                   fontWeight: FontWeight.w800,
                   color: selected ? Colors.white : AppColors.textPrimary,
@@ -595,14 +585,11 @@ class ServiceTimeSlotGrid extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _SectionTitle(
-            title: 'Select time',
-            icon: LucideIcons.clock,
-          ),
+          const _SectionTitle(title: 'Select time', icon: LucideIcons.clock),
           VGapPx(4),
           Text(
             subtitle,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(12),
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
@@ -644,7 +631,8 @@ class _TimeChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final width = (MediaQuery.sizeOf(context).width -
+    final width =
+        (MediaQuery.sizeOf(context).width -
             r.screenPadding.left * 2 -
             r.rw(16)) /
         3;
@@ -665,27 +653,27 @@ class _TimeChip extends StatelessWidget {
               color: !enabled
                   ? AppColors.homeBg
                   : selected
-                      ? AppColors.homeNavActive
-                      : AppColors.surface,
+                  ? AppColors.homeNavActive
+                  : AppColors.surface,
               borderRadius: BorderRadius.circular(r.radiusLg),
               border: Border.all(
                 color: !enabled
                     ? AppColors.border.withValues(alpha: 0.7)
                     : selected
-                        ? AppColors.homeNavActive
-                        : AppColors.border,
+                    ? AppColors.homeNavActive
+                    : AppColors.border,
               ),
             ),
             child: Text(
               label,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(12),
                 fontWeight: FontWeight.w700,
                 color: !enabled
                     ? AppColors.textMuted.withValues(alpha: 0.5)
                     : selected
-                        ? Colors.white
-                        : AppColors.textPrimary,
+                    ? Colors.white
+                    : AppColors.textPrimary,
               ),
             ),
           ),
@@ -744,7 +732,7 @@ class ServiceBookNowBar extends StatelessWidget {
                     serviceLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
@@ -753,7 +741,7 @@ class ServiceBookNowBar extends StatelessWidget {
                   VGapPx(2),
                   Text(
                     CartFormatters.inr(price),
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(18),
                       fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
@@ -777,7 +765,7 @@ class ServiceBookNowBar extends StatelessWidget {
               ),
               child: Text(
                 'Book Now',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w700,
                 ),
@@ -808,7 +796,7 @@ class _SectionTitle extends StatelessWidget {
         ],
         Text(
           title,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(16),
             fontWeight: FontWeight.w800,
             color: AppColors.textPrimary,

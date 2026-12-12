@@ -1,5 +1,5 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../routing/app_back.dart';
 import '../theme/app_colors.dart';
@@ -19,9 +19,9 @@ class AppBackButton extends StatelessWidget {
       onPressed: onPressed ?? () => popOrGoHome(context),
       tooltip: 'Back',
       icon: Icon(
-        LucideIcons.arrowLeft,
-        size: r.iconMd,
-        color: color ?? AppColors.textPrimary,
+        CupertinoIcons.back,
+        size: r.sp(26),
+        color: color ?? AppColors.navy,
       ),
       style: IconButton.styleFrom(
         padding: EdgeInsets.zero,

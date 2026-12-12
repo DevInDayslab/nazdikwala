@@ -93,11 +93,7 @@ class AppliedCoupon {
 }
 
 class CartState {
-  const CartState({
-    this.items = const [],
-    this.appliedCoupon,
-    this.syncError,
-  });
+  const CartState({this.items = const [], this.appliedCoupon, this.syncError});
 
   factory CartState.collapsed({
     required List<CartLineItem> items,

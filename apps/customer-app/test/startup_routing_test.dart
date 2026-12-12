@@ -48,22 +48,25 @@ void main() {
       );
     });
 
-    test('goes home when session, onboarding, and coordinates are complete', () {
-      expect(
-        resolvePostSplashLocation(
-          onboarding: const OnboardingState(
-            isAuthenticated: true,
-            isOnboardingComplete: true,
-            fullName: 'Rahul',
-            latitude: 28.61,
-            longitude: 77.21,
+    test(
+      'goes home when session, onboarding, and coordinates are complete',
+      () {
+        expect(
+          resolvePostSplashLocation(
+            onboarding: const OnboardingState(
+              isAuthenticated: true,
+              isOnboardingComplete: true,
+              fullName: 'Rahul',
+              latitude: 28.61,
+              longitude: 77.21,
+            ),
+            accessToken: 'token',
+            useApi: true,
           ),
-          accessToken: 'token',
-          useApi: true,
-        ),
-        AppRoutes.home,
-      );
-    });
+          AppRoutes.home,
+        );
+      },
+    );
 
     test('sends complete sessions without coordinates to location', () {
       expect(
@@ -175,52 +178,54 @@ void main() {
     expect(restored.isAuthenticated, isTrue);
   });
 
-  test('redirect sees tokens saved to secure storage on the shared instance',
-      () async {
-    SharedPreferences.setMockInitialValues({});
-    FlutterSecureStorage.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      onboardingStateStorageKey,
-      jsonEncode(
-        const OnboardingState(
-          isAuthenticated: true,
-          isOnboardingComplete: true,
-          fullName: 'Rahul',
-          latitude: 28.61,
-          longitude: 77.21,
-        ).toJson(),
-      ),
-    );
+  test(
+    'redirect sees tokens saved to secure storage on the shared instance',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        onboardingStateStorageKey,
+        jsonEncode(
+          const OnboardingState(
+            isAuthenticated: true,
+            isOnboardingComplete: true,
+            fullName: 'Rahul',
+            latitude: 28.61,
+            longitude: 77.21,
+          ).toJson(),
+        ),
+      );
 
-    final tokens = TokenStorage(
-      prefs,
-      secureStorage: const FlutterSecureStorage(),
-    );
-    await tokens.saveTokens(
-      accessToken: 'access-after-otp',
-      refreshToken: 'refresh-after-otp',
-    );
+      final tokens = TokenStorage(
+        prefs,
+        secureStorage: const FlutterSecureStorage(),
+      );
+      await tokens.saveTokens(
+        accessToken: 'access-after-otp',
+        refreshToken: 'refresh-after-otp',
+      );
 
-    expect(
-      redirectAppNavigation(
-        path: AppRoutes.home,
-        prefs: prefs,
-        tokens: tokens,
-      ),
-      isNull,
-    );
-    expect(
-      redirectAppNavigation(
-        path: AppRoutes.otp,
-        prefs: prefs,
-        tokens: tokens,
-      ),
-      AppRoutes.home,
-    );
-    expect(
-      redirectAppNavigation(path: AppRoutes.home, prefs: prefs),
-      AppRoutes.welcome,
-    );
-  });
+      expect(
+        redirectAppNavigation(
+          path: AppRoutes.home,
+          prefs: prefs,
+          tokens: tokens,
+        ),
+        isNull,
+      );
+      expect(
+        redirectAppNavigation(
+          path: AppRoutes.otp,
+          prefs: prefs,
+          tokens: tokens,
+        ),
+        AppRoutes.home,
+      );
+      expect(
+        redirectAppNavigation(path: AppRoutes.home, prefs: prefs),
+        AppRoutes.welcome,
+      );
+    },
+  );
 }

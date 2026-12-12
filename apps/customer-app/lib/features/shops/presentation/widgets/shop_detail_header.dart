@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -33,17 +34,22 @@ class ShopDetailHero extends StatelessWidget {
     final r = context.r;
     final topInset = MediaQuery.paddingOf(context).top;
     final coverHeight = coverHeightFor(r);
+    final photo = shop.coverImageUrl ?? shop.imageUrl;
+    final hasPhoto = photo != null && photo.isNotEmpty;
 
     return Stack(
       children: [
-        HomeCardImage(
-          width: double.infinity,
-          height: coverHeight,
-          imageColor: shop.imageColor,
-          placeholderIcon: shop.placeholderIcon,
-          imageUrl: shop.coverImageUrl ?? shop.imageUrl,
-          borderRadius: BorderRadius.zero,
-        ),
+        if (hasPhoto)
+          HomeCardImage(
+            width: double.infinity,
+            height: coverHeight,
+            imageColor: shop.imageColor,
+            placeholderIcon: shop.placeholderIcon,
+            imageUrl: photo,
+            borderRadius: BorderRadius.zero,
+          )
+        else
+          _NoPhotoBackdrop(height: coverHeight, topInset: topInset),
         Positioned(
           left: 0,
           right: 0,
@@ -54,46 +60,47 @@ class ShopDetailHero extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0x99000000), Colors.transparent],
+                colors: [Color(0x800B1035), Colors.transparent],
               ),
             ),
           ),
         ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.transparent,
-                  Color(0x66000000),
-                  Color(0xCC000000),
-                ],
-                stops: [0, 0.42, 1],
+        if (hasPhoto)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Color(0x5512184A),
+                    Color(0xD90B1035),
+                  ],
+                  stops: [0, 0.45, 1],
+                ),
               ),
-            ),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                r.screenPadding.left,
-                r.rh(56),
-                r.screenPadding.right,
-                r.rh(40),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  r.screenPadding.left,
+                  r.rh(56),
+                  r.screenPadding.right,
+                  r.rh(40),
+                ),
+                child: _ShopBannerOverlay(shop: shop),
               ),
-              child: _ShopBannerOverlay(shop: shop),
             ),
           ),
-        ),
         Positioned(
           top: topInset + r.rh(8),
           left: r.screenPadding.left,
           right: r.screenPadding.right,
           child: Row(
             children: [
-              ShopDetailGlassButton(icon: LucideIcons.arrowLeft, onTap: onBack),
+              ShopDetailGlassButton(icon: CupertinoIcons.back, onTap: onBack),
               const Spacer(),
               ShopDetailGlassButton(
                 icon: LucideIcons.heart,
@@ -138,7 +145,7 @@ class _ShopBannerOverlay extends StatelessWidget {
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(shop.offer != null ? 16 : 18),
             fontWeight: FontWeight.w800,
             color: Colors.white,
@@ -151,7 +158,7 @@ class _ShopBannerOverlay extends StatelessWidget {
           statusText,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(12),
             fontWeight: FontWeight.w700,
             color: isBusy
@@ -187,8 +194,8 @@ class ShopDetailGlassButton extends StatelessWidget {
     final r = context.r;
 
     return SizedBox(
-      width: r.rw(38),
-      height: r.rw(38),
+      width: r.rw(40),
+      height: r.rw(40),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -196,24 +203,19 @@ class ShopDetailGlassButton extends StatelessWidget {
           customBorder: const CircleBorder(),
           child: Ink(
             decoration: BoxDecoration(
-              color: onLightBackground ? AppColors.homeBg : AppColors.surface,
+              color: onLightBackground
+                  ? AppColors.navySoft
+                  : Colors.white.withValues(alpha: 0.94),
               shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.border.withValues(alpha: 0.8),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.18),
-                  blurRadius: r.rw(8),
-                  offset: Offset(0, r.rh(2)),
-                ),
-              ],
+              border: onLightBackground
+                  ? null
+                  : Border.all(color: Colors.white.withValues(alpha: 0.6)),
             ),
             child: Icon(
-              icon,
-              size: r.sp(16),
-              color: filled ? AppColors.error : AppColors.homeNavy,
-              fill: filled ? 1 : 0,
+              // Only the save button is ever filled.
+              filled ? Icons.favorite_rounded : icon,
+              size: r.sp(17),
+              color: filled ? AppColors.error : AppColors.navy,
             ),
           ),
         ),
@@ -283,7 +285,7 @@ class ShopDetailCompactBar extends StatelessWidget {
                         shop.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(16),
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
@@ -351,7 +353,7 @@ class ShopOpenStatusChip extends StatelessWidget {
                   ? 'Open till ${shop.openTill}'
                   : shop.statusLabel)
             : shop.reopenLabel,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(10),
           fontWeight: FontWeight.w700,
           color: accent,
@@ -366,35 +368,59 @@ class ShopDetailInfoCard extends StatelessWidget {
     super.key,
     required this.shop,
     required this.onInfo,
-    required this.onCall,
     required this.onChat,
-    required this.onDirections,
+    this.onCall,
+    this.onDirections,
     this.onBook,
   });
 
   final ShopItem shop;
   final VoidCallback onInfo;
-  final VoidCallback onCall;
   final VoidCallback onChat;
-  final VoidCallback onDirections;
+
+  /// Each action tile is shown only when its callback is set.
+  final VoidCallback? onCall;
+  final VoidCallback? onDirections;
   final VoidCallback? onBook;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final location = [
+      if (shop.distance != null) shop.distance,
+      if (shop.locality != null) shop.locality,
+    ].join('  •  ');
+    final (statusText, statusColor) = _status();
+    final actions = <_ActionTile>[
+      _ActionTile(
+        icon: LucideIcons.messageCircle,
+        label: 'Chat',
+        onTap: onChat,
+      ),
+      if (onCall != null)
+        _ActionTile(icon: LucideIcons.phone, label: 'Call', onTap: onCall!),
+      if (onDirections != null)
+        _ActionTile(
+          icon: LucideIcons.navigation,
+          label: 'Directions',
+          onTap: onDirections!,
+        ),
+      if (onBook != null)
+        _ActionTile(icon: LucideIcons.calendar, label: 'Book', onTap: onBook!),
+    ];
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(16), r.rw(12), r.rh(14)),
+      padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(16), r.rw(16), r.rh(14)),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(r.radiusXl),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.8)),
+        border: Border.all(color: AppColors.navySoft),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: r.rw(18),
-            offset: Offset(0, r.rh(6)),
+            color: AppColors.cardShadow,
+            blurRadius: r.rw(24),
+            offset: Offset(0, r.rh(8)),
           ),
         ],
       ),
@@ -402,132 +428,118 @@ class ShopDetailInfoCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: GestureDetector(
                   onTap: onInfo,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              shop.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
-                                fontSize: r.sp(18),
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary,
-                                height: 1.15,
+                  behavior: HitTestBehavior.opaque,
+                  child: Text.rich(
+                    TextSpan(
+                      text: shop.name,
+                      children: [
+                        if (shop.isVerified)
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Padding(
+                              padding: EdgeInsets.only(left: r.rw(5)),
+                              child: Icon(
+                                Icons.verified_rounded,
+                                size: r.sp(17),
+                                color: AppColors.promoGreen,
                               ),
                             ),
                           ),
-                          if (shop.isVerified) ...[
-                            HGapPx(4),
-                            Icon(
-                              Icons.verified_rounded,
-                              size: r.sp(16),
-                              color: AppColors.promoGreen,
-                            ),
-                          ],
-                          HGapPx(4),
-                          Icon(
-                            LucideIcons.info,
-                            size: r.sp(14),
-                            color: AppColors.textMuted,
-                          ),
-                        ],
-                      ),
-                      if (shop.nazdikwalaId != null) ...[
-                        VGapPx(2),
-                        Text(
-                          shop.nazdikwalaId!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(11),
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textMuted,
-                            height: 1.2,
-                            letterSpacing: 0.2,
-                          ),
-                        ),
                       ],
-                    ],
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.figtree(
+                      fontSize: r.sp(19),
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.navy,
+                      height: 1.2,
+                      letterSpacing: -0.3,
+                    ),
                   ),
                 ),
               ),
-              HGapPx(8),
-              if (onBook != null) ...[
-                _SquareAction(icon: LucideIcons.calendar, onTap: onBook!),
-                HGapPx(8),
-              ],
-              _SquareAction(icon: LucideIcons.messageCircle, onTap: onChat),
-              HGapPx(8),
-              _SquareAction(icon: LucideIcons.phone, onTap: onCall),
+              HGapPx(10),
+              _RatingPill(shop: shop),
             ],
           ),
-          VGapPx(8),
+          VGapPx(10),
           _ShopMetaLine(
-            icon: LucideIcons.navigation,
-            iconColor: AppColors.homeNavActive,
-            text: [
-              if (shop.distance != null) shop.distance,
-              if (shop.locality != null) shop.locality,
-            ].join('  •  '),
+            icon: LucideIcons.mapPin,
+            iconColor: AppColors.textSecondary,
+            text: location,
             onTap: onDirections,
           ),
           VGapPx(6),
           _ShopMetaLine(
             icon: LucideIcons.clock,
-            iconColor: shop.isOpen == true
-                ? AppColors.promoGreen
-                : AppColors.error,
-            textColor: shop.isOpen == true
-                ? AppColors.promoGreen
-                : AppColors.error,
-            text: shop.hoursLabel,
+            iconColor: statusColor,
+            textColor: statusColor,
+            text: statusText,
           ),
-          VGapPx(12),
-          Container(
-            padding: EdgeInsets.symmetric(vertical: r.rh(10)),
-            decoration: BoxDecoration(
-              color: AppColors.homeBg,
-              borderRadius: BorderRadius.circular(r.radiusMd),
-            ),
-            child: Row(
+          if ((shop.completedOrdersCount ?? 0) > 0) ...[
+            VGapPx(6),
+            Row(
               children: [
-                Expanded(
-                  child: _MetaCell(
-                    icon: LucideIcons.package,
-                    label: shop.completedOrdersCount != null
-                        ? _formatCount(shop.completedOrdersCount!)
-                        : (shop.category ?? 'Local shop'),
-                    subtitle: shop.completedOrdersCount != null
-                        ? 'orders completed'
-                        : 'category',
+                SizedBox(
+                  width: r.rw(24),
+                  child: Icon(
+                    LucideIcons.package,
+                    size: r.sp(14),
+                    color: AppColors.textSecondary,
                   ),
                 ),
-                Container(width: 1, height: r.rh(28), color: AppColors.border),
-                Expanded(
-                  child: _MetaCell(
-                    icon: Icons.star_rounded,
-                    iconColor: AppColors.warning,
-                    label: shop.rating != null
-                        ? shop.rating!.toStringAsFixed(1)
-                        : '—',
-                    subtitle: '(${shop.reviewCount ?? '0'}) ratings',
+                HGapPx(8),
+                Text(
+                  '${_formatCount(shop.completedOrdersCount!)} ',
+                  style: GoogleFonts.figtree(
+                    fontSize: r.sp(12),
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.navy,
+                  ),
+                ),
+                Text(
+                  'orders completed',
+                  style: GoogleFonts.figtree(
+                    fontSize: r.sp(12),
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ],
             ),
+          ],
+          VGapPx(14),
+          Row(
+            children: [
+              for (var i = 0; i < actions.length; i++) ...[
+                if (i > 0) HGapPx(8),
+                Expanded(child: actions[i]),
+              ],
+            ],
           ),
         ],
       ),
     );
+  }
+
+  /// Open is green, busy is orange, closed is red with the reopening time.
+  (String, Color) _status() {
+    if (shop.isBusy) {
+      return (
+        shop.isOpen == true
+            ? 'Busy • high demand • ${shop.hoursRange}'
+            : 'Busy • ${shop.reopenLabel}',
+        AppColors.warning,
+      );
+    }
+    if (shop.isOpen == true) return (shop.hoursLabel, AppColors.promoGreen);
+    return ('Closed • ${shop.reopenLabel}', AppColors.error);
   }
 
   String _formatCount(int count) {
@@ -535,6 +547,67 @@ class ShopDetailInfoCard extends StatelessWidget {
       return '${(count / 1000).toStringAsFixed(count >= 10000 ? 0 : 1)}k';
     }
     return '$count';
+  }
+}
+
+/// "★ 4.3 (120)", or "New on Gloxal" for shops without ratings yet.
+class _RatingPill extends StatelessWidget {
+  const _RatingPill({required this.shop});
+
+  final ShopItem shop;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final rating = shop.rating ?? 0;
+    final count = shop.reviewCount;
+    final hasRating = rating > 0;
+
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: r.rw(10), vertical: r.rh(7)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.rw(14)),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.cardShadow,
+            blurRadius: r.rw(10),
+            offset: Offset(0, r.rh(3)),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            hasRating ? Icons.star_rounded : LucideIcons.sparkles,
+            size: r.sp(hasRating ? 17 : 14),
+            color: hasRating ? AppColors.warning : AppColors.brandOrange,
+          ),
+          HGapPx(4),
+          Text(
+            hasRating ? rating.toStringAsFixed(1) : 'New on Gloxal',
+            style: GoogleFonts.figtree(
+              fontSize: r.sp(13),
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
+          ),
+          if (hasRating && count != null && count != '0') ...[
+            HGapPx(3),
+            Text(
+              '($count)',
+              style: GoogleFonts.figtree(
+                fontSize: r.sp(12),
+                fontWeight: FontWeight.w500,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 
@@ -560,16 +633,24 @@ class _ShopMetaLine extends StatelessWidget {
 
     final row = Row(
       children: [
-        Icon(icon, size: r.sp(14), color: iconColor),
-        HGapPx(6),
+        Container(
+          width: r.rw(24),
+          height: r.rw(24),
+          decoration: BoxDecoration(
+            color: iconColor.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(r.rw(8)),
+          ),
+          child: Icon(icon, size: r.sp(13), color: iconColor),
+        ),
+        HGapPx(8),
         Expanded(
           child: Text(
             text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(12),
-              fontWeight: FontWeight.w500,
+              fontWeight: textColor != null ? FontWeight.w600 : FontWeight.w500,
               color: textColor ?? AppColors.textSecondary,
               height: 1.2,
             ),
@@ -588,91 +669,82 @@ class _ShopMetaLine extends StatelessWidget {
   }
 }
 
-class _SquareAction extends StatelessWidget {
-  const _SquareAction({required this.icon, required this.onTap});
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
   final IconData icon;
+  final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(r.radiusMd),
-        child: Ink(
-          width: r.rw(40),
-          height: r.rw(40),
-          decoration: BoxDecoration(
-            color: AppColors.homeBg,
-            borderRadius: BorderRadius.circular(r.radiusMd),
-            border: Border.all(color: AppColors.border),
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.navySoft.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(r.radiusLg),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(r.radiusLg),
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: r.rh(10)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: r.sp(20), color: AppColors.navy),
+                VGapPx(5),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.figtree(
+                    fontSize: r.sp(12),
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.navy,
+                  ),
+                ),
+              ],
+            ),
           ),
-          child: Icon(icon, size: r.sp(16), color: AppColors.textPrimary),
         ),
       ),
     );
   }
 }
 
-class _MetaCell extends StatelessWidget {
-  const _MetaCell({
-    required this.icon,
-    required this.label,
-    required this.subtitle,
-    this.iconColor,
-  });
+/// Shown in place of the cover photo when a shop has not uploaded one.
+class _NoPhotoBackdrop extends StatelessWidget {
+  const _NoPhotoBackdrop({required this.height, required this.topInset});
 
-  final IconData icon;
-  final String label;
-  final String subtitle;
-  final Color? iconColor;
+  final double height;
+  final double topInset;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: r.rw(12)),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            size: r.sp(16),
-            color: iconColor ?? AppColors.homeNavActive,
-          ),
-          HGapPx(8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(13),
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(10),
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+    return Container(
+      width: double.infinity,
+      height: height,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFDDE2F6), Color(0xFFEEF0F8)],
+        ),
+      ),
+      padding: EdgeInsets.only(top: topInset + r.rh(24), bottom: r.rh(36)),
+      child: Image.asset(
+        'assets/images/home/category_shop.png',
+        fit: BoxFit.contain,
       ),
     );
   }

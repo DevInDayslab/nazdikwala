@@ -19,6 +19,9 @@ abstract final class AppRoutes {
   static String eventDetailPath(String eventId) => '/home/events/$eventId';
   static const punjabiDhaba = '/home/food/punjabi-dhaba';
   static const search = '/search';
+  static const searchResults = '/find';
+  static String searchResultsPath(String query) =>
+      Uri(path: searchResults, queryParameters: {'q': query}).toString();
   static const categories = '/categories';
   static const orders = '/profile/orders';
   static String rateOrderPath(String orderId) =>
@@ -28,12 +31,14 @@ abstract final class AppRoutes {
   static String trackOrderPath(String orderId) =>
       '/profile/orders/track/$orderId';
   static const cart = '/cart';
+  static const ordersTab = '/orders';
   static String checkoutPath(String sellerId) => '/cart/checkout/$sellerId';
   static String checkoutConfirmationPath(String sellerId, {String? orderId}) {
     final base = '/cart/checkout/$sellerId/confirmed';
     if (orderId == null || orderId.isEmpty) return base;
     return '$base?orderId=$orderId';
   }
+
   static const profile = '/profile';
   static const profileEdit = '/profile/edit';
   static const profileAddresses = '/profile/addresses';

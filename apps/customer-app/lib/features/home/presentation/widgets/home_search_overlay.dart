@@ -56,7 +56,8 @@ class HomeSearchOverlay extends ConsumerWidget {
               padding: EdgeInsets.symmetric(horizontal: r.homePadding.left),
               child: HomeSearchResultsWindow(
                 query: liveQuery,
-                results: searchResults?.maybeWhen(
+                results:
+                    searchResults?.maybeWhen(
                       data: (result) => mergeSearchShopResults(
                         products: result.products
                             .map(VendorUiMapper.toSearchResultFromProduct)
@@ -75,7 +76,8 @@ class HomeSearchOverlay extends ConsumerWidget {
                 errorMessage: searchResults?.hasError == true
                     ? searchResults!.error.toString()
                     : null,
-                showPremiumUpsell: !isPremium &&
+                showPremiumUpsell:
+                    !isPremium &&
                     (searchResults?.maybeWhen(
                           data: (result) => result.hasMoreShops,
                           orElse: () => false,

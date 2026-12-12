@@ -41,10 +41,7 @@ class EditProfileHeader extends StatelessWidget {
       padding: r.headerPadding(top: 4),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: AppBackButton(
-          onPressed: onBack,
-          color: AppColors.homeNavActive,
-        ),
+        child: AppBackButton(onPressed: onBack, color: AppColors.homeNavActive),
       ),
     );
   }
@@ -62,7 +59,7 @@ class EditProfileTitle extends StatelessWidget {
       children: [
         Text(
           'Edit Profile',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(26),
             fontWeight: FontWeight.w800,
             color: AppColors.textPrimary,
@@ -72,7 +69,7 @@ class EditProfileTitle extends StatelessWidget {
         VGapPx(8),
         Text(
           'Keep your personal information up to date for a better experience.',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(13),
             fontWeight: FontWeight.w400,
             color: AppColors.textMuted,
@@ -170,38 +167,38 @@ class EditProfileAvatar extends StatelessWidget {
                 child: onChangeAvatar == null
                     ? const SizedBox.shrink()
                     : Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: isUploading ? null : onChangeAvatar,
-                    customBorder: const CircleBorder(),
-                    child: Ink(
-                      width: cameraSize,
-                      height: cameraSize,
-                      decoration: BoxDecoration(
-                        color: AppColors.homeNavActive,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppColors.homeBg,
-                          width: r.rw(2),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.homeNavActive.withValues(
-                              alpha: 0.28,
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: isUploading ? null : onChangeAvatar,
+                          customBorder: const CircleBorder(),
+                          child: Ink(
+                            width: cameraSize,
+                            height: cameraSize,
+                            decoration: BoxDecoration(
+                              color: AppColors.homeNavActive,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppColors.homeBg,
+                                width: r.rw(2),
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.homeNavActive.withValues(
+                                    alpha: 0.28,
+                                  ),
+                                  blurRadius: r.rw(8),
+                                  offset: Offset(0, r.rh(2)),
+                                ),
+                              ],
                             ),
-                            blurRadius: r.rw(8),
-                            offset: Offset(0, r.rh(2)),
+                            child: Icon(
+                              LucideIcons.camera,
+                              size: r.sp(14),
+                              color: Colors.white,
+                            ),
                           ),
-                        ],
+                        ),
                       ),
-                      child: Icon(
-                        LucideIcons.camera,
-                        size: r.sp(14),
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
               ),
             ],
           ),
@@ -212,7 +209,7 @@ class EditProfileAvatar extends StatelessWidget {
             onTap: isUploading ? null : onChangeAvatar,
             child: Text(
               isUploading ? 'UPLOADING…' : 'CHANGE AVATAR',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(12),
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.8,
@@ -265,7 +262,7 @@ class EditProfileField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(12),
             fontWeight: FontWeight.w500,
             color: AppColors.textMuted,
@@ -290,7 +287,7 @@ class EditProfileField extends StatelessWidget {
                         displayValue.isEmpty ? (hint ?? '') : displayValue,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(14),
                           fontWeight: FontWeight.w600,
                           color: displayValue.isEmpty
@@ -305,7 +302,7 @@ class EditProfileField extends StatelessWidget {
                       enabled: !readOnly,
                       keyboardType: keyboardType,
                       textCapitalization: textCapitalization,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(14),
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
@@ -332,7 +329,7 @@ class EditProfileField extends StatelessWidget {
                               )
                             : null,
                         hintText: hint,
-                        hintStyle: GoogleFonts.inter(
+                        hintStyle: GoogleFonts.figtree(
                           fontSize: r.sp(14),
                           fontWeight: FontWeight.w500,
                           color: AppColors.textMuted,
@@ -430,7 +427,7 @@ class EditProfileActions extends StatelessWidget {
                   )
                 : Text(
                     'Save Changes',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(15),
                       fontWeight: FontWeight.w700,
                     ),
@@ -450,7 +447,7 @@ class EditProfileActions extends StatelessWidget {
             ),
             child: Text(
               'Discard Changes',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(15),
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary,

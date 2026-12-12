@@ -12,13 +12,10 @@ void main() {
   }
 
   test('checkout offers direct UPI and COD only', () {
-    expect(
-      checkoutSelectableMethods,
-      [
-        CheckoutPaymentMethod.upi,
-        CheckoutPaymentMethod.cod,
-      ],
-    );
+    expect(checkoutSelectableMethods, [
+      CheckoutPaymentMethod.upi,
+      CheckoutPaymentMethod.cod,
+    ]);
     expect(CheckoutPaymentMethod.upi.apiValue, 'DIRECT_UPI');
     expect(CheckoutPaymentMethod.cod.apiValue, 'COD');
   });
@@ -31,9 +28,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
-          body: CheckoutPaymentCard(
-            selectedMethod: CheckoutPaymentMethod.upi,
-          ),
+          body: CheckoutPaymentCard(selectedMethod: CheckoutPaymentMethod.upi),
         ),
       ),
     );

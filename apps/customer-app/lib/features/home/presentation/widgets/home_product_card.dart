@@ -100,7 +100,7 @@ class HomeProductCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(9),
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.textPrimary,
@@ -128,8 +128,9 @@ class HomeProductCard extends StatelessWidget {
                                         imageColor: item.imageColor,
                                         placeholderIcon: item.placeholderIcon,
                                         imageUrl: item.imageUrl,
-                                        borderRadius:
-                                            BorderRadius.circular(r.rw(16)),
+                                        borderRadius: BorderRadius.circular(
+                                          r.rw(16),
+                                        ),
                                       ),
                                       if (enableQuickAdd && onAdd != null)
                                         Positioned(
@@ -225,7 +226,7 @@ class _OverlayQuickAdd extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: r.rw(4)),
               child: Text(
                 quantity > 99 ? '99+' : '$quantity',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w800,
                   color: accent,
@@ -246,11 +247,7 @@ class _OverlayQuickAdd extends StatelessWidget {
 }
 
 class _StepperTap extends StatelessWidget {
-  const _StepperTap({
-    required this.icon,
-    required this.color,
-    this.onTap,
-  });
+  const _StepperTap({required this.icon, required this.color, this.onTap});
 
   final IconData icon;
   final Color color;
@@ -266,10 +263,7 @@ class _StepperTap extends StatelessWidget {
         onTap: onTap,
         customBorder: const StadiumBorder(),
         child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: r.rw(5),
-            vertical: r.rh(5),
-          ),
+          padding: EdgeInsets.symmetric(horizontal: r.rw(5), vertical: r.rh(5)),
           child: Icon(icon, size: r.sp(14), color: color),
         ),
       ),
@@ -297,7 +291,7 @@ class _PriceRow extends StatelessWidget {
             if (originalPrice != salePrice) ...[
               Text(
                 originalPrice,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(11),
                   fontWeight: FontWeight.w500,
                   color: AppColors.textMuted,
@@ -310,7 +304,7 @@ class _PriceRow extends StatelessWidget {
             ],
             Text(
               salePrice,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(12),
                 fontWeight: FontWeight.w800,
                 color: AppColors.homeNavActive,

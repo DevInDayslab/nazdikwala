@@ -5,6 +5,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import 'home_category_row.dart';
+import 'home_folder_tabs.dart';
+import 'home_tab_body.dart';
 
 List<HomeCategoryItem> homeCategoryItems(BuildContext context) {
   return [
@@ -38,9 +40,8 @@ List<HomeCategoryItem> homeCategoryItems(BuildContext context) {
       iconColor: AppColors.categoryFood,
       iconBgColor: AppColors.categoryFoodBg,
       imageAsset: HomeCategoryAssets.food,
-      onTap: () => context.push(
-        '${AppRoutes.shopsNearYou}?category=restaurant-food',
-      ),
+      onTap: () =>
+          context.push('${AppRoutes.shopsNearYou}?category=restaurant-food'),
     ),
     HomeCategoryItem(
       icon: LucideIcons.ticket,
@@ -56,17 +57,34 @@ List<HomeCategoryItem> homeCategoryItems(BuildContext context) {
       iconColor: AppColors.categoryStay,
       iconBgColor: AppColors.categoryStayBg,
       imageAsset: HomeCategoryAssets.stay,
-      onTap: () => context.push(
-        '${AppRoutes.shopsNearYou}?category=hotels-stays',
-      ),
+      onTap: () =>
+          context.push('${AppRoutes.shopsNearYou}?category=hotels-stays'),
     ),
     HomeCategoryItem(
-      icon: LucideIcons.layoutGrid,
+      icon: LucideIcons.ellipsis,
       label: 'More',
       iconColor: AppColors.textSecondary,
       iconBgColor: AppColors.background,
-      imageAsset: HomeCategoryAssets.more,
       onTap: () => context.go(AppRoutes.categories),
     ),
+  ];
+}
+
+List<HomeFolderTab> homeFolderTabs(
+  BuildContext context,
+  ValueChanged<HomeTab> onSelect,
+) {
+  const images = {
+    HomeTab.nearbyDeals: HomeCategoryAssets.nearbyDeals,
+    HomeTab.topRated: HomeCategoryAssets.topRated,
+    HomeTab.favourites: HomeCategoryAssets.favourites,
+  };
+  return [
+    for (final tab in HomeTab.values)
+      HomeFolderTab(
+        label: tab.title,
+        imageAsset: images[tab],
+        onTap: () => onSelect(tab),
+      ),
   ];
 }

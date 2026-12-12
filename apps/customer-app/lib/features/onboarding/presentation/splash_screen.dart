@@ -14,7 +14,6 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
-import '../../../core/widgets/app_logo.dart';
 import '../application/onboarding_provider.dart';
 import '../application/startup_routing.dart';
 
@@ -25,13 +24,18 @@ class SplashScreen extends ConsumerStatefulWidget {
   ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends ConsumerState<SplashScreen> {
+class _SplashScreenState extends ConsumerState<SplashScreen>
+    with SingleTickerProviderStateMixin {
   Timer? _timer;
+  late final AnimationController _intro = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  )..forward();
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 800), _navigateNext);
+    _timer = Timer(const Duration(milliseconds: 1300), _navigateNext);
   }
 
   Future<void> _navigateNext() async {
@@ -91,146 +95,104 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _intro.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    // Mark matches the native launch image (96pt, centred) so the hand-off is
+    // seamless; it then lifts while the wordmark and tagline fade in.
+    const markSize = 96.0;
+    final lift = CurvedAnimation(
+      parent: _intro,
+      curve: const Interval(0.0, 0.55, curve: Curves.easeOutCubic),
+    );
+    final reveal = CurvedAnimation(
+      parent: _intro,
+      curve: const Interval(0.35, 0.85, curve: Curves.easeOut),
+    );
+    final tagline = CurvedAnimation(
+      parent: _intro,
+      curve: const Interval(0.55, 1.0, curve: Curves.easeOut),
+    );
 
     return Scaffold(
-      backgroundColor: AppColors.splashBg,
+      backgroundColor: Colors.white,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Positioned(
-            top: -r.w(0.28),
-            right: -r.w(0.22),
-            child: Container(
-              width: r.w(0.72),
-              height: r.w(0.72),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.splashCircle.withValues(alpha: 0.45),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -r.w(0.32),
-            left: -r.w(0.26),
-            child: Container(
-              width: r.w(0.78),
-              height: r.w(0.78),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.splashCircle.withValues(alpha: 0.38),
-              ),
-            ),
-          ),
-          Column(
-            children: [
-              SizedBox(height: r.h(0.28)),
-              const _SplashLogo(),
-              VGapPx(28),
-              const _SplashBrandTitle(),
-              VGapPx(14),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: r.w(0.103)),
-                child: Text(
-                  AppConstants.tagline,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
-                    color: Colors.white.withValues(alpha: 0.92),
-                    fontSize: r.sp(14),
-                    fontWeight: FontWeight.w400,
-                    height: 1.45,
-                    letterSpacing: 0.1,
+          AnimatedBuilder(
+            animation: _intro,
+            builder: (context, _) {
+              return Align(
+                alignment: Alignment.center,
+                child: Transform.translate(
+                  offset: Offset(0, -r.rh(70) * lift.value),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Transform.scale(
+                        scale: 1 + 0.06 * (1 - (2 * lift.value - 1).abs()),
+                        child: Image.asset(
+                          'assets/branding/gloxal_mark.png',
+                          width: markSize,
+                          height: markSize,
+                        ),
+                      ),
+                      SizedBox(height: r.rh(20)),
+                      Opacity(
+                        opacity: reveal.value,
+                        child: Transform.translate(
+                          offset: Offset(0, 12 * (1 - reveal.value)),
+                          child: Image.asset(
+                            'assets/branding/gloxal_wordmark_text.png',
+                            height: r.rw(34),
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: r.rh(12)),
+                      Opacity(
+                        opacity: tagline.value,
+                        child: Text(
+                          AppConstants.tagline,
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.figtree(
+                            color: AppColors.textSecondary,
+                            fontSize: r.sp(14),
+                            fontWeight: FontWeight.w500,
+                            letterSpacing: 0.1,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              const Spacer(),
-              Padding(
-                padding: EdgeInsets.only(bottom: r.h(0.066)),
+              );
+            },
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: MediaQuery.paddingOf(context).bottom + r.rh(40),
+            child: Center(
+              child: FadeTransition(
+                opacity: tagline,
                 child: SizedBox(
-                  width: r.sp(32),
-                  height: r.sp(32),
-                  child: const CircularProgressIndicator(
-                    strokeWidth: 2.2,
-                    color: Colors.white,
-                    backgroundColor: Colors.transparent,
+                  width: r.rw(120),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: const LinearProgressIndicator(
+                      minHeight: 4,
+                      color: AppColors.welcomeButton,
+                      backgroundColor: Color(0xFFE9EAF2),
+                    ),
                   ),
                 ),
               ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SplashLogo extends StatelessWidget {
-  const _SplashLogo();
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    final size = r.sq(0.267);
-
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(r.rw(24)),
-      ),
-      child: Center(
-        child: AppLogo(size: size * 0.56),
-      ),
-    );
-  }
-}
-
-class _SplashBrandTitle extends StatelessWidget {
-  const _SplashBrandTitle();
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    final fontSize = r.sp(38);
-    final base = GoogleFonts.inter(
-      fontSize: fontSize,
-      fontWeight: FontWeight.w800,
-      letterSpacing: -0.8,
-      height: 1.0,
-      color: Colors.white,
-    );
-    const xGradient = LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [
-        Color(0xFFFFC56E),
-        AppColors.brandOrange,
-        Color(0xFFE85D04),
-      ],
-    );
-
-    return Text.rich(
-      TextSpan(
-        style: base,
-        children: [
-          const TextSpan(text: 'glo'),
-          TextSpan(
-            text: 'x',
-            style: base.copyWith(
-              foreground: Paint()
-                ..shader = xGradient.createShader(
-                  Rect.fromLTWH(0, 0, fontSize * 0.62, fontSize),
-                ),
             ),
           ),
-          const TextSpan(text: 'al'),
         ],
       ),
     );

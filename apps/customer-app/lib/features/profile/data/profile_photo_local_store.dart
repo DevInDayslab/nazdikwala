@@ -121,8 +121,9 @@ class ProfilePhotoLocalStore {
 
   Future<void> clear() async {
     final userId = sessionUserId;
-    final cached =
-        userId != null && userId.isNotEmpty ? _loadIfMatchesUser(userId) : null;
+    final cached = userId != null && userId.isNotEmpty
+        ? _loadIfMatchesUser(userId)
+        : null;
     await _prefs.remove(customerProfilePhotoCacheKey);
     final path = cached?.localFilePath;
     if (path != null && path.isNotEmpty) {

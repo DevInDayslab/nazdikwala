@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../ads/application/ad_provider.dart';
@@ -16,57 +18,134 @@ class HomeSponsoredBanner extends ConsumerStatefulWidget {
     super.key,
     required this.banners,
     this.isLoading = false,
+    required this.headerInset,
+    required this.contentHeight,
+    this.active = true,
+    this.color,
+    this.scrimHeight,
   });
+
+  /// Written with the current slide's colour, blended while swiping.
+  final ValueNotifier<Color>? color;
+
+  /// How far down the header is darkened; defaults to [headerInset].
+  final double? scrimHeight;
+
+  /// False while hidden: no auto-play, so no impressions are counted.
+  final bool active;
+
+  /// Room above the slide content, where the header and tabs sit.
+  final double headerInset;
+
+  /// Height of the slide's own content.
+  final double contentHeight;
 
   final List<HomeSponsoredBannerData> banners;
   final bool isLoading;
 
   @override
-  ConsumerState<HomeSponsoredBanner> createState() => _HomeSponsoredBannerState();
+  ConsumerState<HomeSponsoredBanner> createState() =>
+      _HomeSponsoredBannerState();
 }
 
 class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
   static const _autoPlayInterval = Duration(seconds: 4);
   static const _animDuration = Duration(milliseconds: 450);
 
+  /// Virtual pages per real slide set, so the carousel can always move
+  /// forward and wrap from the last slide straight into the first.
+  static const _loopMultiplier = 10000;
+
   late final PageController _pageController;
   Timer? _autoPlayTimer;
   int _index = 0;
+  int _page = 0;
+
+  late final ValueNotifier<Color> _color =
+      widget.color ?? ValueNotifier(AppColors.navy);
+
+  Color _slideColor(int page) => widget.banners.isEmpty
+      ? _houseSlides[page % _houseSlides.length].background
+      : AppColors.navy;
+
+  void _updateColor() {
+    if (!mounted || widget.isLoading) return;
+    final at = _pageController.hasClients
+        ? _pageController.page ?? _page.toDouble()
+        : _page.toDouble();
+    final from = at.floor();
+    _color.value = Color.lerp(
+      _slideColor(from),
+      _slideColor(from + 1),
+      at - from,
+    )!;
+  }
+
+  int get _slideCount =>
+      widget.banners.isEmpty ? _houseSlides.length : widget.banners.length;
+
+  bool get _loops => _slideCount > 1;
 
   @override
   void initState() {
     super.initState();
-    _pageController = PageController();
+    _page = _loops ? _slideCount * (_loopMultiplier ~/ 2) : 0;
+    _pageController = PageController(initialPage: _page)
+      ..addListener(_updateColor);
     _startAutoPlay();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _updateColor();
       _trackVisibleBanner(0);
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeSponsoredBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active != widget.active) _startAutoPlay();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateColor());
+    final oldCount = oldWidget.banners.isEmpty
+        ? _houseSlides.length
+        : oldWidget.banners.length;
+    if (oldCount == _slideCount) return;
+    _index = 0;
+    _page = _loops ? _slideCount * (_loopMultiplier ~/ 2) : 0;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _pageController.hasClients) {
+        _pageController.jumpToPage(_page);
+      }
+    });
+    _startAutoPlay();
   }
 
   @override
   void dispose() {
     _autoPlayTimer?.cancel();
     _pageController.dispose();
+    if (widget.color == null) _color.dispose();
     super.dispose();
   }
 
   void _startAutoPlay() {
     _autoPlayTimer?.cancel();
-    if (widget.banners.length < 2) return;
+    if (!_loops || !widget.active) return;
 
     _autoPlayTimer = Timer.periodic(_autoPlayInterval, (_) {
       if (!mounted || !_pageController.hasClients) return;
-      final next = (_index + 1) % widget.banners.length;
       _pageController.animateToPage(
-        next,
+        _page + 1,
         duration: _animDuration,
         curve: Curves.easeInOutCubic,
       );
     });
   }
 
-  void _onPageChanged(int index) {
-    setState(() => _index = index);
+  void _onPageChanged(int page) {
+    final index = page % _slideCount;
+    setState(() {
+      _page = page;
+      _index = index;
+    });
     _trackVisibleBanner(index);
     _startAutoPlay();
   }
@@ -81,67 +160,98 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    if (widget.isLoading) return _SponsoredBannerShell(r: r);
     final banners = widget.banners;
-    if (banners.isEmpty) return const SizedBox.shrink();
+    // No paid ads for this area: show Gloxal's own promos instead so the
+    // carousel slot is never empty.
+    final slideCount = banners.isEmpty ? _houseSlides.length : banners.length;
+    final contentPadding = EdgeInsets.only(top: widget.headerInset);
 
-    return Padding(
-      padding: r.homePadding.copyWith(top: 0, bottom: 0),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(r.radiusLg),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.12),
-              blurRadius: r.rw(10),
-              offset: Offset(0, r.rh(4)),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(r.radiusLg),
-          child: SizedBox(
-            height: r.rh(196),
-            child: Stack(
-              children: [
-                PageView.builder(
-                  controller: _pageController,
-                  itemCount: banners.length,
-                  onPageChanged: _onPageChanged,
-                  itemBuilder: (context, index) {
-                    final banner = banners[index];
-                    return _SponsoredBannerSlide(
-                      data: banner,
-                      onTap: banner.onTap,
-                    );
-                  },
-                ),
-                if (banners.length > 1)
+    return SizedBox(
+      // Full width even with no child (loading), whatever the parent allows.
+      width: double.infinity,
+      height: widget.headerInset + widget.contentHeight,
+      child: ValueListenableBuilder<Color>(
+        valueListenable: _color,
+        builder: (context, color, child) =>
+            ColoredBox(color: color, child: child),
+        child: widget.isLoading
+            ? null
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  PageView.builder(
+                    controller: _pageController,
+                    itemCount: slideCount > 1
+                        ? slideCount * _loopMultiplier
+                        : slideCount,
+                    onPageChanged: _onPageChanged,
+                    itemBuilder: (context, page) {
+                      final index = page % slideCount;
+                      if (banners.isEmpty) {
+                        return _HouseSlide(
+                          data: _houseSlides[index],
+                          contentPadding: contentPadding,
+                        );
+                      }
+                      final banner = banners[index];
+                      return _SponsoredBannerSlide(
+                        data: banner,
+                        onTap: banner.onTap,
+                        contentPadding: contentPadding,
+                      );
+                    },
+                  ),
                   Positioned(
+                    top: 0,
                     left: 0,
                     right: 0,
-                    bottom: r.rh(12),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        for (var i = 0; i < banners.length; i++) ...[
-                          if (i > 0) HGapPx(4),
-                          _Dot(active: i == _index, r: r),
-                        ],
-                      ],
+                    height: widget.scrimHeight ?? widget.headerInset,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        key: const Key('hero-scrim'),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.black.withValues(alpha: 0.55),
+                              Colors.black.withValues(alpha: 0.4),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-              ],
-            ),
-          ),
-        ),
+                  if (slideCount > 1)
+                    Positioned(
+                      bottom: r.rw(8),
+                      left: 0,
+                      right: 0,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          for (var i = 0; i < slideCount; i++) ...[
+                            if (i > 0) HGapPx(5),
+                            _Dot(active: i == _index, r: r),
+                          ],
+                        ],
+                      ),
+                    ),
+                ],
+              ),
       ),
     );
   }
 }
 
 class _SponsoredBannerSlide extends StatelessWidget {
-  const _SponsoredBannerSlide({required this.data, this.onTap});
+  const _SponsoredBannerSlide({
+    required this.data,
+    required this.contentPadding,
+    this.onTap,
+  });
+
+  final EdgeInsets contentPadding;
 
   final HomeSponsoredBannerData data;
   final VoidCallback? onTap;
@@ -156,158 +266,173 @@ class _SponsoredBannerSlide extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (hasImage)
-            cachedRemoteImage(
-              context: context,
-              url: data.imageUrl!,
-              width: MediaQuery.sizeOf(context).width,
-              height: r.rh(196),
-              error: ColoredBox(color: data.backgroundStart),
-            ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: hasImage
-                    ? [
-                        Colors.black.withValues(alpha: 0.28),
-                        Colors.black.withValues(alpha: 0.72),
-                      ]
-                    : [
-                        data.backgroundStart,
-                        data.backgroundEnd,
-                      ],
-              ),
+          const ColoredBox(color: AppColors.navy),
+          Padding(
+            padding: contentPadding,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (hasImage)
+                  cachedRemoteImage(
+                    context: context,
+                    url: data.imageUrl!,
+                    width: MediaQuery.sizeOf(context).width,
+                    height: MediaQuery.sizeOf(context).width,
+                    error: const ColoredBox(color: AppColors.navy),
+                  ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: hasImage
+                          ? [
+                              Colors.black.withValues(alpha: 0.28),
+                              Colors.black.withValues(alpha: 0.72),
+                            ]
+                          : [data.backgroundStart, data.backgroundEnd],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(
-              r.rw(16),
-              r.rh(16),
-              r.rw(16),
-              r.rh(32),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: r.rw(10),
-                        vertical: r.rh(4),
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(r.radiusXl),
-                      ),
-                      child: Text(
-                        data.badgeLabel,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(10),
-                          fontWeight: FontWeight.w800,
-                          color: data.backgroundStart,
-                          letterSpacing: 0.4,
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    if (data.etaLabel != null)
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: r.rw(8),
-                          vertical: r.rh(4),
-                        ),
-                        decoration: BoxDecoration(
-                          color: data.accentColor,
-                          borderRadius: BorderRadius.circular(r.radiusSm),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              LucideIcons.clock,
-                              size: r.sp(10),
-                              color: Colors.white,
+            padding:
+                contentPadding +
+                EdgeInsets.fromLTRB(r.rw(16), r.rw(8), r.rw(16), r.rw(22)),
+            // Scales down rather than overflowing when a slide carries every
+            // optional line.
+            child: LayoutBuilder(
+              builder: (context, box) => FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: box.maxWidth,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: r.rw(10),
+                              vertical: r.rh(4),
                             ),
-                            HGapPx(4),
-                            Text(
-                              data.etaLabel!,
-                              style: GoogleFonts.inter(
-                                fontSize: r.sp(9),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(r.radiusXl),
+                            ),
+                            child: Text(
+                              data.badgeLabel,
+                              style: GoogleFonts.figtree(
+                                fontSize: r.sp(10),
                                 fontWeight: FontWeight.w800,
-                                color: Colors.white,
+                                color: data.backgroundStart,
+                                letterSpacing: 0.4,
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-                VGapPx(12),
-                Text(
-                  data.headline,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(17),
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    height: 1.25,
-                  ),
-                ),
-                if (data.subtitle != null) ...[
-                  VGapPx(6),
-                  Text(
-                    data.subtitle!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(12),
-                      fontWeight: FontWeight.w400,
-                      color: Colors.white.withValues(alpha: 0.75),
-                    ),
-                  ),
-                ],
-                if (data.ctaLabel != null && data.promoCode != null) ...[
-                  VGapPx(12),
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: r.rw(12),
-                      vertical: r.rh(8),
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(r.radiusMd),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.2),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${data.ctaLabel!}: ',
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(11),
-                            fontWeight: FontWeight.w500,
-                            color: Colors.white.withValues(alpha: 0.85),
                           ),
+                          const Spacer(),
+                          if (data.etaLabel != null)
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: r.rw(8),
+                                vertical: r.rh(4),
+                              ),
+                              decoration: BoxDecoration(
+                                color: data.accentColor,
+                                borderRadius: BorderRadius.circular(r.radiusSm),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    LucideIcons.clock,
+                                    size: r.sp(10),
+                                    color: Colors.white,
+                                  ),
+                                  HGapPx(4),
+                                  Text(
+                                    data.etaLabel!,
+                                    style: GoogleFonts.figtree(
+                                      fontSize: r.sp(9),
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                      VGapPx(8),
+                      Text(
+                        data.headline,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.figtree(
+                          fontSize: r.sp(17),
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          height: 1.25,
                         ),
+                      ),
+                      if (data.subtitle != null) ...[
+                        VGapPx(6),
                         Text(
-                          data.promoCode!,
-                          style: GoogleFonts.inter(
+                          data.subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(12),
-                            fontWeight: FontWeight.w800,
-                            color: data.accentColor,
+                            fontWeight: FontWeight.w400,
+                            color: Colors.white.withValues(alpha: 0.75),
                           ),
                         ),
                       ],
-                    ),
+                      if (data.ctaLabel != null && data.promoCode != null) ...[
+                        VGapPx(12),
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: r.rw(12),
+                            vertical: r.rh(8),
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(r.radiusMd),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.2),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${data.ctaLabel!}: ',
+                                style: GoogleFonts.figtree(
+                                  fontSize: r.sp(11),
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                ),
+                              ),
+                              Text(
+                                data.promoCode!,
+                                style: GoogleFonts.figtree(
+                                  fontSize: r.sp(12),
+                                  fontWeight: FontWeight.w800,
+                                  color: data.accentColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                ],
-              ],
+                ),
+              ),
             ),
           ),
         ],
@@ -329,93 +454,76 @@ class _Dot extends StatelessWidget {
       width: active ? r.rw(16) : r.rw(6),
       height: r.rw(6),
       decoration: BoxDecoration(
-        color: active
-            ? Colors.white
-            : Colors.white.withValues(alpha: 0.35),
+        color: active ? Colors.white : Colors.white38,
         borderRadius: BorderRadius.circular(r.rw(999)),
       ),
     );
   }
 }
 
-class _SponsoredBannerShell extends StatefulWidget {
-  const _SponsoredBannerShell({required this.r});
+/// A built-in slide is one artwork (PNG, WebP or animated GIF) with its text
+/// drawn in, on a flat [background] that the hero continues behind the header.
+/// Replace the file to change the slide.
+class _HouseSlideData {
+  const _HouseSlideData({
+    required this.art,
+    required this.background,
+    required this.label,
+    required this.route,
+  });
 
-  final AppResponsive r;
+  final String art;
+  final Color background;
 
-  @override
-  State<_SponsoredBannerShell> createState() => _SponsoredBannerShellState();
+  /// Read by screen readers in place of the text in the artwork.
+  final String label;
+  final String route;
 }
 
-class _SponsoredBannerShellState extends State<_SponsoredBannerShell>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
+const _houseSlides = [
+  _HouseSlideData(
+    art: 'assets/images/home/hero/discover.png',
+    background: Color(0xFFC2410C),
+    label: 'Discover more around you. Explore nearby',
+    route: AppRoutes.shopsNearYou,
+  ),
+  _HouseSlideData(
+    art: 'assets/images/home/hero/late_night.png',
+    background: Color(0xFF4C1D95),
+    label: "Late night? We're open. See late deals",
+    route: '${AppRoutes.shopsNearYou}?lateNight=true',
+  ),
+  _HouseSlideData(
+    art: 'assets/images/home/hero/services.png',
+    background: Color(0xFF0F766E),
+    label: 'Services at your door. Find services',
+    route: AppRoutes.shopsNearYou,
+  ),
+];
 
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-  }
+class _HouseSlide extends StatelessWidget {
+  const _HouseSlide({required this.data, required this.contentPadding});
 
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  final _HouseSlideData data;
+  final EdgeInsets contentPadding;
 
   @override
   Widget build(BuildContext context) {
-    final r = widget.r;
-    return Padding(
-      padding: r.homePadding.copyWith(top: 0, bottom: 0),
-      child: FadeTransition(
-        opacity: Tween<double>(begin: 0.45, end: 1).animate(_controller),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(r.radiusLg),
+    return Semantics(
+      button: true,
+      label: data.label,
+      child: GestureDetector(
+        onTap: () => context.push(data.route),
+        child: Padding(
+          padding: contentPadding,
           child: ColoredBox(
-            color: AppColors.surface,
-            child: SizedBox(
-              height: r.rh(196),
-              width: double.infinity,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  r.rw(16),
-                  r.rh(16),
-                  r.rw(16),
-                  r.rh(16),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AppColors.border,
-                        borderRadius: BorderRadius.circular(r.radiusXl),
-                      ),
-                      child: SizedBox(height: r.rh(20), width: r.rw(72)),
-                    ),
-                    SizedBox(height: r.rh(16)),
-                    DecoratedBox(
-                      decoration: const BoxDecoration(
-                        color: AppColors.border,
-                        borderRadius: BorderRadius.all(Radius.circular(6)),
-                      ),
-                      child: SizedBox(height: r.rh(20), width: r.rw(200)),
-                    ),
-                    SizedBox(height: r.rh(8)),
-                    DecoratedBox(
-                      decoration: const BoxDecoration(
-                        color: AppColors.border,
-                        borderRadius: BorderRadius.all(Radius.circular(6)),
-                      ),
-                      child: SizedBox(height: r.rh(12), width: r.rw(140)),
-                    ),
-                  ],
-                ),
-              ),
+            color: data.background,
+            child: Image.asset(
+              data.art,
+              fit: BoxFit.contain,
+              alignment: Alignment.bottomCenter,
+              filterQuality: FilterQuality.medium,
+              gaplessPlayback: true,
             ),
           ),
         ),

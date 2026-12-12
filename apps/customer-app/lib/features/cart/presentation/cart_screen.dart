@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/routing/app_back.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../application/cart_provider.dart';
@@ -9,8 +11,6 @@ import '../data/cart_models.dart';
 import '../data/checkout_delivery_models.dart';
 import 'checkout_navigation.dart';
 import 'widgets/cart_widgets.dart';
-import '../../home/presentation/widgets/home_bottom_nav.dart';
-import '../../shell/presentation/main_tab_scope.dart';
 
 class CartScreen extends ConsumerStatefulWidget {
   const CartScreen({super.key});
@@ -49,67 +49,93 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final groups = _filteredGroups(cart.sellerGroups, deliverySessions);
     final r = context.r;
 
-    return MainTabScope(
-      tab: HomeNavItem.cart,
-      keepChildWhenInactive: true,
+    // One shop: its checkout stays pinned under the thumb.
+    final pinned = groups.length == 1 ? groups.single : null;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Dark status bar icons on these pale headers.
+      value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-      backgroundColor: AppColors.homeBg,
-      body: Column(
-        children: [
-          SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                CartHeader(itemCount: cart.totalItemCount),
-                if (!cart.isEmpty)
-                  CartCategoryTabs(
-                    selected: _filter,
-                    onSelected: (filter) {
-                      setState(() => _filter = filter);
-                    },
+        backgroundColor: AppColors.tile,
+        bottomNavigationBar: pinned == null
+            ? null
+            : Container(
+                color: AppColors.surface,
+                padding: EdgeInsets.fromLTRB(
+                  r.rw(16),
+                  r.rh(10),
+                  r.rw(16),
+                  r.rh(10),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: CartCheckoutButton(
+                    onTap: () => openCheckout(context, pinned.sellerId),
+                    amount: pinned.itemTotal,
                   ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: cart.isEmpty
-                ? const CartEmptyState()
-                : groups.isEmpty
-                ? Center(
-                    child: Text(
-                      'No items found',
-                      style: TextStyle(
-                        fontSize: r.sp(14),
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textMuted,
-                      ),
+                ),
+              ),
+        body: Column(
+          children: [
+            SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  CartHeader(
+                    itemCount: cart.totalItemCount,
+                    onBack: () => popOrGoHome(context),
+                  ),
+                  if (!cart.isEmpty)
+                    CartCategoryTabs(
+                      selected: _filter,
+                      onSelected: (filter) {
+                        setState(() => _filter = filter);
+                      },
                     ),
-                  )
-                : ListView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: EdgeInsets.only(bottom: r.rh(28)),
-                    children: [
-                      VGapPx(8),
-                      const CartSectionLabel(label: 'In your cart'),
-                      ...groups.map((group) {
-                        return Padding(
-                          padding: EdgeInsets.only(bottom: r.rh(14)),
-                          child: CartSellerSection(
-                            group: group,
-                            onIncrement: notifier.incrementQuantity,
-                            onDecrement: notifier.decrementQuantity,
-                            onRemove: notifier.removeItem,
-                            onCheckout: () {
-                              openCheckout(context, group.sellerId);
-                            },
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-          ),
-        ],
-      ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: cart.isEmpty
+                  ? const CartEmptyState()
+                  : groups.isEmpty
+                  ? Center(
+                      child: Text(
+                        'No items found',
+                        style: TextStyle(
+                          fontSize: r.sp(14),
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    )
+                  : ListView(
+                      physics: const BouncingScrollPhysics(),
+                      padding: EdgeInsets.only(
+                        bottom: r.rh(28) + MediaQuery.paddingOf(context).bottom,
+                      ),
+                      children: [
+                        VGapPx(8),
+                        VGapPx(8),
+                        ...groups.map((group) {
+                          return Padding(
+                            padding: EdgeInsets.only(bottom: r.rh(14)),
+                            child: CartSellerSection(
+                              group: group,
+                              onIncrement: notifier.incrementQuantity,
+                              onDecrement: notifier.decrementQuantity,
+                              onRemove: notifier.removeItem,
+                              onCheckout: pinned != null
+                                  ? null
+                                  : () => openCheckout(context, group.sellerId),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

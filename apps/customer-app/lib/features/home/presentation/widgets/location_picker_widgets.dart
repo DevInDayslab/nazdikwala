@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -56,7 +57,7 @@ class LocationPickerHeader extends StatelessWidget {
           if (onClose != null)
             _RoundIconButton(
               key: const Key('location-picker-close'),
-              icon: LucideIcons.arrowLeft,
+              icon: CupertinoIcons.back,
               onTap: onClose!,
             )
           else
@@ -70,7 +71,7 @@ class LocationPickerHeader extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(18),
                     fontWeight: FontWeight.w800,
                     color: AppColors.homeNavy,
@@ -81,7 +82,7 @@ class LocationPickerHeader extends StatelessWidget {
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textMuted,
@@ -117,14 +118,14 @@ class LocationPickerSearchField extends StatelessWidget {
         controller: controller,
         onChanged: onChanged,
         textInputAction: TextInputAction.search,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(14),
           fontWeight: FontWeight.w500,
           color: AppColors.textPrimary,
         ),
         decoration: InputDecoration(
           hintText: 'Start typing your location',
-          hintStyle: GoogleFonts.inter(
+          hintStyle: GoogleFonts.figtree(
             fontSize: r.sp(14),
             fontWeight: FontWeight.w400,
             color: AppColors.textMuted,
@@ -194,7 +195,7 @@ class LocationPickerDetectButton extends StatelessWidget {
                   Expanded(
                     child: Text(
                       'Auto-detect current location',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(14),
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
@@ -239,7 +240,7 @@ class LocationPickerSectionLabel extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(22), r.rw(16), r.rh(6)),
       child: Text(
         label,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(11),
           fontWeight: FontWeight.w700,
           letterSpacing: 0.8,
@@ -309,7 +310,7 @@ class LocationPickerEmptyHint extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(8), r.rw(16), r.rh(4)),
       child: Text(
         message,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(13),
           fontWeight: FontWeight.w500,
           color: AppColors.textMuted,
@@ -370,7 +371,7 @@ class _LocationListTile extends StatelessWidget {
                             title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(14),
                               fontWeight: FontWeight.w700,
                               color: AppColors.textPrimary,
@@ -381,7 +382,7 @@ class _LocationListTile extends StatelessWidget {
                           HGapPx(8),
                           Text(
                             distanceLabel,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.figtree(
                               fontSize: r.sp(12),
                               fontWeight: FontWeight.w600,
                               color: AppColors.textMuted,
@@ -396,7 +397,7 @@ class _LocationListTile extends StatelessWidget {
                         subtitle!,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(12),
                           fontWeight: FontWeight.w400,
                           color: AppColors.textMuted,
@@ -416,11 +417,7 @@ class _LocationListTile extends StatelessWidget {
 }
 
 class _RoundIconButton extends StatelessWidget {
-  const _RoundIconButton({
-    super.key,
-    required this.icon,
-    required this.onTap,
-  });
+  const _RoundIconButton({super.key, required this.icon, required this.onTap});
 
   final IconData icon;
   final VoidCallback onTap;

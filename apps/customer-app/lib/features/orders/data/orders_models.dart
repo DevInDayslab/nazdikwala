@@ -106,8 +106,10 @@ class OrderLineItem {
     this.unitPrice,
     this.mrp,
     this.lineTotal,
+    this.imageUrl,
   });
 
+  final String? imageUrl;
   final int quantity;
   final String name;
   final String? note;
@@ -636,10 +638,10 @@ class OrderDetail {
 
   String get locationLine {
     if (fulfillmentType == OrderFulfillmentType.selfPickup) {
-      return 'Pickup at | $shopName, $locality';
+      return 'Pickup at | $locality';
     }
     if (activityType == OrderActivityType.booking) {
-      return 'Service at | $shopName, $locality';
+      return 'Service at | $locality';
     }
     final address = deliveryAddress ?? locality;
     return 'Delivering at | $address';

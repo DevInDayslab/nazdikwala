@@ -200,7 +200,10 @@ export class OrderService {
               })),
             )
           : (vendorPrepById.get(order.vendorId) ?? true);
-      return serializeOrderSummary(order, vendor?.name, { needsPreparation });
+      return serializeOrderSummary(order, vendor?.name, {
+        needsPreparation,
+        itemCount: items.reduce((sum, item) => sum + Number(item.quantity), 0),
+      });
     });
   }
 

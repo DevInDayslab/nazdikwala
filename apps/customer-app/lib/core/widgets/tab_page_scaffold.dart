@@ -44,7 +44,7 @@ class TabPageScaffold extends StatelessWidget {
               VGapPx(20),
               Text(
                 title,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(22),
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
@@ -54,7 +54,7 @@ class TabPageScaffold extends StatelessWidget {
               Text(
                 subtitle,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w400,
                   color: AppColors.textMuted,

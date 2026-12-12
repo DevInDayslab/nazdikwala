@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final homeScrollCartPeekProvider =
     NotifierProvider<HomeScrollCartPeekNotifier, bool>(
-  HomeScrollCartPeekNotifier.new,
-);
+      HomeScrollCartPeekNotifier.new,
+    );
 
 /// Cart peek on home is revealed only after the user scrolls down the feed.
 class HomeScrollCartPeekNotifier extends Notifier<bool> {

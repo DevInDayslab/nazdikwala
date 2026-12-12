@@ -16,6 +16,7 @@ class ProfileHeroCard extends StatelessWidget {
     required this.avatarUrl,
     required this.isPremium,
     required this.onEdit,
+    this.footer,
   });
 
   final String name;
@@ -25,37 +26,34 @@ class ProfileHeroCard extends StatelessWidget {
   final bool isPremium;
   final VoidCallback onEdit;
 
+  /// Joined to the bottom of the card (the premium strip).
+  final Widget? footer;
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final avatarSize = r.rw(56);
 
-    return Container(
-      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-      padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(14), r.rw(12), r.rh(14)),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: r.rw(8),
-            offset: Offset(0, r.rh(2)),
-          ),
-        ],
-      ),
+    final details = Padding(
+      padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(16), r.rw(12), r.rh(16)),
       child: Row(
         children: [
-          HomeCardImage(
-            width: avatarSize,
-            height: avatarSize,
-            imageColor: AppColors.homeNavActive,
-            placeholderIcon: LucideIcons.user,
-            imageUrl: avatarUrl,
-            borderRadius: BorderRadius.circular(avatarSize / 2),
+          Container(
+            padding: const EdgeInsets.all(2.5),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.tile,
+            ),
+            child: HomeCardImage(
+              width: avatarSize,
+              height: avatarSize,
+              imageColor: AppColors.homeNavActive,
+              placeholderIcon: LucideIcons.user,
+              imageUrl: avatarUrl,
+              borderRadius: BorderRadius.circular(avatarSize / 2),
+            ),
           ),
-          HGapPx(12),
+          HGapPx(14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -64,17 +62,17 @@ class ProfileHeroCard extends StatelessWidget {
                   name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(16),
                     fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+                    color: AppColors.navy,
                     height: 1.2,
                   ),
                 ),
                 VGapPx(4),
                 Text(
                   phone,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textSecondary,
@@ -93,7 +91,7 @@ class ProfileHeroCard extends StatelessWidget {
                     ),
                     child: Text(
                       'Premium',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(10),
                         fontWeight: FontWeight.w700,
                         color: AppColors.brandOrange,
@@ -106,7 +104,7 @@ class ProfileHeroCard extends StatelessWidget {
                   email,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w400,
                     color: AppColors.textMuted,
@@ -119,6 +117,28 @@ class ProfileHeroCard extends StatelessWidget {
           _CircleActionButton(icon: LucideIcons.pencil, onTap: onEdit),
         ],
       ),
+    );
+
+    return Container(
+      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusXl),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.10),
+            blurRadius: r.rw(18),
+            offset: Offset(0, r.rh(6)),
+          ),
+        ],
+      ),
+      // Drawn on top so the premium strip does not cover it.
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(r.radiusXl),
+        border: Border.all(color: AppColors.navySoft, width: 1.2),
+      ),
+      child: Column(children: [details, ?footer]),
     );
   }
 }
@@ -142,11 +162,10 @@ class _CircleActionButton extends StatelessWidget {
           width: r.rw(38),
           height: r.rw(38),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppColors.tile,
             shape: BoxShape.circle,
-            border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
           ),
-          child: Icon(icon, size: r.iconSm, color: AppColors.homeNavActive),
+          child: Icon(icon, size: r.iconSm, color: AppColors.navy),
         ),
       ),
     );
@@ -162,6 +181,11 @@ class ProfileQuickStats extends StatelessWidget {
     required this.onWishlistTap,
     this.wishlistLabel = 'Wishlist',
     this.ordersLoading = false,
+    this.bookingsCount,
+    this.bookingsLoading = false,
+    this.onBookingsTap,
+    this.walletValue,
+    this.onWalletTap,
   });
 
   final int ordersCount;
@@ -171,36 +195,62 @@ class ProfileQuickStats extends StatelessWidget {
   final String wishlistLabel;
   final bool ordersLoading;
 
+  /// Shown only when [onBookingsTap] is set.
+  final int? bookingsCount;
+  final bool bookingsLoading;
+  final VoidCallback? onBookingsTap;
+
+  /// Shown only when [onWalletTap] is set.
+  final String? walletValue;
+  final VoidCallback? onWalletTap;
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-
-    return Container(
-      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
+    final tiles = <Widget>[
+      _StatCell(
+        icon: LucideIcons.package,
+        label: 'Orders',
+        value: '$ordersCount',
+        isLoading: ordersLoading,
+        skeletonKey: const Key('profile-orders-skeleton'),
+        onTap: onOrdersTap,
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _StatCell(
-              label: 'Orders',
-              value: '$ordersCount',
-              isLoading: ordersLoading,
-              onTap: onOrdersTap,
-            ),
-          ),
-          Container(width: 1, height: r.rh(36), color: AppColors.border),
-          Expanded(
-            child: _StatCell(
-              label: wishlistLabel,
-              value: '$wishlistCount',
-              onTap: onWishlistTap,
-            ),
-          ),
-        ],
+      if (onBookingsTap != null)
+        _StatCell(
+          icon: LucideIcons.calendar,
+          label: 'Bookings',
+          value: '${bookingsCount ?? 0}',
+          isLoading: bookingsLoading,
+          onTap: onBookingsTap!,
+        ),
+      if (onWalletTap != null)
+        _StatCell(
+          icon: LucideIcons.wallet,
+          label: 'Wallet',
+          value: walletValue ?? '₹0',
+          onTap: onWalletTap!,
+        ),
+      _StatCell(
+        icon: LucideIcons.heart,
+        label: wishlistLabel,
+        value: '$wishlistCount',
+        onTap: onWishlistTap,
+      ),
+    ];
+
+    return Padding(
+      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < tiles.length; i++) ...[
+              if (i > 0) HGapPx(8),
+              Expanded(child: tiles[i]),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -208,58 +258,92 @@ class ProfileQuickStats extends StatelessWidget {
 
 class _StatCell extends StatelessWidget {
   const _StatCell({
+    required this.icon,
     required this.label,
     required this.value,
     required this.onTap,
     this.isLoading = false,
+    this.skeletonKey,
   });
 
+  final IconData icon;
   final String label;
   final String value;
   final VoidCallback onTap;
   final bool isLoading;
+  final Key? skeletonKey;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final radius = BorderRadius.circular(r.radiusLg);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: r.rh(14)),
-          child: Column(
-            children: [
-              if (isLoading)
-                _ProfileSkeletonBar(
-                  key: const Key('profile-orders-skeleton'),
-                  width: r.rw(22),
-                  height: r.sp(16),
-                )
-              else
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(15),
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              VGapPx(4),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(11),
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textMuted,
-                ),
+    return Semantics(
+      button: true,
+      label: '$label $value',
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: radius,
+          border: Border.all(color: AppColors.navySoft, width: 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.cardShadow,
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                r.rw(4),
+                r.rh(10),
+                r.rw(4),
+                r.rh(10),
               ),
-            ],
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: r.sp(20), color: AppColors.navy),
+                  VGapPx(6),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.figtree(
+                      fontSize: r.sp(12),
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.navy,
+                    ),
+                  ),
+                  VGapPx(2),
+                  if (isLoading)
+                    _ProfileSkeletonBar(
+                      key: skeletonKey,
+                      width: r.rw(22),
+                      height: r.sp(14),
+                    )
+                  else
+                    Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.figtree(
+                        fontSize: r.sp(13.5),
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.brandOrange,
+                        height: 1.2,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -333,68 +417,147 @@ class ProfilePremiumBanner extends StatelessWidget {
 
     final r = context.r;
 
-    return Padding(
-      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onUpgrade,
-          borderRadius: BorderRadius.circular(r.radiusLg),
-          child: Ink(
-            padding: EdgeInsets.fromLTRB(
-              r.rw(14),
-              r.rh(14),
-              r.rw(12),
-              r.rh(14),
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.promoProBg,
-              borderRadius: BorderRadius.circular(r.radiusLg),
-              border: Border.all(
-                color: AppColors.homeNavActive.withValues(alpha: 0.12),
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  LucideIcons.crown,
-                  size: r.sp(16),
-                  color: AppColors.homeNavActive,
-                ),
-                HGapPx(10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Go Premium',
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(14),
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      VGapPx(2),
-                      Text(
-                        'City-wide search & price history',
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(12),
-                          fontWeight: FontWeight.w400,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ],
+    return Semantics(
+      button: true,
+      label: 'Go Premium. City-wide search and price history',
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFF8A3D), AppColors.brandOrange],
+          ),
+        ),
+        child: ClipRect(
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: onUpgrade,
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: r.rw(-24),
+                    top: r.rh(-30),
+                    child: _PremiumGlow(size: r.rw(110)),
                   ),
-                ),
-                Icon(
-                  LucideIcons.chevronRight,
-                  size: r.sp(16),
-                  color: AppColors.textMuted,
-                ),
-              ],
+                  Positioned(
+                    right: r.rw(60),
+                    bottom: r.rh(-40),
+                    child: _PremiumGlow(size: r.rw(70)),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      r.rw(14),
+                      r.rh(16),
+                      r.rw(14),
+                      r.rh(16),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: r.rw(46),
+                          height: r.rw(46),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.1),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            LucideIcons.crown,
+                            size: r.sp(22),
+                            color: AppColors.brandOrange,
+                          ),
+                        ),
+                        HGapPx(12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Go Premium',
+                                style: GoogleFonts.figtree(
+                                  fontSize: r.sp(17),
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              VGapPx(2),
+                              Text(
+                                'City-wide search & price history',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.figtree(
+                                  fontSize: r.sp(12.5),
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        HGapPx(8),
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: r.rw(12),
+                            vertical: r.rh(8),
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Upgrade',
+                                style: GoogleFonts.figtree(
+                                  fontSize: r.sp(12.5),
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.brandOrange,
+                                ),
+                              ),
+                              HGapPx(4),
+                              Icon(
+                                LucideIcons.arrowRight,
+                                size: r.sp(14),
+                                color: AppColors.brandOrange,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _PremiumGlow extends StatelessWidget {
+  const _PremiumGlow({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white.withValues(alpha: 0.12),
       ),
     );
   }
@@ -413,7 +576,7 @@ class ProfileSectionTitle extends StatelessWidget {
       padding: r.screenPadding.copyWith(top: r.rh(18), bottom: r.rh(8)),
       child: Text(
         title,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(15),
           fontWeight: FontWeight.w800,
           color: AppColors.textPrimary,
@@ -505,12 +668,24 @@ class ProfileMenuTile extends StatelessWidget {
           child: Row(
             children: [
               if (item.icon != null) ...[
-                Icon(
-                  item.icon,
-                  size: r.sp(18),
-                  color: item.isDestructive
-                      ? AppColors.error
-                      : AppColors.homeNavActive,
+                Container(
+                  width: r.rw(34),
+                  height: r.rw(34),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(r.rw(10)),
+                    color:
+                        (item.isDestructive
+                                ? AppColors.error
+                                : AppColors.homeNavActive)
+                            .withValues(alpha: 0.08),
+                  ),
+                  child: Icon(
+                    item.icon,
+                    size: r.sp(17),
+                    color: item.isDestructive
+                        ? AppColors.error
+                        : AppColors.homeNavActive,
+                  ),
                 ),
                 HGapPx(12),
               ],
@@ -520,7 +695,7 @@ class ProfileMenuTile extends StatelessWidget {
                   children: [
                     Text(
                       item.label,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(14),
                         fontWeight: FontWeight.w600,
                         color: color,
@@ -533,7 +708,7 @@ class ProfileMenuTile extends StatelessWidget {
                       VGapPx(2),
                       Text(
                         item.subtitle!,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(11),
                           fontWeight: FontWeight.w500,
                           color: AppColors.textMuted,
@@ -593,7 +768,7 @@ class ProfileSubScreenScaffold extends StatelessWidget {
                   Expanded(
                     child: Text(
                       title,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(22),
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
@@ -619,31 +794,43 @@ class ProfileEmptyState extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.icon = LucideIcons.inbox,
+    this.actionLabel,
+    this.onAction,
   });
 
   final String title;
   final String? subtitle;
   final IconData icon;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: r.screenPadding,
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: r.sp(40), color: AppColors.textMuted),
-            VGapPx(12),
+            Container(
+              width: r.rw(84),
+              height: r.rw(84),
+              decoration: const BoxDecoration(
+                color: AppColors.navySoft,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: r.sp(34), color: AppColors.navy),
+            ),
+            VGapPx(18),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: r.sp(15),
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+              style: GoogleFonts.figtree(
+                fontSize: r.sp(17),
+                fontWeight: FontWeight.w800,
+                color: AppColors.navy,
               ),
             ),
             if (subtitle != null) ...[
@@ -651,15 +838,96 @@ class ProfileEmptyState extends StatelessWidget {
               Text(
                 subtitle!,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(12),
-                  color: AppColors.textMuted,
+                style: GoogleFonts.figtree(
+                  fontSize: r.sp(13),
+                  color: AppColors.textSecondary,
+                  height: 1.45,
+                ),
+              ),
+            ],
+            if (actionLabel != null && onAction != null) ...[
+              VGapPx(20),
+              FilledButton(
+                onPressed: onAction,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.navy,
+                  foregroundColor: Colors.white,
+                  shape: const StadiumBorder(),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: r.rw(24),
+                    vertical: r.rh(12),
+                  ),
+                ),
+                child: Text(
+                  actionLabel!,
+                  style: GoogleFonts.figtree(
+                    fontSize: r.sp(14),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
           ],
         ),
       ),
+    );
+  }
+}
+
+/// White rounded card that groups rows, used across profile sub-screens.
+class ProfileCard extends StatelessWidget {
+  const ProfileCard({super.key, required this.child, this.padding});
+
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Container(
+      padding: padding,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(r.radiusXl),
+        border: Border.all(color: AppColors.navySoft),
+        boxShadow: const [
+          BoxShadow(
+            color: AppColors.cardShadow,
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Soft navy square holding a row icon.
+class ProfileIconTile extends StatelessWidget {
+  const ProfileIconTile({
+    super.key,
+    required this.icon,
+    this.color = AppColors.navy,
+    this.background = AppColors.navySoft,
+  });
+
+  final IconData icon;
+  final Color color;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Container(
+      width: r.rw(42),
+      height: r.rw(42),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(r.radiusMd),
+      ),
+      child: Icon(icon, size: r.sp(19), color: color),
     );
   }
 }

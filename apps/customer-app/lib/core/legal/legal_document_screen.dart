@@ -35,7 +35,7 @@ class LegalDocumentScreen extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           child: Text(
             isTerms ? LegalContent.terms : LegalContent.privacy,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: 13,
               height: 1.6,
               color: AppColors.textSecondary,

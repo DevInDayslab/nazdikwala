@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/theme/app_text.dart';
 
 class HomeSectionHeader extends StatelessWidget {
   const HomeSectionHeader({
@@ -12,6 +12,7 @@ class HomeSectionHeader extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.onSeeAll,
+    this.actionLabel = 'See all',
     this.padding,
   });
 
@@ -19,6 +20,7 @@ class HomeSectionHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
   final VoidCallback? onSeeAll;
+  final String actionLabel;
   final EdgeInsetsGeometry? padding;
 
   @override
@@ -29,20 +31,8 @@ class HomeSectionHeader extends StatelessWidget {
       padding: padding ?? r.homePadding.copyWith(top: 0, bottom: 0),
       child: Row(
         children: [
-          Container(
-            width: r.rw(32),
-            height: r.rw(32),
-            decoration: BoxDecoration(
-              color: AppColors.brandOrange.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(r.radiusSm),
-            ),
-            child: Icon(
-              icon,
-              size: r.sp(16),
-              color: AppColors.brandOrange,
-            ),
-          ),
-          HGapPx(10),
+          Icon(icon, size: r.sp(22), color: AppColors.brandOrange),
+          HGapPx(8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -51,11 +41,7 @@ class HomeSectionHeader extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(16),
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: AppText.headline(context),
                 ),
                 if (subtitle != null) ...[
                   VGapPx(2),
@@ -63,11 +49,7 @@ class HomeSectionHeader extends StatelessWidget {
                     subtitle!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(11),
-                      fontWeight: FontWeight.w400,
-                      color: AppColors.textMuted,
-                    ),
+                    style: AppText.caption(context),
                   ),
                 ],
               ],
@@ -88,18 +70,17 @@ class HomeSectionHeader extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'See all',
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(12),
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.homeNavActive,
+                        actionLabel,
+                        style: AppText.label(
+                          context,
+                          color: AppColors.brandOrange,
                         ),
                       ),
                       HGapPx(2),
                       Icon(
-                        LucideIcons.chevronRight,
+                        LucideIcons.arrowRight,
                         size: r.sp(14),
-                        color: AppColors.homeNavActive,
+                        color: AppColors.brandOrange,
                       ),
                     ],
                   ),

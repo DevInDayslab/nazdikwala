@@ -12,14 +12,19 @@ final adRepositoryProvider = Provider<AdRepository>((ref) {
 typedef HomeAdsParams = ({double? lat, double? lng, String? categoryId});
 
 final homeAdPlacementsProvider =
-    FutureProvider.family<List<AdPlacement>, HomeAdsParams>((ref, params) async {
-  if (!AppConfig.useApi) return const [];
-  return ref.watch(adRepositoryProvider).getHomePlacements(
-        lat: params.lat,
-        lng: params.lng,
-        categoryId: params.categoryId,
-      );
-});
+    FutureProvider.family<List<AdPlacement>, HomeAdsParams>((
+      ref,
+      params,
+    ) async {
+      if (!AppConfig.useApi) return const [];
+      return ref
+          .watch(adRepositoryProvider)
+          .getHomePlacements(
+            lat: params.lat,
+            lng: params.lng,
+            categoryId: params.categoryId,
+          );
+    });
 
 typedef SearchAdsParams = ({
   double? lat,
@@ -29,15 +34,20 @@ typedef SearchAdsParams = ({
 });
 
 final searchAdPlacementsProvider =
-    FutureProvider.family<List<AdPlacement>, SearchAdsParams>((ref, params) async {
-  if (!AppConfig.useApi || params.query.trim().isEmpty) return const [];
-  return ref.watch(adRepositoryProvider).getSearchPlacements(
-        lat: params.lat,
-        lng: params.lng,
-        query: params.query,
-        categoryId: params.categoryId,
-      );
-});
+    FutureProvider.family<List<AdPlacement>, SearchAdsParams>((
+      ref,
+      params,
+    ) async {
+      if (!AppConfig.useApi || params.query.trim().isEmpty) return const [];
+      return ref
+          .watch(adRepositoryProvider)
+          .getSearchPlacements(
+            lat: params.lat,
+            lng: params.lng,
+            query: params.query,
+            categoryId: params.categoryId,
+          );
+    });
 
 typedef CategoryAdsParams = ({
   double? lat,
@@ -47,19 +57,24 @@ typedef CategoryAdsParams = ({
 });
 
 final categoryAdPlacementsProvider =
-    FutureProvider.family<List<AdPlacement>, CategoryAdsParams>((ref, params) async {
-  if (!AppConfig.useApi) return const [];
-  if ((params.categoryId == null || params.categoryId!.isEmpty) &&
-      (params.category == null || params.category!.isEmpty)) {
-    return const [];
-  }
-  return ref.watch(adRepositoryProvider).getCategoryPlacements(
-        lat: params.lat,
-        lng: params.lng,
-        categoryId: params.categoryId,
-        category: params.category,
-      );
-});
+    FutureProvider.family<List<AdPlacement>, CategoryAdsParams>((
+      ref,
+      params,
+    ) async {
+      if (!AppConfig.useApi) return const [];
+      if ((params.categoryId == null || params.categoryId!.isEmpty) &&
+          (params.category == null || params.category!.isEmpty)) {
+        return const [];
+      }
+      return ref
+          .watch(adRepositoryProvider)
+          .getCategoryPlacements(
+            lat: params.lat,
+            lng: params.lng,
+            categoryId: params.categoryId,
+            category: params.category,
+          );
+    });
 
 final adTrackingProvider = Provider<AdTrackingService>((ref) {
   return AdTrackingService(ref.watch(adRepositoryProvider));

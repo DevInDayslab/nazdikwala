@@ -65,9 +65,7 @@ class CartNotifier extends Notifier<CartState> {
     final lineKey = '${product.seller.shopId}::${product.id}';
 
     final items = List<CartLineItem>.from(state.items);
-    final existingIndex = items.indexWhere(
-      (item) => item.lineKey == lineKey,
-    );
+    final existingIndex = items.indexWhere((item) => item.lineKey == lineKey);
 
     if (existingIndex >= 0) {
       final existing = items[existingIndex];
@@ -120,12 +118,10 @@ class CartNotifier extends Notifier<CartState> {
         .where((item) => item.lineKey == lineKey)
         .map((item) => item.sellerId)
         .firstOrNull;
-    final remaining =
-        state.items.where((item) => item.lineKey != lineKey).toList();
-    state = state.copyWith(
-      items: remaining,
-      clearSyncError: true,
-    );
+    final remaining = state.items
+        .where((item) => item.lineKey != lineKey)
+        .toList();
+    state = state.copyWith(items: remaining, clearSyncError: true);
     if (existing != null) {
       _invalidateServerCartSync(existing);
     }
@@ -148,7 +144,9 @@ class CartNotifier extends Notifier<CartState> {
     }
 
     final subtotalMinor = state.subtotalForSeller(vendorId) * 100;
-    final validated = await ref.read(couponRepositoryProvider).validate(
+    final validated = await ref
+        .read(couponRepositoryProvider)
+        .validate(
           code: code,
           vendorId: vendorId,
           subtotalMinor: subtotalMinor,
@@ -177,20 +175,19 @@ class CartNotifier extends Notifier<CartState> {
   }
 
   void removeSellerItems(String sellerId) {
-    final remaining =
-        state.items.where((item) => item.sellerId != sellerId).toList();
-    state = state.copyWith(
-      items: remaining,
-      clearSyncError: true,
-    );
+    final remaining = state.items
+        .where((item) => item.sellerId != sellerId)
+        .toList();
+    state = state.copyWith(items: remaining, clearSyncError: true);
     _persist();
   }
 
   void restoreSellerItems(List<CartLineItem> items) {
     if (items.isEmpty) return;
     final sellerId = items.first.sellerId;
-    final remaining =
-        state.items.where((item) => item.sellerId != sellerId).toList();
+    final remaining = state.items
+        .where((item) => item.sellerId != sellerId)
+        .toList();
     state = state.copyWith(
       items: [...remaining, ...items],
       clearSyncError: true,
@@ -204,11 +201,24 @@ class CartNotifier extends Notifier<CartState> {
   }
 
   /// Skips the network round-trip when checkout already synced this cart.
-  Future<void> syncSellerCartIfNeeded(String sellerId) async {
-    if (isSellerCartServerSynced(sellerId)) {
+  ///
+  /// Order placement passes [lines]: by then the shop has already been taken
+  /// out of the local cart, so there is nothing left in [state] to send.
+  Future<void> syncSellerCartIfNeeded(
+    String sellerId, {
+    List<CartLineItem>? lines,
+  }) async {
+    if (lines == null) {
+      if (!isSellerCartServerSynced(sellerId)) await syncSellerCart(sellerId);
       return;
     }
-    await syncSellerCart(sellerId);
+    if (_serverCartHashBySeller[sellerId] ==
+        cartContentsHashForSeller(lines, sellerId)) {
+      return;
+    }
+    await ref
+        .read(cartRepositoryProvider)
+        .replaceCart(vendorId: sellerId, items: lines);
   }
 
   /// Pushes this shop's lines to the server so `POST /v1/orders` can read the cart.
@@ -218,27 +228,31 @@ class CartNotifier extends Notifier<CartState> {
       throw const SessionExpiredException();
     }
 
-    final sellerItems =
-        state.items.where((item) => item.sellerId == sellerId).toList();
+    final sellerItems = state.items
+        .where((item) => item.sellerId == sellerId)
+        .toList();
     if (sellerItems.isEmpty) {
       throw Exception('No items found for this seller');
     }
 
     try {
-      final cart = await ref.read(cartRepositoryProvider).replaceCart(
-            vendorId: sellerId,
-            items: sellerItems,
-          );
-      final otherItems =
-          state.items.where((item) => item.sellerId != sellerId).toList();
-      final syncedItems =
-          cart.items.where((item) => item.sellerId == sellerId).toList();
+      final cart = await ref
+          .read(cartRepositoryProvider)
+          .replaceCart(vendorId: sellerId, items: sellerItems);
+      final otherItems = state.items
+          .where((item) => item.sellerId != sellerId)
+          .toList();
+      final syncedItems = cart.items
+          .where((item) => item.sellerId == sellerId)
+          .toList();
       state = CartState.collapsed(
         items: [...otherItems, ...syncedItems],
         appliedCoupon: state.appliedCoupon,
       );
-      _serverCartHashBySeller[sellerId] =
-          cartContentsHashForSeller(state.items, sellerId);
+      _serverCartHashBySeller[sellerId] = cartContentsHashForSeller(
+        state.items,
+        sellerId,
+      );
       _persist();
     } on Object catch (error) {
       state = state.copyWith(syncError: _errorMessage(error));

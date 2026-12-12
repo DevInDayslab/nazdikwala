@@ -405,7 +405,7 @@ class _MemberBody extends StatelessWidget {
                       Expanded(
                         child: Text(
                           busy ? 'Cancelling…' : 'Cancel subscription',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(14),
                             fontWeight: FontWeight.w600,
                             color: AppColors.textPrimary,
@@ -429,7 +429,7 @@ class _MemberBody extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: r.rw(4)),
           child: Text(
             'Cancelling ends Premium access immediately.',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(12),
               color: AppColors.textMuted,
               height: 1.4,
@@ -449,7 +449,7 @@ class _MemberBody extends StatelessWidget {
             ),
             child: Text(
               'Explore Premium benefits',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(15),
                 fontWeight: FontWeight.w700,
               ),
@@ -462,7 +462,7 @@ class _MemberBody extends StatelessWidget {
             onPressed: onHelp,
             child: Text(
               'Need help? Contact support',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w500,
                 color: AppColors.textMuted,
@@ -544,7 +544,7 @@ class _PremiumHeroCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         'GLOXAL PREMIUM',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(11),
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.6,
@@ -576,7 +576,7 @@ class _PremiumHeroCard extends StatelessWidget {
                             HGapPx(6),
                             Text(
                               'Active',
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(11),
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.success,
@@ -590,7 +590,7 @@ class _PremiumHeroCard extends StatelessWidget {
                 VGapPx(14),
                 Text(
                   headline,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(22),
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
@@ -603,7 +603,7 @@ class _PremiumHeroCard extends StatelessWidget {
                     children: [
                       TextSpan(
                         text: '₹$priceRupees',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(28),
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
@@ -612,7 +612,7 @@ class _PremiumHeroCard extends StatelessWidget {
                       ),
                       TextSpan(
                         text: '  / month',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(13),
                           fontWeight: FontWeight.w500,
                           color: AppColors.textSecondary,
@@ -624,7 +624,7 @@ class _PremiumHeroCard extends StatelessWidget {
                 VGapPx(6),
                 Text(
                   tagline,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     fontWeight: FontWeight.w400,
                     color: AppColors.textSecondary,
@@ -666,7 +666,7 @@ class _SuccessBanner extends StatelessWidget {
           Expanded(
             child: Text(
               'Payment successful · ₹$amountRupees paid',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w600,
                 color: AppColors.success,
@@ -690,7 +690,7 @@ class _PremiumSectionTitle extends StatelessWidget {
 
     return Text(
       title,
-      style: GoogleFonts.inter(
+      style: GoogleFonts.figtree(
         fontSize: r.sp(15),
         fontWeight: FontWeight.w800,
         color: AppColors.textPrimary,
@@ -777,7 +777,7 @@ class _BenefitRow extends StatelessWidget {
                   children: [
                     Text(
                       benefit.title,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(14),
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -787,7 +787,7 @@ class _BenefitRow extends StatelessWidget {
                     VGapPx(3),
                     Text(
                       unlocked ? benefit.unlockedSubtitle : benefit.subtitle,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(12),
                         fontWeight: FontWeight.w400,
                         color: AppColors.textSecondary,
@@ -807,7 +807,7 @@ class _BenefitRow extends StatelessWidget {
                         ),
                         child: Text(
                           benefit.badge!,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(11),
                             fontWeight: FontWeight.w600,
                             color: AppColors.homeNavActive,
@@ -877,7 +877,7 @@ class _PlanDetailRow extends StatelessWidget {
                     children: [
                       Text(
                         label,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(13),
                           fontWeight: FontWeight.w600,
                           color: AppColors.textPrimary,
@@ -887,7 +887,7 @@ class _PlanDetailRow extends StatelessWidget {
                         VGapPx(2),
                         Text(
                           subtitle!,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(12),
                             color: AppColors.textMuted,
                             height: 1.35,
@@ -898,7 +898,7 @@ class _PlanDetailRow extends StatelessWidget {
                   )
                 : Text(
                     label,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(13),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textSecondary,
@@ -908,7 +908,7 @@ class _PlanDetailRow extends StatelessWidget {
           if (value.isNotEmpty)
             Text(
               value,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: emphasize ? FontWeight.w800 : FontWeight.w600,
                 color: AppColors.textPrimary,
@@ -957,7 +957,7 @@ class _CheckoutBar extends StatelessWidget {
                 children: [
                   Text(
                     'Total today',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(14),
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
@@ -966,7 +966,7 @@ class _CheckoutBar extends StatelessWidget {
                   const Spacer(),
                   Text(
                     '₹$priceRupees',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(16),
                       fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
@@ -999,7 +999,7 @@ class _CheckoutBar extends StatelessWidget {
                         )
                       : Text(
                           ctaLabel,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.figtree(
                             fontSize: r.sp(15),
                             fontWeight: FontWeight.w700,
                           ),
@@ -1011,7 +1011,7 @@ class _CheckoutBar extends StatelessWidget {
                 autoRenews
                     ? 'Renews monthly at ₹$priceRupees'
                     : 'One month · Does not auto-renew',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   color: AppColors.textMuted,
                 ),
@@ -1100,7 +1100,7 @@ class _PremiumPayMethodCard extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(14),
                       fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,
@@ -1109,7 +1109,7 @@ class _PremiumPayMethodCard extends StatelessWidget {
                   VGapPx(2),
                   Text(
                     subtitle,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       color: AppColors.textSecondary,
                       height: 1.35,
@@ -1119,7 +1119,7 @@ class _PremiumPayMethodCard extends StatelessWidget {
                     VGapPx(2),
                     Text(
                       caption!,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(11),
                         color: AppColors.textMuted,
                       ),
@@ -1135,7 +1135,7 @@ class _PremiumPayMethodCard extends StatelessWidget {
                   padding: EdgeInsets.only(left: r.rw(8), top: r.rh(2)),
                   child: Text(
                     actionLabel!,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(13),
                       fontWeight: FontWeight.w700,
                       color: AppColors.brandOrange,

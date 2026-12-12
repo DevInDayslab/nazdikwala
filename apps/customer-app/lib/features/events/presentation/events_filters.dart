@@ -1,13 +1,6 @@
 import '../data/events_repository.dart';
 
-enum EventDiscoveryCategory {
-  all,
-  music,
-  comedy,
-  adventure,
-  workshops,
-  sports,
-}
+enum EventDiscoveryCategory { all, music, comedy, adventure, workshops, sports }
 
 enum EventsDateFilter { any, today, thisWeek }
 
@@ -57,6 +50,15 @@ bool matchesEventCategory(LocalEvent event, EventDiscoveryCategory category) {
   return id == category.name;
 }
 
+/// An event stays listed until it ends, or until the end of its start day.
+bool isUpcomingEvent(LocalEvent event) {
+  final start = event.startsAt.toLocal();
+  final end =
+      event.endsAt?.toLocal() ??
+      DateTime(start.year, start.month, start.day + 1);
+  return end.isAfter(DateTime.now());
+}
+
 bool matchesDateFilter(LocalEvent event, EventsDateFilter filter) {
   if (filter == EventsDateFilter.any) return true;
   final local = event.startsAt.toLocal();
@@ -89,11 +91,13 @@ bool matchesPriceFilter(LocalEvent event, EventsPriceFilter filter) {
     return (label: 'Cancelled', tone: 'muted');
   }
   if (eventDay == today) {
-    return (label: 'Open', tone: 'success');
+    return (label: 'Today', tone: 'success');
   }
-  final minor = event.ticketPriceMinor ?? event.unitPriceMinor;
-  if (local.difference(now).inDays <= 7 && minor > 0 && minor <= 35000) {
-    return (label: 'Limited', tone: 'warning');
+  if (event.ticketPriceMinor == 0) {
+    return (label: 'Free', tone: 'success');
+  }
+  if (local.difference(now).inDays < 7) {
+    return (label: 'This week', tone: 'warning');
   }
   return (label: event.statusLabel, tone: 'primary');
 }

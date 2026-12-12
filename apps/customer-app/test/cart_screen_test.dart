@@ -63,7 +63,7 @@ void main() {
     expect(find.text('All'), findsOneWidget);
     expect(find.text('Delivery'), findsOneWidget);
     expect(find.text('Pickup'), findsOneWidget);
-    expect(find.text('In your cart'), findsOneWidget);
+    expect(find.textContaining('in your cart'), findsOneWidget);
     expect(find.text('Shiv Electronics'), findsOneWidget);
     expect(find.text('View shop'), findsNothing);
     expect(find.text('Checkout'), findsWidgets);

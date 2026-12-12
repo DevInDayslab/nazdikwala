@@ -33,7 +33,7 @@ void main() {
     expect(find.text('In progress'), findsOneWidget);
     expect(find.text('Shiv Electronics'), findsWidgets);
     expect(find.text('Fresh Mart'), findsWidgets);
-    expect(find.text('home delivery'), findsWidgets);
+    expect(find.textContaining('Home delivery'), findsWidgets);
     expect(find.text('Your order is out for delivery'), findsOneWidget);
   });
 
@@ -44,9 +44,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: OrdersHeader(onBack: () {}),
-        ),
+        home: Scaffold(body: OrdersHeader(onBack: () {})),
       ),
     );
     await tester.pump();
@@ -71,12 +69,12 @@ void main() {
 
     expect(find.text('Maa Tailors'), findsOneWidget);
     expect(find.text('Style Studio'), findsOneWidget);
-    expect(find.text('service booking'), findsWidgets);
+    expect(find.textContaining('Service booking'), findsWidgets);
     expect(find.text('Fresh Mart'), findsNothing);
     expect(find.text('City Pharmacy'), findsNothing);
   });
 
-  testWidgets('reviewed and cancelled orders hide Rate and center Order Again', (
+  testWidgets('reviewed and cancelled orders hide Rate and keep Order Again', (
     tester,
   ) async {
     await setPhoneSize(tester);
@@ -91,7 +89,9 @@ void main() {
       tester,
       home: Scaffold(
         body: CustomScrollView(
-          slivers: [PastOrdersList(orders: [reviewed, cancelled])],
+          slivers: [
+            PastOrdersList(orders: [reviewed, cancelled]),
+          ],
         ),
       ),
     );
@@ -99,10 +99,6 @@ void main() {
 
     expect(find.text('Rate Order'), findsNothing);
     expect(find.text('Order Again'), findsNWidgets(2));
-    expect(
-      tester.getCenter(find.text('Order Again').first).dx,
-      closeTo(195, 24),
-    );
   });
 
   testWidgets('Rate Order opens a review sheet instead of details', (

@@ -35,6 +35,7 @@ import '../../features/profile/presentation/premium_upgrade_screen.dart';
 import '../../features/profile/presentation/profile_screens.dart';
 import '../../features/profile/presentation/wallet_screen.dart';
 import '../../features/search/presentation/search_screen.dart';
+import '../../features/search/presentation/search_results_screen.dart';
 import '../../features/events/presentation/events_screen.dart';
 import '../../features/events/presentation/event_detail_screen.dart';
 import '../../features/events/presentation/my_tickets_screen.dart';
@@ -163,6 +164,15 @@ GoRouter createAppRouter({
         builder: (context, state) => wrap(const NotificationsScreen()),
       ),
       GoRoute(
+        path: AppRoutes.searchResults,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => wrap(
+          SearchResultsScreen(
+            initialQuery: state.uri.queryParameters['q'] ?? '',
+          ),
+        ),
+      ),
+      GoRoute(
         path: AppRoutes.messages,
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => wrap(const MessagesScreen()),
@@ -214,6 +224,37 @@ GoRouter createAppRouter({
             ),
           );
         },
+      ),
+      GoRoute(
+        path: AppRoutes.cart,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => wrap(const CartScreen()),
+        routes: [
+          GoRoute(
+            path: 'checkout/:sellerId',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) {
+              final sellerId = state.pathParameters['sellerId']!;
+              return wrap(CheckoutScreen(sellerId: sellerId));
+            },
+            routes: [
+              GoRoute(
+                path: 'confirmed',
+                parentNavigatorKey: rootNavigatorKey,
+                builder: (context, state) {
+                  final sellerId = state.pathParameters['sellerId']!;
+                  final orderId = state.uri.queryParameters['orderId'];
+                  return wrap(
+                    CheckoutConfirmationScreen(
+                      sellerId: sellerId,
+                      orderId: orderId,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -287,30 +328,8 @@ GoRouter createAppRouter({
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: AppRoutes.cart,
-                builder: (context, state) => const CartScreen(),
-                routes: [
-                  GoRoute(
-                    path: 'checkout/:sellerId',
-                    builder: (context, state) {
-                      final sellerId = state.pathParameters['sellerId']!;
-                      return CheckoutScreen(sellerId: sellerId);
-                    },
-                    routes: [
-                      GoRoute(
-                        path: 'confirmed',
-                        builder: (context, state) {
-                          final sellerId = state.pathParameters['sellerId']!;
-                          final orderId = state.uri.queryParameters['orderId'];
-                          return CheckoutConfirmationScreen(
-                            sellerId: sellerId,
-                            orderId: orderId,
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ],
+                path: AppRoutes.ordersTab,
+                builder: (context, state) => const OrdersScreen(isTab: true),
               ),
             ],
           ),
@@ -382,7 +401,7 @@ GoRouter createAppRouter({
                     path: 'product-wishlist',
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) =>
-                        wrap(const ProductWishlistScreen()),
+                        wrap(const WishlistScreen(showProducts: true)),
                   ),
                   GoRoute(
                     path: 'inbox',

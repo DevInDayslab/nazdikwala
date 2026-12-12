@@ -9,7 +9,6 @@ class CategoryTileData {
     this.imageUrl,
     this.route,
     this.shopId,
-    this.comingSoon,
     this.categorySlug,
     this.lateNight = false,
   });
@@ -21,7 +20,6 @@ class CategoryTileData {
   final String? imageUrl;
   final String? route;
   final String? shopId;
-  final String? comingSoon;
   final String? categorySlug;
   final bool lateNight;
 }
@@ -47,7 +45,11 @@ class CategorySpotlightStore {
     this.imageUrl,
     this.shopId,
     this.route,
-    this.comingSoon,
+    this.category,
+    this.distance,
+    this.rating,
+    this.isOpen,
+    this.offer,
   });
 
   final String id;
@@ -57,7 +59,11 @@ class CategorySpotlightStore {
   final String? imageUrl;
   final String? shopId;
   final String? route;
-  final String? comingSoon;
+  final String? category;
+  final String? distance;
+  final double? rating;
+  final bool? isOpen;
+  final String? offer;
 }
 
 class CategoryChipData {

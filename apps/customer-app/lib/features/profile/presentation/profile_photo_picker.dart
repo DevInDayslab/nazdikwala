@@ -44,7 +44,7 @@ Future<File?> pickProfilePhoto(BuildContext context) async {
                 padding: EdgeInsets.symmetric(horizontal: r.rw(12)),
                 child: Text(
                   'Profile photo',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(16),
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
@@ -59,7 +59,7 @@ Future<File?> pickProfilePhoto(BuildContext context) async {
                 ),
                 title: Text(
                   'Take photo',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,
@@ -74,7 +74,7 @@ Future<File?> pickProfilePhoto(BuildContext context) async {
                 ),
                 title: Text(
                   'Choose from gallery',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,

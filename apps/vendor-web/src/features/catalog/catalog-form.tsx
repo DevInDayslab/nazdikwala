@@ -5,7 +5,11 @@ import { FormEvent, useCallback, useEffect, useId, useState } from "react";
 import { ConfirmDialog } from "@/components/vendor/confirm-dialog";
 import { ImageCropDialog } from "@/components/vendor/image-crop-dialog";
 import { CatalogAddSectionDialog } from "@/features/catalog/catalog-add-section-dialog";
-import { CatalogItemPhotoPicker } from "@/features/catalog/catalog-item-photo-picker";
+import {
+  CatalogItemPhotoPicker,
+  MAX_PRODUCT_PHOTOS,
+  type ProductPhoto,
+} from "@/features/catalog/catalog-item-photo-picker";
 import { CATALOG_PRODUCT_CROP } from "@/features/catalog/catalog-product-crop-spec";
 import { sortCatalogSections } from "@/features/catalog/catalog-section-sort";
 import {
@@ -124,10 +128,9 @@ export function CatalogForm({
   const [masterQuery, setMasterQuery] = useState("");
   const [masterId, setMasterId] = useState("");
   const [hits, setHits] = useState<Array<Record<string, unknown>>>([]);
-  const [image, setImage] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<ProductPhoto[]>([]);
+  const [photosChanged, setPhotosChanged] = useState(false);
   const [cropSrc, setCropSrc] = useState<string | null>(null);
-  const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [asService, setAsService] = useState(false);
@@ -162,7 +165,7 @@ export function CatalogForm({
   );
 
   const isDirty = useCallback(() => {
-    if (image) return true;
+    if (photosChanged) return true;
     const current = formSnapshot();
     if (mode === "edit" && editBaseline !== null) {
       return serializeCatalogFormSnapshot(current) !== editBaseline;
@@ -180,7 +183,7 @@ export function CatalogForm({
     }
     if (current.asService) return true;
     return current.requiresPreparation !== categoryPrepDefault;
-  }, [categoryPrepDefault, editBaseline, formSnapshot, image, mode]);
+  }, [categoryPrepDefault, editBaseline, formSnapshot, mode, photosChanged]);
 
   const attemptClose = useCallback(() => {
     if (!onClose) return;
@@ -256,8 +259,11 @@ export function CatalogForm({
       setRequiresPreparation(
         (current.requiresPreparation as boolean | undefined) ?? true,
       );
-      const savedImage = asString(current.imageUrl);
-      setExistingImageUrl(savedImage || null);
+      const gallery = Array.isArray(current.galleryImageUrls)
+        ? current.galleryImageUrls.map((url) => asString(url)).filter(Boolean)
+        : [];
+      const saved = gallery.length > 0 ? gallery : [asString(current.imageUrl)].filter(Boolean);
+      setPhotos(saved.map((url) => ({ url })));
       setEditBaseline(
         serializeCatalogFormSnapshot({
           name: asString(current.name || current.title),
@@ -275,16 +281,6 @@ export function CatalogForm({
     })();
   }, [mode, params.id]);
 
-  useEffect(() => {
-    if (!image) {
-      setImagePreview(null);
-      return;
-    }
-    const url = URL.createObjectURL(image);
-    setImagePreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [image]);
-
   function pickProductImage(file: File | null) {
     if (!file) return;
     setCropSrc((current) => {
@@ -298,7 +294,19 @@ export function CatalogForm({
       if (current) URL.revokeObjectURL(current);
       return null;
     });
-    setImage(file);
+    setPhotos((current) =>
+      current.length >= MAX_PRODUCT_PHOTOS
+        ? current
+        : [...current, { url: URL.createObjectURL(file), file }],
+    );
+    setPhotosChanged(true);
+  }
+
+  function removePhoto(index: number) {
+    const photo = photos[index];
+    if (photo?.file) URL.revokeObjectURL(photo.url);
+    setPhotos((current) => current.filter((_, i) => i !== index));
+    setPhotosChanged(true);
   }
 
   function cancelProductCrop() {
@@ -355,15 +363,22 @@ export function CatalogForm({
     try {
       const priceMinor = Math.round(Number(price) * 100);
       const mrpMinor = Math.round(Number(mrp || price) * 100);
-      let nextImageUrl: string | undefined;
-      if (image) {
-        const uploaded = await uploadImageFile(image, "product_image");
-        nextImageUrl = uploaded.url;
-        try {
-          const enhanced = await enhanceVendorMedia(uploaded.assetId, "product");
-          if (typeof enhanced.url === "string") nextImageUrl = enhanced.url;
-        } catch {
-          // Keep the original upload if enhance is unavailable.
+      const photoUrls: string[] = [];
+      if (photosChanged) {
+        for (const photo of photos) {
+          if (!photo.file) {
+            photoUrls.push(photo.url);
+            continue;
+          }
+          const uploaded = await uploadImageFile(photo.file, "product_image");
+          let url = uploaded.url;
+          try {
+            const enhanced = await enhanceVendorMedia(uploaded.assetId, "product");
+            if (typeof enhanced.url === "string") url = enhanced.url;
+          } catch {
+            // Keep the original upload if enhance is unavailable.
+          }
+          photoUrls.push(url);
         }
       }
       const body: Record<string, unknown> = {
@@ -376,8 +391,10 @@ export function CatalogForm({
         masterProductId: masterId || undefined,
         requiresPreparation,
       };
-      if (nextImageUrl) {
-        body.imageUrl = nextImageUrl;
+      // Removing every photo is not supported by the API, so nothing is sent.
+      if (photoUrls.length > 0) {
+        body.imageUrl = photoUrls[0];
+        body.galleryImageUrls = photoUrls;
       }
       if (asService && mode === "create") {
         await createService({
@@ -406,9 +423,9 @@ export function CatalogForm({
   const form = (
     <form className="login-form" onSubmit={onSubmit}>
       <CatalogItemPhotoPicker
-        existingImageUrl={existingImageUrl}
         onPick={pickProductImage}
-        previewUrl={imagePreview}
+        onRemove={removePhoto}
+        photos={photos}
       />
       <label className="field">
         <span>Name</span>

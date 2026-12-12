@@ -35,8 +35,9 @@ OrderDetail buildOptimisticOrderDetail({
     imageColor: first.imageColor,
     placeholderIcon: first.placeholderIcon,
     imageUrl: first.imageUrl,
-    activityType:
-        pickup ? OrderActivityType.pickup : OrderActivityType.delivery,
+    activityType: pickup
+        ? OrderActivityType.pickup
+        : OrderActivityType.delivery,
     fulfillmentType: pickup
         ? OrderFulfillmentType.selfPickup
         : OrderFulfillmentType.vendorDelivery,
@@ -91,8 +92,9 @@ ActiveOrder buildOptimisticActiveOrder({
     placeholderIcon: first.placeholderIcon,
     imageUrl: first.imageUrl,
     currentStage: OrderStage.initiated,
-    activityType:
-        pickup ? OrderActivityType.pickup : OrderActivityType.delivery,
+    activityType: pickup
+        ? OrderActivityType.pickup
+        : OrderActivityType.delivery,
     locality: 'Near you',
     totalAmount: totalPayable,
     placedAt: now,

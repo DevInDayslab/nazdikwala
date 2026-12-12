@@ -56,10 +56,7 @@ class SearchDiscoveryBody extends StatelessWidget {
           onClearAll: onClearRecents,
         ),
         VGapPx(18),
-        SearchTrendingSection(
-          tags: trending,
-          onSelect: onTrendingSelect,
-        ),
+        SearchTrendingSection(tags: trending, onSelect: onTrendingSelect),
         VGapPx(22),
         SearchPopularSection(
           categories: popularCategories,
@@ -109,7 +106,7 @@ class SearchResultsBody extends StatelessWidget {
           padding: r.screenPadding.copyWith(top: 0, bottom: 0),
           child: Text(
             '${results.length} results for "$query"',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
@@ -138,7 +135,8 @@ class SearchResultsBody extends StatelessWidget {
                   ),
           ),
         ),
-        if (showPremiumUpsell) SearchPremiumCard(onUnlockPremium: onUnlockPremium),
+        if (showPremiumUpsell)
+          SearchPremiumCard(onUnlockPremium: onUnlockPremium),
         if (lockedRegion != null) ...[
           VGapPx(16),
           SearchLockedSection(data: lockedRegion!),
@@ -164,16 +162,12 @@ class SearchErrorBody extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              LucideIcons.wifiOff,
-              size: r.sp(36),
-              color: AppColors.error,
-            ),
+            Icon(LucideIcons.wifiOff, size: r.sp(36), color: AppColors.error),
             VGapPx(12),
             Text(
               'Couldn’t load results',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(16),
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
@@ -183,7 +177,7 @@ class SearchErrorBody extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w400,
                 color: AppColors.textMuted,
@@ -191,10 +185,7 @@ class SearchErrorBody extends StatelessWidget {
             ),
             if (onRetry != null) ...[
               VGapPx(16),
-              TextButton(
-                onPressed: onRetry,
-                child: const Text('Try again'),
-              ),
+              TextButton(onPressed: onRetry, child: const Text('Try again')),
             ],
           ],
         ),
@@ -227,7 +218,7 @@ class _EmptyResults extends StatelessWidget {
             Text(
               'No matches for "$query"',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(16),
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
@@ -237,7 +228,7 @@ class _EmptyResults extends StatelessWidget {
             Text(
               'Try a nearby shop, product, or service.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w400,
                 color: AppColors.textMuted,
@@ -251,10 +242,7 @@ class _EmptyResults extends StatelessWidget {
 }
 
 class _SponsoredSearchResultTile extends ConsumerStatefulWidget {
-  const _SponsoredSearchResultTile({
-    required this.adId,
-    required this.child,
-  });
+  const _SponsoredSearchResultTile({required this.adId, required this.child});
 
   final String adId;
   final Widget child;

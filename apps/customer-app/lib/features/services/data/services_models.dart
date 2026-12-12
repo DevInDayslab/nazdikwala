@@ -63,10 +63,7 @@ class ServiceDateOption {
 }
 
 class ServiceTimeSlot {
-  const ServiceTimeSlot({
-    required this.label,
-    required this.isAvailable,
-  });
+  const ServiceTimeSlot({required this.label, required this.isAvailable});
 
   final String label;
   final bool isAvailable;

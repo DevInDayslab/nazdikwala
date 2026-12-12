@@ -13,13 +13,7 @@ abstract class OrdersRepository {
     String? comment,
   });
 
-  Future<void> createDispute({
-    required String orderId,
-    required String reason,
-  });
+  Future<void> createDispute({required String orderId, required String reason});
 
-  Future<OrderDetail> cancelOrder({
-    required String orderId,
-    String? reason,
-  });
+  Future<OrderDetail> cancelOrder({required String orderId, String? reason});
 }

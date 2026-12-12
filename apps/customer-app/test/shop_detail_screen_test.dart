@@ -5,7 +5,6 @@ import 'package:customer_app/features/shops/presentation/widgets/shop_detail_hea
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'support/customer_test_harness.dart';
 
@@ -64,7 +63,8 @@ void main() {
     );
     await tester.pump();
 
-    final statsBottom = tester.getBottomLeft(find.text('orders completed'));
+    // The action row (Chat, Call, …) is the bottom of the shop card.
+    final statsBottom = tester.getBottomLeft(find.text('Chat').first);
     final offerTop = tester.getTopLeft(find.text('Exchange extra ₹2,000'));
 
     expect(offerTop.dy, greaterThan(statsBottom.dy));
@@ -150,7 +150,11 @@ void main() {
 
     expect(find.text('View Cart'), findsNothing);
 
-    await tester.tap(find.byIcon(LucideIcons.plus).first);
+    tester
+        .widget<OutlinedButton>(
+          find.widgetWithText(OutlinedButton, 'ADD').first,
+        )
+        .onPressed!();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1));
 

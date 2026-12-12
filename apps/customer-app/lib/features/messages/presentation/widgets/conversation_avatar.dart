@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/theme/app_text.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../data/messages_models.dart';
 
@@ -23,6 +24,11 @@ class ConversationAvatar extends StatelessWidget {
   final bool? isOnline;
 
   bool get _isOnline => isOnline ?? conversation.isOnline;
+
+  /// A shop without a photo shows its first letter.
+  bool get _showInitial =>
+      conversation.kind == ConversationKind.seller &&
+      conversation.title.trim().isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -47,19 +53,30 @@ class ConversationAvatar extends StatelessWidget {
         decoration: BoxDecoration(
           color: onDarkHeader
               ? Colors.white.withValues(alpha: 0.18)
+              : _showInitial
+              ? AppColors.navySoft
               : conversation.avatarColor ?? AppColors.border,
           shape: BoxShape.circle,
           border: onDarkHeader
               ? Border.all(color: Colors.white.withValues(alpha: 0.25))
               : null,
         ),
-        child: Icon(
-          conversation.avatarIcon ?? LucideIcons.messageCircle,
-          size: r.sp(size > 44 ? 20 : 18),
-          color: onDarkHeader
-              ? Colors.white
-              : conversation.iconColor ?? AppColors.textSecondary,
-        ),
+        alignment: Alignment.center,
+        child: _showInitial
+            ? Text(
+                conversation.title.trim().characters.first.toUpperCase(),
+                style: AppText.headline(
+                  context,
+                  color: onDarkHeader ? Colors.white : AppColors.navy,
+                ),
+              )
+            : Icon(
+                conversation.avatarIcon ?? LucideIcons.messageCircle,
+                size: r.sp(size > 44 ? 20 : 18),
+                color: onDarkHeader
+                    ? Colors.white
+                    : conversation.iconColor ?? AppColors.textSecondary,
+              ),
       );
     }
 
@@ -81,7 +98,9 @@ class ConversationAvatar extends StatelessWidget {
               color: _isOnline ? AppColors.success : const Color(0xFF9CA3AF),
               shape: BoxShape.circle,
               border: Border.all(
-                color: onDarkHeader ? AppColors.homeNavActive : AppColors.surface,
+                color: onDarkHeader
+                    ? AppColors.homeNavActive
+                    : AppColors.surface,
                 width: 2,
               ),
             ),

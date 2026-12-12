@@ -7,11 +7,11 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_back_button.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
+import '../../../products/presentation/widgets/product_tile.dart';
 import '../../data/shop_catalogue_models.dart';
+import 'view_store_button.dart';
 
-const _addGreen = Color(0xFF0F8A3C);
-const _imageBg = Color(0xFFF3F4F6);
-const _promoBlue = Color(0xFF2563EB);
+const _vegGreen = Color(0xFF0F8A3C);
 
 class ShopCatalogueHeader extends StatelessWidget {
   const ShopCatalogueHeader({
@@ -25,6 +25,7 @@ class ShopCatalogueHeader extends StatelessWidget {
     required this.onShare,
     required this.onAddressTap,
     required this.onSearchChanged,
+    required this.onViewStore,
   });
 
   final String title;
@@ -36,6 +37,7 @@ class ShopCatalogueHeader extends StatelessWidget {
   final VoidCallback onShare;
   final VoidCallback onAddressTap;
   final ValueChanged<String> onSearchChanged;
+  final VoidCallback onViewStore;
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +58,7 @@ class ShopCatalogueHeader extends StatelessWidget {
                         controller: searchController,
                         autofocus: true,
                         onChanged: onSearchChanged,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(15),
                           fontWeight: FontWeight.w600,
                           color: AppColors.textPrimary,
@@ -64,7 +66,7 @@ class ShopCatalogueHeader extends StatelessWidget {
                         decoration: InputDecoration(
                           isDense: true,
                           hintText: 'Search in $title',
-                          hintStyle: GoogleFonts.inter(
+                          hintStyle: GoogleFonts.figtree(
                             fontSize: r.sp(14),
                             color: AppColors.textMuted,
                           ),
@@ -75,10 +77,10 @@ class ShopCatalogueHeader extends StatelessWidget {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(22),
+                        style: GoogleFonts.figtree(
+                          fontSize: r.sp(18),
                           fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
+                          color: AppColors.navy,
                           height: 1.1,
                         ),
                       ),
@@ -103,31 +105,39 @@ class ShopCatalogueHeader extends StatelessWidget {
           ),
           Padding(
             padding: EdgeInsets.only(left: r.rw(12), right: r.rw(8)),
-            child: InkWell(
-              onTap: onAddressTap,
-              borderRadius: BorderRadius.circular(r.radiusSm),
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      addressLine,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(12),
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
-                      ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: onAddressTap,
+                    borderRadius: BorderRadius.circular(r.radiusSm),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            addressLine,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.figtree(
+                              fontSize: r.sp(12),
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                        HGapPx(4),
+                        Icon(
+                          LucideIcons.chevronDown,
+                          size: r.sp(14),
+                          color: AppColors.textSecondary,
+                        ),
+                      ],
                     ),
                   ),
-                  HGapPx(4),
-                  Icon(
-                    LucideIcons.chevronDown,
-                    size: r.sp(14),
-                    color: AppColors.textSecondary,
-                  ),
-                ],
-              ),
+                ),
+                HGapPx(8),
+                ViewStoreButton(onPressed: onViewStore),
+              ],
             ),
           ),
         ],
@@ -221,16 +231,12 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final color = selected ? _addGreen : AppColors.textPrimary;
+    final color = selected ? AppColors.navy : AppColors.textPrimary;
 
     return Material(
-      color: selected ? const Color(0xFFECFDF3) : AppColors.surface,
+      color: selected ? AppColors.tile : AppColors.surface,
       shape: StadiumBorder(
-        side: BorderSide(
-          color: selected
-              ? _addGreen.withValues(alpha: 0.45)
-              : AppColors.border,
-        ),
+        side: BorderSide(color: selected ? AppColors.navy : AppColors.border),
       ),
       child: InkWell(
         onTap: onTap,
@@ -250,7 +256,7 @@ class _Chip extends StatelessWidget {
               ],
               Text(
                 label,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w600,
                   color: color,
@@ -294,10 +300,12 @@ class ShopCatalogueSidebar extends StatelessWidget {
             child: Container(
               padding: EdgeInsets.symmetric(vertical: r.rh(10)),
               decoration: BoxDecoration(
-                color: selected ? const Color(0xFFECFDF3) : Colors.transparent,
+                color: selected ? AppColors.tile : Colors.transparent,
                 border: Border(
                   left: BorderSide(
-                    color: selected ? _addGreen : Colors.transparent,
+                    color: selected
+                        ? AppColors.brandOrange
+                        : Colors.transparent,
                     width: 3,
                   ),
                 ),
@@ -320,12 +328,14 @@ class ShopCatalogueSidebar extends StatelessWidget {
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(10),
                         fontWeight: selected
                             ? FontWeight.w700
                             : FontWeight.w500,
-                        color: selected ? _addGreen : AppColors.textSecondary,
+                        color: selected
+                            ? AppColors.navy
+                            : AppColors.textSecondary,
                         height: 1.15,
                       ),
                     ),
@@ -340,10 +350,12 @@ class ShopCatalogueSidebar extends StatelessWidget {
   }
 }
 
+/// The shared product tile with the catalogue's extra details.
 class ShopCatalogueProductCard extends StatelessWidget {
   const ShopCatalogueProductCard({
     super.key,
     required this.product,
+    required this.width,
     required this.quantity,
     required this.wishlisted,
     required this.onOpen,
@@ -354,6 +366,7 @@ class ShopCatalogueProductCard extends StatelessWidget {
   });
 
   final ShopCatalogueProduct product;
+  final double width;
   final int quantity;
   final bool wishlisted;
   final VoidCallback onOpen;
@@ -362,279 +375,56 @@ class ShopCatalogueProductCard extends StatelessWidget {
   final VoidCallback onDecrement;
   final VoidCallback onToggleWishlist;
 
+  static double height(BuildContext context, double width) =>
+      ProductTile.height(
+        context,
+        tileWidth: width,
+        packLabel: true,
+        note: true,
+      );
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final pack = [
+      product.quantityLabel ?? '1 unit',
+      if (product.optionCount != null) '${product.optionCount} options',
+    ].join(' · ');
+    final note = [
+      if (product.isAd) 'Ad',
+      if (product.stockLeft != null) '${product.stockLeft} left',
+      ?product.etaLabel,
+    ].join(' · ');
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onOpen,
-        borderRadius: BorderRadius.circular(r.radiusMd),
-        child: Padding(
-          padding: EdgeInsets.only(bottom: r.rh(2)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AspectRatio(
-                aspectRatio: 1,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: ColoredBox(
-                        color: _imageBg,
-                        child: Padding(
-                          padding: EdgeInsets.all(r.rw(4)),
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              return HomeCardImage(
-                                width: constraints.maxWidth,
-                                height: constraints.maxHeight,
-                                imageColor: product.imageColor,
-                                placeholderIcon: product.placeholderIcon,
-                                imageUrl: product.imageUrl,
-                                borderRadius: BorderRadius.circular(r.radiusSm),
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: r.rh(6),
-                      right: r.rw(6),
-                      child: _RoundIconButton(
-                        icon: wishlisted
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        color: wishlisted
-                            ? AppColors.error
-                            : AppColors.textPrimary,
-                        onTap: onToggleWishlist,
-                      ),
-                    ),
-                    if (product.galleryCount > 1)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: r.rh(22),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: List.generate(
-                            product.galleryCount.clamp(1, 4),
-                            (index) {
-                              return Container(
-                                width: r.rw(5),
-                                height: r.rw(5),
-                                margin: EdgeInsets.symmetric(
-                                  horizontal: r.rw(2),
-                                ),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: index == 0
-                                      ? AppColors.textPrimary
-                                      : AppColors.textMuted.withValues(
-                                          alpha: 0.5,
-                                        ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-                    if (product.isAd)
-                      Positioned(
-                        left: r.rw(8),
-                        bottom: r.rh(8),
-                        child: Text(
-                          'Ad',
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(10),
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                      ),
-                    if (product.isVeg != null)
-                      Positioned(
-                        right: r.rw(8),
-                        bottom: r.rh(8),
-                        child: DietMark(isVeg: product.isVeg!),
-                      ),
-                  ],
-                ),
-              ),
-              VGapPx(6),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      product.quantityLabel ?? '1 unit',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(11),
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                  quantity > 0
-                      ? _QtyStepper(
-                          quantity: quantity,
-                          onDecrement: onDecrement,
-                          onIncrement: onIncrement,
-                        )
-                      : _AddButton(onTap: onAdd),
-                ],
-              ),
-              if (product.optionCount != null) ...[
-                VGapPx(2),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    '${product.optionCount} options',
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(10),
-                      fontWeight: FontWeight.w600,
-                      color: _addGreen,
-                    ),
-                  ),
-                ),
-              ],
-              VGapPx(6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Row(
-                  children: [
-                    Text(
-                      product.salePrice,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(16),
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    if (product.hasDiscount) ...[
-                      HGapPx(6),
-                      Text(
-                        product.mrp,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(12),
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textMuted,
-                          decoration: TextDecoration.lineThrough,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (product.promoLabel != null) ...[
-                VGapPx(2),
-                Text(
-                  product.promoLabel!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(11),
-                    fontWeight: FontWeight.w600,
-                    color: product.discountPercent >= 25
-                        ? _promoBlue
-                        : _addGreen,
-                  ),
-                ),
-              ],
-              VGapPx(4),
-              Text(
-                product.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(13),
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                  height: 1.25,
-                ),
-              ),
-              if (product.rating != null) ...[
-                VGapPx(4),
-                Row(
-                  children: [
-                    ...List.generate(5, (index) {
-                      return Icon(
-                        index < product.rating!.round()
-                            ? Icons.star_rounded
-                            : Icons.star_outline_rounded,
-                        size: r.sp(12),
-                        color: const Color(0xFFFBBF24),
-                      );
-                    }),
-                    if (product.reviewCountLabel != null) ...[
-                      HGapPx(4),
-                      Flexible(
-                        child: Text(
-                          product.reviewCountLabel!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(11),
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-              if (product.etaLabel != null || product.stockLeft != null) ...[
-                VGapPx(6),
-                Row(
-                  children: [
-                    if (product.etaLabel != null) ...[
-                      Icon(
-                        LucideIcons.clock,
-                        size: r.sp(11),
-                        color: AppColors.textMuted,
-                      ),
-                      HGapPx(4),
-                      Flexible(
-                        child: Text(
-                          product.etaLabel!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: r.sp(11),
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (product.stockLeft != null) ...[
-                      HGapPx(10),
-                      Icon(
-                        LucideIcons.package,
-                        size: r.sp(11),
-                        color: AppColors.warning,
-                      ),
-                      HGapPx(4),
-                      Text(
-                        '${product.stockLeft} left',
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(11),
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.warning,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ],
-          ),
+    return ProductTile(
+      tileWidth: width,
+      name: product.name,
+      price: product.salePrice,
+      originalPrice: product.hasDiscount ? product.mrp : null,
+      offer: product.promoLabel,
+      packLabel: pack,
+      rating: product.rating ?? 0,
+      ratingCount: product.reviewCountLabel,
+      note: note.isEmpty ? null : note,
+      imageColor: product.imageColor,
+      placeholderIcon: product.placeholderIcon,
+      imageUrl: product.imageUrl,
+      onTap: onOpen,
+      quantity: quantity,
+      onAdd: onAdd,
+      onIncrement: onIncrement,
+      onDecrement: onDecrement,
+      imageBadge: product.isVeg == null
+          ? null
+          : DietMark(isVeg: product.isVeg!),
+      imageAction: IconButton(
+        visualDensity: VisualDensity.compact,
+        tooltip: wishlisted ? 'Remove from wishlist' : 'Save',
+        onPressed: onToggleWishlist,
+        icon: Icon(
+          wishlisted ? Icons.favorite_rounded : LucideIcons.heart,
+          size: r.sp(16),
+          color: wishlisted ? AppColors.error : AppColors.textPrimary,
         ),
       ),
     );
@@ -658,77 +448,84 @@ class ShopCatalogueViewCartBar extends StatelessWidget {
     final r = context.r;
     final itemLabel = '$itemCount ${itemCount == 1 ? 'item' : 'items'}';
 
-    return Container(
-      key: const Key('shop-catalogue-view-cart'),
-      padding: EdgeInsets.fromLTRB(
-        r.screenPadding.left,
-        r.rh(10),
-        r.screenPadding.right,
-        r.rh(10),
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border(
-          top: BorderSide(color: AppColors.border.withValues(alpha: 0.8)),
+    final textStyle = GoogleFonts.figtree(
+      fontSize: r.sp(16),
+      fontWeight: FontWeight.w700,
+      color: Colors.white,
+    );
+
+    return SafeArea(
+      top: false,
+      minimum: EdgeInsets.only(bottom: r.rh(8)),
+      child: Padding(
+        key: const Key('shop-catalogue-view-cart'),
+        padding: EdgeInsets.fromLTRB(
+          r.screenPadding.left,
+          r.rh(6),
+          r.screenPadding.right,
+          0,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: r.rw(10),
-            offset: Offset(0, -r.rh(2)),
+        child: Semantics(
+          button: true,
+          label: '$itemLabel, $priceLabel. View cart',
+          excludeSemantics: true,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(r.rw(22)),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.navy.withValues(alpha: 0.24),
+                  blurRadius: r.rw(16),
+                  offset: Offset(0, r.rh(6)),
+                ),
+              ],
+            ),
+            child: Material(
+              color: AppColors.navy,
+              borderRadius: BorderRadius.circular(r.rw(22)),
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(r.rw(22)),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: r.rw(20),
+                    vertical: r.rh(15),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        LucideIcons.shoppingCart,
+                        size: r.sp(21),
+                        color: Colors.white,
+                      ),
+                      HGapPx(12),
+                      Expanded(
+                        child: Text(
+                          '$itemLabel • $priceLabel',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textStyle,
+                        ),
+                      ),
+                      Container(
+                        width: 1,
+                        height: r.rh(24),
+                        margin: EdgeInsets.symmetric(horizontal: r.rw(14)),
+                        color: Colors.white.withValues(alpha: 0.24),
+                      ),
+                      Text('View Cart', style: textStyle),
+                      HGapPx(6),
+                      Icon(
+                        LucideIcons.arrowRight,
+                        size: r.sp(18),
+                        color: Colors.white,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    itemLabel,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(11),
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                  VGapPx(2),
-                  Text(
-                    priceLabel,
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(16),
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            HGapPx(12),
-            FilledButton(
-              onPressed: onTap,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.homeNavActive,
-                foregroundColor: Colors.white,
-                minimumSize: Size(r.rw(148), r.rh(48)),
-                padding: EdgeInsets.symmetric(horizontal: r.rw(18)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(r.radiusLg),
-                ),
-              ),
-              child: Text(
-                'View Cart',
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(15),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -759,14 +556,18 @@ class ShopCatalogueDeliveryBanner extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(r.rw(12), r.rh(10), r.rw(4), r.rh(10)),
         child: Row(
           children: [
-            Icon(LucideIcons.bike, size: r.sp(22), color: _promoBlue),
+            Icon(
+              LucideIcons.bike,
+              size: r.sp(22),
+              color: AppColors.brandOrange,
+            ),
             HGapPx(10),
             Expanded(
               child: Text(
                 unlocked
                     ? 'Free delivery unlocked ✨'
                     : 'Free delivery just for you ✨ Add products worth ₹$remaining >',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
@@ -797,7 +598,7 @@ class DietMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isVeg ? _addGreen : const Color(0xFFB91C1C);
+    final color = isVeg ? _vegGreen : const Color(0xFFB91C1C);
     return Container(
       width: size,
       height: size,
@@ -811,131 +612,6 @@ class DietMark extends StatelessWidget {
           width: size * 0.42,
           height: size * 0.42,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-      ),
-    );
-  }
-}
-
-class _AddButton extends StatelessWidget {
-  const _AddButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    return Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(r.radiusSm),
-        side: const BorderSide(color: _addGreen, width: 1.4),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(r.radiusSm),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: r.rw(14),
-            vertical: r.rh(5),
-          ),
-          child: Text(
-            'ADD',
-            style: GoogleFonts.inter(
-              fontSize: r.sp(12),
-              fontWeight: FontWeight.w800,
-              color: _addGreen,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _QtyStepper extends StatelessWidget {
-  const _QtyStepper({
-    required this.quantity,
-    required this.onDecrement,
-    required this.onIncrement,
-  });
-
-  final int quantity;
-  final VoidCallback onDecrement;
-  final VoidCallback onIncrement;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    return Container(
-      decoration: BoxDecoration(
-        color: _addGreen,
-        borderRadius: BorderRadius.circular(r.radiusSm),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _StepperIcon(icon: LucideIcons.minus, onTap: onDecrement),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: r.rw(6)),
-            child: Text(
-              '$quantity',
-              style: GoogleFonts.inter(
-                fontSize: r.sp(12),
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-              ),
-            ),
-          ),
-          _StepperIcon(icon: LucideIcons.plus, onTap: onIncrement),
-        ],
-      ),
-    );
-  }
-}
-
-class _StepperIcon extends StatelessWidget {
-  const _StepperIcon({required this.icon, required this.onTap});
-
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: EdgeInsets.all(r.rw(6)),
-        child: Icon(icon, size: r.sp(12), color: Colors.white),
-      ),
-    );
-  }
-}
-
-class _RoundIconButton extends StatelessWidget {
-  const _RoundIconButton({
-    required this.icon,
-    required this.color,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    return Material(
-      color: Colors.white,
-      shape: const CircleBorder(),
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: Padding(
-          padding: EdgeInsets.all(r.rw(5)),
-          child: Icon(icon, size: r.sp(14), color: color),
         ),
       ),
     );
@@ -973,7 +649,7 @@ Future<void> showCatalogueSortSheet({
                 ListTile(
                   title: Text(entry.value),
                   trailing: selected == entry.key
-                      ? const Icon(LucideIcons.check, color: _addGreen)
+                      ? const Icon(LucideIcons.check, color: AppColors.navy)
                       : null,
                   onTap: () {
                     Navigator.pop(context);
@@ -1024,7 +700,7 @@ Future<void> showCatalogueFiltersSheet({
                 children: [
                   Text(
                     'Filters',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(18),
                       fontWeight: FontWeight.w800,
                     ),
@@ -1034,7 +710,7 @@ Future<void> showCatalogueFiltersSheet({
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Veg only'),
                       value: veg,
-                      activeThumbColor: _addGreen,
+                      activeThumbColor: AppColors.navy,
                       onChanged: (value) {
                         setModalState(() => veg = value);
                         onVegChanged(value);
@@ -1044,7 +720,7 @@ Future<void> showCatalogueFiltersSheet({
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Offers only'),
                     value: offers,
-                    activeThumbColor: _addGreen,
+                    activeThumbColor: AppColors.navy,
                     onChanged: (value) {
                       setModalState(() => offers = value);
                       onOffersChanged(value);

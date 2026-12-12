@@ -46,7 +46,9 @@ class VisualSearchResult {
     final data = json['matches'] as List<dynamic>? ?? [];
     return VisualSearchResult(
       matches: data
-          .map((item) => VisualSearchMatch.fromJson(item as Map<String, dynamic>))
+          .map(
+            (item) => VisualSearchMatch.fromJson(item as Map<String, dynamic>),
+          )
           .toList(),
       message: json['message'] as String?,
       providerAvailable: json['providerAvailable'] as bool? ?? true,

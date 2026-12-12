@@ -824,6 +824,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     },
     async (request) => {
       const body = request.body as {
+        type?: "SYSTEM" | "PROMOTION";
         userId?: string;
         role?: "CUSTOMER" | "VENDOR" | "DELIVERY_PARTNER";
         title: string;

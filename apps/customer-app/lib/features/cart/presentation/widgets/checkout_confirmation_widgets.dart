@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -104,8 +105,10 @@ class _DealLockedBannerState extends State<DealLockedBanner> {
 
   String get _timerLabel {
     final minutes = _remaining.inMinutes;
-    final seconds =
-        _remaining.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final seconds = _remaining.inSeconds
+        .remainder(60)
+        .toString()
+        .padLeft(2, '0');
     return '$minutes:$seconds';
   }
 
@@ -116,98 +119,204 @@ class _DealLockedBannerState extends State<DealLockedBanner> {
     final title = widget.closedMessage != null
         ? 'Order update'
         : widget.paymentConfirmed
-            ? 'Payment confirmed'
-            : widget.verificationPending || widget.paymentMarked
-                ? 'Payment verification pending'
-                : widget.awaitingAcceptance
-                    ? 'Request sent'
-                    : 'Deal Secured';
+        ? 'Payment confirmed'
+        : widget.verificationPending || widget.paymentMarked
+        ? 'Payment verification pending'
+        : widget.awaitingAcceptance
+        ? 'Request sent'
+        : 'Deal Secured';
     final waitingCopy = _expired
         ? 'Order expired$suffix'
         : widget.expiresAt == null
-            ? 'Waiting for shop to accept (5 min)$suffix'
-            : 'Waiting for shop to accept ($_timerLabel)$suffix';
-    final subtitle = widget.closedMessage ??
+        ? 'Waiting for shop to accept (5 min)$suffix'
+        : 'Waiting for shop to accept ($_timerLabel)$suffix';
+    final subtitle =
+        widget.closedMessage ??
         (widget.paymentConfirmed
             ? 'Shop confirmed your UPI payment$suffix'
             : widget.verificationPending || widget.paymentMarked
-                ? 'Waiting for the shop to verify payment$suffix'
-                : widget.awaitingAcceptance
-                    ? waitingCopy
-                    : 'Pay only after the shop accepts$suffix');
+            ? 'Waiting for the shop to verify payment$suffix'
+            : widget.awaitingAcceptance
+            ? waitingCopy
+            : 'Pay only after the shop accepts$suffix');
 
     final isClosed = widget.closedMessage != null;
-    final isPending = !isClosed &&
+    final isPending =
+        !isClosed &&
         !widget.paymentConfirmed &&
         (widget.verificationPending || widget.paymentMarked);
     final accent = isClosed
         ? AppColors.error
         : isPending
-            ? AppColors.warning
-            : AppColors.success;
+        ? AppColors.warning
+        : AppColors.success;
     final background = isClosed
         ? AppColors.error.withValues(alpha: 0.08)
         : isPending
-            ? AppColors.warningBg
-            : AppColors.successBg;
+        ? AppColors.warningBg
+        : AppColors.successBg;
     final icon = isClosed
         ? LucideIcons.circleAlert
         : isPending
-            ? LucideIcons.clock
-            : LucideIcons.circleCheck;
+        ? LucideIcons.clock
+        : LucideIcons.circleCheck;
 
-    return Container(
-      margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(14),
-        vertical: r.rh(12),
+    final iconSize = r.rw(76);
+
+    return Padding(
+      padding: r.screenPadding.copyWith(top: r.rh(4), bottom: 0),
+      child: Column(
+        children: [
+          Container(
+            width: iconSize,
+            height: iconSize,
+            decoration: BoxDecoration(
+              color: background,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: accent.withValues(alpha: 0.25),
+                width: 6,
+              ),
+            ),
+            child: Icon(icon, size: r.sp(36), color: accent),
+          ),
+          VGapPx(14),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.figtree(
+              fontSize: r.sp(22),
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
+          ),
+          VGapPx(6),
+          Text(
+            subtitle.replaceAll(suffix, ''),
+            textAlign: TextAlign.center,
+            style: GoogleFonts.figtree(
+              fontSize: r.sp(13),
+              fontWeight: FontWeight.w500,
+              color: AppColors.textSecondary,
+              height: 1.35,
+            ),
+          ),
+          if (widget.orderNumber != null) ...[
+            VGapPx(14),
+            _OrderNumberPill(orderNumber: widget.orderNumber!),
+          ],
+          if (widget.timestamp.isNotEmpty) ...[
+            VGapPx(6),
+            Text(
+              widget.timestamp,
+              style: GoogleFonts.figtree(
+                fontSize: r.sp(12),
+                fontWeight: FontWeight.w600,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ],
+        ],
       ),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(
-          color: accent.withValues(alpha: 0.2),
+    );
+  }
+}
+
+class _OrderNumberPill extends StatelessWidget {
+  const _OrderNumberPill({required this.orderNumber});
+
+  final String orderNumber;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Material(
+      color: AppColors.navySoft,
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: () {
+          Clipboard.setData(ClipboardData(text: orderNumber));
+          ScaffoldMessenger.maybeOf(
+            context,
+          )?.showSnackBar(const SnackBar(content: Text('Order number copied')));
+        },
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: r.rw(14),
+            vertical: r.rh(8),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Order #$orderNumber',
+                style: GoogleFonts.figtree(
+                  fontSize: r.sp(13),
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.navy,
+                ),
+              ),
+              HGapPx(8),
+              Icon(LucideIcons.copy, size: r.sp(14), color: AppColors.navy),
+            ],
+          ),
         ),
       ),
-      child: Row(
+    );
+  }
+}
+
+/// "Track Order" (primary) and "Continue Shopping" (secondary) actions.
+class ConfirmationActions extends StatelessWidget {
+  const ConfirmationActions({
+    super.key,
+    required this.onContinueShopping,
+    this.onTrackOrder,
+  });
+
+  final VoidCallback? onTrackOrder;
+  final VoidCallback onContinueShopping;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final label = GoogleFonts.figtree(
+      fontSize: r.sp(15),
+      fontWeight: FontWeight.w700,
+    );
+    final size = Size.fromHeight(r.rh(50));
+
+    return Padding(
+      padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+      child: Column(
         children: [
-          Icon(
-            icon,
-            size: r.sp(18),
-            color: accent,
-          ),
-          HGapPx(10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(14),
-                    fontWeight: FontWeight.w800,
-                    color: accent,
-                  ),
-                ),
-                VGapPx(2),
-                Text(
-                  subtitle,
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(12),
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
+          if (onTrackOrder != null) ...[
+            FilledButton(
+              key: const Key('confirmation-track-order'),
+              onPressed: onTrackOrder,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.navy,
+                foregroundColor: Colors.white,
+                minimumSize: size,
+                shape: const StadiumBorder(),
+                textStyle: label,
+              ),
+              child: const Text('Track Order'),
             ),
-          ),
-          Text(
-            widget.timestamp,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(13),
-              fontWeight: FontWeight.w700,
-              color: accent,
+            VGapPx(10),
+          ],
+          OutlinedButton(
+            onPressed: onContinueShopping,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.navy,
+              minimumSize: size,
+              shape: const StadiumBorder(),
+              side: BorderSide(color: AppColors.navy.withValues(alpha: 0.3)),
+              textStyle: label,
             ),
+            child: const Text('Continue Shopping'),
           ),
         ],
       ),
@@ -264,7 +373,7 @@ class ConfirmationProductCard extends StatelessWidget {
                       primaryItem.productName,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(14),
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
@@ -276,7 +385,7 @@ class ConfirmationProductCard extends StatelessWidget {
                       'Sold by ${group.sellerName}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.figtree(
                         fontSize: r.sp(12),
                         fontWeight: FontWeight.w500,
                         color: AppColors.textMuted,
@@ -286,7 +395,7 @@ class ConfirmationProductCard extends StatelessWidget {
                       VGapPx(2),
                       Text(
                         '+$extraItemCount more ${extraItemCount == 1 ? 'item' : 'items'}',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(11),
                           fontWeight: FontWeight.w600,
                           color: AppColors.homeNavActive,
@@ -312,7 +421,7 @@ class ConfirmationProductCard extends StatelessWidget {
               ),
               child: Text(
                 'Total savings ${CartFormatters.inr(group.totalSavings)}',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(11),
                   fontWeight: FontWeight.w600,
                   color: AppColors.promoGreen,
@@ -339,7 +448,7 @@ class ConfirmationProductCard extends StatelessWidget {
             children: [
               Text(
                 'You Pay to Seller',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary,
@@ -348,7 +457,7 @@ class ConfirmationProductCard extends StatelessWidget {
               const Spacer(),
               Text(
                 CartFormatters.inr(totalPayable),
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(16),
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
@@ -363,10 +472,7 @@ class ConfirmationProductCard extends StatelessWidget {
 }
 
 class _PayRow extends StatelessWidget {
-  const _PayRow({
-    required this.label,
-    required this.value,
-  });
+  const _PayRow({required this.label, required this.value});
 
   final String label;
   final String value;
@@ -379,7 +485,7 @@ class _PayRow extends StatelessWidget {
       children: [
         Text(
           label,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(12),
             fontWeight: FontWeight.w500,
             color: AppColors.textMuted,
@@ -388,7 +494,7 @@ class _PayRow extends StatelessWidget {
         const Spacer(),
         Text(
           value,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(12),
             fontWeight: FontWeight.w600,
             color: AppColors.textSecondary,
@@ -400,10 +506,7 @@ class _PayRow extends StatelessWidget {
 }
 
 class ConfirmationSectionTitle extends StatelessWidget {
-  const ConfirmationSectionTitle({
-    super.key,
-    required this.title,
-  });
+  const ConfirmationSectionTitle({super.key, required this.title});
 
   final String title;
 
@@ -415,7 +518,7 @@ class ConfirmationSectionTitle extends StatelessWidget {
       padding: r.screenPadding.copyWith(top: 0, bottom: 0),
       child: Text(
         title,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(12),
           fontWeight: FontWeight.w700,
           color: AppColors.textMuted,
@@ -443,17 +546,11 @@ class ConfirmationDeliveryCard extends StatelessWidget {
 
     return Container(
       margin: r.screenPadding.copyWith(top: 0, bottom: 0),
-      padding: EdgeInsets.symmetric(
-        horizontal: r.rw(14),
-        vertical: r.rh(14),
-      ),
+      padding: EdgeInsets.symmetric(horizontal: r.rw(14), vertical: r.rh(14)),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(r.radiusLg),
-        border: Border.all(
-          color: AppColors.homeNavActive,
-          width: 1.5,
-        ),
+        border: Border.all(color: AppColors.homeNavActive, width: 1.5),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -470,7 +567,7 @@ class ConfirmationDeliveryCard extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
@@ -482,7 +579,7 @@ class ConfirmationDeliveryCard extends StatelessWidget {
                     addressLine!,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
@@ -547,7 +644,7 @@ class ConfirmationConnectSellerCard extends StatelessWidget {
                   sellerName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
@@ -556,7 +653,7 @@ class ConfirmationConnectSellerCard extends StatelessWidget {
                 VGapPx(2),
                 Text(
                   'Typically replies in 5 mins',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textMuted,
@@ -582,7 +679,7 @@ class ConfirmationConnectSellerCard extends StatelessWidget {
             icon: Icon(LucideIcons.messageCircle, size: r.sp(14)),
             label: Text(
               'Chat',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w700,
               ),
@@ -626,7 +723,8 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
 
   SellerTokenPaymentTab get _effectiveTab {
     return switch (selectedTab) {
-      SellerTokenPaymentTab.qrCode when !_hasSellerQr => SellerTokenPaymentTab.upi,
+      SellerTokenPaymentTab.qrCode when !_hasSellerQr =>
+        SellerTokenPaymentTab.upi,
       SellerTokenPaymentTab.bankTransfer when bankDetails.isEmpty =>
         SellerTokenPaymentTab.upi,
       _ => selectedTab,
@@ -667,8 +765,10 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
                 if (bankDetails.isNotEmpty)
                   _PaymentTab(
                     label: 'Bank Transfer',
-                    selected: _effectiveTab == SellerTokenPaymentTab.bankTransfer,
-                    onTap: () => onTabSelected(SellerTokenPaymentTab.bankTransfer),
+                    selected:
+                        _effectiveTab == SellerTokenPaymentTab.bankTransfer,
+                    onTap: () =>
+                        onTabSelected(SellerTokenPaymentTab.bankTransfer),
                   ),
               ],
             ),
@@ -700,7 +800,7 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Payment goes directly to the seller. Gloxal does not hold this payment.',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.figtree(
                       fontSize: r.sp(12),
                       fontWeight: FontWeight.w500,
                       color: AppColors.textSecondary,
@@ -725,7 +825,7 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
               icon: Icon(LucideIcons.smartphone, size: r.sp(16)),
               label: Text(
                 'Pay with UPI app',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w700,
                 ),
@@ -734,152 +834,141 @@ class ConfirmationTokenPaymentCard extends StatelessWidget {
             VGapPx(10),
           ],
           if (!hasMarkedPaid)
-          FilledButton.icon(
-            onPressed: isMarkingPaid ? null : onMarkPaid,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.homeNavActive,
-              foregroundColor: Colors.white,
-              disabledBackgroundColor:
-                  AppColors.homeNavActive.withValues(alpha: 0.45),
-              minimumSize: Size(double.infinity, r.rh(50)),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(r.radiusLg),
+            FilledButton.icon(
+              onPressed: isMarkingPaid ? null : onMarkPaid,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.homeNavActive,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: AppColors.homeNavActive.withValues(
+                  alpha: 0.45,
+                ),
+                minimumSize: Size(double.infinity, r.rh(50)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(r.radiusLg),
+                ),
+              ),
+              icon: Icon(LucideIcons.lock, size: r.sp(16)),
+              label: Text(
+                isMarkingPaid
+                    ? 'Submitting...'
+                    : 'I Have Paid ${CartFormatters.inr(tokenAmount)}',
+                style: GoogleFonts.figtree(
+                  fontSize: r.sp(14),
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-            icon: Icon(
-              LucideIcons.lock,
-              size: r.sp(16),
-            ),
-            label: Text(
-              isMarkingPaid
-                  ? 'Submitting...'
-                  : 'I Have Paid ${CartFormatters.inr(tokenAmount)}',
-              style: GoogleFonts.inter(
-                fontSize: r.sp(14),
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildTabContent(
-    BuildContext context,
-    SellerTokenPaymentTab tab,
-  ) {
+  Widget _buildTabContent(BuildContext context, SellerTokenPaymentTab tab) {
     final r = context.r;
 
     return switch (tab) {
       SellerTokenPaymentTab.upi => Container(
-          width: double.infinity,
-          padding: EdgeInsets.symmetric(
-            horizontal: r.rw(12),
-            vertical: r.rh(12),
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.homeBg,
-            borderRadius: BorderRadius.circular(r.radiusMd),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'UPI ID',
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(11),
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textMuted,
-                      ),
+        width: double.infinity,
+        padding: EdgeInsets.symmetric(horizontal: r.rw(12), vertical: r.rh(12)),
+        decoration: BoxDecoration(
+          color: AppColors.homeBg,
+          borderRadius: BorderRadius.circular(r.radiusMd),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'UPI ID',
+                    style: GoogleFonts.figtree(
+                      fontSize: r.sp(11),
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textMuted,
                     ),
-                    VGapPx(4),
-                    Text(
-                      upiId,
-                      style: GoogleFonts.inter(
-                        fontSize: r.sp(14),
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              TextButton.icon(
-                onPressed: onCopyUpi,
-                icon: Icon(LucideIcons.copy, size: r.sp(14)),
-                label: Text(
-                  'Copy',
-                  style: GoogleFonts.inter(
-                    fontSize: r.sp(13),
-                    fontWeight: FontWeight.w700,
                   ),
-                ),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.homeNavActive,
-                ),
+                  VGapPx(4),
+                  Text(
+                    upiId,
+                    style: GoogleFonts.figtree(
+                      fontSize: r.sp(14),
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
-      SellerTokenPaymentTab.qrCode => Container(
-          width: double.infinity,
-          padding: EdgeInsets.all(r.rw(16)),
-          decoration: BoxDecoration(
-            color: AppColors.homeBg,
-            borderRadius: BorderRadius.circular(r.radiusMd),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            children: [
-              Container(
-                width: r.rw(120),
-                height: r.rw(120),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(r.radiusMd),
-                  border: Border.all(color: AppColors.border),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Image.network(qrUrl!, fit: BoxFit.cover),
-              ),
-              VGapPx(10),
-              Text(
-                'Scan seller QR to pay token',
-                style: GoogleFonts.inter(
-                  fontSize: r.sp(12),
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      SellerTokenPaymentTab.bankTransfer => Container(
-          width: double.infinity,
-          padding: EdgeInsets.symmetric(
-            horizontal: r.rw(12),
-            vertical: r.rh(12),
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.homeBg,
-            borderRadius: BorderRadius.circular(r.radiusMd),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Text(
-            bankDetails,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(13),
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-              height: 1.45,
             ),
+            TextButton.icon(
+              onPressed: onCopyUpi,
+              icon: Icon(LucideIcons.copy, size: r.sp(14)),
+              label: Text(
+                'Copy',
+                style: GoogleFonts.figtree(
+                  fontSize: r.sp(13),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.homeNavActive,
+              ),
+            ),
+          ],
+        ),
+      ),
+      SellerTokenPaymentTab.qrCode => Container(
+        width: double.infinity,
+        padding: EdgeInsets.all(r.rw(16)),
+        decoration: BoxDecoration(
+          color: AppColors.homeBg,
+          borderRadius: BorderRadius.circular(r.radiusMd),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: r.rw(120),
+              height: r.rw(120),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(r.radiusMd),
+                border: Border.all(color: AppColors.border),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Image.network(qrUrl!, fit: BoxFit.cover),
+            ),
+            VGapPx(10),
+            Text(
+              'Scan seller QR to pay token',
+              style: GoogleFonts.figtree(
+                fontSize: r.sp(12),
+                fontWeight: FontWeight.w500,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+      SellerTokenPaymentTab.bankTransfer => Container(
+        width: double.infinity,
+        padding: EdgeInsets.symmetric(horizontal: r.rw(12), vertical: r.rh(12)),
+        decoration: BoxDecoration(
+          color: AppColors.homeBg,
+          borderRadius: BorderRadius.circular(r.radiusMd),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Text(
+          bankDetails,
+          style: GoogleFonts.figtree(
+            fontSize: r.sp(13),
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+            height: 1.45,
           ),
         ),
+      ),
     };
   }
 }
@@ -906,12 +995,10 @@ class _PaymentTab extends StatelessWidget {
           children: [
             Text(
               label,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected
-                    ? AppColors.homeNavActive
-                    : AppColors.textMuted,
+                color: selected ? AppColors.homeNavActive : AppColors.textMuted,
               ),
             ),
             VGapPx(8),
@@ -963,7 +1050,7 @@ class ConfirmationWaitingCard extends StatelessWidget {
                   (sellerNotified
                       ? 'Seller notified of your payment'
                       : 'Waiting for seller confirmation'),
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w600,
                 color: AppColors.textSecondary,
@@ -973,7 +1060,7 @@ class ConfirmationWaitingCard extends StatelessWidget {
           if (!hideTimestamp)
             Text(
               timestamp,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.figtree(
                 fontSize: r.sp(13),
                 fontWeight: FontWeight.w700,
                 color: AppColors.brandOrange,

@@ -15,10 +15,14 @@ class ChatMessageList extends StatefulWidget {
     super.key,
     required this.messages,
     this.scrollToBottomToken = 0,
+    this.peerAvatar,
   });
 
   final List<ChatMessage> messages;
   final int scrollToBottomToken;
+
+  /// Shown beside the last bubble of each run of incoming messages.
+  final Widget? peerAvatar;
 
   @override
   State<ChatMessageList> createState() => _ChatMessageListState();
@@ -61,31 +65,16 @@ class _ChatMessageListState extends State<ChatMessageList> {
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            AppColors.background,
-            AppColors.background.withValues(alpha: 0.96),
-          ],
-        ),
-      ),
+    return ColoredBox(
+      color: AppColors.surface,
       child: ListView.builder(
         controller: _scrollController,
         physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(
-          r.rw(14),
-          r.rh(12),
-          r.rw(14),
-          r.rh(12),
-        ),
+        padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(12), r.rw(14), r.rh(12)),
         itemCount: widget.messages.length,
         itemBuilder: (context, index) {
           final message = widget.messages[index];
-          final previous =
-              index > 0 ? widget.messages[index - 1] : null;
+          final previous = index > 0 ? widget.messages[index - 1] : null;
           final next = index < widget.messages.length - 1
               ? widget.messages[index + 1]
               : null;
@@ -95,16 +84,16 @@ class _ChatMessageListState extends State<ChatMessageList> {
           );
           final isGroupedWithPrevious =
               MessagesFormatters.isGroupedWithPrevious(previous, message);
-          final isGroupedWithNext =
-              MessagesFormatters.isGroupedWithNext(message, next);
+          final isGroupedWithNext = MessagesFormatters.isGroupedWithNext(
+            message,
+            next,
+          );
 
           return Column(
             children: [
               if (showDivider) ...[
                 ChatDayDivider(
-                  label: MessagesFormatters.dayDividerLabel(
-                    message.timestamp,
-                  ),
+                  label: MessagesFormatters.dayDividerLabel(message.timestamp),
                 ),
                 VGapPx(14),
               ],
@@ -112,8 +101,9 @@ class _ChatMessageListState extends State<ChatMessageList> {
                 message: message,
                 isGroupedWithPrevious: isGroupedWithPrevious,
                 isGroupedWithNext: isGroupedWithNext,
+                peerAvatar: widget.peerAvatar,
               ),
-              VGapPx(isGroupedWithNext ? 4 : 10),
+              VGapPx(isGroupedWithNext ? 4 : 12),
             ],
           );
         },
@@ -133,16 +123,11 @@ class ChatDayDivider extends StatelessWidget {
 
     return Center(
       child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: r.rw(12),
-          vertical: r.rh(5),
-        ),
+        padding: EdgeInsets.symmetric(horizontal: r.rw(12), vertical: r.rh(5)),
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(r.radiusXl),
-          border: Border.all(
-            color: AppColors.border.withValues(alpha: 0.75),
-          ),
+          border: Border.all(color: AppColors.border.withValues(alpha: 0.75)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.03),
@@ -153,7 +138,7 @@ class ChatDayDivider extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(11),
             fontWeight: FontWeight.w600,
             color: AppColors.textSecondary,
@@ -170,11 +155,15 @@ class ChatMessageBubble extends StatelessWidget {
     required this.message,
     this.isGroupedWithPrevious = false,
     this.isGroupedWithNext = false,
+    this.peerAvatar,
   });
 
   final ChatMessage message;
   final bool isGroupedWithPrevious;
   final bool isGroupedWithNext;
+  final Widget? peerAvatar;
+
+  static const _incomingColor = Color(0xFFF1F3F8);
 
   @override
   Widget build(BuildContext context) {
@@ -188,8 +177,7 @@ class ChatMessageBubble extends StatelessWidget {
     }
 
     final isOutgoing = message.sender == MessageSender.customer;
-    final backgroundColor =
-        isOutgoing ? AppColors.homeNavActive : AppColors.surface;
+    final backgroundColor = isOutgoing ? AppColors.navy : _incomingColor;
     final textColor = isOutgoing ? Colors.white : AppColors.textPrimary;
 
     final topLeft = r.radiusLg;
@@ -201,97 +189,95 @@ class ChatMessageBubble extends StatelessWidget {
         ? (isGroupedWithNext ? r.rw(10) : r.radiusLg)
         : (isGroupedWithNext ? r.rw(10) : r.rw(4));
 
+    final timeStyle = GoogleFonts.figtree(
+      fontSize: r.sp(10),
+      fontWeight: FontWeight.w500,
+      color: isOutgoing
+          ? Colors.white.withValues(alpha: 0.7)
+          : AppColors.textMuted,
+    );
+
+    final bubble = Container(
+      padding: EdgeInsets.fromLTRB(
+        message.mediaUrl == null ? r.rw(14) : r.rw(6),
+        message.mediaUrl == null ? r.rh(9) : r.rh(6),
+        message.mediaUrl == null ? r.rw(12) : r.rw(6),
+        r.rh(7),
+      ),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(topLeft),
+          topRight: Radius.circular(topRight),
+          bottomLeft: Radius.circular(bottomLeft),
+          bottomRight: Radius.circular(bottomRight),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (message.mediaUrl != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(r.radiusMd),
+              child: SizedBox(
+                width: r.rw(200),
+                height: r.rh(150),
+                child: _ChatMediaImage(source: message.mediaUrl!),
+              ),
+            ),
+          if (message.text.isNotEmpty)
+            Padding(
+              padding: message.mediaUrl == null
+                  ? EdgeInsets.zero
+                  : EdgeInsets.fromLTRB(r.rw(8), r.rh(8), r.rw(8), 0),
+              child: Text(
+                message.text,
+                style: GoogleFonts.figtree(
+                  fontSize: r.sp(14),
+                  fontWeight: FontWeight.w500,
+                  color: textColor,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          VGapPx(3),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                MessagesFormatters.bubbleTimeLabel(message.timestamp),
+                style: timeStyle,
+              ),
+              if (isOutgoing) ...[
+                HGapPx(4),
+                _OutgoingMessageReceipt(message: message),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+
+    final avatar = peerAvatar;
     return Align(
       alignment: isOutgoing ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: r.w(0.76)),
-        child: Column(
-          crossAxisAlignment:
-              isOutgoing ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: message.mediaUrl == null ? r.rw(14) : r.rw(6),
-                vertical: message.mediaUrl == null ? r.rh(10) : r.rh(6),
-              ),
-              decoration: BoxDecoration(
-                color: backgroundColor,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(topLeft),
-                  topRight: Radius.circular(topRight),
-                  bottomLeft: Radius.circular(bottomLeft),
-                  bottomRight: Radius.circular(bottomRight),
-                ),
-                border: isOutgoing
-                    ? null
-                    : Border.all(
-                        color: AppColors.border.withValues(alpha: 0.75),
-                      ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: r.rw(8),
-                    offset: Offset(0, r.rh(2)),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (message.mediaUrl != null)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(r.radiusMd),
-                      child: SizedBox(
-                        width: r.rw(200),
-                        height: r.rh(150),
-                        child: _ChatMediaImage(source: message.mediaUrl!),
-                      ),
-                    ),
-                  if (message.text.isNotEmpty)
-                    Padding(
-                      padding: message.mediaUrl == null
-                          ? EdgeInsets.zero
-                          : EdgeInsets.fromLTRB(
-                              r.rw(8),
-                              r.rh(8),
-                              r.rw(8),
-                              r.rh(2),
-                            ),
-                      child: Text(
-                        message.text,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(14),
-                          fontWeight: FontWeight.w400,
-                          color: textColor,
-                          height: 1.45,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (!isGroupedWithNext) ...[
-              VGapPx(4),
-              Row(
+        constraints: BoxConstraints(maxWidth: r.w(0.78)),
+        child: isOutgoing || avatar == null
+            ? bubble
+            : Row(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    MessagesFormatters.bubbleTimeLabel(message.timestamp),
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(10),
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textMuted,
-                    ),
+                  SizedBox(
+                    width: r.rw(30),
+                    child: isGroupedWithNext ? null : avatar,
                   ),
-                  if (isOutgoing) ...[
-                    HGapPx(4),
-                    _OutgoingMessageReceipt(message: message),
-                  ],
+                  HGapPx(8),
+                  Flexible(child: bubble),
                 ],
               ),
-            ],
-          ],
-        ),
       ),
     );
   }
@@ -311,13 +297,13 @@ class _OutgoingMessageReceipt extends StatelessWidget {
 
     final (IconData icon, Color color) = switch (receipt) {
       OutgoingMessageReceipt.sending => (
-          LucideIcons.check,
-          AppColors.textMuted,
-        ),
+        LucideIcons.check,
+        Colors.white.withValues(alpha: 0.6),
+      ),
       OutgoingMessageReceipt.delivered => (
-          LucideIcons.checkCheck,
-          AppColors.textMuted,
-        ),
+        LucideIcons.checkCheck,
+        Colors.white.withValues(alpha: 0.6),
+      ),
       OutgoingMessageReceipt.seen => (LucideIcons.checkCheck, _seenTickColor),
     };
 
@@ -370,7 +356,7 @@ class _SystemMessageBubble extends StatelessWidget {
                     children: [
                       Text(
                         message.text,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(12),
                           fontWeight: FontWeight.w600,
                           color: AppColors.textPrimary,
@@ -380,7 +366,7 @@ class _SystemMessageBubble extends StatelessWidget {
                       VGapPx(4),
                       Text(
                         MessagesFormatters.bubbleTimeLabel(message.timestamp),
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.figtree(
                           fontSize: r.sp(10),
                           fontWeight: FontWeight.w500,
                           color: AppColors.textMuted,

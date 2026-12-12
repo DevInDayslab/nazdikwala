@@ -11,7 +11,9 @@ void main() {
     final client = _RecordingApiClient(TokenStorage(prefs));
     final repo = CheckoutOrderRepository(client);
 
-    final session = await repo.createRazorpayOrder('11111111-1111-1111-1111-111111111111');
+    final session = await repo.createRazorpayOrder(
+      '11111111-1111-1111-1111-111111111111',
+    );
 
     expect(client.path, '/v1/payments/razorpay/orders');
     expect(client.body, {'orderId': '11111111-1111-1111-1111-111111111111'});

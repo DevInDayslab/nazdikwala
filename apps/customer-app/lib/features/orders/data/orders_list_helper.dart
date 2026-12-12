@@ -10,9 +10,10 @@ String activeOrderStatusLabel(ActiveOrder order) {
     OrderStage.confirmed => 'Confirmed',
     OrderStage.packing => 'Packing',
     OrderStage.outForDelivery => 'Out for delivery',
-    OrderStage.delivered => order.activityType == OrderActivityType.pickup
-        ? 'Picked up'
-        : 'Delivered',
+    OrderStage.delivered =>
+      order.activityType == OrderActivityType.pickup
+          ? 'Picked up'
+          : 'Delivered',
   };
 }
 

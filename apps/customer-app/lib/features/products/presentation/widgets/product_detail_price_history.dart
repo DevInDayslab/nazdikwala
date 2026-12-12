@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/theme/app_text.dart';
 import '../../data/product_models.dart';
 
 class ProductDetailPriceHistory extends StatelessWidget {
@@ -38,41 +39,51 @@ class ProductDetailPriceHistory extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Price history',
-              style: GoogleFonts.inter(
-                fontSize: r.sp(14),
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            VGapPx(8),
             if (!isPremium)
-              GestureDetector(
+              InkWell(
                 onTap: onUpgrade,
                 child: Row(
                   children: [
+                    CircleAvatar(
+                      radius: r.rw(18),
+                      backgroundColor: AppColors.searchBadgeOrangeBg,
+                      child: Icon(
+                        LucideIcons.chartLine,
+                        size: r.sp(17),
+                        color: AppColors.searchBadgeOrange,
+                      ),
+                    ),
+                    HGapPx(12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Price history', style: AppText.title(context)),
+                          Text(
+                            'Premium members can compare seller prices over time',
+                            style: AppText.caption(context),
+                          ),
+                        ],
+                      ),
+                    ),
                     Icon(
                       LucideIcons.lock,
                       size: r.sp(16),
-                      color: AppColors.homeNavActive,
-                    ),
-                    HGapPx(8),
-                    Expanded(
-                      child: Text(
-                        'Premium members can compare seller prices over time',
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(13),
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
+                      color: AppColors.textMuted,
                     ),
                   ],
                 ),
               )
+            else ...[
+              Text('Price history', style: AppText.title(context)),
+              VGapPx(8),
+            ],
+            if (!isPremium)
+              const SizedBox.shrink()
             else if (entries.isEmpty)
               Text(
                 'No price history yet for this product',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   color: AppColors.textMuted,
                 ),
@@ -83,7 +94,7 @@ class ProductDetailPriceHistory extends StatelessWidget {
               VGapPx(14),
               Text(
                 'Nearby sellers',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(14),
                   fontWeight: FontWeight.w800,
                 ),
@@ -117,7 +128,7 @@ class ProductDetailPriceHistory extends StatelessWidget {
                                 children: [
                                   Text(
                                     seller.vendorName,
-                                    style: GoogleFonts.inter(
+                                    style: GoogleFonts.figtree(
                                       fontSize: r.sp(13),
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -125,7 +136,7 @@ class ProductDetailPriceHistory extends StatelessWidget {
                                   VGapPx(2),
                                   Text(
                                     seller.distanceLabel,
-                                    style: GoogleFonts.inter(
+                                    style: GoogleFonts.figtree(
                                       fontSize: r.sp(12),
                                       color: AppColors.textSecondary,
                                     ),
@@ -135,7 +146,7 @@ class ProductDetailPriceHistory extends StatelessWidget {
                             ),
                             Text(
                               seller.priceLabel,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.figtree(
                                 fontSize: r.sp(13),
                                 fontWeight: FontWeight.w800,
                               ),
@@ -167,7 +178,7 @@ class ProductDetailPriceHistory extends StatelessWidget {
     return [
       Text(
         'High ${_rupee(high)}  ·  Low ${_rupee(low)}',
-        style: GoogleFonts.inter(
+        style: GoogleFonts.figtree(
           fontSize: r.sp(12),
           color: AppColors.textSecondary,
           fontWeight: FontWeight.w600,
@@ -177,7 +188,7 @@ class ProductDetailPriceHistory extends StatelessWidget {
         VGapPx(4),
         Text(
           'Now ${current.priceLabel}  ·  was ${previous.priceLabel}',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.figtree(
             fontSize: r.sp(12),
             color: AppColors.textSecondary,
           ),
@@ -192,7 +203,7 @@ class ProductDetailPriceHistory extends StatelessWidget {
               Expanded(
                 child: Text(
                   _dateLabel(entry.effectiveFrom),
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(13),
                     color: AppColors.textSecondary,
                   ),
@@ -200,7 +211,7 @@ class ProductDetailPriceHistory extends StatelessWidget {
               ),
               Text(
                 entry.priceLabel,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.figtree(
                   fontSize: r.sp(13),
                   fontWeight: FontWeight.w700,
                 ),
@@ -209,7 +220,7 @@ class ProductDetailPriceHistory extends StatelessWidget {
                 HGapPx(8),
                 Text(
                   'MRP ${entry.mrpLabel}',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(12),
                     color: AppColors.textMuted,
                   ),

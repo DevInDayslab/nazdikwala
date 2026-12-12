@@ -80,7 +80,7 @@ class _RecentRow extends StatelessWidget {
                   query,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.figtree(
                     fontSize: r.sp(14),
                     fontWeight: FontWeight.w500,
                     color: AppColors.textPrimary,

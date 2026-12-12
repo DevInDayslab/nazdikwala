@@ -20,11 +20,14 @@ export class NotificationRepository {
     const rows = await this.db
       .update(notifications)
       .set({ readAt: new Date() })
-      .where(eq(notifications.id, notificationId))
+      .where(
+        and(
+          eq(notifications.id, notificationId),
+          eq(notifications.userId, userId),
+        ),
+      )
       .returning();
-    const notification = rows[0];
-    if (!notification || notification.userId !== userId) return null;
-    return notification;
+    return rows[0] ?? null;
   }
 
   async markAllUnreadForUser(userId: string) {
