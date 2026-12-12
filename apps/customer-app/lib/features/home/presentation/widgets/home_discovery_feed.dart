@@ -93,7 +93,7 @@ class HomeDiscoveryFeed extends ConsumerWidget {
 
     return Column(
       children: [
-        VGapPx(18),
+        VGapPx(8),
         HomePromoCards(
           onNearYouTap: () => context.push(AppRoutes.shopsNearYou),
           onGoBeyondTap: () => context.push(AppRoutes.profilePremium),

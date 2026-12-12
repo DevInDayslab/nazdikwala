@@ -50,7 +50,8 @@ class HomeCategoryRow extends StatelessWidget {
   final int? selectedIndex;
 
   static const _gap = 8.0;
-  static const _minItemWidth = 64.0;
+  static const _minItemWidth = 60.0;
+  static const _pictureSize = 48.0;
 
   static double _itemWidthFor(BuildContext context, int count) {
     final r = context.r;
@@ -64,11 +65,11 @@ class HomeCategoryRow extends StatelessWidget {
 
   /// Picture size: the item width, capped so a short row stays in proportion.
   static double itemSizeFor(BuildContext context, {int count = 7}) =>
-      math.min(_itemWidthFor(context, count), context.r.rw(_minItemWidth));
+      math.min(_itemWidthFor(context, count), context.r.rw(_pictureSize));
 
   static const _labelFontSize = 12.0;
   static const _labelHeightFactor = 1.25;
-  static const _labelGap = 8.0;
+  static const _labelGap = 4.0;
 
   static double heightFor(
     BuildContext context, {
@@ -80,7 +81,7 @@ class HomeCategoryRow extends StatelessWidget {
         MediaQuery.textScalerOf(context).scale(r.sp(_labelFontSize)) *
         _labelHeightFactor;
     // Extra 2px covers subpixel rounding from scaled font metrics.
-    final selectionHeight = showSelection ? r.rh(4) + r.rh(3) + r.rh(6) : 0;
+    final selectionHeight = showSelection ? r.rh(4) + r.rh(3) + r.rh(2) : 0;
     return itemSizeFor(context, count: count) +
         r.rh(_labelGap) +
         labelHeight +
@@ -278,7 +279,7 @@ class _CategoryCircle extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               _CategoryGlyph(item: item, size: size),
-              VGapPx(8),
+              VGapPx(4),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
@@ -303,7 +304,7 @@ class _CategoryCircle extends StatelessWidget {
                     borderRadius: BorderRadius.circular(r.rw(2)),
                   ),
                 ),
-                VGapPx(6),
+                VGapPx(2),
               ],
             ],
           ),

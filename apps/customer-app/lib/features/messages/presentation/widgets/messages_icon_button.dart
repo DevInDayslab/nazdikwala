@@ -16,7 +16,7 @@ class MessagesIconButton extends ConsumerWidget {
     final r = context.r;
     final unreadCount = ref.watch(messagesUnreadBadgeProvider);
 
-    final visualSize = r.rw(42);
+    final visualSize = r.rw(38);
     final tapSize = visualSize < 48 ? 48.0 : visualSize;
 
     return Material(

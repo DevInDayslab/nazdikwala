@@ -41,9 +41,10 @@ class HomeHeroDelegate extends SliverPersistentHeaderDelegate {
     return HomeHeroDelegate._(
       topPadding: MediaQuery.paddingOf(context).top,
       headerHeight: HomeTopBar.heightFor(context),
-      tabsHeight: r.rw(HomeFolderTabsPanel.tabHeight),
-      panelGap: r.rw(12),
+      tabsHeight: r.rw(HomeFolderTabsPanel.heroTabHeight),
+      panelGap: r.rw(8),
       searchHeight: HomeSearchBar.heightFor(context),
+      // Matches the 1170x480 shape of the slide artwork.
       contentHeight: showBanner
           ? math.max(r.rw(160), scaler.scale(r.rw(140)))
           : 0,

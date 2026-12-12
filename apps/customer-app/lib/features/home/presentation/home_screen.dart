@@ -189,7 +189,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Padding(
-                                  padding: EdgeInsets.only(top: r.rh(18)),
+                                  padding: EdgeInsets.only(top: r.rh(8)),
                                   child: HomeCategoryRow(
                                     items: categories,
                                     selectedIndex: 0,
@@ -254,6 +254,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       onLocationTap: () => showLocationPickerSheet(context),
     ),
     tabsBuilder: (searchSlot) => HomeFolderTabsPanel(
+      onHero: true,
       tabs: homeFolderTabs(context, (tab) => setState(() => _tab = tab)),
       selectedIndex: _tab.index,
       child: searchSlot,

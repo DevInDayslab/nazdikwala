@@ -30,13 +30,20 @@ class HomeFolderTabsPanel extends StatefulWidget {
     required this.tabs,
     required this.selectedIndex,
     required this.child,
+    this.onHero = false,
   });
+
+  /// Over hero artwork: separate chips with no panel, so the selected tab
+  /// stays readable on any colour.
+  final bool onHero;
 
   final List<HomeFolderTab> tabs;
   final int selectedIndex;
   final Widget child;
 
   static const tabHeight = 68.0;
+  static const heroTabHeight = 52.0;
+  static const _minHeroTabWidth = 128.0;
   static const _minTabWidth = 140.0;
   static const _panelRadius = 26.0;
   static const _imageSize = 34.0;
@@ -116,6 +123,12 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
   @override
   Widget build(BuildContext context) {
     final r = context.r;
+    final onHero = widget.onHero;
+    final height = r.rw(
+      onHero
+          ? HomeFolderTabsPanel.heroTabHeight
+          : HomeFolderTabsPanel.tabHeight,
+    );
     final side = r.rw(8);
     final slant = r.rw(7);
     final tabs = widget.tabs;
@@ -129,7 +142,11 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
           _tabWidth = fitOrScrollItemWidth(
             available: _viewport,
             count: tabs.length,
-            minItemWidth: r.rw(HomeFolderTabsPanel._minTabWidth),
+            minItemWidth: r.rw(
+              onHero
+                  ? HomeFolderTabsPanel._minHeroTabWidth
+                  : HomeFolderTabsPanel._minTabWidth,
+            ),
           );
           final total = _tabWidth * tabs.length;
           final scrolls = total > _viewport + 0.5;
@@ -141,7 +158,7 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
-                height: r.rw(HomeFolderTabsPanel.tabHeight),
+                height: height,
                 child: SingleChildScrollView(
                   controller: _scroll,
                   scrollDirection: Axis.horizontal,
@@ -149,7 +166,7 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
                   clipBehavior: Clip.none,
                   child: SizedBox(
                     width: total,
-                    height: r.rw(HomeFolderTabsPanel.tabHeight),
+                    height: height,
                     child: RepaintBoundary(
                       child: CustomPaint(
                         painter: FolderTabsPainter(
@@ -159,6 +176,7 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
                           topRadius: r.rw(16),
                           flare: r.rw(12),
                           inactiveTop: r.rw(6),
+                          chips: onHero,
                         ),
                         child: Row(
                           children: [
@@ -169,7 +187,10 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
                                 child: _FolderTabContent(
                                   tab: tabs[i],
                                   selected: i == selected,
-                                  topInset: i == selected ? 0 : r.rw(6),
+                                  topInset: onHero || i == selected
+                                      ? 0
+                                      : r.rw(6),
+                                  onHero: onHero,
                                   sideInset: slant,
                                 ),
                               ),
@@ -180,29 +201,35 @@ class _HomeFolderTabsPanelState extends State<HomeFolderTabsPanel>
                   ),
                 ),
               ),
-              Container(
-                width: double.infinity,
-                padding: EdgeInsets.fromLTRB(0, r.rw(12), 0, r.rw(12)),
-                decoration: BoxDecoration(
-                  color: AppColors.navy,
-                  borderRadius: BorderRadius.only(
-                    topLeft: scrolls || selected == 0 ? Radius.zero : radius,
-                    topRight: scrolls || selected == tabs.length - 1
-                        ? Radius.zero
-                        : radius,
-                    bottomLeft: radius,
-                    bottomRight: radius,
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: AppColors.cardShadow,
-                      blurRadius: 18,
-                      offset: Offset(0, 8),
+              if (onHero)
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: r.rw(8)),
+                  child: widget.child,
+                )
+              else
+                Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.fromLTRB(0, r.rw(12), 0, r.rw(12)),
+                  decoration: BoxDecoration(
+                    color: AppColors.navy,
+                    borderRadius: BorderRadius.only(
+                      topLeft: scrolls || selected == 0 ? Radius.zero : radius,
+                      topRight: scrolls || selected == tabs.length - 1
+                          ? Radius.zero
+                          : radius,
+                      bottomLeft: radius,
+                      bottomRight: radius,
                     ),
-                  ],
+                    boxShadow: const [
+                      BoxShadow(
+                        color: AppColors.cardShadow,
+                        blurRadius: 18,
+                        offset: Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: widget.child,
                 ),
-                child: widget.child,
-              ),
             ],
           );
         },
@@ -220,7 +247,10 @@ class FolderTabsPainter extends CustomPainter {
     required this.topRadius,
     required this.flare,
     required this.inactiveTop,
+    this.chips = false,
   }) : super(repaint: position);
+
+  final bool chips;
 
   final int count;
   final Animation<double> position;
@@ -266,8 +296,30 @@ class FolderTabsPainter extends CustomPainter {
     return path..close();
   }
 
+  RRect _chip(Size size, double at) {
+    final w = size.width / count;
+    return RRect.fromLTRBR(
+      w * at + 4,
+      4,
+      w * (at + 1) - 4,
+      size.height,
+      Radius.circular(topRadius),
+    );
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
+    if (chips) {
+      final idle = Paint()..color = Colors.white.withValues(alpha: 0.18);
+      for (var i = 0; i < count; i++) {
+        canvas.drawRRect(_chip(size, i.toDouble()), idle);
+      }
+      canvas.drawRRect(
+        _chip(size, position.value),
+        Paint()..color = Colors.white,
+      );
+      return;
+    }
     final inactive = Paint()..color = AppColors.tabInactive;
     final edge = Paint()
       ..color = AppColors.border.withValues(alpha: 0.7)
@@ -296,7 +348,10 @@ class _FolderTabContent extends StatelessWidget {
     required this.selected,
     required this.topInset,
     required this.sideInset,
+    this.onHero = false,
   });
+
+  final bool onHero;
 
   final HomeFolderTab tab;
   final bool selected;
@@ -306,8 +361,9 @@ class _FolderTabContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final textColor = selected ? Colors.white : AppColors.navy;
-    final size = r.rw(HomeFolderTabsPanel._imageSize);
+    // On the hero the selected chip is white; on a page it is navy.
+    final textColor = selected != onHero ? Colors.white : AppColors.navy;
+    final size = r.rw(onHero ? 26 : HomeFolderTabsPanel._imageSize);
 
     return Semantics(
       button: true,

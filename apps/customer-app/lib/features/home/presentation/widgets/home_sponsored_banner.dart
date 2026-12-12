@@ -8,7 +8,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_colors.dart';
-import 'home_category_row.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../ads/application/ad_provider.dart';
 import '../../data/home_feed_models.dart';
@@ -417,48 +416,43 @@ class _Dot extends StatelessWidget {
   }
 }
 
+/// A built-in slide is one artwork (PNG, WebP or animated GIF) with its text
+/// drawn in, on a flat [background] that the hero continues behind the header.
+/// Replace the file to change the slide.
 class _HouseSlideData {
   const _HouseSlideData({
-    required this.title,
-    required this.subtitle,
-    required this.cta,
-    required this.asset,
+    required this.art,
+    required this.background,
+    required this.label,
     required this.route,
-    required this.colors,
   });
 
-  final String title;
-  final String subtitle;
-  final String cta;
-  final String asset;
+  final String art;
+  final Color background;
+
+  /// Read by screen readers in place of the text in the artwork.
+  final String label;
   final String route;
-  final List<Color> colors;
 }
 
 const _houseSlides = [
   _HouseSlideData(
-    title: 'Discover more.\nRight around you.',
-    subtitle: 'Local finds. Global possibilities.',
-    cta: 'Explore nearby',
-    asset: HomeCategoryAssets.shop,
+    art: 'assets/images/home/hero/discover.png',
+    background: Color(0xFFC2410C),
+    label: 'Discover more around you. Explore nearby',
     route: AppRoutes.shopsNearYou,
-    colors: [Color(0xFF12184A), Color(0xFF2D3480)],
   ),
   _HouseSlideData(
-    title: 'Late night?\nWe are still open.',
-    subtitle: 'Shops serving after 10 PM near you.',
-    cta: 'See late deals',
-    asset: HomeCategoryAssets.food,
+    art: 'assets/images/home/hero/late_night.png',
+    background: Color(0xFF4C1D95),
+    label: "Late night? We're open. See late deals",
     route: '${AppRoutes.shopsNearYou}?lateNight=true',
-    colors: [Color(0xFF3B1F4E), Color(0xFF12184A)],
   ),
   _HouseSlideData(
-    title: 'Services at\nyour doorstep.',
-    subtitle: 'Repairs, salons, tutors and more.',
-    cta: 'Find services',
-    asset: HomeCategoryAssets.services,
+    art: 'assets/images/home/hero/services.png',
+    background: Color(0xFF0F766E),
+    label: 'Services at your door. Find services',
     route: AppRoutes.shopsNearYou,
-    colors: [Color(0xFF0F4C5C), Color(0xFF12184A)],
   ),
 ];
 
@@ -470,95 +464,23 @@ class _HouseSlide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final r = context.r;
-    final dpr = MediaQuery.devicePixelRatioOf(context);
-    final art = r.rw(118);
-    return GestureDetector(
-      onTap: () => context.push(data.route),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: data.colors,
+    return Semantics(
+      button: true,
+      label: data.label,
+      child: GestureDetector(
+        onTap: () => context.push(data.route),
+        child: ColoredBox(
+          color: data.background,
+          child: Padding(
+            padding: contentPadding,
+            child: Image.asset(
+              data.art,
+              fit: BoxFit.contain,
+              alignment: Alignment.bottomCenter,
+              filterQuality: FilterQuality.medium,
+              gaplessPlayback: true,
+            ),
           ),
-        ),
-        child: Stack(
-          children: [
-            Positioned(
-              right: r.rw(10),
-              bottom: r.rw(14),
-              child: Image.asset(
-                data.asset,
-                width: art,
-                height: art,
-                fit: BoxFit.contain,
-                cacheWidth: cachePx(art, dpr),
-              ),
-            ),
-            Padding(
-              padding:
-                  contentPadding +
-                  EdgeInsets.fromLTRB(r.rw(16), r.rw(10), art, r.rw(22)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    data.title,
-                    maxLines: 2,
-                    style: GoogleFonts.figtree(
-                      fontSize: r.sp(19),
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      height: 1.15,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-                  VGapPx(4),
-                  Text(
-                    data.subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.figtree(
-                      fontSize: r.sp(12),
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white.withValues(alpha: 0.8),
-                    ),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: r.rw(14),
-                      vertical: r.rw(8),
-                    ),
-                    decoration: const ShapeDecoration(
-                      color: Colors.white,
-                      shape: StadiumBorder(),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          data.cta,
-                          style: GoogleFonts.figtree(
-                            fontSize: r.sp(12),
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.navy,
-                          ),
-                        ),
-                        HGapPx(6),
-                        Icon(
-                          LucideIcons.arrowRight,
-                          size: r.sp(14),
-                          color: AppColors.navy,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ),
       ),
     );

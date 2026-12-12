@@ -30,7 +30,7 @@ class HomeTopBar extends ConsumerWidget {
     final r = context.r;
     final scaler = MediaQuery.textScalerOf(context);
     final text = (scaler.scale(r.sp(18)) + scaler.scale(r.sp(12))) * 1.25;
-    return math.max(text, 48) + r.rh(8) * 2 + 2;
+    return math.max(text, 48) + r.rh(2) * 2 + 2;
   }
 
   @override
@@ -42,7 +42,7 @@ class HomeTopBar extends ConsumerWidget {
     final ink = onHero ? Colors.white : AppColors.navy;
 
     return Padding(
-      padding: r.homePadding.copyWith(top: r.rh(8), bottom: r.rh(8)),
+      padding: r.homePadding.copyWith(top: r.rh(2), bottom: r.rh(2)),
       child: Row(
         children: [
           _Avatar(
@@ -113,7 +113,7 @@ class _Avatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final size = r.rw(46);
+    final size = r.rw(40);
     final url = imageUrl;
 
     return GestureDetector(
@@ -203,8 +203,8 @@ class _CircleIconButton extends StatelessWidget {
         height: 48,
         child: Center(
           child: Container(
-            width: r.rw(42),
-            height: r.rw(42),
+            width: r.rw(38),
+            height: r.rw(38),
             decoration: BoxDecoration(
               color: AppColors.navySoft,
               borderRadius: BorderRadius.circular(r.radiusMd),
