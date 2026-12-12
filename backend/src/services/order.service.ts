@@ -2056,10 +2056,17 @@ export class PaymentService {
       return captured;
     }
 
+    const mustConfirm =
+      this.config.apiEnv === "production" ||
+      isRazorpayConfigured(this.config.razorpay);
+
+    // The signature only proves that this Razorpay order was paid, so that
+    // order must be the one created for this order. Otherwise one payment
+    // could be replayed on any other order.
     let payment = await this.repos.payment.findPaymentByProviderOrderId(
       input.razorpayOrderId,
     );
-    if (!payment || payment.orderId !== order.id) {
+    if (!mustConfirm && (!payment || payment.orderId !== order.id)) {
       payment = await this.repos.payment.findLatestRazorpayPayment(order.id);
     }
     if (!payment || payment.orderId !== order.id) {
@@ -2077,9 +2084,6 @@ export class PaymentService {
       razorpaySignature: signature,
     });
     let confirmed = hmacOk;
-    const mustConfirm =
-      this.config.apiEnv === "production" ||
-      isRazorpayConfigured(this.config.razorpay);
 
     if (!confirmed && mustConfirm && !signature) {
       const remote = await fetchRazorpayPayment(

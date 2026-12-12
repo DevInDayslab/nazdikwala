@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/routing/popup_observer.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../search/presentation/voice_search_sheet.dart';
@@ -38,10 +39,10 @@ class HomeBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return ValueListenableBuilder<bool>(
-        valueListenable: voiceSearchOpen,
-        builder: (context, hidden, child) => Visibility(
-          visible: !hidden,
+      return ListenableBuilder(
+        listenable: Listenable.merge([voiceSearchOpen, openPopups]),
+        builder: (context, child) => Visibility(
+          visible: !voiceSearchOpen.value && openPopups.value == 0,
           maintainSize: true,
           maintainAnimation: true,
           maintainState: true,

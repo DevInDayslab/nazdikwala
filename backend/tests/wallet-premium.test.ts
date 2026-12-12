@@ -31,7 +31,7 @@ describe("customer wallet and premium", () => {
   async function loginCustomer(phoneSuffix: string) {
     globalThis.fetch = (async () =>
       new Response(
-        JSON.stringify({ message: "OTP verified", type: "success" }),
+        JSON.stringify({ message: `9198111${phoneSuffix}`, type: "success" }),
         { status: 200 },
       )) as unknown as typeof fetch;
 

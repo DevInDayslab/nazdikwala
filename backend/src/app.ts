@@ -17,6 +17,7 @@ import * as schema from "./db/schema/index.js";
 import { createRepositories } from "./repositories/index.js";
 import { createServices } from "./services/index.js";
 import { registerBillingBabaIntegrationRoutes } from "./routes/billing-baba-integration.routes.js";
+import { registerHttpCache } from "./http/http-cache.js";
 import { registerV1Routes } from "./routes/v1.routes.js";
 import { registerMasterProductRequestRoutes } from "./routes/master-product-requests.routes.js";
 import {
@@ -153,6 +154,8 @@ export function buildApp() {
     // @fastify/cors defaults to GET,HEAD,POST only — admin/vendor PATCH routes need PATCH.
     methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
   });
+
+  registerHttpCache(app);
 
   const staticRoot = resolve(
     dirname(fileURLToPath(import.meta.url)),

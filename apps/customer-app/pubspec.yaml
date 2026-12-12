@@ -75,6 +75,7 @@ dependencies:
   path_provider: ^2.1.6
   cupertino_native: ^0.1.1
   speech_to_text: ^7.5.0
+  smart_auth: ^4.0.1
 
 dev_dependencies:
   flutter_test:

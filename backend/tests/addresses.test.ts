@@ -28,7 +28,7 @@ describe("customer addresses API", () => {
     globalThis.fetch = (async () =>
       new Response(
         JSON.stringify({
-          message: "OTP verified",
+          message: `9198765${phoneSuffix}`,
           type: "success",
         }),
         { status: 200 },

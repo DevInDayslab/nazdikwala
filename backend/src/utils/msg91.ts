@@ -74,10 +74,13 @@ function extractErrorMessage(payload: unknown): string | null {
   return null;
 }
 
+/**
+ * The phone number MSG91 vouches for. It never comes from the client: a token
+ * that MSG91 does not accept signs nobody in.
+ */
 export async function verifyMsg91AccessToken(params: {
   accessToken: string;
   authKey: string;
-  phoneHint?: string;
 }) {
   const token = params.accessToken.trim();
   if (!token) {
@@ -103,34 +106,22 @@ export async function verifyMsg91AccessToken(params: {
     throw unauthorized("OTP verification failed");
   }
 
-  const phoneFromPayload = extractPhone(payload);
-  const phoneHint = params.phoneHint
-    ? normalizeTenDigitPhone(params.phoneHint)
-    : null;
-
-  if (!response.ok) {
-    if (phoneHint) {
-      const message = extractErrorMessage(payload)?.toLowerCase() ?? "";
-      if (message.includes("already verified")) {
-        return toStoredPhone(phoneHint);
-      }
-    }
+  // MSG91 can report a rejected token in the body of a 200 response.
+  const type = (payload as { type?: unknown } | null)?.type;
+  if (!response.ok || String(type).toLowerCase() !== "success") {
     throw unauthorized(extractErrorMessage(payload) ?? "OTP verification failed");
   }
 
-  if (phoneFromPayload) {
-    return toStoredPhone(phoneFromPayload);
+  // The token's own claims are only read once MSG91 has accepted it.
+  const phone =
+    extractPhone(payload) ?? extractPhone(decodeJwtPayload(token));
+  if (!phone) {
+    // Field names only, never values: enough to fix the lookup if MSG91
+    // answers in a shape this does not expect.
+    console.warn(
+      `[msg91] success without a phone; fields: ${Object.keys(payload as object).join(", ")}`,
+    );
+    throw unauthorized("Unable to resolve phone from OTP token");
   }
-
-  const jwtPayload = decodeJwtPayload(token);
-  const phoneFromJwt = extractPhone(jwtPayload);
-  if (phoneFromJwt) {
-    return toStoredPhone(phoneFromJwt);
-  }
-
-  if (phoneHint) {
-    return toStoredPhone(phoneHint);
-  }
-
-  throw unauthorized("Unable to resolve phone from OTP token");
+  return toStoredPhone(phone);
 }

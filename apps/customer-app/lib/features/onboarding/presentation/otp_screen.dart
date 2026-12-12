@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:smart_auth/smart_auth.dart';
 
 import '../../../core/auth/account_disabled.dart';
 import '../../../core/config/app_config.dart';
@@ -36,14 +38,33 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   bool _isVerifying = false;
   bool _isResending = false;
 
+  /// iOS offers the code above the keyboard by itself; Android needs the SMS
+  /// User Consent prompt (no SMS permission).
+  final _smsAuth = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+      ? SmartAuth.instance
+      : null;
+
   @override
   void initState() {
     super.initState();
     _startTimer();
+    unawaited(_listenForSms());
     _codeFocusNode.addListener(() => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _codeFocusNode.requestFocus();
     });
+  }
+
+  Future<void> _listenForSms() async {
+    final smsAuth = _smsAuth;
+    if (smsAuth == null) return;
+    final result = await smsAuth.getSmsWithUserConsentApi(
+      matcher: r'\d{$_otpLength}',
+    );
+    final code = result.data?.code;
+    if (!mounted || code == null || code.length != _otpLength) return;
+    _codeController.text = code;
+    _onCodeChanged(code);
   }
 
   void _startTimer() {
@@ -61,6 +82,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    unawaited(_smsAuth?.removeUserConsentApiListener());
     _codeController.dispose();
     _codeFocusNode.dispose();
     super.dispose();
@@ -181,6 +203,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       ref.read(onboardingProvider.notifier).setOtpRequestId(newReqId);
       _clearOtp();
       _startTimer();
+      await _smsAuth?.removeUserConsentApiListener();
+      unawaited(_listenForSms());
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
