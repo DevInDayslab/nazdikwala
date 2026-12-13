@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
 import 'package:flutter/services.dart';
 
 import 'app_config.dart';
@@ -134,7 +134,8 @@ abstract final class DeviceConfig {
 
     _applyMsg91Config(deviceConfig);
 
-    if (deviceConfig != null) {
+    if (deviceConfig != null && !kReleaseMode) {
+      // Test aids only: a released app must use the shopper's real location.
       _syncSeedLocation = deviceConfig['SYNC_SEED_LOCATION'] == true;
       final fixedLat = deviceConfig['DEV_FIXED_LAT'];
       final fixedLng = deviceConfig['DEV_FIXED_LNG'];
@@ -142,6 +143,9 @@ abstract final class DeviceConfig {
         _devFixedLat = fixedLat.toDouble();
         _devFixedLng = fixedLng.toDouble();
       }
+    }
+
+    if (deviceConfig != null) {
       if (_googleServerClientId.isEmpty) {
         final googleServerClientId = deviceConfig['GOOGLE_SERVER_CLIENT_ID'];
         if (googleServerClientId is String &&

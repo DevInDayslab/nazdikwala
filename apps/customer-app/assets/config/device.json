@@ -1,6 +1,4 @@
 {
   "API_BASE_URL": "https://backend-production-55e64.up.railway.app",
-  "SYNC_SEED_LOCATION": true,
-  "DEV_FIXED_LAT": 23.185884,
-  "DEV_FIXED_LNG": 79.97438
+  "USE_API": true
 }
