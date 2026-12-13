@@ -7,6 +7,7 @@ import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_text.dart';
+import '../../../../core/utils/phone_launcher.dart';
 import '../../../../core/widgets/app_chips.dart';
 import '../../../../core/widgets/app_loader.dart';
 import '../../../../core/widgets/fill_remaining.dart';
@@ -23,8 +24,11 @@ import '../../../profile/presentation/profile_screens.dart';
 import '../../../profile/presentation/widgets/profile_widgets.dart';
 import '../../../search/application/explore_products_provider.dart';
 import '../../../shops/presentation/shop_navigation.dart';
+import 'emergency_helplines.dart';
+import 'emergency_items.dart';
 import 'home_card_image.dart';
 import 'home_feed_sections.dart';
+import 'home_section_header.dart';
 
 /// The best rated shops and services around, with their products.
 class TopRatedTab extends ConsumerStatefulWidget {
@@ -102,6 +106,184 @@ class _TopRatedTabState extends ConsumerState<TopRatedTab> {
                       ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Emergency numbers, then the chemists around.
+class EmergencyTab extends ConsumerWidget {
+  const EmergencyTab({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final result = ref.watch(
+      discoveryResultProvider(
+        DiscoveryQueryParams(
+          radiusMeters: clientDiscoveryRadius(
+            isPremium: ref.watch(isPremiumProvider),
+            premiumRadiusMeters: ref.watch(premiumRadiusMetersProvider),
+          ),
+          category: 'pharmacy-chemist',
+          sortBy: 'nearby',
+        ),
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const EmergencyHelplines(),
+        Padding(
+          padding: EdgeInsets.only(
+            top: context.r.rw(16),
+            bottom: context.r.rw(10),
+          ),
+          child: HomeSectionHeader(
+            title: 'Chemists near you',
+            onSeeAll: () => context.push(
+              '${AppRoutes.shopsNearYou}?category=pharmacy-chemist',
+            ),
+          ),
+        ),
+        _Loaded(
+          result: result,
+          builder: (data) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final vendor in data.vendors.take(3))
+                _VendorRow(
+                  vendor: vendor,
+                  trailing: _CallShopButton(vendor: vendor),
+                ),
+              if (data.vendors.isEmpty)
+                const _Empty(
+                  'No chemists found nearby',
+                  'Chemists on Gloxal near you will show up here.',
+                ),
+              // Items to order, pooled from every nearby chemist.
+              _EmergencyItems(chemists: data.vendors),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Rings the shop straight from its card.
+class _CallShopButton extends ConsumerWidget {
+  const _CallShopButton({required this.vendor});
+
+  final DiscoveryVendor vendor;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return IconButton.filled(
+      tooltip: 'Call ${vendor.name}',
+      style: IconButton.styleFrom(
+        // Same tinted circle as the emergency number tiles, in green.
+        backgroundColor: AppColors.successBg,
+        foregroundColor: AppColors.success,
+      ),
+      icon: const Icon(LucideIcons.phone),
+      onPressed: () async {
+        final messenger = ScaffoldMessenger.of(context);
+        void show(String message) => messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(message)));
+
+        // Nearby results carry no phone number; the shop's own record does.
+        try {
+          final shop = await ref.read(vendorDetailProvider(vendor.id).future);
+          await launchPhoneCall(shop.phone, onError: show);
+        } catch (_) {
+          show('Could not get the phone number. Try again.');
+        }
+      },
+    );
+  }
+}
+
+class _EmergencyItems extends ConsumerWidget {
+  const _EmergencyItems({required this.chemists});
+
+  final List<DiscoveryVendor> chemists;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (title, hits) in watchEmergencyItems(ref, chemists))
+          _ItemsGrid(title: title, hits: hits),
+      ],
+    );
+  }
+}
+
+/// Items three across and two down, scrolling sideways.
+class _ItemsGrid extends StatelessWidget {
+  const _ItemsGrid({required this.title, required this.hits});
+
+  final String title;
+  final List<SearchProductHit> hits;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Title(title),
+        LayoutBuilder(
+          builder: (context, box) {
+            final gap = r.rw(10);
+            final inset = r.screenPadding.left;
+            // A sliver of the fourth column shows there is more to swipe.
+            final width = (box.maxWidth - inset - gap * 3) / 3.15;
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(horizontal: inset),
+              // Two rows rather than columns of two, so the second row lines
+              // up whatever the names above it wrap to.
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var row = 0; row < 2; row++)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: r.rw(14)),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (var i = row; i < hits.length; i += 2)
+                            Padding(
+                              padding: EdgeInsets.only(left: i > row ? gap : 0),
+                              child: SizedBox(
+                                width: width,
+                                child: Consumer(
+                                  builder: (context, ref, _) =>
+                                      buildHomeFeedProductCard(
+                                        context,
+                                        ref,
+                                        VendorUiMapper.toHomeProduct(
+                                          hits[i].product,
+                                        ),
+                                        hits[i].vendor,
+                                        tileWidth: width,
+                                      ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
         ),
       ],
     );
@@ -357,9 +539,10 @@ class _Products extends ConsumerWidget {
 }
 
 class _VendorRow extends StatelessWidget {
-  const _VendorRow({required this.vendor});
+  const _VendorRow({required this.vendor, this.trailing});
 
   final DiscoveryVendor vendor;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -425,6 +608,7 @@ class _VendorRow extends StatelessWidget {
                     ],
                   ),
                 ),
+                ?trailing,
               ],
             ),
           ),

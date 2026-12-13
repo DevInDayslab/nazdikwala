@@ -78,6 +78,7 @@ List<HomeFolderTab> homeFolderTabs(
     HomeTab.nearbyDeals: HomeCategoryAssets.nearbyDeals,
     HomeTab.topRated: HomeCategoryAssets.topRated,
     HomeTab.favourites: HomeCategoryAssets.favourites,
+    HomeTab.emergency: HomeCategoryAssets.emergency,
   };
   return [
     for (final tab in HomeTab.values)

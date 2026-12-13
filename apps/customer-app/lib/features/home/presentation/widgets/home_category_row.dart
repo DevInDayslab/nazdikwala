@@ -21,6 +21,7 @@ abstract final class HomeCategoryAssets {
   static const globalSearch = '$_dir/globe-on-stand.png';
   static const topRated = '$_dir/star.png';
   static const favourites = '$_dir/red-heart.png';
+  static const emergency = '$_dir/emergency-beacon.png';
   static const more = 'assets/images/home/category_more.png';
 }
 

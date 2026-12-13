@@ -6,7 +6,8 @@ import 'home_discovery_tabs.dart';
 enum HomeTab {
   nearbyDeals('Nearby Deals'),
   topRated('Top Rated'),
-  favourites('Favourites');
+  favourites('Favourites'),
+  emergency('Emergency');
 
   const HomeTab(this.title);
   final String title;
@@ -65,6 +66,7 @@ class _HomeTabBodyState extends State<HomeTabBody> {
       padding: EdgeInsets.only(top: context.r.rw(12), bottom: bottom),
       child: switch (tab) {
         HomeTab.topRated => const TopRatedTab(),
+        HomeTab.emergency => const EmergencyTab(),
         _ => const FavouritesTab(),
       },
     );
