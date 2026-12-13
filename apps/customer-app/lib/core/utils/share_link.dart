@@ -8,6 +8,12 @@ import '../network/api_url_resolver.dart';
 abstract final class ShareLinks {
   static const _host = 'https://www.gloxal.com';
 
+  /// The website, which previews well in chats and carries the store links.
+  static const app = '$_host/';
+
+  /// The seller pitch and Partner app download on the website.
+  static const sellOnGloxal = '$_host/sell-on-gloxal/#vendor-app';
+
   /// `gloxal.com/GX-SHARMA-543210`; the long form only without a shop code.
   static String shop(String shopId, {String? code}) => code == null
       ? '$_host/shops/$shopId'
@@ -17,10 +23,16 @@ abstract final class ShareLinks {
   static String product(String productId, {String? code}) =>
       code == null ? '$_host/products/$productId' : '$_host/p/$code';
 
+  /// `gloxal.com/b/A7K9M2X4`, a Buy / Sell ad.
+  static String listing(String code) => '$_host/b/$code';
+
   /// The in-app route for a short link's path, or null for any other path.
   static String? route(String path) {
     final shop = RegExp(r'^/((?:GX|NW)-[A-Za-z0-9-]+)/?$').firstMatch(path);
     if (shop != null) return '/shop-code/${shop[1]}';
+
+    final listing = RegExp(r'^/b/([A-Za-z0-9]{8})/?$').firstMatch(path);
+    if (listing != null) return '/buy-sell/listing/${listing[1]}';
 
     final product = RegExp(r'^/p/([A-Za-z0-9]{8})/?$').firstMatch(path);
     return product == null ? null : '/product-code/${product[1]}';

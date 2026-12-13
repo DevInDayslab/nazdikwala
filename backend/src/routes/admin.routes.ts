@@ -926,6 +926,19 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     },
   );
 
+  app.get("/admin/listings/under-review", { preHandler: adminAuth }, async () => ({
+    data: await services.listing.listUnderReview(),
+  }));
+
+  app.post("/admin/listings/:listingId/moderate", { preHandler: adminAuth }, async (request) => {
+    const { listingId } = request.params as { listingId: string };
+    const { action } = request.body as { action?: string };
+    if (action !== "approve" && action !== "remove") {
+      throw badRequest("action must be approve or remove");
+    }
+    return services.listing.moderate(listingId, action);
+  });
+
   app.get(
     "/admin/settings",
     { preHandler: adminAuth },

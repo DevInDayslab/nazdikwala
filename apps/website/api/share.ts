@@ -57,6 +57,17 @@ async function productCard(id: string): Promise<Card | null> {
   };
 }
 
+async function listingCard(code: string): Promise<Card | null> {
+  const listing = await get(`/listings/${encodeURIComponent(code)}`);
+  if (!listing) return null;
+  const price = listing.isFree ? 'Free' : `₹${listing.price.toLocaleString('en-IN')}`;
+  return {
+    title: listing.title,
+    description: `${price} • ${listing.locality}`,
+    image: imageUrl(listing.images[0]),
+  };
+}
+
 function page(path: string, card: Card | null): string {
   const title = escape(card?.title ?? 'See it on Gloxal');
   const description = escape(
@@ -117,13 +128,15 @@ export default async function handler(
   const query = new URL(request.url ?? '/', SITE).searchParams;
   const kind = query.get('kind') ?? '';
   const id = (query.get('id') ?? '').replace(/\/+$/, '');
-  const prefix = { p: '/p/', products: '/products/', shops: '/shops/', code: '/' }[kind];
+  const prefix = { b: '/b/', p: '/p/', products: '/products/', shops: '/shops/', code: '/' }[kind];
   const valid = prefix !== undefined && /^[A-Za-z0-9-]{1,64}$/.test(id);
 
   let card: Card | null = null;
   if (valid) {
     const isProduct = kind === 'p' || kind === 'products';
-    card = await (isProduct ? productCard(id) : shopCard(id)).catch(() => null);
+    card = await (
+      kind === 'b' ? listingCard(id) : isProduct ? productCard(id) : shopCard(id)
+    ).catch(() => null);
   }
 
   response.statusCode = 200;

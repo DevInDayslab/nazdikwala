@@ -1,4 +1,5 @@
 import '../../../core/network/api_client.dart';
+import '../../marketplace/data/listing_models.dart';
 import '../repository/messages_repository.dart';
 
 class MessagesRepositoryImpl implements MessagesRepository {
@@ -8,7 +9,10 @@ class MessagesRepositoryImpl implements MessagesRepository {
 
   @override
   Future<List<ApiConversationSummary>> listConversations() async {
-    final body = await _apiClient.getJson('/v1/conversations');
+    final body = await _apiClient.getJson(
+      '/v1/conversations',
+      queryParameters: {'include': 'p2p'},
+    );
     final data = body['data'] as List<dynamic>? ?? [];
     return data
         .map((item) => _toConversationSummary(item as Map<String, dynamic>))
@@ -80,6 +84,11 @@ class MessagesRepositoryImpl implements MessagesRepository {
       peerIsOnline: json['peerIsOnline'] as bool? ?? false,
       shopIsOpen: json['shopIsOpen'] as bool? ?? true,
       vendorPhone: json['vendorPhone'] as String?,
+      peerUserId: json['peerUserId'] as String?,
+      listing: ListingSummary.fromJson(json['listing']),
+      canSend: json['canSend'] as bool? ?? true,
+      blockedByMe: json['blockedByMe'] as bool? ?? false,
+      peerDetails: json['peerDetails'] as String?,
     );
   }
 
@@ -95,6 +104,11 @@ class MessagesRepositoryImpl implements MessagesRepository {
       peerIsOnline: json['peerIsOnline'] as bool? ?? false,
       shopIsOpen: json['shopIsOpen'] as bool? ?? true,
       vendorPhone: json['vendorPhone'] as String?,
+      peerUserId: json['peerUserId'] as String?,
+      listing: ListingSummary.fromJson(json['listing']),
+      canSend: json['canSend'] as bool? ?? true,
+      blockedByMe: json['blockedByMe'] as bool? ?? false,
+      peerDetails: json['peerDetails'] as String?,
     );
   }
 
@@ -107,6 +121,7 @@ class MessagesRepositoryImpl implements MessagesRepository {
       timeLabel: json['timeLabel'] as String? ?? '',
       isRead: json['isRead'] as bool? ?? false,
       mediaUrl: json['mediaUrl'] as String?,
+      listing: ListingSummary.fromJson(json['listing']),
     );
   }
 }

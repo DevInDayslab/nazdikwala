@@ -49,6 +49,11 @@ abstract final class AppRoutes {
   static const profileProductWishlist = '/profile/product-wishlist';
   static const profileInbox = '/profile/inbox';
   static const profileTickets = '/profile/tickets';
+
+  static const postListing = '/buy-sell/post';
+  static const myAds = '/buy-sell/my-ads';
+  static const blockedUsers = '/buy-sell/blocked';
+  static String listingPath(String idOrCode) => '/buy-sell/listing/$idOrCode';
   static String ticketDetailPath(String ticketId) =>
       '/profile/tickets/$ticketId';
   static const profileHelp = '/profile/help';

@@ -8,6 +8,7 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../data/messages_formatters.dart';
+import '../../../marketplace/presentation/p2p_chat_widgets.dart';
 import '../../data/messages_models.dart';
 
 class ChatMessageList extends StatefulWidget {
@@ -97,12 +98,18 @@ class _ChatMessageListState extends State<ChatMessageList> {
                 ),
                 VGapPx(14),
               ],
-              ChatMessageBubble(
-                message: message,
-                isGroupedWithPrevious: isGroupedWithPrevious,
-                isGroupedWithNext: isGroupedWithNext,
-                peerAvatar: widget.peerAvatar,
-              ),
+              if (message.listing case final listing?)
+                ListingInquiryCard(
+                  listing: listing,
+                  isMine: message.sender == MessageSender.customer,
+                )
+              else
+                ChatMessageBubble(
+                  message: message,
+                  isGroupedWithPrevious: isGroupedWithPrevious,
+                  isGroupedWithNext: isGroupedWithNext,
+                  peerAvatar: widget.peerAvatar,
+                ),
               VGapPx(isGroupedWithNext ? 4 : 12),
             ],
           );

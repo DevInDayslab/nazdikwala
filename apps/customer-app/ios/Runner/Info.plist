@@ -50,7 +50,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Camera access is needed to take a profile photo, scan shop QR codes, and identify products.</string>
+	<string>Camera access is needed to take profile and listing photos, scan shop QR codes, and identify products.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>We use your location only while you use the app, to show nearby shops, ads, delivery times and local prices. We do not track it in the background.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>We use your location to show nearby shops, delivery times, and local prices.</string>
 	<key>NSMicrophoneUsageDescription</key>
@@ -58,7 +60,7 @@
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Speech recognition turns your voice into search text.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Photo library access is needed so you can choose a profile picture.</string>
+	<string>Photo library access is needed so you can choose a profile picture and photos for your ads.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -4,9 +4,11 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  varchar,
 } from "drizzle-orm/pg-core";
 
 import { users } from "./identity.js";
+import { classifiedListings } from "./listings.js";
 import { orders } from "./orders.js";
 import { vendors } from "./vendors.js";
 import { messageSenderRoleEnum } from "./enums.js";
@@ -18,9 +20,22 @@ export const conversations = pgTable(
     customerUserId: uuid("customer_user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    vendorId: uuid("vendor_id")
-      .notNull()
-      .references(() => vendors.id, { onDelete: "cascade" }),
+    /** 'shop' (customer and vendor) or 'p2p' (two customers). */
+    type: varchar("type", { length: 8 }).notNull().default("shop"),
+    vendorId: uuid("vendor_id").references(() => vendors.id, {
+      onDelete: "cascade",
+    }),
+    /**
+     * P2P only. [customerUserId] is the smaller of the two ids, so a pair has
+     * one thread; the vendor read and block columns belong to this user.
+     */
+    peerUserId: uuid("peer_user_id").references(() => users.id, {
+      onDelete: "cascade",
+    }),
+    activeListingId: uuid("active_listing_id").references(
+      () => classifiedListings.id,
+      { onDelete: "set null" },
+    ),
     orderId: uuid("order_id").references(() => orders.id, {
       onDelete: "set null",
     }),
@@ -58,6 +73,10 @@ export const messages = pgTable("messages", {
   }),
   senderRole: messageSenderRoleEnum("sender_role").notNull(),
   body: text("body").notNull(),
+  messageType: varchar("message_type", { length: 16 }).notNull().default("text"),
+  listingId: uuid("listing_id").references(() => classifiedListings.id, {
+    onDelete: "set null",
+  }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

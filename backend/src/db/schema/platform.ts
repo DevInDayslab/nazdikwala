@@ -35,6 +35,9 @@ import { users } from "./identity.js";
 import { orders } from "./orders.js";
 import { vendors } from "./vendors.js";
 
+import { classifiedListings } from "./listings.js";
+import { conversations } from "./messaging.js";
+
 export const userDevices = pgTable(
   "user_devices",
   {
@@ -79,6 +82,12 @@ export const reports = pgTable(
       onDelete: "set null",
     }),
     reportedUserId: uuid("reported_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    listingId: uuid("listing_id").references(() => classifiedListings.id, {
+      onDelete: "set null",
+    }),
+    conversationId: uuid("conversation_id").references(() => conversations.id, {
       onDelete: "set null",
     }),
     reason: reportReasonEnum("reason").notNull(),

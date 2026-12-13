@@ -45,6 +45,7 @@
                 <data android:pathPrefix="/GX-"/>
                 <data android:pathPrefix="/NW-"/>
                 <data android:pathPrefix="/p/"/>
+                <data android:pathPrefix="/b/"/>
             </intent-filter>
             <!-- "Open in app" button on the website. -->
             <intent-filter>

@@ -11,11 +11,15 @@ class AppChips<T> extends StatelessWidget {
     required this.items,
     required this.selected,
     required this.onSelected,
+    this.startPadding,
   });
 
   final List<(T, String)> items;
   final T selected;
   final ValueChanged<T> onSelected;
+
+  /// Space before the first chip, when something sits to its left.
+  final double? startPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +30,11 @@ class AppChips<T> extends StatelessWidget {
       height: MediaQuery.textScalerOf(context).scale(r.rw(36)),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+        padding: r.screenPadding.copyWith(
+          top: 0,
+          left: startPadding,
+          bottom: 0,
+        ),
         itemCount: items.length,
         separatorBuilder: (_, _) => HGapPx(8),
         itemBuilder: (context, index) {

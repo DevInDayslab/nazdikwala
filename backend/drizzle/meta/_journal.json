@@ -351,6 +351,13 @@
       "when": 1794000000000,
       "tag": "0049_product_short_code",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1795000000000,
+      "tag": "0050_buy_sell",
+      "breakpoints": true
     }
   ]
 }

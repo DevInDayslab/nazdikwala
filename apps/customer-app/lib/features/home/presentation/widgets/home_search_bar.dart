@@ -21,6 +21,7 @@ class HomeSearchBar extends StatefulWidget {
     this.hint = 'Search products, shops, places',
     this.sideInset,
     this.onBack,
+    this.showCamera = true,
   });
 
   final TextEditingController controller;
@@ -37,6 +38,9 @@ class HomeSearchBar extends StatefulWidget {
 
   /// On a search page: a back chevron takes the magnifier's place.
   final VoidCallback? onBack;
+
+  /// Visual search only finds shop products, so other searches hide it.
+  final bool showCamera;
 
   static double heightFor(BuildContext context) {
     final r = context.r;
@@ -202,13 +206,15 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
               tooltip: 'Voice search',
               onTap: _voiceSearch,
             ),
-            const _BarDivider(),
-            _BarIcon(
-              key: const Key('home-search-camera'),
-              icon: LucideIcons.camera,
-              tooltip: 'Visual search',
-              onTap: () => VisualSearchCameraModal.show(context),
-            ),
+            if (widget.showCamera) ...[
+              const _BarDivider(),
+              _BarIcon(
+                key: const Key('home-search-camera'),
+                icon: LucideIcons.camera,
+                tooltip: 'Visual search',
+                onTap: () => VisualSearchCameraModal.show(context),
+              ),
+            ],
           ],
         ),
       ),

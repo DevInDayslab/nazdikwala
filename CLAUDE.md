@@ -34,6 +34,17 @@
 - Save tokens: keep command output short, and take only the screenshots needed to
   check the change.
 
+## Running the App
+- Keep one `flutter run` session per app on the simulator and reuse it. Check for
+  a running one before starting another.
+- Start it with a pid file, then apply changes by signal:
+  `flutter run -d <simulator-id> --pid-file <file>`;
+  `kill -USR1 $(cat <file>)` hot reloads, `kill -USR2 $(cat <file>)` hot restarts.
+- Hot reload by default. Hot restart when state or initialisation changes
+  (`main`, providers, `initState`, static or global values).
+- Stop and run again only when required: native code, `pubspec.yaml`
+  dependencies, assets, or build configuration changed.
+
 ## Mandatory Quality Assurance
 After implementing a screen:
 1. Run dart format.

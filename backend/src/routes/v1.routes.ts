@@ -1541,6 +1541,7 @@ export async function registerV1Routes(app: FastifyInstance) {
           | "vendor_banner"
           | "visual_search"
           | "upi_qr"
+          | "listing_image"
           | "generic";
         contentType: string;
         byteSize?: number;
@@ -1828,7 +1829,8 @@ export async function registerV1Routes(app: FastifyInstance) {
     { preHandler: [authenticate] },
     async (request) => {
       const user = (request as AuthenticatedRequest).user;
-      return { data: await services.messaging.listForCustomer(user.id) };
+      const { include } = request.query as { include?: string };
+      return { data: await services.messaging.listForCustomer(user.id, include === "p2p") };
     },
   );
 
@@ -1931,9 +1933,10 @@ export async function registerV1Routes(app: FastifyInstance) {
       const user = (request as AuthenticatedRequest).user;
       const { conversationId } = request.params as { conversationId: string };
       await services.messaging.assertCustomerAccess(user.id, conversationId);
+      const streamKey = (await services.messaging.streamKey(conversationId, user.id));
       openSseStream(request, reply, {
         onSubscribe: (send) =>
-          messagingHub.subscribeConversation(conversationId, send),
+          messagingHub.subscribeConversation(streamKey, send),
         onConnect: () => presenceHub.connectCustomer(user.id),
       });
     },

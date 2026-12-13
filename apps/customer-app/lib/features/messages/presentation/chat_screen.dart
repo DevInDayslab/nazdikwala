@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/routing/app_back.dart';
+import '../../../core/routing/routes.dart';
+import '../../marketplace/presentation/p2p_chat_widgets.dart';
 import '../../../core/utils/phone_launcher.dart';
 import '../../orders/presentation/order_track_navigation.dart';
 import '../../shops/presentation/shop_navigation.dart';
@@ -94,6 +97,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       }
     }
 
+    // Refreshes a Buy & Sell thread's item status and block state.
+    if (ref
+            .read(messagesProvider)
+            .value
+            ?.conversationById(conversationId)
+            ?.kind ==
+        ConversationKind.buySell) {
+      unawaited(notifier.refresh());
+    }
+
     unawaited(
       notifier.startLiveChat(conversationId).whenComplete(() {
         if (mounted) {
@@ -105,9 +118,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   void _sendMessage(String text) {
-    ref
-        .read(messagesProvider.notifier)
-        .sendMessage(_activeConversationId, text);
+    final messenger = ScaffoldMessenger.of(context);
+    unawaited(
+      ref
+          .read(messagesProvider.notifier)
+          .sendMessage(_activeConversationId, text)
+          .catchError((Object error) {
+            messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+          }),
+    );
     setState(() => _scrollToken++);
   }
 
@@ -213,9 +232,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       )
                     : null,
                 onInfo: _headerInfoAction(context, conversation),
-                onMore:
-                    conversation.shopId == null ||
-                        isShopChatPlaceholderId(_activeConversationId)
+                onMore: conversation.kind == ConversationKind.buySell
+                    ? () => showP2pSafetySheet(context, ref, conversation)
+                    : conversation.shopId == null ||
+                          isShopChatPlaceholderId(_activeConversationId)
                     ? null
                     : () => showChatSafetySheet(
                         context,
@@ -225,6 +245,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         shopName: conversation.title,
                       ),
               ),
+              if (conversation.kind == ConversationKind.buySell &&
+                  !keyboardOpen)
+                P2pChatBanner(listing: conversation.listing),
               Expanded(
                 child: loadingMessages
                     ? const SkeletonChatBody()
@@ -251,6 +274,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               ),
               if (canCompose)
                 ChatInputBar(onSend: _sendMessage)
+              else if (conversation.kind == ConversationKind.buySell)
+                ChatReadOnlyNotice(
+                  message: conversation.blockedByMe
+                      ? 'You blocked this person.'
+                      : 'You can no longer send messages here.',
+                  actionLabel: conversation.blockedByMe
+                      ? 'Blocked users'
+                      : null,
+                  onAction: conversation.blockedByMe
+                      ? () => context.push(AppRoutes.blockedUsers)
+                      : null,
+                )
               else if (!conversation.allowsReply)
                 ChatReadOnlyNotice(
                   message: _readOnlyMessage(conversation.kind),
@@ -274,7 +309,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (orderId != null && orderId.isNotEmpty) {
       return () => openOrderTrack(context, orderId);
     }
-    if (conversation.shopId != null) {
+    if (conversation.shopId != null ||
+        conversation.kind == ConversationKind.buySell) {
       return null;
     }
     return () {
@@ -290,6 +326,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         'Automated order updates. Replies are not available for this thread.',
       ConversationKind.seller => '',
       ConversationKind.support => '',
+      ConversationKind.buySell => '',
     };
   }
 
@@ -327,6 +364,14 @@ List<(IconData, String)> chatQuickRepliesFor(Conversation conversation) {
       (LucideIcons.receipt, 'How do refunds work?'),
     ],
     ConversationKind.orderUpdate => const [],
+    ConversationKind.buySell =>
+      conversation.listing == null || conversation.listing!.isMine
+          ? const []
+          : const [
+              (LucideIcons.package, 'Is this available?'),
+              (LucideIcons.tag, 'Best price?'),
+              (LucideIcons.mapPin, 'Where can we meet?'),
+            ],
   };
 }
 

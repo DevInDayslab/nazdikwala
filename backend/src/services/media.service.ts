@@ -73,6 +73,7 @@ export class MediaService {
         | "vendor_banner"
         | "visual_search"
         | "upi_qr"
+        | "listing_image"
         | "generic";
       contentType: string;
       byteSize?: number;
@@ -174,6 +175,11 @@ export class MediaService {
       url: publicUrl,
       fileSize: body.byteLength,
     });
+
+    // Build the grid thumbnail now, so the first buyer does not wait for it.
+    if (asset.purpose === "listing_image") {
+      void makeVariant(`${asset.id}:640`, body, 640);
+    }
 
     return this.serialize(updated!);
   }
@@ -412,6 +418,7 @@ const PUBLIC_CATALOG_PURPOSES = new Set([
   "profile_image",
   "vendor_banner",
   "upi_qr",
+  "listing_image",
 ]);
 
 function isPublicCatalogMedia(asset: { status: string; purpose: string }) {

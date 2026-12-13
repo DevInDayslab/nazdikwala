@@ -43,6 +43,9 @@ import {
 } from "./platform.service.js";
 
 import { StoryService } from "./story.service.js";
+import { ListingService } from "./listing.service.js";
+import { P2pChatService } from "./p2p-chat.service.js";
+import { SafetyService } from "./safety.service.js";
 
 export function createServices(
   repos: Repositories,
@@ -103,7 +106,10 @@ export function createServices(
   const media = new MediaService(repos, config);
   const vendor = new VendorService(repos, config);
   const vendorCatalog = new VendorCatalogService(repos, notificationDispatch);
-  const messaging = new MessagingService(repos, notificationDispatch);
+  const listing = new ListingService(repos);
+  const p2pChat = new P2pChatService(repos, listing, notificationDispatch);
+  const safety = new SafetyService(repos);
+  const messaging = new MessagingService(repos, notificationDispatch, p2pChat);
   const verticals = new VerticalsService(repos, notificationDispatch, ads);
   const admin = new AdminService(repos, config, notificationDispatch, media);
   const orderScheduler = new OrderSchedulerService(repos, notificationDispatch);
@@ -153,6 +159,9 @@ export function createServices(
     device,
     report,
     story,
+    listing,
+    p2pChat,
+    safety,
     ads,
     masterCatalog,
     billingBaba,

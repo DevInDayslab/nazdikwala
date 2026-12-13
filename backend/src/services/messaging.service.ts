@@ -9,6 +9,7 @@ import {
 import { badRequest, forbidden, notFound } from "../utils/errors.js";
 import { toPublicMediaUrl } from "../utils/media-url.js";
 import type { NotificationDispatchService } from "./notification-dispatch.service.js";
+import type { P2pChatService } from "./p2p-chat.service.js";
 
 const INDIA_TIME_ZONE = "Asia/Kolkata";
 
@@ -49,13 +50,28 @@ export class MessagingService {
   constructor(
     private readonly repos: Repositories,
     private readonly notify?: NotificationDispatchService,
+    private readonly p2p?: P2pChatService,
   ) {}
 
-  async listForCustomer(userId: string) {
+  private async isP2p(conversationId: string) {
+    const conversation = await this.repos.messaging.findConversationById(conversationId);
+    return conversation?.type === "p2p";
+  }
+
+  /** P2P rows are opt-in: released app versions cannot parse them. */
+  async listForCustomer(userId: string, includeP2p = false) {
+    const p2p = includeP2p ? ((await this.p2p?.list(userId)) ?? []) : [];
+    const shops = await this.listShops(userId);
+    return [...shops, ...p2p].sort((a, b) =>
+      (b.lastMessageAt ?? "").localeCompare(a.lastMessageAt ?? ""),
+    );
+  }
+
+  private async listShops(userId: string) {
     const rows = await this.repos.messaging.listForCustomer(userId);
     return rows.map((row) => ({
       id: row.id,
-      vendorId: row.vendorId,
+      vendorId: row.vendorId!,
       vendorName: row.vendorName,
       vendorImageUrl: row.vendorImageUrl,
       vendorPhone: row.vendorPhone,
@@ -67,7 +83,7 @@ export class MessagingService {
       unreadCount: row.unreadCount ?? 0,
       isRead: (row.unreadCount ?? 0) === 0,
       kind: row.orderId ? "ORDER" : "SELLER",
-      peerIsOnline: presenceHub.isVendorOnline(row.vendorId),
+      peerIsOnline: presenceHub.isVendorOnline(row.vendorId!),
       shopIsOpen: row.vendorOperationalStatus === "OPEN",
     }));
   }
@@ -148,6 +164,7 @@ export class MessagingService {
   }
 
   async getConversationForCustomer(userId: string, conversationId: string) {
+    if (await this.isP2p(conversationId)) return this.p2p!.detail(userId, conversationId);
     const detail =
       await this.repos.messaging.getConversationDetailForCustomer(
         conversationId,
@@ -170,12 +187,17 @@ export class MessagingService {
   }
 
   async assertCustomerAccess(userId: string, conversationId: string) {
+    if (await this.isP2p(conversationId)) return this.p2p!.assertAccess(userId, conversationId);
     const conversation = await this.repos.messaging.findConversationById(
       conversationId,
     );
     if (!conversation || conversation.customerUserId !== userId) {
       throw notFound("Conversation not found");
     }
+  }
+
+  async streamKey(conversationId: string, userId: string) {
+    return (await this.isP2p(conversationId)) ? `${conversationId}:${userId}` : conversationId;
   }
 
   async assertVendorAccess(vendorId: string, conversationId: string) {
@@ -188,6 +210,7 @@ export class MessagingService {
   }
 
   async listMessagesAsCustomer(userId: string, conversationId: string) {
+    if (await this.isP2p(conversationId)) return this.p2p!.messages(userId, conversationId);
     const conversation = await this.repos.messaging.findConversationById(
       conversationId,
     );
@@ -269,7 +292,7 @@ export class MessagingService {
       await this.repos.messaging.setBlocked(conversationId, "CUSTOMER");
       await this.repos.report.create({
         reporterUserId: userId,
-        vendorId: conversation.vendorId,
+        vendorId: conversation.vendorId!,
         reason: "harassment",
         details: `Blocked by customer from chat (conversation ${conversationId}).`,
       });
@@ -306,6 +329,9 @@ export class MessagingService {
     conversationId: string,
     input: { body?: string; mediaAssetId?: string },
   ) {
+    if (await this.isP2p(conversationId)) {
+      return this.p2p!.send(userId, conversationId, input.body);
+    }
     const conversation = await this.repos.messaging.findConversationById(
       conversationId,
     );
@@ -362,7 +388,7 @@ export class MessagingService {
     >,
     message: ReturnType<MessagingService["mapMessage"]>,
   ) {
-    const vendor = await this.repos.vendor.findById(conversation.vendorId);
+    const vendor = await this.repos.vendor.findById(conversation.vendorId!);
     const vendorName = vendor?.name?.trim() || "Store";
     const preview = message.mediaUrl
       ? message.body.trim() || "Photo"
@@ -376,7 +402,7 @@ export class MessagingService {
       data: {
         type: "customer_message",
         conversationId: conversation.id,
-        vendorId: conversation.vendorId,
+        vendorId: conversation.vendorId!,
         screen: "messages",
       },
     };
@@ -423,7 +449,7 @@ export class MessagingService {
     >,
     message: ReturnType<MessagingService["mapMessage"]>,
   ) {
-    const vendor = await this.repos.vendor.findById(conversation.vendorId);
+    const vendor = await this.repos.vendor.findById(conversation.vendorId!);
     if (!vendor?.ownerUserId) return;
 
     const customer = await this.repos.user.getById(conversation.customerUserId);
@@ -440,7 +466,7 @@ export class MessagingService {
       data: {
         type: "vendor_message",
         conversationId: conversation.id,
-        vendorId: conversation.vendorId,
+        vendorId: conversation.vendorId!,
       },
     };
 
@@ -465,7 +491,7 @@ export class MessagingService {
       type: "message.created",
       conversationId: conversation.id,
       customerUserId: conversation.customerUserId,
-      vendorId: conversation.vendorId,
+      vendorId: conversation.vendorId!,
       message,
       preview: message.mediaUrl
         ? message.body.trim() || "Photo"
@@ -485,13 +511,14 @@ export class MessagingService {
       type: "conversation.read",
       conversationId: conversation.id,
       customerUserId: conversation.customerUserId,
-      vendorId: conversation.vendorId,
+      vendorId: conversation.vendorId!,
       readerRole,
       readAt: readAt.toISOString(),
     });
   }
 
   async markReadAsCustomer(userId: string, conversationId: string) {
+    if (await this.isP2p(conversationId)) return this.p2p!.markRead(userId, conversationId);
     const conversation = await this.repos.messaging.findConversationById(
       conversationId,
     );
@@ -527,14 +554,14 @@ export class MessagingService {
     if (!detail) throw notFound("Conversation not found");
     return {
       id: detail.id,
-      vendorId: detail.vendorId,
+      vendorId: detail.vendorId!,
       vendorName: detail.vendorName,
       vendorImageUrl: detail.vendorImageUrl,
       vendorPhone: detail.vendorPhone,
       orderId: detail.orderId,
       orderNumber: detail.orderNumber,
       kind: detail.orderId ? "ORDER" : "SELLER",
-      peerIsOnline: presenceHub.isVendorOnline(detail.vendorId),
+      peerIsOnline: presenceHub.isVendorOnline(detail.vendorId!),
       shopIsOpen: detail.vendorOperationalStatus === "OPEN",
     };
   }

@@ -8,6 +8,7 @@ type NotificationInput = {
   title: string;
   body: string;
   data?: Record<string, unknown>;
+  androidPackage?: string;
   whatsapp?: {
     phone: string;
     text: string;
@@ -60,6 +61,7 @@ export class NotificationDispatchService {
       if (tokens.length > 0) {
         const fcmResult = await this.fcm.sendToTokens({
           tokens,
+          androidPackage: input.androidPackage,
           title: input.title,
           body: input.body,
           data: Object.fromEntries(

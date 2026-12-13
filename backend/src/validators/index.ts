@@ -346,6 +346,7 @@ export const mediaUploadIntentBodySchema = z.object({
       "vendor_banner",
       "visual_search",
       "upi_qr",
+      "listing_image",
       "generic",
     ])
     .default("generic"),

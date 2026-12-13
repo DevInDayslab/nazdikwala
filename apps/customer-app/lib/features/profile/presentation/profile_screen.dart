@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/config/platform_features.dart';
 import '../../../core/config/app_config.dart';
@@ -14,6 +15,7 @@ import '../../../core/legal/legal_document_screen.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/utils/share_link.dart';
 import '../../../core/widgets/app_confirm_sheet.dart';
 import '../../auth/application/auth_provider.dart';
 import '../../bookings/application/bookings_provider.dart';
@@ -69,6 +71,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     ref.read(onboardingProvider.notifier).reset();
     if (!context.mounted) return;
     context.go(AppRoutes.welcome);
+  }
+
+  Future<void> _openSellOnGloxal() async {
+    final opened = await launchUrl(
+      Uri.parse(ShareLinks.sellOnGloxal),
+      mode: LaunchMode.externalApplication,
+    );
+    if (opened || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Could not open the Gloxal website')),
+    );
   }
 
   @override
@@ -227,6 +240,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     icon: LucideIcons.heart,
                     onTap: () => context.push(AppRoutes.profileWishlist),
                   ),
+                  if (AppConfig.useApi) ...[
+                    ProfileMenuItem(
+                      label: 'My ads',
+                      subtitle: 'Buy & Sell listings',
+                      icon: LucideIcons.tags,
+                      onTap: () => context.push(AppRoutes.myAds),
+                    ),
+                    ProfileMenuItem(
+                      label: 'Blocked users',
+                      subtitle: 'People you blocked',
+                      icon: LucideIcons.ban,
+                      onTap: () => context.push(AppRoutes.blockedUsers),
+                    ),
+                  ],
                   if (AppConfig.useApi)
                     ProfileMenuItem(
                       label: 'Event tickets',
@@ -271,6 +298,27 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           .read(profileProvider.notifier)
                           .toggleOffersAndDeals,
                     ),
+                  ),
+                ],
+              ),
+              const ProfileSectionTitle(title: 'Gloxal'),
+              ProfileMenuGroup(
+                items: [
+                  ProfileMenuItem(
+                    label: 'Share the app',
+                    subtitle: 'Invite friends to Gloxal',
+                    icon: LucideIcons.share2,
+                    onTap: () => shareLink(
+                      context,
+                      message: 'Shop from stores near you on Gloxal.',
+                      link: ShareLinks.app,
+                    ),
+                  ),
+                  ProfileMenuItem(
+                    label: 'Sell on Gloxal',
+                    subtitle: 'List your shop or business',
+                    icon: LucideIcons.store,
+                    onTap: _openSellOnGloxal,
                   ),
                 ],
               ),

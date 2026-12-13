@@ -38,6 +38,8 @@ import {
   WhatsAppEventRepository,
 } from "../repositories/platform.repository.js";
 
+import { ListingRepository } from "./listing.repository.js";
+
 export function createRepositories(db: PostgresJsDatabase<typeof schema>) {
   return {
     admin: new AdminRepository(db),
@@ -72,6 +74,7 @@ export function createRepositories(db: PostgresJsDatabase<typeof schema>) {
     wallet: new WalletRepository(db),
     subscription: new SubscriptionRepository(db),
     story: new StoryRepository(db),
+    listing: new ListingRepository(db),
   };
 }
 

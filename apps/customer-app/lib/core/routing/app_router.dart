@@ -23,6 +23,10 @@ import '../../features/onboarding/presentation/location_screen.dart';
 import '../../features/onboarding/presentation/name_screen.dart';
 import '../../features/onboarding/presentation/notifications_screen.dart';
 import '../../core/auth/account_disabled.dart';
+import '../../features/marketplace/data/listing_models.dart';
+import '../../features/marketplace/presentation/listing_detail_screen.dart';
+import '../../features/marketplace/presentation/my_ads_screen.dart';
+import '../../features/marketplace/presentation/post_listing_screen.dart';
 import '../../features/onboarding/presentation/otp_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
 import '../../features/onboarding/presentation/welcome_screen.dart';
@@ -219,6 +223,32 @@ GoRouter createAppRouter({
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) =>
             wrap(ShopCodeScreen(code: state.pathParameters['code']!)),
+      ),
+      GoRoute(
+        path: '/buy-sell/listing/:idOrCode',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => wrap(
+          ListingDetailScreen(idOrCode: state.pathParameters['idOrCode']!),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.postListing,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => wrap(
+          PostListingScreen(
+            editing: state.extra is Listing ? state.extra! as Listing : null,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.myAds,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => wrap(const MyAdsScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.blockedUsers,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => wrap(const BlockedUsersScreen()),
       ),
       GoRoute(
         path: '/product-code/:code',

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import '../../marketplace/data/marketplace_repository.dart';
+import '../../marketplace/presentation/sell_fab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -44,6 +46,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   late final TextEditingController _searchController;
   late final ScrollController _scrollController;
+  final _listingSearchController = TextEditingController();
   HomeTab _tab = HomeTab.nearbyDeals;
   final _slideColor = ValueNotifier<Color>(AppColors.navy);
   final _plainColor = ValueNotifier<Color>(AppColors.navy);
@@ -75,6 +78,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _scrollController.removeListener(_onHomeScroll);
     _scrollController.dispose();
     _searchController.dispose();
+    _listingSearchController.dispose();
     _slideColor.dispose();
     _plainColor.dispose();
     super.dispose();
@@ -96,6 +100,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _refreshNearbyShops() {
     ref.invalidate(homeAdPlacementsProvider);
     ref.invalidate(homePromosProvider);
+    ref.invalidate(listingFeedProvider);
     return refreshDiscovery(ref);
   }
 
@@ -123,43 +128,53 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           onPopInvokedWithResult: (didPop, _) {
             if (!didPop) setState(() => _tab = HomeTab.nearbyDeals);
           },
-          child: RefreshIndicator(
-            color: AppColors.homeNavActive,
-            edgeOffset: MediaQuery.paddingOf(context).top,
-            onRefresh: _refreshNearbyShops,
-            child: CustomScrollView(
-              controller: _scrollController,
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: ClampingScrollPhysics(),
-              ),
-              slivers: [
-                SliverPersistentHeader(
-                  pinned: true,
-                  delegate: _hero(
-                    context,
-                    watchHomeBanners(ref, onAdTap: _onAdTap),
+          child: Stack(
+            children: [
+              RefreshIndicator(
+                color: AppColors.homeNavActive,
+                edgeOffset: MediaQuery.paddingOf(context).top,
+                onRefresh: _refreshNearbyShops,
+                child: CustomScrollView(
+                  controller: _scrollController,
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: ClampingScrollPhysics(),
                   ),
-                ),
-                SliverToBoxAdapter(
-                  child: HomeTabBody(
-                    tab: _tab,
-                    deals: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: EdgeInsets.only(top: r.rh(8)),
-                          child: HomeCategoryRow(
-                            items: categories,
-                            selectedIndex: 0,
-                          ),
-                        ),
-                        HomeDiscoveryFeed(onBrandTap: _openSearch),
-                      ],
+                  slivers: [
+                    SliverPersistentHeader(
+                      pinned: true,
+                      delegate: _hero(
+                        context,
+                        watchHomeBanners(ref, onAdTap: _onAdTap),
+                      ),
                     ),
-                  ),
+                    SliverToBoxAdapter(
+                      child: HomeTabBody(
+                        tab: _tab,
+                        deals: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: EdgeInsets.only(top: r.rh(8)),
+                              child: HomeCategoryRow(
+                                items: categories,
+                                selectedIndex: 0,
+                              ),
+                            ),
+                            HomeDiscoveryFeed(onBrandTap: _openSearch),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              if (_tab == HomeTab.buySell)
+                Positioned(
+                  right: r.rw(16),
+                  bottom: MediaQuery.paddingOf(context).bottom + r.rw(16),
+                  child: const SellFab(),
+                ),
+            ],
           ),
         ),
       ),
@@ -222,11 +237,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         selectedIndex: _tab.index,
         child: searchSlot,
       ),
-      search: HomeSearchBar(
-        controller: _searchController,
-        onTap: _openSearch,
-        onSubmitted: _openSearch,
-      ),
+      search: _tab == HomeTab.buySell
+          ? HomeSearchBar(
+              key: const ValueKey('listing-search'),
+              controller: _listingSearchController,
+              hint: 'Search Buy & Sell',
+              showCamera: false,
+              onChanged: ref.read(listingFilterProvider.notifier).search,
+              onSubmitted: ref.read(listingFilterProvider.notifier).search,
+            )
+          : HomeSearchBar(
+              controller: _searchController,
+              onTap: _openSearch,
+              onSubmitted: _openSearch,
+            ),
     );
   }
 }
