@@ -63,8 +63,8 @@ class HomeCardImage extends StatelessWidget {
           width: width,
           height: height,
           fit: fit,
-          cacheWidth: cachePx(width, pixelRatio),
-          cacheHeight: fit == BoxFit.cover ? cachePx(height, pixelRatio) : null,
+          cacheWidth: decodeSize(width, height, pixelRatio).width,
+          cacheHeight: decodeSize(width, height, pixelRatio).height,
           errorBuilder: (context, error, stackTrace) => placeholder(),
         );
       }
@@ -86,11 +86,9 @@ class HomeCardImage extends StatelessWidget {
     }
 
     final pixelRatio = View.of(context).devicePixelRatio;
-    final cacheWidth = cachePx(width, pixelRatio);
-    final cacheHeight = cachePx(height, pixelRatio);
+    final decode = decodeSize(width, height, pixelRatio);
     final source =
-        ApiUrlResolver.sized(imageUrl, _longest(cacheWidth, cacheHeight)) ??
-        url;
+        ApiUrlResolver.sized(imageUrl, decode.width ?? decode.height) ?? url;
 
     if (_inWidgetTest) {
       return Image.network(
@@ -98,8 +96,8 @@ class HomeCardImage extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
-        cacheWidth: cacheWidth,
-        cacheHeight: fit == BoxFit.cover ? cacheHeight : null,
+        cacheWidth: decode.width,
+        cacheHeight: decode.height,
         errorBuilder: (context, error, stackTrace) => placeholder(),
       );
     }
@@ -109,8 +107,8 @@ class HomeCardImage extends StatelessWidget {
       width: width,
       height: height,
       fit: fit,
-      memCacheWidth: cacheWidth,
-      memCacheHeight: fit == BoxFit.cover ? cacheHeight : null,
+      memCacheWidth: decode.width,
+      memCacheHeight: decode.height,
       fadeInDuration: Duration.zero,
       fadeOutDuration: Duration.zero,
       placeholder: (context, url) => placeholder(),
@@ -123,13 +121,20 @@ bool get _inWidgetTest => WidgetsBinding.instance.runtimeType
     .toString()
     .contains('TestWidgetsFlutterBinding');
 
-int? _longest(int? a, int? b) =>
-    a == null || b == null ? a ?? b : (a > b ? a : b);
-
 int? cachePx(double logical, double pixelRatio) {
   if (!logical.isFinite || logical <= 0) return null;
   return (logical * pixelRatio).round().clamp(1, 4096);
 }
+
+/// The size to decode an image at: its longer side only. Asking for both
+/// resizes the picture to exactly that shape, which stretches it.
+({int? width, int? height}) decodeSize(
+  double width,
+  double height,
+  double pixelRatio,
+) => width >= height
+    ? (width: cachePx(width, pixelRatio), height: null)
+    : (width: null, height: cachePx(height, pixelRatio));
 
 Widget cachedRemoteImage({
   required BuildContext context,
@@ -141,18 +146,17 @@ Widget cachedRemoteImage({
 }) {
   final resolved = ApiUrlResolver.resolve(url) ?? url;
   final pixelRatio = View.of(context).devicePixelRatio;
-  final cacheWidth = cachePx(width, pixelRatio);
-  final cacheHeight = cachePx(height, pixelRatio);
+  final decode = decodeSize(width, height, pixelRatio);
   final source =
-      ApiUrlResolver.sized(url, _longest(cacheWidth, cacheHeight)) ?? resolved;
+      ApiUrlResolver.sized(url, decode.width ?? decode.height) ?? resolved;
   if (_inWidgetTest) {
     return Image.network(
       resolved,
       width: width,
       height: height,
       fit: fit,
-      cacheWidth: cacheWidth,
-      cacheHeight: cacheHeight,
+      cacheWidth: decode.width,
+      cacheHeight: decode.height,
       errorBuilder: (context, err, stackTrace) =>
           error ?? const SizedBox.shrink(),
     );
@@ -162,8 +166,8 @@ Widget cachedRemoteImage({
     width: width,
     height: height,
     fit: fit,
-    memCacheWidth: cacheWidth,
-    memCacheHeight: cacheHeight,
+    memCacheWidth: decode.width,
+    memCacheHeight: decode.height,
     fadeInDuration: Duration.zero,
     fadeOutDuration: Duration.zero,
     errorWidget: (context, url, err) => error ?? const SizedBox.shrink(),
