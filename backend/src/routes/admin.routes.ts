@@ -30,6 +30,9 @@ import {
   adminMasterProductPatchBodySchema,
   masterProductIdParamsSchema,
   adminCategoryBodySchema,
+  adminHomeBannerBodySchema,
+  adminHomeBannerPatchBodySchema,
+  homeBannerIdParamsSchema,
   adminCategoryPatchBodySchema,
   categoryIdParamsSchema,
   adminCustomListingsQuerySchema,
@@ -585,6 +588,48 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     async (request) => {
       const { categoryId } = request.params as { categoryId: string };
       return services.admin.deleteCategory(categoryId);
+    },
+  );
+
+  app.get(
+    "/admin/home-banners",
+    { preHandler: adminAuth },
+    async () => services.admin.listHomeBanners(),
+  );
+
+  app.post(
+    "/admin/home-banners",
+    { preHandler: [...adminAuth, validateBody(adminHomeBannerBodySchema)] },
+    async (request) =>
+      services.admin.createHomeBanner(
+        request.body as Parameters<typeof services.admin.createHomeBanner>[0],
+      ),
+  );
+
+  app.patch(
+    "/admin/home-banners/:bannerId",
+    {
+      preHandler: [
+        ...adminAuth,
+        validateParams(homeBannerIdParamsSchema),
+        validateBody(adminHomeBannerPatchBodySchema),
+      ],
+    },
+    async (request) => {
+      const { bannerId } = request.params as { bannerId: string };
+      return services.admin.updateHomeBanner(
+        bannerId,
+        request.body as Parameters<typeof services.admin.updateHomeBanner>[1],
+      );
+    },
+  );
+
+  app.delete(
+    "/admin/home-banners/:bannerId",
+    { preHandler: [...adminAuth, validateParams(homeBannerIdParamsSchema)] },
+    async (request) => {
+      const { bannerId } = request.params as { bannerId: string };
+      return services.admin.deleteHomeBanner(bannerId);
     },
   );
 

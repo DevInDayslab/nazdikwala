@@ -200,6 +200,32 @@ export function updateCouponStatus(couponId: string, isActive: boolean) {
   });
 }
 
+export type HomeBanner = {
+  id: string;
+  title: string;
+  imageUrl: string;
+  backgroundColor: string;
+  link: string | null;
+  sortOrder: number;
+  isActive: boolean;
+};
+
+export function fetchHomeBanners() {
+  return apiRequest<{ data: HomeBanner[] }>("/admin/home-banners");
+}
+
+export function createHomeBanner(body: Omit<HomeBanner, "id">) {
+  return apiRequest("/admin/home-banners", { method: "POST", body });
+}
+
+export function updateHomeBanner(id: string, body: Partial<HomeBanner>) {
+  return apiRequest(`/admin/home-banners/${id}`, { method: "PATCH", body });
+}
+
+export function deleteHomeBanner(id: string) {
+  return apiRequest(`/admin/home-banners/${id}`, { method: "DELETE" });
+}
+
 export function fetchCategories() {
   return apiRequest<{ data: Array<Record<string, unknown>> }>(
     "/admin/categories",

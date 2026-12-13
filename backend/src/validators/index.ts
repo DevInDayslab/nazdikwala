@@ -938,6 +938,34 @@ export const adminCategoryPatchBodySchema = z
     { message: "At least one field is required" },
   );
 
+const homeBannerFields = {
+  title: z.string().trim().min(1).max(120),
+  imageUrl: httpOrMediaPath,
+  backgroundColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  // A screen inside the customer app, such as /home/shops.
+  link: z
+    .string()
+    .max(255)
+    .regex(/^\/(?!\/)[\w\-/?=&]*$/)
+    .nullable()
+    .optional(),
+  sortOrder: z.number().int().min(0).max(999).optional(),
+  isActive: z.boolean().optional(),
+};
+
+export const adminHomeBannerBodySchema = z.object(homeBannerFields);
+
+export const adminHomeBannerPatchBodySchema = z
+  .object(homeBannerFields)
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "At least one field is required",
+  });
+
+export const homeBannerIdParamsSchema = z.object({
+  bannerId: z.string().uuid(),
+});
+
 export const categoryIdParamsSchema = z.object({
   categoryId: z.string().uuid(),
 });

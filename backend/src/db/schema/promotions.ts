@@ -59,3 +59,20 @@ export const couponRedemptions = pgTable("coupon_redemptions", {
     .notNull()
     .defaultNow(),
 });
+
+/** Gloxal's own home carousel promos, managed from the admin panel. */
+export const homeBanners = pgTable("home_banners", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: varchar("title", { length: 120 }).notNull(),
+  imageUrl: varchar("image_url", { length: 2048 }).notNull(),
+  backgroundColor: varchar("background_color", { length: 7 }).notNull(),
+  link: varchar("link", { length: 255 }),
+  sortOrder: integer("sort_order").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
