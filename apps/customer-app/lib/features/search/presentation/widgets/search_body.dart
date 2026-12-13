@@ -8,6 +8,7 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../ads/application/ad_provider.dart';
 import '../../../home/data/home_feed_models.dart';
 import '../../../messages/presentation/messages_navigation.dart';
+import '../../../profile/presentation/widgets/profile_widgets.dart';
 import '../../data/search_models.dart';
 import 'search_locked_section.dart';
 import 'search_popular_section.dart';
@@ -201,42 +202,10 @@ class _EmptyResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Center(
-      child: Padding(
-        padding: r.screenPadding,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              LucideIcons.searchX,
-              size: r.sp(36),
-              color: AppColors.textMuted,
-            ),
-            VGapPx(12),
-            Text(
-              'No matches for "$query"',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.figtree(
-                fontSize: r.sp(16),
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            VGapPx(6),
-            Text(
-              'Try a nearby shop, product, or service.',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.figtree(
-                fontSize: r.sp(13),
-                fontWeight: FontWeight.w400,
-                color: AppColors.textMuted,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return ProfileEmptyState(
+      icon: LucideIcons.searchX,
+      title: 'No matches for "$query"',
+      subtitle: 'Try a nearby shop, product, or service.',
     );
   }
 }

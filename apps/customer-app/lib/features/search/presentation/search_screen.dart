@@ -16,7 +16,6 @@ import '../../discovery/application/discovery_radius.dart';
 import '../../discovery/data/discovery_models.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
 import '../../discovery/presentation/premium_radius_chips.dart';
-import '../../home/data/home_feed_models.dart';
 import '../../home/presentation/widgets/home_bottom_nav.dart';
 import '../../home/presentation/widgets/home_folder_tabs.dart';
 import '../../home/presentation/widgets/home_search_bar.dart';
@@ -27,6 +26,7 @@ import '../../products/presentation/product_navigation.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../application/search_provider.dart';
 import '../application/explore_products_provider.dart';
+import 'widgets/search_discovery_pane.dart';
 import '../data/search_mock_data.dart';
 import '../data/search_models.dart';
 import '../../cart/application/cart_provider.dart';
@@ -241,33 +241,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     );
   }
 
-  List<SearchPopularCategory> _popularCategories() {
-    if (!AppConfig.useApi) {
-      return SearchMockData.popularCategories;
-    }
-    final categories = ref.watch(discoveryCategoriesProvider(null));
-    return categories.maybeWhen(
-      data: (items) {
-        if (items.isEmpty) {
-          return SearchMockData.popularCategories;
-        }
-        return items.map((category) {
-          final tile = VendorUiMapper.toCategoryTile(category);
-          return SearchPopularCategory(
-            id: category.id,
-            label: category.name,
-            icon: tile.placeholderIcon,
-            iconColor: tile.backgroundColor.withValues(alpha: 1),
-            iconBgColor: tile.backgroundColor,
-            query: category.name,
-            route: '${AppRoutes.shopsNearYou}?category=${category.slug}',
-          );
-        }).toList();
-      },
-      orElse: () => SearchMockData.popularCategories,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return MainTabScope(
@@ -347,7 +320,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   }
 
   Widget _buildSearchBody(BuildContext context) {
-    final search = ref.watch(searchProvider);
     final liveQuery = _controller.text.trim();
     final hasLiveQuery = liveQuery.isNotEmpty;
     final debouncedQuery = ref.watch(exploreDebouncedSearchQueryProvider);
@@ -382,12 +354,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
           )
         : const [];
 
-    final suggestedSellers = discovery.maybeWhen(
-      data: (result) =>
-          result.vendors.take(6).map(VendorUiMapper.toHomeSeller).toList(),
-      orElse: () => const <HomeSellerItem>[],
-    );
-
     return Column(
       children: [
         VGapPx(exploring ? 4 : 18),
@@ -399,24 +365,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                   query: liveQuery,
                 )
               : _focusNode.hasFocus
-              ? SearchDiscoveryBody(
-                  recentSearches: search.recentSearches,
-                  suggestedSellers: suggestedSellers,
-                  trending: AppConfig.useApi
-                      ? ref
-                            .watch(searchTrendingProvider)
-                            .maybeWhen(
-                              data: (tags) => tags,
-                              orElse: () => const <SearchTrendingTag>[],
-                            )
-                      : SearchMockData.trending,
-                  popularCategories: _popularCategories(),
-                  onRecentSelect: _submit,
-                  onRecentRemove: _search.removeRecent,
-                  onClearRecents: _search.clearRecents,
-                  onTrendingSelect: (tag) => _submit(tag.query),
-                  onPopularSelect: _onPopularSelected,
-                  onSuggestedSeeAll: () {
+              ? SearchDiscoveryPane(
+                  params: exploreParams,
+                  onQuery: _submit,
+                  onCategory: _onPopularSelected,
+                  onSeeAllSellers: () {
                     if (isPremium) {
                       context.go(AppRoutes.shopsNearYou);
                       return;

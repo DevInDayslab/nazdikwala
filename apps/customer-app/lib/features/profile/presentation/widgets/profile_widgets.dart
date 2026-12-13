@@ -845,7 +845,10 @@ class ProfileEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return Center(
+    // A little above the middle: dead centre reads as sitting low under a
+    // header.
+    return Align(
+      alignment: const Alignment(0, -0.33),
       child: SingleChildScrollView(
         padding: r.screenPadding,
         child: Column(

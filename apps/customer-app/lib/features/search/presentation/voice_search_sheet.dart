@@ -17,11 +17,41 @@ final SpeechToText _speech = SpeechToText();
 /// sheets, so it hides itself meanwhile.
 final voiceSearchOpen = ValueNotifier<bool>(false);
 
+/// Looked up once: asking for every language on each tap delayed the start.
+String? _cachedLocaleId;
+
+/// Indian English reads local names better than the US default.
+Future<String?> _localeId() async {
+  if (_cachedLocaleId != null) return _cachedLocaleId;
+  final system = await _speech.systemLocale();
+  var id = system?.localeId;
+  if (id != null && id.startsWith('en')) {
+    for (final locale in await _speech.locales()) {
+      if (locale.localeId.replaceAll('-', '_') == 'en_IN') {
+        id = locale.localeId;
+        break;
+      }
+    }
+  }
+  return _cachedLocaleId = id;
+}
+
 /// Listens to the user and returns what they said, or null if they cancelled.
 ///
 /// The system asks for microphone and speech permission on the first use.
 class VoiceSearchSheet extends StatefulWidget {
   const VoiceSearchSheet({super.key});
+
+  /// Gets the recognizer ready ahead of the first tap, so the first words
+  /// aren't lost. Does nothing until permission is granted: it never prompts.
+  static Future<void> warmUp() async {
+    try {
+      if (!await _speech.hasPermission) return;
+      if (await _speech.initialize()) await _localeId();
+    } catch (_) {
+      // The sheet reports problems when it is opened.
+    }
+  }
 
   static Future<String?> show(BuildContext context) {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -52,6 +82,7 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet>
   _Phase _phase = _Phase.starting;
   String _words = '';
   Timer? _closeTimer;
+  Timer? _silenceTimer;
 
   @override
   void initState() {
@@ -64,6 +95,7 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _closeTimer?.cancel();
+    _silenceTimer?.cancel();
     _speech
       ..statusListener = null
       ..errorListener = null
@@ -87,6 +119,7 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet>
   Future<void> _start() async {
     _setPhase(_Phase.starting);
     _words = '';
+    _silenceTimer?.cancel();
     try {
       final ready = await _speech.initialize();
       if (!mounted) return;
@@ -98,24 +131,36 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet>
       }
       _speech
         ..statusListener = _onStatus
-        ..errorListener = ((_) => _finish());
+        ..errorListener = ((_) => _finish(failed: true));
       final localeId = await _localeId();
       if (!mounted) return;
       await _speech.listen(
         onResult: (result) {
-          if (!mounted || _phase != _Phase.listening) return;
+          // Words can arrive before `listen` returns; don't drop them.
+          if (!mounted || !_isHearing) return;
           setState(() => _words = result.recognizedWords);
-          if (result.finalResult) _finish();
+          if (result.finalResult) {
+            _finish(failed: true);
+          } else if (_words.trim().isNotEmpty) {
+            // Search soon after the shopper stops talking.
+            _silenceTimer?.cancel();
+            _silenceTimer = Timer(
+              const Duration(milliseconds: 1300),
+              () => _finish(failed: true),
+            );
+          }
         },
         listenOptions: SpeechListenOptions(
           listenMode: ListenMode.search,
           cancelOnError: true,
           localeId: localeId,
-          pauseFor: const Duration(milliseconds: 1500),
+          // Time to start talking; the end of speech is timed above.
+          pauseFor: const Duration(seconds: 5),
           listenFor: const Duration(seconds: 15),
         ),
       );
-      if (!mounted) return;
+      // A quick speaker may already have finished.
+      if (!mounted || _phase != _Phase.starting) return;
       _setPhase(_Phase.listening);
       unawaited(HapticFeedback.lightImpact());
     } on Exception {
@@ -123,28 +168,21 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet>
     }
   }
 
-  /// Indian English reads local names better than the US default.
-  Future<String?> _localeId() async {
-    final system = await _speech.systemLocale();
-    final id = system?.localeId;
-    if (id == null || !id.startsWith('en')) return id;
-    final locales = await _speech.locales();
-    for (final locale in locales) {
-      if (locale.localeId.replaceAll('-', '_') == 'en_IN') {
-        return locale.localeId;
-      }
-    }
-    return id;
-  }
-
   void _onStatus(String status) {
     if (status == SpeechToText.doneStatus) _finish();
   }
 
+  bool get _isHearing =>
+      _phase == _Phase.starting || _phase == _Phase.listening;
+
   /// Sends the words back, or offers another try when nothing was heard.
-  void _finish() {
-    if (!mounted || _phase != _Phase.listening) return;
+  /// While still starting, only [failed] or heard words end the attempt, so a
+  /// late "done" from the previous one is ignored.
+  void _finish({bool failed = false}) {
+    if (!mounted || !_isHearing) return;
     final words = _words.trim();
+    if (_phase == _Phase.starting && words.isEmpty && !failed) return;
+    _silenceTimer?.cancel();
     if (words.isEmpty) {
       _setPhase(_Phase.noSpeech);
       return;
@@ -191,7 +229,8 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet>
 
   String get _hint => switch (_phase) {
     _Phase.starting => '',
-    _Phase.listening => 'Say a product, shop or place',
+    _Phase.listening =>
+      _words.isEmpty ? 'Speak now: a product, shop or place' : 'Tap to search',
     _Phase.heard => 'Searching…',
     _Phase.noSpeech => 'Tap the mic and try again',
     _Phase.denied => 'Allow Microphone and Speech Recognition in Settings',

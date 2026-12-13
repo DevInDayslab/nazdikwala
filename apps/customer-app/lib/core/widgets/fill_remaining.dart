@@ -37,7 +37,7 @@ class _FillRemainingState extends State<FillRemaining> {
     return ConstrainedBox(
       // A short screen or large text simply grows and scrolls.
       constraints: BoxConstraints(minHeight: height > 0 ? height : 0),
-      child: Center(child: widget.child),
+      child: Align(alignment: const Alignment(0, -0.33), child: widget.child),
     );
   }
 }
