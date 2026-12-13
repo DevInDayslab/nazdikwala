@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 
 import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
@@ -70,9 +69,38 @@ export type UpdateVendorInput = {
   whatsappNumber?: string;
 };
 
-function generateNazdikwalaId(): string {
-  // ponytail: was 9k numeric suffixes — integration tests exhaust UNIQUE(unique_nazdikwala_id)
-  return `NW-VN-${randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
+// Crockford Base32: no I, L, O or U.
+const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+const SHOP_NAME_PREFIXES = /^((SHRI|SRI|SHREE|NEW|THE|MS)\s+)+/;
+/** 0 is the plain ID, 1..22 are the A..Z tie-breakers. */
+const MAX_SHOP_ID_ATTEMPTS = 23;
+
+function shopNameBlock(shopName: string): string {
+  const words = shopName
+    .toUpperCase()
+    .replace(/^\s*M\/S\.?/, "")
+    .replace(/[^A-Z0-9\s]/g, "")
+    .trim()
+    .replace(SHOP_NAME_PREFIXES, "")
+    .split(/\s+/)
+    .filter(Boolean);
+
+  // Nothing Latin to use, e.g. a name written only in Devanagari.
+  if (words.length === 0) return "SHOPXX";
+  return words.join("").slice(0, 6).padEnd(6, "X");
+}
+
+/** `GX-SHARMA-543210`: shop name plus the last 6 digits of its phone. */
+export function generateGloxalShopId(
+  shopName: string,
+  phone: string,
+  collisionAttempt = 0,
+): string {
+  let last6 = phone.replace(/\D/g, "").slice(-6).padStart(6, "0");
+  if (collisionAttempt > 0) {
+    last6 = last6.slice(0, 5) + CROCKFORD[collisionAttempt + 9];
+  }
+  return `GX-${shopNameBlock(shopName)}-${last6}`;
 }
 
 export class VendorService {
@@ -204,12 +232,25 @@ export class VendorService {
     const openTime = input.openTime ?? firstOpenDay?.opensAt ?? "09:00";
     const closeTime = input.closeTime ?? firstOpenDay?.closesAt ?? "22:30";
 
+    // Set once here; renaming the shop or changing its phone keeps the ID.
+    let shopId: string | null = null;
+    for (let attempt = 0; attempt < MAX_SHOP_ID_ATTEMPTS; attempt++) {
+      const candidate = generateGloxalShopId(input.name, user.phone, attempt);
+      if (!(await this.repos.vendor.findByNazdikwalaId(candidate))) {
+        shopId = candidate;
+        break;
+      }
+    }
+    if (!shopId) {
+      throw conflict("Could not assign a Shop ID. Please contact support.");
+    }
+
     const vendor = await this.repos.vendor.createVendor({
       ownerUserId: userId,
       name: input.name.trim(),
       phone: user.phone,
       whatsappNumber: user.phone,
-      uniqueNazdikwalaId: generateNazdikwalaId(),
+      uniqueNazdikwalaId: shopId,
       categoryId,
       vendorKind: input.vendorKind ?? "SHOP",
       latitude: String(input.latitude),
