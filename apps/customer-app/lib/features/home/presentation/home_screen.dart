@@ -18,6 +18,7 @@ import '../../onboarding/application/onboarding_provider.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../application/home_scroll_peek_provider.dart';
+import '../application/home_promos_provider.dart';
 import 'widgets/home_banner_source.dart';
 import 'widgets/home_bottom_nav.dart';
 import '../../shell/presentation/main_tab_scope.dart';
@@ -94,6 +95,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _refreshNearbyShops() {
     ref.invalidate(homeAdPlacementsProvider);
+    ref.invalidate(homePromosProvider);
     return refreshDiscovery(ref);
   }
 
@@ -168,8 +170,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     BuildContext context,
     ({List<HomeSponsoredBannerData> banners, bool isLoading}) ads,
   ) {
-    // With nothing to advertise the carousel closes and the page moves up.
-    final showHero = _onDeals && (ads.isLoading || ads.banners.isNotEmpty);
+    // With no paid ads the carousel shows Gloxal's own promos, so it stays open.
+    final showHero = _onDeals;
     return HomeHeroDelegate.of(
       context,
       showBanner: showHero,
@@ -180,6 +182,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: Builder(
               builder: (context) => HomeSponsoredBanner(
                 banners: ads.banners,
+                promos: ref.watch(homePromosProvider).value ?? const [],
                 isLoading: ads.isLoading,
                 headerInset: headerInset,
                 // The slides keep their size while hidden on other tabs.

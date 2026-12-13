@@ -10,6 +10,7 @@ import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../ads/application/ad_provider.dart';
+import '../../application/home_promos_provider.dart';
 import '../../data/home_feed_models.dart';
 import 'home_card_image.dart';
 
@@ -18,12 +19,16 @@ class HomeSponsoredBanner extends ConsumerStatefulWidget {
     super.key,
     required this.banners,
     this.isLoading = false,
+    this.promos = const [],
     required this.headerInset,
     required this.contentHeight,
     this.active = true,
     this.color,
     this.scrimHeight,
   });
+
+  /// Admin-managed promos, shown when there are no paid [banners].
+  final List<HomePromo> promos;
 
   /// Written with the current slide's colour, blended while swiping.
   final ValueNotifier<Color>? color;
@@ -64,9 +69,29 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
   late final ValueNotifier<Color> _color =
       widget.color ?? ValueNotifier(AppColors.navy);
 
-  Color _slideColor(int page) => widget.banners.isEmpty
-      ? _houseSlides[page % _houseSlides.length].background
-      : AppColors.navy;
+  /// Gloxal's own slides: the admin's, else the ones built into the app.
+  static List<_HouseSlideData> _ownSlides(List<HomePromo> promos) =>
+      promos.isEmpty
+      ? _houseSlides
+      : [
+          for (final promo in promos)
+            _HouseSlideData(
+              imageUrl: promo.imageUrl,
+              background: promo.background,
+              label: promo.title,
+              route: promo.link,
+            ),
+        ];
+
+  static int _countFor(HomeSponsoredBanner banner) => banner.banners.isEmpty
+      ? _ownSlides(banner.promos).length
+      : banner.banners.length;
+
+  Color _slideColor(int page) {
+    if (widget.banners.isNotEmpty) return AppColors.navy;
+    final slides = _ownSlides(widget.promos);
+    return slides[page % slides.length].background;
+  }
 
   void _updateColor() {
     if (!mounted || widget.isLoading) return;
@@ -81,8 +106,7 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
     )!;
   }
 
-  int get _slideCount =>
-      widget.banners.isEmpty ? _houseSlides.length : widget.banners.length;
+  int get _slideCount => _countFor(widget);
 
   bool get _loops => _slideCount > 1;
 
@@ -104,10 +128,7 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.active != widget.active) _startAutoPlay();
     WidgetsBinding.instance.addPostFrameCallback((_) => _updateColor());
-    final oldCount = oldWidget.banners.isEmpty
-        ? _houseSlides.length
-        : oldWidget.banners.length;
-    if (oldCount == _slideCount) return;
+    if (_countFor(oldWidget) == _slideCount) return;
     _index = 0;
     _page = _loops ? _slideCount * (_loopMultiplier ~/ 2) : 0;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -163,7 +184,8 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
     final banners = widget.banners;
     // No paid ads for this area: show Gloxal's own promos instead so the
     // carousel slot is never empty.
-    final slideCount = banners.isEmpty ? _houseSlides.length : banners.length;
+    final ownSlides = _ownSlides(widget.promos);
+    final slideCount = _slideCount;
     final contentPadding = EdgeInsets.only(top: widget.headerInset);
 
     return SizedBox(
@@ -200,7 +222,7 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
                       final index = page % slideCount;
                       if (banners.isEmpty) {
                         return _HouseSlide(
-                          data: _houseSlides[index],
+                          data: ownSlides[index],
                           contentPadding: contentPadding,
                         );
                       }
@@ -477,18 +499,21 @@ class _Dot extends StatelessWidget {
 /// Replace the file to change the slide.
 class _HouseSlideData {
   const _HouseSlideData({
-    required this.art,
+    this.art,
+    this.imageUrl,
     required this.background,
     required this.label,
     required this.route,
   });
 
-  final String art;
+  /// A bundled asset, or [imageUrl] for one uploaded in the admin panel.
+  final String? art;
+  final String? imageUrl;
   final Color background;
 
   /// Read by screen readers in place of the text in the artwork.
   final String label;
-  final String route;
+  final String? route;
 }
 
 const _houseSlides = [
@@ -524,18 +549,32 @@ class _HouseSlide extends StatelessWidget {
       button: true,
       label: data.label,
       child: GestureDetector(
-        onTap: () => context.push(data.route),
+        onTap: data.route == null ? null : () => context.push(data.route!),
         child: Padding(
           padding: contentPadding,
           child: ColoredBox(
             color: data.background,
-            child: Image.asset(
-              data.art,
-              fit: BoxFit.contain,
-              alignment: Alignment.bottomCenter,
-              filterQuality: FilterQuality.medium,
-              gaplessPlayback: true,
-            ),
+            child: data.art != null
+                ? Image.asset(
+                    data.art!,
+                    fit: BoxFit.contain,
+                    alignment: Alignment.bottomCenter,
+                    filterQuality: FilterQuality.medium,
+                    gaplessPlayback: true,
+                  )
+                : Align(
+                    alignment: Alignment.bottomCenter,
+                    child: LayoutBuilder(
+                      // Uploaded art has the same shape as the bundled art.
+                      builder: (context, box) => cachedRemoteImage(
+                        context: context,
+                        url: data.imageUrl!,
+                        width: box.maxWidth,
+                        height: box.maxWidth * 480 / 1170,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
           ),
         ),
       ),

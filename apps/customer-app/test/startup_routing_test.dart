@@ -135,6 +135,20 @@ void main() {
       );
     });
 
+    test('leaves the login screens alone until the sign-in is recorded', () {
+      for (final path in [AppRoutes.welcome, AppRoutes.otp]) {
+        expect(
+          redirectForAuthGuard(
+            path: path,
+            onboarding: const OnboardingState(),
+            accessToken: 'token',
+            useApi: true,
+          ),
+          isNull,
+        );
+      }
+    });
+
     test('keeps splash unredirected', () {
       expect(
         redirectForAuthGuard(

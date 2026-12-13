@@ -78,6 +78,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       }
     }
 
+    // A token without the sign-in flag (an interrupted login) left orders and
+    // checkout asking a signed-in user to sign in.
+    if (AppConfig.useApi && hasSession && !onboarding.isAuthenticated) {
+      await ref.read(onboardingProvider.notifier).markAuthenticated();
+    }
+
     if (!mounted) return;
     final destination = resolvePostSplashLocation(
       onboarding: ref.read(onboardingProvider),

@@ -99,6 +99,14 @@ String? redirectForAuthGuard({
     return AppRoutes.welcome;
   }
 
+  // The token is saved a moment before the sign-in is recorded. Until then the
+  // login screen owns navigation: redirecting here flashed the name screen at
+  // returning users and disposed the screen before it recorded the sign-in.
+  if (!onboarding.isAuthenticated &&
+      (path == AppRoutes.welcome || path == AppRoutes.otp)) {
+    return null;
+  }
+
   if (onboarding.fullName.trim().isEmpty) {
     if (path == AppRoutes.name) return null;
     if (path == AppRoutes.welcome || path == AppRoutes.otp) {

@@ -112,6 +112,7 @@ flutter:
     - assets/images/home/hero/
     - assets/images/onboarding/
     - assets/images/categories/
+    - assets/images/empty/
     - assets/config/
 
   # An image asset can refer to one or more resolution-specific "variants", see

@@ -23,6 +23,7 @@ import 'features/catalog/application/catalog_provider.dart';
 import 'features/discovery/application/discovery_provider.dart';
 import 'features/notifications/data/fcm_runtime.dart';
 import 'features/onboarding/application/onboarding_provider.dart';
+import 'features/home/application/home_promos_provider.dart';
 import 'features/profile/application/profile_provider.dart';
 
 Future<void> main() async {
@@ -106,6 +107,7 @@ class _CustomerAppState extends ConsumerState<CustomerApp>
     ref.invalidate(vendorShopCatalogueProvider);
     ref.invalidate(productDetailProvider);
     ref.invalidate(homeAdPlacementsProvider);
+    ref.invalidate(homePromosProvider);
     ref.invalidate(searchAdPlacementsProvider);
     ref.invalidate(categoryAdPlacementsProvider);
   }

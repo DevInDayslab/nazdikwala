@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_connectivity_recovery.dart';
 import '../../../core/routing/app_back.dart';
+import '../../../core/routing/popup_observer.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../cart/application/cart_provider.dart';
@@ -216,25 +217,47 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Same slot as View cart; above it when both apply.
-                    if (showCart && showActiveOrderPeek && activeOrder != null)
-                      Dismissible(
-                        key: ValueKey<String>(
-                          'home-order-peek-${activeOrder.id}',
-                        ),
-                        onDismissed: (_) => ref
-                            .read(homeActiveOrderPeekDismissedProvider.notifier)
-                            .dismiss(activeOrder.id),
-                        child: HomeActiveOrderPeekBar(
-                          order: activeOrder,
-                          onOpen: () => openOrderDetail(activeOrder.id),
-                        ),
+                    // Like the tab bar, the floating bars step aside for dialogs
+                    // and sheets.
+                    ValueListenableBuilder<int>(
+                      valueListenable: openPopups,
+                      builder: (context, popups, bars) => Visibility(
+                        visible: popups == 0,
+                        maintainState: true,
+                        child: bars!,
                       ),
-                    FloatingCartPill(
-                      itemCount: showCart ? cart.totalItemCount : 0,
-                      priceLabel: CartFormatters.inr(cart.subtotal),
-                      imageUrls: [for (final item in cart.items) item.imageUrl],
-                      onTap: () => goToCart(context),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Same slot as View cart; above it when both apply.
+                          if (showCart &&
+                              showActiveOrderPeek &&
+                              activeOrder != null)
+                            Dismissible(
+                              key: ValueKey<String>(
+                                'home-order-peek-${activeOrder.id}',
+                              ),
+                              onDismissed: (_) => ref
+                                  .read(
+                                    homeActiveOrderPeekDismissedProvider
+                                        .notifier,
+                                  )
+                                  .dismiss(activeOrder.id),
+                              child: HomeActiveOrderPeekBar(
+                                order: activeOrder,
+                                onOpen: () => openOrderDetail(activeOrder.id),
+                              ),
+                            ),
+                          FloatingCartPill(
+                            itemCount: showCart ? cart.totalItemCount : 0,
+                            priceLabel: CartFormatters.inr(cart.subtotal),
+                            imageUrls: [
+                              for (final item in cart.items) item.imageUrl,
+                            ],
+                            onTap: () => goToCart(context),
+                          ),
+                        ],
+                      ),
                     ),
                     nav,
                   ],

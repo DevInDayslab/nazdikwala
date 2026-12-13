@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../profile/presentation/widgets/profile_widgets.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/theme/app_text.dart';
@@ -187,7 +187,6 @@ class MessagesEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final r = context.r;
     final title = isSearchResult
         ? 'No chats match your search'
         : filter == MessagesFilter.all
@@ -197,49 +196,10 @@ class MessagesEmptyState extends StatelessWidget {
         ? 'Try a different keyword or clear your search.'
         : 'Messages from sellers, order updates and support will appear here.';
 
-    return Center(
-      child: Padding(
-        padding: r.screenPadding,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: r.rw(88),
-              height: r.rw(88),
-              decoration: BoxDecoration(
-                color: AppColors.homeNavActive.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                LucideIcons.messagesSquare,
-                size: r.sp(36),
-                color: AppColors.homeNavActive,
-              ),
-            ),
-            VGapPx(20),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.figtree(
-                fontSize: r.sp(17),
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            VGapPx(8),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.figtree(
-                fontSize: r.sp(13),
-                fontWeight: FontWeight.w400,
-                color: AppColors.textMuted,
-                height: 1.45,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return ProfileEmptyState(
+      title: title,
+      subtitle: subtitle,
+      icon: LucideIcons.messageCircle,
     );
   }
 }
