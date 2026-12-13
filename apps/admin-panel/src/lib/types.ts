@@ -97,6 +97,12 @@ export type OrderSummary = {
 
 export type Report = {
   id: string;
+  story: {
+    id: string;
+    removed: boolean;
+    text?: string | null;
+    imageUrl?: string | null;
+  } | null;
   reporterUserId: string;
   vendorId: string | null;
   productId: string | null;

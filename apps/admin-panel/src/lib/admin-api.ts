@@ -459,6 +459,10 @@ export function resolveReport(
   });
 }
 
+export function removeStory(storyId: string) {
+  return apiRequest(`/admin/stories/${storyId}`, { method: "DELETE" });
+}
+
 export function fetchSettings() {
   return apiRequest<{
     apiEnv: string;

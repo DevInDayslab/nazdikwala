@@ -56,6 +56,7 @@ import {
   orderIdParamsSchema,
   reportIdParamsSchema,
   reportResolveBodySchema,
+  storyIdParamsSchema,
   userIdParamsSchema,
   vendorIdParamsSchema,
 } from "../validators/index.js";
@@ -913,6 +914,15 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         body.status,
         body.adminNotes,
       );
+    },
+  );
+
+  app.delete(
+    "/admin/stories/:storyId",
+    { preHandler: [...adminAuth, validateParams(storyIdParamsSchema)] },
+    async (request) => {
+      const { storyId } = request.params as { storyId: string };
+      return services.admin.removeStory(storyId);
     },
   );
 

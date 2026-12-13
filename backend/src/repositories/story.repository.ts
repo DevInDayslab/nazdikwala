@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -54,6 +54,20 @@ export class StoryRepository {
           .where(live)
       : query.where(live);
     return filtered.orderBy(asc(stories.createdAt));
+  }
+
+  async findByIds(ids: string[]) {
+    if (ids.length === 0) return [];
+    return this.db.select().from(stories).where(inArray(stories.id, ids));
+  }
+
+  /** Admin take-down: any shop's story. */
+  async remove(storyId: string) {
+    const rows = await this.db
+      .delete(stories)
+      .where(eq(stories.id, storyId))
+      .returning({ id: stories.id });
+    return rows.length > 0;
   }
 
   async delete(vendorId: string, storyId: string) {
