@@ -18,5 +18,6 @@ export function generateRefreshToken(): string {
 
 export function generateOrderNumber(): string {
   const suffix = randomInt(1000, 9999);
-  return `NW-${Date.now()}-${suffix}`;
+  // GXO = Gloxal order. Orders placed earlier keep their NW- numbers.
+  return `GXO-${Date.now()}-${suffix}`;
 }
