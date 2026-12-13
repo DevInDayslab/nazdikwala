@@ -37,6 +37,7 @@ import 'widgets/explore_feed_widgets.dart';
 import 'widgets/explore_grid.dart';
 import 'widgets/explore_header.dart';
 import 'widgets/search_body.dart';
+import '../../stories/presentation/story_widgets.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -50,6 +51,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
   ExploreChipId _selectedChip = ExploreChipId.all;
+  bool _following = false;
   bool _didPrimeGeo = false;
 
   /// Optimistic favourite state while a toggle is in flight or just done.
@@ -293,6 +295,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                     selectedIndex: ExploreChipId.values.indexOf(_selectedChip),
                     searchBar: searchBar,
                     extent: ExploreHeaderDelegate.extentFor(context),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([_controller, _focusNode]),
+                    builder: (context, _) =>
+                        _controller.text.trim().isEmpty && !_focusNode.hasFocus
+                        ? ExploreStoriesHeader(
+                            following: _following,
+                            onChanged: (value) =>
+                                setState(() => _following = value),
+                          )
+                        : const SizedBox.shrink(),
                   ),
                 ),
                 if (isPremium)

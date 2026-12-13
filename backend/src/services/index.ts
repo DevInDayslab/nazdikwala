@@ -42,6 +42,8 @@ import {
   VisualSearchService,
 } from "./platform.service.js";
 
+import { StoryService } from "./story.service.js";
+
 export function createServices(
   repos: Repositories,
   config: Env,
@@ -107,6 +109,7 @@ export function createServices(
   const orderScheduler = new OrderSchedulerService(repos, notificationDispatch);
   const device = new DeviceService(repos);
   const report = new ReportService(repos);
+  const story = new StoryService(repos);
   const masterCatalog = new MasterCatalogService(repos);
   const billingBabaIntegration =
     config.integration && db && config.databaseUrl
@@ -149,6 +152,7 @@ export function createServices(
     orderScheduler,
     device,
     report,
+    story,
     ads,
     masterCatalog,
     billingBaba,

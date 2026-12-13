@@ -20,6 +20,7 @@ enum StoreMenuItem {
   bookings,
   postJob,
   postedJobs,
+  stories,
   growthAds,
   offersHappyHour,
   preferences,
@@ -150,6 +151,16 @@ class StoreScreen extends StatelessWidget {
                   _MenuSection(
                     title: 'MARKETING',
                     children: [
+                      _StoreMenuTile(
+                        key: const Key('store_menu_stories'),
+                        title: 'Stories',
+                        subtitle: 'Share updates for 24 hours',
+                        icon: LucideIcons.circlePlus,
+                        iconColor: const Color(0xFFC2410C),
+                        iconBackground: const Color(0xFFFFEDD5),
+                        onTap: () => onMenuItemTap?.call(StoreMenuItem.stories),
+                      ),
+                      VGapPx(10),
                       _StoreMenuTile(
                         key: const Key('store_menu_post_job'),
                         title: 'Post a Job',

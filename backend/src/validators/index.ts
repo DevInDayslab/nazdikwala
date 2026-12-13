@@ -1057,3 +1057,28 @@ export const adminBroadcastBodySchema = z.object({
   title: z.string().trim().min(1).max(255),
   body: z.string().trim().min(1).max(2000),
 });
+
+const storyText = z.string().trim().max(280);
+
+export const createStoryBodySchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("text"),
+    text: storyText.min(1),
+    bgColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+  }),
+  z.object({
+    type: z.literal("image"),
+    // Only our own uploads, never a link to somewhere else.
+    imageUrl: z.string().regex(/^\/v1\/media\/[0-9a-f-]{36}\/content$/),
+    text: storyText.optional(),
+  }),
+]);
+
+export const storyIdParamsSchema = z.object({ storyId: z.string().uuid() });
+
+export const storyFeedQuerySchema = z.object({
+  following: z.enum(["true", "false"]).optional(),
+  lat: z.coerce.number().min(-90).max(90).optional(),
+  lng: z.coerce.number().min(-180).max(180).optional(),
+  radiusMeters: z.coerce.number().int().min(100).max(50000).optional(),
+});

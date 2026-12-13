@@ -89,6 +89,9 @@ import {
   createTableBookingBodySchema,
   deviceRegisterBodySchema,
   reportCreateBodySchema,
+  createStoryBodySchema,
+  storyFeedQuerySchema,
+  storyIdParamsSchema,
   serviceBookingCreateBodySchema,
   serviceBookingStatusBodySchema,
   tableBookingStatusBodySchema,
@@ -2198,6 +2201,72 @@ export async function registerV1Routes(app: FastifyInstance) {
       const user = (request as AuthenticatedRequest).user;
       const { bookingId } = request.params as { bookingId: string };
       return services.verticals.cancelCustomerTableBooking(user.id, bookingId);
+    },
+  );
+
+  app.get(
+    "/stories",
+    {
+      preHandler: [optionalAuthenticate, validateQuery(storyFeedQuerySchema)],
+    },
+    async (request) => {
+      const { following, ...query } = request.query as {
+        following?: "true" | "false";
+        lat?: number;
+        lng?: number;
+        radiusMeters?: number;
+      };
+      const user = (request as Partial<AuthenticatedRequest>).user;
+      return {
+        data: await services.story.feed({
+          ...query,
+          following: following === "true",
+          userId: user?.id,
+        }),
+      };
+    },
+  );
+
+  app.get(
+    "/vendors/me/stories",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return { data: await services.story.listOwn(user.id) };
+    },
+  );
+
+  app.post(
+    "/vendors/me/stories",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(createStoryBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.story.create(
+        user.id,
+        request.body as Parameters<typeof services.story.create>[1],
+      );
+    },
+  );
+
+  app.delete(
+    "/vendors/me/stories/:storyId",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(storyIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { storyId } = request.params as { storyId: string };
+      return services.story.delete(user.id, storyId);
     },
   );
 

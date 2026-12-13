@@ -76,6 +76,8 @@ dependencies:
   cupertino_native: ^0.1.1
   speech_to_text: ^7.5.0
   smart_auth: ^4.0.1
+  story_view: ^0.16.6
+  flutter_cache_manager: ^3.4.2
 
 dev_dependencies:
   flutter_test:

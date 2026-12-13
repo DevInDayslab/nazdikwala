@@ -14,13 +14,17 @@ const int maxImportSidePx = 1920;
 /// Android gallery picks often reuse a cache filename. [Image.file] caches by
 /// path, so a reused name shows the previous bitmap — frequently a Recents
 /// screenshot of this app.
-Future<String> importPickedImage(String sourcePath) async {
+Future<String> importPickedImage(
+  String sourcePath, {
+  int maxSide = maxImportSidePx,
+  int quality = 90,
+}) async {
   final bytes = await File(sourcePath).readAsBytes();
   final decoded = img.decodeImage(bytes);
   if (decoded == null) {
     throw StateError('Could not decode this photo');
   }
-  return writeTempJpeg(limitMaxSide(decoded, maxImportSidePx));
+  return writeTempJpeg(limitMaxSide(decoded, maxSide), quality: quality);
 }
 
 img.Image limitMaxSide(img.Image image, int maxSide) {
@@ -41,8 +45,8 @@ img.Image limitMaxSide(img.Image image, int maxSide) {
   );
 }
 
-Future<String> writeTempJpeg(img.Image image) async {
-  final outBytes = Uint8List.fromList(img.encodeJpg(image, quality: 90));
+Future<String> writeTempJpeg(img.Image image, {int quality = 90}) async {
+  final outBytes = Uint8List.fromList(img.encodeJpg(image, quality: quality));
   final dir = await getTemporaryDirectory();
   final out = File(
     '${dir.path}/nw_picked_${DateTime.now().microsecondsSinceEpoch}.jpg',
