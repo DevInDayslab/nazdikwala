@@ -838,7 +838,7 @@ class _ShopProductsBody extends ConsumerWidget {
           onSeeAll: isLoading ? null : onViewAll,
           padding: r.screenPadding.copyWith(top: 0, bottom: 0),
         ),
-        VGapPx(2),
+        VGapPx(12),
         if (chips != null) ...[chips!, VGapPx(12)],
         if (isLoading)
           const _ShopProductsSkeleton()

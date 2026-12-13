@@ -276,7 +276,7 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
                       );
                     },
                   ),
-                  if (servicesAsync.isLoading)
+                  if (servicesAsync.isLoading && !vendorsAsync.isLoading)
                     const SkeletonListBody()
                   else if (!canBook && vendors.isNotEmpty)
                     Padding(

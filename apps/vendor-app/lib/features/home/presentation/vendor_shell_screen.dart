@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/vendor_error_state.dart';
 import '../../../core/widgets/logout_dialog.dart';
 import '../../auth/application/vendor_logout.dart';
 import '../../../core/cache/shop_image_memory_cache.dart';
@@ -31,6 +32,7 @@ import '../../integrations/billing_baba/application/billing_baba_integration_pro
 import '../../integrations/billing_baba/presentation/billing_baba_integration_screen.dart';
 import '../../jobs/presentation/post_job_screen.dart';
 import '../../jobs/presentation/vendor_posted_jobs_screen.dart';
+import '../../stories/presentation/vendor_stories_screen.dart';
 import '../../messages/application/messages_provider.dart';
 import '../../messages/domain/message_thread.dart';
 import '../../messages/domain/vendor_conversation.dart';
@@ -577,6 +579,10 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
         _openPostJob();
       case StoreMenuItem.postedJobs:
         _openPostedJobs();
+      case StoreMenuItem.stories:
+        Navigator.of(context).push<void>(
+          MaterialPageRoute(builder: (_) => const VendorStoriesScreen()),
+        );
       case StoreMenuItem.growthAds:
         _openGrowthAds();
       case StoreMenuItem.offersHappyHour:
@@ -1067,27 +1073,10 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
         return dashboardAsync.when(
           skipLoadingOnReload: true,
           loading: () => const _DashboardSkeleton(),
-          error: (error, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'Could not load dashboard',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(error.toString(), textAlign: TextAlign.center),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () =>
-                        ref.read(dashboardProvider.notifier).refresh(),
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
-            ),
+          error: (error, _) => VendorErrorState(
+            title: 'Could not load dashboard',
+            error: error,
+            onRetry: () => ref.read(dashboardProvider.notifier).refresh(),
           ),
           data: (dashboard) => VendorDashboardScreen(
             shopName: shopName,
@@ -1117,27 +1106,10 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
         return ordersAsync.when(
           skipLoadingOnReload: true,
           loading: () => const _OrdersTabSkeleton(),
-          error: (error, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'Could not load orders',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(error.toString(), textAlign: TextAlign.center),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () =>
-                        ref.read(ordersProvider.notifier).refresh(),
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
-            ),
+          error: (error, _) => VendorErrorState(
+            title: 'Could not load orders',
+            error: error,
+            onRetry: () => ref.read(ordersProvider.notifier).refresh(),
           ),
           data: (orders) => OrdersScreen(
             pendingOrders: orders.pending,

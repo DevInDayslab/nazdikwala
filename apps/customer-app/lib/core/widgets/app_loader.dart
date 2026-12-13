@@ -83,17 +83,21 @@ class _RenderScreenCentre extends RenderShiftedBox {
   set screenHeight(double value) {
     if (value == _screenHeight) return;
     _screenHeight = value;
-    markNeedsPaint();
+    markNeedsLayout();
   }
 
   @override
   void performLayout() {
     final child = this.child!
       ..layout(constraints.loosen(), parentUsesSize: true);
+    // A scrolling list gives no height to centre in, which would pin the ring
+    // to the top; take enough to reach the middle of the screen.
     size = constraints.constrain(
       Size(
         constraints.hasBoundedWidth ? double.infinity : child.size.width,
-        constraints.hasBoundedHeight ? double.infinity : child.size.height,
+        constraints.hasBoundedHeight
+            ? double.infinity
+            : math.max(child.size.height, _screenHeight * 0.55),
       ),
     );
     (child.parentData! as BoxParentData).offset = Alignment.center.alongOffset(
