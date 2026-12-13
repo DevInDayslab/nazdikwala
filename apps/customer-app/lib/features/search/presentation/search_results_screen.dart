@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -19,6 +17,7 @@ import '../../profile/application/profile_provider.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../application/search_provider.dart';
 import '../data/search_models.dart';
+import 'widgets/search_discovery_pane.dart';
 
 /// Search on a page of its own: type or speak, results fill the screen.
 class SearchResultsScreen extends ConsumerStatefulWidget {
@@ -131,7 +130,25 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
       valueListenable: _controller,
       builder: (context, value, _) {
         final query = value.text.trim();
-        if (query.isEmpty) return _Recents(onSelected: _submit);
+        if (query.isEmpty) {
+          return SearchDiscoveryPane(
+            params: exploreDiscoveryParams,
+            onQuery: _submit,
+            onCategory: (category) {
+              final route = category.route;
+              if (route != null) {
+                context.push(route);
+              } else if (category.query case final next?) {
+                _submit(next);
+              }
+            },
+            onSeeAllSellers: () => context.push(
+              ref.read(isPremiumProvider)
+                  ? AppRoutes.shopsNearYou
+                  : AppRoutes.profilePremium,
+            ),
+          );
+        }
 
         return Consumer(
           builder: (context, ref, _) {
@@ -176,95 +193,6 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
           },
         );
       },
-    );
-  }
-}
-
-/// Past searches, or a hint when there are none yet.
-class _Recents extends ConsumerWidget {
-  const _Recents({required this.onSelected});
-
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final r = context.r;
-    final recents = ref.watch(searchProvider).recentSearches;
-    final style = GoogleFonts.figtree(
-      fontSize: r.sp(14),
-      color: AppColors.textPrimary,
-    );
-
-    if (recents.isEmpty) {
-      return Padding(
-        padding: EdgeInsets.all(r.rw(32)),
-        child: Text(
-          'Search for a product, shop or place',
-          textAlign: TextAlign.center,
-          style: style.copyWith(color: AppColors.textSecondary),
-        ),
-      );
-    }
-
-    return SingleChildScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.fromLTRB(r.rw(20), r.rh(12), r.rw(20), r.rh(24)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Recent searches',
-                  style: style.copyWith(
-                    fontSize: r.sp(16),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              TextButton(
-                key: const Key('search-recents-clear'),
-                onPressed: () =>
-                    ref.read(searchProvider.notifier).clearRecents(),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.brandOrange,
-                  padding: EdgeInsets.zero,
-                  alignment: Alignment.centerRight,
-                  textStyle: style.copyWith(fontWeight: FontWeight.w700),
-                ),
-                child: const Text('Clear'),
-              ),
-            ],
-          ),
-          VGapPx(4),
-          Wrap(
-            spacing: r.rw(10),
-            runSpacing: r.rw(4),
-            children: [
-              for (final query in recents)
-                ActionChip(
-                  avatar: const Icon(
-                    LucideIcons.history,
-                    color: AppColors.textSecondary,
-                  ),
-                  label: Text(query, overflow: TextOverflow.ellipsis),
-                  labelStyle: style.copyWith(fontSize: r.sp(13)),
-                  backgroundColor: AppColors.surface,
-                  side: const BorderSide(color: AppColors.border),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(r.radiusMd),
-                  ),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: r.rw(6),
-                    vertical: r.rw(8),
-                  ),
-                  onPressed: () => onSelected(query),
-                ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

@@ -9,6 +9,7 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_text.dart';
 import '../../../../core/widgets/app_chips.dart';
 import '../../../../core/widgets/app_loader.dart';
+import '../../../../core/widgets/fill_remaining.dart';
 import '../../../discovery/application/discovery_provider.dart';
 import '../../../discovery/application/discovery_radius.dart';
 import '../../../discovery/data/discovery_models.dart';
@@ -88,7 +89,17 @@ class _TopRatedTabState extends ConsumerState<TopRatedTab> {
               for (final vendor in data.vendors.take(20))
                 _VendorRow(vendor: vendor),
               if (data.vendors.isEmpty)
-                const _Empty('Nothing here yet', 'Try another category.'),
+                _category == null
+                    ? const _Empty(
+                        'No top rated places yet',
+                        'Rated shops and services near you will show up here.',
+                      )
+                    : _Empty(
+                        'Nothing in this category',
+                        'Pick another one, or look at everything nearby.',
+                        actionLabel: 'Show all',
+                        onAction: () => setState(() => _category = null),
+                      ),
             ],
           ),
         ),
@@ -156,10 +167,14 @@ class _FavouritesTabState extends ConsumerState<FavouritesTab> {
     required bool events,
   }) {
     if (!shops && !products && !events) {
-      return const ProfileEmptyState(
-        title: 'Nothing saved yet',
-        subtitle: 'Tap the heart on a shop, product or event',
-        icon: LucideIcons.heart,
+      return FillRemaining(
+        child: ProfileEmptyState(
+          title: 'Nothing saved yet',
+          subtitle: "Tap the heart on a shop, product or event and it's here.",
+          icon: LucideIcons.heart,
+          actionLabel: 'Explore nearby',
+          onAction: () => context.push(AppRoutes.shopsNearYou),
+        ),
       );
     }
     final r = context.r;
@@ -272,18 +287,21 @@ class _Title extends StatelessWidget {
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty(this.title, this.subtitle);
+  const _Empty(this.title, this.subtitle, {this.actionLabel, this.onAction});
 
   final String title;
   final String subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(top: context.r.rw(32)),
+  Widget build(BuildContext context) => FillRemaining(
     child: ProfileEmptyState(
       title: title,
       subtitle: subtitle,
       icon: LucideIcons.searchX,
+      actionLabel: actionLabel,
+      onAction: onAction,
     ),
   );
 }

@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/skeleton.dart';
+import '../../../profile/presentation/widgets/profile_widgets.dart';
 import '../../../search/data/search_models.dart';
 import '../../../search/presentation/widgets/search_premium_card.dart';
 import 'home_card_image.dart';
@@ -131,6 +132,14 @@ class HomeSearchResultsWindow extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
+              )
+            else if (results.isEmpty && fullPage)
+              Expanded(
+                child: ProfileEmptyState(
+                  icon: LucideIcons.searchX,
+                  title: 'No matches for "$query"',
+                  subtitle: 'Try a nearby shop, product, or service.',
                 ),
               )
             else if (results.isEmpty)

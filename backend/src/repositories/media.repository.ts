@@ -5,6 +5,7 @@ import type * as schema from "../db/schema/index.js";
 import {
   catalogSections,
   categories,
+  homeBanners,
   masterProducts,
   mediaAssets,
   products,
@@ -143,6 +144,11 @@ export class MediaRepository {
         .select({ id: catalogSections.id })
         .from(catalogSections)
         .where(inArray(catalogSections.imageUrl, unique))
+        .limit(1),
+      this.db
+        .select({ id: homeBanners.id })
+        .from(homeBanners)
+        .where(inArray(homeBanners.imageUrl, unique))
         .limit(1),
     ]);
     return hits.some((rows) => rows.length > 0);

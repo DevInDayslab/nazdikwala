@@ -2,6 +2,7 @@ import type { Env } from "../config/env.js";
 import type { Repositories } from "../repositories/index.js";
 import type { AuthUser } from "../types/auth.js";
 import { notFound, unauthorized, unprocessable, conflict, isPgUniqueViolation } from "../utils/errors.js";
+import { toPublicMediaUrl } from "../utils/media-url.js";
 import { serializeUser } from "../utils/serializers.js";
 import { fromMinorUnits, toMinorUnits } from "../utils/money.js";
 import { serializeMasterProductRequest } from "./platform.service.js";
@@ -977,6 +978,63 @@ export class AdminService {
       throw notFound("Category not found");
     }
     return { id: deleted.id, deleted: true };
+  }
+
+  async listHomeBanners(options: { activeOnly?: boolean } = {}) {
+    const rows = await this.repos.admin.listHomeBanners(options);
+    return {
+      data: rows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        imageUrl: toPublicMediaUrl(row.imageUrl),
+        backgroundColor: row.backgroundColor,
+        link: row.link,
+        sortOrder: row.sortOrder,
+        isActive: row.isActive,
+      })),
+    };
+  }
+
+  async createHomeBanner(input: {
+    title: string;
+    imageUrl: string;
+    backgroundColor: string;
+    link?: string | null;
+    sortOrder?: number;
+    isActive?: boolean;
+  }) {
+    const created = await this.repos.admin.createHomeBanner(input);
+    return { id: created.id };
+  }
+
+  async updateHomeBanner(
+    bannerId: string,
+    patch: {
+      title?: string;
+      imageUrl?: string;
+      backgroundColor?: string;
+      link?: string | null;
+      sortOrder?: number;
+      isActive?: boolean;
+    },
+  ) {
+    const existing = await this.repos.admin.findHomeBannerById(bannerId);
+    if (!existing) {
+      throw notFound("Banner not found");
+    }
+    await this.repos.admin.updateHomeBanner(bannerId, patch);
+    await this.dropReplacedImage(existing.imageUrl, patch.imageUrl);
+    return { id: bannerId };
+  }
+
+  async deleteHomeBanner(bannerId: string) {
+    const existing = await this.repos.admin.findHomeBannerById(bannerId);
+    if (!existing) {
+      throw notFound("Banner not found");
+    }
+    await this.repos.admin.deleteHomeBanner(bannerId);
+    await this.dropReplacedImage(existing.imageUrl, null);
+    return { id: bannerId, deleted: true };
   }
 
   async listMasterProducts(input: {

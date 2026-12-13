@@ -20,6 +20,7 @@ import {
   couponRedemptions,
   deliveryPartners,
   deliveries,
+  homeBanners,
   jobs,
   localEvents,
   masterProductRequests,
@@ -930,5 +931,43 @@ export class AdminRepository {
       .where(eq(products.id, productId))
       .returning();
     return rows[0] ?? null;
+  }
+
+  async listHomeBanners(options: { activeOnly?: boolean } = {}) {
+    return this.db
+      .select()
+      .from(homeBanners)
+      .where(options.activeOnly ? eq(homeBanners.isActive, true) : undefined)
+      .orderBy(asc(homeBanners.sortOrder), asc(homeBanners.createdAt));
+  }
+
+  async findHomeBannerById(bannerId: string) {
+    const rows = await this.db
+      .select()
+      .from(homeBanners)
+      .where(eq(homeBanners.id, bannerId))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async createHomeBanner(input: typeof homeBanners.$inferInsert) {
+    const rows = await this.db.insert(homeBanners).values(input).returning();
+    return rows[0]!;
+  }
+
+  async updateHomeBanner(
+    bannerId: string,
+    patch: Partial<typeof homeBanners.$inferInsert>,
+  ) {
+    const rows = await this.db
+      .update(homeBanners)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(eq(homeBanners.id, bannerId))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async deleteHomeBanner(bannerId: string) {
+    await this.db.delete(homeBanners).where(eq(homeBanners.id, bannerId));
   }
 }

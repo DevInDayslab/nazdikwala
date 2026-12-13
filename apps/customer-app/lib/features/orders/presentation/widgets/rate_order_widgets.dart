@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/theme/app_text.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
@@ -491,13 +492,16 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            'Rate ${widget.storeName}',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.figtree(
-              fontSize: r.sp(18),
-              fontWeight: FontWeight.w800,
-              color: AppColors.homeNavy,
+          _RatedOrderSummary(
+            orderId: widget.orderId,
+            title: Text(
+              'Rate ${widget.storeName}',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.figtree(
+                fontSize: r.sp(18),
+                fontWeight: FontWeight.w800,
+                color: AppColors.homeNavy,
+              ),
             ),
           ),
           VGapPx(6),
@@ -617,6 +621,54 @@ class _RateOrderSheetState extends ConsumerState<RateOrderSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The shop picture and what was ordered, so the rating has a clear subject.
+class _RatedOrderSummary extends ConsumerWidget {
+  const _RatedOrderSummary({required this.orderId, required this.title});
+
+  final String orderId;
+  final Widget title;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final r = context.r;
+    final active = ref.watch(ordersProvider).activeOrderById(orderId);
+    final past = ref
+        .watch(pastOrdersProvider)
+        .where((order) => order.id == orderId)
+        .firstOrNull;
+    if (active == null && past == null) return title;
+
+    final items = active?.items ?? past!.items;
+    final count = active?.itemCount ?? past?.itemCount ?? items.length;
+    final summary = items.isNotEmpty
+        ? items.map((item) => '${item.quantity} × ${item.name}').join(', ')
+        : active?.productName ?? '$count ${count == 1 ? 'item' : 'items'}';
+
+    return Column(
+      children: [
+        HomeCardImage(
+          width: r.rw(64),
+          height: r.rw(64),
+          imageColor: active?.imageColor ?? past!.imageColor,
+          placeholderIcon: active?.placeholderIcon ?? past!.placeholderIcon,
+          imageUrl: active?.imageUrl ?? past?.imageUrl,
+          borderRadius: BorderRadius.circular(r.rw(999)),
+        ),
+        VGapPx(12),
+        title,
+        VGapPx(4),
+        Text(
+          summary,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: AppText.caption(context),
+        ),
+      ],
     );
   }
 }

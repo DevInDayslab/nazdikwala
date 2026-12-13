@@ -804,25 +804,57 @@ class ProfileEmptyState extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
 
+  /// The shared illustration for this kind of empty screen. Errors keep the
+  /// plain icon.
+  String? get _illustration => switch (icon) {
+    LucideIcons.heart => 'saved',
+    LucideIcons.searchX ||
+    LucideIcons.briefcase ||
+    LucideIcons.wrench => 'not_found',
+    LucideIcons.package || LucideIcons.ticket || LucideIcons.wallet => 'orders',
+    LucideIcons.bellRing ||
+    LucideIcons.messageCircle ||
+    LucideIcons.inbox => 'inbox',
+    _ => null,
+  };
+
+  /// The illustration, or the icon until its file is added to assets.
+  Widget _art(BuildContext context) {
+    final r = context.r;
+    final badge = Container(
+      width: r.rw(84),
+      height: r.rw(84),
+      decoration: const BoxDecoration(
+        color: AppColors.navySoft,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, size: r.sp(34), color: AppColors.navy),
+    );
+    final name = _illustration;
+    if (name == null) return badge;
+    return Image.asset(
+      'assets/images/empty/$name.png',
+      height: r.rw(180),
+      fit: BoxFit.contain,
+      excludeFromSemantics: true,
+      errorBuilder: (_, _, _) => badge,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
 
-    return Center(
+    // A little above the middle: dead centre reads as sitting low under a
+    // header.
+    return Align(
+      alignment: const Alignment(0, -0.33),
       child: SingleChildScrollView(
         padding: r.screenPadding,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: r.rw(84),
-              height: r.rw(84),
-              decoration: const BoxDecoration(
-                color: AppColors.navySoft,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: r.sp(34), color: AppColors.navy),
-            ),
+            _art(context),
             VGapPx(18),
             Text(
               title,

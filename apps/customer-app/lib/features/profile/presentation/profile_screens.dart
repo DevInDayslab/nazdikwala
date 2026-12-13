@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../onboarding/application/onboarding_provider.dart';
+import '../../../core/widgets/fill_remaining.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/location/save_chosen_place.dart';
 import '../../../core/location/place_suggestion.dart';
@@ -197,13 +198,18 @@ class SavedList extends ConsumerWidget {
     final cart = ref.watch(cartProvider);
     final r = context.r;
     final showFavorites = AppConfig.useApi && !products;
+    // Inside another scroll view the empty state has to make its own height.
+    Widget centred(Widget child) =>
+        embedded ? FillRemaining(child: child) : child;
 
     return showFavorites
         ? (favorites.isEmpty
-              ? const ProfileEmptyState(
-                  title: 'No saved shops yet',
-                  subtitle: 'Favorite nearby shops and find them here',
-                  icon: LucideIcons.heart,
+              ? centred(
+                  const ProfileEmptyState(
+                    title: 'No saved shops yet',
+                    subtitle: 'Favorite nearby shops and find them here',
+                    icon: LucideIcons.heart,
+                  ),
                 )
               : ListView.separated(
                   padding: EdgeInsets.fromLTRB(
@@ -232,10 +238,12 @@ class SavedList extends ConsumerWidget {
                   },
                 ))
         : (wishlist.isEmpty
-              ? const ProfileEmptyState(
-                  title: 'Your wishlist is empty',
-                  subtitle: 'Save products you like and find them here',
-                  icon: LucideIcons.heart,
+              ? centred(
+                  const ProfileEmptyState(
+                    title: 'Your wishlist is empty',
+                    subtitle: 'Save products you like and find them here',
+                    icon: LucideIcons.heart,
+                  ),
                 )
               : LayoutBuilder(
                   builder: (context, constraints) {

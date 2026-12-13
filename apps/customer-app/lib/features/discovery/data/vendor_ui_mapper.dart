@@ -303,7 +303,8 @@ abstract final class VendorUiMapper {
     'pg-rooms': 'assets/images/categories/pg-rooms.webp',
     'stationery-books': 'assets/images/categories/stationery-books.webp',
     'ac-appliance-repair': 'assets/images/categories/ac-appliance-repair.webp',
-    'carpenters-furniture': 'assets/images/categories/carpenters-furniture.webp',
+    'carpenters-furniture':
+        'assets/images/categories/carpenters-furniture.webp',
     'cleaning-pest-control':
         'assets/images/categories/cleaning-pest-control.webp',
     'cooks-catering': 'assets/images/categories/cooks-catering.webp',

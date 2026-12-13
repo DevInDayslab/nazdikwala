@@ -18,6 +18,7 @@ const NAV_ITEMS = [
   { href: "/admin/payments", label: "Payments" },
   { href: "/admin/delivery", label: "Delivery" },
   { href: "/admin/ads", label: "Ads" },
+  { href: "/admin/banners", label: "Home banners" },
   { href: "/admin/coupons", label: "Coupons" },
   { href: "/admin/catalogue", label: "Catalogue" },
   { href: "/admin/catalogue?tab=listings", label: "Custom listings" },

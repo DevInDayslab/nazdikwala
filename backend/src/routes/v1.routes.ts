@@ -3234,6 +3234,10 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
   );
 
+  app.get("/home-banners", async () =>
+    services.admin.listHomeBanners({ activeOnly: true }),
+  );
+
   app.get(
     "/ads/placements/home",
     {
