@@ -31,12 +31,16 @@ class HomePromoCards extends StatelessWidget {
     final r = context.r;
     final count = nearYouStoreCount;
     final radiusKm = kHomeDiscoveryRadiusMeters ~/ 1000;
+    // Discovery returns at most 100 shops, so 100 means "at least 100".
+    final countLabel = count != null && count >= 100 ? '100+' : '$count';
     final nearYouTitle = count != null && count > 0
-        ? '$count ${count == 1 ? 'store' : 'stores'} within $radiusKm\u00a0km'
-        : 'Stores within $radiusKm\u00a0km';
+        ? '$countLabel local ${count == 1 ? 'shop' : 'shops'} near you'
+        : 'Local shops near you';
 
-    final width =
-        (MediaQuery.sizeOf(context).width - r.homePadding.left) * 0.84;
+    // Full width when it is the only card.
+    final width = onGoBeyondTap == null
+        ? MediaQuery.sizeOf(context).width - r.homePadding.horizontal
+        : (MediaQuery.sizeOf(context).width - r.homePadding.left) * 0.84;
 
     return SizedBox(
       height: MediaQuery.textScalerOf(context).scale(r.rw(_cardHeight)),
@@ -51,28 +55,29 @@ class HomePromoCards extends StatelessWidget {
               key: const Key('home-promo-near-you'),
               badgeLabel: 'Near You',
               title: nearYouCountLoading ? 'Finding stores…' : nearYouTitle,
-              subtitle: 'Groceries, food and services',
-              ctaLabel: 'Explore now',
+              subtitle: 'Your favourites, within $radiusKm\u00a0km',
+              ctaLabel: 'Explore shops',
               colors: const [Color(0xFF1E3A8A), Color(0xFF2563EB)],
               illustrationAsset: HomeCategoryAssets.shop,
               onTap: onNearYouTap,
             ),
           ),
-          HGapPx(12),
-          SizedBox(
-            width: width,
-            child: _PromoCard(
-              key: const Key('home-promo-go-beyond'),
-              badgeLabel: 'PRO',
-              badgeIcon: LucideIcons.lock,
-              title: 'Go Beyond Nearby',
-              subtitle: 'Compare sellers and get better prices',
-              ctaLabel: 'Explore Pro',
-              colors: const [Color(0xFF12184A), Color(0xFF6D28D9)],
-              illustrationAsset: HomeCategoryAssets.globalSearch,
-              onTap: onGoBeyondTap,
+          if (onGoBeyondTap != null) HGapPx(12),
+          if (onGoBeyondTap != null)
+            SizedBox(
+              width: width,
+              child: _PromoCard(
+                key: const Key('home-promo-go-beyond'),
+                badgeLabel: 'PRO',
+                badgeIcon: LucideIcons.lock,
+                title: 'Go Beyond Nearby',
+                subtitle: 'Compare sellers and get better prices',
+                ctaLabel: 'Explore Pro',
+                colors: const [Color(0xFF12184A), Color(0xFF6D28D9)],
+                illustrationAsset: HomeCategoryAssets.globalSearch,
+                onTap: onGoBeyondTap,
+              ),
             ),
-          ),
         ],
       ),
     );

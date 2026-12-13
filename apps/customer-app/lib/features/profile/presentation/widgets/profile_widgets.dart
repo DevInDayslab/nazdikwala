@@ -808,6 +808,8 @@ class ProfileEmptyState extends StatelessWidget {
   /// plain icon.
   String? get _illustration => switch (icon) {
     LucideIcons.heart => 'saved',
+    LucideIcons.utensils => 'dining',
+    LucideIcons.calendarCheck => 'service',
     LucideIcons.searchX ||
     LucideIcons.briefcase ||
     LucideIcons.wrench => 'not_found',

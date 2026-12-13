@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/utils/share_link.dart';
 import '../../../core/routing/app_back.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
@@ -51,19 +52,11 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
     super.dispose();
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-      );
-  }
-
-  Future<void> _share(String shopName) async {
-    await copyCatalogueShareText(context, shopName);
-    if (!mounted) return;
-    _showMessage('Catalogue link copied');
-  }
+  Future<void> _share(String shopName, String? code) => shareLink(
+    context,
+    message: 'Browse the $shopName catalogue on Gloxal',
+    link: ShareLinks.shop(widget.shopId, code: code),
+  );
 
   void _showAddresses() {
     final addresses = ref.read(profileProvider).addresses;
@@ -213,7 +206,7 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
                   }
                 });
               },
-              onShare: () => _share(shop.name),
+              onShare: () => _share(shop.name, shop.nazdikwalaId),
               onAddressTap: _showAddresses,
               onSearchChanged: (value) => setState(() => _query = value),
             ),

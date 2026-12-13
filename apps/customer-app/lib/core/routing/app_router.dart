@@ -54,7 +54,10 @@ import '../../features/shops/presentation/shop_catalogue_screen.dart';
 import '../../features/shops/presentation/shop_detail_screen.dart';
 import '../../features/shops/presentation/shops_near_you_screen.dart';
 import '../../features/products/data/product_models.dart';
+import '../../features/products/presentation/product_code_screen.dart';
+import '../../features/shops/presentation/shop_code_screen.dart';
 import '../storage/token_storage.dart';
+import '../utils/share_link.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -95,7 +98,7 @@ String? redirectAppNavigation({
   required SharedPreferences prefs,
   TokenStorage? tokens,
 }) {
-  final legacy = redirectLegacyDetailPaths(path);
+  final legacy = redirectLegacyDetailPaths(path) ?? ShareLinks.route(path);
   if (legacy != null) return legacy;
 
   // Must use the hydrated session store. A fresh TokenStorage only sees
@@ -198,12 +201,30 @@ GoRouter createAppRouter({
         ],
       ),
       GoRoute(
+        path: '/events/:eventId',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) =>
+            EventDetailScreen(eventId: state.pathParameters['eventId']!),
+      ),
+      GoRoute(
         path: '/shops/:shopId',
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) {
           final shopId = state.pathParameters['shopId']!;
           return wrap(ShopDetailScreen(shopId: shopId));
         },
+      ),
+      GoRoute(
+        path: '/shop-code/:code',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) =>
+            wrap(ShopCodeScreen(code: state.pathParameters['code']!)),
+      ),
+      GoRoute(
+        path: '/product-code/:code',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) =>
+            wrap(ProductCodeScreen(code: state.pathParameters['code']!)),
       ),
       GoRoute(
         path: '/shop-catalogue/:shopId',

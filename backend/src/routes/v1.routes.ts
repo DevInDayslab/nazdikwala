@@ -44,6 +44,7 @@ import {
   paymentConfirmationBodySchema,
   mediaUploadIntentBodySchema,
   mediaAssetParamsSchema,
+  productCodeParamsSchema,
   productIdParamsSchema,
   productDetailQuerySchema,
   profileUpdateBodySchema,
@@ -1238,6 +1239,15 @@ export async function registerV1Routes(app: FastifyInstance) {
       return {
         data: await services.discovery.getVendorProducts(vendorId, query.limit),
       };
+    },
+  );
+
+  app.get(
+    "/products/by-code/:code",
+    { preHandler: validateParams(productCodeParamsSchema) },
+    async (request) => {
+      const { code } = request.params as { code: string };
+      return services.product.getProductIdByShortCode(code);
     },
   );
 

@@ -398,6 +398,7 @@ export class OrderService {
         id: dispute.id,
         status: dispute.status,
         reason: dispute.reason,
+        resolutionNotes: dispute.resolutionNotes,
         createdAt: dispute.createdAt.toISOString(),
       })),
       ...(distance ?? {}),

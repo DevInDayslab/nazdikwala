@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/config/platform_features.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_responsive.dart';
@@ -67,7 +68,9 @@ class HomeDiscoveryFeed extends ConsumerWidget {
         VGapPx(12),
         HomePromoCards(
           onNearYouTap: () => context.push(AppRoutes.shopsNearYou),
-          onGoBeyondTap: () => context.push(AppRoutes.profilePremium),
+          onGoBeyondTap: canBuyPremium
+              ? () => context.push(AppRoutes.profilePremium)
+              : null,
           nearYouCountLoading: discovery.isLoading && !discovery.hasValue,
           nearYouStoreCount: discovery.maybeWhen(
             skipLoadingOnReload: true,

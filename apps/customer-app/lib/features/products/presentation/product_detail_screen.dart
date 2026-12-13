@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:share_plus/share_plus.dart';
 
+import '../../../core/utils/share_link.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/routing/app_back.dart';
 import '../../../core/routing/routes.dart';
@@ -164,8 +164,24 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
   }
 
   Future<void> _share() async {
-    final text = '${product.name} from ${product.seller.name} on Gloxal';
-    await SharePlus.instance.share(ShareParams(text: text));
+    String? code;
+    if (AppConfig.useApi) {
+      try {
+        final detail = await ref
+            .read(productDetailProvider(product.id).future)
+            .timeout(const Duration(seconds: 6));
+        code = detail.shortCode;
+      } on Object catch (_) {
+        // The long link still works.
+      }
+      if (!mounted) return;
+    }
+    await shareLink(
+      context,
+      message: '${product.name} from ${product.seller.name} on Gloxal',
+      link: ShareLinks.product(product.id, code: code),
+      imageUrl: product.imageUrl,
+    );
   }
 
   Future<void> _openShopDirections() async {

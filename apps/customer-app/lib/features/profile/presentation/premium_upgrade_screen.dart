@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/config/platform_features.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/payments/razorpay_checkout.dart';
 import '../../../core/routing/routes.dart';
@@ -182,6 +183,14 @@ class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
     final r = context.r;
     final priceRupees = profile.premiumPriceRupees;
     final canAffordWallet = profile.walletBalance >= priceRupees;
+
+    // Reachable on iOS only by a direct link; never offer a purchase there.
+    if (!canBuyPremium && !isPremium) {
+      return const ProfileSubScreenScaffold(
+        title: 'Premium',
+        child: ProfileEmptyState(title: 'Premium is not available yet'),
+      );
+    }
 
     return ProfileSubScreenScaffold(
       title: isPremium ? 'Your Premium' : 'Go Premium',

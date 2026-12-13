@@ -311,6 +311,20 @@ export class PaymentRepository {
     return rows[0] ?? null;
   }
 
+  async resolveOpenDisputes(orderId: string, notes?: string) {
+    await this.db
+      .update(orderDisputes)
+      .set({
+        status: "RESOLVED",
+        resolutionNotes: notes,
+        resolvedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(eq(orderDisputes.orderId, orderId), eq(orderDisputes.status, "OPEN")),
+      );
+  }
+
   async listDisputesForOrder(orderId: string) {
     return this.db
       .select()

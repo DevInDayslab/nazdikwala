@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/config/platform_features.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/legal/legal_document_screen.dart';
 import '../../../core/routing/routes.dart';
@@ -158,7 +159,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 avatarUrl: avatarUrl,
                 isPremium: profile.isPremium,
                 onEdit: () => context.push(AppRoutes.profileEdit),
-                footer: profile.isPremium
+                footer: profile.isPremium || !canBuyPremium
                     ? null
                     : ProfilePremiumBanner(
                         isPremium: false,

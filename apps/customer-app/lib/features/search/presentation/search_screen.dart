@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/config/platform_features.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/location/location_provider.dart';
@@ -385,7 +386,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                   onQuery: _submit,
                   onCategory: _onPopularSelected,
                   onSeeAllSellers: () {
-                    if (isPremium) {
+                    if (isPremium || !canBuyPremium) {
                       context.go(AppRoutes.shopsNearYou);
                       return;
                     }

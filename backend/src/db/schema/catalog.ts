@@ -10,6 +10,7 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 import { vendors } from "./vendors.js";
 import { categories } from "./categories.js";
@@ -79,6 +80,10 @@ export const products = pgTable("products", {
   masterProductId: uuid("master_product_id"),
   needsReview: boolean("needs_review").notNull().default(false),
   requiresPreparation: boolean("requires_preparation").notNull().default(true),
+  /** Share-link code; unique index in migration 0049. */
+  shortCode: varchar("short_code", { length: 8 })
+    .notNull()
+    .default(sql`gloxal_short_code()`),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

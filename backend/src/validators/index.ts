@@ -163,6 +163,10 @@ export const productIdParamsSchema = z.object({
   productId: z.string().uuid(),
 });
 
+export const productCodeParamsSchema = z.object({
+  code: z.string().trim().length(8),
+});
+
 export const productDetailQuerySchema = z.object({
   lat: queryNumber(z.number().min(-90).max(90)).optional(),
   lng: queryNumber(z.number().min(-180).max(180)).optional(),

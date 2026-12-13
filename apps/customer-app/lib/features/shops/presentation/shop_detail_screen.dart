@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:share_plus/share_plus.dart';
 
+import '../../../core/utils/share_link.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/routing/app_back.dart';
@@ -163,9 +163,12 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
   }
 
   Future<void> _shareShop(ShopItem shop) async {
-    final id = shop.nazdikwalaId;
-    final text = id == null ? shop.name : '${shop.name} on Gloxal ($id)';
-    await SharePlus.instance.share(ShareParams(text: text));
+    await shareLink(
+      context,
+      message: 'Check out ${shop.name} on Gloxal',
+      link: ShareLinks.shop(shop.id, code: shop.nazdikwalaId),
+      imageUrl: shop.imageUrl,
+    );
   }
 
   void _showShopInfo(ShopDetail detail) {

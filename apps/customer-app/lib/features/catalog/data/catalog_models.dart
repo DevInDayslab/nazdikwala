@@ -376,6 +376,7 @@ class ProductDetailResponse extends CatalogProduct {
     this.nearbySellers = const [],
     this.seller,
     this.fulfillmentOptions = const [],
+    this.shortCode,
   });
 
   factory ProductDetailResponse.fromJson(Map<String, dynamic> json) {
@@ -427,12 +428,14 @@ class ProductDetailResponse extends CatalogProduct {
                 NearbySkuSellerEntry.fromJson(Map<String, dynamic>.from(item)),
           )
           .toList(),
+      shortCode: json['shortCode'] as String?,
       seller: json['seller'] as Map<String, dynamic>?,
       fulfillmentOptions: (json['fulfillmentOptions'] as List<dynamic>? ?? [])
           .cast<Map<String, dynamic>>(),
     );
   }
 
+  final String? shortCode;
   final String? description;
   final String? returnPolicyLabel;
   final String? information;

@@ -17,6 +17,15 @@
   ],
   "headers": [
     {
+      "source": "/.well-known/(.*)",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        }
+      ]
+    },
+    {
       "source": "/img/:path*",
       "headers": [
         {
@@ -24,6 +33,28 @@
           "value": "public, max-age=86400, stale-while-revalidate=604800"
         }
       ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/shops/(.*)",
+      "destination": "/api/share?kind=shops&id=$1"
+    },
+    {
+      "source": "/products/(.*)",
+      "destination": "/api/share?kind=products&id=$1"
+    },
+    {
+      "source": "/p/(.*)",
+      "destination": "/api/share?kind=p&id=$1"
+    },
+    {
+      "source": "/GX-(.*)",
+      "destination": "/api/share?kind=code&id=GX-$1"
+    },
+    {
+      "source": "/NW-(.*)",
+      "destination": "/api/share?kind=code&id=NW-$1"
     }
   ]
 }

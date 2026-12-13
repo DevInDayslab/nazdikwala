@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/config/platform_features.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 
@@ -12,6 +13,7 @@ class SearchPremiumCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!canBuyPremium) return const SizedBox.shrink();
     final r = context.r;
 
     return Container(

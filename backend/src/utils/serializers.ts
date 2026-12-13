@@ -298,6 +298,7 @@ export function serializeProductDetail(input: {
   });
 
   return {
+    shortCode: input.product.shortCode,
     ...summary,
     description: input.product.description,
     galleryImageUrls: input.product.galleryUrls ?? [],

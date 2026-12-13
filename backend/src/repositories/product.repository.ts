@@ -16,6 +16,15 @@ export class ProductRepository {
     return rows[0] ?? null;
   }
 
+  async findIdByShortCode(code: string) {
+    const rows = await this.db
+      .select({ id: products.id })
+      .from(products)
+      .where(eq(products.shortCode, code))
+      .limit(1);
+    return rows[0]?.id ?? null;
+  }
+
   async listHighlights(productId: string) {
     return this.db
       .select()

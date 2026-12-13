@@ -1,0 +1,29 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "583A67ABV3.com.gloxal.customer",
+          "G3DXXLV4PW.com.gloxal.customer"
+        ],
+        "components": [
+          {
+            "/": "/shops/*"
+          },
+          {
+            "/": "/products/*"
+          },
+          {
+            "/": "/GX-*"
+          },
+          {
+            "/": "/NW-*"
+          },
+          {
+            "/": "/p/*"
+          }
+        ]
+      }
+    ]
+  }
+}

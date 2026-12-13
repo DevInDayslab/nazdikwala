@@ -14,6 +14,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/primary_button.dart';
 import '../../home/presentation/widgets/home_card_image.dart';
 import '../../search/presentation/shop_qr_scanner_modal.dart';
 import '../data/visual_search_repository.dart';
@@ -119,6 +120,18 @@ class _VisualSearchCameraModalState
         _errorMessage = 'Could not open the camera. Please try again.';
       });
     }
+  }
+
+  /// The QR scanner needs the camera, so it has to be fully released first;
+  /// releasing it in [dispose] runs too late and leaves the scanner frozen.
+  Future<void> _openQrScanner() async {
+    final controller = _controller;
+    if (_initializing) return;
+    setState(() => _controller = null);
+    try {
+      await controller?.dispose();
+    } on Object catch (_) {}
+    if (mounted) Navigator.of(context).pop(true);
   }
 
   Future<void> _toggleFlash() async {
@@ -268,7 +281,7 @@ class _VisualSearchCameraModalState
                 padding: EdgeInsets.only(top: r.rh(8)),
                 child: FilledButton.icon(
                   key: const Key('visual-search-scan-qr'),
-                  onPressed: () => Navigator.of(context).pop(true),
+                  onPressed: _openQrScanner,
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.black54,
                     foregroundColor: Colors.white,
@@ -452,18 +465,21 @@ class _ResultsSheet extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: ElevatedButton.icon(
+                    child: PrimaryButton(
+                      label: 'Capture',
+                      leadingIcon: LucideIcons.camera,
+                      pill: true,
                       onPressed: searching ? null : onCapture,
-                      icon: const Icon(LucideIcons.camera),
-                      label: const Text('Capture'),
                     ),
                   ),
                   HGapPx(10),
                   Expanded(
-                    child: OutlinedButton.icon(
+                    child: PrimaryButton(
+                      label: 'Gallery',
+                      leadingIcon: LucideIcons.image,
+                      pill: true,
+                      outlined: true,
                       onPressed: searching ? null : onGallery,
-                      icon: const Icon(LucideIcons.image),
-                      label: const Text('Gallery'),
                     ),
                   ),
                 ],
