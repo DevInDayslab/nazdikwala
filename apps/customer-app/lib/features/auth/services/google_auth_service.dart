@@ -62,10 +62,8 @@ class GoogleAuthService {
       if (error.code == GoogleSignInExceptionCode.canceled) {
         return null;
       }
-      throw GoogleAuthFailure(
-        error.description?.trim().isNotEmpty == true
-            ? error.description!.trim()
-            : 'Google Sign-In failed. Check OAuth client setup.',
+      throw const GoogleAuthFailure(
+        'Couldn\u2019t sign in with Google. Try again, or use your mobile number.',
       );
     }
   }

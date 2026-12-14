@@ -62,10 +62,11 @@ class AppleAuthService {
       if (error.code == AuthorizationErrorCode.canceled) {
         return null;
       }
-      throw AppleAuthFailure(
-        error.message.trim().isNotEmpty
-            ? error.message.trim()
-            : 'Apple Sign-In failed.',
+      // iOS reports "unknown" (error 1000) when the sheet is closed on a device
+      // with no Apple ID, so its own text is never worth showing.
+      throw const AppleAuthFailure(
+        'Couldn\u2019t sign in with Apple. Check that you\u2019re signed in to an '
+        'Apple ID in Settings, or use your mobile number.',
       );
     }
   }

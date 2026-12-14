@@ -17,6 +17,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/onboarding_widgets.dart';
 import '../../auth/application/auth_provider.dart';
+import '../../auth/services/apple_auth_service.dart';
+import '../../auth/services/google_auth_service.dart';
 import '../application/onboarding_provider.dart';
 import '../application/startup_routing.dart';
 
@@ -34,6 +36,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   bool _isGoogleLoading = false;
   bool _isAppleLoading = false;
   String? _phoneError;
+  String? _socialError;
   late final TapGestureRecognizer _termsTap = TapGestureRecognizer()
     ..onTap = () => LegalDocumentScreen.open(context, LegalDocument.terms);
   late final TapGestureRecognizer _privacyTap = TapGestureRecognizer()
@@ -65,6 +68,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     setState(() {
       _isSendingOtp = true;
       _phoneError = null;
+      _socialError = null;
     });
 
     try {
@@ -106,6 +110,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     setState(() {
       _isAppleLoading = true;
       _phoneError = null;
+      _socialError = null;
     });
 
     try {
@@ -142,15 +147,16 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       );
     } on ApiException catch (error) {
       if (!mounted) return;
-      setState(() => _phoneError = error.message);
-    } on Object catch (error) {
+      setState(() => _socialError = error.message);
+    } on AppleAuthFailure catch (error) {
       if (!mounted) return;
-      setState(() {
-        _phoneError = error
-            .toString()
-            .replaceFirst('Exception: ', '')
-            .replaceFirst('Bad state: ', '');
-      });
+      setState(() => _socialError = error.message);
+    } on Object catch (_) {
+      if (!mounted) return;
+      setState(
+        () => _socialError =
+            'Couldn\u2019t sign in with Apple. Try again, or use your mobile number.',
+      );
     } finally {
       if (mounted) {
         setState(() => _isAppleLoading = false);
@@ -166,6 +172,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     setState(() {
       _isGoogleLoading = true;
       _phoneError = null;
+      _socialError = null;
     });
 
     try {
@@ -202,15 +209,16 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       );
     } on ApiException catch (error) {
       if (!mounted) return;
-      setState(() => _phoneError = error.message);
-    } on Object catch (error) {
+      setState(() => _socialError = error.message);
+    } on GoogleAuthFailure catch (error) {
       if (!mounted) return;
-      setState(() {
-        _phoneError = error
-            .toString()
-            .replaceFirst('Exception: ', '')
-            .replaceFirst('Bad state: ', '');
-      });
+      setState(() => _socialError = error.message);
+    } on Object catch (_) {
+      if (!mounted) return;
+      setState(
+        () => _socialError =
+            'Couldn\u2019t sign in with Google. Try again, or use your mobile number.',
+      );
     } finally {
       if (mounted) {
         setState(() => _isGoogleLoading = false);
@@ -354,6 +362,24 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                               onPressed: _continueWithApple,
                               isLoading: _isAppleLoading,
                               enabled: !_isSendingOtp && !_isGoogleLoading,
+                            ),
+                          ],
+                          if (_socialError != null) ...[
+                            VGapPx(10),
+                            Semantics(
+                              liveRegion: true,
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: Text(
+                                  _socialError!,
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.figtree(
+                                    fontSize: r.sp(13),
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.error,
+                                  ),
+                                ),
+                              ),
                             ),
                           ],
                           VGapPx(24),
