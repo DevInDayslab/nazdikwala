@@ -351,6 +351,7 @@ export const mediaUploadIntentBodySchema = z.object({
       "visual_search",
       "upi_qr",
       "listing_image",
+      "story_video",
       "generic",
     ])
     .default("generic"),
@@ -1079,6 +1080,11 @@ export const createStoryBodySchema = z.discriminatedUnion("type", [
     type: z.literal("image"),
     // Only our own uploads, never a link to somewhere else.
     imageUrl: z.string().regex(/^\/v1\/media\/[0-9a-f-]{36}\/content$/),
+    text: storyText.optional(),
+  }),
+  z.object({
+    type: z.literal("video"),
+    videoUrl: z.string().regex(/^\/v1\/media\/[0-9a-f-]{36}\/content$/),
     text: storyText.optional(),
   }),
 ]);

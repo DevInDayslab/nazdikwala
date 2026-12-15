@@ -8,7 +8,8 @@ const MAX_ACTIVE_STORIES = 10;
 
 export type CreateStoryInput =
   | { type: "text"; text: string; bgColor: string }
-  | { type: "image"; imageUrl: string; text?: string };
+  | { type: "image"; imageUrl: string; text?: string }
+  | { type: "video"; videoUrl: string; text?: string };
 
 type StoryRow = Awaited<
   ReturnType<Repositories["story"]["listActiveForVendor"]>
@@ -20,7 +21,9 @@ function serializeStory(story: StoryRow) {
     type: story.type,
     text: story.text,
     bgColor: story.bgColor,
-    imageUrl: toPublicMediaUrl(story.imageUrl),
+    imageUrl: story.type === "image" ? toPublicMediaUrl(story.imageUrl) : null,
+    // Videos live in the same column as photos.
+    videoUrl: story.type === "video" ? toPublicMediaUrl(story.imageUrl) : null,
     createdAt: story.createdAt.toISOString(),
     expiresAt: story.expiresAt.toISOString(),
   };
@@ -52,7 +55,12 @@ export class StoryService {
       type: input.type,
       text: input.text?.trim() || null,
       bgColor: input.type === "text" ? input.bgColor : null,
-      imageUrl: input.type === "image" ? input.imageUrl : null,
+      imageUrl:
+        input.type === "image"
+          ? input.imageUrl
+          : input.type === "video"
+            ? input.videoUrl
+            : null,
       expiresAt: new Date(Date.now() + STORY_LIFETIME_MS),
     });
     return serializeStory(story);

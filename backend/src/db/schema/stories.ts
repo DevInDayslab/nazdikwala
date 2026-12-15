@@ -10,7 +10,7 @@ export const stories = pgTable(
     vendorId: uuid("vendor_id")
       .notNull()
       .references(() => vendors.id, { onDelete: "cascade" }),
-    type: varchar("type", { length: 8 }).$type<"text" | "image">().notNull(),
+    type: varchar("type", { length: 8 }).$type<"text" | "image" | "video">().notNull(),
     /** The story itself for text stories, the caption for photos. */
     text: text("text"),
     bgColor: varchar("bg_color", { length: 7 }),

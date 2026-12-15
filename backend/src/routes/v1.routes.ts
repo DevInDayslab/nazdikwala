@@ -1555,6 +1555,7 @@ export async function registerV1Routes(app: FastifyInstance) {
           | "visual_search"
           | "upi_qr"
           | "listing_image"
+          | "story_video"
           | "generic";
         contentType: string;
         byteSize?: number;
@@ -1566,6 +1567,8 @@ export async function registerV1Routes(app: FastifyInstance) {
   app.put(
     "/media/:assetId/content",
     {
+      // Story clips are bigger than photos.
+      bodyLimit: 32 * 1024 * 1024,
       preHandler: [authenticate, validateParams(mediaAssetParamsSchema)],
     },
     async (request, reply) => {
@@ -1640,10 +1643,34 @@ export async function registerV1Routes(app: FastifyInstance) {
         user?.role,
         imageSize((request.query as { w?: string }).w),
       );
-      return reply
+      reply
         .header("Content-Type", content.mimeType)
-        .header("Cache-Control", "private, max-age=86400")
-        .send(content.bytes);
+        .header("Cache-Control", "private, max-age=86400");
+      // iOS only plays a video if the server answers byte-range requests.
+      if (content.mimeType.startsWith("video/")) {
+        const total = content.bytes.byteLength;
+        reply.header("Accept-Ranges", "bytes");
+        const match = /^bytes=(\d*)-(\d*)$/.exec(
+          String(request.headers.range ?? ""),
+        );
+        if (match && (match[1] || match[2])) {
+          const start = match[1] ? Number(match[1]) : total - Number(match[2]);
+          const end = match[1] && match[2] ? Number(match[2]) : total - 1;
+          if (start < 0 || start >= total || end < start) {
+            return reply
+              .code(416)
+              .header("Content-Range", `bytes */${total}`)
+              .send();
+          }
+          const last = Math.min(end, total - 1);
+          return reply
+            .code(206)
+            .header("Content-Range", `bytes ${start}-${last}/${total}`)
+            .header("Content-Length", last - start + 1)
+            .send(content.bytes.subarray(start, last + 1));
+        }
+      }
+      return reply.send(content.bytes);
     },
   );
 
