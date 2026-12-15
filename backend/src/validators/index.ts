@@ -96,6 +96,15 @@ export const phoneCheckBodySchema = z.object({
     .regex(/^\d{10}$/, "Phone must be a 10-digit mobile number"),
 });
 
+export const vendorCoverMediaSchema = z
+  .array(
+    z.object({
+      type: z.enum(["IMAGE", "VIDEO"]),
+      url: httpOrMediaPath,
+    }),
+  )
+  .max(6);
+
 export const createVendorBodySchema = z.object({
   name: z.string().trim().min(1).max(255),
   latitude: z.coerce.number().min(-90).max(90),
@@ -149,6 +158,17 @@ export const discoveryQuerySchema = paginationQuerySchema.extend({
   sortBy: z.enum(["nearby", "topRated"]).optional(),
   surface: z.enum(["home", "search"]).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(100),
+});
+
+export const feedQuerySchema = z.object({
+  lat: queryNumber(z.number().min(-90).max(90)).default(DEFAULT_DISCOVERY_LAT),
+  lng: queryNumber(z.number().min(-180).max(180)).default(DEFAULT_DISCOVERY_LNG),
+  radiusMeters: z.coerce.number().int().min(50).max(50000).default(5000),
+  type: z
+    .enum(["all", "shops", "products", "food", "services"])
+    .default("all"),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  cursor: z.string().max(200).optional(),
 });
 
 export const vendorIdParamsSchema = z.object({
@@ -405,6 +425,7 @@ export const updateVendorBodySchema = z.object({
   longitude: z.coerce.number().min(-180).max(180).optional(),
   coverImageUrl: httpOrMediaPath.optional(),
   imageUrl: httpOrMediaPath.optional(),
+  coverMedia: vendorCoverMediaSchema.optional(),
   about: z.string().trim().max(2000).optional(),
   categorySlug: z.string().trim().max(128).optional(),
   customCategoryLabel: z.string().trim().max(255).optional(),
@@ -671,6 +692,7 @@ export const adCampaignCreateBodySchema = z.object({
     "SPONSORED_PRODUCT",
     "CATEGORY_BOOST",
     "JOB_BOOST",
+    "HOMEPAGE_BANNER",
   ]),
   productId: z.string().uuid().optional(),
   categoryId: z.string().uuid().optional(),
@@ -1070,22 +1092,40 @@ export const adminBroadcastBodySchema = z.object({
 
 const storyText = z.string().trim().max(280);
 
+const storyOverlays = z
+  .array(
+    z.object({
+      text: z.string().trim().min(1).max(200),
+      x: z.number().min(0).max(1),
+      y: z.number().min(0).max(1),
+      scale: z.number().min(0.4).max(6),
+      rotation: z.number().min(-7).max(7),
+      color: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+    }),
+  )
+  .max(8)
+  .optional();
+
 export const createStoryBodySchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("text"),
     text: storyText.min(1),
     bgColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+    overlays: storyOverlays,
   }),
   z.object({
     type: z.literal("image"),
     // Only our own uploads, never a link to somewhere else.
     imageUrl: z.string().regex(/^\/v1\/media\/[0-9a-f-]{36}\/content$/),
     text: storyText.optional(),
+    overlays: storyOverlays,
   }),
   z.object({
     type: z.literal("video"),
     videoUrl: z.string().regex(/^\/v1\/media\/[0-9a-f-]{36}\/content$/),
+    durationMs: z.number().int().min(500).max(65000).optional(),
     text: storyText.optional(),
+    overlays: storyOverlays,
   }),
 ]);
 

@@ -23,6 +23,7 @@ import { NotificationDispatchService } from "./notification-dispatch.service.js"
 import { AdminService } from "./admin.service.js";
 import { OrderSchedulerService } from "./order-scheduler.service.js";
 import { AdsService } from "./ads.service.js";
+import { FeedService } from "./feed.service.js";
 import { EventTicketService } from "./event-ticket.service.js";
 import { DeliveryService } from "./delivery.service.js";
 import { WalletService } from "./wallet.service.js";
@@ -69,6 +70,7 @@ export function createServices(
   );
   const wallet = new WalletService(repos, config);
   const ads = new AdsService(repos, wallet);
+  const feed = new FeedService(repos, subscription, ads);
   const payment = new PaymentService(repos, config, { wallet, subscription });
   const billingBaba = new BillingBabaService(repos, config);
   const integrationReconcile = new IntegrationReconcileService(
@@ -140,6 +142,7 @@ export function createServices(
   return {
     auth,
     discovery,
+    feed,
     catalog,
     profile,
     product,

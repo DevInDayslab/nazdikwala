@@ -23,7 +23,8 @@ type AdType =
   | "SPONSORED_VENDOR"
   | "SPONSORED_PRODUCT"
   | "CATEGORY_BOOST"
-  | "JOB_BOOST";
+  | "JOB_BOOST"
+  | "HOMEPAGE_BANNER";
 
 type PlacementKind = "home" | "search" | "category" | "jobs";
 
@@ -265,6 +266,15 @@ export class AdsService {
       const category = await this.repos.vendor.findCategoryById(input.categoryId);
       if (!category) {
         throw notFound("Category not found");
+      }
+    }
+
+    if (input.adType === "HOMEPAGE_BANNER") {
+      if (!input.title?.trim()) {
+        throw badRequest("A headline is required for a homepage banner");
+      }
+      if (!input.imageUrl && !vendor.coverImageUrl) {
+        throw badRequest("A banner needs a poster or a shop banner image");
       }
     }
 
@@ -740,8 +750,9 @@ export class AdsService {
   }
 
   async getHomePlacements(input: PlacementInput) {
+    // The home carousel shows only ads bought as a Homepage Banner.
     const rows = await this.repos.ad.listEligibleAds({
-      adType: "SPONSORED_VENDOR",
+      adType: "HOMEPAGE_BANNER",
     });
     const limit = Math.min(input.limit ?? HOME_PLACEMENT_LIMIT, HOME_PLACEMENT_LIMIT);
     const ranked = await this.auction(rows, input, limit);
@@ -805,7 +816,7 @@ export class AdsService {
     const rows = await this.repos.ad.listEligibleAds({
       adType:
         placement === "home"
-          ? "SPONSORED_VENDOR"
+          ? "HOMEPAGE_BANNER"
           : placement === "category"
             ? "CATEGORY_BOOST"
             : placement === "jobs"

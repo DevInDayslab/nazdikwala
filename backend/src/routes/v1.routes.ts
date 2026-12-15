@@ -26,6 +26,7 @@ import {
   couponValidateBodySchema,
   createOrderBodySchema,
   discoveryQuerySchema,
+  feedQuerySchema,
   nazdikwalaIdParamsSchema,
   orderCancelBodySchema,
   orderIdParamsSchema,
@@ -1123,6 +1124,18 @@ export async function registerV1Routes(app: FastifyInstance) {
   );
 
   app.get(
+    "/feed",
+    { preHandler: [optionalAuthenticate, validateQuery(feedQuerySchema)] },
+    async (request) => {
+      const query = request.query as Parameters<
+        typeof services.feed.feed
+      >[0];
+      const user = (request as AuthenticatedRequest).user;
+      return services.feed.feed({ ...query, userId: user?.id });
+    },
+  );
+
+  app.get(
     "/discovery",
     {
       preHandler: [optionalAuthenticate, validateQuery(discoveryQuerySchema)],
@@ -2204,6 +2217,16 @@ export async function registerV1Routes(app: FastifyInstance) {
     });
     return { data };
   });
+
+  app.get(
+    "/jobs/:jobId",
+    { preHandler: [optionalAuthenticate, validateParams(jobIdParamsSchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { jobId } = request.params as { jobId: string };
+      return services.verticals.getJob(jobId, user?.id);
+    },
+  );
 
   app.post(
     "/jobs/:jobId/applications",

@@ -171,6 +171,7 @@ export class VendorRepository {
       latitude: string;
       longitude: string;
       coverImageUrl: string | null;
+      coverMedia: Array<{ type: "IMAGE" | "VIDEO"; url: string }>;
       imageUrl: string | null;
       about: string | null;
       categoryId: string | null;

@@ -27,6 +27,7 @@ export type CreateVendorInput = {
   customCategoryLabel?: string;
   vendorKind?: "SHOP" | "SERVICE_PROVIDER";
   coverImageUrl?: string;
+  coverMedia?: Array<{ type: "IMAGE" | "VIDEO"; url: string }>;
   imageUrl?: string;
   supportsDelivery?: boolean;
   deliveryFee?: number;
@@ -53,6 +54,7 @@ export type UpdateVendorInput = {
   latitude?: number;
   longitude?: number;
   coverImageUrl?: string;
+  coverMedia?: Array<{ type: "IMAGE" | "VIDEO"; url: string }>;
   imageUrl?: string;
   about?: string;
   categorySlug?: string;
@@ -321,6 +323,20 @@ export class VendorService {
         : {}),
       ...(input.coverImageUrl !== undefined
         ? { coverImageUrl: input.coverImageUrl }
+        : {}),
+      // The gallery is the source of truth; the first photo stays the
+      // single cover that older screens and ads still read.
+      ...(input.coverMedia !== undefined
+        ? {
+            coverMedia: input.coverMedia,
+            ...(input.coverMedia.find((m) => m.type === "IMAGE")
+              ? {
+                  coverImageUrl: input.coverMedia.find(
+                    (m) => m.type === "IMAGE",
+                  )!.url,
+                }
+              : {}),
+          }
         : {}),
       ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
       ...(input.about !== undefined ? { about: input.about } : {}),

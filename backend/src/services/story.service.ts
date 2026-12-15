@@ -1,3 +1,4 @@
+import type { StoryOverlay } from "../db/schema/stories.js";
 import type { Repositories } from "../repositories/index.js";
 import { notFound, unprocessable } from "../utils/errors.js";
 import { haversineDistanceMeters } from "../utils/geo.js";
@@ -7,9 +8,9 @@ const STORY_LIFETIME_MS = 24 * 60 * 60 * 1000;
 const MAX_ACTIVE_STORIES = 10;
 
 export type CreateStoryInput =
-  | { type: "text"; text: string; bgColor: string }
-  | { type: "image"; imageUrl: string; text?: string }
-  | { type: "video"; videoUrl: string; text?: string };
+  | { type: "text"; text: string; bgColor: string; overlays?: StoryOverlay[] }
+  | { type: "image"; imageUrl: string; text?: string; overlays?: StoryOverlay[] }
+  | { type: "video"; videoUrl: string; durationMs?: number; text?: string; overlays?: StoryOverlay[] };
 
 type StoryRow = Awaited<
   ReturnType<Repositories["story"]["listActiveForVendor"]>
@@ -21,6 +22,8 @@ function serializeStory(story: StoryRow) {
     type: story.type,
     text: story.text,
     bgColor: story.bgColor,
+    overlays: story.overlays ?? [],
+    videoDurationMs: story.type === "video" ? story.videoDurationMs : null,
     imageUrl: story.type === "image" ? toPublicMediaUrl(story.imageUrl) : null,
     // Videos live in the same column as photos.
     videoUrl: story.type === "video" ? toPublicMediaUrl(story.imageUrl) : null,
@@ -55,6 +58,8 @@ export class StoryService {
       type: input.type,
       text: input.text?.trim() || null,
       bgColor: input.type === "text" ? input.bgColor : null,
+      overlays: input.overlays?.length ? input.overlays : null,
+      videoDurationMs: input.type === "video" ? (input.durationMs ?? null) : null,
       imageUrl:
         input.type === "image"
           ? input.imageUrl

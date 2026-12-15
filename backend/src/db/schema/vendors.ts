@@ -1,4 +1,4 @@
-import {
+import { jsonb,
   boolean,
   index,
   integer,
@@ -20,6 +20,8 @@ import {
   vendorVerificationStatusEnum,
 } from "./enums.js";
 import { categories } from "./categories.js";
+
+export type VendorCoverMedia = { type: "IMAGE" | "VIDEO"; url: string };
 
 export const vendors = pgTable("vendors", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -54,6 +56,8 @@ export const vendors = pgTable("vendors", {
   locality: varchar("locality", { length: 100 }),
   imageUrl: text("image_url"),
   coverImageUrl: text("cover_image_url"),
+  /** Shop background gallery: photos and short videos, in display order. */
+  coverMedia: jsonb("cover_media").$type<VendorCoverMedia[]>(),
   offerLabel: varchar("offer_label", { length: 255 }),
   openTime: varchar("open_time", { length: 20 }),
   closeTime: varchar("close_time", { length: 20 }),
