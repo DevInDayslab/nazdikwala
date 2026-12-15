@@ -45,6 +45,15 @@ class VendorStoriesRepository {
     },
   );
 
+  Future<void> postVideo(String videoUrl, String caption) => _api.postJson(
+    '/v1/vendors/me/stories',
+    body: {
+      'type': 'video',
+      'videoUrl': videoUrl,
+      if (caption.isNotEmpty) 'text': caption,
+    },
+  );
+
   Future<void> delete(String id) =>
       _api.deleteJson('/v1/vendors/me/stories/$id');
 }

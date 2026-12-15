@@ -36,6 +36,8 @@
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Gloxal uses the microphone to record sound in your shop story videos.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Gloxal needs camera access to take your shop photos and to scan the Billing Baba QR code.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

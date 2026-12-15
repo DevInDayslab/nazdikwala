@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:video_compress/video_compress.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../../core/media/picked_image.dart';
 import '../../../core/network/api_client.dart';
@@ -13,7 +15,9 @@ import '../../../core/theme/app_responsive.dart';
 import '../data/vendor_stories_repository.dart';
 import 'story_chrome.dart';
 
-/// Text on a colour, or a photo with a caption. Pops true once posted.
+enum _StoryMode { text, photo, video }
+
+/// Text on a colour, a photo, or a short video, with an optional caption. Pops true once posted.
 class StoryComposerScreen extends ConsumerStatefulWidget {
   const StoryComposerScreen({super.key});
 
@@ -25,7 +29,12 @@ class StoryComposerScreen extends ConsumerStatefulWidget {
 class _StoryComposerScreenState extends ConsumerState<StoryComposerScreen> {
   final _text = TextEditingController();
   final _caption = TextEditingController();
-  var _isPhoto = false;
+  var _mode = _StoryMode.text;
+  String? _videoPath;
+  VideoPlayerController? _video;
+  var _preparingVideo = false;
+  bool get _isPhoto => _mode == _StoryMode.photo;
+  bool get _isVideo => _mode == _StoryMode.video;
   var _color = storyColors.first;
   String? _photoPath;
   var _posting = false;
@@ -34,11 +43,15 @@ class _StoryComposerScreenState extends ConsumerState<StoryComposerScreen> {
   void dispose() {
     _text.dispose();
     _caption.dispose();
+    _video?.dispose();
     super.dispose();
   }
 
-  bool get _ready =>
-      _isPhoto ? _photoPath != null : _text.text.trim().isNotEmpty;
+  bool get _ready => _isPhoto
+      ? _photoPath != null
+      : _isVideo
+      ? _videoPath != null && !_preparingVideo
+      : _text.text.trim().isNotEmpty;
 
   void _show(String message) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -65,6 +78,47 @@ class _StoryComposerScreenState extends ConsumerState<StoryComposerScreen> {
     }
   }
 
+  /// A story clip: up to 20 s, squeezed to a phone-friendly size first.
+  Future<void> _pickVideo(ImageSource source) async {
+    try {
+      final picked = await ImagePicker().pickVideo(
+        source: source,
+        maxDuration: const Duration(seconds: 20),
+      );
+      if (picked == null) return;
+      setState(() => _preparingVideo = true);
+      final info = await VideoCompress.compressVideo(
+        picked.path,
+        quality: VideoQuality.MediumQuality,
+        deleteOrigin: false,
+        includeAudio: true,
+      );
+      final path = info?.path;
+      if (path == null) throw StateError('compress failed');
+      if (await File(path).length() > 28 * 1024 * 1024) {
+        if (mounted) _show('That video is too long. Keep it under 20 seconds.');
+        return;
+      }
+      final controller = VideoPlayerController.file(File(path));
+      await controller.initialize();
+      await controller.setLooping(true);
+      await controller.play();
+      await _video?.dispose();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() {
+        _videoPath = path;
+        _video = controller;
+      });
+    } catch (_) {
+      if (mounted) _show('Could not use that video.');
+    } finally {
+      if (mounted) setState(() => _preparingVideo = false);
+    }
+  }
+
   Future<void> _post() async {
     FocusScope.of(context).unfocus();
     setState(() => _posting = true);
@@ -75,6 +129,11 @@ class _StoryComposerScreenState extends ConsumerState<StoryComposerScreen> {
             .read(mediaUploadServiceProvider)
             .uploadImageFile(filePath: _photoPath!, purpose: 'vendor_banner');
         await stories.postImage(url, _caption.text.trim());
+      } else if (_isVideo) {
+        final url = await ref
+            .read(mediaUploadServiceProvider)
+            .uploadVideoFile(_videoPath!);
+        await stories.postVideo(url, _caption.text.trim());
       } else {
         await stories.postText(_text.text.trim(), _color);
       }
@@ -104,26 +163,31 @@ class _StoryComposerScreenState extends ConsumerState<StoryComposerScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SegmentedButton<bool>(
+                    SegmentedButton<_StoryMode>(
                       style: SegmentedButton.styleFrom(
                         selectedBackgroundColor: storyColors.first,
                         selectedForegroundColor: Colors.white,
                       ),
                       segments: const [
                         ButtonSegment(
-                          value: false,
+                          value: _StoryMode.text,
                           label: Text('Text'),
                           icon: Icon(LucideIcons.type),
                         ),
                         ButtonSegment(
-                          value: true,
+                          value: _StoryMode.photo,
                           label: Text('Photo'),
                           icon: Icon(LucideIcons.image),
                         ),
+                        ButtonSegment(
+                          value: _StoryMode.video,
+                          label: Text('Video'),
+                          icon: Icon(LucideIcons.video),
+                        ),
                       ],
-                      selected: {_isPhoto},
+                      selected: {_mode},
                       onSelectionChanged: (value) =>
-                          setState(() => _isPhoto = value.first),
+                          setState(() => _mode = value.first),
                     ),
                     VGapPx(12),
                     Expanded(
@@ -131,11 +195,13 @@ class _StoryComposerScreenState extends ConsumerState<StoryComposerScreen> {
                         borderRadius: BorderRadius.circular(r.rw(16)),
                         child: _isPhoto
                             ? _photo(context)
+                            : _isVideo
+                            ? _videoCanvas(context)
                             : _textCanvas(context),
                       ),
                     ),
                     VGapPx(12),
-                    if (_isPhoto)
+                    if (_isPhoto || _isVideo)
                       TextField(
                         controller: _caption,
                         maxLength: 280,
@@ -204,6 +270,62 @@ class _StoryComposerScreenState extends ConsumerState<StoryComposerScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _videoCanvas(BuildContext context) {
+    final controller = _video;
+    final pickers = Wrap(
+      alignment: WrapAlignment.center,
+      spacing: context.r.rw(10),
+      children: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: storyColors.first,
+          ),
+          onPressed: _preparingVideo
+              ? null
+              : () => _pickVideo(ImageSource.gallery),
+          icon: const Icon(LucideIcons.video),
+          label: Text(controller == null ? 'Gallery' : 'Change'),
+        ),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: storyColors.first,
+          ),
+          onPressed: _preparingVideo
+              ? null
+              : () => _pickVideo(ImageSource.camera),
+          icon: const Icon(LucideIcons.camera),
+          label: const Text('Record'),
+        ),
+      ],
+    );
+    return ColoredBox(
+      color: AppColors.vendorDark,
+      child: _preparingVideo
+          ? const Center(child: CircularProgressIndicator(color: Colors.white))
+          : controller == null
+          ? Center(child: pickers)
+          : Stack(
+              fit: StackFit.expand,
+              children: [
+                Center(
+                  child: AspectRatio(
+                    aspectRatio: controller.value.aspectRatio,
+                    child: VideoPlayer(controller),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: context.r.rw(8),
+                  child: pickers,
+                ),
+              ],
+            ),
     );
   }
 
