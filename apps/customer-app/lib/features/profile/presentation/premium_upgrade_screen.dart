@@ -65,7 +65,9 @@ class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
     final product = _appleProduct;
     if (product == null) {
       _loadAppleProduct();
-      _toast('The App Store is not available right now. Please try again.');
+      _toast(
+        'Premium isn\'t available to buy right now. Please try again in a little while.',
+      );
       return;
     }
     await _runApple(() => _apple.buy(product));
