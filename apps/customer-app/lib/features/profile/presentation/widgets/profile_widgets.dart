@@ -796,7 +796,11 @@ class ProfileEmptyState extends StatelessWidget {
     this.icon = LucideIcons.inbox,
     this.actionLabel,
     this.onAction,
+    this.illustration,
   });
+
+  /// Overrides the illustration otherwise picked from [icon].
+  final String? illustration;
 
   final String title;
   final String? subtitle;
@@ -806,19 +810,25 @@ class ProfileEmptyState extends StatelessWidget {
 
   /// The shared illustration for this kind of empty screen. Errors keep the
   /// plain icon.
-  String? get _illustration => switch (icon) {
-    LucideIcons.heart => 'saved',
-    LucideIcons.utensils => 'dining',
-    LucideIcons.calendarCheck => 'service',
-    LucideIcons.searchX ||
-    LucideIcons.briefcase ||
-    LucideIcons.wrench => 'not_found',
-    LucideIcons.package || LucideIcons.ticket || LucideIcons.wallet => 'orders',
-    LucideIcons.bellRing ||
-    LucideIcons.messageCircle ||
-    LucideIcons.inbox => 'inbox',
-    _ => null,
-  };
+  String? get _illustration =>
+      illustration ??
+      switch (icon) {
+        LucideIcons.tag => 'ads',
+        LucideIcons.ban => 'blocked-user',
+        LucideIcons.heart => 'saved',
+        LucideIcons.utensils => 'dining',
+        LucideIcons.calendarCheck => 'service',
+        LucideIcons.searchX ||
+        LucideIcons.briefcase ||
+        LucideIcons.wrench => 'not_found',
+        LucideIcons.package ||
+        LucideIcons.ticket ||
+        LucideIcons.wallet => 'orders',
+        LucideIcons.bellRing ||
+        LucideIcons.messageCircle ||
+        LucideIcons.inbox => 'inbox',
+        _ => null,
+      };
 
   /// The illustration, or the icon until its file is added to assets.
   Widget _art(BuildContext context) {
@@ -837,6 +847,7 @@ class ProfileEmptyState extends StatelessWidget {
     return Image.asset(
       'assets/images/empty/$name.png',
       height: r.rw(180),
+      cacheHeight: 600,
       fit: BoxFit.contain,
       excludeFromSemantics: true,
       errorBuilder: (_, _, _) => badge,

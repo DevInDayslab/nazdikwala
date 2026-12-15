@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_back_button.dart';
+import '../../../../core/widgets/glass_circle_button.dart';
 import '../../data/product_models.dart';
 
 class ProductDetailCircleButton extends StatelessWidget {
@@ -23,21 +24,21 @@ class ProductDetailCircleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!onLightBackground) {
+      return GlassCircleButton(icon: icon, onTap: onTap, filled: filled);
+    }
     final r = context.r;
 
     return SizedBox(
       width: r.rw(38),
       height: r.rw(38),
       child: Material(
-        color: onLightBackground ? AppColors.homeBg : AppColors.surface,
+        color: AppColors.homeBg,
         shape: const CircleBorder(),
-        elevation: onLightBackground ? 0 : 2,
-        shadowColor: Colors.black38,
         child: InkWell(
           onTap: onTap,
           customBorder: const CircleBorder(),
           child: Icon(
-            // Only the save button is ever filled.
             filled ? Icons.favorite_rounded : icon,
             size: r.sp(17),
             color: filled ? AppColors.error : AppColors.homeNavy,

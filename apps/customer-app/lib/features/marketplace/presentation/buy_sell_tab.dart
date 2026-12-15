@@ -98,6 +98,7 @@ class BuySellTab extends ConsumerWidget {
               ? 'Be the first to post an ad in your area.'
               : 'Try another category or fewer filters.',
           icon: LucideIcons.tag,
+          illustration: 'buy-and-sell',
           actionLabel: filter.isDefault ? null : 'Clear filters',
           onAction: filter.isDefault
               ? null

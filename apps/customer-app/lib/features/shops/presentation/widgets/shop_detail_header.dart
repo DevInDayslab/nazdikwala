@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/glass_circle_button.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_back_button.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
@@ -191,6 +192,9 @@ class ShopDetailGlassButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!onLightBackground) {
+      return GlassCircleButton(icon: icon, onTap: onTap, filled: filled);
+    }
     final r = context.r;
 
     return SizedBox(
@@ -202,17 +206,11 @@ class ShopDetailGlassButton extends StatelessWidget {
           onTap: onTap,
           customBorder: const CircleBorder(),
           child: Ink(
-            decoration: BoxDecoration(
-              color: onLightBackground
-                  ? AppColors.navySoft
-                  : Colors.white.withValues(alpha: 0.94),
+            decoration: const BoxDecoration(
+              color: AppColors.navySoft,
               shape: BoxShape.circle,
-              border: onLightBackground
-                  ? null
-                  : Border.all(color: Colors.white.withValues(alpha: 0.6)),
             ),
             child: Icon(
-              // Only the save button is ever filled.
               filled ? Icons.favorite_rounded : icon,
               size: r.sp(17),
               color: filled ? AppColors.error : AppColors.navy,
