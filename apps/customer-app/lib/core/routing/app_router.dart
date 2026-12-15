@@ -1,3 +1,4 @@
+import '../../features/posts/data/explore_post.dart';
 import '../../features/posts/presentation/post_screen.dart';
 import 'dart:convert';
 
@@ -254,8 +255,14 @@ GoRouter createAppRouter({
       GoRoute(
         path: '/posts/:postId',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) =>
-            wrap(PostScreen(postId: state.pathParameters['postId']!)),
+        builder: (context, state) => wrap(
+          PostScreen(
+            postId: state.pathParameters['postId']!,
+            initial: state.extra is ExplorePost
+                ? state.extra as ExplorePost
+                : null,
+          ),
+        ),
       ),
       GoRoute(
         path: '/product-code/:code',

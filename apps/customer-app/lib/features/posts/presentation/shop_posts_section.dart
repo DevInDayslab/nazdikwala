@@ -8,7 +8,6 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../home/presentation/widgets/home_section_header.dart';
 import '../data/explore_post.dart';
-import 'post_gallery_screen.dart';
 
 /// A shop's latest posts as a swipeable row, on the shop's page. Hidden
 /// when the shop has not posted.
@@ -17,17 +16,27 @@ class ShopPostsSection extends ConsumerWidget {
     super.key,
     required this.shopId,
     required this.shopName,
+    this.excludePostId,
+    this.title = 'Posts',
+    this.subtitle = 'Latest from this shop',
   });
 
   final String shopId;
   final String shopName;
+
+  /// A post to leave out, such as the one already on screen.
+  final String? excludePostId;
+  final String title;
+  final String subtitle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final posts = ref
         .watch(shopPostsProvider((id: shopId, name: shopName)))
         .asData
-        ?.value;
+        ?.value
+        .where((post) => post.id != excludePostId)
+        .toList();
     if (posts == null || posts.isEmpty) return const SizedBox.shrink();
     final r = context.r;
     final width = r.rw(210);
@@ -39,8 +48,8 @@ class ShopPostsSection extends ConsumerWidget {
         children: [
           HomeSectionHeader(
             icon: LucideIcons.images,
-            title: 'Posts',
-            subtitle: 'Latest from this shop',
+            title: title,
+            subtitle: subtitle,
           ),
           SizedBox(height: r.rh(12)),
           SizedBox(
@@ -73,17 +82,8 @@ class _PostTile extends StatelessWidget {
     final image = post.images.isEmpty ? null : post.images.first;
 
     return GestureDetector(
-      // Sample posts have no page of their own, so they open their photos.
-      onTap: post.isLocal
-          ? (post.images.isEmpty
-                ? null
-                : () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      fullscreenDialog: true,
-                      builder: (_) => PostGalleryScreen(images: post.images),
-                    ),
-                  ))
-          : () => context.push('/posts/${post.id}'),
+      // The same post card as in the feed, on its own page.
+      onTap: () => context.push('/posts/${post.id}', extra: post),
       child: SizedBox(
         width: width,
         child: Column(

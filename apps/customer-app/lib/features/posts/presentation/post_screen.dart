@@ -10,23 +10,30 @@ import '../../profile/application/profile_provider.dart';
 import '../../search/presentation/widgets/explore_post_feed.dart';
 import '../data/explore_post.dart';
 import 'follow_shop.dart';
+import 'shop_posts_section.dart';
 
 /// One post on its own page, where a shared link lands.
 class PostScreen extends ConsumerWidget {
-  const PostScreen({super.key, required this.postId});
+  const PostScreen({super.key, required this.postId, this.initial});
 
   final String postId;
+
+  /// The post when the caller already has it (sample or product-based
+  /// posts the server does not know).
+  final ExplorePost? initial;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final r = context.r;
-    final post = ref.watch(postByIdProvider(postId));
+    final post = initial != null
+        ? AsyncData(initial!)
+        : ref.watch(postByIdProvider(postId));
     final favorites = ref.watch(profileProvider).favorites;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.homeBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.homeBg,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
@@ -63,12 +70,26 @@ class PostScreen extends ConsumerWidget {
             vertical: r.rh(8),
             horizontal: r.rw(12),
           ),
-          child: PostCard(
-            post: item,
-            fullCaption: true,
-            following: favorites.any((f) => f.vendorId == item.shop.id),
-            onOpenShop: () => openPostShop(context, item.shop),
-            onFollow: () => toggleFollowShop(context, ref, item.shop),
+          child: Column(
+            children: [
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: r.rw(12)),
+                child: PostCard(
+                  post: item,
+                  fullCaption: true,
+                  following: favorites.any((f) => f.vendorId == item.shop.id),
+                  onOpenShop: () => openPostShop(context, item.shop),
+                  onFollow: () => toggleFollowShop(context, ref, item.shop),
+                ),
+              ),
+              ShopPostsSection(
+                shopId: item.shop.id,
+                shopName: item.shop.name,
+                excludePostId: item.id,
+                title: 'More from this shop',
+                subtitle: 'Other posts',
+              ),
+            ],
           ),
         ),
       ),
