@@ -107,6 +107,7 @@ flutter:
     - assets/images/customers/
     - assets/images/store/
     - assets/images/empty/
+    - assets/images/illustration/
     - assets/config/
 
   # An image asset can refer to one or more resolution-specific "variants", see
