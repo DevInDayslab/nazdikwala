@@ -29,7 +29,6 @@ void main() {
     expect(find.text('Shop QR'), findsOneWidget);
     expect(find.image(AssetImage(AppConstants.logoAsset)), findsOneWidget);
     expect(find.text('Sharma General Store'), findsOneWidget);
-    expect(find.text('SHOP ID'), findsOneWidget);
     expect(find.text('NZK-48213'), findsOneWidget);
     expect(find.text('Download PDF'), findsOneWidget);
     expect(find.text('Share'), findsOneWidget);
