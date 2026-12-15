@@ -125,7 +125,7 @@ class _Post extends StatefulWidget {
 }
 
 class _PostState extends State<_Post> {
-  final _pages = PageController();
+  final _pages = PageController(viewportFraction: 0.92);
   var _page = 0;
 
   @override
@@ -134,22 +134,39 @@ class _PostState extends State<_Post> {
     super.dispose();
   }
 
-  static String _price(DiscoveryProduct product) {
-    final rupees = product.priceMinor / 100;
+  static String _money(int minor) {
+    final rupees = minor / 100;
     return '₹${rupees == rupees.roundToDouble() ? rupees.round() : rupees.toStringAsFixed(2)}';
+  }
+
+  /// "5m", "3h", "2d", "1w": when the newest product was added.
+  String? get _age {
+    var newest = widget.slides
+        .map((hit) => hit.product.createdAt)
+        .whereType<DateTime>()
+        .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+    // Debug builds show a made-up age so the layout can be judged.
+    newest ??= kDebugMode
+        ? DateTime.now().subtract(
+            Duration(hours: 2 + widget.slides.first.vendor.id.hashCode % 200),
+          )
+        : null;
+    if (newest == null) return null;
+    final since = DateTime.now().difference(newest);
+    if (since.inMinutes < 1) return 'now';
+    if (since.inHours < 1) return '${since.inMinutes}m';
+    if (since.inDays < 1) return '${since.inHours}h';
+    if (since.inDays < 7) return '${since.inDays}d';
+    return '${since.inDays ~/ 7}w';
   }
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final vendor = widget.slides.first.vendor;
-    final current = widget.slides[_page];
-    final product = current.product;
-    // "Grocery · 100+ m": what the shop is, then how far.
-    final sub = [
-      if ((vendor.category ?? '').trim().isNotEmpty) vendor.category!.trim(),
-      if ((vendor.distance ?? '').isNotEmpty) vendor.distance!,
-    ].join('  •  ');
+    final product = widget.slides[_page].product;
+    final category = (vendor.category ?? '').trim();
+    final age = _age;
 
     Widget placeholder() => Icon(
       LucideIcons.package,
@@ -163,14 +180,24 @@ class _PostState extends State<_Post> {
         InkWell(
           onTap: widget.onOpenShop,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(r.rw(4), r.rh(4), r.rw(4), r.rh(10)),
+            padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(2), r.rw(12), r.rh(10)),
             child: Row(
               children: [
-                ShopAvatar(
-                  url:
-                      ApiUrlResolver.resolve(vendor.imageUrl) ??
-                      _debugPhoto('shop-${vendor.id}', size: 200),
-                  size: r.rw(46),
+                Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColors.brandOrange.withValues(alpha: 0.7),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: ShopAvatar(
+                    url:
+                        ApiUrlResolver.resolve(vendor.imageUrl) ??
+                        _debugPhoto('shop-${vendor.id}', size: 200),
+                    size: r.rw(44),
+                  ),
                 ),
                 SizedBox(width: r.rw(12)),
                 Expanded(
@@ -187,9 +214,13 @@ class _PostState extends State<_Post> {
                           color: AppColors.navy,
                         ),
                       ),
-                      if (sub.isNotEmpty)
+                      // What the shop is, then when it last posted.
+                      if (category.isNotEmpty || age != null)
                         Text(
-                          sub,
+                          [
+                            if (category.isNotEmpty) category,
+                            ?age,
+                          ].join('  •  '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.figtree(
@@ -200,87 +231,159 @@ class _PostState extends State<_Post> {
                     ],
                   ),
                 ),
-                Icon(
-                  LucideIcons.chevronRight,
-                  size: r.sp(20),
-                  color: AppColors.textSecondary,
+                SizedBox(width: r.rw(8)),
+                _FollowButton(
+                  following: widget.favorite,
+                  onTap: widget.onFavorite,
                 ),
               ],
             ),
           ),
         ),
-        DecoratedBox(
-          position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(r.rw(18)),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(r.rw(18)),
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  PageView.builder(
-                    controller: _pages,
-                    itemCount: widget.slides.length,
-                    onPageChanged: (i) => setState(() => _page = i),
-                    itemBuilder: (context, i) {
-                      final slide = widget.slides[i].product;
-                      final image =
-                          ApiUrlResolver.resolve(slide.imageUrl) ??
-                          _debugPhoto(slide.id);
-                      return GestureDetector(
-                        onTap: () => widget.onOpenProduct(widget.slides[i]),
-                        child: ColoredBox(
-                          color: AppColors.navySoft,
-                          child: image == null
-                              ? Center(child: placeholder())
-                              : Image.network(
-                                  image,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) =>
-                                      Center(child: placeholder()),
-                                ),
-                        ),
-                      );
-                    },
-                  ),
-                  if (widget.slides.length > 1)
-                    Positioned(
-                      top: r.rw(10),
-                      right: r.rw(10),
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: r.rw(9),
-                          vertical: r.rh(3),
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.45),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          '${_page + 1}/${widget.slides.length}',
-                          style: GoogleFonts.figtree(
-                            fontSize: r.sp(12),
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
+        // The next photo peeks in, so it is clear the post swipes.
+        AspectRatio(
+          aspectRatio: 1 / 0.92,
+          child: PageView.builder(
+            controller: _pages,
+            padEnds: false,
+            itemCount: widget.slides.length,
+            onPageChanged: (i) => setState(() => _page = i),
+            itemBuilder: (context, i) {
+              final slide = widget.slides[i].product;
+              final image =
+                  ApiUrlResolver.resolve(slide.imageUrl) ??
+                  _debugPhoto(slide.id);
+              final off = slide.discountPercent;
+              return Padding(
+                padding: EdgeInsets.only(
+                  left: i == 0 ? r.rw(14) : r.rw(4),
+                  right: i == widget.slides.length - 1 ? r.rw(14) : r.rw(4),
+                ),
+                child: GestureDetector(
+                  onTap: () => widget.onOpenProduct(widget.slides[i]),
+                  child: DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(r.rw(18)),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(r.rw(18)),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ColoredBox(
+                            color: AppColors.navySoft,
+                            child: image == null
+                                ? Center(child: placeholder())
+                                : Image.network(
+                                    image,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) =>
+                                        Center(child: placeholder()),
+                                  ),
                           ),
-                        ),
+                          if (off > 0)
+                            Positioned(
+                              left: r.rw(10),
+                              top: r.rw(10),
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: r.rw(9),
+                                  vertical: r.rh(3),
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.brandOrange,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  '$off% OFF',
+                                  style: GoogleFonts.figtree(
+                                    fontSize: r.sp(12),
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          // Name and price sit on the photo, on a soft fade.
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: DecoratedBox(
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [Colors.transparent, Colors.black54],
+                                ),
+                              ),
+                              child: Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  r.rw(12),
+                                  r.rh(26),
+                                  r.rw(12),
+                                  r.rh(10),
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        slide.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.figtree(
+                                          fontSize: r.sp(15),
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(width: r.rw(8)),
+                                    Text(
+                                      _money(slide.priceMinor),
+                                      style: GoogleFonts.figtree(
+                                        fontSize: r.sp(16),
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                ],
-              ),
-            ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
-        if (widget.slides.length > 1)
-          Padding(
-            padding: EdgeInsets.only(top: r.rh(8)),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(r.rw(6), r.rh(2), r.rw(14), 0),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Share',
+                onPressed: () => shareLink(
+                  context,
+                  message: '${product.name} on Gloxal',
+                  link: ShareLinks.product(product.id),
+                  imageUrl: product.imageUrl,
+                ),
+                icon: Icon(
+                  LucideIcons.send,
+                  size: r.sp(23),
+                  color: AppColors.navy,
+                ),
+              ),
+              const Spacer(),
+              if (widget.slides.length > 1)
                 for (var i = 0; i < widget.slides.length; i++)
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
@@ -294,71 +397,66 @@ class _PostState extends State<_Post> {
                           : AppColors.navy.withValues(alpha: 0.2),
                     ),
                   ),
-              ],
-            ),
-          ),
-        Row(
-          children: [
-            IconButton(
-              tooltip: widget.favorite ? 'Remove from saved' : 'Save shop',
-              onPressed: widget.onFavorite,
-              icon: Icon(
-                widget.favorite ? Icons.favorite_rounded : LucideIcons.heart,
-                size: r.sp(25),
-                color: widget.favorite ? AppColors.error : AppColors.navy,
-              ),
-            ),
-            IconButton(
-              tooltip: 'Share',
-              onPressed: () => shareLink(
-                context,
-                message: '${product.name} on Gloxal',
-                link: ShareLinks.product(product.id),
-                imageUrl: product.imageUrl,
-              ),
-              icon: Icon(
-                LucideIcons.send,
-                size: r.sp(23),
-                color: AppColors.navy,
-              ),
-            ),
-            const Spacer(),
-            TextButton(
-              onPressed: widget.onOpenShop,
-              child: Text(
-                'Visit shop',
-                style: GoogleFonts.figtree(
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.brandOrange,
+              const Spacer(),
+              OutlinedButton(
+                onPressed: widget.onOpenShop,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.brandOrange,
+                  side: const BorderSide(color: AppColors.brandOrange),
+                  visualDensity: VisualDensity.compact,
+                  shape: const StadiumBorder(),
+                ),
+                child: Text(
+                  'Visit shop',
+                  style: GoogleFonts.figtree(fontWeight: FontWeight.w800),
                 ),
               ),
-            ),
-          ],
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(r.rw(4), 0, r.rw(4), r.rh(6)),
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: '${_price(product)}  ',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.brandOrange,
-                  ),
-                ),
-                TextSpan(text: product.name),
-              ],
-            ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.figtree(
-              fontSize: r.sp(14.5),
-              color: AppColors.navy,
-            ),
+            ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Follows a shop, which is the same as saving it as a favourite.
+class _FollowButton extends StatelessWidget {
+  const _FollowButton({required this.following, required this.onTap});
+
+  final bool following;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Semantics(
+      button: true,
+      label: following ? 'Unfollow shop' : 'Follow shop',
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: EdgeInsets.symmetric(
+            horizontal: r.rw(16),
+            vertical: r.rh(7),
+          ),
+          decoration: BoxDecoration(
+            color: following ? Colors.transparent : AppColors.navy,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: following ? AppColors.border : AppColors.navy,
+            ),
+          ),
+          child: Text(
+            following ? 'Following' : 'Follow',
+            style: GoogleFonts.figtree(
+              fontSize: r.sp(13.5),
+              fontWeight: FontWeight.w700,
+              color: following ? AppColors.navy : Colors.white,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

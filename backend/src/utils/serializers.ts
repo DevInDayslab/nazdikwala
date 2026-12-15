@@ -232,6 +232,7 @@ export function serializeProductSummary(
     masterProductId: product.masterProductId,
     needsReview: product.needsReview,
     requiresPreparation: product.requiresPreparation,
+    createdAt: product.createdAt.toISOString(),
   };
 }
 

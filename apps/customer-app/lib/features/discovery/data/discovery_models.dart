@@ -179,6 +179,7 @@ class DiscoveryProduct {
     this.isAvailable = true,
     this.rating = 0,
     this.reviewCount = 0,
+    this.createdAt,
   });
 
   factory DiscoveryProduct.fromJson(Map<String, dynamic> json) {
@@ -194,6 +195,7 @@ class DiscoveryProduct {
       isAvailable: json['isAvailable'] as bool? ?? true,
       rating: (json['rating'] as num?)?.toDouble() ?? 0,
       reviewCount: json['reviewCount'] as int? ?? 0,
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
     );
   }
 
@@ -208,6 +210,7 @@ class DiscoveryProduct {
   final bool isAvailable;
   final double rating;
   final int reviewCount;
+  final DateTime? createdAt;
 }
 
 class DiscoveryResult {
