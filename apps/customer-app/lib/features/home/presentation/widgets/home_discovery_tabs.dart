@@ -20,6 +20,7 @@ import '../../../events/application/events_provider.dart';
 import '../../../events/application/saved_events_provider.dart';
 import '../../../events/presentation/events_filters.dart';
 import '../../../events/presentation/widgets/events_discovery_widgets.dart';
+import '../../../posts/data/explore_post.dart';
 import '../../../profile/application/profile_provider.dart';
 import '../../../profile/presentation/profile_screens.dart';
 import '../../../profile/presentation/widgets/profile_widgets.dart';
@@ -291,7 +292,7 @@ class _ItemsGrid extends StatelessWidget {
   }
 }
 
-enum _Saved { all, shops, products, events }
+enum _Saved { all, shops, products, posts, events }
 
 /// Everything the user hearted, in one place.
 class FavouritesTab extends ConsumerStatefulWidget {
@@ -311,6 +312,7 @@ class _FavouritesTabState extends ConsumerState<FavouritesTab> {
   Widget build(BuildContext context) {
     final profile = ref.watch(profileProvider);
     final eventCount = ref.watch(savedEventsProvider).length;
+    final postCount = ref.watch(savedPostsProvider).length;
     String label(String name, int count) =>
         count == 0 ? name : '$name ($count)';
 
@@ -322,6 +324,7 @@ class _FavouritesTabState extends ConsumerState<FavouritesTab> {
             (_Saved.all, 'All'),
             (_Saved.shops, label('Shops', profile.favorites.length)),
             (_Saved.products, label('Products', profile.wishlist.length)),
+            (_Saved.posts, label('Posts', postCount)),
             (_Saved.events, label('Events', eventCount)),
           ],
           selected: _kind,
@@ -333,10 +336,12 @@ class _FavouritesTabState extends ConsumerState<FavouritesTab> {
             context,
             shops: profile.favorites.isNotEmpty,
             products: profile.wishlist.isNotEmpty,
+            posts: postCount > 0,
             events: eventCount > 0,
           ),
           _Saved.shops => const SavedList(embedded: true),
           _Saved.products => const SavedList(embedded: true, products: true),
+          _Saved.posts => const _SavedPosts(),
           _Saved.events => const _SavedEvents(),
         },
       ],
@@ -347,9 +352,10 @@ class _FavouritesTabState extends ConsumerState<FavouritesTab> {
     BuildContext context, {
     required bool shops,
     required bool products,
+    required bool posts,
     required bool events,
   }) {
-    if (!shops && !products && !events) {
+    if (!shops && !products && !posts && !events) {
       return FillRemaining(
         child: ProfileEmptyState(
           title: 'Nothing saved yet',
@@ -374,8 +380,103 @@ class _FavouritesTabState extends ConsumerState<FavouritesTab> {
           heading('Products'),
           const SavedList(embedded: true, products: true),
         ],
+        if (posts) ...[heading('Posts'), const _SavedPosts()],
         if (events) ...[heading('Events'), const _SavedEvents()],
       ],
+    );
+  }
+}
+
+/// Posts the user liked.
+class _SavedPosts extends ConsumerWidget {
+  const _SavedPosts();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final posts = ref.watch(savedPostsProvider);
+    if (posts.isEmpty) {
+      return const _Empty(
+        'No liked posts',
+        'Tap the heart on a post in Explore to keep it here.',
+      );
+    }
+    final r = context.r;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: r.rw(16), vertical: r.rh(8)),
+      child: Column(
+        children: [
+          for (final post in posts)
+            Padding(
+              padding: EdgeInsets.only(bottom: r.rh(10)),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(r.rw(16)),
+                onTap: () => post.isLocal
+                    ? openShopDetail(context, post.shop.id)
+                    : context.push('/posts/${post.id}'),
+                child: Container(
+                  padding: EdgeInsets.all(r.rw(10)),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(r.rw(16)),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(r.rw(12)),
+                        child: SizedBox.square(
+                          dimension: r.rw(64),
+                          child: post.images.isEmpty
+                              ? const ColoredBox(color: AppColors.navySoft)
+                              : Image.network(
+                                  post.images.first,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const ColoredBox(
+                                    color: AppColors.navySoft,
+                                  ),
+                                ),
+                        ),
+                      ),
+                      SizedBox(width: r.rw(12)),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              post.shop.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.title(context),
+                            ),
+                            if (post.caption.trim().isNotEmpty)
+                              Text(
+                                post.caption.trim(),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppText.caption(
+                                  context,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Remove',
+                        icon: const Icon(
+                          Icons.favorite_rounded,
+                          color: AppColors.error,
+                        ),
+                        onPressed: () =>
+                            ref.read(postLikesProvider.notifier).toggle(post),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

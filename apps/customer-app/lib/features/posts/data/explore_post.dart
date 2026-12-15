@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/location/geo_distance.dart';
 import '../../../core/location/location_provider.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_url_resolver.dart';
@@ -40,6 +41,7 @@ class ExplorePost {
     this.likeCount = 0,
     this.liked = false,
     this.isLocal = false,
+    this.distanceLabel,
   });
 
   factory ExplorePost.fromJson(Map<String, dynamic> json) => ExplorePost(
@@ -54,6 +56,10 @@ class ExplorePost {
     createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
     likeCount: json['likeCount'] as int? ?? 0,
     liked: json['liked'] as bool? ?? false,
+    distanceLabel: switch (json['distanceMeters']) {
+      final num meters => formatDistanceMeters(meters.toDouble()),
+      _ => null,
+    },
   );
 
   final String id;
@@ -63,6 +69,9 @@ class ExplorePost {
   final DateTime? createdAt;
   final int likeCount;
   final bool liked;
+
+  /// "100+ m", "1.2 km"; null when the phone's position is unknown.
+  final String? distanceLabel;
 
   /// Built on the phone (sample or product-based), so it has no server like
   /// or public link.
@@ -84,18 +93,18 @@ class ExplorePost {
 /// Likes the user changed this session, per post. One entry per post, so the
 /// heart is the same for every photo in its carousel.
 class PostLikesNotifier extends Notifier<Map<String, bool>> {
+  /// Posts liked this session, so Saved can show them straight away, even
+  /// ones built on the phone that the server does not know.
+  final seen = <String, ExplorePost>{};
+
   @override
   Map<String, bool> build() => const {};
 
   bool isLiked(ExplorePost post) => state[post.id] ?? post.liked;
 
-  int count(ExplorePost post) {
-    final delta = (isLiked(post) ? 1 : 0) - (post.liked ? 1 : 0);
-    return (post.likeCount + delta).clamp(0, 1 << 30);
-  }
-
   Future<void> toggle(ExplorePost post) async {
     final next = !isLiked(post);
+    seen[post.id] = post;
     state = {...state, post.id: next};
     if (post.isLocal) return;
     try {
@@ -105,6 +114,7 @@ class PostLikesNotifier extends Notifier<Map<String, bool>> {
       } else {
         await api.deleteJson('/v1/posts/${post.id}/like');
       }
+      ref.invalidate(likedPostsProvider);
     } catch (_) {
       // Put the heart back if the server did not take it.
       state = {...state, post.id: !next};
@@ -159,3 +169,33 @@ final postByIdProvider = FutureProvider.autoDispose.family<ExplorePost, String>(
 /// Debug builds only: a sample photo so a post can be judged with pictures.
 String? debugPhoto(String seed, {int size = 800}) =>
     kDebugMode ? 'https://picsum.photos/seed/$seed/$size/$size' : null;
+
+/// Posts the user liked on the server.
+final likedPostsProvider = FutureProvider.autoDispose<List<ExplorePost>>((
+  ref,
+) async {
+  try {
+    final body = await ref.watch(apiClientProvider).getJson('/v1/posts/liked');
+    return [
+      for (final item in body['data'] as List<dynamic>? ?? const [])
+        ExplorePost.fromJson(item as Map<String, dynamic>),
+    ];
+  } catch (_) {
+    return const [];
+  }
+});
+
+/// Everything the user has liked: this session's likes first, then the
+/// server's, minus anything unliked since.
+final savedPostsProvider = Provider.autoDispose<List<ExplorePost>>((ref) {
+  final changes = ref.watch(postLikesProvider);
+  final seen = ref.read(postLikesProvider.notifier).seen;
+  final server = ref.watch(likedPostsProvider).asData?.value ?? const [];
+  final posts = <String, ExplorePost>{
+    for (final post in seen.values)
+      if (changes[post.id] ?? false) post.id: post,
+    for (final post in server)
+      if (changes[post.id] ?? true) post.id: post,
+  };
+  return posts.values.toList();
+});

@@ -24,6 +24,7 @@ List<ExplorePost> localPostsFromProducts(List<SearchProductHit> hits) {
               debugPhoto('shop-${entry.key}', size: 200),
           category: entry.value.first.vendor.category,
         ),
+        distanceLabel: entry.value.first.vendor.distance,
         caption: entry.value.map((hit) => hit.product.name).take(3).join(', '),
         images: [
           for (final hit in entry.value)

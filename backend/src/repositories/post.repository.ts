@@ -49,6 +49,15 @@ export class PostRepository {
     return rows[0] ?? null;
   }
 
+  /** Posts this user liked, newest like first. */
+  async listLiked(userId: string) {
+    return this.base()
+      .innerJoin(postLikes, eq(postLikes.postId, posts.id))
+      .where(eq(postLikes.userId, userId))
+      .orderBy(desc(postLikes.createdAt))
+      .limit(100);
+  }
+
   async likedIds(userId: string, postIds: string[]) {
     if (postIds.length === 0) return new Set<string>();
     const rows = await this.db

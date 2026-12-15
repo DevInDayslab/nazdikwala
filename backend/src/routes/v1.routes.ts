@@ -2343,6 +2343,15 @@ export async function registerV1Routes(app: FastifyInstance) {
   );
 
   app.get(
+    "/posts/liked",
+    { preHandler: [authenticate] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return { data: await services.post.listLiked(user.id) };
+    },
+  );
+
+  app.get(
     "/posts/:postId",
     {
       preHandler: [optionalAuthenticate, validateParams(postIdParamsSchema)],

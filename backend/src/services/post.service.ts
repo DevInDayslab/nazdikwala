@@ -121,6 +121,11 @@ export class PostService {
     );
   }
 
+  async listLiked(userId: string) {
+    const rows = await this.repos.post.listLiked(userId);
+    return rows.map((row) => serializePost(row, { liked: true }));
+  }
+
   async get(postId: string, userId?: string) {
     const row = await this.repos.post.findById(postId);
     if (!row) throw notFound("Post not found");
