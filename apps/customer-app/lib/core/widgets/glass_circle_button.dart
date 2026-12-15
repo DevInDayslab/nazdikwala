@@ -38,13 +38,20 @@ class GlassCircleButton extends StatelessWidget {
         height: diameter,
         child: ClipOval(
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.black.withValues(alpha: 0.38),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Colors.white.withValues(alpha: 0.30),
+                    Colors.white.withValues(alpha: 0.08),
+                  ],
+                ),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.22),
+                  color: Colors.white.withValues(alpha: 0.45),
                   width: 0.8,
                 ),
               ),
@@ -57,6 +64,9 @@ class GlassCircleButton extends StatelessWidget {
                     filled ? Icons.favorite_rounded : icon,
                     size: r.sp(17),
                     color: filled ? AppColors.error : Colors.white,
+                    shadows: const [
+                      Shadow(color: Color(0x66000000), blurRadius: 6),
+                    ],
                   ),
                 ),
               ),
