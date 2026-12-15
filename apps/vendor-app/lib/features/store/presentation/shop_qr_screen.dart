@@ -75,6 +75,28 @@ class _ShopQrScreenState extends State<ShopQrScreen> {
     widget.onDownloadPdf,
   );
 
+  Future<void> _handleSave() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    var saved = false;
+    try {
+      await ShopPosterExport.saveToGallery(_posterKey, shopQr);
+      saved = true;
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() => _busy = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          saved
+              ? 'Saved to your photos'
+              : 'Could not save. Allow photo access and try again.',
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   void _handleShare(BuildContext context) => _export(
     (origin) =>
         ShopPosterExport.shareImage(_posterKey, shopQr, shareOrigin: origin),
@@ -151,6 +173,36 @@ class _ShopQrScreenState extends State<ShopQrScreen> {
                             child: SizedBox(
                               height: r.rh(54),
                               child: OutlinedButton(
+                                key: const Key('shop_qr_save_image'),
+                                onPressed: _busy ? null : () => _handleSave(),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.textPrimary,
+                                  backgroundColor: AppColors.surface,
+                                  side: const BorderSide(
+                                    color: AppColors.border,
+                                    width: 1.2,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      r.rw(14),
+                                    ),
+                                  ),
+                                ),
+                                child: Text(
+                                  'Save image',
+                                  style: GoogleFonts.inter(
+                                    fontSize: r.sp(15),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          HGapPx(12),
+                          Expanded(
+                            child: SizedBox(
+                              height: r.rh(54),
+                              child: OutlinedButton(
                                 key: const Key('shop_qr_download_pdf'),
                                 onPressed: _busy
                                     ? null
@@ -178,36 +230,31 @@ class _ShopQrScreenState extends State<ShopQrScreen> {
                               ),
                             ),
                           ),
-                          HGapPx(12),
-                          Expanded(
-                            child: SizedBox(
-                              height: r.rh(54),
-                              child: ElevatedButton(
-                                key: const Key('shop_qr_share'),
-                                onPressed: _busy
-                                    ? null
-                                    : () => _handleShare(context),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.brandOrange,
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      r.rw(14),
-                                    ),
-                                  ),
-                                ),
-                                child: Text(
-                                  'Share',
-                                  style: GoogleFonts.inter(
-                                    fontSize: r.sp(15),
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
+                        ],
+                      ),
+                      VGapPx(12),
+                      SizedBox(
+                        width: double.infinity,
+                        height: r.rh(54),
+                        child: ElevatedButton(
+                          key: const Key('shop_qr_share'),
+                          onPressed: _busy ? null : () => _handleShare(context),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.brandOrange,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(r.rw(14)),
                             ),
                           ),
-                        ],
+                          child: Text(
+                            'Share',
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(15),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                       ),
                       VGapPx(20),
                     ],

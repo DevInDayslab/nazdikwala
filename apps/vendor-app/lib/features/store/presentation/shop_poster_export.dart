@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
+import 'package:gal/gal.dart';
 import 'package:flutter/widgets.dart' show GlobalKey;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -75,5 +76,14 @@ abstract final class ShopPosterExport {
         sharePositionOrigin: shareOrigin,
       ),
     );
+  }
+
+  /// Saves the poster picture straight into the phone's photo gallery.
+  static Future<void> saveToGallery(
+    GlobalKey boundaryKey,
+    ShopQr shopQr,
+  ) async {
+    final png = await _png(boundaryKey);
+    await Gal.putImageBytes(png, name: _fileStem(shopQr));
   }
 }

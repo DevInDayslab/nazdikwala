@@ -42,6 +42,8 @@
 	<string>Gloxal uses your location only while you use the app, to place your shop accurately for nearby customers. We do not track it in the background.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Gloxal needs your location to place your shop accurately for nearby customers.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Gloxal saves your shop QR poster to your photos when you tap Save.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Gloxal needs photo access so you can set your shop storefront image.</string>
 	<key>UIApplicationSceneManifest</key>
