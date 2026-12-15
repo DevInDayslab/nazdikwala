@@ -42,6 +42,7 @@ import {
   VisualSearchService,
 } from "./platform.service.js";
 
+import { PostService } from "./post.service.js";
 import { StoryService } from "./story.service.js";
 import { ListingService } from "./listing.service.js";
 import { P2pChatService } from "./p2p-chat.service.js";
@@ -116,6 +117,7 @@ export function createServices(
   const device = new DeviceService(repos);
   const report = new ReportService(repos);
   const story = new StoryService(repos);
+  const post = new PostService(repos);
   const masterCatalog = new MasterCatalogService(repos);
   const billingBabaIntegration =
     config.integration && db && config.databaseUrl
@@ -159,6 +161,7 @@ export function createServices(
     device,
     report,
     story,
+    post,
     listing,
     p2pChat,
     safety,

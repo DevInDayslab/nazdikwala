@@ -32,6 +32,7 @@ import '../../integrations/billing_baba/application/billing_baba_integration_pro
 import '../../integrations/billing_baba/presentation/billing_baba_integration_screen.dart';
 import '../../jobs/presentation/post_job_screen.dart';
 import '../../jobs/presentation/vendor_posted_jobs_screen.dart';
+import '../../posts/presentation/vendor_posts_screen.dart';
 import '../../stories/presentation/vendor_stories_screen.dart';
 import '../../messages/application/messages_provider.dart';
 import '../../messages/domain/message_thread.dart';
@@ -572,6 +573,10 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
       case StoreMenuItem.stories:
         Navigator.of(context).push<void>(
           MaterialPageRoute(builder: (_) => const VendorStoriesScreen()),
+        );
+      case StoreMenuItem.posts:
+        Navigator.of(context).push<void>(
+          MaterialPageRoute(builder: (_) => const VendorPostsScreen()),
         );
       case StoreMenuItem.growthAds:
         _openGrowthAds();

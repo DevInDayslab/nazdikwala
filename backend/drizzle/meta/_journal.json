@@ -358,6 +358,13 @@
       "when": 1795000000000,
       "tag": "0050_buy_sell",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796000000000,
+      "tag": "0051_posts",
+      "breakpoints": true
     }
   ]
 }

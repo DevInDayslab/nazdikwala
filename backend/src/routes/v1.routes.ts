@@ -92,6 +92,9 @@ import {
   reportCreateBodySchema,
   createStoryBodySchema,
   storyFeedQuerySchema,
+  createPostBodySchema,
+  postFeedQuerySchema,
+  postIdParamsSchema,
   storyIdParamsSchema,
   serviceBookingCreateBodySchema,
   serviceBookingStatusBodySchema,
@@ -2320,6 +2323,97 @@ export async function registerV1Routes(app: FastifyInstance) {
       const user = (request as AuthenticatedRequest).user;
       const { storyId } = request.params as { storyId: string };
       return services.story.delete(user.id, storyId);
+    },
+  );
+
+  app.get(
+    "/posts",
+    {
+      preHandler: [optionalAuthenticate, validateQuery(postFeedQuerySchema)],
+    },
+    async (request) => {
+      const user = (request as Partial<AuthenticatedRequest>).user;
+      return {
+        data: await services.post.feed({
+          ...(request.query as Parameters<typeof services.post.feed>[0]),
+          userId: user?.id,
+        }),
+      };
+    },
+  );
+
+  app.get(
+    "/posts/:postId",
+    {
+      preHandler: [optionalAuthenticate, validateParams(postIdParamsSchema)],
+    },
+    async (request) => {
+      const user = (request as Partial<AuthenticatedRequest>).user;
+      const { postId } = request.params as { postId: string };
+      return services.post.get(postId, user?.id);
+    },
+  );
+
+  app.put(
+    "/posts/:postId/like",
+    { preHandler: [authenticate, validateParams(postIdParamsSchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { postId } = request.params as { postId: string };
+      return services.post.setLike(user.id, postId, true);
+    },
+  );
+
+  app.delete(
+    "/posts/:postId/like",
+    { preHandler: [authenticate, validateParams(postIdParamsSchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { postId } = request.params as { postId: string };
+      return services.post.setLike(user.id, postId, false);
+    },
+  );
+
+  app.get(
+    "/vendors/me/posts",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return { data: await services.post.listOwn(user.id) };
+    },
+  );
+
+  app.post(
+    "/vendors/me/posts",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(createPostBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.post.create(
+        user.id,
+        request.body as Parameters<typeof services.post.create>[1],
+      );
+    },
+  );
+
+  app.delete(
+    "/vendors/me/posts/:postId",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(postIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { postId } = request.params as { postId: string };
+      return services.post.delete(user.id, postId);
     },
   );
 

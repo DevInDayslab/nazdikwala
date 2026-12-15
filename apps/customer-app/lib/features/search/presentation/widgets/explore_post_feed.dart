@@ -1,41 +1,49 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../../core/network/api_url_resolver.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/utils/share_link.dart';
-import '../../../discovery/data/discovery_models.dart';
-import '../../../profile/application/profile_provider.dart';
-import '../../../profile/data/profile_models.dart';
-import '../../../profile/presentation/widgets/wishlist_widgets.dart';
+import '../../../posts/data/explore_post.dart';
 import '../../../stories/presentation/story_widgets.dart';
 
-/// Explore's All tab: one big post per product from nearby shops, like an
-/// Instagram feed. The shop sits on top, the picture fills the width, and
-/// Save / Share / Visit sit underneath.
+/// What goes out with a post's link when it is shared.
+String postShareMessage(ExplorePost post) {
+  final caption = post.caption.trim();
+  return caption.isEmpty
+      ? 'A post from ${post.shop.name} on Gloxal'
+      : '$caption\n\n${post.shop.name} on Gloxal';
+}
+
+/// The link a post is shared with. Local posts have no page, so they share
+/// their shop.
+String postShareLink(ExplorePost post) =>
+    post.isLocal ? ShareLinks.shop(post.shop.id) : ShareLinks.post(post.id);
+
+/// Explore's All tab: one post per card, like an Instagram feed. The shop
+/// sits on top, the photos swipe, and Like / Share / Visit sit underneath
+/// with the caption.
 class ExplorePostFeed extends StatelessWidget {
   const ExplorePostFeed({
     super.key,
     required this.posts,
-    required this.onOpenProduct,
+    required this.onOpenPost,
     required this.onOpenShop,
-    required this.isFavorite,
-    required this.onFavorite,
+    required this.isFollowing,
+    required this.onFollow,
     this.onRefresh,
     this.isLoading = false,
     this.footer,
   });
 
-  final List<SearchProductHit> posts;
+  final List<ExplorePost> posts;
   final bool isLoading;
-  final ValueChanged<SearchProductHit> onOpenProduct;
-  final ValueChanged<DiscoveryVendor> onOpenShop;
-  final bool Function(DiscoveryVendor vendor) isFavorite;
-  final ValueChanged<DiscoveryVendor> onFavorite;
+  final ValueChanged<ExplorePost> onOpenPost;
+  final ValueChanged<PostShop> onOpenShop;
+  final bool Function(PostShop shop) isFollowing;
+  final ValueChanged<PostShop> onFollow;
   final Future<void> Function()? onRefresh;
   final Widget? footer;
 
@@ -43,12 +51,6 @@ class ExplorePostFeed extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
     final bottom = r.rh(96) + MediaQuery.paddingOf(context).bottom;
-    // One post per shop; its products are the carousel slides.
-    final byShop = <String, List<SearchProductHit>>{};
-    for (final hit in posts) {
-      byShop.putIfAbsent(hit.vendor.id, () => []).add(hit);
-    }
-    final shops = byShop.values.toList();
     final Widget body;
     if (posts.isEmpty) {
       body = ListView(
@@ -77,21 +79,20 @@ class ExplorePostFeed extends StatelessWidget {
           parent: BouncingScrollPhysics(),
         ),
         padding: EdgeInsets.fromLTRB(r.rw(12), r.rh(10), r.rw(12), bottom),
-        itemCount: shops.length + (footer == null ? 0 : 1),
+        itemCount: posts.length + (footer == null ? 0 : 1),
         separatorBuilder: (_, _) => Padding(
           padding: EdgeInsets.symmetric(vertical: r.rh(14)),
           child: const Divider(height: 1, color: AppColors.border),
         ),
         itemBuilder: (context, index) {
-          if (index == shops.length) return footer!;
-          final slides = shops[index];
-          final vendor = slides.first.vendor;
-          return _Post(
-            slides: slides,
-            favorite: isFavorite(vendor),
-            onOpenProduct: onOpenProduct,
-            onOpenShop: () => onOpenShop(vendor),
-            onFavorite: () => onFavorite(vendor),
+          if (index == posts.length) return footer!;
+          final post = posts[index];
+          return PostCard(
+            post: post,
+            following: isFollowing(post.shop),
+            onOpenPost: () => onOpenPost(post),
+            onOpenShop: () => onOpenShop(post.shop),
+            onFollow: () => onFollow(post.shop),
           );
         },
       );
@@ -104,68 +105,38 @@ class ExplorePostFeed extends StatelessWidget {
   }
 }
 
-/// Debug builds only: a sample photo for products and shops that have none,
-/// so the feed can be judged with real pictures. Release builds never use it.
-String? _debugPhoto(String seed, {int size = 800}) =>
-    kDebugMode ? 'https://picsum.photos/seed/$seed/$size/$size' : null;
-
-class _Post extends StatefulWidget {
-  const _Post({
-    required this.slides,
-    required this.favorite,
-    required this.onOpenProduct,
+/// One post. [fullCaption] shows the whole caption, for the post's own page.
+class PostCard extends ConsumerStatefulWidget {
+  const PostCard({
+    super.key,
+    required this.post,
+    required this.following,
     required this.onOpenShop,
-    required this.onFavorite,
+    required this.onFollow,
+    this.onOpenPost,
+    this.fullCaption = false,
   });
 
-  final List<SearchProductHit> slides;
-  final bool favorite;
-  final ValueChanged<SearchProductHit> onOpenProduct;
+  final ExplorePost post;
+  final bool following;
+  final VoidCallback? onOpenPost;
   final VoidCallback onOpenShop;
-  final VoidCallback onFavorite;
+  final VoidCallback onFollow;
+  final bool fullCaption;
 
   @override
-  State<_Post> createState() => _PostState();
+  ConsumerState<PostCard> createState() => _PostCardState();
 }
 
-class _PostState extends State<_Post> {
+class _PostCardState extends ConsumerState<PostCard> {
   final _pages = PageController(viewportFraction: 0.92);
   var _page = 0;
+  var _expanded = false;
 
   @override
   void dispose() {
     _pages.dispose();
     super.dispose();
-  }
-
-  /// What goes out with the link when a post is shared.
-  static String _caption(DiscoveryProduct product, String shop) =>
-      '${product.name} • ${_money(product.priceMinor)}\nFrom $shop on Gloxal';
-
-  static String _money(int minor) {
-    final rupees = minor / 100;
-    return '₹${rupees == rupees.roundToDouble() ? rupees.round() : rupees.toStringAsFixed(2)}';
-  }
-
-  /// "5m", "3h", "2d", "1w": when the newest product was added.
-  String? get _age {
-    var newest = widget.slides
-        .map((hit) => hit.product.createdAt)
-        .whereType<DateTime>()
-        .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
-    // Debug builds show a made-up age so the layout can be judged.
-    newest ??= kDebugMode
-        ? DateTime.now().subtract(
-            Duration(hours: 2 + widget.slides.first.vendor.id.hashCode % 200),
-          )
-        : null;
-    if (newest == null) return null;
-    final since = DateTime.now().difference(newest);
-    if (since.inMinutes < 1) return 'now';
-    if (since.inHours < 1) return '${since.inMinutes}m';
-    if (since.inDays < 1) return '${since.inHours}h';
-    if (since.inDays < 7) return '${since.inDays}d';
-    return '${since.inDays ~/ 7}w';
   }
 
   PopupMenuItem<String> _menuItem(
@@ -200,10 +171,15 @@ class _PostState extends State<_Post> {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final vendor = widget.slides.first.vendor;
-    final product = widget.slides[_page].product;
-    final category = (vendor.category ?? '').trim();
-    final age = _age;
+    final post = widget.post;
+    final shop = post.shop;
+    final category = (shop.category ?? '').trim();
+    final age = post.age;
+    final likes = ref.watch(postLikesProvider);
+    final notifier = ref.read(postLikesProvider.notifier);
+    final liked = likes[post.id] ?? post.liked;
+    final count = notifier.count(post);
+    final caption = post.caption.trim();
 
     Widget placeholder() => Icon(
       LucideIcons.package,
@@ -229,12 +205,7 @@ class _PostState extends State<_Post> {
                       width: 1.5,
                     ),
                   ),
-                  child: ShopAvatar(
-                    url:
-                        ApiUrlResolver.resolve(vendor.imageUrl) ??
-                        _debugPhoto('shop-${vendor.id}', size: 200),
-                    size: r.rw(44),
-                  ),
+                  child: ShopAvatar(url: shop.imageUrl, size: r.rw(44)),
                 ),
                 SizedBox(width: r.rw(12)),
                 Expanded(
@@ -242,7 +213,7 @@ class _PostState extends State<_Post> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        vendor.name,
+                        shop.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.figtree(
@@ -251,7 +222,7 @@ class _PostState extends State<_Post> {
                           color: AppColors.navy,
                         ),
                       ),
-                      // What the shop is, then when it last posted.
+                      // What the shop is, then when it posted.
                       if (category.isNotEmpty || age != null)
                         Text(
                           [
@@ -269,7 +240,7 @@ class _PostState extends State<_Post> {
                   ),
                 ),
                 SizedBox(width: r.rw(8)),
-                if (widget.favorite)
+                if (widget.following)
                   PopupMenuButton<String>(
                     tooltip: 'More',
                     icon: const Icon(
@@ -291,7 +262,7 @@ class _PostState extends State<_Post> {
                       side: const BorderSide(color: AppColors.border),
                     ),
                     onSelected: (value) {
-                      if (value == 'unfollow') widget.onFavorite();
+                      if (value == 'unfollow') widget.onFollow();
                       if (value == 'visit') widget.onOpenShop();
                     },
                     itemBuilder: (_) => [
@@ -312,7 +283,7 @@ class _PostState extends State<_Post> {
                     ],
                   )
                 else
-                  _FollowButton(onTap: widget.onFavorite),
+                  _FollowButton(onTap: widget.onFollow),
               ],
             ),
           ),
@@ -323,21 +294,19 @@ class _PostState extends State<_Post> {
           child: PageView.builder(
             controller: _pages,
             padEnds: false,
-            itemCount: widget.slides.length,
+            itemCount: post.images.isEmpty ? 1 : post.images.length,
             onPageChanged: (i) => setState(() => _page = i),
             itemBuilder: (context, i) {
-              final slide = widget.slides[i].product;
-              final image =
-                  ApiUrlResolver.resolve(slide.imageUrl) ??
-                  _debugPhoto(slide.id);
-              final off = slide.discountPercent;
+              final image = post.images.isEmpty ? null : post.images[i];
+              final last =
+                  i == (post.images.isEmpty ? 0 : post.images.length - 1);
               return Padding(
                 padding: EdgeInsets.only(
                   left: i == 0 ? r.rw(14) : r.rw(4),
-                  right: i == widget.slides.length - 1 ? r.rw(14) : r.rw(4),
+                  right: last ? r.rw(14) : r.rw(4),
                 ),
                 child: GestureDetector(
-                  onTap: () => widget.onOpenProduct(widget.slides[i]),
+                  onTap: widget.onOpenPost,
                   child: DecoratedBox(
                     position: DecorationPosition.foreground,
                     decoration: BoxDecoration(
@@ -360,9 +329,9 @@ class _PostState extends State<_Post> {
                                         Center(child: placeholder()),
                                   ),
                           ),
-                          if (off > 0)
+                          if (post.images.length > 1)
                             Positioned(
-                              left: r.rw(10),
+                              right: r.rw(10),
                               top: r.rw(10),
                               child: Container(
                                 padding: EdgeInsets.symmetric(
@@ -370,68 +339,19 @@ class _PostState extends State<_Post> {
                                   vertical: r.rh(3),
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.brandOrange,
+                                  color: Colors.black54,
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Text(
-                                  '$off% OFF',
+                                  '${i + 1}/${post.images.length}',
                                   style: GoogleFonts.figtree(
                                     fontSize: r.sp(12),
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     color: Colors.white,
                                   ),
                                 ),
                               ),
                             ),
-                          // Name and price sit on the photo, on a soft fade.
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            child: DecoratedBox(
-                              decoration: const BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [Colors.transparent, Colors.black54],
-                                ),
-                              ),
-                              child: Padding(
-                                padding: EdgeInsets.fromLTRB(
-                                  r.rw(12),
-                                  r.rh(26),
-                                  r.rw(12),
-                                  r.rh(10),
-                                ),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        slide.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.figtree(
-                                          fontSize: r.sp(15),
-                                          fontWeight: FontWeight.w700,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                    SizedBox(width: r.rw(8)),
-                                    Text(
-                                      _money(slide.priceMinor),
-                                      style: GoogleFonts.figtree(
-                                        fontSize: r.sp(16),
-                                        fontWeight: FontWeight.w800,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
                         ],
                       ),
                     ),
@@ -445,14 +365,23 @@ class _PostState extends State<_Post> {
           padding: EdgeInsets.fromLTRB(r.rw(6), r.rh(2), r.rw(14), 0),
           child: Row(
             children: [
-              _LikeButton(hit: widget.slides[_page]),
+              // One heart for the whole post, whichever photo is showing.
+              IconButton(
+                tooltip: liked ? 'Unlike' : 'Like',
+                onPressed: () => notifier.toggle(post),
+                icon: Icon(
+                  liked ? Icons.favorite_rounded : LucideIcons.heart,
+                  size: r.sp(25),
+                  color: liked ? AppColors.error : AppColors.navy,
+                ),
+              ),
               IconButton(
                 tooltip: 'Share',
                 onPressed: () => shareLink(
                   context,
-                  message: _caption(product, vendor.name),
-                  link: ShareLinks.product(product.id),
-                  imageUrl: product.imageUrl,
+                  message: postShareMessage(post),
+                  link: postShareLink(post),
+                  imageUrl: post.images.isEmpty ? null : post.images.first,
                 ),
                 icon: Icon(
                   LucideIcons.share2,
@@ -461,8 +390,8 @@ class _PostState extends State<_Post> {
                 ),
               ),
               const Spacer(),
-              if (widget.slides.length > 1)
-                for (var i = 0; i < widget.slides.length; i++)
+              if (post.images.length > 1)
+                for (var i = 0; i < post.images.length; i++)
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     margin: const EdgeInsets.symmetric(horizontal: 2.5),
@@ -492,6 +421,45 @@ class _PostState extends State<_Post> {
             ],
           ),
         ),
+        if (count > 0)
+          Padding(
+            padding: EdgeInsets.fromLTRB(r.rw(14), 0, r.rw(14), r.rh(2)),
+            child: Text(
+              count == 1 ? '1 like' : '$count likes',
+              style: GoogleFonts.figtree(
+                fontSize: r.sp(13.5),
+                fontWeight: FontWeight.w700,
+                color: AppColors.navy,
+              ),
+            ),
+          ),
+        if (caption.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.fromLTRB(r.rw(14), r.rh(2), r.rw(14), 0),
+            child: GestureDetector(
+              onTap: widget.fullCaption
+                  ? null
+                  : () => setState(() => _expanded = !_expanded),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '${shop.name}  ',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    TextSpan(text: caption),
+                  ],
+                ),
+                maxLines: widget.fullCaption || _expanded ? null : 2,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.figtree(
+                  fontSize: r.sp(14.5),
+                  height: 1.35,
+                  color: AppColors.navy,
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -530,52 +498,6 @@ class _FollowButton extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Heart under a post: saves the product on show to the wishlist.
-class _LikeButton extends ConsumerWidget {
-  const _LikeButton({required this.hit});
-
-  final SearchProductHit hit;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final r = context.r;
-    final product = hit.product;
-    final liked = ref.watch(
-      profileProvider.select(
-        (p) => p.wishlist.any((item) => item.productId == product.id),
-      ),
-    );
-    return IconButton(
-      tooltip: liked ? 'Remove from wishlist' : 'Add to wishlist',
-      onPressed: () {
-        final added = ref
-            .read(profileProvider.notifier)
-            .toggleWishlist(
-              WishlistItem(
-                id: 'wl-${product.id}',
-                productId: product.id,
-                name: product.name,
-                storeName: hit.vendor.name,
-                shopId: hit.vendor.id,
-                price: product.priceMinor ~/ 100,
-                mrp: product.mrpMinor ~/ 100,
-                discountPercent: product.discountPercent,
-                imageColor: AppColors.navySoft,
-                placeholderIcon: LucideIcons.package,
-                imageUrl: product.imageUrl,
-              ),
-            );
-        if (added) showWishlistSavedToast(context);
-      },
-      icon: Icon(
-        liked ? Icons.favorite_rounded : LucideIcons.heart,
-        size: r.sp(25),
-        color: liked ? AppColors.error : AppColors.navy,
       ),
     );
   }

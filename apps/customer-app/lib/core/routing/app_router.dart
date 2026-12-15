@@ -1,3 +1,4 @@
+import '../../features/posts/presentation/post_screen.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -249,6 +250,12 @@ GoRouter createAppRouter({
         path: AppRoutes.blockedUsers,
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => wrap(const BlockedUsersScreen()),
+      ),
+      GoRoute(
+        path: '/posts/:postId',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) =>
+            wrap(PostScreen(postId: state.pathParameters['postId']!)),
       ),
       GoRoute(
         path: '/product-code/:code',

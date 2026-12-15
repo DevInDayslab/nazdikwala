@@ -1097,3 +1097,22 @@ export const storyFeedQuerySchema = z.object({
   lng: z.coerce.number().min(-180).max(180).optional(),
   radiusMeters: z.coerce.number().int().min(100).max(50000).optional(),
 });
+
+export const createPostBodySchema = z.object({
+  caption: z.string().trim().max(1000).default(""),
+  // Only our own uploads, never a link to somewhere else.
+  imageUrls: z
+    .array(z.string().regex(/^\/v1\/media\/[0-9a-f-]{36}\/content$/))
+    .min(1)
+    .max(10),
+});
+
+export const postIdParamsSchema = z.object({ postId: z.string().uuid() });
+
+export const postFeedQuerySchema = z.object({
+  lat: z.coerce.number().min(-90).max(90).optional(),
+  lng: z.coerce.number().min(-180).max(180).optional(),
+  radiusMeters: z.coerce.number().int().min(100).max(50000).optional(),
+  limit: z.coerce.number().int().min(1).max(50).optional(),
+  before: z.string().datetime().optional(),
+});

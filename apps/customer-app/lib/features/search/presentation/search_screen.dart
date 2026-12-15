@@ -25,6 +25,9 @@ import '../../onboarding/application/onboarding_provider.dart';
 import '../../profile/application/profile_provider.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../shops/presentation/shop_navigation.dart';
+import '../../posts/data/explore_post.dart';
+import '../../posts/data/local_posts.dart';
+import '../../posts/presentation/follow_shop.dart';
 import '../application/search_provider.dart';
 import '../application/explore_products_provider.dart';
 import 'widgets/search_discovery_pane.dart';
@@ -398,18 +401,21 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                 )
               : _selectedChip == ExploreChipId.all
               ? ExplorePostFeed(
-                  posts: productHits,
+                  posts: _feedPosts(productHits),
                   isLoading: discovery.isLoading,
-                  onRefresh: () => refreshDiscovery(ref, params: exploreParams),
-                  onOpenProduct: (hit) =>
-                      openProductDetail(context, hit.product.id),
-                  onOpenShop: (vendor) => openShopDetail(context, vendor.id),
-                  isFavorite: (vendor) => _isFavorite(
-                    VendorUiMapper.toExploreTileFromVendor(vendor),
-                  ),
-                  onFavorite: (vendor) => _toggleFavorite(
-                    VendorUiMapper.toExploreTileFromVendor(vendor),
-                  ),
+                  onRefresh: () async {
+                    ref.invalidate(explorePostsProvider);
+                    await refreshDiscovery(ref, params: exploreParams);
+                  },
+                  onOpenPost: (post) => post.isLocal
+                      ? openShopDetail(context, post.shop.id)
+                      : context.push('/posts/${post.id}'),
+                  onOpenShop: (shop) => openShopDetail(context, shop.id),
+                  isFollowing: (shop) => ref
+                      .watch(profileProvider)
+                      .favorites
+                      .any((f) => f.vendorId == shop.id),
+                  onFollow: (shop) => toggleFollowShop(context, ref, shop),
                   footer:
                       !isPremium &&
                           discovery.maybeWhen(
@@ -540,6 +546,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
         );
       },
     );
+  }
+
+  /// Real posts when the server has any, else one per nearby shop.
+  List<ExplorePost> _feedPosts(List<SearchProductHit> productHits) {
+    final real = ref.watch(explorePostsProvider).asData?.value ?? const [];
+    return real.isNotEmpty ? real : localPostsFromProducts(productHits);
   }
 
   bool _isFavorite(ExploreTile tile) {
