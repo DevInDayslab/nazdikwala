@@ -251,8 +251,8 @@ class _StoreRidersScreenState extends ConsumerState<StoreRidersScreen> {
                           onPressed: _canSave ? _save : null,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.brandOrange,
-                            disabledBackgroundColor: AppColors.brandOrange
-                                .withValues(alpha: 0.45),
+                            disabledBackgroundColor:
+                                AppColors.brandOrange.withValues(alpha: 0.45),
                             foregroundColor: Colors.white,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
@@ -263,8 +263,8 @@ class _StoreRidersScreenState extends ConsumerState<StoreRidersScreen> {
                             _saving
                                 ? 'Saving…'
                                 : isEditing
-                                ? 'Save changes'
-                                : 'Add rider',
+                                    ? 'Save changes'
+                                    : 'Add rider',
                             style: GoogleFonts.inter(
                               fontSize: r.sp(16),
                               fontWeight: FontWeight.w700,
@@ -527,9 +527,7 @@ class _RiderListTile extends StatelessWidget {
                   onPressed: onDelete,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.error,
-                    side: BorderSide(
-                      color: AppColors.error.withValues(alpha: 0.4),
-                    ),
+                    side: BorderSide(color: AppColors.error.withValues(alpha: 0.4)),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(r.rw(12)),
                     ),

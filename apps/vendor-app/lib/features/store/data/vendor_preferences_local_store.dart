@@ -35,8 +35,6 @@ class VendorPreferencesLocalStore {
   }
 }
 
-final vendorPreferencesLocalStoreProvider =
-    Provider<VendorPreferencesLocalStore>(
-      (ref) =>
-          VendorPreferencesLocalStore(ref.watch(sharedPreferencesProvider)),
-    );
+final vendorPreferencesLocalStoreProvider = Provider<VendorPreferencesLocalStore>(
+  (ref) => VendorPreferencesLocalStore(ref.watch(sharedPreferencesProvider)),
+);

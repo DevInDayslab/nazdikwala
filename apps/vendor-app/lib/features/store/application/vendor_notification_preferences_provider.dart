@@ -25,8 +25,7 @@ class VendorNotificationPreferencesNotifier
   }
 }
 
-final vendorNotificationPreferencesProvider =
-    NotifierProvider<
-      VendorNotificationPreferencesNotifier,
-      VendorNotificationPreferences
-    >(VendorNotificationPreferencesNotifier.new);
+final vendorNotificationPreferencesProvider = NotifierProvider<
+    VendorNotificationPreferencesNotifier, VendorNotificationPreferences>(
+  VendorNotificationPreferencesNotifier.new,
+);

@@ -527,9 +527,7 @@ class _CouponListTile extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: r.sp(11),
                     fontWeight: FontWeight.w700,
-                    color: coupon.isActive
-                        ? AppColors.success
-                        : AppColors.error,
+                    color: coupon.isActive ? AppColors.success : AppColors.error,
                   ),
                 ),
               ),
@@ -619,9 +617,7 @@ class _CouponActionButton extends StatelessWidget {
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           foregroundColor: color,
-          backgroundColor: destructive
-              ? AppColors.errorBg
-              : AppColors.background,
+          backgroundColor: destructive ? AppColors.errorBg : AppColors.background,
           side: BorderSide(
             color: destructive
                 ? AppColors.error.withValues(alpha: 0.18)

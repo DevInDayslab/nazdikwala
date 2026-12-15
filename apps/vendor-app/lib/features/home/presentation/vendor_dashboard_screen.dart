@@ -288,7 +288,10 @@ class _DashboardHeader extends StatelessWidget {
 }
 
 class _ShopStatusSelector extends StatelessWidget {
-  const _ShopStatusSelector({required this.operationalStatus, this.onSelected});
+  const _ShopStatusSelector({
+    required this.operationalStatus,
+    this.onSelected,
+  });
 
   final String operationalStatus;
   final ValueChanged<String>? onSelected;
@@ -350,7 +353,10 @@ class _ShopStatusChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(r.rw(999)),
         child: Ink(
-          padding: EdgeInsets.symmetric(horizontal: r.rw(8), vertical: r.rh(7)),
+          padding: EdgeInsets.symmetric(
+            horizontal: r.rw(8),
+            vertical: r.rh(7),
+          ),
           decoration: BoxDecoration(
             color: selected
                 ? accent.withValues(alpha: 0.22)
@@ -367,9 +373,7 @@ class _ShopStatusChip extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: r.sp(11),
               fontWeight: FontWeight.w700,
-              color: selected
-                  ? Colors.white
-                  : Colors.white.withValues(alpha: 0.72),
+              color: selected ? Colors.white : Colors.white.withValues(alpha: 0.72),
             ),
           ),
         ),
@@ -694,7 +698,10 @@ class _QuickActionButton extends StatelessWidget {
 }
 
 class _RecentOrdersSection extends StatelessWidget {
-  const _RecentOrdersSection({required this.orders, this.onOrderTap});
+  const _RecentOrdersSection({
+    required this.orders,
+    this.onOrderTap,
+  });
 
   final List<VendorRecentOrder> orders;
   final ValueChanged<VendorRecentOrder>? onOrderTap;
