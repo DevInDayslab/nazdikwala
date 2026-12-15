@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -99,6 +100,11 @@ class ExplorePostFeed extends StatelessWidget {
   }
 }
 
+/// Debug builds only: a sample photo for products and shops that have none,
+/// so the feed can be judged with real pictures. Release builds never use it.
+String? _debugPhoto(String seed, {int size = 800}) =>
+    kDebugMode ? 'https://picsum.photos/seed/$seed/$size/$size' : null;
+
 class _Post extends StatefulWidget {
   const _Post({
     required this.slides,
@@ -161,7 +167,9 @@ class _PostState extends State<_Post> {
             child: Row(
               children: [
                 ShopAvatar(
-                  url: ApiUrlResolver.resolve(vendor.imageUrl),
+                  url:
+                      ApiUrlResolver.resolve(vendor.imageUrl) ??
+                      _debugPhoto('shop-${vendor.id}', size: 200),
                   size: r.rw(46),
                 ),
                 SizedBox(width: r.rw(12)),
@@ -201,61 +209,69 @@ class _PostState extends State<_Post> {
             ),
           ),
         ),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(r.rw(18)),
-          child: AspectRatio(
-            aspectRatio: 1,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                PageView.builder(
-                  controller: _pages,
-                  itemCount: widget.slides.length,
-                  onPageChanged: (i) => setState(() => _page = i),
-                  itemBuilder: (context, i) {
-                    final image = ApiUrlResolver.resolve(
-                      widget.slides[i].product.imageUrl,
-                    );
-                    return GestureDetector(
-                      onTap: () => widget.onOpenProduct(widget.slides[i]),
-                      child: ColoredBox(
-                        color: AppColors.navySoft,
-                        child: image == null
-                            ? Center(child: placeholder())
-                            : Image.network(
-                                image,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) =>
-                                    Center(child: placeholder()),
-                              ),
-                      ),
-                    );
-                  },
-                ),
-                if (widget.slides.length > 1)
-                  Positioned(
-                    top: r.rw(10),
-                    right: r.rw(10),
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: r.rw(9),
-                        vertical: r.rh(3),
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.45),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        '${_page + 1}/${widget.slides.length}',
-                        style: GoogleFonts.figtree(
-                          fontSize: r.sp(12),
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+        DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(r.rw(18)),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(r.rw(18)),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  PageView.builder(
+                    controller: _pages,
+                    itemCount: widget.slides.length,
+                    onPageChanged: (i) => setState(() => _page = i),
+                    itemBuilder: (context, i) {
+                      final slide = widget.slides[i].product;
+                      final image =
+                          ApiUrlResolver.resolve(slide.imageUrl) ??
+                          _debugPhoto(slide.id);
+                      return GestureDetector(
+                        onTap: () => widget.onOpenProduct(widget.slides[i]),
+                        child: ColoredBox(
+                          color: AppColors.navySoft,
+                          child: image == null
+                              ? Center(child: placeholder())
+                              : Image.network(
+                                  image,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) =>
+                                      Center(child: placeholder()),
+                                ),
+                        ),
+                      );
+                    },
+                  ),
+                  if (widget.slides.length > 1)
+                    Positioned(
+                      top: r.rw(10),
+                      right: r.rw(10),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: r.rw(9),
+                          vertical: r.rh(3),
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          '${_page + 1}/${widget.slides.length}',
+                          style: GoogleFonts.figtree(
+                            fontSize: r.sp(12),
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
