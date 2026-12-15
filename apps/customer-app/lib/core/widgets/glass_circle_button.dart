@@ -53,15 +53,22 @@ class GlassCircleButton extends StatelessWidget {
         child: SizedBox(
           width: diameter,
           height: diameter,
-          child: CNButton.icon(
-            icon: CNSymbol(
-              symbol,
-              size: r.sp(17),
-              color: filled ? AppColors.error : Colors.white,
+          child: DecoratedBox(
+            // A faint dark base keeps the white icon readable on pale pages.
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.black.withValues(alpha: 0.18),
             ),
-            size: diameter,
-            style: CNButtonStyle.glass,
-            onPressed: onTap,
+            child: CNButton.icon(
+              icon: CNSymbol(
+                symbol,
+                size: r.sp(17),
+                color: filled ? AppColors.error : Colors.white,
+              ),
+              size: diameter,
+              style: CNButtonStyle.glass,
+              onPressed: onTap,
+            ),
           ),
         ),
       );
@@ -73,41 +80,62 @@ class GlassCircleButton extends StatelessWidget {
       child: SizedBox(
         width: diameter,
         height: diameter,
-        child: ClipOval(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                // A gradient replaces a plain colour, so the dark tint lives in it.
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color.alphaBlend(
-                      Colors.white.withValues(alpha: 0.14),
-                      Colors.black.withValues(alpha: 0.30),
-                    ),
-                    Colors.black.withValues(alpha: 0.30),
-                  ],
-                ),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.38),
-                  width: 0.9,
-                ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.18),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
               ),
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  onTap: onTap,
-                  customBorder: const CircleBorder(),
-                  child: Icon(
-                    filled ? Icons.favorite_rounded : icon,
-                    size: r.sp(17),
-                    color: filled ? AppColors.error : Colors.white,
-                    shadows: const [
-                      Shadow(color: Color(0x66000000), blurRadius: 6),
+            ],
+          ),
+          child: ClipOval(
+            child: BackdropFilter(
+              // Blur plus a colour boost, like iOS material.
+              filter: ImageFilter.compose(
+                outer: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                inner: const ColorFilter.matrix(<double>[
+                  1.35, -0.18, -0.17, 0, 0, //
+                  -0.07, 1.24, -0.17, 0, 0, //
+                  -0.07, -0.18, 1.25, 0, 0, //
+                  0, 0, 0, 1, 0,
+                ]),
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  // A gradient replaces a plain colour, so the dark tint lives in it.
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color.alphaBlend(
+                        Colors.white.withValues(alpha: 0.22),
+                        Colors.black.withValues(alpha: 0.20),
+                      ),
+                      Colors.black.withValues(alpha: 0.22),
                     ],
+                  ),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.5),
+                    width: 1,
+                  ),
+                ),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    onTap: onTap,
+                    customBorder: const CircleBorder(),
+                    child: Icon(
+                      filled ? Icons.favorite_rounded : icon,
+                      size: r.sp(17),
+                      color: filled ? AppColors.error : Colors.white,
+                      shadows: const [
+                        Shadow(color: Color(0x66000000), blurRadius: 6),
+                      ],
+                    ),
                   ),
                 ),
               ),
