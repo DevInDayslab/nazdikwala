@@ -22,8 +22,6 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
-	<key>CFBundleVersion</key>
-	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -41,10 +39,12 @@
 			</array>
 		</dict>
 	</array>
-	<key>GIDClientID</key>
-	<string>983347870663-ueinhesubnbs9o4752urk7hgcakohbml.apps.googleusercontent.com</string>
+	<key>CFBundleVersion</key>
+	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>FirebaseAppDelegateProxyEnabled</key>
 	<false/>
+	<key>GIDClientID</key>
+	<string>983347870663-ueinhesubnbs9o4752urk7hgcakohbml.apps.googleusercontent.com</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
@@ -57,10 +57,10 @@
 	<string>We use your location to show nearby shops, delivery times, and local prices.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>The microphone is used to hear what you want to search for.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Speech recognition turns your voice into search text.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Photo library access is needed so you can choose a profile picture and photos for your ads.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Speech recognition turns your voice into search text.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
