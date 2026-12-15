@@ -10,7 +10,6 @@ import '../../profile/application/profile_provider.dart';
 import '../../search/presentation/widgets/explore_post_feed.dart';
 import '../data/explore_post.dart';
 import 'follow_shop.dart';
-import 'shop_posts_section.dart';
 
 /// One post on its own page, where a shared link lands.
 class PostScreen extends ConsumerWidget {
@@ -66,29 +65,32 @@ class PostScreen extends ConsumerWidget {
           ),
         ),
         data: (item) => SingleChildScrollView(
-          padding: EdgeInsets.symmetric(
-            vertical: r.rh(8),
-            horizontal: r.rw(12),
-          ),
+          padding: EdgeInsets.symmetric(vertical: r.rh(8)),
           child: Column(
             children: [
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: r.rw(12)),
-                child: PostCard(
-                  post: item,
-                  fullCaption: true,
-                  following: favorites.any((f) => f.vendorId == item.shop.id),
-                  onOpenShop: () => openPostShop(context, item.shop),
-                  onFollow: () => toggleFollowShop(context, ref, item.shop),
+              for (final p in [
+                item,
+                ...?ref
+                    .watch(
+                      shopPostsProvider((
+                        id: item.shop.id,
+                        name: item.shop.name,
+                      )),
+                    )
+                    .asData
+                    ?.value
+                    .where((x) => x.id != item.id),
+              ])
+                Padding(
+                  padding: EdgeInsets.fromLTRB(r.rw(12), 0, r.rw(12), r.rh(14)),
+                  child: PostCard(
+                    post: p,
+                    fullCaption: p.id == item.id,
+                    following: favorites.any((f) => f.vendorId == p.shop.id),
+                    onOpenShop: () => openPostShop(context, p.shop),
+                    onFollow: () => toggleFollowShop(context, ref, p.shop),
+                  ),
                 ),
-              ),
-              ShopPostsSection(
-                shopId: item.shop.id,
-                shopName: item.shop.name,
-                excludePostId: item.id,
-                title: 'More from this shop',
-                subtitle: 'Other posts',
-              ),
             ],
           ),
         ),
