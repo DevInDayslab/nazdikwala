@@ -1,3 +1,5 @@
+import '../../../core/location/geo_distance.dart';
+
 class DiscoveryCategory {
   const DiscoveryCategory({
     required this.id,
@@ -83,7 +85,10 @@ class DiscoveryVendor {
       offer: json['offer'] as String?,
       rating: (json['rating'] as num?)?.toDouble() ?? 0,
       reviewCount: json['reviewCount'] as int? ?? 0,
-      distance: json['distance'] as String?,
+      // Built here, not taken from the server, so every screen reads alike.
+      distance: json['distanceMeters'] is num
+          ? formatDistanceMeters((json['distanceMeters'] as num).toDouble())
+          : json['distance'] as String?,
       distanceMeters: (json['distanceMeters'] as num?)?.round(),
       isOpen: json['isOpen'] as bool? ?? false,
       operationalStatus: json['operationalStatus'] as String?,

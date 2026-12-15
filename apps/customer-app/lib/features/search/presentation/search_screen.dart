@@ -36,6 +36,8 @@ import '../../home/presentation/widgets/home_feed_sections.dart';
 import '../../products/presentation/widgets/product_tile.dart';
 import 'widgets/explore_feed_widgets.dart';
 import 'widgets/explore_grid.dart';
+import 'widgets/explore_post_feed.dart';
+import 'widgets/search_premium_card.dart';
 import 'widgets/explore_header.dart';
 import 'widgets/search_body.dart';
 import '../../stories/presentation/story_widgets.dart';
@@ -290,7 +292,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
               physics: const BouncingScrollPhysics(),
               headerSliverBuilder: (context, innerBoxIsScrolled) => [
                 SliverPersistentHeader(
-                  pinned: true,
+                  // Scrolls away with the feed and returns on a pull down.
+                  floating: true,
                   delegate: ExploreHeaderDelegate(
                     tabs: _exploreFolderTabs(),
                     selectedIndex: ExploreChipId.values.indexOf(_selectedChip),
@@ -392,6 +395,32 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                     }
                     context.push(AppRoutes.profilePremium);
                   },
+                )
+              : _selectedChip == ExploreChipId.all
+              ? ExplorePostFeed(
+                  posts: productHits,
+                  isLoading: discovery.isLoading,
+                  onRefresh: () => refreshDiscovery(ref, params: exploreParams),
+                  onOpenProduct: (hit) =>
+                      openProductDetail(context, hit.product.id),
+                  onOpenShop: (vendor) => openShopDetail(context, vendor.id),
+                  isFavorite: (vendor) => _isFavorite(
+                    VendorUiMapper.toExploreTileFromVendor(vendor),
+                  ),
+                  onFavorite: (vendor) => _toggleFavorite(
+                    VendorUiMapper.toExploreTileFromVendor(vendor),
+                  ),
+                  footer:
+                      !isPremium &&
+                          discovery.maybeWhen(
+                            data: (result) => result.hasMoreShops,
+                            orElse: () => false,
+                          )
+                      ? SearchPremiumCard(
+                          onUnlockPremium: () =>
+                              context.push(AppRoutes.profilePremium),
+                        )
+                      : null,
                 )
               : ExploreGrid(
                   tiles: discovery.maybeWhen(

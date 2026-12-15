@@ -12,6 +12,8 @@ class Story {
   Story.fromJson(Map<String, dynamic> json)
     : id = json['id'] as String? ?? '',
       isImage = json['type'] == 'image',
+      isVideo = json['type'] == 'video',
+      videoUrl = ApiUrlResolver.resolve(json['videoUrl'] as String?) ?? '',
       text = json['text'] as String? ?? '',
       color = _color(json['bgColor'] as String?),
       createdAt = DateTime.tryParse(json['createdAt'] as String? ?? ''),
@@ -19,6 +21,8 @@ class Story {
 
   final String id;
   final bool isImage;
+  final bool isVideo;
+  final String videoUrl;
   final String text;
   final Color color;
   final String imageUrl;

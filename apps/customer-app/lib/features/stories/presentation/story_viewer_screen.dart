@@ -60,6 +60,16 @@ class _StoryViewerScreenState extends ConsumerState<StoryViewerScreen> {
 
   StoryItem _item(Story story) {
     const style = TextStyle(color: Colors.white, fontSize: 18, height: 1.35);
+    if (story.isVideo) {
+      return StoryItem.pageVideo(
+        story.videoUrl,
+        controller: _controller,
+        caption: story.text.isEmpty
+            ? null
+            : Text(story.text, textAlign: TextAlign.center, style: style),
+        duration: const Duration(seconds: 20),
+      );
+    }
     if (!story.isImage) {
       return StoryItem.text(
         title: story.text,
