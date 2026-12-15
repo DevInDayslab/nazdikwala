@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -8,6 +9,9 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/utils/share_link.dart';
 import '../../../discovery/data/discovery_models.dart';
+import '../../../profile/application/profile_provider.dart';
+import '../../../profile/data/profile_models.dart';
+import '../../../profile/presentation/widgets/wishlist_widgets.dart';
 import '../../../stories/presentation/story_widgets.dart';
 
 /// Explore's All tab: one big post per product from nearby shops, like an
@@ -160,6 +164,35 @@ class _PostState extends State<_Post> {
     return '${since.inDays ~/ 7}w';
   }
 
+  PopupMenuItem<String> _menuItem(
+    AppResponsive r,
+    String value,
+    IconData icon,
+    String label, {
+    bool danger = false,
+  }) {
+    final color = danger ? AppColors.error : AppColors.navy;
+    return PopupMenuItem<String>(
+      value: value,
+      height: 38,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 10),
+          Text(
+            label,
+            style: GoogleFonts.figtree(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
@@ -240,13 +273,38 @@ class _PostState extends State<_Post> {
                       color: AppColors.navy,
                     ),
                     padding: EdgeInsets.zero,
+                    color: Colors.white,
+                    surfaceTintColor: Colors.transparent,
+                    elevation: 8,
+                    shadowColor: AppColors.navy.withValues(alpha: 0.25),
+                    offset: const Offset(0, 36),
+                    constraints: const BoxConstraints(
+                      minWidth: 132,
+                      maxWidth: 150,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: const BorderSide(color: AppColors.border),
+                    ),
                     onSelected: (value) {
                       if (value == 'unfollow') widget.onFavorite();
                       if (value == 'visit') widget.onOpenShop();
                     },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'visit', child: Text('Visit shop')),
-                      PopupMenuItem(value: 'unfollow', child: Text('Unfollow')),
+                    itemBuilder: (_) => [
+                      _menuItem(r, 'visit', LucideIcons.store, 'Visit shop'),
+                      const PopupMenuItem<String>(
+                        enabled: false,
+                        height: 1,
+                        padding: EdgeInsets.zero,
+                        child: Divider(height: 1, color: AppColors.border),
+                      ),
+                      _menuItem(
+                        r,
+                        'unfollow',
+                        LucideIcons.userMinus,
+                        'Unfollow',
+                        danger: true,
+                      ),
                     ],
                   )
                 else
@@ -383,6 +441,7 @@ class _PostState extends State<_Post> {
           padding: EdgeInsets.fromLTRB(r.rw(6), r.rh(2), r.rw(14), 0),
           child: Row(
             children: [
+              _LikeButton(hit: widget.slides[_page]),
               IconButton(
                 tooltip: 'Share',
                 onPressed: () => shareLink(
@@ -467,6 +526,52 @@ class _FollowButton extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Heart under a post: saves the product on show to the wishlist.
+class _LikeButton extends ConsumerWidget {
+  const _LikeButton({required this.hit});
+
+  final SearchProductHit hit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final r = context.r;
+    final product = hit.product;
+    final liked = ref.watch(
+      profileProvider.select(
+        (p) => p.wishlist.any((item) => item.productId == product.id),
+      ),
+    );
+    return IconButton(
+      tooltip: liked ? 'Remove from wishlist' : 'Add to wishlist',
+      onPressed: () {
+        final added = ref
+            .read(profileProvider.notifier)
+            .toggleWishlist(
+              WishlistItem(
+                id: 'wl-${product.id}',
+                productId: product.id,
+                name: product.name,
+                storeName: hit.vendor.name,
+                shopId: hit.vendor.id,
+                price: product.priceMinor ~/ 100,
+                mrp: product.mrpMinor ~/ 100,
+                discountPercent: product.discountPercent,
+                imageColor: AppColors.navySoft,
+                placeholderIcon: LucideIcons.package,
+                imageUrl: product.imageUrl,
+              ),
+            );
+        if (added) showWishlistSavedToast(context);
+      },
+      icon: Icon(
+        liked ? Icons.favorite_rounded : LucideIcons.heart,
+        size: r.sp(25),
+        color: liked ? AppColors.error : AppColors.navy,
       ),
     );
   }
