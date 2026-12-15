@@ -42,17 +42,21 @@ class GlassCircleButton extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
+                // A gradient replaces a plain colour, so the dark tint lives in it.
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Colors.white.withValues(alpha: 0.30),
-                    Colors.white.withValues(alpha: 0.08),
+                    Color.alphaBlend(
+                      Colors.white.withValues(alpha: 0.14),
+                      Colors.black.withValues(alpha: 0.30),
+                    ),
+                    Colors.black.withValues(alpha: 0.30),
                   ],
                 ),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.45),
-                  width: 0.8,
+                  color: Colors.white.withValues(alpha: 0.38),
+                  width: 0.9,
                 ),
               ),
               child: Material(
