@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -73,14 +72,14 @@ class ShopPoster extends StatelessWidget {
             ),
             // QR panel.
             Positioned(
-              top: 108,
+              top: 100,
               left: 0,
               right: 0,
               child: Center(
                 child: Container(
-                  width: 160,
-                  height: 160,
-                  padding: const EdgeInsets.all(9),
+                  width: 196,
+                  height: 196,
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(14),
@@ -110,13 +109,13 @@ class ShopPoster extends StatelessWidget {
             ),
             // Name + ID card.
             Positioned(
-              top: 292,
+              top: 300,
               left: 36,
               right: 36,
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
-                  vertical: 10,
+                  vertical: 8,
                 ),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.07),
@@ -127,21 +126,16 @@ class ShopPoster extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    const Icon(
-                      LucideIcons.store,
-                      color: AppColors.brandOrange,
-                      size: 26,
-                    ),
-                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             shopQr.shopName,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
                             style: GoogleFonts.inter(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,

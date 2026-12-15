@@ -79,14 +79,14 @@ class ShopQrSheet extends StatelessWidget {
                       ),
                     ),
                     Positioned(
-                      top: 108 * u,
+                      top: 100 * u,
                       left: 0,
                       right: 0,
                       child: Center(
                         child: Container(
-                          width: 160 * u,
-                          height: 160 * u,
-                          padding: EdgeInsets.all(9 * u),
+                          width: 196 * u,
+                          height: 196 * u,
+                          padding: EdgeInsets.all(10 * u),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(14 * u),
@@ -116,13 +116,13 @@ class ShopQrSheet extends StatelessWidget {
                       ),
                     ),
                     Positioned(
-                      top: 292 * u,
+                      top: 300 * u,
                       left: 36 * u,
                       right: 36 * u,
                       child: Container(
                         padding: EdgeInsets.symmetric(
                           horizontal: 14 * u,
-                          vertical: 10 * u,
+                          vertical: 8 * u,
                         ),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.07),
@@ -133,21 +133,16 @@ class ShopQrSheet extends StatelessWidget {
                         ),
                         child: Row(
                           children: [
-                            Icon(
-                              LucideIcons.store,
-                              color: AppColors.brandOrange,
-                              size: 26 * u,
-                            ),
-                            SizedBox(width: 12 * u),
                             Expanded(
                               child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.center,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
                                     shop.name,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
                                     style: GoogleFonts.figtree(
                                       fontSize: 16 * u,
                                       fontWeight: FontWeight.w700,
