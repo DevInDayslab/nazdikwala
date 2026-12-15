@@ -1,6 +1,10 @@
 import 'dart:ui';
 
+import 'package:cupertino_native/cupertino_native.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_responsive.dart';
@@ -25,10 +29,43 @@ class GlassCircleButton extends StatelessWidget {
   final double size;
   final String? semanticLabel;
 
+  /// SF Symbol drawn by iOS itself for the icons these buttons use.
+  String? get _symbol {
+    if (filled) return 'heart.fill';
+    if (icon == LucideIcons.heart) return 'heart';
+    if (icon == LucideIcons.share2) return 'square.and.arrow.up';
+    if (icon == LucideIcons.ellipsisVertical) return 'ellipsis';
+    if (icon == CupertinoIcons.back) return 'chevron.left';
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
     final diameter = r.rw(size);
+
+    final symbol = _symbol;
+    if (defaultTargetPlatform == TargetPlatform.iOS && symbol != null) {
+      // iOS draws the real system glass (Liquid Glass on iOS 26).
+      return Semantics(
+        button: true,
+        label: semanticLabel,
+        child: SizedBox(
+          width: diameter,
+          height: diameter,
+          child: CNButton.icon(
+            icon: CNSymbol(
+              symbol,
+              size: r.sp(17),
+              color: filled ? AppColors.error : Colors.white,
+            ),
+            size: diameter,
+            style: CNButtonStyle.glass,
+            onPressed: onTap,
+          ),
+        ),
+      );
+    }
 
     return Semantics(
       button: true,
