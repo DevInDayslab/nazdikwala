@@ -19,8 +19,8 @@ final growthAdsProvider = FutureProvider<GrowthAdsSnapshot>((ref) async {
 
 final campaignAnalyticsProvider =
     FutureProvider.family<CampaignAnalytics, String>((ref, campaignId) async {
-  return ref.watch(growthAdsRepositoryProvider).getAnalytics(campaignId);
-});
+      return ref.watch(growthAdsRepositoryProvider).getAnalytics(campaignId);
+    });
 
 final adWalletProvider = FutureProvider<AdWallet>((ref) async {
   if (!AppConfig.useApi) {
@@ -37,6 +37,7 @@ Future<void> createAdCampaign(
   String? categoryId,
   String? jobId,
   String? imageUrl,
+  String? title,
   required int budgetRupees,
   int? dailyBudgetRupees,
   required int bidRupees,
@@ -51,8 +52,11 @@ Future<void> createAdCampaign(
     categoryId: categoryId,
     jobId: jobId,
     imageUrl: imageUrl,
+    title: title,
     budgetMinor: budgetRupees * 100,
-    dailyBudgetMinor: dailyBudgetRupees != null ? dailyBudgetRupees * 100 : null,
+    dailyBudgetMinor: dailyBudgetRupees != null
+        ? dailyBudgetRupees * 100
+        : null,
     bidAmountMinor: bidRupees * 100,
     startsAt: startsAt,
     endsAt: endsAt,
@@ -67,7 +71,9 @@ class AdCategoryOption {
   final String name;
 }
 
-final adCategoriesProvider = FutureProvider<List<AdCategoryOption>>((ref) async {
+final adCategoriesProvider = FutureProvider<List<AdCategoryOption>>((
+  ref,
+) async {
   if (!AppConfig.useApi) return const [];
   final body = await ref.watch(apiClientProvider).getJson('/v1/categories');
   final rows = body['data'] as List<dynamic>? ?? [];
@@ -80,8 +86,9 @@ final adCategoriesProvider = FutureProvider<List<AdCategoryOption>>((ref) async 
   ].where((item) => item.id.isNotEmpty).toList();
 });
 
-final vendorJobsListProvider =
-    FutureProvider<List<Map<String, dynamic>>>((ref) async {
+final vendorJobsListProvider = FutureProvider<List<Map<String, dynamic>>>((
+  ref,
+) async {
   if (!AppConfig.useApi) return const [];
   return ref.watch(vendorJobsRepositoryProvider).listJobs();
 });

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
+import 'story_overlay.dart';
 
 /// Backgrounds a text story can sit on. All keep white text readable.
 const storyColors = <Color>[
@@ -31,26 +32,49 @@ class VendorStoriesRepository {
     return (body['data'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
   }
 
-  Future<void> postText(String text, Color color) => _api.postJson(
+  Future<void> postText(
+    String text,
+    Color color,
+    List<StoryOverlay> overlays,
+  ) => _api.postJson(
     '/v1/vendors/me/stories',
-    body: {'type': 'text', 'text': text, 'bgColor': storyColorHex(color)},
+    body: {
+      'type': 'text',
+      'text': text,
+      'bgColor': storyColorHex(color),
+      'overlays': [for (final o in overlays) o.toJson()],
+    },
   );
 
-  Future<void> postImage(String imageUrl, String caption) => _api.postJson(
+  Future<void> postImage(
+    String imageUrl,
+    String caption,
+    List<StoryOverlay> overlays,
+  ) => _api.postJson(
     '/v1/vendors/me/stories',
     body: {
       'type': 'image',
       'imageUrl': imageUrl,
       if (caption.isNotEmpty) 'text': caption,
+      if (overlays.isNotEmpty)
+        'overlays': [for (final o in overlays) o.toJson()],
     },
   );
 
-  Future<void> postVideo(String videoUrl, String caption) => _api.postJson(
+  Future<void> postVideo(
+    String videoUrl,
+    String caption,
+    List<StoryOverlay> overlays, {
+    int? durationMs,
+  }) => _api.postJson(
     '/v1/vendors/me/stories',
     body: {
       'type': 'video',
       'videoUrl': videoUrl,
+      'durationMs': ?durationMs,
       if (caption.isNotEmpty) 'text': caption,
+      if (overlays.isNotEmpty)
+        'overlays': [for (final o in overlays) o.toJson()],
     },
   );
 

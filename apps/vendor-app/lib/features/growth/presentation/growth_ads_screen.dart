@@ -117,6 +117,18 @@ class _GrowthAdsBody extends StatelessWidget {
           VGapPx(28),
           _SectionLabel('LAUNCH NEW CAMPAIGN'),
           VGapPx(12),
+          _CreateCampaignCard(
+            title: 'Homepage Banner',
+            subtitle: 'Top carousel on the customer Home',
+            onTap: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => const AdCampaignCreateScreen(
+                  initialType: AdPromotionType.banner,
+                ),
+              ),
+            ),
+          ),
+          VGapPx(12),
           Row(
             children: [
               Expanded(

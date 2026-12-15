@@ -44,7 +44,8 @@ class AdCampaignDetailScreen extends ConsumerWidget {
               ),
               _MetricTile(
                 label: 'Remaining budget',
-                value: '₹${(data.remainingBudgetMinor / 100).toStringAsFixed(0)}',
+                value:
+                    '₹${(data.remainingBudgetMinor / 100).toStringAsFixed(0)}',
               ),
               VGapPx(24),
               if (data.status == 'ACTIVE')
@@ -152,12 +153,14 @@ Future<void> _runAction(
     ref.invalidate(campaignAnalyticsProvider(campaignId));
     ref.invalidate(growthAdsProvider);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(success)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(success)));
   } catch (error) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error.toString())),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(error.toString())));
   }
 }
 

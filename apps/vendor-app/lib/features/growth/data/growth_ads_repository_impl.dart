@@ -7,9 +7,7 @@ class GrowthAdsRepositoryImpl {
   final ApiClient _apiClient;
 
   Future<GrowthAdsSnapshot> loadSnapshot() async {
-    final campaignsBody = await _apiClient.getJson(
-      '/v1/ads/campaigns',
-    );
+    final campaignsBody = await _apiClient.getJson('/v1/ads/campaigns');
     final rawCampaigns = campaignsBody['data'] as List<dynamic>? ?? [];
     final campaigns = <AdCampaign>[];
 
@@ -90,6 +88,7 @@ class GrowthAdsRepositoryImpl {
     String? categoryId,
     String? jobId,
     String? imageUrl,
+    String? title,
     required int budgetMinor,
     int? dailyBudgetMinor,
     required int bidAmountMinor,
@@ -105,6 +104,7 @@ class GrowthAdsRepositoryImpl {
         'categoryId': ?categoryId,
         'jobId': ?jobId,
         'imageUrl': ?imageUrl,
+        'title': ?title,
         'budgetMinor': budgetMinor,
         'dailyBudgetMinor': ?dailyBudgetMinor,
         'bidAmountMinor': bidAmountMinor,
@@ -147,7 +147,9 @@ class GrowthAdsRepositoryImpl {
     final body = await _apiClient.getJson('/v1/ads/wallet/transactions');
     final rows = body['data'] as List<dynamic>? ?? [];
     return rows
-        .map((item) => AdWalletTransaction.fromJson(item as Map<String, dynamic>))
+        .map(
+          (item) => AdWalletTransaction.fromJson(item as Map<String, dynamic>),
+        )
         .toList();
   }
 

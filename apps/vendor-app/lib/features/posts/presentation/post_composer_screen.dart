@@ -42,17 +42,10 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
   Future<void> _pick() async {
     try {
       final files = await ImagePicker().pickMultiImage(
-        maxWidth: 1600,
-        maxHeight: 1600,
-        imageQuality: 90,
         limit: _maxPhotos - _photos.length,
       );
       for (final file in files.take(_maxPhotos - _photos.length)) {
-        final path = await importPickedImage(
-          file.path,
-          maxSide: 1600,
-          quality: 74,
-        );
+        final path = await importPickedPhoto(file.path);
         _photos.add(path);
       }
       if (mounted) setState(() {});

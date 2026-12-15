@@ -68,6 +68,7 @@ import '../../store/presentation/payment_fulfillment_screen.dart';
 import '../../store/presentation/shop_qr_screen.dart';
 import '../../store/presentation/store_riders_screen.dart';
 import '../../store/presentation/store_edit_profile_screen.dart';
+import '../../store/presentation/store_background_screen.dart';
 import '../../store/presentation/store_screen.dart';
 import '../../store/presentation/vendor_preferences_screen.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
@@ -680,7 +681,12 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
           ref.invalidate(myVendorProvider);
         }
       },
-      onChangeBanner: () => _editStoreBranding(VendorBrandingSlot.cover),
+      onChangeBanner: () async {
+        final saved = await Navigator.of(context).push<bool>(
+          MaterialPageRoute(builder: (_) => const StoreBackgroundScreen()),
+        );
+        if (saved == true) ref.invalidate(myVendorProvider);
+      },
       onChangePhoto: () => _editStoreBranding(VendorBrandingSlot.profile),
       onDeleteAccount: _deleteVendorAccount,
     );
@@ -1006,9 +1012,13 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
     });
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark.copyWith(
-        statusBarColor: Colors.transparent,
-      ),
+      // The dashboard and store headers are dark, so its status bar icons are light.
+      value:
+          (_selected == VendorNavItem.dashboard ||
+                      _selected == VendorNavItem.store
+                  ? SystemUiOverlayStyle.light
+                  : SystemUiOverlayStyle.dark)
+              .copyWith(statusBarColor: Colors.transparent),
       child: Scaffold(
         backgroundColor: AppColors.background,
         body: Stack(
@@ -1191,6 +1201,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
               : shopId,
           isVerified: profile?.isVerified ?? !AppConfig.useApi,
           bannerImage: bannerImage ?? '',
+          coverMedia: profile?.coverMedia ?? const [],
           ownerPhotoImage: ownerPhoto ?? '',
           integrationsBillingBabaSubtitle: bbSubtitle,
           onMenuItemTap: _onStoreMenuItemTap,
