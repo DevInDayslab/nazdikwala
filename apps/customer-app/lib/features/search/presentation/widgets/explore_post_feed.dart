@@ -38,6 +38,12 @@ class ExplorePostFeed extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
     final bottom = r.rh(96) + MediaQuery.paddingOf(context).bottom;
+    // One post per shop; its products are the carousel slides.
+    final byShop = <String, List<SearchProductHit>>{};
+    for (final hit in posts) {
+      byShop.putIfAbsent(hit.vendor.id, () => []).add(hit);
+    }
+    final shops = byShop.values.toList();
     final Widget body;
     if (posts.isEmpty) {
       body = ListView(
@@ -66,17 +72,21 @@ class ExplorePostFeed extends StatelessWidget {
           parent: BouncingScrollPhysics(),
         ),
         padding: EdgeInsets.fromLTRB(r.rw(12), r.rh(10), r.rw(12), bottom),
-        itemCount: posts.length + (footer == null ? 0 : 1),
-        separatorBuilder: (_, _) => SizedBox(height: r.rh(12)),
+        itemCount: shops.length + (footer == null ? 0 : 1),
+        separatorBuilder: (_, _) => Padding(
+          padding: EdgeInsets.symmetric(vertical: r.rh(14)),
+          child: const Divider(height: 1, color: AppColors.border),
+        ),
         itemBuilder: (context, index) {
-          if (index == posts.length) return footer!;
-          final hit = posts[index];
+          if (index == shops.length) return footer!;
+          final slides = shops[index];
+          final vendor = slides.first.vendor;
           return _Post(
-            hit: hit,
-            favorite: isFavorite(hit.vendor),
-            onOpenProduct: () => onOpenProduct(hit),
-            onOpenShop: () => onOpenShop(hit.vendor),
-            onFavorite: () => onFavorite(hit.vendor),
+            slides: slides,
+            favorite: isFavorite(vendor),
+            onOpenProduct: onOpenProduct,
+            onOpenShop: () => onOpenShop(vendor),
+            onFavorite: () => onFavorite(vendor),
           );
         },
       );
@@ -89,170 +99,250 @@ class ExplorePostFeed extends StatelessWidget {
   }
 }
 
-class _Post extends StatelessWidget {
+class _Post extends StatefulWidget {
   const _Post({
-    required this.hit,
+    required this.slides,
     required this.favorite,
     required this.onOpenProduct,
     required this.onOpenShop,
     required this.onFavorite,
   });
 
-  final SearchProductHit hit;
+  final List<SearchProductHit> slides;
   final bool favorite;
-  final VoidCallback onOpenProduct;
+  final ValueChanged<SearchProductHit> onOpenProduct;
   final VoidCallback onOpenShop;
   final VoidCallback onFavorite;
 
-  String get _price {
-    final rupees = hit.product.priceMinor / 100;
+  @override
+  State<_Post> createState() => _PostState();
+}
+
+class _PostState extends State<_Post> {
+  final _pages = PageController();
+  var _page = 0;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  static String _price(DiscoveryProduct product) {
+    final rupees = product.priceMinor / 100;
     return '₹${rupees == rupees.roundToDouble() ? rupees.round() : rupees.toStringAsFixed(2)}';
   }
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final product = hit.product;
-    final vendor = hit.vendor;
-    final image = ApiUrlResolver.resolve(product.imageUrl);
-    final distance = vendor.distance;
+    final vendor = widget.slides.first.vendor;
+    final current = widget.slides[_page];
+    final product = current.product;
+    // "Grocery · 100+ m": what the shop is, then how far.
+    final sub = [
+      if ((vendor.category ?? '').trim().isNotEmpty) vendor.category!.trim(),
+      if ((vendor.distance ?? '').isNotEmpty) vendor.distance!,
+    ].join('  •  ');
 
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(r.rw(16)),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          InkWell(
-            onTap: onOpenShop,
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: r.rw(12),
-                vertical: r.rh(8),
-              ),
-              child: Row(
-                children: [
-                  ShopAvatar(
-                    url: ApiUrlResolver.resolve(vendor.imageUrl),
-                    size: r.rw(32),
-                  ),
-                  SizedBox(width: r.rw(10)),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          vendor.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.figtree(
-                            fontSize: r.sp(14.5),
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.navy,
-                          ),
-                        ),
-                        if (distance != null && distance.isNotEmpty)
-                          Text(
-                            distance,
-                            style: GoogleFonts.figtree(
-                              fontSize: r.sp(12),
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          GestureDetector(
-            onTap: onOpenProduct,
-            child: AspectRatio(
-              aspectRatio: 4 / 3,
-              child: ColoredBox(
-                color: AppColors.navySoft,
-                child: image == null
-                    ? Icon(
-                        LucideIcons.package,
-                        size: r.rw(56),
-                        color: AppColors.navy.withValues(alpha: 0.35),
-                      )
-                    : Image.network(
-                        image,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Icon(
-                          LucideIcons.package,
-                          size: r.rw(56),
-                          color: AppColors.navy.withValues(alpha: 0.35),
-                        ),
-                      ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(r.rw(12), r.rh(8), r.rw(4), r.rh(8)),
+    Widget placeholder() => Icon(
+      LucideIcons.package,
+      size: r.rw(56),
+      color: AppColors.navy.withValues(alpha: 0.35),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: widget.onOpenShop,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(r.rw(4), r.rh(4), r.rw(4), r.rh(10)),
             child: Row(
               children: [
+                ShopAvatar(
+                  url: ApiUrlResolver.resolve(vendor.imageUrl),
+                  size: r.rw(46),
+                ),
+                SizedBox(width: r.rw(12)),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        product.name,
+                        vendor.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.figtree(
-                          fontSize: r.sp(14.5),
-                          fontWeight: FontWeight.w600,
+                          fontSize: r.sp(16),
+                          fontWeight: FontWeight.w800,
                           color: AppColors.navy,
                         ),
                       ),
-                      Text(
-                        _price,
-                        style: GoogleFonts.figtree(
-                          fontSize: r.sp(15),
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.brandOrange,
+                      if (sub.isNotEmpty)
+                        Text(
+                          sub,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.figtree(
+                            fontSize: r.sp(12.5),
+                            color: AppColors.textSecondary,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
-                IconButton(
-                  tooltip: favorite ? 'Remove from saved' : 'Save shop',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: onFavorite,
-                  icon: Icon(
-                    favorite ? Icons.favorite_rounded : LucideIcons.heart,
-                    size: r.sp(22),
-                    color: favorite ? AppColors.error : AppColors.navy,
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Share',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => shareLink(
-                    context,
-                    message: '${product.name} on Gloxal',
-                    link: ShareLinks.product(product.id),
-                    imageUrl: product.imageUrl,
-                  ),
-                  icon: Icon(
-                    LucideIcons.send,
-                    size: r.sp(21),
-                    color: AppColors.navy,
-                  ),
+                Icon(
+                  LucideIcons.chevronRight,
+                  size: r.sp(20),
+                  color: AppColors.textSecondary,
                 ),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(r.rw(18)),
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                PageView.builder(
+                  controller: _pages,
+                  itemCount: widget.slides.length,
+                  onPageChanged: (i) => setState(() => _page = i),
+                  itemBuilder: (context, i) {
+                    final image = ApiUrlResolver.resolve(
+                      widget.slides[i].product.imageUrl,
+                    );
+                    return GestureDetector(
+                      onTap: () => widget.onOpenProduct(widget.slides[i]),
+                      child: ColoredBox(
+                        color: AppColors.navySoft,
+                        child: image == null
+                            ? Center(child: placeholder())
+                            : Image.network(
+                                image,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) =>
+                                    Center(child: placeholder()),
+                              ),
+                      ),
+                    );
+                  },
+                ),
+                if (widget.slides.length > 1)
+                  Positioned(
+                    top: r.rw(10),
+                    right: r.rw(10),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: r.rw(9),
+                        vertical: r.rh(3),
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        '${_page + 1}/${widget.slides.length}',
+                        style: GoogleFonts.figtree(
+                          fontSize: r.sp(12),
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (widget.slides.length > 1)
+          Padding(
+            padding: EdgeInsets.only(top: r.rh(8)),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < widget.slides.length; i++)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                    width: i == _page ? 7 : 5,
+                    height: i == _page ? 7 : 5,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: i == _page
+                          ? AppColors.brandOrange
+                          : AppColors.navy.withValues(alpha: 0.2),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        Row(
+          children: [
+            IconButton(
+              tooltip: widget.favorite ? 'Remove from saved' : 'Save shop',
+              onPressed: widget.onFavorite,
+              icon: Icon(
+                widget.favorite ? Icons.favorite_rounded : LucideIcons.heart,
+                size: r.sp(25),
+                color: widget.favorite ? AppColors.error : AppColors.navy,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Share',
+              onPressed: () => shareLink(
+                context,
+                message: '${product.name} on Gloxal',
+                link: ShareLinks.product(product.id),
+                imageUrl: product.imageUrl,
+              ),
+              icon: Icon(
+                LucideIcons.send,
+                size: r.sp(23),
+                color: AppColors.navy,
+              ),
+            ),
+            const Spacer(),
+            TextButton(
+              onPressed: widget.onOpenShop,
+              child: Text(
+                'Visit shop',
+                style: GoogleFonts.figtree(
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.brandOrange,
+                ),
+              ),
+            ),
+          ],
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(r.rw(4), 0, r.rw(4), r.rh(6)),
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: '${_price(product)}  ',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.brandOrange,
+                  ),
+                ),
+                TextSpan(text: product.name),
+              ],
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.figtree(
+              fontSize: r.sp(14.5),
+              color: AppColors.navy,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
