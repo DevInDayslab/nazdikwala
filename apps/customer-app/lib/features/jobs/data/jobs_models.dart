@@ -19,6 +19,13 @@ class JobListing {
     this.jobType = '',
     this.salaryMinor = 0,
     this.distanceKm,
+    this.vendorId = '',
+    this.vendorName = '',
+    this.vendorLocality,
+    this.vendorImageUrl,
+    this.vendorVerified = false,
+    this.vendorRating = 0,
+    this.postedAt,
   });
 
   /// "Full-time", "Part-time", as the employer wrote it.
@@ -27,6 +34,15 @@ class JobListing {
   /// Highest monthly pay, for sorting.
   final int salaryMinor;
   final double? distanceKm;
+
+  /// The shop that posted it.
+  final String vendorId;
+  final String vendorName;
+  final String? vendorLocality;
+  final String? vendorImageUrl;
+  final bool vendorVerified;
+  final double vendorRating;
+  final DateTime? postedAt;
 
   final String id;
   final String title;
@@ -40,4 +56,26 @@ class JobListing {
   final String? whatsappNumber;
   final bool isSponsored;
   final String? adId;
+}
+
+/// A job opened on its own page: the listing, the full description and the
+/// signed-in user's application, if any.
+class JobDetail {
+  const JobDetail({
+    required this.listing,
+    required this.description,
+    this.vendorPhone,
+    this.applicationStatus,
+    this.appliedAt,
+  });
+
+  final JobListing listing;
+  final String description;
+  final String? vendorPhone;
+
+  /// SUBMITTED, VIEWED, ACCEPTED or REJECTED; null when not applied.
+  final String? applicationStatus;
+  final DateTime? appliedAt;
+
+  bool get hasApplied => applicationStatus != null;
 }

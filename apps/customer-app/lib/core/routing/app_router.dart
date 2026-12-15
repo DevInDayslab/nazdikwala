@@ -15,6 +15,7 @@ import '../../features/cart/presentation/checkout_confirmation_screen.dart';
 import '../../features/cart/presentation/checkout_screen.dart';
 import '../../features/food/presentation/punjabi_dhaba_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/jobs/presentation/job_detail_screen.dart';
 import '../../features/jobs/presentation/jobs_near_you_screen.dart';
 import '../../features/onboarding/application/startup_routing.dart';
 import '../../features/onboarding/data/onboarding_local_store.dart';
@@ -346,6 +347,14 @@ GoRouter createAppRouter({
                   GoRoute(
                     path: 'jobs',
                     builder: (context, state) => const JobsNearYouScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':jobId',
+                        builder: (context, state) => JobDetailScreen(
+                          jobId: state.pathParameters['jobId']!,
+                        ),
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'services',

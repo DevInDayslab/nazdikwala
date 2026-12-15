@@ -61,6 +61,7 @@ class DiscoveryVendor {
     this.completedOrdersCount = 0,
     this.imageUrl,
     this.coverImageUrl,
+    this.coverMedia = const [],
     this.about,
     this.address,
     this.city,
@@ -109,6 +110,14 @@ class DiscoveryVendor {
       completedOrdersCount: json['completedOrdersCount'] as int? ?? 0,
       imageUrl: json['imageUrl'] as String?,
       coverImageUrl: json['coverImageUrl'] as String?,
+      coverMedia: [
+        for (final item in json['coverMedia'] as List<dynamic>? ?? const [])
+          if (item is Map<String, dynamic> && item['url'] is String)
+            CoverMedia(
+              url: item['url'] as String,
+              isVideo: item['type'] == 'VIDEO',
+            ),
+      ],
       about: json['about'] as String?,
       address: json['address'] as String?,
       city: json['city'] as String?,
@@ -155,6 +164,7 @@ class DiscoveryVendor {
   final int completedOrdersCount;
   final String? imageUrl;
   final String? coverImageUrl;
+  final List<CoverMedia> coverMedia;
   final String? about;
   final String? address;
   final String? city;
@@ -373,4 +383,12 @@ class DiscoveryTrendingTag {
 
   final String label;
   final String query;
+}
+
+/// One photo or video in a shop's background gallery.
+class CoverMedia {
+  const CoverMedia({required this.url, this.isVideo = false});
+
+  final String url;
+  final bool isVideo;
 }

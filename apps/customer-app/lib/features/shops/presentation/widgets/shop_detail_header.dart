@@ -9,6 +9,7 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_back_button.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../data/shops_models.dart';
+import 'shop_cover_carousel.dart';
 
 class ShopDetailHero extends StatelessWidget {
   const ShopDetailHero({
@@ -36,11 +37,19 @@ class ShopDetailHero extends StatelessWidget {
     final topInset = MediaQuery.paddingOf(context).top;
     final coverHeight = coverHeightFor(r);
     final photo = shop.coverImageUrl ?? shop.imageUrl;
-    final hasPhoto = photo != null && photo.isNotEmpty;
+    final hasPhoto =
+        shop.coverMedia.isNotEmpty || (photo != null && photo.isNotEmpty);
 
     return Stack(
       children: [
-        if (hasPhoto)
+        if (shop.coverMedia.isNotEmpty)
+          ShopCoverCarousel(
+            media: shop.coverMedia,
+            height: coverHeight,
+            imageColor: shop.imageColor,
+            placeholderIcon: shop.placeholderIcon,
+          )
+        else if (hasPhoto)
           HomeCardImage(
             width: double.infinity,
             height: coverHeight,
@@ -56,12 +65,14 @@ class ShopDetailHero extends StatelessWidget {
           right: 0,
           top: 0,
           height: topInset + r.rh(88),
-          child: const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x800B1035), Colors.transparent],
+          child: const IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x800B1035), Colors.transparent],
+                ),
               ),
             ),
           ),
@@ -71,27 +82,29 @@ class ShopDetailHero extends StatelessWidget {
             left: 0,
             right: 0,
             bottom: 0,
-            child: DecoratedBox(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.transparent,
-                    Color(0x5512184A),
-                    Color(0xD90B1035),
-                  ],
-                  stops: [0, 0.45, 1],
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Color(0x5512184A),
+                      Color(0xD90B1035),
+                    ],
+                    stops: [0, 0.45, 1],
+                  ),
                 ),
-              ),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  r.screenPadding.left,
-                  r.rh(56),
-                  r.screenPadding.right,
-                  r.rh(40),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    r.screenPadding.left,
+                    r.rh(56),
+                    r.screenPadding.right,
+                    r.rh(40),
+                  ),
+                  child: _ShopBannerOverlay(shop: shop),
                 ),
-                child: _ShopBannerOverlay(shop: shop),
               ),
             ),
           ),

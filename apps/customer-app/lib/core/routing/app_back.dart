@@ -51,10 +51,22 @@ class PopOrHome extends StatelessWidget {
 
   final Widget child;
 
+  /// Screens with somewhere to go back to pop natively, which keeps the iOS
+  /// edge swipe working. Only a screen with nothing beneath it (reached with
+  /// go, or a tab root) is intercepted and sent home.
+  bool _popsNatively(BuildContext context) {
+    if (!Navigator.of(context).canPop()) return false;
+    try {
+      return !isTabRootPath(GoRouterState.of(context).uri.path);
+    } catch (_) {
+      return true;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: false,
+      canPop: _popsNatively(context),
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         popOrGoHome(context, allowExit: true);

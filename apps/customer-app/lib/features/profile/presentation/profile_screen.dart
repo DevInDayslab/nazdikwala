@@ -14,6 +14,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/legal/legal_document_screen.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/powered_by_devindays.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/utils/share_link.dart';
 import '../../../core/widgets/app_confirm_sheet.dart';
@@ -358,6 +359,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ],
               ),
+              VGapPx(8),
+              const PoweredByDevInDays(),
             ],
           ),
         ),

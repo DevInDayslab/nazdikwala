@@ -9,6 +9,7 @@ import '../../../core/theme/app_responsive.dart';
 import '../../profile/data/report_repository.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../data/stories.dart';
+import 'story_overlay_layer.dart';
 import 'story_widgets.dart';
 
 /// How long each story stays up, as on Instagram.
@@ -67,12 +68,13 @@ class _StoryViewerScreenState extends ConsumerState<StoryViewerScreen> {
         caption: story.text.isEmpty
             ? null
             : Text(story.text, textAlign: TextAlign.center, style: style),
-        duration: const Duration(seconds: 20),
+        duration: story.videoDuration,
       );
     }
     if (!story.isImage) {
       return StoryItem.text(
-        title: story.text,
+        // Text placed freely is drawn by the overlay layer instead.
+        title: story.overlays.isEmpty ? story.text : '',
         backgroundColor: story.color,
         textStyle: style.copyWith(fontSize: 26, fontWeight: FontWeight.w700),
         duration: _storyDuration,
@@ -81,6 +83,8 @@ class _StoryViewerScreenState extends ConsumerState<StoryViewerScreen> {
     return StoryItem.pageImage(
       url: story.imageUrl,
       controller: _controller,
+      // The whole photo, whatever its shape; never cropped.
+      imageFit: BoxFit.contain,
       caption: story.text.isEmpty
           ? null
           : Text(story.text, textAlign: TextAlign.center, style: style),
@@ -196,6 +200,13 @@ class _StoryViewerScreenState extends ConsumerState<StoryViewerScreen> {
                 indicatorColor: Colors.white30,
                 indicatorForegroundColor: Colors.white,
                 indicatorHeight: IndicatorHeight.small,
+              ),
+            ),
+            Positioned.fill(
+              child: StoryOverlayLayer(
+                overlays: _index < _shop.stories.length
+                    ? _shop.stories[_index].overlays
+                    : const [],
               ),
             ),
             // Our own gestures, so they can cross from one shop to the next.

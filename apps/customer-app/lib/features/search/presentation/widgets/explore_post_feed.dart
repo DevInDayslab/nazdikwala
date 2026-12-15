@@ -27,7 +27,7 @@ String postShareLink(ExplorePost post) =>
 /// Explore's All tab: one post per card, like an Instagram feed. The shop
 /// sits on top, the photos swipe, and Like / Share / Visit sit underneath
 /// with the caption.
-class ExplorePostFeed extends StatelessWidget {
+class ExplorePostFeed extends StatefulWidget {
   const ExplorePostFeed({
     super.key,
     required this.posts,
@@ -50,7 +50,42 @@ class ExplorePostFeed extends StatelessWidget {
   final Widget? footer;
 
   @override
+  State<ExplorePostFeed> createState() => _ExplorePostFeedState();
+}
+
+class _ExplorePostFeedState extends State<ExplorePostFeed> {
+  final Set<String> _warmed = {};
+
+  /// Starts loading the first photo of the first few posts, so they are
+  /// already there when the feed shows or scrolls to them.
+  void _preload() {
+    for (final post in widget.posts.take(4)) {
+      if (post.images.isEmpty) continue;
+      final url = post.images.first;
+      if (_warmed.add(url)) {
+        precacheImage(NetworkImage(url), context).catchError((_) {});
+      }
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _preload();
+  }
+
+  @override
+  void didUpdateWidget(ExplorePostFeed oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _preload();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final posts = widget.posts;
+    final isLoading = widget.isLoading;
+    final footer = widget.footer;
+    final onRefresh = widget.onRefresh;
     final r = context.r;
     final bottom = r.rh(96) + MediaQuery.paddingOf(context).bottom;
     final Widget body;
@@ -88,11 +123,11 @@ class ExplorePostFeed extends StatelessWidget {
           final post = posts[index];
           return PostCard(
             post: post,
-            following: isFollowing(post.shop),
+            following: widget.isFollowing(post.shop),
             // Posts built from products have no page of their own.
-            onOpenPost: post.isLocal ? null : () => onOpenPost(post),
-            onOpenShop: () => onOpenShop(post.shop),
-            onFollow: () => onFollow(post.shop),
+            onOpenPost: post.isLocal ? null : () => widget.onOpenPost(post),
+            onOpenShop: () => widget.onOpenShop(post.shop),
+            onFollow: () => widget.onFollow(post.shop),
           );
         },
       );

@@ -359,6 +359,8 @@ class _SponsoredBannerSlide extends StatelessWidget {
                             ),
                             child: Text(
                               data.badgeLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.figtree(
                                 fontSize: r.sp(10),
                                 fontWeight: FontWeight.w800,

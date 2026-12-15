@@ -54,6 +54,7 @@ abstract final class VendorUiMapper {
       placeholderIcon: _iconFor(vendor.category, vendorKind: vendor.vendorKind),
       imageUrl: vendor.imageUrl,
       coverImageUrl: vendor.coverImageUrl,
+      coverMedia: vendor.coverMedia,
       offer: vendor.offer,
       category: vendor.category,
       rating: vendor.rating,

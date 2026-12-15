@@ -9,13 +9,44 @@ import '../../../core/network/api_url_resolver.dart';
 import '../../discovery/application/discovery_radius.dart';
 import '../../profile/application/profile_provider.dart';
 
+/// Free-floating text on a story; x and y are its centre as fractions of the
+/// story's width and height.
+class StoryOverlay {
+  StoryOverlay.fromJson(Map<String, dynamic> json)
+    : text = json['text'] as String? ?? '',
+      x = (json['x'] as num? ?? 0.5).toDouble(),
+      y = (json['y'] as num? ?? 0.5).toDouble(),
+      scale = (json['scale'] as num? ?? 1).toDouble(),
+      rotation = (json['rotation'] as num? ?? 0).toDouble(),
+      color = _hexColor(json['color'] as String?);
+
+  final String text;
+  final double x;
+  final double y;
+  final double scale;
+  final double rotation;
+  final Color color;
+
+  static Color _hexColor(String? hex) {
+    final value = int.tryParse((hex ?? '').replaceFirst('#', ''), radix: 16);
+    return value == null ? Colors.white : Color(0xFF000000 | value);
+  }
+}
+
 class Story {
   Story.fromJson(Map<String, dynamic> json)
     : id = json['id'] as String? ?? '',
       isImage = json['type'] == 'image',
       isVideo = json['type'] == 'video',
       videoUrl = ApiUrlResolver.resolve(json['videoUrl'] as String?) ?? '',
+      videoDuration = Duration(
+        milliseconds: (json['videoDurationMs'] as num?)?.toInt() ?? 30000,
+      ),
       text = json['text'] as String? ?? '',
+      overlays = [
+        for (final o in json['overlays'] as List<dynamic>? ?? const [])
+          StoryOverlay.fromJson(o as Map<String, dynamic>),
+      ],
       color = _color(json['bgColor'] as String?),
       createdAt = DateTime.tryParse(json['createdAt'] as String? ?? ''),
       imageUrl = ApiUrlResolver.resolve(json['imageUrl'] as String?) ?? '';
@@ -24,7 +55,9 @@ class Story {
   final bool isImage;
   final bool isVideo;
   final String videoUrl;
+  final Duration videoDuration;
   final String text;
+  final List<StoryOverlay> overlays;
   final Color color;
   final String imageUrl;
   final DateTime? createdAt;
