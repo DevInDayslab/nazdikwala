@@ -55,7 +55,7 @@ class GlassCircleButton extends StatelessWidget {
           width: diameter,
           height: diameter,
           child: DecoratedBox(
-            // A faint dark base keeps the white icon readable on pale pages.
+            // A faint dark base keeps the glass visible on pale pages.
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: Colors.black.withValues(alpha: 0.11),
@@ -64,7 +64,7 @@ class GlassCircleButton extends StatelessWidget {
               icon: CNSymbol(
                 symbol,
                 size: r.sp(17),
-                color: filled ? AppColors.error : Colors.white,
+                color: filled ? AppColors.error : AppColors.navy,
               ),
               size: diameter,
               style: CNButtonStyle.glass,
@@ -112,11 +112,8 @@ class GlassCircleButton extends StatelessWidget {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      Color.alphaBlend(
-                        Colors.white.withValues(alpha: 0.22),
-                        Colors.black.withValues(alpha: 0.20),
-                      ),
-                      Colors.black.withValues(alpha: 0.22),
+                      Colors.white.withValues(alpha: 0.42),
+                      Colors.white.withValues(alpha: 0.22),
                     ],
                   ),
                   border: Border.all(
@@ -132,10 +129,7 @@ class GlassCircleButton extends StatelessWidget {
                     child: Icon(
                       filled ? Icons.favorite_rounded : icon,
                       size: r.sp(17),
-                      color: filled ? AppColors.error : Colors.white,
-                      shadows: const [
-                        Shadow(color: Color(0x66000000), blurRadius: 6),
-                      ],
+                      color: filled ? AppColors.error : AppColors.navy,
                     ),
                   ),
                 ),
