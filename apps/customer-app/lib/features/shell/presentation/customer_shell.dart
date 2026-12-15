@@ -1,3 +1,4 @@
+import '../../posts/data/explore_post.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -202,6 +203,11 @@ class _CustomerShellState extends ConsumerState<CustomerShell>
                         .setTab(item);
                     final maxIndex = HomeNavItem.values.length - 1;
                     final index = item.index.clamp(0, maxIndex);
+                    // Tapping Explore again, on Explore, goes back to the top.
+                    if (item == HomeNavItem.search &&
+                        index == widget.navigationShell.currentIndex) {
+                      ref.read(exploreScrollToTopProvider.notifier).request();
+                    }
                     widget.navigationShell.goBranch(
                       index,
                       initialLocation:

@@ -26,6 +26,7 @@ import '../../profile/application/profile_provider.dart';
 import '../../products/presentation/product_navigation.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../../posts/data/explore_post.dart';
+import '../../stories/data/stories.dart';
 import '../../posts/data/local_posts.dart';
 import '../../posts/presentation/follow_shop.dart';
 import '../application/search_provider.dart';
@@ -59,6 +60,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   ExploreChipId _selectedChip = ExploreChipId.all;
   bool _following = false;
   bool _didPrimeGeo = false;
+  final _scroll = ScrollController();
 
   /// Optimistic favourite state while a toggle is in flight or just done.
   final Map<String, bool> _favoriteOverrides = {};
@@ -72,6 +74,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
 
   @override
   void dispose() {
+    _scroll.dispose();
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -251,6 +254,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
 
   @override
   Widget build(BuildContext context) {
+    // Explore tapped again while open: back to the top.
+    ref.listen(exploreScrollToTopProvider, (_, _) {
+      if (_scroll.hasClients) {
+        _scroll.animateTo(
+          0,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
     return MainTabScope(
       tab: HomeNavItem.search,
       placeholder: const ColoredBox(color: AppColors.homeBg),
@@ -292,6 +305,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
           child: ColoredBox(
             color: AppColors.homeBg,
             child: NestedScrollView(
+              controller: _scroll,
               physics: const BouncingScrollPhysics(),
               headerSliverBuilder: (context, innerBoxIsScrolled) => [
                 SliverPersistentHeader(
@@ -403,9 +417,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
               ? ExplorePostFeed(
                   posts: _feedPosts(productHits),
                   isLoading: discovery.isLoading,
+                  // Pull to refresh: new stories, new posts, new nearby shops.
                   onRefresh: () async {
-                    ref.invalidate(explorePostsProvider);
-                    await refreshDiscovery(ref, params: exploreParams);
+                    ref
+                      ..invalidate(storiesProvider)
+                      ..invalidate(explorePostsProvider);
+                    await Future.wait([
+                      refreshDiscovery(ref, params: exploreParams),
+                      ref.read(explorePostsProvider.future),
+                    ]);
                   },
                   onOpenPost: (post) => post.isLocal
                       ? openShopDetail(context, post.shop.id)
@@ -551,7 +571,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   /// Real posts when the server has any, else one per nearby shop.
   List<ExplorePost> _feedPosts(List<SearchProductHit> productHits) {
     final real = ref.watch(explorePostsProvider).asData?.value ?? const [];
-    return real.isNotEmpty ? real : localPostsFromProducts(productHits);
+    if (real.isNotEmpty) return real;
+    // Without server ranking: followed shops first, then newest.
+    final followed = {
+      for (final f in ref.watch(profileProvider).favorites) f.vendorId,
+    };
+    final local = localPostsFromProducts(productHits);
+    local.sort((a, b) {
+      final byFollow = (followed.contains(b.shop.id) ? 1 : 0).compareTo(
+        followed.contains(a.shop.id) ? 1 : 0,
+      );
+      if (byFollow != 0) return byFollow;
+      return (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0));
+    });
+    return local;
   }
 
   bool _isFavorite(ExploreTile tile) {

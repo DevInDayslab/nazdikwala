@@ -1,9 +1,10 @@
-import { and, desc, eq, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
 import {
   categories,
+  favorites,
   postLikes,
   posts,
   vendors,
@@ -36,6 +37,37 @@ export class PostRepository {
       .where(before ? and(verified, lt(posts.createdAt, before)) : verified)
       .orderBy(desc(posts.createdAt))
       .limit(limit);
+  }
+
+  /** The newest posts of verified shops in the last [days] days. */
+  async listCandidates(days: number, limit: number) {
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    return this.base()
+      .where(
+        and(
+          eq(vendors.verificationStatus, "VERIFIED"),
+          gt(posts.createdAt, since),
+        ),
+      )
+      .orderBy(desc(posts.createdAt))
+      .limit(limit);
+  }
+
+  /** Shops the user follows and shops whose posts they liked. */
+  async affinity(userId: string) {
+    const followed = await this.db
+      .select({ vendorId: favorites.vendorId })
+      .from(favorites)
+      .where(eq(favorites.userId, userId));
+    const liked = await this.db
+      .select({ vendorId: posts.vendorId })
+      .from(postLikes)
+      .innerJoin(posts, eq(posts.id, postLikes.postId))
+      .where(eq(postLikes.userId, userId));
+    return {
+      followed: new Set(followed.map((r) => r.vendorId)),
+      liked: new Set(liked.map((r) => r.vendorId)),
+    };
   }
 
   async listForVendor(vendorId: string) {

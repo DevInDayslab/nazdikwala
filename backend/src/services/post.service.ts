@@ -76,26 +76,43 @@ export class PostService {
     return { deleted: true };
   }
 
-  /** Newest posts of shops within range (or everywhere if no location). */
+  /**
+   * The feed: recent posts of shops in range, ranked the way most social feeds
+   * are. Each post scores its "interest" divided by a time decay, so fresh
+   * posts rise and old ones sink:
+   *
+   *   score = interest * nearness / (ageHours + 2) ^ 1.5
+   *
+   * interest starts at 1 and grows with likes (logarithmic, so one viral post
+   * cannot bury the rest), +1.5 for a shop the user follows, +0.75 for a shop
+   * whose posts they liked before. nearness is 1 at the door and halves at
+   * about 3 km. A last pass keeps one shop from taking consecutive slots.
+   * Without a signed-in user everything is the same except the personal terms.
+   */
   async feed(input: {
     userId?: string;
     lat?: number;
     lng?: number;
     radiusMeters?: number;
     limit?: number;
-    before?: string;
+    offset?: number;
   }) {
     const { lat, lng, radiusMeters = 5000 } = input;
     const limit = Math.min(input.limit ?? 20, 50);
-    const rows = await this.repos.post.listRecent(
-      // Over-fetch: some will be filtered out by distance.
-      limit * 4,
-      input.before ? new Date(input.before) : undefined,
-    );
-    const located = rows
-      .map((row) => ({
-        row,
-        distance:
+    const offset = input.offset ?? 0;
+    const [rows, affinity] = await Promise.all([
+      this.repos.post.listCandidates(30, 300),
+      input.userId
+        ? this.repos.post.affinity(input.userId)
+        : Promise.resolve({
+            followed: new Set<string>(),
+            liked: new Set<string>(),
+          }),
+    ]);
+    const now = Date.now();
+    const scored = rows
+      .map((row) => {
+        const distance =
           lat != null && lng != null
             ? haversineDistanceMeters(
                 lat,
@@ -103,17 +120,37 @@ export class PostService {
                 Number(row.vendor.latitude),
                 Number(row.vendor.longitude),
               )
-            : null,
-      }))
+            : null;
+        const ageHours = Math.max(0, (now - row.post.createdAt.getTime()) / 3.6e6);
+        const interest =
+          1 +
+          0.5 * Math.log1p(row.post.likeCount) +
+          (affinity.followed.has(row.vendor.id) ? 1.5 : 0) +
+          (affinity.liked.has(row.vendor.id) ? 0.75 : 0);
+        const nearness = distance == null ? 1 : 1 / (1 + distance / 3000);
+        const score = (interest * nearness) / Math.pow(ageHours + 2, 1.5);
+        return { row, distance, score };
+      })
       .filter((p) => p.distance == null || p.distance <= radiusMeters)
-      .slice(0, limit);
+      .sort((a, b) => b.score - a.score);
+
+    // Spread shops out: a shop's next post waits behind another shop's.
+    const ranked: typeof scored = [];
+    const waiting = [...scored];
+    while (waiting.length > 0) {
+      const lastShop = ranked.at(-1)?.row.vendor.id;
+      const index = waiting.findIndex((p) => p.row.vendor.id !== lastShop);
+      ranked.push(...waiting.splice(index === -1 ? 0 : index, 1));
+    }
+
+    const page = ranked.slice(offset, offset + limit);
     const liked = input.userId
       ? await this.repos.post.likedIds(
           input.userId,
-          located.map((p) => p.row.post.id),
+          page.map((p) => p.row.post.id),
         )
       : new Set<string>();
-    return located.map((p) =>
+    return page.map((p) =>
       serializePost(p.row, {
         liked: liked.has(p.row.post.id),
         distanceMeters: p.distance,

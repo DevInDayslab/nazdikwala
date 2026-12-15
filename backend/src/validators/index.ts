@@ -1114,5 +1114,5 @@ export const postFeedQuerySchema = z.object({
   lng: z.coerce.number().min(-180).max(180).optional(),
   radiusMeters: z.coerce.number().int().min(100).max(50000).optional(),
   limit: z.coerce.number().int().min(1).max(50).optional(),
-  before: z.string().datetime().optional(),
+  offset: z.coerce.number().int().min(0).max(1000).optional(),
 });

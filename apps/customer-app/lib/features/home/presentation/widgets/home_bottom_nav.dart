@@ -152,7 +152,14 @@ class _NativeIosNavState extends State<_NativeIosNav> {
                 // Fixed: the plugin starts at 50 then grows to the native
                 // 83 once measured, which made the whole bar jump.
                 height: viewHeight,
-                currentIndex: widget.onSubPage || index < 0 ? -1 : index,
+                // On Explore too: the plugin drops a tap on the tab it thinks is
+                // current, and Explore needs that tap to scroll back to the top.
+                currentIndex:
+                    widget.onSubPage ||
+                        index < 0 ||
+                        widget.selected == HomeNavItem.search
+                    ? -1
+                    : index,
                 tint: AppColors.navy,
                 onTap: _onTap,
               ),

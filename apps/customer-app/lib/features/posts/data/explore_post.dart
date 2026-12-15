@@ -199,3 +199,16 @@ final savedPostsProvider = Provider.autoDispose<List<ExplorePost>>((ref) {
   };
   return posts.values.toList();
 });
+
+/// Bumped when Explore is tapped while already open, so it scrolls to the top.
+class ExploreScrollToTopNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void request() => state++;
+}
+
+final exploreScrollToTopProvider =
+    NotifierProvider<ExploreScrollToTopNotifier, int>(
+      ExploreScrollToTopNotifier.new,
+    );

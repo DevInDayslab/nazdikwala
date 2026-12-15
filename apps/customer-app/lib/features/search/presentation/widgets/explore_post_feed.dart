@@ -216,7 +216,7 @@ class _PostCardState extends ConsumerState<PostCard> {
     final details = [
       if (category.isNotEmpty) category,
       ?post.age,
-      ?post.distanceLabel,
+      if (post.distanceLabel != null) '${post.distanceLabel} away',
     ].join('  •  ');
     final longCaption = caption.length > 90;
 
