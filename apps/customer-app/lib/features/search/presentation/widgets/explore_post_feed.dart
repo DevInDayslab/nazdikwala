@@ -138,6 +138,10 @@ class _PostState extends State<_Post> {
     super.dispose();
   }
 
+  /// What goes out with the link when a post is shared.
+  static String _caption(DiscoveryProduct product, String shop) =>
+      '${product.name} • ${_money(product.priceMinor)}\nFrom $shop on Gloxal';
+
   static String _money(int minor) {
     final rupees = minor / 100;
     return '₹${rupees == rupees.roundToDouble() ? rupees.round() : rupees.toStringAsFixed(2)}';
@@ -446,12 +450,12 @@ class _PostState extends State<_Post> {
                 tooltip: 'Share',
                 onPressed: () => shareLink(
                   context,
-                  message: '${product.name} on Gloxal',
+                  message: _caption(product, vendor.name),
                   link: ShareLinks.product(product.id),
                   imageUrl: product.imageUrl,
                 ),
                 icon: Icon(
-                  LucideIcons.send,
+                  LucideIcons.share2,
                   size: r.sp(23),
                   color: AppColors.navy,
                 ),
