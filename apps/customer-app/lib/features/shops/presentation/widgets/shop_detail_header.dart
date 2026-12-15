@@ -548,7 +548,7 @@ class ShopDetailInfoCard extends StatelessWidget {
   }
 }
 
-/// "★ 4.3 (120)", or "New on Gloxal" for shops without ratings yet.
+/// "★ 4.3 (120)", or a "New" tag for shops without ratings yet.
 class _RatingPill extends StatelessWidget {
   const _RatingPill({required this.shop});
 
@@ -560,6 +560,40 @@ class _RatingPill extends StatelessWidget {
     final rating = shop.rating ?? 0;
     final count = shop.reviewCount;
     final hasRating = rating > 0;
+
+    // A new shop gets a soft orange "New" tag; a rated shop its star score.
+    if (!hasRating) {
+      return Container(
+        padding: EdgeInsets.symmetric(horizontal: r.rw(10), vertical: r.rh(5)),
+        decoration: BoxDecoration(
+          color: AppColors.brandOrange.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: AppColors.brandOrange.withValues(alpha: 0.3),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              LucideIcons.sparkles,
+              size: r.sp(13),
+              color: AppColors.brandOrange,
+            ),
+            HGapPx(4),
+            Text(
+              'New',
+              style: GoogleFonts.figtree(
+                fontSize: r.sp(12.5),
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.3,
+                color: AppColors.brandOrange,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: r.rw(10), vertical: r.rh(7)),
@@ -578,21 +612,17 @@ class _RatingPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            hasRating ? Icons.star_rounded : LucideIcons.sparkles,
-            size: r.sp(hasRating ? 17 : 14),
-            color: hasRating ? AppColors.warning : AppColors.brandOrange,
-          ),
+          Icon(Icons.star_rounded, size: r.sp(17), color: AppColors.warning),
           HGapPx(4),
           Text(
-            hasRating ? rating.toStringAsFixed(1) : 'New on Gloxal',
+            rating.toStringAsFixed(1),
             style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w800,
               color: AppColors.navy,
             ),
           ),
-          if (hasRating && count != null && count != '0') ...[
+          if (count != null && count != '0') ...[
             HGapPx(3),
             Text(
               '($count)',

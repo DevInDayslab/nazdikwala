@@ -1190,6 +1190,18 @@ export async function registerV1Routes(app: FastifyInstance) {
   );
 
   app.get(
+    "/vendors/:vendorId/posts",
+    {
+      preHandler: [optionalAuthenticate, validateParams(vendorIdParamsSchema)],
+    },
+    async (request) => {
+      const user = (request as Partial<AuthenticatedRequest>).user;
+      const { vendorId } = request.params as { vendorId: string };
+      return { data: await services.post.listForShop(vendorId, user?.id) };
+    },
+  );
+
+  app.get(
     "/vendors/:vendorId/storefront",
     { preHandler: validateParams(vendorIdParamsSchema) },
     async (request) => {

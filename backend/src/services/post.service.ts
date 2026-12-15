@@ -158,6 +158,20 @@ export class PostService {
     );
   }
 
+  /** One shop's posts, newest first, for its page. */
+  async listForShop(vendorId: string, userId?: string) {
+    const rows = (await this.repos.post.listForVendor(vendorId)).slice(0, 20);
+    const liked = userId
+      ? await this.repos.post.likedIds(
+          userId,
+          rows.map((row) => row.post.id),
+        )
+      : new Set<string>();
+    return rows.map((row) =>
+      serializePost(row, { liked: liked.has(row.post.id) }),
+    );
+  }
+
   async listLiked(userId: string) {
     const rows = await this.repos.post.listLiked(userId);
     return rows.map((row) => serializePost(row, { liked: true }));

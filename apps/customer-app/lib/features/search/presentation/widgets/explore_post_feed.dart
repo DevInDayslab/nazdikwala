@@ -216,7 +216,9 @@ class _PostCardState extends ConsumerState<PostCard> {
     final details = [
       if (category.isNotEmpty) category,
       ?post.age,
-      if (post.distanceLabel != null) '${post.distanceLabel} away',
+      if (post.distanceLabel != null)
+        // "100+ m" reads "100+ meters away"; km stays "1.2 km away".
+        '${post.distanceLabel!.replaceFirst(RegExp(r' m$'), ' meters')} away',
     ].join('  •  ');
     final longCaption = caption.length > 90;
 

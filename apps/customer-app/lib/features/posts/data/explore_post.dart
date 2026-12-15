@@ -212,3 +212,43 @@ final exploreScrollToTopProvider =
     NotifierProvider<ExploreScrollToTopNotifier, int>(
       ExploreScrollToTopNotifier.new,
     );
+
+/// One shop's posts for its page. Debug builds show sample posts when the
+/// shop has none, so the section can be judged.
+final shopPostsProvider = FutureProvider.autoDispose
+    .family<List<ExplorePost>, ({String id, String name})>((ref, shop) async {
+      var posts = <ExplorePost>[];
+      try {
+        final body = await ref
+            .watch(apiClientProvider)
+            .getJson('/v1/vendors/${shop.id}/posts');
+        posts = [
+          for (final item in body['data'] as List<dynamic>? ?? const [])
+            ExplorePost.fromJson(item as Map<String, dynamic>),
+        ];
+      } catch (_) {
+        // An older server without posts: nothing to show.
+      }
+      if (posts.isEmpty && kDebugMode) {
+        const captions = [
+          'Fresh stock just arrived. Come by this weekend.',
+          'Thank you for 100 happy customers!',
+          'New festive collection is in the shop.',
+        ];
+        posts = [
+          for (var i = 0; i < captions.length; i++)
+            ExplorePost(
+              id: 'demo-${shop.id}-$i',
+              isLocal: true,
+              shop: PostShop(id: shop.id, name: shop.name),
+              caption: captions[i],
+              images: [
+                for (var j = 0; j <= i % 2; j++)
+                  'https://picsum.photos/seed/${shop.id}-$i-$j/700/700',
+              ],
+              createdAt: DateTime.now().subtract(Duration(days: i * 3 + 1)),
+            ),
+        ];
+      }
+      return posts;
+    });

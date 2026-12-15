@@ -1,3 +1,4 @@
+import '../../posts/presentation/shop_posts_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -443,46 +444,12 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                         ? () => openShopCatalogue(context, shop.id)
                         : null,
                   ),
+                  ShopPostsSection(shopId: shop.id, shopName: shop.name),
                   Padding(
                     padding: r.screenPadding.copyWith(top: 0, bottom: 0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        VGapPx(2),
-                        VGapPx(12),
-                        Container(
-                          padding: EdgeInsets.symmetric(horizontal: r.rw(14)),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(r.radiusXl),
-                            border: Border.all(color: AppColors.navySoft),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.cardShadow,
-                                blurRadius: r.rw(16),
-                                offset: Offset(0, r.rh(4)),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            children: [
-                              ShopDetailLinkRow(
-                                title: 'Hours & shop ID',
-                                icon: LucideIcons.clock,
-                                subtitle: shop.nazdikwalaId,
-                                onTap: () => _showShopInfo(detail),
-                              ),
-                              const Divider(height: 1, color: AppColors.border),
-                              ShopDetailLinkRow(
-                                title: 'Report issue',
-                                icon: LucideIcons.flag,
-                                subtitle:
-                                    'If you notice fraud or a fake listing, please tell us.',
-                                onTap: () => _showReportSheet(shop),
-                              ),
-                            ],
-                          ),
-                        ),
                         VGapPx(14),
                         VGapPx(4),
                         if (detail.about != null) ...[
