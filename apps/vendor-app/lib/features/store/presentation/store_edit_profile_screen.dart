@@ -294,7 +294,9 @@ class _StoreEditProfileScreenState extends State<StoreEditProfileScreen> {
                     VGapPx(4),
                     TextButton(
                       key: const Key('store_edit_profile_delete'),
-                      onPressed: _saving || _deleting ? null : _confirmDeleteAccount,
+                      onPressed: _saving || _deleting
+                          ? null
+                          : _confirmDeleteAccount,
                       child: _deleting
                           ? SizedBox(
                               height: r.rh(22),

@@ -44,10 +44,7 @@ class OperatingHoursNotifier extends Notifier<OperatingHoursConfig> {
   /// Takes manual control of storefront availability (disables auto schedule).
   Future<void> setManualAvailability(bool online) async {
     await _persistLocal(
-      state.copyWith(
-        autoAvailabilityEnabled: false,
-        manualOnline: online,
-      ),
+      state.copyWith(autoAvailabilityEnabled: false, manualOnline: online),
     );
   }
 
@@ -58,9 +55,7 @@ class OperatingHoursNotifier extends Notifier<OperatingHoursConfig> {
 
   Future<void> setLunchBreakEnabled(bool enabled) async {
     await _persistLocal(
-      state.copyWith(
-        lunchBreak: state.lunchBreak.copyWith(enabled: enabled),
-      ),
+      state.copyWith(lunchBreak: state.lunchBreak.copyWith(enabled: enabled)),
     );
     await syncToApi();
   }

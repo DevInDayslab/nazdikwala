@@ -57,7 +57,7 @@ class GlassCircleButton extends StatelessWidget {
             // A faint dark base keeps the white icon readable on pale pages.
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.black.withValues(alpha: 0.18),
+              color: Colors.black.withValues(alpha: 0.11),
             ),
             child: CNButton.icon(
               icon: CNSymbol(

@@ -221,6 +221,7 @@ class ShopMoreSheet extends StatelessWidget {
     required this.onShare,
     required this.onInfo,
     required this.onReport,
+    this.onQr,
     this.onDirections,
     this.onCall,
   });
@@ -229,6 +230,7 @@ class ShopMoreSheet extends StatelessWidget {
   final VoidCallback onShare;
   final VoidCallback onInfo;
   final VoidCallback onReport;
+  final VoidCallback? onQr;
   final VoidCallback? onDirections;
   final VoidCallback? onCall;
 
@@ -256,6 +258,13 @@ class ShopMoreSheet extends StatelessWidget {
           subtitle: 'Send this shop to friends and family',
           onTap: onShare,
         ),
+        if (onQr != null)
+          ShopSheetAction(
+            icon: LucideIcons.qrCode,
+            title: 'Shop QR',
+            subtitle: 'Scan to open this shop',
+            onTap: onQr!,
+          ),
         if (onDirections != null)
           ShopSheetAction(
             icon: LucideIcons.navigation,

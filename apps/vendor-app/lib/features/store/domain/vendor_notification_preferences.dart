@@ -19,9 +19,9 @@ class VendorNotificationPreferences {
   }
 
   Map<String, dynamic> toJson() => {
-        'newOrderPushNotifications': newOrderPushNotifications,
-        'newOrderInAppPopups': newOrderInAppPopups,
-      };
+    'newOrderPushNotifications': newOrderPushNotifications,
+    'newOrderInAppPopups': newOrderInAppPopups,
+  };
 
   factory VendorNotificationPreferences.fromJson(Map<String, dynamic> json) {
     return VendorNotificationPreferences(

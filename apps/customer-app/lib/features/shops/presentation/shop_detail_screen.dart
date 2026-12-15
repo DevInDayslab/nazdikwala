@@ -38,6 +38,7 @@ import 'widgets/shop_busy_notice.dart';
 import 'widgets/shop_detail_content.dart';
 import 'widgets/shop_detail_header.dart';
 import 'widgets/shop_detail_sheets.dart';
+import 'widgets/shop_qr_sheet.dart';
 
 class ShopDetailScreen extends ConsumerStatefulWidget {
   const ShopDetailScreen({super.key, required this.shopId});
@@ -195,6 +196,13 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
         onShare: () => then(sheetContext, () => _shareShop(shop)),
         onInfo: () => then(sheetContext, () => _showShopInfo(detail)),
         onReport: () => then(sheetContext, () => _showReportSheet(shop)),
+        onQr: () => then(
+          sheetContext,
+          () => showShopDetailSheet(
+            context,
+            builder: (_) => ShopQrSheet(shop: shop),
+          ),
+        ),
         onDirections: _hasLocation(shop)
             ? () => then(sheetContext, () => _openDirections(shop))
             : null,

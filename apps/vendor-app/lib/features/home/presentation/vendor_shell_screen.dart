@@ -544,16 +544,6 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
             shopId: shopId,
             qrPayload: qrPayload,
           ),
-          onShare: () async {
-            await Clipboard.setData(ClipboardData(text: qrPayload));
-            if (!context.mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Shop link copied to clipboard'),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-          },
         ),
       ),
     );

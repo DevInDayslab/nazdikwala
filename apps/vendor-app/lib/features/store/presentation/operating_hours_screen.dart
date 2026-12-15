@@ -378,18 +378,13 @@ Future<int?> showSelectTimeDialog({
 }) {
   return showDialog<int>(
     context: context,
-    builder: (_) => _SelectTimeDialog(
-      title: title,
-      initialMinutes: initialMinutes,
-    ),
+    builder: (_) =>
+        _SelectTimeDialog(title: title, initialMinutes: initialMinutes),
   );
 }
 
 class _SelectTimeDialog extends StatefulWidget {
-  const _SelectTimeDialog({
-    required this.title,
-    required this.initialMinutes,
-  });
+  const _SelectTimeDialog({required this.title, required this.initialMinutes});
 
   final String title;
   final int initialMinutes;
@@ -652,9 +647,7 @@ class _TimeDigitBox extends StatelessWidget {
           isDense: true,
           contentPadding: EdgeInsets.zero,
         ),
-        inputFormatters: [
-          FilteringTextInputFormatter.digitsOnly,
-        ],
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         onTap: () {
           controller.selection = TextSelection(
             baseOffset: 0,
@@ -668,10 +661,7 @@ class _TimeDigitBox extends StatelessWidget {
 }
 
 class _AmPmToggle extends StatelessWidget {
-  const _AmPmToggle({
-    required this.isAm,
-    required this.onChanged,
-  });
+  const _AmPmToggle({required this.isAm, required this.onChanged});
 
   final bool isAm;
   final ValueChanged<bool> onChanged;

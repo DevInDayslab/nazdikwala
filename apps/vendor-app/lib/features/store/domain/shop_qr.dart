@@ -15,9 +15,10 @@ class ShopQr {
   /// Encoded value for the QR image (shop deep link or public shop id).
   final String qrPayload;
 
-  /// Builds a customer-app-compatible deep link for [shopId].
+  /// The public short link `gloxal.com/NW-VN-7850`: it opens the shop in the
+  /// customer app, or the website (with store links) when the app is missing.
   static String payloadForShopId(String shopId) =>
-      'https://gloxal.app/home/shops/$shopId';
+      'https://www.gloxal.com/${Uri.encodeComponent(shopId)}';
 }
 
 /// Preview shop QR matching the Shop QR design mock.

@@ -23,16 +23,11 @@ void main() {
     setPhoneSize(tester);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: ShopQrScreen(shopQr: ShopQrPreviewData.mock),
-      ),
+      MaterialApp(home: ShopQrScreen(shopQr: ShopQrPreviewData.mock)),
     );
 
     expect(find.text('Shop QR'), findsOneWidget);
-    expect(
-      find.image(AssetImage(AppConstants.logoAsset)),
-      findsOneWidget,
-    );
+    expect(find.image(AssetImage(AppConstants.logoAsset)), findsOneWidget);
     expect(find.text('Sharma General Store'), findsOneWidget);
     expect(find.text('SHOP ID'), findsOneWidget);
     expect(find.text('NZK-48213'), findsOneWidget);
@@ -115,7 +110,7 @@ void main() {
   test('preview payload matches customer shop URL shape', () {
     expect(
       ShopQr.payloadForShopId('NZK-48213'),
-      'https://gloxal.app/home/shops/NZK-48213',
+      'https://www.gloxal.com/NZK-48213',
     );
     expect(ShopQrPreviewData.mock.shopId, 'NZK-48213');
     expect(ShopQrPreviewData.mock.shopName, 'Sharma General Store');
