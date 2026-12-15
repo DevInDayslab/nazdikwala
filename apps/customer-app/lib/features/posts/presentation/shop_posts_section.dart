@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../home/presentation/widgets/home_section_header.dart';
 import '../data/explore_post.dart';
+import 'post_gallery_screen.dart';
 
 /// A shop's latest posts as a swipeable row, on the shop's page. Hidden
 /// when the shop has not posted.
@@ -72,8 +73,17 @@ class _PostTile extends StatelessWidget {
     final image = post.images.isEmpty ? null : post.images.first;
 
     return GestureDetector(
-      // Sample posts have no page of their own.
-      onTap: post.isLocal ? null : () => context.push('/posts/${post.id}'),
+      // Sample posts have no page of their own, so they open their photos.
+      onTap: post.isLocal
+          ? (post.images.isEmpty
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      fullscreenDialog: true,
+                      builder: (_) => PostGalleryScreen(images: post.images),
+                    ),
+                  ))
+          : () => context.push('/posts/${post.id}'),
       child: SizedBox(
         width: width,
         child: Column(

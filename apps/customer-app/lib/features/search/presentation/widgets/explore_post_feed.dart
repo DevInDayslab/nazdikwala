@@ -8,6 +8,7 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../profile/data/report_repository.dart';
 import '../../../../core/utils/share_link.dart';
 import '../../../posts/data/explore_post.dart';
+import '../../../posts/presentation/post_gallery_screen.dart';
 import '../../../stories/presentation/story_widgets.dart';
 
 /// What goes out with a post's link when it is shared.
@@ -129,7 +130,10 @@ class PostCard extends ConsumerStatefulWidget {
 }
 
 class _PostCardState extends ConsumerState<PostCard> {
-  final _pages = PageController(viewportFraction: 0.93);
+  // The post's own page shows one photo at a time, the feed lets the next peek.
+  late final _pages = PageController(
+    viewportFraction: widget.fullCaption ? 1 : 0.93,
+  );
   var _page = 0;
   var _expanded = false;
 
@@ -367,11 +371,28 @@ class _PostCardState extends ConsumerState<PostCard> {
                     i == (post.images.isEmpty ? 0 : post.images.length - 1);
                 return Padding(
                   padding: EdgeInsets.only(
-                    left: i == 0 ? r.rw(10) : r.rw(4),
-                    right: last ? r.rw(10) : r.rw(4),
+                    left: widget.fullCaption
+                        ? r.rw(10)
+                        : (i == 0 ? r.rw(10) : r.rw(4)),
+                    right: widget.fullCaption
+                        ? r.rw(10)
+                        : (last ? r.rw(10) : r.rw(4)),
                   ),
                   child: GestureDetector(
-                    onTap: widget.onOpenPost,
+                    // The feed opens the post; the post page opens the photos.
+                    onTap:
+                        widget.onOpenPost ??
+                        (widget.fullCaption && post.images.isNotEmpty
+                            ? () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  fullscreenDialog: true,
+                                  builder: (_) => PostGalleryScreen(
+                                    images: post.images,
+                                    initialPage: i,
+                                  ),
+                                ),
+                              )
+                            : null),
                     child: DecoratedBox(
                       position: DecorationPosition.foreground,
                       decoration: BoxDecoration(

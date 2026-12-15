@@ -45,6 +45,10 @@
       "destination": "/api/share?kind=products&id=$1"
     },
     {
+      "source": "/posts/(.*)",
+      "destination": "/api/share?kind=posts&id=$1"
+    },
+    {
       "source": "/b/(.*)",
       "destination": "/api/share?kind=b&id=$1"
     },
