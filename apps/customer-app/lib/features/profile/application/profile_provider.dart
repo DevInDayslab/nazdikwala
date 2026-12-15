@@ -501,6 +501,12 @@ class ProfileNotifier extends Notifier<ProfileState> {
     await loadProfile(force: true);
   }
 
+  Future<void> confirmApplePremium(String transactionId) async {
+    final status = await _walletRepository.verifyApplePremium(transactionId);
+    _applySubscription(status);
+    await loadProfile(force: true);
+  }
+
   Future<void> payPremiumWithWallet() async {
     if (!AppConfig.useApi) {
       upgradeToPremium(provider: 'WALLET');

@@ -78,6 +78,7 @@ dependencies:
   smart_auth: ^4.0.1
   story_view: ^0.16.6
   flutter_cache_manager: ^3.4.2
+  in_app_purchase: ^3.3.2
 
 dev_dependencies:
   flutter_test:

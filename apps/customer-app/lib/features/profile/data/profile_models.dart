@@ -426,6 +426,8 @@ class ProfileState {
 
   bool get premiumIsWallet => (premiumProvider ?? '').toUpperCase() == 'WALLET';
 
+  bool get premiumIsApple => (premiumProvider ?? '').toUpperCase() == 'APPLE';
+
   bool get premiumAutoRenews => isPremium && !premiumIsWallet;
 
   int get savedItemsCount =>

@@ -27,6 +27,15 @@ export interface Env {
     accessKey: string;
     secretKey: string;
   };
+  /** Apple in-app purchase (App Store Server API) for iOS Premium. */
+  appleIap: {
+    issuerId: string;
+    keyId: string;
+    /** Contents of the .p8 key; literal "\\n" sequences are accepted. */
+    privateKey: string;
+    bundleId: string;
+    productId: string;
+  };
   razorpay: {
     keyId: string;
     keySecret: string;

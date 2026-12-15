@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:in_app_purchase/in_app_purchase.dart' show ProductDetails;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -6,6 +8,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/platform_features.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/legal/legal_document_screen.dart';
+import '../../../core/payments/apple_iap.dart';
 import '../../../core/payments/razorpay_checkout.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -27,14 +31,91 @@ class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
   var _busy = false;
   var _justPurchased = false;
   var _method = _PremiumPayMethod.razorpay;
+  final _apple = AppleIap();
+  ProductDetails? _appleProduct;
+  var _appleProductLoading = false;
 
   @override
   void initState() {
     super.initState();
+    if (isIosStore) _loadAppleProduct();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(profileProvider.notifier).refreshSubscription();
       ref.read(profileProvider.notifier).refreshWallet();
     });
+  }
+
+  Future<void> _loadAppleProduct() async {
+    setState(() => _appleProductLoading = true);
+    ProductDetails? product;
+    try {
+      product = await _apple.loadProduct();
+    } catch (_) {
+      product = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _appleProduct = product;
+      _appleProductLoading = false;
+    });
+  }
+
+  Future<void> _buyWithApple() async {
+    if (_busy) return;
+    final product = _appleProduct;
+    if (product == null) {
+      _loadAppleProduct();
+      _toast('The App Store is not available right now. Please try again.');
+      return;
+    }
+    await _runApple(() => _apple.buy(product));
+  }
+
+  Future<void> _restoreApple() async {
+    if (_busy) return;
+    await _runApple(_apple.restore, restoring: true);
+  }
+
+  Future<void> _runApple(
+    Future<AppleIapReceipt?> Function() action, {
+    bool restoring = false,
+  }) async {
+    setState(() => _busy = true);
+    try {
+      final receipt = await action();
+      if (receipt == null) {
+        _toast('No earlier Premium purchase was found for this Apple ID.');
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
+      await ref
+          .read(profileProvider.notifier)
+          .confirmApplePremium(receipt.transactionId);
+      await receipt.finish();
+      _markPurchased();
+    } on AppleIapCancelled {
+      if (mounted) setState(() => _busy = false);
+    } catch (error) {
+      _toast(_premiumError(error));
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _manageApple() async {
+    final opened = await launchUrl(
+      Uri.parse('https://apps.apple.com/account/subscriptions'),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened) {
+      _toast('Open Settings > Apple ID > Subscriptions to manage it.');
+    }
   }
 
   Future<void> _cancelPremium() async {
@@ -84,6 +165,10 @@ class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
   Future<void> _confirmUpgrade() async {
     if (_busy) return;
     final profile = ref.read(profileProvider);
+    if (isIosStore) {
+      await _buyWithApple();
+      return;
+    }
     final canAffordWallet = profile.walletBalance >= profile.premiumPriceRupees;
     if (_method == _PremiumPayMethod.wallet && !canAffordWallet) {
       context.push(AppRoutes.profileWallet);
@@ -199,7 +284,7 @@ class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
               profile: profile,
               justPurchased: _justPurchased,
               busy: _busy,
-              onCancel: _cancelPremium,
+              onCancel: profile.premiumIsApple ? _manageApple : _cancelPremium,
               onExplore: () => context.go(AppRoutes.home),
               onHelp: () => context.push(AppRoutes.profileHelp),
             )
@@ -231,47 +316,74 @@ class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
                         ],
                       ),
                       VGapPx(18),
-                      const _PremiumSectionTitle('Payment method'),
-                      VGapPx(10),
-                      _PremiumPayMethodCard(
-                        selected: _method == _PremiumPayMethod.razorpay,
-                        icon: LucideIcons.creditCard,
-                        title: 'Pay with Razorpay',
-                        subtitle: 'UPI, cards & netbanking',
-                        caption: 'Auto-renews monthly',
-                        onTap: _busy
-                            ? null
-                            : () => setState(
-                                () => _method = _PremiumPayMethod.razorpay,
-                              ),
-                      ),
-                      VGapPx(10),
-                      _PremiumPayMethodCard(
-                        selected: _method == _PremiumPayMethod.wallet,
-                        icon: LucideIcons.wallet,
-                        title: 'Pay with Wallet',
-                        subtitle: canAffordWallet
-                            ? '₹${profile.walletBalance} available'
-                            : '₹${profile.walletBalance} available · ₹${priceRupees - profile.walletBalance} more needed',
-                        caption: 'One month · No auto-renew',
-                        actionLabel: canAffordWallet ? null : 'Add money',
-                        onAction: canAffordWallet
-                            ? null
-                            : () => context.push(AppRoutes.profileWallet),
-                        onTap: _busy || !canAffordWallet
-                            ? null
-                            : () => setState(
-                                () => _method = _PremiumPayMethod.wallet,
-                              ),
-                      ),
+                      if (isIosStore)
+                        _AppleSubscriptionNote(
+                          priceLabel: _appleProduct?.price ?? '₹$priceRupees',
+                          loading: _appleProductLoading,
+                          onRestore: _busy ? null : _restoreApple,
+                          onTerms: () => LegalDocumentScreen.open(
+                            context,
+                            LegalDocument.terms,
+                          ),
+                          onPrivacy: () => LegalDocumentScreen.open(
+                            context,
+                            LegalDocument.privacy,
+                          ),
+                        )
+                      else ...[
+                        const _PremiumSectionTitle('Payment method'),
+                        VGapPx(10),
+                        _PremiumPayMethodCard(
+                          selected: _method == _PremiumPayMethod.razorpay,
+                          icon: LucideIcons.creditCard,
+                          title: 'Pay with Razorpay',
+                          subtitle: 'UPI, cards & netbanking',
+                          caption: 'Auto-renews monthly',
+                          onTap: _busy
+                              ? null
+                              : () => setState(
+                                  () => _method = _PremiumPayMethod.razorpay,
+                                ),
+                        ),
+                        VGapPx(10),
+                        _PremiumPayMethodCard(
+                          selected: _method == _PremiumPayMethod.wallet,
+                          icon: LucideIcons.wallet,
+                          title: 'Pay with Wallet',
+                          subtitle: canAffordWallet
+                              ? '₹${profile.walletBalance} available'
+                              : '₹${profile.walletBalance} available · ₹${priceRupees - profile.walletBalance} more needed',
+                          caption: 'One month · No auto-renew',
+                          actionLabel: canAffordWallet ? null : 'Add money',
+                          onAction: canAffordWallet
+                              ? null
+                              : () => context.push(AppRoutes.profileWallet),
+                          onTap: _busy || !canAffordWallet
+                              ? null
+                              : () => setState(
+                                  () => _method = _PremiumPayMethod.wallet,
+                                ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
                 _CheckoutBar(
                   priceRupees: priceRupees,
-                  autoRenews: _method == _PremiumPayMethod.razorpay,
-                  busy: _busy,
-                  ctaLabel: _busy
+                  priceText: isIosStore ? _appleProduct?.price : null,
+                  renewalText: isIosStore
+                      ? 'Auto-renews monthly until cancelled'
+                      : null,
+                  autoRenews:
+                      isIosStore || _method == _PremiumPayMethod.razorpay,
+                  busy: _busy || (isIosStore && _appleProductLoading),
+                  ctaLabel: isIosStore
+                      ? (_busy
+                            ? 'Contacting App Store…'
+                            : _appleProduct == null
+                            ? 'Subscribe'
+                            : 'Subscribe · ${_appleProduct!.price}/month')
+                      : _busy
                       ? (_method == _PremiumPayMethod.wallet
                             ? 'Paying…'
                             : 'Opening Razorpay…')
@@ -313,6 +425,7 @@ class _MemberBody extends StatelessWidget {
     final expiry = profile.premiumExpiresAt;
     final autoRenews = profile.premiumAutoRenews;
     final walletPaid = profile.premiumIsWallet;
+    final applePaid = profile.premiumIsApple;
 
     return ListView(
       physics: const BouncingScrollPhysics(),
@@ -358,10 +471,14 @@ class _MemberBody extends StatelessWidget {
               icon: walletPaid ? LucideIcons.wallet : LucideIcons.creditCard,
               label: walletPaid
                   ? 'Wallet · No auto-renew'
+                  : applePaid
+                  ? 'App Store · Auto-renew on'
                   : 'Razorpay · Auto-renew on',
               value: '',
               subtitle: walletPaid
                   ? 'This month was paid from your wallet.'
+                  : applePaid
+                  ? 'Billed to your Apple ID. Manage it in your Apple subscriptions.'
                   : 'Your plan renews monthly unless cancelled.',
               stacked: true,
             ),
@@ -413,7 +530,11 @@ class _MemberBody extends StatelessWidget {
                       HGapPx(12),
                       Expanded(
                         child: Text(
-                          busy ? 'Cancelling…' : 'Cancel subscription',
+                          applePaid
+                              ? 'Manage in App Store'
+                              : busy
+                              ? 'Cancelling…'
+                              : 'Cancel subscription',
                           style: GoogleFonts.figtree(
                             fontSize: r.sp(14),
                             fontWeight: FontWeight.w600,
@@ -437,7 +558,9 @@ class _MemberBody extends StatelessWidget {
         Padding(
           padding: EdgeInsets.symmetric(horizontal: r.rw(4)),
           child: Text(
-            'Cancelling ends Premium access immediately.',
+            applePaid
+                ? 'Cancel in your Apple subscriptions. You keep Premium until the paid period ends.'
+                : 'Cancelling ends Premium access immediately.',
             style: GoogleFonts.figtree(
               fontSize: r.sp(12),
               color: AppColors.textMuted,
@@ -936,9 +1059,13 @@ class _CheckoutBar extends StatelessWidget {
     required this.busy,
     required this.ctaLabel,
     required this.onPressed,
+    this.priceText,
+    this.renewalText,
   });
 
   final int priceRupees;
+  final String? priceText;
+  final String? renewalText;
   final bool autoRenews;
   final bool busy;
   final String ctaLabel;
@@ -974,7 +1101,7 @@ class _CheckoutBar extends StatelessWidget {
                   ),
                   const Spacer(),
                   Text(
-                    '₹$priceRupees',
+                    priceText ?? '₹$priceRupees',
                     style: GoogleFonts.figtree(
                       fontSize: r.sp(16),
                       fontWeight: FontWeight.w800,
@@ -1017,9 +1144,10 @@ class _CheckoutBar extends StatelessWidget {
               ),
               VGapPx(8),
               Text(
-                autoRenews
-                    ? 'Renews monthly at ₹$priceRupees'
-                    : 'One month · Does not auto-renew',
+                renewalText ??
+                    (autoRenews
+                        ? 'Renews monthly at ₹$priceRupees'
+                        : 'One month · Does not auto-renew'),
                 style: GoogleFonts.figtree(
                   fontSize: r.sp(12),
                   color: AppColors.textMuted,
@@ -1223,4 +1351,86 @@ String _premiumError(Object error) {
     return 'Wallet balance is too low for Premium';
   }
   return message;
+}
+
+/// iOS replacement for the payment-method picker: Apple is the only way to pay,
+/// so show the renewal terms App Review requires, plus Restore Purchases.
+class _AppleSubscriptionNote extends StatelessWidget {
+  const _AppleSubscriptionNote({
+    required this.priceLabel,
+    required this.loading,
+    required this.onRestore,
+    required this.onTerms,
+    required this.onPrivacy,
+  });
+
+  final String? priceLabel;
+  final bool loading;
+  final VoidCallback? onRestore;
+  final VoidCallback onTerms;
+  final VoidCallback onPrivacy;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    final muted = GoogleFonts.figtree(
+      fontSize: r.sp(12),
+      color: AppColors.textMuted,
+      height: 1.45,
+    );
+    final link = muted.copyWith(
+      color: AppColors.homeNavActive,
+      fontWeight: FontWeight.w600,
+      decoration: TextDecoration.underline,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _PremiumSectionTitle('Subscription'),
+        VGapPx(10),
+        _GroupedCard(
+          children: [
+            _PlanDetailRow(
+              icon: LucideIcons.refreshCw,
+              label: 'Gloxal Premium · Monthly',
+              value: loading ? '…' : (priceLabel ?? '—'),
+              subtitle: 'Renews every month until you cancel.',
+              stacked: true,
+            ),
+          ],
+        ),
+        VGapPx(10),
+        Text(
+          'Payment is charged to your Apple ID at confirmation. The '
+          'subscription renews automatically unless cancelled at least 24 hours '
+          'before the end of the period. Manage or cancel it any time in '
+          'Settings > Apple ID > Subscriptions.',
+          style: muted,
+        ),
+        VGapPx(6),
+        Wrap(
+          spacing: r.rw(16),
+          children: [
+            GestureDetector(
+              onTap: onTerms,
+              child: Text('Terms of Use', style: link),
+            ),
+            GestureDetector(
+              onTap: onPrivacy,
+              child: Text('Privacy Policy', style: link),
+            ),
+          ],
+        ),
+        VGapPx(8),
+        TextButton(
+          onPressed: onRestore,
+          style: TextButton.styleFrom(padding: EdgeInsets.zero),
+          child: Text(
+            'Restore purchases',
+            style: link.copyWith(fontSize: r.sp(13)),
+          ),
+        ),
+      ],
+    );
+  }
 }

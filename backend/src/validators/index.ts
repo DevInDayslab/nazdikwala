@@ -261,6 +261,10 @@ export const subscriptionVerifyBodySchema = z.object({
   razorpaySignature: z.string().trim().min(1),
 });
 
+export const appleSubscriptionVerifyBodySchema = z.object({
+  transactionId: z.string().trim().min(1).max(64),
+});
+
 export const adminDisputeResolveBodySchema = z.object({
   resolution: z.enum(["confirm_payment", "cancel_order"]),
   notes: z.string().trim().max(1000).optional(),

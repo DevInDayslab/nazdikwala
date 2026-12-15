@@ -1030,6 +1030,22 @@ export async function registerWebhookRoutes(app: FastifyInstance) {
     }
   });
 
+  // App Store Server Notifications V2. The payload is only a hint: the service
+  // re-reads the transaction from Apple before changing anything.
+  app.post("/webhooks/apple", async (request, reply) => {
+    const signedPayload = (request.body as { signedPayload?: unknown })
+      ?.signedPayload;
+    if (typeof signedPayload !== "string" || !signedPayload) {
+      return reply.status(400).send({ error: "Missing signedPayload" });
+    }
+    try {
+      return await services.subscription.handleAppleNotification(signedPayload);
+    } catch (error) {
+      request.log.error({ err: error }, "apple notification failed");
+      return reply.status(500).send({ error: "Notification failed" });
+    }
+  });
+
   const partnerHmac = createPartnerHmacPreHandler(app.config);
 
   const syncIngestHandler = async (

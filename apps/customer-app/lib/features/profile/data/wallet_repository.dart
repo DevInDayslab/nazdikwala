@@ -61,6 +61,17 @@ class WalletRepository {
     return PremiumSubscriptionStatus.fromJson(body);
   }
 
+  /// iOS: the server asks Apple about [transactionId] and activates Premium.
+  Future<PremiumSubscriptionStatus> verifyApplePremium(
+    String transactionId,
+  ) async {
+    final body = await _apiClient.postJson(
+      '/v1/me/subscriptions/apple/verify',
+      body: {'transactionId': transactionId},
+    );
+    return PremiumSubscriptionStatus.fromJson(body);
+  }
+
   Future<void> cancelPremium() async {
     await _apiClient.postJson('/v1/me/subscriptions/cancel');
   }

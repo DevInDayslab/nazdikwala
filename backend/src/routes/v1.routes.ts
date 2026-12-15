@@ -103,6 +103,7 @@ import {
   adTrackingQuerySchema,
   razorpayVerifyBodySchema,
   subscriptionVerifyBodySchema,
+  appleSubscriptionVerifyBodySchema,
   walletTopUpBodySchema,
   walletTopUpVerifyBodySchema,
   adIdParamsSchema,
@@ -405,6 +406,18 @@ export async function registerV1Routes(app: FastifyInstance) {
         razorpaySignature: string;
       };
       return services.subscription.verify(user.id, body);
+    },
+  );
+
+  app.post(
+    "/me/subscriptions/apple/verify",
+    {
+      preHandler: [authenticate, validateBody(appleSubscriptionVerifyBodySchema)],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as { transactionId: string };
+      return services.subscription.verifyApple(user.id, body.transactionId);
     },
   );
 

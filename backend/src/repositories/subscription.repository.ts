@@ -90,6 +90,13 @@ export class SubscriptionRepository {
     return rows[0] ?? null;
   }
 
+  async setProvider(subscriptionId: string, provider: "APPLE") {
+    await this.db
+      .update(subscriptions)
+      .set({ provider, updatedAt: new Date() })
+      .where(eq(subscriptions.id, subscriptionId));
+  }
+
   async setProviderPlanId(planId: string, providerPlanId: string) {
     await this.db
       .update(subscriptionPlans)
