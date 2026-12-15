@@ -163,6 +163,9 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
       );
   }
 
+  void _showQr(ShopItem shop) =>
+      showShopDetailSheet(context, builder: (_) => ShopQrSheet(shop: shop));
+
   Future<void> _shareShop(ShopItem shop) async {
     await shareLink(
       context,
@@ -196,13 +199,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
         onShare: () => then(sheetContext, () => _shareShop(shop)),
         onInfo: () => then(sheetContext, () => _showShopInfo(detail)),
         onReport: () => then(sheetContext, () => _showReportSheet(shop)),
-        onQr: () => then(
-          sheetContext,
-          () => showShopDetailSheet(
-            context,
-            builder: (_) => ShopQrSheet(shop: shop),
-          ),
-        ),
+        onQr: () => then(sheetContext, () => _showQr(shop)),
         onDirections: _hasLocation(shop)
             ? () => then(sheetContext, () => _openDirections(shop))
             : null,
@@ -375,7 +372,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                     isFavorite: _isFavorite,
                     onBack: () => popOrGoHome(context),
                     onFavoriteToggle: () => _toggleFavorite(shop),
-                    onShare: () => _shareShop(shop),
+                    onShare: () => _showQr(shop),
                     onMore: () => _showMoreSheet(detail),
                   ),
                   Transform.translate(
@@ -529,7 +526,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
               visible: _showCompactBar,
               onBack: () => popOrGoHome(context),
               onFavoriteToggle: () => _toggleFavorite(shop),
-              onShare: () => _shareShop(shop),
+              onShare: () => _showQr(shop),
               onMore: () => _showMoreSheet(detail),
             ),
           ),

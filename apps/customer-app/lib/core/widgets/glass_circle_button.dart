@@ -34,6 +34,7 @@ class GlassCircleButton extends StatelessWidget {
     if (filled) return 'heart.fill';
     if (icon == LucideIcons.heart) return 'heart';
     if (icon == LucideIcons.share2) return 'square.and.arrow.up';
+    if (icon == LucideIcons.qrCode) return 'qrcode';
     if (icon == LucideIcons.ellipsisVertical) return 'ellipsis';
     if (icon == CupertinoIcons.back) return 'chevron.left';
     return null;

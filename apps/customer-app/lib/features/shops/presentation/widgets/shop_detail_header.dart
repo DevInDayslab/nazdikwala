@@ -109,7 +109,7 @@ class ShopDetailHero extends StatelessWidget {
                 onTap: onFavoriteToggle,
               ),
               HGapPx(8),
-              ShopDetailGlassButton(icon: LucideIcons.share2, onTap: onShare),
+              ShopDetailGlassButton(icon: LucideIcons.qrCode, onTap: onShare),
               HGapPx(8),
               ShopDetailGlassButton(
                 icon: LucideIcons.ellipsisVertical,
@@ -302,7 +302,7 @@ class ShopDetailCompactBar extends StatelessWidget {
                 ),
                 HGapPx(8),
                 ShopDetailGlassButton(
-                  icon: LucideIcons.share2,
+                  icon: LucideIcons.qrCode,
                   onLightBackground: true,
                   onTap: onShare,
                 ),
