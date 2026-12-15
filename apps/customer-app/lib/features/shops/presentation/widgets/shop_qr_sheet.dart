@@ -46,7 +46,7 @@ class ShopQrSheet extends StatelessWidget {
                       cacheWidth: 1086,
                     ),
                     Positioned(
-                      top: 22 * u,
+                      top: 24 * u,
                       left: 0,
                       right: 0,
                       child: Column(
@@ -79,13 +79,13 @@ class ShopQrSheet extends StatelessWidget {
                       ),
                     ),
                     Positioned(
-                      top: 100 * u,
+                      top: 106 * u,
                       left: 0,
                       right: 0,
                       child: Center(
                         child: Container(
-                          width: 196 * u,
-                          height: 196 * u,
+                          width: 172 * u,
+                          height: 172 * u,
                           padding: EdgeInsets.all(10 * u),
                           decoration: BoxDecoration(
                             color: Colors.white,
@@ -116,7 +116,7 @@ class ShopQrSheet extends StatelessWidget {
                       ),
                     ),
                     Positioned(
-                      top: 300 * u,
+                      top: 296 * u,
                       left: 36 * u,
                       right: 36 * u,
                       child: Container(

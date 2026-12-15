@@ -38,7 +38,7 @@ class ShopPoster extends StatelessWidget {
             Image.asset(_bg, fit: BoxFit.cover, cacheWidth: 1086),
             // Logo + headline.
             Positioned(
-              top: 22,
+              top: 24,
               left: 0,
               right: 0,
               child: Column(
@@ -72,13 +72,13 @@ class ShopPoster extends StatelessWidget {
             ),
             // QR panel.
             Positioned(
-              top: 100,
+              top: 106,
               left: 0,
               right: 0,
               child: Center(
                 child: Container(
-                  width: 196,
-                  height: 196,
+                  width: 172,
+                  height: 172,
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -109,7 +109,7 @@ class ShopPoster extends StatelessWidget {
             ),
             // Name + ID card.
             Positioned(
-              top: 300,
+              top: 296,
               left: 36,
               right: 36,
               child: Container(
