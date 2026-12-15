@@ -232,10 +232,25 @@ class _PostState extends State<_Post> {
                   ),
                 ),
                 SizedBox(width: r.rw(8)),
-                _FollowButton(
-                  following: widget.favorite,
-                  onTap: widget.onFavorite,
-                ),
+                if (widget.favorite)
+                  PopupMenuButton<String>(
+                    tooltip: 'More',
+                    icon: const Icon(
+                      LucideIcons.ellipsis,
+                      color: AppColors.navy,
+                    ),
+                    padding: EdgeInsets.zero,
+                    onSelected: (value) {
+                      if (value == 'unfollow') widget.onFavorite();
+                      if (value == 'visit') widget.onOpenShop();
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'visit', child: Text('Visit shop')),
+                      PopupMenuItem(value: 'unfollow', child: Text('Unfollow')),
+                    ],
+                  )
+                else
+                  _FollowButton(onTap: widget.onFavorite),
               ],
             ),
           ),
@@ -419,11 +434,11 @@ class _PostState extends State<_Post> {
   }
 }
 
-/// Follows a shop, which is the same as saving it as a favourite.
+/// Follows a shop, which is the same as saving it as a favourite. Once
+/// followed, the post shows a menu instead.
 class _FollowButton extends StatelessWidget {
-  const _FollowButton({required this.following, required this.onTap});
+  const _FollowButton({required this.onTap});
 
-  final bool following;
   final VoidCallback onTap;
 
   @override
@@ -431,28 +446,24 @@ class _FollowButton extends StatelessWidget {
     final r = context.r;
     return Semantics(
       button: true,
-      label: following ? 'Unfollow shop' : 'Follow shop',
+      label: 'Follow shop',
       child: GestureDetector(
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+        child: Container(
           padding: EdgeInsets.symmetric(
-            horizontal: r.rw(16),
-            vertical: r.rh(7),
+            horizontal: r.rw(14),
+            vertical: r.rh(6),
           ),
           decoration: BoxDecoration(
-            color: following ? Colors.transparent : AppColors.navy,
+            color: AppColors.navy,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: following ? AppColors.border : AppColors.navy,
-            ),
           ),
           child: Text(
-            following ? 'Following' : 'Follow',
+            'Follow',
             style: GoogleFonts.figtree(
-              fontSize: r.sp(13.5),
+              fontSize: r.sp(13),
               fontWeight: FontWeight.w700,
-              color: following ? AppColors.navy : Colors.white,
+              color: Colors.white,
             ),
           ),
         ),
