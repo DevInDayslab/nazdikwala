@@ -34,6 +34,7 @@ import '../../cart/data/cart_formatters.dart';
 import '../../cart/presentation/cart_navigation.dart';
 import '../data/shops_mock_data.dart';
 import '../data/shops_models.dart';
+import '../../profile/presentation/premium_gate.dart';
 import 'shop_catalogue_navigation.dart';
 import 'widgets/shop_catalogue_widgets.dart';
 import 'widgets/shop_busy_notice.dart';
@@ -86,6 +87,8 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
       context.go(AppRoutes.welcome);
       return;
     }
+
+    if (!_isFavorite && !allowSave(context, ref, SaveKind.shop)) return;
 
     final previous = _isFavorite;
     final next = !previous;

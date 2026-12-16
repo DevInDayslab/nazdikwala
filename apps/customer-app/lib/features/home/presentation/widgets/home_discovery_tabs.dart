@@ -319,6 +319,14 @@ class _FavouritesTabState extends ConsumerState<FavouritesTab> {
           selected: _kind,
           onSelected: (value) => setState(() => _kind = value),
         ),
+        if (!ref.watch(isPremiumProvider) && canBuyPremium)
+          PremiumUpsellPill(
+            key: const Key('saved-usage'),
+            title: 'Save without limits',
+            label:
+                'Free keeps $kFreeSaveLimit each of shops, products and events',
+            onTap: () => context.push(AppRoutes.profilePremium),
+          ),
         VGapPx(8),
         switch (_kind) {
           _Saved.all => _everything(

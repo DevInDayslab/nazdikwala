@@ -32,6 +32,7 @@ import '../../shops/data/shops_models.dart';
 import '../data/product_detail_resolver.dart';
 import '../data/product_models.dart';
 import '../data/products_mock_data.dart';
+import '../../profile/presentation/premium_gate.dart';
 import 'product_navigation.dart';
 import 'widgets/product_detail_accordions.dart';
 import 'widgets/product_detail_chrome.dart';
@@ -155,6 +156,10 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
   }
 
   void _toggleWishlist(ProductDetail item) {
+    if (!ref.read(profileProvider.notifier).isWishlisted(item.id) &&
+        !allowSave(context, ref, SaveKind.product)) {
+      return;
+    }
     final added = ref
         .read(profileProvider.notifier)
         .toggleWishlist(WishlistItem.fromProduct(item));
@@ -559,7 +564,7 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
                             ProductDetailPriceHistory(
                               entries: product.priceHistory,
                               nearbySellers: product.nearbySellers,
-                              isPremium: ref.watch(profileProvider).isPremium,
+                              isPremium: ref.watch(isPremiumProvider),
                               onUpgrade: () =>
                                   context.push(AppRoutes.profilePremium),
                               onOpenSeller: (seller) =>

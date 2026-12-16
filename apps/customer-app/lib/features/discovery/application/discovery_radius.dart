@@ -7,6 +7,9 @@ const kFreeDiscoveryRadiusMeters = 1000;
 
 /// Free users see this many shops at most; Premium has no limit.
 const kFreeShopLimit = 10;
+
+/// Saved shops, products and events a free account may keep, each.
+const kFreeSaveLimit = 10;
 const kPremiumDefaultRadiusMeters = 25000;
 const kPremiumRadiusOptionsMeters = [5000, 10000, 15000, 25000, 50000];
 const premiumRadiusPrefsKey = 'premium_radius_meters';

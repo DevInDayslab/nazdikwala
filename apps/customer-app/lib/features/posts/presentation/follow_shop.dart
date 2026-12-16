@@ -7,6 +7,7 @@ import '../../onboarding/application/onboarding_provider.dart';
 import '../../profile/application/profile_provider.dart';
 import '../../shops/presentation/shop_navigation.dart';
 import '../data/explore_post.dart';
+import '../../profile/presentation/premium_gate.dart';
 
 void openPostShop(BuildContext context, PostShop shop) =>
     openShopDetail(context, shop.id);
@@ -26,6 +27,7 @@ Future<void> toggleFollowShop(
       .read(profileProvider)
       .favorites
       .any((f) => f.vendorId == shop.id);
+  if (!following && !allowSave(context, ref, SaveKind.shop)) return;
   try {
     if (following) {
       await notifier.removeFavorite(shop.id);

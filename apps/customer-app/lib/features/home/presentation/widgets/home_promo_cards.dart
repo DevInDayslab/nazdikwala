@@ -1,17 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_text.dart';
-import '../../../discovery/application/discovery_radius.dart';
+import '../../../discovery/application/discovery_provider.dart';
 import 'home_card_image.dart';
-import 'home_category_row.dart';
 
 /// "Near You" and "Go Beyond Nearby": wide cards in a swipeable row, the next
 /// one peeking in.
-class HomePromoCards extends ConsumerWidget {
+class HomePromoCards extends StatelessWidget {
   const HomePromoCards({
     super.key,
     this.onNearYouTap,
@@ -28,10 +26,10 @@ class HomePromoCards extends ConsumerWidget {
   static const _cardHeight = 132.0;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final r = context.r;
     final count = nearYouStoreCount;
-    final radiusKm = ref.watch(discoveryRadiusProvider) ~/ 1000;
+    final radiusKm = kListRadiusMeters ~/ 1000;
     // Discovery returns at most 100 shops, so 100 means "at least 100".
     final countLabel = count != null && count >= 100 ? '100+' : '$count';
     final nearYouTitle = count != null && count > 0
@@ -59,7 +57,8 @@ class HomePromoCards extends ConsumerWidget {
               subtitle: 'Your favourites, within $radiusKm\u00a0km',
               ctaLabel: 'Explore shops',
               colors: const [Color(0xFF1E3A8A), Color(0xFF2563EB)],
-              illustrationAsset: HomeCategoryAssets.shop,
+              illustrationAsset: 'assets/images/home/hero/near_you.png',
+              bleedArt: true,
               onTap: onNearYouTap,
             ),
           ),
@@ -74,8 +73,8 @@ class HomePromoCards extends ConsumerWidget {
                 title: 'Go Beyond Nearby',
                 subtitle: 'Compare sellers and prices',
                 ctaLabel: 'Explore Premium',
-                colors: const [Color(0xFF12184A), Color(0xFF6D28D9)],
-                illustrationAsset: HomeCategoryAssets.globalSearch,
+                colors: const [Color(0xFF12184A), Color(0xFF3B1F7A)],
+                illustrationAsset: 'assets/images/home/hero/premium.png',
                 onTap: onGoBeyondTap,
               ),
             ),
@@ -94,6 +93,7 @@ class _PromoCard extends StatelessWidget {
     required this.ctaLabel,
     required this.illustrationAsset,
     required this.colors,
+    this.bleedArt = false,
     this.badgeIcon,
     this.onTap,
   });
@@ -104,13 +104,17 @@ class _PromoCard extends StatelessWidget {
   final String subtitle;
   final String ctaLabel;
   final String illustrationAsset;
+  final bool bleedArt;
   final List<Color> colors;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final artSize = r.rw(92);
+    final artSize = r.rw(104);
+    // A bled picture is bigger but runs off the edge, so the words keep their
+    // room.
+    final paintSize = bleedArt ? r.rw(132) : artSize;
     const gold = Color(0xFFFFE08A);
 
     return Material(
@@ -137,15 +141,15 @@ class _PromoCard extends StatelessWidget {
                 ),
               ),
               Positioned(
-                right: r.rw(12),
-                bottom: r.rw(14),
+                right: bleedArt ? -r.rw(22) : r.rw(12),
+                bottom: bleedArt ? 0 : r.rw(14),
                 child: Image.asset(
                   illustrationAsset,
-                  width: artSize,
-                  height: artSize,
+                  width: paintSize,
+                  height: paintSize,
                   fit: BoxFit.contain,
                   cacheWidth: cachePx(
-                    artSize,
+                    paintSize,
                     MediaQuery.devicePixelRatioOf(context),
                   ),
                 ),

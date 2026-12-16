@@ -72,6 +72,25 @@ final discoveryResultProvider =
       return ref.watch(discoveryRepositoryProvider).discover(query);
     });
 
+/// Shops for the Home "Near You" card: the same 5 km total for every account,
+/// so it skips the plan limits in [discoveryQueryProvider].
+final nearYouCountProvider = FutureProvider<int>((ref) async {
+  if (!AppConfig.useApi) return 0;
+  await awaitResolvedCoordinates(ref);
+  final coordinates = ref.watch(currentCoordinatesProvider);
+  final result = await ref
+      .watch(discoveryRepositoryProvider)
+      .discover(
+        DiscoveryQuery(
+          lat: coordinates.latitude,
+          lng: coordinates.longitude,
+          radiusMeters: kListRadiusMeters,
+          limit: kDiscoveryPageLimit,
+        ),
+      );
+  return result.vendors.length;
+});
+
 final vendorDetailProvider = FutureProvider.family<DiscoveryVendor, String>((
   ref,
   vendorId,
@@ -230,6 +249,7 @@ Future<void> refreshDiscovery(
   // Pull to refresh asks for new data, not the cached copy.
   if (AppConfig.useApi) await ref.read(responseCacheProvider).clear();
   ref.invalidate(discoveryResultProvider);
+  ref.invalidate(nearYouCountProvider);
   ref.invalidate(vendorProductsProvider);
   ref.invalidate(discoveryCategoriesProvider);
   ref.invalidate(searchResultsProvider);

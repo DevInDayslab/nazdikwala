@@ -266,7 +266,7 @@ class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(profileProvider);
-    final isPremium = profile.isPremium;
+    final isPremium = ref.watch(isPremiumProvider);
     final r = context.r;
     final priceRupees = profile.premiumPriceRupees;
     final canAffordWallet = profile.walletBalance >= priceRupees;
@@ -303,7 +303,7 @@ class _PremiumUpgradeScreenState extends ConsumerState<PremiumUpgradeScreen> {
                       _PremiumHeroCard(
                         headline: 'More nearby. More possibilities.',
                         priceRupees: priceRupees,
-                        tagline: 'One plan. Three powerful benefits.',
+                        tagline: 'One plan. Four powerful benefits.',
                       ),
                       VGapPx(18),
                       const _PremiumSectionTitle('Your Premium benefits'),
@@ -1325,6 +1325,12 @@ const _premiumBenefits = [
     title: 'Track price history',
     subtitle: 'See past prices and compare nearby sellers',
     unlockedSubtitle: 'See past prices and compare nearby sellers',
+  ),
+  _PremiumBenefit(
+    icon: LucideIcons.heart,
+    title: 'Save without limits',
+    subtitle: 'Free saves 10 each of shops, products and events',
+    unlockedSubtitle: 'Save any number of shops, products and events',
   ),
 ];
 

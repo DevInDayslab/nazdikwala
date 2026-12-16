@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform;
+    show kDebugMode, TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -88,6 +88,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(profileProvider);
+    final isPremium = ref.watch(isPremiumProvider);
     final onboarding = ref.watch(onboardingProvider);
     final name = profile.name.isNotEmpty ? profile.name : onboarding.fullName;
     final phone = ProfileScreen.formatPhone(
@@ -171,9 +172,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 phone: phone.isNotEmpty ? phone : 'Phone not available',
                 email: profile.email,
                 avatarUrl: avatarUrl,
-                isPremium: profile.isPremium,
+                isPremium: isPremium,
                 onEdit: () => context.push(AppRoutes.profileEdit),
-                footer: profile.isPremium || !canBuyPremium
+                footer: isPremium || !canBuyPremium
                     ? null
                     : ProfilePremiumBanner(
                         isPremium: false,
@@ -323,6 +324,26 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ],
               ),
+              if (kDebugMode) ...[
+                const ProfileSectionTitle(title: 'Developer'),
+                ProfileMenuGroup(
+                  items: [
+                    ProfileMenuItem(
+                      label: 'Preview Premium',
+                      subtitle: 'Debug builds only',
+                      icon: LucideIcons.flaskConical,
+                      showChevron: false,
+                      trailing: Switch.adaptive(
+                        value: isPremium,
+                        activeTrackColor: AppColors.homeNavActive,
+                        onChanged: ref
+                            .read(premiumOverrideProvider.notifier)
+                            .set,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const ProfileSectionTitle(title: 'Support'),
               ProfileMenuGroup(
                 items: [

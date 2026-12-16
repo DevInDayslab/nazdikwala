@@ -46,6 +46,7 @@ import 'widgets/search_premium_card.dart';
 import 'widgets/explore_header.dart';
 import 'widgets/search_body.dart';
 import '../../stories/presentation/story_widgets.dart';
+import '../../profile/presentation/premium_gate.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -674,6 +675,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       return;
     }
     final next = !_isFavorite(tile);
+    if (next && !allowSave(context, ref, SaveKind.shop)) return;
     setState(() => _favoriteOverrides[shopId] = next);
     try {
       final notifier = ref.read(profileProvider.notifier);

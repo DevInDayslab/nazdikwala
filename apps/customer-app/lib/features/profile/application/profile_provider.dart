@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
@@ -30,8 +31,26 @@ final profileProvider = NotifierProvider<ProfileNotifier, ProfileState>(
   ProfileNotifier.new,
 );
 
+/// Debug builds only: preview the app as Premium (true) or free (false).
+/// Null follows the account. The backend still applies the real plan.
+final premiumOverrideProvider =
+    NotifierProvider<PremiumOverrideNotifier, bool?>(
+      PremiumOverrideNotifier.new,
+    );
+
+class PremiumOverrideNotifier extends Notifier<bool?> {
+  @override
+  bool? build() => null;
+
+  void set(bool? value) {
+    if (kDebugMode) state = value;
+  }
+}
+
 final isPremiumProvider = Provider<bool>(
-  (ref) => ref.watch(profileProvider.select((state) => state.isPremium)),
+  (ref) =>
+      ref.watch(premiumOverrideProvider) ??
+      ref.watch(profileProvider.select((state) => state.isPremium)),
 );
 
 final profileAddressesProvider = Provider<List<SavedAddress>>(

@@ -2,18 +2,22 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/location/location_provider.dart';
 import '../../../core/routing/app_back.dart';
+import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../ads/application/ad_provider.dart';
 import '../../ads/data/ad_ui_mapper.dart';
+import '../../discovery/presentation/premium_upsell_pill.dart';
+import '../../../core/config/platform_features.dart';
 import '../../discovery/application/discovery_provider.dart';
 import '../../discovery/application/discovery_radius.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
@@ -401,7 +405,11 @@ class _ShopsNearYouScreenState extends ConsumerState<ShopsNearYouScreen> {
                               .read(premiumRadiusMetersProvider.notifier)
                               .setRadiusMeters(meters),
                         ),
-                      ],
+                      ] else if (canBuyPremium)
+                        PremiumUpsellPill(
+                          label: 'Up to $kFreeShopLimit shops within 1 km',
+                          onTap: () => context.push(AppRoutes.profilePremium),
+                        ),
                       VGapPx(12),
                       Expanded(
                         child: shown.when(

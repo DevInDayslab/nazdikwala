@@ -13,6 +13,7 @@ import '../../../profile/application/profile_provider.dart';
 import '../../../search/data/search_models.dart';
 import '../../../search/presentation/widgets/explore_feed_widgets.dart';
 import '../../../shops/presentation/shop_navigation.dart';
+import '../../../profile/presentation/premium_gate.dart';
 
 /// New shops, products, food, services and shops near the user: the feed the
 /// Explore "All" tab used to show, now part of Home.
@@ -56,6 +57,7 @@ class HomeNearbyFeed extends ConsumerWidget {
       context.go(AppRoutes.welcome);
       return;
     }
+    if (!isFavorite && !allowSave(context, ref, SaveKind.shop)) return;
     final notifier = ref.read(profileProvider.notifier);
     try {
       if (isFavorite) {

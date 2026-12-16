@@ -35,7 +35,6 @@ class ExploreHeaderDelegate extends SliverPersistentHeaderDelegate {
   static double extentFor(BuildContext context, {bool withTabs = false}) {
     final r = context.r;
     return HomeTopBar.heightFor(context) +
-        r.rh(8) +
         (withTabs ? r.rw(HomeFolderTabsPanel.tabHeight) + r.rw(24) : r.rh(12)) +
         HomeSearchBar.heightFor(context) +
         r.rh(12);
@@ -59,7 +58,6 @@ class ExploreHeaderDelegate extends SliverPersistentHeaderDelegate {
           alignment: Alignment.topCenter,
           maxHeight: double.infinity,
           child: Container(
-            padding: EdgeInsets.only(top: context.r.rh(8)),
             decoration: BoxDecoration(
               color: AppColors.headerTop,
               borderRadius: BorderRadius.vertical(
@@ -69,9 +67,13 @@ class ExploreHeaderDelegate extends SliverPersistentHeaderDelegate {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                HomeTopBar(
-                  onHero: true,
-                  onLocationTap: () => showLocationPickerSheet(context),
+                // Same box as on Home, so the row holds still between tabs.
+                SizedBox(
+                  height: HomeTopBar.heightFor(context),
+                  child: HomeTopBar(
+                    onHero: true,
+                    onLocationTap: () => showLocationPickerSheet(context),
+                  ),
                 ),
                 if (tabs.isEmpty) ...[
                   VGapPx(8),

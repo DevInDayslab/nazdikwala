@@ -164,7 +164,7 @@ class _NativeIosNavState extends State<_NativeIosNav> {
                 onTap: _onTap,
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 12),
             // Separate native glass circle: an action, not a tab.
             // The native view leaves empty space around its glass pill;
             // pull the circle into it so the gap matches the reference and
@@ -263,11 +263,18 @@ class _CustomNav extends StatelessWidget {
                   ),
                 ),
               ),
-              HGapPx(8),
+              const SizedBox(width: 12),
               _IntroTrigger(
                 onNavigate: onLateNightTap,
                 animate: !lateNightOpen,
-                builder: (play) => LateNightButton(size: height, onTap: play),
+                builder: (play) => DecoratedBox(
+                  // Lifted like the dock beside it.
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    boxShadow: _dockShadow,
+                  ),
+                  child: LateNightButton(size: height, onTap: play),
+                ),
               ),
             ],
           ),
@@ -285,6 +292,10 @@ class NavItemData {
   final String label;
 }
 
+const _dockShadow = [
+  BoxShadow(color: AppColors.cardShadow, blurRadius: 20, offset: Offset(0, 6)),
+];
+
 class _Glass extends StatelessWidget {
   const _Glass({required this.borderRadius, required this.child});
 
@@ -298,13 +309,7 @@ class _Glass extends StatelessWidget {
         borderRadius: borderRadius,
         color: Colors.white.withValues(alpha: 0.96),
         border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.cardShadow,
-            blurRadius: 20,
-            offset: Offset(0, 6),
-          ),
-        ],
+        boxShadow: _dockShadow,
       ),
       child: child,
     );

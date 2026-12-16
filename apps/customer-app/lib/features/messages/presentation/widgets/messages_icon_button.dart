@@ -9,7 +9,11 @@ import '../../application/messages_provider.dart';
 import '../messages_navigation.dart';
 
 class MessagesIconButton extends ConsumerWidget {
-  const MessagesIconButton({super.key});
+  const MessagesIconButton({super.key, this.onDark = false});
+
+  /// On the navy or hero header: a faint glass version of the crown button,
+  /// so the two pair up without competing.
+  final bool onDark;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,8 +37,13 @@ class MessagesIconButton extends ConsumerWidget {
               width: visualSize,
               height: visualSize,
               decoration: BoxDecoration(
-                color: AppColors.navySoft,
+                color: onDark
+                    ? Colors.white.withValues(alpha: 0.12)
+                    : AppColors.navySoft,
                 borderRadius: BorderRadius.circular(r.radiusMd),
+                border: onDark
+                    ? Border.all(color: Colors.white.withValues(alpha: 0.28))
+                    : null,
               ),
               child: Stack(
                 clipBehavior: Clip.none,
@@ -43,7 +52,7 @@ class MessagesIconButton extends ConsumerWidget {
                   Icon(
                     LucideIcons.messageCircle,
                     size: r.sp(19),
-                    color: AppColors.navy,
+                    color: onDark ? Colors.white : AppColors.navy,
                   ),
                   if (unreadCount > 0)
                     Positioned(

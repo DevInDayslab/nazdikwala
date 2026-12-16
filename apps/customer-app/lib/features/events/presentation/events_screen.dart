@@ -16,6 +16,7 @@ import '../../onboarding/application/onboarding_provider.dart';
 import '../application/events_provider.dart';
 import '../application/saved_events_provider.dart';
 import '../data/events_repository.dart';
+import '../../profile/presentation/premium_gate.dart';
 import 'events_filters.dart';
 import 'widgets/events_discovery_widgets.dart';
 
@@ -323,9 +324,19 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                                   AppRoutes.eventDetailPath(event.id),
                                   extra: event,
                                 ),
-                                onSaveToggle: () => ref
-                                    .read(savedEventsProvider.notifier)
-                                    .toggle(event.id),
+                                onSaveToggle: () {
+                                  if (!savedIds.contains(event.id) &&
+                                      !allowSave(
+                                        context,
+                                        ref,
+                                        SaveKind.event,
+                                      )) {
+                                    return;
+                                  }
+                                  ref
+                                      .read(savedEventsProvider.notifier)
+                                      .toggle(event.id);
+                                },
                               );
                             }, childCount: filtered.length),
                           ),
