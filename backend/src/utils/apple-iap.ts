@@ -89,7 +89,8 @@ export async function fetchAppleTransaction(
 ): Promise<AppleTransaction | null> {
   const token = await apiToken(config);
   let result = await fetchFrom(PRODUCTION_HOST, token, transactionId);
-  if (result.status === 404) {
+  // Until an app has been released, production answers 401 instead of 404.
+  if (result.status === 404 || result.status === 401) {
     result = await fetchFrom(SANDBOX_HOST, token, transactionId);
   }
   const signed = result.body?.signedTransactionInfo;

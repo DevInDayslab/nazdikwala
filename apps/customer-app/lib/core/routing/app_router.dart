@@ -42,6 +42,7 @@ import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/profile/presentation/premium_upgrade_screen.dart';
 import '../../features/profile/presentation/profile_screens.dart';
 import '../../features/profile/presentation/wallet_screen.dart';
+import '../../features/home/presentation/brands_screen.dart';
 import '../../features/search/presentation/search_screen.dart';
 import '../../features/search/presentation/search_results_screen.dart';
 import '../../features/events/presentation/events_screen.dart';
@@ -174,6 +175,11 @@ GoRouter createAppRouter({
       GoRoute(
         path: AppRoutes.notifications,
         builder: (context, state) => wrap(const NotificationsScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.brands,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => wrap(const BrandsScreen()),
       ),
       GoRoute(
         path: AppRoutes.searchResults,

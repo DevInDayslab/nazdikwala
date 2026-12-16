@@ -11,41 +11,49 @@ abstract final class HomeMockData {
       name: 'Samsung',
       domain: 'samsung.com',
       logoAsset: 'assets/images/home/brands/samsung.png',
+      color: Color(0xFF1428A0),
     ),
     HomeBrand(
       name: 'Apple',
       domain: 'apple.com',
       logoAsset: 'assets/images/home/brands/apple.png',
+      color: Color(0xFF000000),
     ),
     HomeBrand(
       name: 'boAt',
       domain: 'boat-lifestyle.com',
       logoAsset: 'assets/images/home/brands/boat.png',
+      color: Color(0xFFE5212E),
     ),
     HomeBrand(
       name: 'Xiaomi',
       domain: 'mi.com',
       logoAsset: 'assets/images/home/brands/xiaomi.png',
+      color: Color(0xFFFF6900),
     ),
     HomeBrand(
       name: 'OnePlus',
       domain: 'oneplus.in',
       logoAsset: 'assets/images/home/brands/oneplus.png',
+      color: Color(0xFFEB0028),
     ),
     HomeBrand(
       name: 'HP',
       domain: 'hp.com',
       logoAsset: 'assets/images/home/brands/hp.png',
+      color: Color(0xFF0096D6),
     ),
     HomeBrand(
       name: 'Sony',
       domain: 'sony.co.in',
       logoAsset: 'assets/images/home/brands/sony.png',
+      color: Color(0xFF000000),
     ),
     HomeBrand(
       name: 'Adidas',
       domain: 'adidas.co.in',
       logoAsset: 'assets/images/home/brands/adidas.png',
+      color: Color(0xFF000000),
     ),
   ];
 

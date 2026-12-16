@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
+import { and, between, desc, eq, gt, lt, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type * as schema from "../db/schema/index.js";
@@ -39,14 +39,40 @@ export class PostRepository {
       .limit(limit);
   }
 
-  /** The newest posts of verified shops in the last [days] days. */
-  async listCandidates(days: number, limit: number) {
+  /**
+   * The newest posts of verified shops in the last [days] days. [near] limits
+   * them to a box around the user before [limit] applies, so busy areas cannot
+   * crowd out local shops; the service trims the box to a circle.
+   */
+  async listCandidates(
+    days: number,
+    limit: number,
+    near?: { lat: number; lng: number; radiusMeters: number },
+  ) {
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const latSpan = near ? near.radiusMeters / 111_000 : 0;
+    const lngSpan = near
+      ? latSpan / Math.max(Math.cos((near.lat * Math.PI) / 180), 0.01)
+      : 0;
     return this.base()
       .where(
         and(
           eq(vendors.verificationStatus, "VERIFIED"),
           gt(posts.createdAt, since),
+          near
+            ? between(
+                vendors.latitude,
+                String(near.lat - latSpan),
+                String(near.lat + latSpan),
+              )
+            : undefined,
+          near
+            ? between(
+                vendors.longitude,
+                String(near.lng - lngSpan),
+                String(near.lng + lngSpan),
+              )
+            : undefined,
         ),
       )
       .orderBy(desc(posts.createdAt))

@@ -92,8 +92,8 @@ class HomeProductItem {
   String get cardLabel => shortName ?? name;
 }
 
-/// A brand shown in "Shop by Brands". [logoAsset] is a bundled one-colour
-/// mark (uniform look); [logoUrl] comes from the backend once it has a
+/// A brand shown in "Shop by Brands". [logoAsset] is a bundled single-colour
+/// mark, painted in the brand's own [color]; [logoUrl] comes from the backend once it has a
 /// brands endpoint; otherwise the logo is looked up by [domain].
 class HomeBrand {
   const HomeBrand({
@@ -101,10 +101,12 @@ class HomeBrand {
     required this.domain,
     this.logoUrl,
     this.logoAsset,
+    this.color,
   });
 
   final String name;
   final String domain;
+  final Color? color;
   final String? logoUrl;
   final String? logoAsset;
 

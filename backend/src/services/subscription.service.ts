@@ -289,7 +289,7 @@ export class SubscriptionService {
     }
 
     if (existing) {
-      await this.applyAppleTransaction(existing.id, userId, transaction);
+      await this.applyAppleTransaction(existing, transaction);
     } else {
       const plans = await this.repos.subscription.listActivePlans();
       const plan =
@@ -301,7 +301,7 @@ export class SubscriptionService {
         providerSubscriptionId: transaction.originalTransactionId,
       });
       await this.repos.subscription.setProvider(created.id, "APPLE");
-      await this.applyAppleTransaction(created.id, userId, transaction);
+      await this.applyAppleTransaction(created, transaction);
     }
     return this.getMine(userId);
   }
@@ -316,11 +316,7 @@ export class SubscriptionService {
       transaction.originalTransactionId,
     );
     if (!subscription) return { handled: false };
-    await this.applyAppleTransaction(
-      subscription.id,
-      subscription.userId,
-      transaction,
-    );
+    await this.applyAppleTransaction(subscription, transaction);
     return { handled: true };
   }
 
@@ -348,16 +344,24 @@ export class SubscriptionService {
   }
 
   private async applyAppleTransaction(
-    subscriptionId: string,
-    userId: string,
+    subscription: { id: string; userId: string; expiresAt: Date | null },
     transaction: AppleTransaction,
   ) {
+    // Late notifications and restores can carry an earlier renewal. Its past
+    // expiry must not end a period that is already paid for.
+    if (
+      subscription.expiresAt &&
+      transaction.expiresAt &&
+      transaction.expiresAt.getTime() < subscription.expiresAt.getTime()
+    ) {
+      return;
+    }
     const now = Date.now();
     const active =
       !transaction.revokedAt &&
       transaction.expiresAt !== null &&
       transaction.expiresAt.getTime() > now;
-    await this.repos.subscription.update(subscriptionId, {
+    await this.repos.subscription.update(subscription.id, {
       status: active
         ? "ACTIVE"
         : transaction.revokedAt
@@ -366,7 +370,7 @@ export class SubscriptionService {
       startsAt: transaction.purchasedAt ?? new Date(),
       expiresAt: transaction.expiresAt ?? new Date(),
     });
-    await this.repos.user.setPremium(userId, active);
+    await this.repos.user.setPremium(subscription.userId, active);
   }
 
   async cancel(userId: string) {

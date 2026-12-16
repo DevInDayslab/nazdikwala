@@ -101,7 +101,11 @@ export class PostService {
     const limit = Math.min(input.limit ?? 20, 50);
     const offset = input.offset ?? 0;
     const [rows, affinity] = await Promise.all([
-      this.repos.post.listCandidates(30, 300),
+      this.repos.post.listCandidates(
+        30,
+        300,
+        lat != null && lng != null ? { lat, lng, radiusMeters } : undefined,
+      ),
       input.userId
         ? this.repos.post.affinity(input.userId)
         : Promise.resolve({

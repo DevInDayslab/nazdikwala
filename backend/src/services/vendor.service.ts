@@ -329,13 +329,8 @@ export class VendorService {
       ...(input.coverMedia !== undefined
         ? {
             coverMedia: input.coverMedia,
-            ...(input.coverMedia.find((m) => m.type === "IMAGE")
-              ? {
-                  coverImageUrl: input.coverMedia.find(
-                    (m) => m.type === "IMAGE",
-                  )!.url,
-                }
-              : {}),
+            coverImageUrl:
+              input.coverMedia.find((m) => m.type === "IMAGE")?.url ?? null,
           }
         : {}),
       ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),

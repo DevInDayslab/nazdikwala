@@ -9,6 +9,7 @@ abstract final class AppRoutes {
   static const address = '/onboarding/address';
   static const notifications = '/onboarding/notifications';
   static const home = '/home';
+  static const brands = '/brands';
   static const shopsNearYou = '/home/shops';
   static String shopDetailPath(String shopId) => '/shops/$shopId';
   static String shopCataloguePath(String shopId) => '/shop-catalogue/$shopId';
