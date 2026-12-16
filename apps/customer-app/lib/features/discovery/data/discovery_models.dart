@@ -1,3 +1,5 @@
+import '../../../core/location/geo_distance.dart';
+
 class DiscoveryCategory {
   const DiscoveryCategory({
     required this.id,
@@ -59,6 +61,7 @@ class DiscoveryVendor {
     this.completedOrdersCount = 0,
     this.imageUrl,
     this.coverImageUrl,
+    this.coverMedia = const [],
     this.about,
     this.address,
     this.city,
@@ -83,7 +86,10 @@ class DiscoveryVendor {
       offer: json['offer'] as String?,
       rating: (json['rating'] as num?)?.toDouble() ?? 0,
       reviewCount: json['reviewCount'] as int? ?? 0,
-      distance: json['distance'] as String?,
+      // Built here, not taken from the server, so every screen reads alike.
+      distance: json['distanceMeters'] is num
+          ? formatDistanceMeters((json['distanceMeters'] as num).toDouble())
+          : json['distance'] as String?,
       distanceMeters: (json['distanceMeters'] as num?)?.round(),
       isOpen: json['isOpen'] as bool? ?? false,
       operationalStatus: json['operationalStatus'] as String?,
@@ -104,6 +110,14 @@ class DiscoveryVendor {
       completedOrdersCount: json['completedOrdersCount'] as int? ?? 0,
       imageUrl: json['imageUrl'] as String?,
       coverImageUrl: json['coverImageUrl'] as String?,
+      coverMedia: [
+        for (final item in json['coverMedia'] as List<dynamic>? ?? const [])
+          if (item is Map<String, dynamic> && item['url'] is String)
+            CoverMedia(
+              url: item['url'] as String,
+              isVideo: item['type'] == 'VIDEO',
+            ),
+      ],
       about: json['about'] as String?,
       address: json['address'] as String?,
       city: json['city'] as String?,
@@ -150,6 +164,7 @@ class DiscoveryVendor {
   final int completedOrdersCount;
   final String? imageUrl;
   final String? coverImageUrl;
+  final List<CoverMedia> coverMedia;
   final String? about;
   final String? address;
   final String? city;
@@ -174,6 +189,7 @@ class DiscoveryProduct {
     this.isAvailable = true,
     this.rating = 0,
     this.reviewCount = 0,
+    this.createdAt,
   });
 
   factory DiscoveryProduct.fromJson(Map<String, dynamic> json) {
@@ -189,6 +205,7 @@ class DiscoveryProduct {
       isAvailable: json['isAvailable'] as bool? ?? true,
       rating: (json['rating'] as num?)?.toDouble() ?? 0,
       reviewCount: json['reviewCount'] as int? ?? 0,
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
     );
   }
 
@@ -203,6 +220,7 @@ class DiscoveryProduct {
   final bool isAvailable;
   final double rating;
   final int reviewCount;
+  final DateTime? createdAt;
 }
 
 class DiscoveryResult {
@@ -365,4 +383,12 @@ class DiscoveryTrendingTag {
 
   final String label;
   final String query;
+}
+
+/// One photo or video in a shop's background gallery.
+class CoverMedia {
+  const CoverMedia({required this.url, this.isVideo = false});
+
+  final String url;
+  final bool isVideo;
 }

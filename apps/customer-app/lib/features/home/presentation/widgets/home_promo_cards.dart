@@ -6,7 +6,6 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_text.dart';
 import '../../../discovery/application/discovery_provider.dart';
 import 'home_card_image.dart';
-import 'home_category_row.dart';
 
 /// "Near You" and "Go Beyond Nearby": wide cards in a swipeable row, the next
 /// one peeking in.
@@ -30,13 +29,17 @@ class HomePromoCards extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.r;
     final count = nearYouStoreCount;
-    final radiusKm = kHomeDiscoveryRadiusMeters ~/ 1000;
+    final radiusKm = kListRadiusMeters ~/ 1000;
+    // Discovery returns at most 100 shops, so 100 means "at least 100".
+    final countLabel = count != null && count >= 100 ? '100+' : '$count';
     final nearYouTitle = count != null && count > 0
-        ? '$count ${count == 1 ? 'store' : 'stores'} within $radiusKm\u00a0km'
-        : 'Stores within $radiusKm\u00a0km';
+        ? '$countLabel local ${count == 1 ? 'shop' : 'shops'} near you'
+        : 'Local shops near you';
 
-    final width =
-        (MediaQuery.sizeOf(context).width - r.homePadding.left) * 0.84;
+    // Full width when it is the only card.
+    final width = onGoBeyondTap == null
+        ? MediaQuery.sizeOf(context).width - r.homePadding.horizontal
+        : (MediaQuery.sizeOf(context).width - r.homePadding.left) * 0.84;
 
     return SizedBox(
       height: MediaQuery.textScalerOf(context).scale(r.rw(_cardHeight)),
@@ -51,28 +54,30 @@ class HomePromoCards extends StatelessWidget {
               key: const Key('home-promo-near-you'),
               badgeLabel: 'Near You',
               title: nearYouCountLoading ? 'Finding stores…' : nearYouTitle,
-              subtitle: 'Groceries, food and services',
-              ctaLabel: 'Explore now',
+              subtitle: 'Your favourites, within $radiusKm\u00a0km',
+              ctaLabel: 'Explore shops',
               colors: const [Color(0xFF1E3A8A), Color(0xFF2563EB)],
-              illustrationAsset: HomeCategoryAssets.shop,
+              illustrationAsset: 'assets/images/home/hero/near_you.png',
+              bleedArt: true,
               onTap: onNearYouTap,
             ),
           ),
-          HGapPx(12),
-          SizedBox(
-            width: width,
-            child: _PromoCard(
-              key: const Key('home-promo-go-beyond'),
-              badgeLabel: 'PRO',
-              badgeIcon: LucideIcons.lock,
-              title: 'Go Beyond Nearby',
-              subtitle: 'Compare sellers and get better prices',
-              ctaLabel: 'Explore Pro',
-              colors: const [Color(0xFF12184A), Color(0xFF6D28D9)],
-              illustrationAsset: HomeCategoryAssets.globalSearch,
-              onTap: onGoBeyondTap,
+          if (onGoBeyondTap != null) HGapPx(12),
+          if (onGoBeyondTap != null)
+            SizedBox(
+              width: width,
+              child: _PromoCard(
+                key: const Key('home-promo-go-beyond'),
+                badgeLabel: 'PREMIUM',
+                badgeIcon: LucideIcons.lock,
+                title: 'Go Beyond Nearby',
+                subtitle: 'Compare sellers and prices',
+                ctaLabel: 'Explore Premium',
+                colors: const [Color(0xFF12184A), Color(0xFF3B1F7A)],
+                illustrationAsset: 'assets/images/home/hero/premium.png',
+                onTap: onGoBeyondTap,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -88,6 +93,7 @@ class _PromoCard extends StatelessWidget {
     required this.ctaLabel,
     required this.illustrationAsset,
     required this.colors,
+    this.bleedArt = false,
     this.badgeIcon,
     this.onTap,
   });
@@ -98,13 +104,17 @@ class _PromoCard extends StatelessWidget {
   final String subtitle;
   final String ctaLabel;
   final String illustrationAsset;
+  final bool bleedArt;
   final List<Color> colors;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final artSize = r.rw(92);
+    final artSize = r.rw(104);
+    // A bled picture is bigger but runs off the edge, so the words keep their
+    // room.
+    final paintSize = bleedArt ? r.rw(132) : artSize;
     const gold = Color(0xFFFFE08A);
 
     return Material(
@@ -131,15 +141,15 @@ class _PromoCard extends StatelessWidget {
                 ),
               ),
               Positioned(
-                right: r.rw(12),
-                bottom: r.rw(14),
+                right: bleedArt ? -r.rw(22) : r.rw(12),
+                bottom: bleedArt ? 0 : r.rw(14),
                 child: Image.asset(
                   illustrationAsset,
-                  width: artSize,
-                  height: artSize,
+                  width: paintSize,
+                  height: paintSize,
                   fit: BoxFit.contain,
                   cacheWidth: cachePx(
-                    artSize,
+                    paintSize,
                     MediaQuery.devicePixelRatioOf(context),
                   ),
                 ),
@@ -171,17 +181,22 @@ class _PromoCard extends StatelessWidget {
                       ],
                     ),
                     VGapPx(2),
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.headline(context, color: Colors.white),
+                    // Shrinks on a narrow phone instead of cutting the words.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        title,
+                        style: AppText.headline(context, color: Colors.white),
+                      ),
                     ),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.caption(context, color: Colors.white70),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        subtitle,
+                        style: AppText.caption(context, color: Colors.white70),
+                      ),
                     ),
                     const Spacer(),
                     Container(

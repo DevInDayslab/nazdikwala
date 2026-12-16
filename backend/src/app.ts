@@ -24,6 +24,7 @@ import {
 } from "./http/image-variant.js";
 import { registerHttpCache } from "./http/http-cache.js";
 import { registerV1Routes } from "./routes/v1.routes.js";
+import { registerBuySellRoutes } from "./routes/buy-sell.routes.js";
 import { registerMasterProductRequestRoutes } from "./routes/master-product-requests.routes.js";
 import {
   registerAdminRoutes,
@@ -96,6 +97,8 @@ export function buildApp() {
     "image/webp",
     "image/heic",
     "image/heif",
+    "video/mp4",
+    "video/quicktime",
     "application/octet-stream",
   ];
   for (const type of binaryTypes) {
@@ -228,6 +231,7 @@ export function buildApp() {
   if (app.services) {
     void app.register(registerBillingBabaIntegrationRoutes, { prefix: "/v1" });
     void app.register(registerV1Routes, { prefix: "/v1" });
+    void app.register(registerBuySellRoutes, { prefix: "/v1" });
     void app.register(registerMasterProductRequestRoutes, { prefix: "/v1" });
     void app.register(registerAdminRoutes, { prefix: "/v1" });
     void app.register(registerWebhookRoutes, { prefix: "/v1" });

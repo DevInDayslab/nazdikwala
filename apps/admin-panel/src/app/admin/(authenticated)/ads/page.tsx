@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 
+import { BannerPreview, type BannerAd } from "@/components/admin/banner-preview";
+import { AdminDialog } from "@/components/admin/dialog";
 import { fetchAdCampaigns, reviewAdCampaign } from "@/lib/admin-api";
+import { resolveMediaUrl } from "@/lib/api-client";
 import { getApiErrorMessage } from "@/features/auth/auth-context";
 import {
   EmptyState,
@@ -17,6 +20,11 @@ import {
 
 const LIMIT = 25;
 
+function bannerOf(campaign: Record<string, unknown>) {
+  const ad = campaign.ad as BannerAd | null | undefined;
+  return ad?.adType === "HOMEPAGE_BANNER" && ad.imageUrl ? ad : null;
+}
+
 export default function AdsPage() {
   const [campaigns, setCampaigns] = useState<Array<Record<string, unknown>>>([]);
   const [total, setTotal] = useState(0);
@@ -25,6 +33,8 @@ export default function AdsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const [preview, setPreview] = useState<Record<string, unknown> | null>(null);
 
   async function load() {
     setLoading(true);
@@ -53,6 +63,7 @@ export default function AdsPage() {
     setError(null);
     try {
       await reviewAdCampaign(id, action);
+      setPreview(null);
       await load();
     } catch (err) {
       setError(getApiErrorMessage(err));
@@ -95,6 +106,7 @@ export default function AdsPage() {
               <thead>
                 <tr>
                   <th>Campaign</th>
+                  <th>Ad</th>
                   <th>Vendor</th>
                   <th>Status</th>
                   <th>Budget (₹)</th>
@@ -107,6 +119,25 @@ export default function AdsPage() {
                 {campaigns.map((campaign) => (
                   <tr key={campaign.id as string}>
                     <td>{campaign.name as string}</td>
+                    <td>
+                      {bannerOf(campaign) ? (
+                        <button
+                          className="secondary-button small"
+                          onClick={() => setPreview(campaign)}
+                          type="button"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            alt=""
+                            src={resolveMediaUrl(bannerOf(campaign)!.imageUrl) ?? ""}
+                            style={{ width: 98, height: 40, objectFit: "cover", display: "block" }}
+                          />
+                          Preview
+                        </button>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                     <td>{campaign.vendorId as string}</td>
                     <td><StatusBadge value={campaign.status as string} /></td>
                     <td>
@@ -118,6 +149,15 @@ export default function AdsPage() {
                     <td>{formatDate(campaign.startsAt as string)}</td>
                     <td>
                       {campaign.status === "PENDING" ? (
+                        bannerOf(campaign) ? (
+                          <button
+                            className="primary-button small"
+                            onClick={() => setPreview(campaign)}
+                            type="button"
+                          >
+                            Review
+                          </button>
+                        ) : (
                         <div className="actions-row">
                           <button
                             className="primary-button small"
@@ -140,6 +180,7 @@ export default function AdsPage() {
                             Reject
                           </button>
                         </div>
+                        )
                       ) : null}
                     </td>
                   </tr>
@@ -156,6 +197,37 @@ export default function AdsPage() {
           onPageChange={setOffset}
         />
       </Panel>
+      <AdminDialog
+        footer={
+          preview?.status === "PENDING" ? (
+            <div className="actions-row">
+              <button
+                className="primary-button small"
+                disabled={busyId === preview.id}
+                onClick={() => void handleReview(preview.id as string, "APPROVE")}
+                type="button"
+              >
+                Approve
+              </button>
+              <button
+                className="secondary-button small"
+                disabled={busyId === preview.id}
+                onClick={() => void handleReview(preview.id as string, "REJECT")}
+                type="button"
+              >
+                Reject
+              </button>
+            </div>
+          ) : null
+        }
+        onClose={() => setPreview(null)}
+        open={preview !== null}
+        title="Homepage banner"
+      >
+        {preview && bannerOf(preview) ? (
+          <BannerPreview ad={bannerOf(preview)!} />
+        ) : null}
+      </AdminDialog>
     </>
   );
 }

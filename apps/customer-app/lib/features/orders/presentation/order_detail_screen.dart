@@ -22,6 +22,7 @@ import '../application/orders_provider.dart';
 import '../application/orders_repository_provider.dart';
 import '../data/orders_models.dart';
 import 'widgets/order_detail_widgets.dart';
+import 'widgets/order_dispute_widgets.dart';
 import 'widgets/orders_shared_widgets.dart';
 
 class OrderDetailScreen extends ConsumerStatefulWidget {
@@ -122,11 +123,15 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     );
 
     Future<void> openDispute() async {
+      final reason = await showOpenDisputeSheet(context);
+      if (reason == null || !mounted) return;
       try {
         await ref
             .read(ordersRepositoryProvider)
-            .createDispute(orderId: order.id, reason: 'Payment or order issue');
+            .createDispute(orderId: order.id, reason: reason);
+        if (!mounted) return;
         ref.invalidate(orderDetailProvider(widget.orderId));
+        _showMessage('Dispute submitted');
       } on Object catch (error) {
         _showMessage(error.toString());
       }
@@ -177,7 +182,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (order.disputes.isNotEmpty) ...[
-            Text('Dispute: ${order.disputes.first.status}'),
+            OrderDisputeCard(dispute: order.disputes.first),
             SizedBox(height: r.rh(10)),
           ],
           Row(

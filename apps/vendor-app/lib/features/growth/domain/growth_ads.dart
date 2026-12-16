@@ -51,7 +51,8 @@ enum AdPromotionType {
   vendor,
   product,
   category,
-  job;
+  job,
+  banner;
 
   String get apiValue {
     switch (this) {
@@ -63,6 +64,24 @@ enum AdPromotionType {
         return 'CATEGORY_BOOST';
       case AdPromotionType.job:
         return 'JOB_BOOST';
+      case AdPromotionType.banner:
+        return 'HOMEPAGE_BANNER';
+    }
+  }
+
+  /// One line on what this campaign does, shown on its create page.
+  String get description {
+    switch (this) {
+      case AdPromotionType.vendor:
+        return 'Show your shop to people searching nearby.';
+      case AdPromotionType.product:
+        return 'Put one product in front of nearby shoppers.';
+      case AdPromotionType.category:
+        return 'Pin your shop at the top of a category.';
+      case AdPromotionType.job:
+        return 'Pin a job listing in Jobs Near You.';
+      case AdPromotionType.banner:
+        return 'A poster in the carousel at the top of the customer Home.';
     }
   }
 
@@ -76,6 +95,8 @@ enum AdPromotionType {
         return 'Category Boost';
       case AdPromotionType.job:
         return 'Job Boost';
+      case AdPromotionType.banner:
+        return 'Homepage Banner';
     }
   }
 }
@@ -134,6 +155,8 @@ class AdCampaign {
     required this.remainingBudgetMinor,
     required this.budgetMinor,
     this.adType,
+    this.imageUrl,
+    this.bannerColor,
     this.productId,
     this.dayProgressLabel,
     this.spendLabel,
@@ -150,6 +173,10 @@ class AdCampaign {
   final int remainingBudgetMinor;
   final int budgetMinor;
   final AdPromotionType? adType;
+  final String? imageUrl;
+
+  /// `#RRGGBB` of a designed banner, null for older ones.
+  final String? bannerColor;
   final String? productId;
   final String? dayProgressLabel;
   final String? spendLabel;
@@ -164,12 +191,14 @@ class AdCampaign {
     final adType = adTypeRaw == 'SPONSORED_PRODUCT'
         ? AdPromotionType.product
         : adTypeRaw == 'CATEGORY_BOOST'
-            ? AdPromotionType.category
-            : adTypeRaw == 'JOB_BOOST'
-                ? AdPromotionType.job
-                : adTypeRaw == 'SPONSORED_VENDOR'
-                    ? AdPromotionType.vendor
-                    : null;
+        ? AdPromotionType.category
+        : adTypeRaw == 'JOB_BOOST'
+        ? AdPromotionType.job
+        : adTypeRaw == 'HOMEPAGE_BANNER'
+        ? AdPromotionType.banner
+        : adTypeRaw == 'SPONSORED_VENDOR'
+        ? AdPromotionType.vendor
+        : null;
 
     return AdCampaign(
       id: json['id'] as String? ?? '',
@@ -182,6 +211,9 @@ class AdCampaign {
       remainingBudgetMinor: remaining,
       budgetMinor: budgetMinor,
       adType: adType,
+      imageUrl: ad?['imageUrl'] as String?,
+      bannerColor:
+          (ad?['design'] as Map<String, dynamic>?)?['color'] as String?,
       productId: ad?['productId'] as String?,
       spendLabel:
           '₹${(spentMinor / 100).toStringAsFixed(0)} / ₹${(budgetMinor / 100).toStringAsFixed(0)} spent',
@@ -191,10 +223,7 @@ class AdCampaign {
 }
 
 class GrowthAdsSnapshot {
-  const GrowthAdsSnapshot({
-    required this.performance,
-    required this.campaigns,
-  });
+  const GrowthAdsSnapshot({required this.performance, required this.campaigns});
 
   final List<CampaignPerformanceMetric> performance;
   final List<AdCampaign> campaigns;
@@ -222,7 +251,8 @@ class AdWalletTransaction {
       amountMinor: _asInt(json['amountMinor']),
       description: json['description'] as String? ?? '',
       createdAt:
-          DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
+          DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+          DateTime.now(),
     );
   }
 
@@ -253,7 +283,10 @@ class AdWallet {
       balanceMinor: _asInt(json['balanceMinor']),
       currency: json['currency'] as String? ?? 'INR',
       transactions: rows
-          .map((item) => AdWalletTransaction.fromJson(item as Map<String, dynamic>))
+          .map(
+            (item) =>
+                AdWalletTransaction.fromJson(item as Map<String, dynamic>),
+          )
           .toList(),
     );
   }

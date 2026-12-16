@@ -27,7 +27,7 @@ type DiscoverInput = {
   openNow?: boolean;
   lateNight?: boolean;
   minRating?: number;
-  sortBy?: "nearby" | "topRated";
+  sortBy?: "nearby" | "topRated" | "relevance";
   surface?: DiscoverySurface;
   limit: number;
   cursor?: string;
@@ -35,7 +35,7 @@ type DiscoverInput = {
 };
 
 export const PREMIUM_DEFAULT_RADIUS_METERS = 25000;
-export const SEARCH_LOCALITY_RADIUS_METERS = 5000;
+export const SEARCH_LOCALITY_RADIUS_METERS = 1000;
 export const SEARCH_FREE_SHOP_LIMIT = 10;
 
 export function isSearchDiscovery(input: {
@@ -108,6 +108,30 @@ function discoveryCandidateLimit(pageLimit: number) {
 /** Typed search is match-first, not a nearby scrape. 40 closest hits is enough for the dropdown. */
 function searchHitLimit(pageLimit: number) {
   return Math.min(Math.max(pageLimit, 10), 40);
+}
+
+/**
+ * Organic ranking: 0.5 rating + 0.3 proximity + 0.2 order history, each
+ * scaled to 0-1. Order history is completed orders against the busiest shop
+ * in the result set, until there is a better recency signal.
+ */
+export function relevanceScore(input: {
+  ratingAverage: number;
+  distanceMeters: number;
+  radiusMeters: number;
+  completedOrders: number;
+  maxCompletedOrders: number;
+}) {
+  const rating = Math.min(Math.max(input.ratingAverage / 5, 0), 1);
+  const proximity =
+    input.radiusMeters > 0
+      ? Math.min(Math.max(1 - input.distanceMeters / input.radiusMeters, 0), 1)
+      : 0;
+  const history =
+    input.maxCompletedOrders > 0
+      ? Math.min(input.completedOrders / input.maxCompletedOrders, 1)
+      : 0;
+  return 0.5 * rating + 0.3 * proximity + 0.2 * history;
 }
 
 export function rankSearchVendors<
@@ -188,14 +212,32 @@ export class DiscoveryService {
 
   private rankVendors(
     entries: VendorWithDistance[],
-    sortBy: "nearby" | "topRated",
+    sortBy: "nearby" | "topRated" | "relevance",
+    radiusMeters: number,
   ) {
+    const maxCompletedOrders = Math.max(
+      0,
+      ...entries.map((entry) => entry.vendor.completedOrdersCount ?? 0),
+    );
+    const score = (entry: VendorWithDistance) =>
+      relevanceScore({
+        ratingAverage: Number(entry.vendor.ratingAverage),
+        distanceMeters: entry.distanceMeters,
+        radiusMeters,
+        completedOrders: entry.vendor.completedOrdersCount ?? 0,
+        maxCompletedOrders,
+      });
     return [...entries].sort((a, b) => {
       if (a.isFavorite !== b.isFavorite) {
         return a.isFavorite ? -1 : 1;
       }
       if (a.vendor.isSponsored !== b.vendor.isSponsored) {
         return a.vendor.isSponsored ? -1 : 1;
+      }
+      if (sortBy === "relevance") {
+        const diff = score(b) - score(a);
+        if (Math.abs(diff) > 1e-9) return diff;
+        return a.distanceMeters - b.distanceMeters;
       }
       if (sortBy === "topRated") {
         const ratingDiff =
@@ -323,13 +365,13 @@ export class DiscoveryService {
       (entry) => !isTestVendorName(entry.vendor.name),
     );
 
-    const sortBy = input.sortBy ?? "nearby";
+    const sortBy = input.sortBy ?? "relevance";
     if (isSearchSurface && !isPremium) {
       filtered = [...filtered].sort(
         (a, b) => a.distanceMeters - b.distanceMeters,
       );
     } else {
-      filtered = this.rankVendors(filtered, sortBy);
+      filtered = this.rankVendors(filtered, sortBy, radiusMeters);
       filtered = this.preferOwnedVendorsInLocalDiscovery(filtered);
     }
 
@@ -800,7 +842,12 @@ export function assembleTenSellerFeed(
     )
     .slice(0, 3);
   const sponsoredIds = new Set(sponsored.map((entry) => entry.vendor.id));
-  const remaining = Math.max(0, limit - favorites.length - sponsored.length);
+  const remaining = Math.max(
+    0,
+    Math.min(limit, SEARCH_FREE_SHOP_LIMIT) -
+      favorites.length -
+      sponsored.length,
+  );
 
   const organic = entries
     .filter(

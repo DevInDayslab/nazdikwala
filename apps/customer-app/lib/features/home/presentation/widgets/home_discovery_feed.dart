@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/config/platform_features.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_responsive.dart';
@@ -32,6 +33,8 @@ class HomeDiscoveryFeed extends ConsumerWidget {
       ),
     );
     final discovery = ref.watch(discoveryResultProvider(homeParams));
+
+    final nearYou = ref.watch(nearYouCountProvider);
 
     final sellers = discovery.maybeWhen(
       data: (result) {
@@ -67,13 +70,11 @@ class HomeDiscoveryFeed extends ConsumerWidget {
         VGapPx(12),
         HomePromoCards(
           onNearYouTap: () => context.push(AppRoutes.shopsNearYou),
-          onGoBeyondTap: () => context.push(AppRoutes.profilePremium),
-          nearYouCountLoading: discovery.isLoading && !discovery.hasValue,
-          nearYouStoreCount: discovery.maybeWhen(
-            skipLoadingOnReload: true,
-            data: (result) => result.vendors.length,
-            orElse: () => null,
-          ),
+          onGoBeyondTap: canBuyPremium && !isPremium
+              ? () => context.push(AppRoutes.profilePremium)
+              : null,
+          nearYouCountLoading: nearYou.isLoading && !nearYou.hasValue,
+          nearYouStoreCount: nearYou.asData?.value,
         ),
         VGapPx(18),
         HomeFeedSection(

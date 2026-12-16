@@ -6,6 +6,7 @@ import '../../data/home_feed_models.dart';
 import '../../data/home_mock_data.dart';
 import 'home_brands_section.dart';
 import 'home_feed_sections.dart';
+import 'home_nearby_feed.dart';
 
 class HomeFeedSection extends StatelessWidget {
   const HomeFeedSection({
@@ -49,6 +50,7 @@ class HomeFeedSection extends StatelessWidget {
             onBrandTap: onBrandTap!,
           ),
         ],
+        const HomeNearbyFeed(),
         // extendBody reports the floating bar's height as bottom padding.
         SizedBox(height: MediaQuery.paddingOf(context).bottom + 16),
       ],

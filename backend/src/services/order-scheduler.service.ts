@@ -103,6 +103,10 @@ export class OrderSchedulerService {
           disputeDeadlineAt: null,
         },
       });
+      await this.repos.payment.resolveOpenDisputes(
+        order.id,
+        "Order cancelled: not resolved in time",
+      );
 
       await this.notify.notify({
         userId: order.userId,

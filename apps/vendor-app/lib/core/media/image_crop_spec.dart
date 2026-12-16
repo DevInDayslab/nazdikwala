@@ -42,6 +42,24 @@ class ImageCropSpec {
     mask: ImageCropMask.roundedSquare,
   );
 
+  static const adPhoto = ImageCropSpec(
+    aspectRatio: 1,
+    exportWidthPx: 800,
+    exportHeightPx: 800,
+    title: 'Edit banner photo',
+    hint: 'Pinch to zoom · drag to position',
+    mask: ImageCropMask.roundedSquare,
+  );
+
+  static const adPoster = ImageCropSpec(
+    aspectRatio: 1170 / 480,
+    exportWidthPx: 1170,
+    exportHeightPx: 480,
+    title: 'Edit poster',
+    hint: 'Pinch to zoom · drag to position · shown exactly like this',
+    mask: ImageCropMask.rectangle,
+  );
+
   /// Matches customer shop category tiles (1:1 circle, same as vendor web).
   static const catalogSection = ImageCropSpec(
     aspectRatio: 1,

@@ -6,7 +6,6 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/location/location_provider.dart';
-import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../discovery/application/discovery_provider.dart';
@@ -85,7 +84,7 @@ class _ShopQrScannerModalState extends ConsumerState<ShopQrScannerModal> {
           lat: coords.latitude,
           lng: coords.longitude,
         );
-      } on ApiException {
+      } on Object {
         shop = null;
       }
     }

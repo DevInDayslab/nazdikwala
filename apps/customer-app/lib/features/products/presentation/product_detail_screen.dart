@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:share_plus/share_plus.dart';
 
+import '../../../core/utils/share_link.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/routing/app_back.dart';
 import '../../../core/routing/routes.dart';
@@ -32,6 +32,7 @@ import '../../shops/data/shops_models.dart';
 import '../data/product_detail_resolver.dart';
 import '../data/product_models.dart';
 import '../data/products_mock_data.dart';
+import '../../profile/presentation/premium_gate.dart';
 import 'product_navigation.dart';
 import 'widgets/product_detail_accordions.dart';
 import 'widgets/product_detail_chrome.dart';
@@ -155,6 +156,10 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
   }
 
   void _toggleWishlist(ProductDetail item) {
+    if (!ref.read(profileProvider.notifier).isWishlisted(item.id) &&
+        !allowSave(context, ref, SaveKind.product)) {
+      return;
+    }
     final added = ref
         .read(profileProvider.notifier)
         .toggleWishlist(WishlistItem.fromProduct(item));
@@ -164,8 +169,24 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
   }
 
   Future<void> _share() async {
-    final text = '${product.name} from ${product.seller.name} on Gloxal';
-    await SharePlus.instance.share(ShareParams(text: text));
+    String? code;
+    if (AppConfig.useApi) {
+      try {
+        final detail = await ref
+            .read(productDetailProvider(product.id).future)
+            .timeout(const Duration(seconds: 6));
+        code = detail.shortCode;
+      } on Object catch (_) {
+        // The long link still works.
+      }
+      if (!mounted) return;
+    }
+    await shareLink(
+      context,
+      message: '${product.name} from ${product.seller.name} on Gloxal',
+      link: ShareLinks.product(product.id, code: code),
+      imageUrl: product.imageUrl,
+    );
   }
 
   Future<void> _openShopDirections() async {
@@ -543,7 +564,7 @@ class _ProductDetailBodyState extends ConsumerState<_ProductDetailBody> {
                             ProductDetailPriceHistory(
                               entries: product.priceHistory,
                               nearbySellers: product.nearbySellers,
-                              isPremium: ref.watch(profileProvider).isPremium,
+                              isPremium: ref.watch(isPremiumProvider),
                               onUpgrade: () =>
                                   context.push(AppRoutes.profilePremium),
                               onOpenSeller: (seller) =>

@@ -23,6 +23,7 @@ import { NotificationDispatchService } from "./notification-dispatch.service.js"
 import { AdminService } from "./admin.service.js";
 import { OrderSchedulerService } from "./order-scheduler.service.js";
 import { AdsService } from "./ads.service.js";
+import { FeedService } from "./feed.service.js";
 import { EventTicketService } from "./event-ticket.service.js";
 import { DeliveryService } from "./delivery.service.js";
 import { WalletService } from "./wallet.service.js";
@@ -41,6 +42,12 @@ import {
   ReportService,
   VisualSearchService,
 } from "./platform.service.js";
+
+import { PostService } from "./post.service.js";
+import { StoryService } from "./story.service.js";
+import { ListingService } from "./listing.service.js";
+import { P2pChatService } from "./p2p-chat.service.js";
+import { SafetyService } from "./safety.service.js";
 
 export function createServices(
   repos: Repositories,
@@ -63,6 +70,7 @@ export function createServices(
   );
   const wallet = new WalletService(repos, config);
   const ads = new AdsService(repos, wallet);
+  const feed = new FeedService(repos, subscription, ads);
   const payment = new PaymentService(repos, config, { wallet, subscription });
   const billingBaba = new BillingBabaService(repos, config);
   const integrationReconcile = new IntegrationReconcileService(
@@ -101,12 +109,17 @@ export function createServices(
   const media = new MediaService(repos, config);
   const vendor = new VendorService(repos, config);
   const vendorCatalog = new VendorCatalogService(repos, notificationDispatch);
-  const messaging = new MessagingService(repos, notificationDispatch);
+  const listing = new ListingService(repos);
+  const p2pChat = new P2pChatService(repos, listing, notificationDispatch);
+  const safety = new SafetyService(repos);
+  const messaging = new MessagingService(repos, notificationDispatch, p2pChat);
   const verticals = new VerticalsService(repos, notificationDispatch, ads);
   const admin = new AdminService(repos, config, notificationDispatch, media);
   const orderScheduler = new OrderSchedulerService(repos, notificationDispatch);
   const device = new DeviceService(repos);
   const report = new ReportService(repos);
+  const story = new StoryService(repos);
+  const post = new PostService(repos);
   const masterCatalog = new MasterCatalogService(repos);
   const billingBabaIntegration =
     config.integration && db && config.databaseUrl
@@ -129,6 +142,7 @@ export function createServices(
   return {
     auth,
     discovery,
+    feed,
     catalog,
     profile,
     product,
@@ -149,6 +163,11 @@ export function createServices(
     orderScheduler,
     device,
     report,
+    story,
+    post,
+    listing,
+    p2pChat,
+    safety,
     ads,
     masterCatalog,
     billingBaba,

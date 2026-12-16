@@ -72,18 +72,22 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
 
   Future<void> refresh() async {
     if (!AppConfig.useApi) return;
-    final previous = state.value;
-    state = await AsyncValue.guard(_loadFromApi);
-    final loaded = state.value;
-    if (loaded == null) return;
+    final result = await AsyncValue.guard(_loadFromApi);
+    final loaded = result.value;
+    if (loaded == null) {
+      state = result;
+      return;
+    }
     final conversations = _applyLocalReadOverrides(loaded.conversations);
     for (final conversation in conversations) {
       if (conversation.isRead && conversation.unreadCount == 0) {
         _locallyReadConversationIds.remove(conversation.id);
       }
     }
-    final threads = previous != null && previous.threads.isNotEmpty
-        ? previous.threads
+    // Read now, not before the request: a chat may have loaded meanwhile.
+    final current = state.value?.threads;
+    final threads = current != null && current.isNotEmpty
+        ? current
         : loaded.threads;
     state = AsyncData(
       loaded.copyWith(conversations: conversations, threads: threads),
@@ -583,6 +587,11 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
         peerIsOnline: detail.peerIsOnline,
         shopIsOpen: detail.shopIsOpen,
         vendorPhone: detail.vendorPhone,
+        peerUserId: detail.peerUserId,
+        listing: detail.listing,
+        canSend: detail.canSend,
+        blockedByMe: detail.blockedByMe,
+        peerDetails: detail.peerDetails,
       ),
     );
   }
@@ -609,6 +618,7 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
     final kind = switch (summary.kind) {
       'ORDER' => ConversationKind.orderUpdate,
       'SUPPORT' => ConversationKind.support,
+      'BUY_SELL' => ConversationKind.buySell,
       _ => ConversationKind.seller,
     };
 
@@ -619,7 +629,12 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       timeLabel: summary.timeLabel,
       kind: kind,
       imageUrl: summary.vendorImageUrl,
-      shopId: summary.vendorId,
+      shopId: kind == ConversationKind.buySell ? null : summary.vendorId,
+      peerUserId: summary.peerUserId,
+      listing: summary.listing,
+      canSend: summary.canSend,
+      blockedByMe: summary.blockedByMe,
+      peerDetails: summary.peerDetails,
       isRead: summary.isRead,
       unreadCount: summary.unreadCount,
       isOnline: summary.peerIsOnline,
@@ -679,6 +694,7 @@ class MessagesNotifier extends AsyncNotifier<MessagesState> {
       id: message.id,
       sender: sender,
       text: message.body,
+      listing: message.listing,
       timestamp:
           MessagesFormatters.parseApiTimestamp(message.createdAt) ??
           DateTime.now(),

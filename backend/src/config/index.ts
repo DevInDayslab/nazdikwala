@@ -165,6 +165,17 @@ export function getConfig(): Env {
       accessKey: process.env.OBJECT_STORAGE_ACCESS_KEY ?? "",
       secretKey: process.env.OBJECT_STORAGE_SECRET_KEY ?? "",
     },
+    appleIap: {
+      issuerId: (process.env.APPLE_IAP_ISSUER_ID ?? "").trim(),
+      keyId: (process.env.APPLE_IAP_KEY_ID ?? "").trim(),
+      privateKey: (process.env.APPLE_IAP_PRIVATE_KEY ?? "")
+        .replace(/\\n/g, "\n")
+        .trim(),
+      bundleId: (process.env.APPLE_IAP_BUNDLE_ID ?? "com.gloxal.customer").trim(),
+      productId: (
+        process.env.APPLE_IAP_PRODUCT_ID ?? "com.gloxal.customer.premium.monthly"
+      ).trim(),
+    },
     razorpay: {
       keyId: (process.env.RAZORPAY_KEY_ID ?? "").trim(),
       keySecret: (process.env.RAZORPAY_KEY_SECRET ?? "").trim(),

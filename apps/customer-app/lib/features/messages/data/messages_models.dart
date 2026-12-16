@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../marketplace/data/listing_models.dart';
 import 'messages_formatters.dart';
 
-enum ConversationKind { orderUpdate, seller, support }
+enum ConversationKind { orderUpdate, seller, support, buySell }
 
 enum MessageSender { customer, seller, system }
 
@@ -26,7 +27,21 @@ class Conversation {
     this.lastMessageAt,
     this.peerPhone,
     this.orderId,
+    this.peerUserId,
+    this.listing,
+    this.canSend = true,
+    this.blockedByMe = false,
+    this.peerDetails,
   });
+
+  /// Buy & Sell threads only: the other person and the item being discussed.
+  final String? peerUserId;
+  final ListingSummary? listing;
+  final bool canSend;
+  final bool blockedByMe;
+
+  /// Buy & Sell only: the other person's public facts.
+  final String? peerDetails;
 
   final String id;
   final String title;
@@ -50,11 +65,13 @@ class Conversation {
   bool get allowsReply =>
       kind == ConversationKind.seller ||
       kind == ConversationKind.support ||
+      (kind == ConversationKind.buySell && canSend) ||
       (kind == ConversationKind.orderUpdate && shopId != null);
 
   bool get hasUnread => unreadCount > 0 || !isRead;
 
   String get presenceLabel {
+    if (peerDetails case final details?) return details;
     if (kind != ConversationKind.seller) return '';
     if (isOnline) return 'Online';
     if (shopIsOpen) return 'Shop open';
@@ -90,6 +107,11 @@ class Conversation {
       lastMessageAt: lastMessageAt ?? this.lastMessageAt,
       peerPhone: peerPhone ?? this.peerPhone,
       orderId: orderId,
+      peerUserId: peerUserId,
+      listing: listing,
+      canSend: canSend,
+      blockedByMe: blockedByMe,
+      peerDetails: peerDetails,
     );
   }
 }
@@ -102,8 +124,11 @@ class ChatMessage {
     required this.timestamp,
     this.isRead = false,
     this.mediaUrl,
+    this.listing,
   });
 
+  /// Set on an inquiry card: the item the buyer asked about.
+  final ListingSummary? listing;
   final String id;
   final MessageSender sender;
   final String text;
@@ -126,6 +151,7 @@ class ChatMessage {
       timestamp: timestamp ?? this.timestamp,
       isRead: isRead ?? this.isRead,
       mediaUrl: mediaUrl ?? this.mediaUrl,
+      listing: listing,
     );
   }
 }
@@ -175,9 +201,8 @@ class ShopChatLaunchHint {
 
 enum MessagesFilter {
   all('All'),
-  sellers('Sellers'),
-  updates('Updates'),
-  support('Support');
+  shops('Shops'),
+  buySell('Buy & Sell');
 
   const MessagesFilter(this.label);
 
@@ -186,9 +211,8 @@ enum MessagesFilter {
   bool matches(ConversationKind kind) {
     return switch (this) {
       MessagesFilter.all => true,
-      MessagesFilter.sellers => kind == ConversationKind.seller,
-      MessagesFilter.updates => kind == ConversationKind.orderUpdate,
-      MessagesFilter.support => kind == ConversationKind.support,
+      MessagesFilter.shops => kind != ConversationKind.buySell,
+      MessagesFilter.buySell => kind == ConversationKind.buySell,
     };
   }
 }

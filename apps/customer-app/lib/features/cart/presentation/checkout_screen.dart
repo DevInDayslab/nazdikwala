@@ -35,6 +35,7 @@ import '../../shops/presentation/widgets/shop_busy_notice.dart';
 import 'widgets/checkout_payment_widgets.dart';
 import 'widgets/checkout_widgets.dart';
 import '../../home/presentation/location_picker_sheet.dart';
+import '../../profile/presentation/premium_gate.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key, required this.sellerId});
@@ -512,6 +513,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   void _toggleWishlist(CartLineItem item) {
+    if (!ref.read(profileProvider.notifier).isWishlisted(item.productId) &&
+        !allowSave(context, ref, SaveKind.product)) {
+      return;
+    }
     final added = ref
         .read(profileProvider.notifier)
         .toggleWishlist(

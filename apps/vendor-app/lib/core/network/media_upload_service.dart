@@ -58,6 +58,30 @@ class MediaUploadService {
     return result.url;
   }
 
+  /// Uploads a short MP4 (already compressed) for a story.
+  Future<String> uploadVideoFile(String filePath) async {
+    final file = File(filePath);
+    if (!await file.exists()) throw StateError('Video file not found');
+    final bytes = await file.readAsBytes();
+    final intent = await _apiClient.postJson(
+      '/v1/media/upload-intents',
+      body: {
+        'purpose': 'story_video',
+        'contentType': 'video/mp4',
+        'byteSize': bytes.length,
+      },
+    );
+    final uploadPath = intent['uploadUrl'] as String? ?? '';
+    if (uploadPath.isEmpty) throw StateError('Upload URL missing');
+    final uploaded = await _apiClient.putBytes(
+      uploadPath,
+      bytes: bytes,
+      contentType: 'video/mp4',
+    );
+    final raw = (uploaded['url'] as String? ?? '').trim();
+    return raw.isEmpty ? uploadPath : raw;
+  }
+
   Future<MediaUploadResult> uploadImage({
     required String filePath,
     required String purpose,

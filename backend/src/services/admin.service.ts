@@ -452,7 +452,33 @@ export class AdminService {
     status?: "PENDING" | "REVIEWING" | "RESOLVED" | "DISMISSED",
   ) {
     const rows = await this.repos.report.listByStatus(status);
+    // The customer app reports a story as "Story <id>" in the details.
+    const storyIdOf = (details: string | null) =>
+      details?.match(/^Story ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/)?.[1];
+    const stories = new Map(
+      (
+        await this.repos.story.findByIds(
+          rows.flatMap((row) => storyIdOf(row.details) ?? []),
+        )
+      ).map((story) => [story.id, story]),
+    );
+    const reportedStory = (row: (typeof rows)[number]) => {
+      const id = storyIdOf(row.details);
+      if (!id) return null;
+      const story = stories.get(id);
+      // Details are typed by the reporter, so the shop has to match too.
+      if (!story || story.vendorId !== row.vendorId) {
+        return { id, removed: true as const };
+      }
+      return {
+        id,
+        removed: false as const,
+        text: story.text,
+        imageUrl: toPublicMediaUrl(story.imageUrl),
+      };
+    };
     return rows.map((row) => ({
+      story: reportedStory(row),
       id: row.id,
       reporterUserId: row.reporterUserId,
       vendorId: row.vendorId,
@@ -487,6 +513,13 @@ export class AdminService {
     };
   }
 
+  async removeStory(storyId: string) {
+    if (!(await this.repos.story.remove(storyId))) {
+      throw notFound("Story not found");
+    }
+    return { deleted: true };
+  }
+
   async listDisputedOrders() {
     const orders = await this.repos.admin.listDisputedOrders();
     return orders.map((order) => this.serializeOrderSummary(order));
@@ -501,11 +534,16 @@ export class AdminService {
     if (!order) {
       throw notFound("Order not found");
     }
-    if (
-      order.paymentStatus !== "DISPUTED" &&
-      order.orderStatus !== "DISPUTED"
-    ) {
+    const paymentDisputed =
+      order.paymentStatus === "DISPUTED" || order.orderStatus === "DISPUTED";
+    if (!paymentDisputed && !(await this.repos.payment.findOpenDispute(orderId))) {
       throw unprocessable("Order is not in disputed state");
+    }
+    await this.repos.payment.resolveOpenDisputes(orderId, notes);
+
+    // Nothing to change on an order that was never put into the disputed state.
+    if (!paymentDisputed && resolution === "confirm_payment") {
+      return { id: order.id, paymentStatus: order.paymentStatus, resolution };
     }
 
     if (resolution === "confirm_payment") {
@@ -712,9 +750,24 @@ export class AdminService {
       offset: input.offset,
     });
 
+    const creatives = await Promise.all(
+      result.rows.map(async (campaign) => {
+        const [ad] = await this.repos.ad.listAdsByCampaign(campaign.id);
+        return ad
+          ? {
+              adType: ad.adType,
+              title: ad.title,
+              imageUrl: toPublicMediaUrl(ad.imageUrl),
+              design: ad.design,
+            }
+          : null;
+      }),
+    );
+
     return {
-      data: result.rows.map((campaign) => ({
+      data: result.rows.map((campaign, index) => ({
         id: campaign.id,
+        ad: creatives[index],
         vendorId: campaign.vendorId,
         name: campaign.name,
         status: campaign.status,

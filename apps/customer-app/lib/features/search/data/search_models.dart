@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../discovery/data/discovery_models.dart';
+
 enum SearchResultBadgeType { exactMatch, topRatedSeller, nearby, bestseller }
 
 SearchResultBadgeType? searchBadgeFromMatchLabel(String? matchLabel) {
@@ -54,6 +56,8 @@ class SearchResultItem {
     this.productId,
     this.shopId,
     this.adId,
+    this.category,
+    this.serviceVendor,
   });
 
   final String name;
@@ -71,6 +75,12 @@ class SearchResultItem {
   final String? productId;
   final String? shopId;
   final String? adId;
+
+  /// The selling shop's kind of business, for results that are the shop itself.
+  final String? category;
+
+  /// Set for service providers, which open the booking page.
+  final DiscoveryVendor? serviceVendor;
 }
 
 const kSearchFreeShopLimit = 10;

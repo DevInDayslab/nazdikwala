@@ -10,6 +10,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/widgets/app_confirm_sheet.dart';
 import '../../auth/application/auth_provider.dart';
 import '../../notifications/application/push_notifications_provider.dart';
 import '../../onboarding/application/onboarding_provider.dart';
@@ -277,29 +278,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   Future<void> _confirmDeleteAccount() async {
     if (_isDeletingAccount || _isSaving) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete account?'),
-        content: const Text(
-          "This permanently deletes your account and data. You can't undo this.",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text(
-              'Delete',
-              style: TextStyle(color: AppColors.error),
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await showAppConfirmSheet(
+      context,
+      icon: Icons.delete_forever_rounded,
+      title: 'Delete account?',
+      message:
+          'This permanently deletes your profile, saved addresses, wishlist '
+          "and order history. You can't undo this.",
+      confirmLabel: 'Delete account',
+      cancelLabel: 'Keep account',
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     await _deleteAccount();
   }
 

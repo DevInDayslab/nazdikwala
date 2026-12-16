@@ -9,14 +9,19 @@ abstract final class AppRoutes {
   static const address = '/onboarding/address';
   static const notifications = '/onboarding/notifications';
   static const home = '/home';
+  static const brands = '/brands';
   static const shopsNearYou = '/home/shops';
   static String shopDetailPath(String shopId) => '/shops/$shopId';
   static String shopCataloguePath(String shopId) => '/shop-catalogue/$shopId';
   static String productDetailPath(String productId) => '/products/$productId';
   static const jobsNearYou = '/home/jobs';
+  static String jobPath(String jobId) => '/home/jobs/$jobId';
   static const urbanServices = '/home/services';
   static const localEvents = '/home/events';
   static String eventDetailPath(String eventId) => '/home/events/$eventId';
+
+  /// The same page above the tabs, for screens that are themselves above them.
+  static String eventPagePath(String eventId) => '/events/$eventId';
   static const punjabiDhaba = '/home/food/punjabi-dhaba';
   static const search = '/search';
   static const searchResults = '/find';
@@ -46,6 +51,11 @@ abstract final class AppRoutes {
   static const profileProductWishlist = '/profile/product-wishlist';
   static const profileInbox = '/profile/inbox';
   static const profileTickets = '/profile/tickets';
+
+  static const postListing = '/buy-sell/post';
+  static const myAds = '/buy-sell/my-ads';
+  static const blockedUsers = '/buy-sell/blocked';
+  static String listingPath(String idOrCode) => '/buy-sell/listing/$idOrCode';
   static String ticketDetailPath(String ticketId) =>
       '/profile/tickets/$ticketId';
   static const profileHelp = '/profile/help';

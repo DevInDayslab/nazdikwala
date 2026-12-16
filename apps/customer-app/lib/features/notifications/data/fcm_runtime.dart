@@ -70,7 +70,7 @@ abstract final class FcmRuntime {
       _foregroundSub = FirebaseMessaging.onMessage.listen((message) {
         ref.invalidate(notificationInboxProvider);
         final type = message.data['type']?.toString();
-        if (type == 'customer_message') {
+        if (type == 'customer_message' || type == 'p2p_message') {
           unawaited(ref.read(messagesProvider.notifier).refresh());
         }
       });

@@ -703,6 +703,40 @@ export class OrderRepository {
       .limit(100);
   }
 
+  /** Newest first; [before] pages by createdAt. */
+  async listReviewsForVendor(vendorId: string, limit: number, before?: Date) {
+    return this.db
+      .select({
+        id: reviews.id,
+        rating: reviews.rating,
+        comment: reviews.comment,
+        createdAt: reviews.createdAt,
+        userName: users.name,
+      })
+      .from(reviews)
+      .innerJoin(users, eq(users.id, reviews.userId))
+      .where(
+        and(
+          eq(reviews.vendorId, vendorId),
+          before ? lt(reviews.createdAt, before) : undefined,
+        ),
+      )
+      .orderBy(desc(reviews.createdAt))
+      .limit(limit);
+  }
+
+  /** How many reviews gave each star. */
+  async reviewBreakdown(vendorId: string) {
+    return this.db
+      .select({
+        rating: reviews.rating,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(reviews)
+      .where(eq(reviews.vendorId, vendorId))
+      .groupBy(reviews.rating);
+  }
+
   async recomputeVendorRating(vendorId: string) {
     const rows = await this.db
       .select({

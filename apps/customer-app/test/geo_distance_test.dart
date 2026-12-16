@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('formats distances under one kilometre in metres', () {
     expect(formatDistanceMeters(450), '450 m');
-    expect(formatDistanceMeters(0), '0 m');
+    expect(formatDistanceMeters(0), '100+ m');
   });
 
   test('formats distances of one kilometre and above in km', () {

@@ -1,10 +1,12 @@
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/widgets/vendor_error_state.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/payments/razorpay_checkout.dart';
 import '../../../core/theme/app_colors.dart';
@@ -82,36 +84,10 @@ class GrowthAdsScreen extends ConsumerWidget {
                   skipLoadingOnReload: true,
                   data: (data) => _GrowthAdsBody(data: data),
                   loading: () => const SkeletonListBody(),
-                  error: (error, _) => Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(r.rw(24)),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Could not load campaigns',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.inter(
-                              fontSize: r.sp(16),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          VGapPx(8),
-                          Text(
-                            '$error',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.inter(
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          VGapPx(16),
-                          FilledButton(
-                            onPressed: () => ref.invalidate(growthAdsProvider),
-                            child: const Text('Retry'),
-                          ),
-                        ],
-                      ),
-                    ),
+                  error: (error, _) => VendorErrorState(
+                    title: 'Could not load campaigns',
+                    error: error,
+                    onRetry: () => ref.invalidate(growthAdsProvider),
                   ),
                 ),
               ),
@@ -140,6 +116,18 @@ class _GrowthAdsBody extends StatelessWidget {
           const _AdWalletCard(),
           VGapPx(28),
           _SectionLabel('LAUNCH NEW CAMPAIGN'),
+          VGapPx(12),
+          _CreateCampaignCard(
+            title: 'Homepage Banner',
+            subtitle: 'Top carousel on the customer Home',
+            onTap: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => const AdCampaignCreateScreen(
+                  initialType: AdPromotionType.banner,
+                ),
+              ),
+            ),
+          ),
           VGapPx(12),
           Row(
             children: [
@@ -222,9 +210,8 @@ class _GrowthAdsBody extends StatelessWidget {
               campaign: data.campaigns[i],
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute(
-                  builder: (_) => AdCampaignDetailScreen(
-                    campaignId: data.campaigns[i].id,
-                  ),
+                  builder: (_) =>
+                      AdCampaignDetailScreen(campaignId: data.campaigns[i].id),
                 ),
               ),
             ),
@@ -445,9 +432,9 @@ class _AdWalletCardState extends ConsumerState<_AdWalletCard> {
     try {
       if (!AppConfig.useApi) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Added ₹$rupees in demo mode')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Added ₹$rupees in demo mode')));
         return;
       }
       final session = await ref
@@ -473,7 +460,9 @@ class _AdWalletCardState extends ConsumerState<_AdWalletCard> {
       Object? lastError;
       for (var attempt = 0; attempt < 3; attempt++) {
         try {
-          await ref.read(growthAdsRepositoryProvider).verifyTopUp(
+          await ref
+              .read(growthAdsRepositoryProvider)
+              .verifyTopUp(
                 razorpayOrderId: result.orderId.isEmpty
                     ? session.razorpayOrderId
                     : result.orderId,
@@ -498,9 +487,9 @@ class _AdWalletCardState extends ConsumerState<_AdWalletCard> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

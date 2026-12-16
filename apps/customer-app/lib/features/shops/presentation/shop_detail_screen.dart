@@ -1,10 +1,12 @@
+import '../../posts/presentation/shop_posts_section.dart';
+import 'shop_reviews.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:share_plus/share_plus.dart';
 
+import '../../../core/utils/share_link.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/routing/app_back.dart';
@@ -32,12 +34,14 @@ import '../../cart/data/cart_formatters.dart';
 import '../../cart/presentation/cart_navigation.dart';
 import '../data/shops_mock_data.dart';
 import '../data/shops_models.dart';
+import '../../profile/presentation/premium_gate.dart';
 import 'shop_catalogue_navigation.dart';
 import 'widgets/shop_catalogue_widgets.dart';
 import 'widgets/shop_busy_notice.dart';
 import 'widgets/shop_detail_content.dart';
 import 'widgets/shop_detail_header.dart';
 import 'widgets/shop_detail_sheets.dart';
+import 'widgets/shop_qr_sheet.dart';
 
 class ShopDetailScreen extends ConsumerStatefulWidget {
   const ShopDetailScreen({super.key, required this.shopId});
@@ -83,6 +87,8 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
       context.go(AppRoutes.welcome);
       return;
     }
+
+    if (!_isFavorite && !allowSave(context, ref, SaveKind.shop)) return;
 
     final previous = _isFavorite;
     final next = !previous;
@@ -162,10 +168,16 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
       );
   }
 
+  void _showQr(ShopItem shop) =>
+      showShopDetailSheet(context, builder: (_) => ShopQrSheet(shop: shop));
+
   Future<void> _shareShop(ShopItem shop) async {
-    final id = shop.nazdikwalaId;
-    final text = id == null ? shop.name : '${shop.name} on Gloxal ($id)';
-    await SharePlus.instance.share(ShareParams(text: text));
+    await shareLink(
+      context,
+      message: 'Check out ${shop.name} on Gloxal',
+      link: ShareLinks.shop(shop.id, code: shop.nazdikwalaId),
+      imageUrl: shop.imageUrl,
+    );
   }
 
   void _showShopInfo(ShopDetail detail) {
@@ -192,6 +204,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
         onShare: () => then(sheetContext, () => _shareShop(shop)),
         onInfo: () => then(sheetContext, () => _showShopInfo(detail)),
         onReport: () => then(sheetContext, () => _showReportSheet(shop)),
+        onQr: () => then(sheetContext, () => _showQr(shop)),
         onDirections: _hasLocation(shop)
             ? () => then(sheetContext, () => _openDirections(shop))
             : null,
@@ -364,7 +377,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                     isFavorite: _isFavorite,
                     onBack: () => popOrGoHome(context),
                     onFavoriteToggle: () => _toggleFavorite(shop),
-                    onShare: () => _shareShop(shop),
+                    onShare: () => _showQr(shop),
                     onMore: () => _showMoreSheet(detail),
                   ),
                   Transform.translate(
@@ -435,46 +448,12 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                         ? () => openShopCatalogue(context, shop.id)
                         : null,
                   ),
+                  ShopPostsSection(shopId: shop.id, shopName: shop.name),
                   Padding(
                     padding: r.screenPadding.copyWith(top: 0, bottom: 0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        VGapPx(2),
-                        VGapPx(12),
-                        Container(
-                          padding: EdgeInsets.symmetric(horizontal: r.rw(14)),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(r.radiusXl),
-                            border: Border.all(color: AppColors.navySoft),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.cardShadow,
-                                blurRadius: r.rw(16),
-                                offset: Offset(0, r.rh(4)),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            children: [
-                              ShopDetailLinkRow(
-                                title: 'Hours & shop ID',
-                                icon: LucideIcons.clock,
-                                subtitle: shop.nazdikwalaId,
-                                onTap: () => _showShopInfo(detail),
-                              ),
-                              const Divider(height: 1, color: AppColors.border),
-                              ShopDetailLinkRow(
-                                title: 'Report issue',
-                                icon: LucideIcons.flag,
-                                subtitle:
-                                    'If you notice fraud or a fake listing, please tell us.',
-                                onTap: () => _showReportSheet(shop),
-                              ),
-                            ],
-                          ),
-                        ),
                         VGapPx(14),
                         VGapPx(4),
                         if (detail.about != null) ...[
@@ -496,6 +475,12 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                             shop: shop,
                             reviews: detail.reviews,
                             reviewHighlight: detail.reviewHighlight,
+                            onSeeAll: () =>
+                                openShopReviews(context, shop.id, shop.name),
+                          ),
+                          ShopReviewsPreview(
+                            shopId: shop.id,
+                            shopName: shop.name,
                           ),
                           VGapPx(14),
                         ],
@@ -518,7 +503,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
               visible: _showCompactBar,
               onBack: () => popOrGoHome(context),
               onFavoriteToggle: () => _toggleFavorite(shop),
-              onShare: () => _shareShop(shop),
+              onShare: () => _showQr(shop),
               onMore: () => _showMoreSheet(detail),
             ),
           ),

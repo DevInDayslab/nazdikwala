@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-import { fetchReports, resolveReport } from "@/lib/admin-api";
+import { fetchReports, removeStory, resolveReport } from "@/lib/admin-api";
+import { resolveMediaUrl } from "@/lib/api-client";
 import { getApiErrorMessage } from "@/features/auth/auth-context";
 import type { Report } from "@/lib/types";
 import {
@@ -61,6 +62,19 @@ export default function ReportsPage() {
     }
   }
 
+  async function handleRemoveStory(reportId: string, storyId: string) {
+    if (!window.confirm("Remove this story for everyone? This cannot be undone.")) {
+      return;
+    }
+    try {
+      await removeStory(storyId);
+      await resolveReport(reportId, "RESOLVED");
+      await load();
+    } catch (err) {
+      setError(getApiErrorMessage(err));
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -102,7 +116,31 @@ export default function ReportsPage() {
                   <tr key={report.id}>
                     <td>{report.reason}</td>
                     <td>{reportDirection(report)}</td>
-                    <td>{report.details ?? "—"}</td>
+                    <td>
+                      {!report.story ? (
+                        (report.details ?? "—")
+                      ) : report.story.removed ? (
+                        "Story no longer available"
+                      ) : (
+                        <>
+                          <div>Story: {report.story.text ?? "Photo"}</div>
+                          {report.story.imageUrl ? (
+                            <a
+                              href={resolveMediaUrl(report.story.imageUrl) ?? ""}
+                              rel="noreferrer"
+                              target="_blank"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                alt="Reported story"
+                                src={resolveMediaUrl(report.story.imageUrl) ?? ""}
+                                style={{ height: 96, borderRadius: 8 }}
+                              />
+                            </a>
+                          ) : null}
+                        </>
+                      )}
+                    </td>
                     <td><StatusBadge value={report.status} /></td>
                     <td title={report.vendorId ?? undefined}>
                       {shortId(report.vendorId)}
@@ -133,6 +171,18 @@ export default function ReportsPage() {
                       >
                         Dismiss
                       </button>
+                      {report.story && !report.story.removed ? (
+                        <button
+                          className="secondary-button small"
+                          onClick={() =>
+                            void handleRemoveStory(report.id, report.story!.id)
+                          }
+                          style={{ color: "#b42318" }}
+                          type="button"
+                        >
+                          Remove story
+                        </button>
+                      ) : null}
                     </td>
                   </tr>
                 ))}

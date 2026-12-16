@@ -3,28 +3,35 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/config/platform_features.dart';
 import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_text.dart';
+import '../../../../core/utils/phone_launcher.dart';
 import '../../../../core/widgets/app_chips.dart';
 import '../../../../core/widgets/app_loader.dart';
 import '../../../../core/widgets/fill_remaining.dart';
 import '../../../discovery/application/discovery_provider.dart';
 import '../../../discovery/application/discovery_radius.dart';
+import '../../../discovery/presentation/premium_upsell_pill.dart';
 import '../../../discovery/data/discovery_models.dart';
 import '../../../discovery/data/vendor_ui_mapper.dart';
 import '../../../events/application/events_provider.dart';
 import '../../../events/application/saved_events_provider.dart';
 import '../../../events/presentation/events_filters.dart';
 import '../../../events/presentation/widgets/events_discovery_widgets.dart';
+import '../../../posts/data/explore_post.dart';
 import '../../../profile/application/profile_provider.dart';
 import '../../../profile/presentation/profile_screens.dart';
 import '../../../profile/presentation/widgets/profile_widgets.dart';
 import '../../../search/application/explore_products_provider.dart';
 import '../../../shops/presentation/shop_navigation.dart';
+import 'emergency_helplines.dart';
+import 'emergency_items.dart';
 import 'home_card_image.dart';
 import 'home_feed_sections.dart';
+import 'home_section_header.dart';
 
 /// The best rated shops and services around, with their products.
 class TopRatedTab extends ConsumerStatefulWidget {
@@ -39,7 +46,6 @@ class _TopRatedTabState extends ConsumerState<TopRatedTab> {
 
   @override
   Widget build(BuildContext context) {
-    final r = context.r;
     final isPremium = ref.watch(isPremiumProvider);
     final radius = clientDiscoveryRadius(
       isPremium: isPremium,
@@ -62,21 +68,10 @@ class _TopRatedTabState extends ConsumerState<TopRatedTab> {
           selected: _category,
           onSelected: (value) => setState(() => _category = value),
         ),
-        if (!isPremium)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => context.push(AppRoutes.profilePremium),
-              icon: Icon(LucideIcons.lock, size: r.rw(14)),
-              label: Text(
-                'Within ${radius ~/ 1000} km · Go Pro to search wider',
-              ),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.brandOrange,
-                padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-                textStyle: AppText.caption(context),
-              ),
-            ),
+        if (!isPremium && canBuyPremium)
+          PremiumUpsellPill(
+            label: 'Showing shops within ${radius ~/ 1000} km',
+            onTap: () => context.push(AppRoutes.profilePremium),
           ),
         _Loaded(
           result: result,
@@ -108,7 +103,185 @@ class _TopRatedTabState extends ConsumerState<TopRatedTab> {
   }
 }
 
-enum _Saved { all, shops, products, events }
+/// Emergency numbers, then the chemists around.
+class EmergencyTab extends ConsumerWidget {
+  const EmergencyTab({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final result = ref.watch(
+      discoveryResultProvider(
+        DiscoveryQueryParams(
+          radiusMeters: clientDiscoveryRadius(
+            isPremium: ref.watch(isPremiumProvider),
+            premiumRadiusMeters: ref.watch(premiumRadiusMetersProvider),
+          ),
+          category: 'pharmacy-chemist',
+          sortBy: 'nearby',
+        ),
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const EmergencyHelplines(),
+        Padding(
+          padding: EdgeInsets.only(
+            top: context.r.rw(16),
+            bottom: context.r.rw(10),
+          ),
+          child: HomeSectionHeader(
+            title: 'Chemists near you',
+            onSeeAll: () => context.push(
+              '${AppRoutes.shopsNearYou}?category=pharmacy-chemist',
+            ),
+          ),
+        ),
+        _Loaded(
+          result: result,
+          builder: (data) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final vendor in data.vendors.take(3))
+                _VendorRow(
+                  vendor: vendor,
+                  trailing: _CallShopButton(vendor: vendor),
+                ),
+              if (data.vendors.isEmpty)
+                const _Empty(
+                  'No chemists found nearby',
+                  'Chemists on Gloxal near you will show up here.',
+                ),
+              // Items to order, pooled from every nearby chemist.
+              _EmergencyItems(chemists: data.vendors),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Rings the shop straight from its card.
+class _CallShopButton extends ConsumerWidget {
+  const _CallShopButton({required this.vendor});
+
+  final DiscoveryVendor vendor;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return IconButton.filled(
+      tooltip: 'Call ${vendor.name}',
+      style: IconButton.styleFrom(
+        // Same tinted circle as the emergency number tiles, in green.
+        backgroundColor: AppColors.successBg,
+        foregroundColor: AppColors.success,
+      ),
+      icon: const Icon(LucideIcons.phone),
+      onPressed: () async {
+        final messenger = ScaffoldMessenger.of(context);
+        void show(String message) => messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(message)));
+
+        // Nearby results carry no phone number; the shop's own record does.
+        try {
+          final shop = await ref.read(vendorDetailProvider(vendor.id).future);
+          await launchPhoneCall(shop.phone, onError: show);
+        } catch (_) {
+          show('Could not get the phone number. Try again.');
+        }
+      },
+    );
+  }
+}
+
+class _EmergencyItems extends ConsumerWidget {
+  const _EmergencyItems({required this.chemists});
+
+  final List<DiscoveryVendor> chemists;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (title, hits) in watchEmergencyItems(ref, chemists))
+          _ItemsGrid(title: title, hits: hits),
+      ],
+    );
+  }
+}
+
+/// Items three across and two down, scrolling sideways.
+class _ItemsGrid extends StatelessWidget {
+  const _ItemsGrid({required this.title, required this.hits});
+
+  final String title;
+  final List<SearchProductHit> hits;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Title(title),
+        LayoutBuilder(
+          builder: (context, box) {
+            final gap = r.rw(10);
+            final inset = r.screenPadding.left;
+            // A sliver of the fourth column shows there is more to swipe.
+            final width = (box.maxWidth - inset - gap * 3) / 3.15;
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(horizontal: inset),
+              // Two rows rather than columns of two, so the second row lines
+              // up whatever the names above it wrap to.
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var row = 0; row < 2; row++)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: r.rw(14)),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (var i = row; i < hits.length; i += 2)
+                            Padding(
+                              padding: EdgeInsets.only(left: i > row ? gap : 0),
+                              child: SizedBox(
+                                width: width,
+                                child: Consumer(
+                                  builder: (context, ref, _) =>
+                                      buildHomeFeedProductCard(
+                                        context,
+                                        ref,
+                                        VendorUiMapper.toHomeProduct(
+                                          hits[i].product,
+                                        ),
+                                        hits[i].vendor,
+                                        tileWidth: width,
+                                      ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+enum _Saved { all, shops, products, posts, events }
 
 /// Everything the user hearted, in one place.
 class FavouritesTab extends ConsumerStatefulWidget {
@@ -128,6 +301,7 @@ class _FavouritesTabState extends ConsumerState<FavouritesTab> {
   Widget build(BuildContext context) {
     final profile = ref.watch(profileProvider);
     final eventCount = ref.watch(savedEventsProvider).length;
+    final postCount = ref.watch(savedPostsProvider).length;
     String label(String name, int count) =>
         count == 0 ? name : '$name ($count)';
 
@@ -139,21 +313,32 @@ class _FavouritesTabState extends ConsumerState<FavouritesTab> {
             (_Saved.all, 'All'),
             (_Saved.shops, label('Shops', profile.favorites.length)),
             (_Saved.products, label('Products', profile.wishlist.length)),
+            (_Saved.posts, label('Posts', postCount)),
             (_Saved.events, label('Events', eventCount)),
           ],
           selected: _kind,
           onSelected: (value) => setState(() => _kind = value),
         ),
+        if (!ref.watch(isPremiumProvider) && canBuyPremium)
+          PremiumUpsellPill(
+            key: const Key('saved-usage'),
+            title: 'Save without limits',
+            label:
+                'Free keeps $kFreeSaveLimit each of shops, products and events',
+            onTap: () => context.push(AppRoutes.profilePremium),
+          ),
         VGapPx(8),
         switch (_kind) {
           _Saved.all => _everything(
             context,
             shops: profile.favorites.isNotEmpty,
             products: profile.wishlist.isNotEmpty,
+            posts: postCount > 0,
             events: eventCount > 0,
           ),
           _Saved.shops => const SavedList(embedded: true),
           _Saved.products => const SavedList(embedded: true, products: true),
+          _Saved.posts => const _SavedPosts(),
           _Saved.events => const _SavedEvents(),
         },
       ],
@@ -164,9 +349,10 @@ class _FavouritesTabState extends ConsumerState<FavouritesTab> {
     BuildContext context, {
     required bool shops,
     required bool products,
+    required bool posts,
     required bool events,
   }) {
-    if (!shops && !products && !events) {
+    if (!shops && !products && !posts && !events) {
       return FillRemaining(
         child: ProfileEmptyState(
           title: 'Nothing saved yet',
@@ -191,8 +377,103 @@ class _FavouritesTabState extends ConsumerState<FavouritesTab> {
           heading('Products'),
           const SavedList(embedded: true, products: true),
         ],
+        if (posts) ...[heading('Posts'), const _SavedPosts()],
         if (events) ...[heading('Events'), const _SavedEvents()],
       ],
+    );
+  }
+}
+
+/// Posts the user liked.
+class _SavedPosts extends ConsumerWidget {
+  const _SavedPosts();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final posts = ref.watch(savedPostsProvider);
+    if (posts.isEmpty) {
+      return const _Empty(
+        'No liked posts',
+        'Tap the heart on a post in Explore to keep it here.',
+      );
+    }
+    final r = context.r;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: r.rw(16), vertical: r.rh(8)),
+      child: Column(
+        children: [
+          for (final post in posts)
+            Padding(
+              padding: EdgeInsets.only(bottom: r.rh(10)),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(r.rw(16)),
+                onTap: () => post.isLocal
+                    ? openShopDetail(context, post.shop.id)
+                    : context.push('/posts/${post.id}'),
+                child: Container(
+                  padding: EdgeInsets.all(r.rw(10)),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(r.rw(16)),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(r.rw(12)),
+                        child: SizedBox.square(
+                          dimension: r.rw(64),
+                          child: post.images.isEmpty
+                              ? const ColoredBox(color: AppColors.navySoft)
+                              : Image.network(
+                                  post.images.first,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const ColoredBox(
+                                    color: AppColors.navySoft,
+                                  ),
+                                ),
+                        ),
+                      ),
+                      SizedBox(width: r.rw(12)),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              post.shop.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.title(context),
+                            ),
+                            if (post.caption.trim().isNotEmpty)
+                              Text(
+                                post.caption.trim(),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppText.caption(
+                                  context,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Remove',
+                        icon: const Icon(
+                          Icons.favorite_rounded,
+                          color: AppColors.error,
+                        ),
+                        onPressed: () =>
+                            ref.read(postLikesProvider.notifier).toggle(post),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -357,9 +638,10 @@ class _Products extends ConsumerWidget {
 }
 
 class _VendorRow extends StatelessWidget {
-  const _VendorRow({required this.vendor});
+  const _VendorRow({required this.vendor, this.trailing});
 
   final DiscoveryVendor vendor;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -425,6 +707,7 @@ class _VendorRow extends StatelessWidget {
                     ],
                   ),
                 ),
+                ?trailing,
               ],
             ),
           ),

@@ -35,6 +35,9 @@ import { users } from "./identity.js";
 import { orders } from "./orders.js";
 import { vendors } from "./vendors.js";
 
+import { classifiedListings } from "./listings.js";
+import { conversations } from "./messaging.js";
+
 export const userDevices = pgTable(
   "user_devices",
   {
@@ -79,6 +82,12 @@ export const reports = pgTable(
       onDelete: "set null",
     }),
     reportedUserId: uuid("reported_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    listingId: uuid("listing_id").references(() => classifiedListings.id, {
+      onDelete: "set null",
+    }),
+    conversationId: uuid("conversation_id").references(() => conversations.id, {
       onDelete: "set null",
     }),
     reason: reportReasonEnum("reason").notNull(),
@@ -269,6 +278,7 @@ export const ads = pgTable(
     adType: adTypeEnum("ad_type").notNull(),
     title: varchar("title", { length: 255 }).notNull(),
     imageUrl: text("image_url"),
+    design: jsonb("design").$type<Record<string, string>>(),
     status: adStatusEnum("status").notNull().default("ACTIVE"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

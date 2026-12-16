@@ -68,7 +68,7 @@ export function filterBbCatalogImportCandidates(
   );
   const next_cursor =
     startIndex + limit < eligible.length
-      ? (sliced[sliced.length - 1]?.billing_baba_item_id ?? null)
+      ? (sliced[sliced.length - 1]?.id ?? null)
       : null;
   return { data, next_cursor };
 }

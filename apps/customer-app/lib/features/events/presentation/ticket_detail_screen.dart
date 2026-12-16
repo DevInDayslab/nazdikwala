@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/theme/app_text.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../profile/presentation/widgets/profile_widgets.dart';
 import '../application/events_provider.dart';
@@ -50,6 +53,9 @@ class _TicketQrBody extends StatelessWidget {
 
   final EventTicket ticket;
 
+  void _openEvent(BuildContext context) =>
+      context.push(AppRoutes.eventPagePath(ticket.eventId));
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
@@ -61,28 +67,54 @@ class _TicketQrBody extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
+              Material(
                 color: AppColors.navy,
-                padding: EdgeInsets.all(r.rw(18)),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        ticket.eventTitle ?? 'Event',
-                        style: GoogleFonts.figtree(
-                          fontSize: r.sp(19),
-                          fontWeight: FontWeight.w800,
+                child: InkWell(
+                  key: const Key('ticket_open_event'),
+                  onTap: () => _openEvent(context),
+                  child: Padding(
+                    padding: EdgeInsets.all(r.rw(18)),
+                    child: Row(
+                      children: [
+                        Icon(
+                          LucideIcons.ticket,
+                          size: r.sp(24),
+                          color: AppColors.brandOrange,
+                        ),
+                        HGapPx(12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                ticket.eventTitle ?? 'Event',
+                                style: AppText.headline(
+                                  context,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              VGapPx(2),
+                              Text(
+                                ticket.venueName == null
+                                    ? 'View event'
+                                    : '${ticket.venueName} · View event',
+                                style: AppText.caption(
+                                  context,
+                                  color: Colors.white70,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        HGapPx(8),
+                        Icon(
+                          LucideIcons.chevronRight,
+                          size: r.sp(20),
                           color: Colors.white,
                         ),
-                      ),
+                      ],
                     ),
-                    HGapPx(10),
-                    Icon(
-                      LucideIcons.ticket,
-                      size: r.sp(24),
-                      color: AppColors.brandOrange,
-                    ),
-                  ],
+                  ),
                 ),
               ),
               Padding(

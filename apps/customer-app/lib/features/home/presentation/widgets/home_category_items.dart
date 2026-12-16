@@ -76,8 +76,10 @@ List<HomeFolderTab> homeFolderTabs(
 ) {
   const images = {
     HomeTab.nearbyDeals: HomeCategoryAssets.nearbyDeals,
+    HomeTab.buySell: HomeCategoryAssets.buySell,
     HomeTab.topRated: HomeCategoryAssets.topRated,
     HomeTab.favourites: HomeCategoryAssets.favourites,
+    HomeTab.emergency: HomeCategoryAssets.emergency,
   };
   return [
     for (final tab in HomeTab.values)

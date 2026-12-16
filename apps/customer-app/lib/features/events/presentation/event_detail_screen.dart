@@ -1,17 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/payments/razorpay_checkout.dart';
+import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../../../core/theme/app_text.dart';
+import '../../../core/utils/maps_launcher.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../home/presentation/widgets/home_card_image.dart';
 import '../../onboarding/application/onboarding_provider.dart';
 import '../../profile/application/profile_provider.dart';
+import '../../profile/presentation/widgets/profile_widgets.dart';
 import '../application/events_provider.dart';
 import '../data/events_repository.dart';
+import 'events_filters.dart';
 
 class EventDetailScreen extends ConsumerWidget {
   const EventDetailScreen({super.key, required this.eventId, this.initial});
@@ -118,10 +127,9 @@ class _EventDetailBodyState extends ConsumerState<_EventDetailBody> {
         );
       }
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Ticket ${session.ticket.ticketCode} confirmed'),
-        ),
+      context.push(
+        AppRoutes.ticketDetailPath(session.ticket.id),
+        extra: session.ticket,
       );
     } catch (error) {
       if (!mounted) return;
@@ -138,96 +146,226 @@ class _EventDetailBodyState extends ConsumerState<_EventDetailBody> {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    return ListView(
-      padding: EdgeInsets.all(r.rw(16)),
+    final start = event.startsAt.toLocal();
+    final description = event.description?.trim() ?? '';
+    final address = event.address?.trim() ?? '';
+    final total = '₹${(event.unitPriceMinor * _quantity / 100).round()}';
+    final bookable = event.status == null || event.status == 'PUBLISHED';
+
+    return Column(
       children: [
-        Text(
-          event.title,
-          style: GoogleFonts.figtree(
-            fontSize: r.sp(22),
-            fontWeight: FontWeight.w800,
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.all(r.rw(16)),
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(r.radiusXl),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: _EventCover(imageUrl: event.imageUrl),
+                ),
+              ),
+              VGapPx(16),
+              Text(event.title, style: AppText.display(context)),
+              VGapPx(6),
+              Text(
+                event.statusLabel,
+                style: AppText.label(context, color: AppColors.brandOrange),
+              ),
+              VGapPx(16),
+              ProfileCard(
+                padding: EdgeInsets.symmetric(vertical: r.rw(6)),
+                child: Column(
+                  children: [
+                    _InfoRow(
+                      icon: LucideIcons.calendarDays,
+                      title: formatEventDateTime(start),
+                      subtitle: '${start.year}',
+                    ),
+                    const Divider(height: 1, color: AppColors.navySoft),
+                    _InfoRow(
+                      icon: LucideIcons.mapPin,
+                      title: event.venueName,
+                      subtitle: address.isEmpty ? event.city : address,
+                      trailing: LucideIcons.navigation,
+                      onTap: () => launchMapsDirections(
+                        latitude: event.latitude,
+                        longitude: event.longitude,
+                        query: mapsLocationQuery(
+                          name: event.venueName,
+                          address: event.address,
+                          locality: event.city,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (description.isNotEmpty) ...[
+                VGapPx(20),
+                Text('About', style: AppText.headline(context)),
+                VGapPx(6),
+                Text(
+                  description,
+                  style: AppText.body(context, color: AppColors.textSecondary),
+                ),
+              ],
+            ],
           ),
         ),
-        VGapPx(8),
-        Text(
-          event.statusLabel,
-          style: GoogleFonts.figtree(
-            fontSize: r.sp(12),
-            fontWeight: FontWeight.w700,
-            color: AppColors.homeNavActive,
-          ),
-        ),
-        VGapPx(8),
-        Text(
-          event.venueName,
-          style: GoogleFonts.figtree(
-            fontSize: r.sp(14),
-            color: AppColors.textSecondary,
-          ),
-        ),
-        if (event.address != null && event.address!.isNotEmpty) ...[
-          VGapPx(4),
-          Text(
-            event.address!,
-            style: GoogleFonts.figtree(
-              fontSize: r.sp(13),
-              color: AppColors.textMuted,
+        if (bookable)
+          Container(
+            padding: EdgeInsets.fromLTRB(
+              r.rw(16),
+              r.rw(10),
+              r.rw(16),
+              r.rw(10),
+            ),
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              border: Border(top: BorderSide(color: AppColors.navySoft)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(total, style: AppText.headline(context)),
+                          Text(
+                            '${event.priceLabel} per ticket',
+                            style: AppText.caption(context),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _QuantityStepper(
+                      quantity: _quantity,
+                      onChanged: (value) => setState(() => _quantity = value),
+                    ),
+                  ],
+                ),
+                VGapPx(10),
+                PrimaryButton(
+                  label: _quantity == 1
+                      ? 'Book 1 ticket'
+                      : 'Book $_quantity tickets',
+                  pill: true,
+                  isLoading: _buying,
+                  onPressed: _buy,
+                ),
+              ],
             ),
           ),
-        ],
-        VGapPx(8),
-        Text(
-          event.startsAt.toLocal().toString(),
-          style: GoogleFonts.figtree(
-            fontSize: r.sp(13),
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        if (event.description != null && event.description!.isNotEmpty) ...[
-          VGapPx(16),
-          Text(
-            event.description!,
-            style: GoogleFonts.figtree(
-              fontSize: r.sp(14),
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
-        VGapPx(20),
-        Text(
-          '${event.priceLabel} per ticket',
-          style: GoogleFonts.figtree(
-            fontSize: r.sp(16),
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        VGapPx(12),
-        Row(
+      ],
+    );
+  }
+}
+
+class _EventCover extends StatelessWidget {
+  const _EventCover({this.imageUrl});
+
+  final String? imageUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => HomeCardImage(
+        width: constraints.maxWidth,
+        height: constraints.maxHeight,
+        imageColor: AppColors.navySoft,
+        placeholderIcon: LucideIcons.ticket,
+        imageUrl: imageUrl,
+        borderRadius: BorderRadius.zero,
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final IconData? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: r.rw(14), vertical: r.rw(10)),
+        child: Row(
           children: [
-            IconButton(
-              onPressed: _quantity > 1
-                  ? () => setState(() => _quantity--)
-                  : null,
-              icon: const Icon(Icons.remove_circle_outline),
+            Icon(icon, size: r.sp(20), color: AppColors.navy),
+            HGapPx(14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: AppText.title(context)),
+                  if (subtitle != null && subtitle!.isNotEmpty)
+                    Text(subtitle!, style: AppText.caption(context)),
+                ],
+              ),
             ),
-            Text(
-              '$_quantity',
-              style: GoogleFonts.figtree(fontWeight: FontWeight.w700),
-            ),
-            IconButton(
-              onPressed: _quantity < 10
-                  ? () => setState(() => _quantity++)
-                  : null,
-              icon: const Icon(Icons.add_circle_outline),
-            ),
-            const Spacer(),
-            FilledButton(
-              onPressed: _buying ? null : _buy,
-              child: Text(_buying ? 'Buying…' : 'Buy tickets'),
-            ),
+            if (trailing != null)
+              Icon(trailing, size: r.sp(18), color: AppColors.brandOrange),
           ],
         ),
-      ],
+      ),
+    );
+  }
+}
+
+class _QuantityStepper extends StatelessWidget {
+  const _QuantityStepper({required this.quantity, required this.onChanged});
+
+  final int quantity;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.navySoft,
+        borderRadius: BorderRadius.circular(r.rw(30)),
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Fewer tickets',
+            onPressed: quantity > 1 ? () => onChanged(quantity - 1) : null,
+            icon: Icon(LucideIcons.minus, size: r.sp(18)),
+          ),
+          SizedBox(
+            width: r.rw(24),
+            child: Text(
+              '$quantity',
+              textAlign: TextAlign.center,
+              style: AppText.title(context),
+            ),
+          ),
+          IconButton(
+            tooltip: 'More tickets',
+            onPressed: quantity < 10 ? () => onChanged(quantity + 1) : null,
+            icon: Icon(LucideIcons.plus, size: r.sp(18)),
+          ),
+        ],
+      ),
     );
   }
 }

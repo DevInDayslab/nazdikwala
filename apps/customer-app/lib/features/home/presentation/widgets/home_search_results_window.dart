@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/config/platform_features.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/skeleton.dart';
@@ -187,9 +188,13 @@ class HomeSearchResultsWindow extends StatelessWidget {
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: EdgeInsets.symmetric(vertical: r.rh(6)),
-                  itemCount: results.length + (showPremiumUpsell ? 1 : 0),
+                  itemCount:
+                      results.length +
+                      (showPremiumUpsell && canBuyPremium ? 1 : 0),
                   separatorBuilder: (context, index) {
-                    if (showPremiumUpsell && index == results.length - 1) {
+                    if (showPremiumUpsell &&
+                        canBuyPremium &&
+                        index == results.length - 1) {
                       return const SizedBox.shrink();
                     }
                     return Divider(

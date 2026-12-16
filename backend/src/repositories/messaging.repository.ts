@@ -56,6 +56,84 @@ export class MessagingRepository {
     return rows[0]!;
   }
 
+  async findOrCreateP2p(firstUserId: string, secondUserId: string) {
+    await this.db
+      .insert(conversations)
+      .values({ type: "p2p", customerUserId: firstUserId, peerUserId: secondUserId })
+      .onConflictDoNothing();
+    const rows = await this.db
+      .select()
+      .from(conversations)
+      .where(
+        and(
+          eq(conversations.customerUserId, firstUserId),
+          eq(conversations.peerUserId, secondUserId),
+        ),
+      )
+      .limit(1);
+    return rows[0]!;
+  }
+
+  async setActiveListing(conversationId: string, listingId: string) {
+    await this.db
+      .update(conversations)
+      .set({ activeListingId: listingId })
+      .where(eq(conversations.id, conversationId));
+  }
+
+  async lastListingCard(conversationId: string) {
+    const rows = await this.db
+      .select()
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, conversationId),
+          eq(messages.messageType, "listing_card"),
+        ),
+      )
+      .orderBy(desc(messages.createdAt))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async listP2p(userId: string, limit = 50) {
+    const peerId = sql<string>`CASE WHEN ${conversations.customerUserId} = ${userId}
+      THEN ${conversations.peerUserId} ELSE ${conversations.customerUserId} END`;
+    const unreadCount = sql<number>`(
+      SELECT COUNT(*)::int
+      FROM ${messages} m
+      WHERE m.conversation_id = ${conversations.id}
+        AND m.sender_user_id IS DISTINCT FROM ${userId}
+        AND m.created_at > COALESCE(
+          CASE WHEN ${conversations.customerUserId} = ${userId}
+            THEN ${conversations.customerLastReadAt}
+            ELSE ${conversations.vendorLastReadAt} END,
+          'epoch'::timestamptz)
+    )`;
+    return this.db
+      .select({
+        id: conversations.id,
+        activeListingId: conversations.activeListingId,
+        lastMessagePreview: conversations.lastMessagePreview,
+        lastMessageAt: conversations.lastMessageAt,
+        peerId,
+        peerName: users.name,
+        peerImageUrl: users.profileImageUrl,
+        peerSince: users.createdAt,
+        unreadCount,
+      })
+      .from(conversations)
+      .innerJoin(users, sql`${users.id} = ${peerId}`)
+      .where(
+        and(
+          eq(conversations.type, "p2p"),
+          or(eq(conversations.customerUserId, userId), eq(conversations.peerUserId, userId)),
+        ),
+      )
+      .orderBy(desc(conversations.lastMessageAt))
+      .limit(limit);
+  }
+
   async updateConversationOrderContext(
     conversationId: string,
     orderId: string | null,
@@ -177,6 +255,8 @@ export class MessagingRepository {
     senderUserId: string | null;
     senderRole: "CUSTOMER" | "VENDOR" | "SYSTEM";
     body: string;
+    messageType?: "text" | "listing_card";
+    listingId?: string;
   }) {
     const rows = await this.db
       .insert(messages)

@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_responsive.dart';
+import '../../../marketplace/presentation/buy_sell_tab.dart';
 import 'home_discovery_tabs.dart';
 
 enum HomeTab {
   nearbyDeals('Nearby Deals'),
   topRated('Top Rated'),
-  favourites('Favourites');
+  buySell('Buy / Sell'),
+  favourites('Favourites'),
+  emergency('Emergency');
 
   const HomeTab(this.title);
   final String title;
@@ -64,7 +67,9 @@ class _HomeTabBodyState extends State<HomeTabBody> {
     return Padding(
       padding: EdgeInsets.only(top: context.r.rw(12), bottom: bottom),
       child: switch (tab) {
+        HomeTab.buySell => const BuySellTab(),
         HomeTab.topRated => const TopRatedTab(),
+        HomeTab.emergency => const EmergencyTab(),
         _ => const FavouritesTab(),
       },
     );

@@ -64,6 +64,15 @@ class MessagingHub {
     this.emit(this.vendorListeners.get(event.vendorId), event);
   }
 
+  /**
+   * P2P events are written per viewer, so they go to that user's inbox stream
+   * and to their own stream of the thread, never to the shared one.
+   */
+  publishToUser(userId: string, event: ConversationMessageEvent | ConversationReadEvent) {
+    this.emit(this.conversationListeners.get(`${event.conversationId}:${userId}`), event);
+    this.emit(this.customerListeners.get(userId), event);
+  }
+
   publishMessage(event: ConversationMessageEvent) {
     this.publish(event);
   }

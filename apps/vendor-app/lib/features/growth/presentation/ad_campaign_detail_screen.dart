@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/network/api_url_resolver.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../application/growth_ads_provider.dart';
+import '../domain/growth_ads.dart';
+import 'banner/banner_app_preview.dart';
 
 class AdCampaignDetailScreen extends ConsumerWidget {
   const AdCampaignDetailScreen({super.key, required this.campaignId});
@@ -18,6 +21,17 @@ class AdCampaignDetailScreen extends ConsumerWidget {
     final r = context.r;
     final analytics = ref.watch(campaignAnalyticsProvider(campaignId));
 
+    final campaign = ref
+        .watch(growthAdsProvider)
+        .asData
+        ?.value
+        .campaigns
+        .where((item) => item.id == campaignId)
+        .firstOrNull;
+    final picture = campaign?.adType == AdPromotionType.banner
+        ? ApiUrlResolver.resolve(campaign?.imageUrl)
+        : null;
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
@@ -27,11 +41,26 @@ class AdCampaignDetailScreen extends ConsumerWidget {
         ),
       ),
       body: analytics.when(
-        data: (data) => Padding(
+        data: (data) => SingleChildScrollView(
           padding: r.screenInsets(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (picture != null) ...[
+                BannerAppPreview(
+                  color: Color(
+                    int.parse(
+                      (campaign?.bannerColor ?? '#1A1F3D').replaceFirst(
+                        '#',
+                        'FF',
+                      ),
+                      radix: 16,
+                    ),
+                  ),
+                  banner: BannerPicture(source: picture),
+                ),
+                VGapPx(16),
+              ],
               _MetricTile(label: 'Impressions', value: '${data.impressions}'),
               _MetricTile(label: 'Clicks', value: '${data.clicks}'),
               _MetricTile(
@@ -44,7 +73,8 @@ class AdCampaignDetailScreen extends ConsumerWidget {
               ),
               _MetricTile(
                 label: 'Remaining budget',
-                value: '₹${(data.remainingBudgetMinor / 100).toStringAsFixed(0)}',
+                value:
+                    '₹${(data.remainingBudgetMinor / 100).toStringAsFixed(0)}',
               ),
               VGapPx(24),
               if (data.status == 'ACTIVE')
@@ -152,12 +182,14 @@ Future<void> _runAction(
     ref.invalidate(campaignAnalyticsProvider(campaignId));
     ref.invalidate(growthAdsProvider);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(success)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(success)));
   } catch (error) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error.toString())),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(error.toString())));
   }
 }
 

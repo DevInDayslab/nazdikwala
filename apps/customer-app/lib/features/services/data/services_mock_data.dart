@@ -28,7 +28,6 @@ abstract final class ServicesMockData {
     name: 'Ramesh Plumbing Services',
     rating: 4.8,
     reviewCount: 212,
-    experienceYears: 5,
     isAvailableToday: true,
     imageColor: Color(0xFF64748B),
     imageUrl:
@@ -40,7 +39,6 @@ abstract final class ServicesMockData {
     name: 'Amit Electrical Works',
     rating: 4.7,
     reviewCount: 164,
-    experienceYears: 8,
     isAvailableToday: true,
     imageColor: Color(0xFFCA8A04),
     imageUrl:
@@ -51,7 +49,6 @@ abstract final class ServicesMockData {
     name: 'Neha Stitch Studio',
     rating: 4.9,
     reviewCount: 98,
-    experienceYears: 6,
     isAvailableToday: false,
     imageColor: Color(0xFFDB2777),
     imageUrl:
@@ -62,7 +59,6 @@ abstract final class ServicesMockData {
     name: 'HomeChef by Kavita',
     rating: 4.6,
     reviewCount: 141,
-    experienceYears: 4,
     isAvailableToday: true,
     imageColor: Color(0xFFEA580C),
     imageUrl:
@@ -73,7 +69,6 @@ abstract final class ServicesMockData {
     name: 'Glow & Go Salon',
     rating: 4.8,
     reviewCount: 256,
-    experienceYears: 7,
     isAvailableToday: true,
     imageColor: Color(0xFF7C3AED),
     imageUrl:
@@ -207,13 +202,4 @@ abstract final class ServicesMockData {
       );
     });
   }
-
-  static const timeSlots = [
-    ServiceTimeSlot(label: '10:00 AM', isAvailable: true),
-    ServiceTimeSlot(label: '12:30 PM', isAvailable: true),
-    ServiceTimeSlot(label: '4:00 PM', isAvailable: true),
-    ServiceTimeSlot(label: '6:30 PM', isAvailable: true),
-    ServiceTimeSlot(label: '7:00 PM', isAvailable: true),
-    ServiceTimeSlot(label: '8:30 PM', isAvailable: true),
-  ];
 }

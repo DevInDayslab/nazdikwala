@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 Future<bool> launchPhoneCall(
@@ -10,13 +11,14 @@ Future<bool> launchPhoneCall(
     return false;
   }
 
-  final uri = Uri(scheme: 'tel', path: normalized);
-  if (!await canLaunchUrl(uri)) {
-    onError?.call('Could not open phone app');
-    return false;
+  // No canLaunchUrl check: it answers false for tel: unless the scheme is
+  // declared in the platform manifests, even on phones that can call.
+  var launched = false;
+  try {
+    launched = await launchUrl(Uri(scheme: 'tel', path: normalized));
+  } on PlatformException {
+    launched = false;
   }
-
-  final launched = await launchUrl(uri);
   if (!launched) {
     onError?.call('Could not open phone app');
   }

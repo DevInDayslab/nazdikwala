@@ -19,8 +19,10 @@ abstract final class HomeCategoryAssets {
   static const stay = '$_dir/bed.png';
   static const nearbyDeals = '$_dir/price-tag.png';
   static const globalSearch = '$_dir/globe-on-stand.png';
+  static const buySell = '$_dir/parcel-box.png';
   static const topRated = '$_dir/star.png';
   static const favourites = '$_dir/red-heart.png';
+  static const emergency = '$_dir/emergency-beacon.png';
   static const more = 'assets/images/home/category_more.png';
 }
 

@@ -44,7 +44,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     }
 
-    await select(2);
+    // Buy / Sell sits between Top Rated and Favourites.
+    await select(3);
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.byType(SavedList), findsOneWidget);
     expect(find.byType(HomeCategoryRow), findsNothing);

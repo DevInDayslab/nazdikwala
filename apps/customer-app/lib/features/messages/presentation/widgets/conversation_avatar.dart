@@ -116,6 +116,7 @@ String conversationKindLabel(ConversationKind kind) {
     ConversationKind.seller => 'Seller',
     ConversationKind.support => 'Support',
     ConversationKind.orderUpdate => 'Order',
+    ConversationKind.buySell => 'Buy & Sell',
   };
 }
 
@@ -124,6 +125,7 @@ Color conversationKindColor(ConversationKind kind) {
     ConversationKind.seller => AppColors.homeNavActive,
     ConversationKind.support => const Color(0xFF7C3AED),
     ConversationKind.orderUpdate => AppColors.brandOrange,
+    ConversationKind.buySell => AppColors.success,
   };
 }
 
@@ -132,5 +134,6 @@ Color conversationKindBgColor(ConversationKind kind) {
     ConversationKind.seller => AppColors.homeNavActive.withValues(alpha: 0.1),
     ConversationKind.support => const Color(0xFFF5F3FF),
     ConversationKind.orderUpdate => AppColors.warningBg,
+    ConversationKind.buySell => AppColors.successBg,
   };
 }

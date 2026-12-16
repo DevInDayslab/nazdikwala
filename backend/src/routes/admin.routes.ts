@@ -56,6 +56,7 @@ import {
   orderIdParamsSchema,
   reportIdParamsSchema,
   reportResolveBodySchema,
+  storyIdParamsSchema,
   userIdParamsSchema,
   vendorIdParamsSchema,
 } from "../validators/index.js";
@@ -916,6 +917,28 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     },
   );
 
+  app.delete(
+    "/admin/stories/:storyId",
+    { preHandler: [...adminAuth, validateParams(storyIdParamsSchema)] },
+    async (request) => {
+      const { storyId } = request.params as { storyId: string };
+      return services.admin.removeStory(storyId);
+    },
+  );
+
+  app.get("/admin/listings/under-review", { preHandler: adminAuth }, async () => ({
+    data: await services.listing.listUnderReview(),
+  }));
+
+  app.post("/admin/listings/:listingId/moderate", { preHandler: adminAuth }, async (request) => {
+    const { listingId } = request.params as { listingId: string };
+    const { action } = request.body as { action?: string };
+    if (action !== "approve" && action !== "remove") {
+      throw badRequest("action must be approve or remove");
+    }
+    return services.listing.moderate(listingId, action);
+  });
+
   app.get(
     "/admin/settings",
     { preHandler: adminAuth },
@@ -1004,6 +1027,22 @@ export async function registerWebhookRoutes(app: FastifyInstance) {
     } catch (error) {
       request.log.error({ err: error }, "razorpay webhook failed");
       return reply.status(400).send({ error: "Webhook processing failed" });
+    }
+  });
+
+  // App Store Server Notifications V2. The payload is only a hint: the service
+  // re-reads the transaction from Apple before changing anything.
+  app.post("/webhooks/apple", async (request, reply) => {
+    const signedPayload = (request.body as { signedPayload?: unknown })
+      ?.signedPayload;
+    if (typeof signedPayload !== "string" || !signedPayload) {
+      return reply.status(400).send({ error: "Missing signedPayload" });
+    }
+    try {
+      return await services.subscription.handleAppleNotification(signedPayload);
+    } catch (error) {
+      request.log.error({ err: error }, "apple notification failed");
+      return reply.status(500).send({ error: "Notification failed" });
     }
   });
 

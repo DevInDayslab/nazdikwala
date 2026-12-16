@@ -343,7 +343,10 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
                         onTap: _openSearch,
                         onSubmitted: _searchFor,
                       ),
-                      extent: ExploreHeaderDelegate.extentFor(context),
+                      extent: ExploreHeaderDelegate.extentFor(
+                        context,
+                        withTabs: true,
+                      ),
                     ),
                   ),
                   SliverToBoxAdapter(

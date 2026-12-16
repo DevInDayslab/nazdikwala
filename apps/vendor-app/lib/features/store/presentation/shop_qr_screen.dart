@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
-import '../../../core/widgets/app_logo.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../domain/shop_qr.dart';
+import 'shop_poster.dart';
+import 'shop_poster_export.dart';
 
-class ShopQrScreen extends StatelessWidget {
+class ShopQrScreen extends StatefulWidget {
   ShopQrScreen({
     super.key,
     ShopQr? shopQr,
@@ -23,40 +23,85 @@ class ShopQrScreen extends StatelessWidget {
   final VoidCallback? onDownloadPdf;
   final VoidCallback? onShare;
 
+  @override
+  State<ShopQrScreen> createState() => _ShopQrScreenState();
+}
+
+class _ShopQrScreenState extends State<ShopQrScreen> {
+  final _posterKey = GlobalKey();
+  var _busy = false;
+
+  ShopQr get shopQr => widget.shopQr;
+
   void _handleBack(BuildContext context) {
-    if (onBack != null) {
-      onBack!();
+    if (widget.onBack != null) {
+      widget.onBack!();
       return;
     }
     Navigator.of(context).maybePop();
   }
 
-  void _handleDownloadPdf(BuildContext context) {
-    if (onDownloadPdf != null) {
-      onDownloadPdf!();
+  Future<void> _export(
+    Future<void> Function(Rect? origin) action,
+    VoidCallback? override,
+  ) async {
+    if (override != null) {
+      override();
       return;
     }
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final box = context.findRenderObject() as RenderBox?;
+      await action(
+        box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not prepare the poster. Please try again.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _handleDownloadPdf(BuildContext context) => _export(
+    (origin) =>
+        ShopPosterExport.sharePdf(_posterKey, shopQr, shareOrigin: origin),
+    widget.onDownloadPdf,
+  );
+
+  Future<void> _handleSave() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    var saved = false;
+    try {
+      await ShopPosterExport.saveToGallery(_posterKey, shopQr);
+      saved = true;
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() => _busy = false);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Download PDF coming soon'),
+      SnackBar(
+        content: Text(
+          saved
+              ? 'Saved to your photos'
+              : 'Could not save. Allow photo access and try again.',
+        ),
         behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
-  void _handleShare(BuildContext context) {
-    if (onShare != null) {
-      onShare!();
-      return;
-    }
-    Clipboard.setData(ClipboardData(text: shopQr.qrPayload));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Copied ${shopQr.shopId} shop link'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
+  void _handleShare(BuildContext context) => _export(
+    (origin) =>
+        ShopPosterExport.shareImage(_posterKey, shopQr, shareOrigin: origin),
+    widget.onShare,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -107,17 +152,61 @@ class ShopQrScreen extends StatelessWidget {
                   padding: r.screenPadding,
                   child: Column(
                     children: [
-                      const Spacer(flex: 2),
-                      _ShopQrCard(shopQr: shopQr),
-                      const Spacer(flex: 3),
+                      Expanded(
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.contain,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(20),
+                              child: RepaintBoundary(
+                                key: _posterKey,
+                                child: ShopPoster(shopQr: shopQr),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      VGapPx(16),
                       Row(
                         children: [
                           Expanded(
                             child: SizedBox(
                               height: r.rh(54),
                               child: OutlinedButton(
+                                key: const Key('shop_qr_save_image'),
+                                onPressed: _busy ? null : () => _handleSave(),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.textPrimary,
+                                  backgroundColor: AppColors.surface,
+                                  side: const BorderSide(
+                                    color: AppColors.border,
+                                    width: 1.2,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      r.rw(14),
+                                    ),
+                                  ),
+                                ),
+                                child: Text(
+                                  'Save image',
+                                  style: GoogleFonts.inter(
+                                    fontSize: r.sp(15),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          HGapPx(12),
+                          Expanded(
+                            child: SizedBox(
+                              height: r.rh(54),
+                              child: OutlinedButton(
                                 key: const Key('shop_qr_download_pdf'),
-                                onPressed: () => _handleDownloadPdf(context),
+                                onPressed: _busy
+                                    ? null
+                                    : () => _handleDownloadPdf(context),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: AppColors.textPrimary,
                                   backgroundColor: AppColors.surface,
@@ -141,34 +230,31 @@ class ShopQrScreen extends StatelessWidget {
                               ),
                             ),
                           ),
-                          HGapPx(12),
-                          Expanded(
-                            child: SizedBox(
-                              height: r.rh(54),
-                              child: ElevatedButton(
-                                key: const Key('shop_qr_share'),
-                                onPressed: () => _handleShare(context),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.brandOrange,
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      r.rw(14),
-                                    ),
-                                  ),
-                                ),
-                                child: Text(
-                                  'Share',
-                                  style: GoogleFonts.inter(
-                                    fontSize: r.sp(15),
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
+                        ],
+                      ),
+                      VGapPx(12),
+                      SizedBox(
+                        width: double.infinity,
+                        height: r.rh(54),
+                        child: ElevatedButton(
+                          key: const Key('shop_qr_share'),
+                          onPressed: _busy ? null : () => _handleShare(context),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.brandOrange,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(r.rw(14)),
                             ),
                           ),
-                        ],
+                          child: Text(
+                            'Share',
+                            style: GoogleFonts.inter(
+                              fontSize: r.sp(15),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                       ),
                       VGapPx(20),
                     ],
@@ -213,88 +299,6 @@ class _CircularBackButton extends StatelessWidget {
             color: AppColors.textPrimary,
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ShopQrCard extends StatelessWidget {
-  const _ShopQrCard({required this.shopQr});
-
-  final ShopQr shopQr;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    final qrSize = r.rw(220);
-
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(r.rw(28), r.rh(28), r.rw(28), r.rh(32)),
-      decoration: BoxDecoration(
-        color: AppColors.vendorDark,
-        borderRadius: BorderRadius.circular(r.rw(28)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppLogo(size: r.sp(40)),
-          VGapPx(22),
-          Container(
-            width: qrSize,
-            height: qrSize,
-            padding: EdgeInsets.all(r.rw(12)),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(r.rw(8)),
-            ),
-            child: QrImageView(
-              key: const Key('shop_qr_image'),
-              data: shopQr.qrPayload,
-              version: QrVersions.auto,
-              backgroundColor: Colors.white,
-              eyeStyle: const QrEyeStyle(
-                eyeShape: QrEyeShape.square,
-                color: AppColors.vendorDark,
-              ),
-              dataModuleStyle: const QrDataModuleStyle(
-                dataModuleShape: QrDataModuleShape.square,
-                color: AppColors.vendorDark,
-              ),
-            ),
-          ),
-          VGapPx(22),
-          Text(
-            shopQr.shopName,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
-              fontSize: r.sp(18),
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
-          ),
-          VGapPx(14),
-          Text(
-            'SHOP ID',
-            style: GoogleFonts.inter(
-              fontSize: r.sp(11),
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1.2,
-              color: AppColors.vendorDarkTextMuted,
-            ),
-          ),
-          VGapPx(6),
-          Text(
-            shopQr.shopId,
-            key: const Key('shop_qr_shop_id'),
-            style: GoogleFonts.inter(
-              fontSize: r.sp(22),
-              fontWeight: FontWeight.w800,
-              color: AppColors.brandOrange,
-              letterSpacing: 0.4,
-            ),
-          ),
-        ],
       ),
     );
   }

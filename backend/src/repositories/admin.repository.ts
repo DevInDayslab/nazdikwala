@@ -339,6 +339,8 @@ export class AdminRepository {
         or(
           eq(orders.paymentStatus, "DISPUTED"),
           eq(orders.orderStatus, "DISPUTED"),
+          // Disputes on already-paid orders leave the order status alone.
+          sql`exists (select 1 from order_disputes d where d.order_id = ${orders.id} and d.status = 'OPEN')`,
         ),
       )
       .orderBy(desc(orders.createdAt))

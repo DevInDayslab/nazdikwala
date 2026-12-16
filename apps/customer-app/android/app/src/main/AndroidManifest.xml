@@ -33,6 +33,28 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Shared shop and product links (App Links). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="www.gloxal.com"/>
+                <data android:pathPrefix="/shops/"/>
+                <data android:pathPrefix="/products/"/>
+                <data android:pathPrefix="/GX-"/>
+                <data android:pathPrefix="/NW-"/>
+                <data android:pathPrefix="/p/"/>
+                <data android:pathPrefix="/b/"/>
+                <data android:pathPrefix="/posts/"/>
+            </intent-filter>
+            <!-- "Open in app" button on the website. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="gloxal"/>
+            </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

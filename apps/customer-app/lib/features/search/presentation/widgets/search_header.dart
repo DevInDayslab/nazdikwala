@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../messages/presentation/widgets/messages_icon_button.dart';
+import '../../../profile/presentation/premium_gate.dart';
 
 class SearchHeader extends StatelessWidget {
   const SearchHeader({super.key, required this.city, this.onLocationTap});
@@ -23,6 +24,7 @@ class SearchHeader extends StatelessWidget {
           Expanded(
             child: _LocationLabel(city: city, onTap: onLocationTap),
           ),
+          const PremiumHeaderButton(),
           const MessagesIconButton(),
         ],
       ),

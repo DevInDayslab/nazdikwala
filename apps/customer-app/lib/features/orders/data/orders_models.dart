@@ -417,17 +417,23 @@ class OrderDispute {
     required this.id,
     required this.status,
     required this.reason,
+    this.createdAt,
+    this.resolutionNotes,
   });
 
   final String id;
   final String status;
   final String reason;
+  final DateTime? createdAt;
+  final String? resolutionNotes;
 
   factory OrderDispute.fromJson(Map<String, dynamic> json) {
     return OrderDispute(
       id: json['id'] as String? ?? '',
       status: json['status'] as String? ?? '',
       reason: json['reason'] as String? ?? '',
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
+      resolutionNotes: json['resolutionNotes'] as String?,
     );
   }
 }

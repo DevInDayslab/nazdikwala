@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../config/device_config.dart';
 import '../network/api_availability.dart';
 import '../network/api_client.dart';
 import '../network/api_connectivity_recovery.dart';
@@ -46,12 +46,17 @@ class _ApiOfflineBannerHostState extends ConsumerState<ApiOfflineBannerHost>
   @override
   Widget build(BuildContext context) {
     ref.watch(apiConnectivityRecoveryProvider);
-    // Keep [child] (the navigator) in a fixed slot. Toggling a sibling
-    // above it reparents overlays and trips InheritedElement._dependents.
-    return Column(
+    // [child] (the navigator) keeps a fixed slot: reparenting it trips
+    // InheritedElement._dependents.
+    return Stack(
       children: [
-        const _ApiOfflineBannerSlot(),
-        Expanded(child: widget.child),
+        widget.child,
+        Positioned(
+          left: 16,
+          right: 16,
+          bottom: MediaQuery.paddingOf(context).bottom + 72,
+          child: const _ApiOfflineBannerSlot(),
+        ),
       ],
     );
   }
@@ -138,54 +143,56 @@ class _ApiOfflineBannerState extends ConsumerState<ApiOfflineBanner> {
   Widget build(BuildContext context) {
     return Material(
       key: const Key('api_offline_banner'),
-      color: AppColors.errorBg,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      apiUnreachableMessage,
-                      style: const TextStyle(
-                        color: AppColors.error,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                        height: 1.3,
-                      ),
+      color: AppColors.vendorDark,
+      elevation: 6,
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+        child: Row(
+          children: [
+            const Icon(
+              LucideIcons.wifiOff,
+              size: 22,
+              color: AppColors.brandOrange,
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'No connection',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
                     ),
-                    if (DeviceConfig.isLocalDevApi) ...[
-                      const SizedBox(height: 2),
-                      const Text(
-                        'Keep the backend running, then tap Retry.',
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 12,
-                          height: 1.3,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+                  ),
+                  Text(
+                    "Can't reach Gloxal right now",
+                    style: TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              TextButton(
-                key: const Key('api_offline_retry'),
-                onPressed: _probing ? null : _retry,
-                child: _probing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Retry'),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              key: const Key('api_offline_retry'),
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: AppColors.vendorDark,
+                minimumSize: const Size(72, 40),
               ),
-            ],
-          ),
+              onPressed: _probing ? null : _retry,
+              child: _probing
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Retry'),
+            ),
+          ],
         ),
       ),
     );

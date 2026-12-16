@@ -12,6 +12,7 @@ import 'package:customer_app/features/search/data/search_models.dart';
 import 'package:customer_app/features/home/presentation/widgets/home_bottom_nav.dart';
 import 'package:customer_app/features/search/presentation/search_screen.dart';
 import 'package:customer_app/features/shell/application/customer_main_tab_provider.dart';
+import 'package:customer_app/features/stories/data/stories.dart';
 import 'package:customer_app/features/search/presentation/widgets/explore_grid.dart';
 import 'package:customer_app/features/search/presentation/widgets/explore_feed_widgets.dart';
 import 'package:flutter/material.dart';
@@ -51,6 +52,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          storiesProvider.overrideWith((ref, following) async => const []),
           messagesUnreadBadgeProvider.overrideWith((ref) => 0),
           sharedPreferencesProvider.overrideWithValue(prefs),
           customerMainTabIndexProvider.overrideWith(
@@ -198,6 +200,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          storiesProvider.overrideWith((ref, following) async => const []),
           messagesUnreadBadgeProvider.overrideWith((ref) => 0),
           sharedPreferencesProvider.overrideWithValue(prefs),
           customerMainTabIndexProvider.overrideWith(

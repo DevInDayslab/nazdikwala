@@ -1,3 +1,5 @@
+import '../../marketplace/data/listing_models.dart';
+
 abstract class MessagesRepository {
   Future<List<ApiConversationSummary>> listConversations();
 
@@ -35,6 +37,11 @@ class ApiConversationSummary {
     this.peerIsOnline = false,
     this.shopIsOpen = true,
     this.vendorPhone,
+    this.peerUserId,
+    this.listing,
+    this.canSend = true,
+    this.blockedByMe = false,
+    this.peerDetails,
   });
 
   final String id;
@@ -52,6 +59,11 @@ class ApiConversationSummary {
   final bool peerIsOnline;
   final bool shopIsOpen;
   final String? vendorPhone;
+  final String? peerUserId;
+  final ListingSummary? listing;
+  final bool canSend;
+  final bool blockedByMe;
+  final String? peerDetails;
 }
 
 class ApiConversationDetail {
@@ -66,6 +78,11 @@ class ApiConversationDetail {
     this.peerIsOnline = false,
     this.shopIsOpen = true,
     this.vendorPhone,
+    this.peerUserId,
+    this.listing,
+    this.canSend = true,
+    this.blockedByMe = false,
+    this.peerDetails,
   });
 
   final String id;
@@ -78,6 +95,11 @@ class ApiConversationDetail {
   final bool peerIsOnline;
   final bool shopIsOpen;
   final String? vendorPhone;
+  final String? peerUserId;
+  final ListingSummary? listing;
+  final bool canSend;
+  final bool blockedByMe;
+  final String? peerDetails;
 }
 
 class ApiChatMessage {
@@ -89,6 +111,7 @@ class ApiChatMessage {
     required this.timeLabel,
     required this.isRead,
     this.mediaUrl,
+    this.listing,
   });
 
   final String id;
@@ -98,4 +121,5 @@ class ApiChatMessage {
   final String timeLabel;
   final bool isRead;
   final String? mediaUrl;
+  final ListingSummary? listing;
 }

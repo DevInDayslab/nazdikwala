@@ -71,6 +71,8 @@ export class FcmService {
     title: string;
     body: string;
     data?: Record<string, string>;
+    /** Deliver to this Android app only; other apps' tokens are refused. */
+    androidPackage?: string;
   }) {
     const tokens = input.tokens.filter(
       (token) => token.length >= 10 && !token.startsWith("local-"),
@@ -100,6 +102,9 @@ export class FcmService {
                 body: input.body,
               },
               data: input.data,
+              ...(input.androidPackage
+                ? { android: { restricted_package_name: input.androidPackage } }
+                : {}),
             },
           }),
         },

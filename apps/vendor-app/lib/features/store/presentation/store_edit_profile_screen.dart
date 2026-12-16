@@ -236,7 +236,7 @@ class _StoreEditProfileScreenState extends State<StoreEditProfileScreen> {
                             _ProfileMediaRow(
                               key: const Key('store_edit_profile_banner'),
                               icon: LucideIcons.image,
-                              label: 'Store banner',
+                              label: 'Shop background',
                               onTap: _saving ? null : widget.onChangeBanner,
                             ),
                             Divider(
@@ -294,7 +294,9 @@ class _StoreEditProfileScreenState extends State<StoreEditProfileScreen> {
                     VGapPx(4),
                     TextButton(
                       key: const Key('store_edit_profile_delete'),
-                      onPressed: _saving || _deleting ? null : _confirmDeleteAccount,
+                      onPressed: _saving || _deleting
+                          ? null
+                          : _confirmDeleteAccount,
                       child: _deleting
                           ? SizedBox(
                               height: r.rh(22),

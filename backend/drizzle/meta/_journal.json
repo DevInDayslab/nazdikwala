@@ -337,6 +337,62 @@
       "when": 1792000000000,
       "tag": "0047_home_banners",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1793000000000,
+      "tag": "0048_stories",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1794000000000,
+      "tag": "0049_product_short_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1795000000000,
+      "tag": "0050_buy_sell",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796000000000,
+      "tag": "0051_posts",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1797000000000,
+      "tag": "0052_story_overlays",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1797100000000,
+      "tag": "0053_homepage_banner_ad",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797200000000,
+      "tag": "0054_vendor_cover_media",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797300000000,
+      "tag": "0055_ad_design",
+      "breakpoints": true
     }
   ]
 }

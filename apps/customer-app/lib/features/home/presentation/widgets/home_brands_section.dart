@@ -1,7 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/routing/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_text.dart';
@@ -21,47 +23,6 @@ class HomeBrandsSection extends StatelessWidget {
   final List<HomeBrand> brands;
   final ValueChanged<String> onBrandTap;
 
-  void _showAll(BuildContext context) {
-    final r = context.r;
-    final tile = (MediaQuery.sizeOf(context).width - r.rw(68)) / 4;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.surface,
-      showDragHandle: true,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(r.rw(24))),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(r.rw(16), 0, r.rw(16), r.rw(16)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('All brands', style: AppText.headline(context)),
-              VGapPx(14),
-              Wrap(
-                spacing: r.rw(12),
-                runSpacing: r.rw(12),
-                children: [
-                  for (final brand in brands)
-                    _BrandChip(
-                      brand: brand,
-                      width: tile,
-                      onTap: () {
-                        Navigator.of(sheetContext).pop();
-                        onBrandTap(brand.name);
-                      },
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final r = context.r;
@@ -73,9 +34,10 @@ class HomeBrandsSection extends StatelessWidget {
         HomeSectionHeader(
           icon: LucideIcons.tag,
           title: 'Shop by Brands',
-          // All eight fit in the grid; more open in a sheet.
-          actionLabel: 'View all',
-          onSeeAll: brands.length > 8 ? () => _showAll(context) : null,
+          // One row here; the rest are on the Brands page.
+          onSeeAll: brands.length > 4
+              ? () => context.push(AppRoutes.brands)
+              : null,
         ),
         VGapPx(12),
         Padding(
@@ -88,8 +50,8 @@ class HomeBrandsSection extends StatelessWidget {
                 spacing: gap,
                 runSpacing: r.rw(14),
                 children: [
-                  for (final brand in brands.take(8))
-                    _BrandChip(
+                  for (final brand in brands.take(4))
+                    BrandChip(
                       brand: brand,
                       width: tile,
                       onTap: () => onBrandTap(brand.name),
@@ -104,8 +66,9 @@ class HomeBrandsSection extends StatelessWidget {
   }
 }
 
-class _BrandChip extends StatelessWidget {
-  const _BrandChip({
+class BrandChip extends StatelessWidget {
+  const BrandChip({
+    super.key,
     required this.brand,
     required this.width,
     required this.onTap,
@@ -125,11 +88,15 @@ class _BrandChip extends StatelessWidget {
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final radius = BorderRadius.circular(r.rw(16));
 
+    // Shrinks to fit: the network logo's box is narrower than most names.
     final fallback = Center(
-      child: Text(
-        brand.name,
-        maxLines: 1,
-        style: AppText.label(context, color: AppColors.navy),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          brand.name,
+          maxLines: 1,
+          style: AppText.label(context, color: AppColors.navy),
+        ),
       ),
     );
 
@@ -138,8 +105,14 @@ class _BrandChip extends StatelessWidget {
       child: Column(
         children: [
           Material(
-            color: AppColors.tile,
-            borderRadius: radius,
+            // Site icons come on white, so their tile is white with a rim.
+            color: brand.logoAsset == null ? AppColors.surface : AppColors.tile,
+            shape: RoundedRectangleBorder(
+              borderRadius: radius,
+              side: brand.logoAsset == null
+                  ? const BorderSide(color: AppColors.border)
+                  : BorderSide.none,
+            ),
             child: InkWell(
               key: ValueKey('home-brand-${brand.name}'),
               borderRadius: radius,
@@ -154,6 +127,7 @@ class _BrandChip extends StatelessWidget {
                           width: logoWidth,
                           height: logoHeight,
                           fit: BoxFit.contain,
+                          color: brand.color,
                           cacheWidth: cachePx(logoWidth, dpr),
                           errorBuilder: (_, _, _) => fallback,
                         )

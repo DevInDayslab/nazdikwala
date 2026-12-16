@@ -30,6 +30,9 @@ export const users = pgTable("users", {
   orderUpdatesEnabled: boolean("order_updates_enabled").notNull().default(true),
   offersEnabled: boolean("offers_enabled").notNull().default(true),
   smsAlertsEnabled: boolean("sms_alerts_enabled").notNull().default(false),
+  marketplaceTermsAcceptedAt: timestamp("marketplace_terms_accepted_at", {
+    withTimezone: true,
+  }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

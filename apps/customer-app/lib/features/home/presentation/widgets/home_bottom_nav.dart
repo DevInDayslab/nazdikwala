@@ -1,13 +1,14 @@
 import 'package:cupertino_native/cupertino_native.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/routing/popup_observer.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../search/presentation/voice_search_sheet.dart';
+import 'late_night_button.dart';
 import 'late_night_intro.dart';
 
 enum HomeNavItem { home, search, categories, orders, profile }
@@ -151,12 +152,19 @@ class _NativeIosNavState extends State<_NativeIosNav> {
                 // Fixed: the plugin starts at 50 then grows to the native
                 // 83 once measured, which made the whole bar jump.
                 height: viewHeight,
-                currentIndex: widget.onSubPage || index < 0 ? -1 : index,
+                // On Explore too: the plugin drops a tap on the tab it thinks is
+                // current, and Explore needs that tap to scroll back to the top.
+                currentIndex:
+                    widget.onSubPage ||
+                        index < 0 ||
+                        widget.selected == HomeNavItem.search
+                    ? -1
+                    : index,
                 tint: AppColors.navy,
                 onTap: _onTap,
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 12),
             // Separate native glass circle: an action, not a tab.
             // The native view leaves empty space around its glass pill;
             // pull the circle into it so the gap matches the reference and
@@ -214,31 +222,16 @@ class _CustomNav extends StatelessWidget {
     final r = context.r;
     final height = r.rw(_barHeight);
 
+    // Cupertino glyphs matching the SF Symbols on the native iOS bar.
     const items = [
-      NavItemData(
-        HomeNavItem.home,
-        LucideIcons.house,
-        Icons.home_rounded,
-        'Home',
-      ),
-      NavItemData(
-        HomeNavItem.search,
-        LucideIcons.compass,
-        Icons.explore_rounded,
-        'Explore',
-      ),
+      NavItemData(HomeNavItem.home, CupertinoIcons.house_fill, 'Home'),
+      NavItemData(HomeNavItem.search, CupertinoIcons.compass, 'Explore'),
       NavItemData(
         HomeNavItem.categories,
-        LucideIcons.layoutGrid,
-        Icons.grid_view_rounded,
+        CupertinoIcons.square_grid_2x2,
         'Categories',
       ),
-      NavItemData(
-        HomeNavItem.orders,
-        LucideIcons.shoppingBag,
-        Icons.shopping_bag_rounded,
-        'Orders',
-      ),
+      NavItemData(HomeNavItem.orders, CupertinoIcons.bag, 'Orders'),
     ];
 
     return SafeArea(
@@ -270,12 +263,18 @@ class _CustomNav extends StatelessWidget {
                   ),
                 ),
               ),
-              HGapPx(8),
+              const SizedBox(width: 12),
               _IntroTrigger(
                 onNavigate: onLateNightTap,
                 animate: !lateNightOpen,
-                builder: (play) =>
-                    _LateNightButton(height: height, onTap: play),
+                builder: (play) => DecoratedBox(
+                  // Lifted like the dock beside it.
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    boxShadow: _dockShadow,
+                  ),
+                  child: LateNightButton(size: height, onTap: play),
+                ),
               ),
             ],
           ),
@@ -286,13 +285,16 @@ class _CustomNav extends StatelessWidget {
 }
 
 class NavItemData {
-  const NavItemData(this.tab, this.icon, this.activeIcon, this.label);
+  const NavItemData(this.tab, this.icon, this.label);
 
   final HomeNavItem tab;
   final IconData icon;
-  final IconData activeIcon;
   final String label;
 }
+
+const _dockShadow = [
+  BoxShadow(color: AppColors.cardShadow, blurRadius: 20, offset: Offset(0, 6)),
+];
 
 class _Glass extends StatelessWidget {
   const _Glass({required this.borderRadius, required this.child});
@@ -307,13 +309,7 @@ class _Glass extends StatelessWidget {
         borderRadius: borderRadius,
         color: Colors.white.withValues(alpha: 0.96),
         border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.cardShadow,
-            blurRadius: 20,
-            offset: Offset(0, 6),
-          ),
-        ],
+        boxShadow: _dockShadow,
       ),
       child: child,
     );
@@ -347,15 +343,7 @@ class _NavItem extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
-              child: Icon(
-                isSelected ? data.activeIcon : data.icon,
-                key: ValueKey(isSelected),
-                size: r.sp(isSelected ? 24 : 22),
-                color: color,
-              ),
-            ),
+            Icon(data.icon, size: r.sp(23), color: color),
             VGapPx(3),
             FittedBox(
               fit: BoxFit.scaleDown,
@@ -371,48 +359,6 @@ class _NavItem extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _LateNightButton extends StatelessWidget {
-  const _LateNightButton({required this.height, this.onTap});
-
-  final double height;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-    return SizedBox.square(
-      dimension: height,
-      child: Material(
-        color: AppColors.navy,
-        shape: const CircleBorder(),
-        elevation: 0,
-        child: InkWell(
-          key: const Key('home-late-night-pill'),
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.nightlight_round, size: r.sp(20), color: Colors.white),
-              VGapPx(2),
-              Text(
-                'Late Night',
-                maxLines: 1,
-                style: GoogleFonts.figtree(
-                  fontSize: r.sp(8.5),
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                  height: 1.1,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

@@ -186,6 +186,14 @@ export class ProfileService {
 export class ProductService {
   constructor(private readonly repos: Repositories) {}
 
+  /** Resolves a share-link code, forgiving lowercase and look-alike letters. */
+  async getProductIdByShortCode(code: string) {
+    const normalized = code.toUpperCase().replace(/[IL]/g, "1").replace(/O/g, "0");
+    const id = await this.repos.product.findIdByShortCode(normalized);
+    if (!id) throw notFound("Product not found");
+    return { id };
+  }
+
   async getProduct(
     productId: string,
     options: {

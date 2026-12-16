@@ -8,7 +8,7 @@ import '../../../../core/theme/app_text.dart';
 class HomeSectionHeader extends StatelessWidget {
   const HomeSectionHeader({
     super.key,
-    required this.icon,
+    this.icon,
     required this.title,
     this.subtitle,
     this.onSeeAll,
@@ -16,7 +16,7 @@ class HomeSectionHeader extends StatelessWidget {
     this.padding,
   });
 
-  final IconData icon;
+  final IconData? icon;
   final String title;
   final String? subtitle;
   final VoidCallback? onSeeAll;
@@ -31,8 +31,10 @@ class HomeSectionHeader extends StatelessWidget {
       padding: padding ?? r.homePadding.copyWith(top: 0, bottom: 0),
       child: Row(
         children: [
-          Icon(icon, size: r.sp(22), color: AppColors.brandOrange),
-          HGapPx(8),
+          if (icon != null) ...[
+            Icon(icon, size: r.sp(22), color: AppColors.brandOrange),
+            HGapPx(8),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

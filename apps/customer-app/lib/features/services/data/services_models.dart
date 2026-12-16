@@ -20,18 +20,16 @@ class ServiceProvider {
     required this.isAvailableToday,
     required this.imageColor,
     this.id = '',
-    this.experienceYears,
-    this.completedOrdersCount = 0,
     this.imageUrl,
     this.phone,
+    this.categoryLabel,
   });
 
   final String id;
+  final String? categoryLabel;
   final String name;
   final double rating;
   final int reviewCount;
-  final int? experienceYears;
-  final int completedOrdersCount;
   final bool isAvailableToday;
   final Color imageColor;
   final String? imageUrl;
