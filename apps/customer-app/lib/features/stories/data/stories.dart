@@ -137,7 +137,8 @@ final storiesProvider = FutureProvider.autoDispose
           ShopStories.fromJson(item as Map<String, dynamic>),
       ];
       // Debug builds only: sample stories so the strip and viewer can be judged.
-      if (kDebugMode && shops.isEmpty) return _demoStories();
+      // Never on Following: samples there would read as followed shops.
+      if (kDebugMode && !following && shops.isEmpty) return _demoStories();
       _prefetchPhotos(shops);
       return shops;
     });

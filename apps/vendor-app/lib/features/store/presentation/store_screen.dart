@@ -23,6 +23,7 @@ enum StoreMenuItem {
   paymentFulfillment,
   riders,
   bookings,
+  reviews,
   postJob,
   postedJobs,
   stories,
@@ -165,6 +166,17 @@ class StoreScreen extends StatelessWidget {
                                 iconBackground: const Color(0xFFF3E8FF),
                                 onTap: () =>
                                     onMenuItemTap?.call(StoreMenuItem.bookings),
+                              ),
+                              VGapPx(10),
+                              _StoreMenuTile(
+                                key: const Key('store_menu_reviews'),
+                                title: 'Ratings & reviews',
+                                subtitle: 'What customers say about your shop',
+                                icon: LucideIcons.star,
+                                iconColor: const Color(0xFFD97706),
+                                iconBackground: const Color(0xFFFFF7ED),
+                                onTap: () =>
+                                    onMenuItemTap?.call(StoreMenuItem.reviews),
                               ),
                             ],
                           ),

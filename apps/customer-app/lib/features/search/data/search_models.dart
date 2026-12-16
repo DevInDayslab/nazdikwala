@@ -54,6 +54,7 @@ class SearchResultItem {
     this.productId,
     this.shopId,
     this.adId,
+    this.category,
   });
 
   final String name;
@@ -71,6 +72,9 @@ class SearchResultItem {
   final String? productId;
   final String? shopId;
   final String? adId;
+
+  /// The selling shop's kind of business, for results that are the shop itself.
+  final String? category;
 }
 
 const kSearchFreeShopLimit = 10;

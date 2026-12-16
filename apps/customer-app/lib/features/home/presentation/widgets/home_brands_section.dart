@@ -88,11 +88,15 @@ class BrandChip extends StatelessWidget {
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final radius = BorderRadius.circular(r.rw(16));
 
+    // Shrinks to fit: the network logo's box is narrower than most names.
     final fallback = Center(
-      child: Text(
-        brand.name,
-        maxLines: 1,
-        style: AppText.label(context, color: AppColors.navy),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          brand.name,
+          maxLines: 1,
+          style: AppText.label(context, color: AppColors.navy),
+        ),
       ),
     );
 
@@ -101,8 +105,14 @@ class BrandChip extends StatelessWidget {
       child: Column(
         children: [
           Material(
-            color: AppColors.tile,
-            borderRadius: radius,
+            // Site icons come on white, so their tile is white with a rim.
+            color: brand.logoAsset == null ? AppColors.surface : AppColors.tile,
+            shape: RoundedRectangleBorder(
+              borderRadius: radius,
+              side: brand.logoAsset == null
+                  ? const BorderSide(color: AppColors.border)
+                  : BorderSide.none,
+            ),
             child: InkWell(
               key: ValueKey('home-brand-${brand.name}'),
               borderRadius: radius,

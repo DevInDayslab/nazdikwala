@@ -200,6 +200,24 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
                 ],
               ),
             ),
+            // Only while there is something to clear.
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: widget.controller,
+              builder: (context, value, _) => value.text.isEmpty
+                  ? const SizedBox.shrink()
+                  // Part of the field, so clearing keeps the keyboard up.
+                  : TextFieldTapRegion(
+                      child: _BarIcon(
+                        key: const Key('search-bar-clear'),
+                        icon: LucideIcons.x,
+                        tooltip: 'Clear search',
+                        onTap: () {
+                          widget.controller.clear();
+                          widget.onChanged?.call('');
+                        },
+                      ),
+                    ),
+            ),
             _BarIcon(
               key: const Key('home-search-mic'),
               icon: LucideIcons.mic,

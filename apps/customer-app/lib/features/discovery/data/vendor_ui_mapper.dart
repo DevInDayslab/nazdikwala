@@ -183,7 +183,8 @@ abstract final class VendorUiMapper {
     return SearchResultItem(
       name: vendor.name,
       specification: vendor.category ?? 'Shop',
-      price: vendor.offer ?? 'Visit shop',
+      category: _categoryLabel(vendor),
+      price: vendor.offer ?? '',
       sellerName: vendor.name,
       sellerRating: vendor.rating,
       distance: vendor.distance ?? 'Nearby',
@@ -195,6 +196,18 @@ abstract final class VendorUiMapper {
       matchLabel: vendor.matchLabel,
       badge: searchBadgeFromMatchLabel(vendor.matchLabel),
     );
+  }
+
+  static String _categoryLabel(DiscoveryVendor vendor) {
+    final category = vendor.category?.trim() ?? '';
+    if (category.isNotEmpty) {
+      return category[0].toUpperCase() + category.substring(1);
+    }
+    return switch (vendor.vendorKind) {
+      'RESTAURANT' => 'Restaurant',
+      'SERVICE' => 'Services',
+      _ => 'Local shop',
+    };
   }
 
   static ExploreTile toExploreTileFromVendor(DiscoveryVendor vendor) {

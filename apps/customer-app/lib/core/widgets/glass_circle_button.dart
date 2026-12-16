@@ -10,7 +10,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_responsive.dart';
 
 /// A small round control that floats over a photo: the picture shows through a
-/// blurred, dark-tinted disc with a thin light rim and a white icon.
+/// light frosted disc with a navy icon.
 class GlassCircleButton extends StatelessWidget {
   const GlassCircleButton({
     super.key,
@@ -55,10 +55,11 @@ class GlassCircleButton extends StatelessWidget {
           width: diameter,
           height: diameter,
           child: DecoratedBox(
-            // A faint dark base keeps the glass visible on pale pages.
+            // System glass turns dark over dark parts of a photo, which hides
+            // the navy icon. A translucent light base keeps every button alike.
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.black.withValues(alpha: 0.11),
+              color: Colors.white.withValues(alpha: 0.55),
             ),
             child: CNButton.icon(
               icon: CNSymbol(

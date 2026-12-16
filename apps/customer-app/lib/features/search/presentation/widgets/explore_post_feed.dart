@@ -24,7 +24,7 @@ String postShareMessage(ExplorePost post) {
 String postShareLink(ExplorePost post) =>
     post.isLocal ? ShareLinks.shop(post.shop.id) : ShareLinks.post(post.id);
 
-/// Explore's All tab: one post per card, like an Instagram feed. The shop
+/// Explore's feed, as a sliver: one post per card, like an Instagram feed. The shop
 /// sits on top, the photos swipe, and Like / Share / Visit sit underneath
 /// with the caption.
 class ExplorePostFeed extends StatefulWidget {
@@ -35,7 +35,7 @@ class ExplorePostFeed extends StatefulWidget {
     required this.onOpenShop,
     required this.isFollowing,
     required this.onFollow,
-    this.onRefresh,
+    this.emptyMessage = 'Nothing to show nearby yet.',
     this.isLoading = false,
     this.footer,
   });
@@ -46,7 +46,7 @@ class ExplorePostFeed extends StatefulWidget {
   final ValueChanged<PostShop> onOpenShop;
   final bool Function(PostShop shop) isFollowing;
   final ValueChanged<PostShop> onFollow;
-  final Future<void> Function()? onRefresh;
+  final String emptyMessage;
   final Widget? footer;
 
   @override
@@ -85,37 +85,31 @@ class _ExplorePostFeedState extends State<ExplorePostFeed> {
     final posts = widget.posts;
     final isLoading = widget.isLoading;
     final footer = widget.footer;
-    final onRefresh = widget.onRefresh;
     final r = context.r;
     final bottom = r.rh(96) + MediaQuery.paddingOf(context).bottom;
-    final Widget body;
     if (posts.isEmpty) {
-      body = ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          SizedBox(
-            height: r.rh(320),
-            child: Center(
-              child: isLoading
-                  ? const CircularProgressIndicator(color: AppColors.navy)
-                  : Text(
-                      'Nothing to show nearby yet.',
-                      style: GoogleFonts.figtree(
-                        fontSize: r.sp(15),
-                        color: AppColors.textSecondary,
-                      ),
+      return SliverToBoxAdapter(
+        child: SizedBox(
+          height: r.rh(320),
+          child: Center(
+            child: isLoading
+                ? const CircularProgressIndicator(color: AppColors.navy)
+                : Text(
+                    widget.emptyMessage,
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.figtree(
+                      fontSize: r.sp(15),
+                      color: AppColors.textSecondary,
                     ),
-            ),
+                  ),
           ),
-        ],
-      );
-    } else {
-      body = ListView.separated(
-        key: const Key('explore-post-feed'),
-        physics: const AlwaysScrollableScrollPhysics(
-          parent: BouncingScrollPhysics(),
         ),
-        padding: EdgeInsets.fromLTRB(r.rw(12), r.rh(10), r.rw(12), bottom),
+      );
+    }
+    return SliverPadding(
+      key: const Key('explore-post-feed'),
+      padding: EdgeInsets.fromLTRB(r.rw(12), r.rh(10), r.rw(12), bottom),
+      sliver: SliverList.separated(
         itemCount: posts.length + (footer == null ? 0 : 1),
         separatorBuilder: (_, _) => SizedBox(height: r.rh(14)),
         itemBuilder: (context, index) {
@@ -130,12 +124,7 @@ class _ExplorePostFeedState extends State<ExplorePostFeed> {
             onFollow: () => widget.onFollow(post.shop),
           );
         },
-      );
-    }
-    return RefreshIndicator(
-      color: AppColors.navy,
-      onRefresh: onRefresh ?? () async {},
-      child: body,
+      ),
     );
   }
 }

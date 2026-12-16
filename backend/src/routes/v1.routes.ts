@@ -1175,6 +1175,33 @@ export async function registerV1Routes(app: FastifyInstance) {
   );
 
   app.get(
+    "/vendors/me/reviews",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const vendor = await services.vendor.getMyVendor(user.id);
+      const query = request.query as { limit?: string; before?: string };
+      return services.order.listVendorReviews(vendor.id, {
+        limit: query.limit ? Number(query.limit) : undefined,
+        before: query.before,
+      });
+    },
+  );
+
+  app.get(
+    "/vendors/:vendorId/reviews",
+    { preHandler: validateParams(vendorIdParamsSchema) },
+    async (request) => {
+      const { vendorId } = request.params as { vendorId: string };
+      const query = request.query as { limit?: string; before?: string };
+      return services.order.listVendorReviews(vendorId, {
+        limit: query.limit ? Number(query.limit) : undefined,
+        before: query.before,
+      });
+    },
+  );
+
+  app.get(
     "/vendors/:vendorId",
     { preHandler: validateParams(vendorIdParamsSchema) },
     async (request) => {

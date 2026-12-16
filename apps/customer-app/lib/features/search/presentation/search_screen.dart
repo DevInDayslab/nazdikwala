@@ -1,11 +1,12 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/platform_features.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/location/location_provider.dart';
 import '../../../core/routing/routes.dart';
@@ -18,7 +19,6 @@ import '../../discovery/data/discovery_models.dart';
 import '../../discovery/data/vendor_ui_mapper.dart';
 import '../../discovery/presentation/premium_radius_chips.dart';
 import '../../home/presentation/widgets/home_bottom_nav.dart';
-import '../../home/presentation/widgets/home_folder_tabs.dart';
 import '../../home/presentation/widgets/home_search_bar.dart';
 import '../../shell/presentation/main_tab_scope.dart';
 import '../../onboarding/application/onboarding_provider.dart';
@@ -58,6 +58,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
   ExploreChipId _selectedChip = ExploreChipId.all;
+  final _headerHidden = ValueNotifier(false);
+  final _searchKey = GlobalKey();
   bool _following = false;
   bool _didPrimeGeo = false;
   final _scroll = ScrollController();
@@ -75,6 +77,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   @override
   void dispose() {
     _scroll.dispose();
+    _headerHidden.dispose();
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -276,7 +279,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       _didPrimeGeo = true;
       Future.microtask(() => ref.read(geoLocationProvider.future));
     }
-    final isPremium = ref.watch(isPremiumProvider);
 
     // A query spoken on another tab, searched as soon as this one shows.
     if (ref.watch(pendingSearchQueryProvider) != null) {
@@ -295,42 +297,40 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       onChanged: _onQueryChanged,
     );
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      // Carries the header colour up behind the status bar.
-      child: ColoredBox(
-        color: AppColors.headerTop,
-        child: SafeArea(
-          bottom: false,
-          child: ColoredBox(
-            color: AppColors.homeBg,
-            child: NestedScrollView(
-              controller: _scroll,
-              physics: const BouncingScrollPhysics(),
-              headerSliverBuilder: (context, innerBoxIsScrolled) => [
-                SliverPersistentHeader(
-                  // Scrolls away with the feed and returns on a pull down.
-                  floating: true,
-                  delegate: ExploreHeaderDelegate(
-                    tabs: _exploreFolderTabs(),
-                    selectedIndex: ExploreChipId.values.indexOf(_selectedChip),
-                    searchBar: searchBar,
-                    extent: ExploreHeaderDelegate.extentFor(context),
-                  ),
+    // The status bar follows the header: its colour while it shows, the page's
+    // once it has scrolled away.
+    return ValueListenableBuilder<bool>(
+      valueListenable: _headerHidden,
+      builder: (context, hidden, child) =>
+          AnnotatedRegion<SystemUiOverlayStyle>(
+            value: hidden
+                ? SystemUiOverlayStyle.dark
+                : SystemUiOverlayStyle.light,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              color: hidden ? AppColors.homeBg : AppColors.headerTop,
+              child: child,
+            ),
+          ),
+      child: SafeArea(
+        bottom: false,
+        child: ColoredBox(
+          color: AppColors.homeBg,
+          child: ListenableBuilder(
+            listenable: Listenable.merge([_controller, _focusNode]),
+            builder: (context, _) {
+              final isPremium = ref.watch(isPremiumProvider);
+              final header = SliverPersistentHeader(
+                // Scrolls away with the feed and returns on a pull down.
+                floating: true,
+                delegate: ExploreHeaderDelegate(
+                  // Keeps the field and its focus when the page swaps below.
+                  searchBar: KeyedSubtree(key: _searchKey, child: searchBar),
+                  extent: ExploreHeaderDelegate.extentFor(context),
+                  hidden: _headerHidden,
                 ),
-                SliverToBoxAdapter(
-                  child: ListenableBuilder(
-                    listenable: Listenable.merge([_controller, _focusNode]),
-                    builder: (context, _) =>
-                        _controller.text.trim().isEmpty && !_focusNode.hasFocus
-                        ? ExploreStoriesHeader(
-                            following: _following,
-                            onChanged: (value) =>
-                                setState(() => _following = value),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ),
+              );
+              final radiusChips = [
                 if (isPremium)
                   SliverToBoxAdapter(
                     child: Padding(
@@ -343,16 +343,98 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                       ),
                     ),
                   ),
-              ],
-              body: ListenableBuilder(
-                listenable: Listenable.merge([_controller, _focusNode]),
-                builder: (context, _) => _buildSearchBody(context),
-              ),
-            ),
+              ];
+              final idle =
+                  _controller.text.trim().isEmpty && !_focusNode.hasFocus;
+              if (!idle) {
+                return NestedScrollView(
+                  controller: _scroll,
+                  physics: const BouncingScrollPhysics(),
+                  headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                    header,
+                    ...radiusChips,
+                  ],
+                  body: _buildSearchBody(context),
+                );
+              }
+              // One scroll view, so a pull moves tabs, stories and posts together.
+              return CustomScrollView(
+                controller: _scroll,
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                slivers: [
+                  // The header stays put; what is under it pulls down.
+                  header,
+                  CupertinoSliverRefreshControl(onRefresh: _refreshExplore),
+                  SliverToBoxAdapter(
+                    child: ExploreStoriesHeader(
+                      following: _following,
+                      onChanged: (value) => setState(() => _following = value),
+                    ),
+                  ),
+                  ...radiusChips,
+                  _buildFeed(),
+                ],
+              );
+            },
           ),
         ),
       ),
     );
+  }
+
+  Widget _buildFeed() {
+    final discovery = ref.watch(
+      discoveryResultProvider(_exploreParamsFor(_selectedChip)),
+    );
+    final isPremium = ref.watch(isPremiumProvider);
+    final productHits = watchExploreProducts(
+      ref,
+      discovery.asData?.value.vendors ?? const [],
+    );
+    return ExplorePostFeed(
+      posts: _tabPosts(productHits),
+      isLoading: discovery.isLoading,
+      emptyMessage: !_following
+          ? 'Nothing to show nearby yet.'
+          : ref.watch(profileProvider).favorites.isEmpty
+          ? 'Follow a shop to see its posts here.'
+          : 'No posts from the shops you follow yet.',
+      onOpenPost: (post) => post.isLocal
+          ? openShopDetail(context, post.shop.id)
+          : context.push('/posts/${post.id}'),
+      onOpenShop: (shop) => openShopDetail(context, shop.id),
+      isFollowing: (shop) => ref
+          .watch(profileProvider)
+          .favorites
+          .any((f) => f.vendorId == shop.id),
+      onFollow: (shop) => toggleFollowShop(context, ref, shop),
+      footer:
+          !_following &&
+              !isPremium &&
+              discovery.maybeWhen(
+                data: (result) => result.hasMoreShops,
+                orElse: () => false,
+              )
+          ? SearchPremiumCard(
+              onUnlockPremium: () => context.push(AppRoutes.profilePremium),
+            )
+          : null,
+    );
+  }
+
+  Future<void> _refreshExplore() async {
+    // Clear cached responses first, or a refetch can be answered from them.
+    if (AppConfig.useApi) await ref.read(responseCacheProvider).clear();
+    ref
+      ..invalidate(storiesProvider)
+      ..invalidate(explorePostsProvider);
+    await Future.wait<Object?>([
+      refreshDiscovery(ref, params: _exploreParamsFor(_selectedChip)),
+      ref.read(explorePostsProvider.future),
+      ref.read(storiesProvider(_following).future),
+    ]);
   }
 
   Widget _buildSearchBody(BuildContext context) {
@@ -412,41 +494,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                     }
                     context.push(AppRoutes.profilePremium);
                   },
-                )
-              : _selectedChip == ExploreChipId.all
-              ? ExplorePostFeed(
-                  posts: _feedPosts(productHits),
-                  isLoading: discovery.isLoading,
-                  // Pull to refresh: new stories, new posts, new nearby shops.
-                  onRefresh: () async {
-                    ref
-                      ..invalidate(storiesProvider)
-                      ..invalidate(explorePostsProvider);
-                    await Future.wait([
-                      refreshDiscovery(ref, params: exploreParams),
-                      ref.read(explorePostsProvider.future),
-                    ]);
-                  },
-                  onOpenPost: (post) => post.isLocal
-                      ? openShopDetail(context, post.shop.id)
-                      : context.push('/posts/${post.id}'),
-                  onOpenShop: (shop) => openShopDetail(context, shop.id),
-                  isFollowing: (shop) => ref
-                      .watch(profileProvider)
-                      .favorites
-                      .any((f) => f.vendorId == shop.id),
-                  onFollow: (shop) => toggleFollowShop(context, ref, shop),
-                  footer:
-                      !isPremium &&
-                          discovery.maybeWhen(
-                            data: (result) => result.hasMoreShops,
-                            orElse: () => false,
-                          )
-                      ? SearchPremiumCard(
-                          onUnlockPremium: () =>
-                              context.push(AppRoutes.profilePremium),
-                        )
-                      : null,
                 )
               : ExploreGrid(
                   tiles: discovery.maybeWhen(
@@ -587,6 +634,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     return local;
   }
 
+  /// For you shows every nearby post; Following only the followed shops'.
+  List<ExplorePost> _tabPosts(List<SearchProductHit> productHits) {
+    final posts = _feedPosts(productHits);
+    if (!_following) return posts;
+    final followed = {
+      for (final f in ref.watch(profileProvider).favorites) f.vendorId,
+    };
+    return [
+      for (final post in posts)
+        if (followed.contains(post.shop.id)) post,
+    ];
+  }
+
   bool _isFavorite(ExploreTile tile) {
     final shopId = tile.shopId;
     if (shopId == null) return false;
@@ -632,43 +692,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     ExploreChipId.food => 'Search food and restaurants',
     ExploreChipId.services => 'Search services',
   };
-
-  List<HomeFolderTab> _exploreFolderTabs() {
-    HomeFolderTab tab(ExploreChipId id, String label, {String? asset}) =>
-        HomeFolderTab(
-          label: label,
-          imageAsset: asset,
-          icon: asset == null ? LucideIcons.layoutGrid : null,
-          onTap: () {
-            _focusNode.unfocus();
-            setState(() => _selectedChip = id);
-          },
-        );
-
-    return [
-      tab(ExploreChipId.all, 'All'),
-      tab(
-        ExploreChipId.shops,
-        'Shops',
-        asset: 'assets/images/home/category_shop.png',
-      ),
-      tab(
-        ExploreChipId.products,
-        'Products',
-        asset: 'assets/images/home/icons3d/parcel-box.png',
-      ),
-      tab(
-        ExploreChipId.food,
-        'Food',
-        asset: 'assets/images/home/category_food.png',
-      ),
-      tab(
-        ExploreChipId.services,
-        'Services',
-        asset: 'assets/images/home/category_services.png',
-      ),
-    ];
-  }
 
   String? _chipVendorKind(ExploreChipId chip) {
     switch (chip) {

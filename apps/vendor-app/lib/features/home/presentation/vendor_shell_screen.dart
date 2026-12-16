@@ -68,6 +68,7 @@ import '../../store/presentation/payment_fulfillment_screen.dart';
 import '../../store/presentation/shop_qr_screen.dart';
 import '../../store/presentation/store_riders_screen.dart';
 import '../../store/presentation/store_edit_profile_screen.dart';
+import '../../reviews/presentation/vendor_reviews_screen.dart';
 import '../../store/presentation/store_background_screen.dart';
 import '../../store/presentation/store_screen.dart';
 import '../../store/presentation/vendor_preferences_screen.dart';
@@ -567,6 +568,10 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
         _openRiders();
       case StoreMenuItem.bookings:
         _openBookings();
+      case StoreMenuItem.reviews:
+        Navigator.of(context).push<void>(
+          MaterialPageRoute(builder: (_) => const VendorReviewsScreen()),
+        );
       case StoreMenuItem.postJob:
         _openPostJob();
       case StoreMenuItem.postedJobs:

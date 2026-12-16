@@ -1,4 +1,5 @@
 import '../../posts/presentation/shop_posts_section.dart';
+import 'shop_reviews.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -471,6 +472,12 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                             shop: shop,
                             reviews: detail.reviews,
                             reviewHighlight: detail.reviewHighlight,
+                            onSeeAll: () =>
+                                openShopReviews(context, shop.id, shop.name),
+                          ),
+                          ShopReviewsPreview(
+                            shopId: shop.id,
+                            shopName: shop.name,
                           ),
                           VGapPx(14),
                         ],
