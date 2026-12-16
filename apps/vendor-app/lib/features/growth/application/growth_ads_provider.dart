@@ -38,6 +38,7 @@ Future<void> createAdCampaign(
   String? jobId,
   String? imageUrl,
   String? title,
+  Map<String, dynamic>? design,
   required int budgetRupees,
   int? dailyBudgetRupees,
   required int bidRupees,
@@ -53,6 +54,7 @@ Future<void> createAdCampaign(
     jobId: jobId,
     imageUrl: imageUrl,
     title: title,
+    design: design,
     budgetMinor: budgetRupees * 100,
     dailyBudgetMinor: dailyBudgetRupees != null
         ? dailyBudgetRupees * 100

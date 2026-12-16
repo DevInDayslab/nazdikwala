@@ -1,3 +1,4 @@
+import { adBannerDesignSchema } from "./ad-banner.js";
 import { z } from "zod";
 
 const DEFAULT_DISCOVERY_LAT = Number.parseFloat(process.env.SEED_LAT ?? "23.2599");
@@ -699,6 +700,7 @@ export const adCampaignCreateBodySchema = z.object({
   jobId: z.string().uuid().optional(),
   title: z.string().trim().min(1).max(255).optional(),
   imageUrl: httpOrMediaPath.optional(),
+  design: adBannerDesignSchema.optional(),
   budgetMinor: z.number().int().min(100),
   dailyBudgetMinor: z.number().int().min(100).optional(),
   bidAmountMinor: z.number().int().min(100),
@@ -716,6 +718,7 @@ export const adCampaignUpdateBodySchema = z.object({
   endsAt: z.string().datetime().nullable().optional(),
   title: z.string().trim().min(1).max(255).optional(),
   imageUrl: httpOrMediaPath.nullable().optional(),
+  design: adBannerDesignSchema.optional(),
 });
 
 export const adCampaignIdParamsSchema = z.object({
@@ -729,6 +732,8 @@ export const adPlacementQuerySchema = z.object({
   categoryId: z.string().uuid().optional(),
   category: z.string().trim().max(128).optional(),
   limit: queryNumber(z.number().int().min(1).max(10)).optional(),
+  /** Set by apps that can draw a designed banner as it is. */
+  designed: z.enum(["1"]).optional(),
 });
 
 export const adTrackingQuerySchema = z.object({

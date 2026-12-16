@@ -83,14 +83,28 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
             ),
         ];
 
-  static int _countFor(HomeSponsoredBanner banner) => banner.banners.isEmpty
-      ? _ownSlides(banner.promos).length
-      : banner.banners.length;
+  /// Paid slides first (at most 3), then Gloxal's own up to 4 in all, with
+  /// always at least one of ours.
+  static const _maxPaid = 3;
+  static const _slideTarget = 4;
+
+  static List<HomeSponsoredBannerData> _paid(HomeSponsoredBanner banner) =>
+      banner.banners.take(_maxPaid).toList();
+
+  static List<_HouseSlideData> _house(HomeSponsoredBanner banner) {
+    final own = _ownSlides(banner.promos);
+    final paid = _paid(banner).length;
+    return paid == 0 ? own : own.take(_slideTarget - paid).toList();
+  }
+
+  static int _countFor(HomeSponsoredBanner banner) =>
+      _paid(banner).length + _house(banner).length;
 
   Color _slideColor(int page) {
-    if (widget.banners.isNotEmpty) return AppColors.navy;
-    final slides = _ownSlides(widget.promos);
-    return slides[page % slides.length].background;
+    final paid = _paid(widget);
+    final index = page % _slideCount;
+    if (index < paid.length) return paid[index].designColor ?? AppColors.navy;
+    return _house(widget)[index - paid.length].background;
   }
 
   void _updateColor() {
@@ -172,8 +186,9 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
   }
 
   void _trackVisibleBanner(int index) {
-    if (index < 0 || index >= widget.banners.length) return;
-    final adId = widget.banners[index].adId;
+    final paid = _paid(widget);
+    if (index < 0 || index >= paid.length) return;
+    final adId = paid[index].adId;
     if (adId == null) return;
     unawaited(ref.read(adTrackingProvider).trackImpression(adId));
   }
@@ -181,10 +196,9 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final banners = widget.banners;
-    // No paid ads for this area: show Gloxal's own promos instead so the
-    // carousel slot is never empty.
-    final ownSlides = _ownSlides(widget.promos);
+    final banners = _paid(widget);
+    // Gloxal's own promos follow the paid ones, so the slot is never empty.
+    final ownSlides = _house(widget);
     final slideCount = _slideCount;
     final contentPadding = EdgeInsets.only(top: widget.headerInset);
 
@@ -220,13 +234,19 @@ class _HomeSponsoredBannerState extends ConsumerState<HomeSponsoredBanner> {
                     onPageChanged: _onPageChanged,
                     itemBuilder: (context, page) {
                       final index = page % slideCount;
-                      if (banners.isEmpty) {
+                      if (index >= banners.length) {
                         return _HouseSlide(
-                          data: ownSlides[index],
+                          data: ownSlides[index - banners.length],
                           contentPadding: contentPadding,
                         );
                       }
                       final banner = banners[index];
+                      if (banner.designColor != null) {
+                        return _DesignedSlide(
+                          data: banner,
+                          contentPadding: contentPadding,
+                        );
+                      }
                       return _SponsoredBannerSlide(
                         data: banner,
                         onTap: banner.onTap,
@@ -471,6 +491,74 @@ class _SponsoredBannerSlide extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A vendor's finished banner: the picture as approved, plus our own label.
+class _DesignedSlide extends StatelessWidget {
+  const _DesignedSlide({required this.data, required this.contentPadding});
+
+  final HomeSponsoredBannerData data;
+  final EdgeInsets contentPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Semantics(
+      button: true,
+      label: '${data.badgeLabel}. ${data.headline}',
+      child: GestureDetector(
+        onTap: data.onTap,
+        child: ColoredBox(
+          color: data.designColor!,
+          child: Padding(
+            padding: contentPadding,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: AspectRatio(
+                aspectRatio: 1170 / 480,
+                child: LayoutBuilder(
+                  builder: (context, box) => Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      cachedRemoteImage(
+                        context: context,
+                        url: data.imageUrl!,
+                        width: box.maxWidth,
+                        height: box.maxHeight,
+                        fit: BoxFit.contain,
+                      ),
+                      Positioned(
+                        right: r.rw(8),
+                        bottom: r.rw(8),
+                        child: Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: r.rw(8),
+                            vertical: r.rw(2),
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(r.radiusXl),
+                          ),
+                          child: Text(
+                            data.badgeLabel,
+                            style: GoogleFonts.figtree(
+                              fontSize: r.sp(9),
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

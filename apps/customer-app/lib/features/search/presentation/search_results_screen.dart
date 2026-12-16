@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../services/presentation/service_detail_screen.dart';
 import '../../../core/config/platform_features.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -78,6 +79,15 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
     _focus.unfocus();
     if (item.adId != null) {
       unawaited(ref.read(adTrackingProvider).trackClick(item.adId!));
+    }
+    final provider = item.serviceVendor;
+    if (provider != null) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ServiceDetailScreen(vendor: provider),
+        ),
+      );
+      return;
     }
     final productId = item.productId;
     if (productId != null && productId.isNotEmpty) {

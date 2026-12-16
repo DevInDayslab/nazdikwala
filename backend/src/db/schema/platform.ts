@@ -278,6 +278,7 @@ export const ads = pgTable(
     adType: adTypeEnum("ad_type").notNull(),
     title: varchar("title", { length: 255 }).notNull(),
     imageUrl: text("image_url"),
+    design: jsonb("design").$type<Record<string, string>>(),
     status: adStatusEnum("status").notNull().default("ACTIVE"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

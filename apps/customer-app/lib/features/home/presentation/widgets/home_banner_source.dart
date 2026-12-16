@@ -1,3 +1,4 @@
+import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/config/app_config.dart';
@@ -44,6 +45,7 @@ import '../../data/home_mock_data.dart';
               vendorId: placement.vendorId,
               productId: placement.productId,
               imageUrl: placement.imageUrl,
+              designColor: _color(placement.bannerColor),
               badgeLabel: _clean(placement.label, 18, 'Sponsored'),
               headline: _clean(
                 placement.title,
@@ -72,6 +74,11 @@ import '../../data/home_mock_data.dart';
     banners: sponsoredBanners,
     isLoading: homeAds.isLoading && !homeAds.hasValue,
   );
+}
+
+Color? _color(String? hex) {
+  final value = int.tryParse((hex ?? '').replaceFirst('#', ''), radix: 16);
+  return value == null ? null : Color(0xFF000000 | value);
 }
 
 /// Vendors type these lines, so keep them tidy on a slide that is part of the

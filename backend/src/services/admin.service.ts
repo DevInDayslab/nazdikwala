@@ -750,9 +750,24 @@ export class AdminService {
       offset: input.offset,
     });
 
+    const creatives = await Promise.all(
+      result.rows.map(async (campaign) => {
+        const [ad] = await this.repos.ad.listAdsByCampaign(campaign.id);
+        return ad
+          ? {
+              adType: ad.adType,
+              title: ad.title,
+              imageUrl: toPublicMediaUrl(ad.imageUrl),
+              design: ad.design,
+            }
+          : null;
+      }),
+    );
+
     return {
-      data: result.rows.map((campaign) => ({
+      data: result.rows.map((campaign, index) => ({
         id: campaign.id,
+        ad: creatives[index],
         vendorId: campaign.vendorId,
         name: campaign.name,
         status: campaign.status,

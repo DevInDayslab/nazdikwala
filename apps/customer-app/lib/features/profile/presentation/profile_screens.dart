@@ -423,6 +423,18 @@ class HelpCenterScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _openSupportPage(BuildContext context) async {
+    final launched = await launchUrl(
+      Uri.parse(LegalContent.supportUrl),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!launched && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Visit ${LegalContent.supportUrl}')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
@@ -503,6 +515,41 @@ class HelpCenterScreen extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          VGapPx(10),
+          ProfileCard(
+            child: Material(
+              color: Colors.transparent,
+              child: ListTile(
+                key: const Key('help_visit_website'),
+                onTap: () => _openSupportPage(context),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: r.rw(14),
+                  vertical: r.rw(4),
+                ),
+                leading: const ProfileIconTile(icon: LucideIcons.globe),
+                title: Text(
+                  'Visit our website',
+                  style: GoogleFonts.figtree(
+                    fontSize: r.sp(14),
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                  ),
+                ),
+                subtitle: Text(
+                  'Report an issue on gloxal.com',
+                  style: GoogleFonts.figtree(
+                    fontSize: r.sp(12),
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                trailing: Icon(
+                  LucideIcons.externalLink,
+                  size: r.sp(18),
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ),
           ),
           VGapPx(22),
           Text(

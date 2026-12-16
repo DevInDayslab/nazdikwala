@@ -155,6 +155,8 @@ class AdCampaign {
     required this.remainingBudgetMinor,
     required this.budgetMinor,
     this.adType,
+    this.imageUrl,
+    this.bannerColor,
     this.productId,
     this.dayProgressLabel,
     this.spendLabel,
@@ -171,6 +173,10 @@ class AdCampaign {
   final int remainingBudgetMinor;
   final int budgetMinor;
   final AdPromotionType? adType;
+  final String? imageUrl;
+
+  /// `#RRGGBB` of a designed banner, null for older ones.
+  final String? bannerColor;
   final String? productId;
   final String? dayProgressLabel;
   final String? spendLabel;
@@ -205,6 +211,9 @@ class AdCampaign {
       remainingBudgetMinor: remaining,
       budgetMinor: budgetMinor,
       adType: adType,
+      imageUrl: ad?['imageUrl'] as String?,
+      bannerColor:
+          (ad?['design'] as Map<String, dynamic>?)?['color'] as String?,
       productId: ad?['productId'] as String?,
       spendLabel:
           '₹${(spentMinor / 100).toStringAsFixed(0)} / ₹${(budgetMinor / 100).toStringAsFixed(0)} spent',

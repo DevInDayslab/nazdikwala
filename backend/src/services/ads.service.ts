@@ -1,3 +1,7 @@
+import {
+  adCreativeChanged,
+  type AdBannerDesign,
+} from "../validators/ad-banner.js";
 import type { Repositories } from "../repositories/index.js";
 import type { WalletService } from "./wallet.service.js";
 import { haversineDistanceMeters } from "../utils/geo.js";
@@ -36,6 +40,7 @@ type CampaignCreateInput = {
   jobId?: string;
   title?: string;
   imageUrl?: string;
+  design?: AdBannerDesign;
   budgetMinor: number;
   dailyBudgetMinor?: number;
   bidAmountMinor: number;
@@ -53,9 +58,11 @@ type CampaignUpdateInput = {
   endsAt?: string | null;
   title?: string;
   imageUrl?: string;
+  design?: AdBannerDesign;
 };
 
 type PlacementInput = {
+  designed?: string;
   lat?: number;
   lng?: number;
   query?: string;
@@ -228,6 +235,7 @@ export class AdsService {
             jobId: ad.jobId,
             title: ad.title,
             imageUrl: toPublicMediaUrl(ad.imageUrl),
+            design: ad.design,
             status: ad.status,
           }
         : null,
@@ -344,6 +352,7 @@ export class AdsService {
       adType: input.adType,
       title,
       imageUrl,
+      design: input.adType === "HOMEPAGE_BANNER" ? input.design : null,
       status: "ACTIVE",
     });
 
@@ -420,16 +429,28 @@ export class AdsService {
     });
 
     const adsList = await this.repos.ad.listAdsByCampaign(campaignId);
-    if (adsList[0] && (input.title || input.imageUrl !== undefined)) {
-      const ad = adsList[0];
+    const ad = adsList[0];
+    const next = {
+      title: input.title,
+      imageUrl: input.imageUrl ?? undefined,
+      design: input.design,
+    };
+    let reviewed = updated!;
+    if (ad && adCreativeChanged(ad, next)) {
       await this.repos.ad.updateAd(ad.id, {
-        title: input.title?.trim() ?? ad.title,
-        imageUrl: input.imageUrl ?? ad.imageUrl,
+        title: next.title?.trim() ?? ad.title,
+        imageUrl: next.imageUrl ?? ad.imageUrl,
+        design: next.design ?? ad.design,
       });
+      if (campaign.status === "ACTIVE" || campaign.status === "PAUSED") {
+        reviewed = (await this.repos.ad.updateCampaign(campaignId, {
+          status: "PENDING",
+        }))!;
+      }
     }
 
     const refreshedAds = await this.repos.ad.listAdsByCampaign(campaignId);
-    return this.serializeCampaign(updated!, refreshedAds);
+    return this.serializeCampaign(reviewed, refreshedAds);
   }
 
   async pauseCampaign(userId: string, campaignId: string) {
@@ -689,6 +710,7 @@ export class AdsService {
       imageUrl:
         toPublicMediaUrl(row.ad.imageUrl) ??
         toPublicMediaUrl(vendor.coverImageUrl),
+      design: row.ad.design,
       isSponsored: true,
       label: "Sponsored",
       productId: row.ad.productId,
@@ -751,9 +773,14 @@ export class AdsService {
 
   async getHomePlacements(input: PlacementInput) {
     // The home carousel shows only ads bought as a Homepage Banner.
-    const rows = await this.repos.ad.listEligibleAds({
+    const eligible = await this.repos.ad.listEligibleAds({
       adType: "HOMEPAGE_BANNER",
     });
+    // Older apps write the headline over the picture, which already has it.
+    const rows =
+      input.designed === "1"
+        ? eligible
+        : eligible.filter((row) => !row.ad.design);
     const limit = Math.min(input.limit ?? HOME_PLACEMENT_LIMIT, HOME_PLACEMENT_LIMIT);
     const ranked = await this.auction(rows, input, limit);
     return this.serializeAuction(ranked, input);

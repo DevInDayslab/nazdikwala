@@ -18,16 +18,6 @@ List<BoxShadow> _softShadow(AppResponsive r) {
   ];
 }
 
-String _providerMeta(ServiceProvider provider) {
-  final parts = <String>['(${provider.reviewCount})'];
-  if (provider.completedOrdersCount > 0) {
-    parts.add('${provider.completedOrdersCount} jobs');
-  } else if (provider.experienceYears != null) {
-    parts.add('${provider.experienceYears} yrs exp');
-  }
-  return parts.join('  ·  ');
-}
-
 class ServiceCategoryChips extends StatelessWidget {
   const ServiceCategoryChips({
     super.key,
@@ -182,6 +172,18 @@ class ServiceProviderCard extends StatelessWidget {
                     letterSpacing: -0.2,
                   ),
                 ),
+                if (provider.categoryLabel?.isNotEmpty ?? false) ...[
+                  VGapPx(2),
+                  Text(
+                    provider.categoryLabel!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.figtree(
+                      fontSize: r.sp(12),
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
                 VGapPx(6),
                 Row(
                   children: [
@@ -202,7 +204,7 @@ class ServiceProviderCard extends StatelessWidget {
                     HGapPx(4),
                     Flexible(
                       child: Text(
-                        _providerMeta(provider),
+                        '(${provider.reviewCount})',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.figtree(

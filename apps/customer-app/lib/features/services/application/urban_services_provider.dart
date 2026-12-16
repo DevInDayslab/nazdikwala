@@ -19,18 +19,37 @@ final urbanServiceCategoriesProvider = FutureProvider<List<ServiceCategory>>((
 });
 
 final urbanServiceVendorsProvider =
-    FutureProvider.family<List<DiscoveryVendor>, String>((ref, categorySlug) {
+    FutureProvider.family<List<DiscoveryVendor>, String?>((ref, categorySlug) {
       return ref
           .watch(
             discoveryResultProvider(
               DiscoveryQueryParams(
                 category: categorySlug,
                 vendorKind: 'SERVICE_PROVIDER',
-                limit: 5,
+                limit: 50,
               ),
             ).future,
           )
           .then((result) => result.vendors);
+    });
+
+/// Providers whose name, trade or offered job matches the typed text.
+final urbanServiceSearchProvider = FutureProvider.autoDispose
+    .family<List<DiscoveryVendor>, ({String? category, String query})>((
+      ref,
+      search,
+    ) async {
+      final result = await ref.watch(
+        discoveryResultProvider(
+          DiscoveryQueryParams(
+            category: search.category,
+            query: search.query,
+            vendorKind: 'SERVICE_PROVIDER',
+            limit: 50,
+          ),
+        ).future,
+      );
+      return result.vendors;
     });
 
 final urbanVendorServicesProvider =
@@ -83,11 +102,11 @@ abstract final class ServicesUiMapper {
       name: vendor.name,
       rating: vendor.rating,
       reviewCount: vendor.reviewCount,
-      completedOrdersCount: vendor.completedOrdersCount,
       isAvailableToday: vendor.isOpen,
       imageColor: shop.imageColor,
       imageUrl: vendor.imageUrl,
       phone: vendor.phone,
+      categoryLabel: vendor.category,
     );
   }
 

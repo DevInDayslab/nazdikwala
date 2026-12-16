@@ -1,25 +1,28 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../core/config/app_config.dart';
 import '../../../core/location/location_provider.dart';
-import '../../../core/utils/phone_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
-import '../../../core/theme/app_text.dart';
-import '../../../core/widgets/app_back_button.dart';
+import '../../../core/utils/phone_launcher.dart';
 import '../../../core/widgets/skeleton.dart';
-import '../../bookings/data/service_booking_repository.dart';
-import '../../catalog/data/catalog_models.dart';
-import '../../discovery/data/discovery_models.dart';
 import '../../profile/presentation/widgets/profile_widgets.dart';
+import '../../discovery/data/discovery_models.dart';
 import '../application/urban_services_provider.dart';
-import '../data/services_mock_data.dart';
 import '../data/services_models.dart';
+import 'service_detail_screen.dart';
 import 'widgets/services_widgets.dart';
 
+const _all = ServiceCategory(
+  id: '',
+  label: 'All',
+  icon: LucideIcons.layoutGrid,
+);
+
+/// Every provider nearby, filtered by the pills. Tapping one opens booking.
 class UrbanServicesScreen extends ConsumerStatefulWidget {
   const UrbanServicesScreen({super.key});
 
@@ -29,312 +32,187 @@ class UrbanServicesScreen extends ConsumerStatefulWidget {
 }
 
 class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
-  String? _selectedCategoryId;
-  String? _selectedVendorId;
-  int _selectedPricingIndex = 0;
-  late DateTime _selectedDate;
-  String? _selectedTimeSlot = '4:00 PM';
-  bool _booking = false;
+  String _categoryId = _all.id;
+  final _search = TextEditingController();
+  Timer? _debounce;
+  String _query = '';
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) setState(() => _query = value.trim());
+    });
+    setState(() {});
+  }
+
+  /// Names and trades match at once from the loaded list; offered jobs come
+  /// from the server.
+  List<DiscoveryVendor> _matching(
+    List<DiscoveryVendor> loaded,
+    List<DiscoveryVendor> found,
+  ) {
+    final needle = _query.toLowerCase();
+    bool has(String? text) => text?.toLowerCase().contains(needle) ?? false;
+    final local = loaded.where((v) => has(v.name) || has(v.category)).toList();
+    final ids = local.map((v) => v.id).toSet();
+    return [...local, ...found.where((v) => !ids.contains(v.id))];
+  }
 
   @override
   void initState() {
     super.initState();
-    final dates = ServicesMockData.dateOptions();
-    _selectedDate = dates.length > 1 ? dates[1].date : dates.first.date;
     Future.microtask(() => ref.read(geoLocationProvider.future));
-  }
-
-  String _dateLabel() {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    final weekday = weekdays[_selectedDate.weekday - 1];
-    final month = months[_selectedDate.month - 1];
-    return '$weekday, ${_selectedDate.day} $month';
-  }
-
-  String _bookingDateIso() {
-    final year = _selectedDate.year;
-    final month = _selectedDate.month.toString().padLeft(2, '0');
-    final day = _selectedDate.day.toString().padLeft(2, '0');
-    return '$year-$month-$day';
-  }
-
-  void _selectCategory(String id) {
-    setState(() {
-      _selectedCategoryId = id;
-      _selectedVendorId = null;
-      _selectedPricingIndex = 0;
-    });
-  }
-
-  Future<void> _bookService(ServicePricingItem selectedItem) async {
-    if (selectedItem.serviceId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No services available to book yet')),
-      );
-      return;
-    }
-    if (_selectedTimeSlot == null || _selectedTimeSlot!.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Select a time slot')));
-      return;
-    }
-
-    if (!AppConfig.useApi) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${selectedItem.label} booked for ${_dateLabel()}'
-            ' · $_selectedTimeSlot',
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-
-    setState(() => _booking = true);
-    try {
-      await ref
-          .read(serviceBookingRepositoryProvider)
-          .createBooking(
-            serviceId: selectedItem.serviceId,
-            bookingDate: _bookingDateIso(),
-            bookingTime: _selectedTimeSlot!,
-          );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Booking requested for ${selectedItem.label} on ${_dateLabel()}'
-            ' · $_selectedTimeSlot',
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    } on Object {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not book service. Sign in and try again.'),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _booking = false);
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final categoriesAsync = ref.watch(urbanServiceCategoriesProvider);
-    final dates = ServicesMockData.dateOptions();
-    final String resolvedCategoryId =
-        _selectedCategoryId ??
-        categoriesAsync.maybeWhen(
-          data: (categories) =>
-              categories.isNotEmpty ? categories.first.id : 'salons-grooming',
-          orElse: () => 'salons-grooming',
-        ) ??
-        'salons-grooming';
-    final vendorsAsync = ref.watch(
-      urbanServiceVendorsProvider(resolvedCategoryId),
-    );
-    final vendors = vendorsAsync.maybeWhen(
-      data: (list) => list,
-      orElse: () => const <DiscoveryVendor>[],
-    );
-    final selectedVendorId =
-        _selectedVendorId ?? (vendors.isNotEmpty ? vendors.first.id : null);
-    final servicesAsync = selectedVendorId == null
-        ? const AsyncValue.data(<CatalogServiceItem>[])
-        : ref.watch(urbanVendorServicesProvider(selectedVendorId));
-    final pricing = servicesAsync.maybeWhen(
-      data: (services) => ServicesUiMapper.toPricingItems(services),
-      orElse: () => const <ServicePricingItem>[],
-    );
-    final selectedItem = pricing.isNotEmpty
-        ? pricing[_selectedPricingIndex.clamp(0, pricing.length - 1)]
-        : const ServicePricingItem(serviceId: '', label: 'Service', price: 0);
+    final categories = ref.watch(urbanServiceCategoriesProvider);
+    final query = _categoryId.isEmpty ? null : _categoryId;
+    var vendors = ref.watch(urbanServiceVendorsProvider(query));
+    if (_query.isNotEmpty && vendors.hasValue) {
+      final found = ref.watch(
+        urbanServiceSearchProvider((category: query, query: _query)),
+      );
+      final matches = _matching(vendors.requireValue, found.value ?? const []);
+      vendors = matches.isEmpty && found.isLoading
+          ? const AsyncLoading()
+          : AsyncData(matches);
+    }
 
-    // Nothing to schedule until a provider with priced services is chosen.
-    final canBook = pricing.isNotEmpty;
-
-    return Scaffold(
-      backgroundColor: AppColors.homeBg,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: r.headerPadding(),
-              child: Row(
-                children: [
-                  const AppBackButton(),
-                  SizedBox(width: r.headerBackGap),
-                  Expanded(
-                    child: Text(
-                      'Urban Services',
-                      style: GoogleFonts.figtree(
-                        fontSize: r.sp(22),
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                        height: 1.15,
+    return ProfileSubScreenScaffold(
+      title: 'Urban Services',
+      child: Column(
+        children: [
+          VGapPx(4),
+          Padding(
+            padding: r.screenPadding.copyWith(top: 0, bottom: 0),
+            child: TextField(
+              key: const Key('services_search'),
+              controller: _search,
+              onChanged: _onSearchChanged,
+              textInputAction: TextInputAction.search,
+              onTapOutside: (_) => FocusScope.of(context).unfocus(),
+              decoration: InputDecoration(
+                hintText: 'Search a job, e.g. AC repair',
+                prefixIcon: const Icon(LucideIcons.search, size: 18),
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(LucideIcons.x, size: 18),
+                        onPressed: () {
+                          _search.clear();
+                          _debounce?.cancel();
+                          setState(() => _query = '');
+                        },
                       ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            VGapPx(16),
-            categoriesAsync.when(
-              skipLoadingOnReload: true,
-              loading: () => Padding(
-                padding: EdgeInsets.symmetric(horizontal: r.rw(16)),
-                child: const SkeletonPulse(
-                  child: SkeletonBar(height: 36, radius: 18),
+                isDense: true,
+                filled: true,
+                fillColor: AppColors.surface,
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(r.radiusLg),
+                  borderSide: const BorderSide(color: AppColors.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(r.radiusLg),
+                  borderSide: const BorderSide(color: AppColors.navy),
                 ),
               ),
-              error: (_, _) => ServiceCategoryChips(
-                categories: ServicesMockData.categories,
-                selectedId: resolvedCategoryId,
-                onSelected: _selectCategory,
-              ),
-              data: (categories) => ServiceCategoryChips(
-                categories: categories.isNotEmpty
-                    ? categories
-                    : ServicesMockData.categories,
-                selectedId: resolvedCategoryId,
-                onSelected: _selectCategory,
+            ),
+          ),
+          VGapPx(10),
+          categories.when(
+            skipLoadingOnReload: true,
+            loading: () => Padding(
+              padding: EdgeInsets.symmetric(horizontal: r.rw(16)),
+              child: const SkeletonPulse(
+                child: SkeletonBar(height: 36, radius: 18),
               ),
             ),
-            VGapPx(16),
-            Expanded(
-              child: ListView(
-                physics: const BouncingScrollPhysics(),
-                padding: EdgeInsets.only(bottom: r.rh(12)),
-                children: [
-                  vendorsAsync.when(
-                    skipLoadingOnReload: true,
-                    loading: () => const SkeletonListBody(),
-                    error: (_, _) => const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text('Unable to load service providers'),
-                    ),
-                    data: (vendors) {
-                      if (vendors.isEmpty) {
-                        return Padding(
-                          padding: EdgeInsets.only(top: r.rw(48)),
-                          child: const ProfileEmptyState(
-                            title: 'No providers nearby yet',
-                            subtitle:
-                                'Try another category, or check back soon.',
-                            icon: LucideIcons.wrench,
-                          ),
-                        );
-                      }
-                      return Column(
-                        children: [
-                          for (var i = 0; i < vendors.length; i++) ...[
-                            if (i > 0) VGapPx(10),
-                            ServiceProviderCard(
-                              provider: ServicesUiMapper.toServiceProvider(
-                                vendors[i],
-                              ),
-                              selected: vendors[i].id == selectedVendorId,
-                              onTap: () {
-                                setState(() {
-                                  _selectedVendorId = vendors[i].id;
-                                  _selectedPricingIndex = 0;
-                                });
-                              },
-                              onCall: () => launchPhoneCall(
-                                vendors[i].phone,
-                                onError: (message) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(message)),
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                        ],
-                      );
-                    },
+            error: (_, _) => _chips(const []),
+            data: _chips,
+          ),
+          VGapPx(12),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () =>
+                  ref.refresh(urbanServiceVendorsProvider(query).future),
+              child: vendors.when(
+                skipLoadingOnReload: true,
+                loading: () =>
+                    const SingleChildScrollView(child: SkeletonListBody()),
+                error: (_, _) => _message(
+                  ProfileEmptyState(
+                    title: 'Could not load service providers',
+                    subtitle: 'Check your connection and try again.',
+                    icon: LucideIcons.wifiOff,
+                    actionLabel: 'Retry',
+                    onAction: () =>
+                        ref.invalidate(urbanServiceVendorsProvider(query)),
                   ),
-                  if (servicesAsync.isLoading && !vendorsAsync.isLoading)
-                    const SkeletonListBody()
-                  else if (!canBook && vendors.isNotEmpty)
-                    Padding(
-                      padding: EdgeInsets.all(r.rw(24)),
-                      child: Text(
-                        'This provider has not listed any services yet.',
-                        textAlign: TextAlign.center,
-                        style: AppText.body(
-                          context,
-                          color: AppColors.textSecondary,
+                ),
+                data: (list) => list.isEmpty
+                    ? _message(
+                        ProfileEmptyState(
+                          title: _query.isEmpty
+                              ? 'No providers nearby yet'
+                              : 'No matches for "$_query"',
+                          subtitle: _query.isEmpty
+                              ? 'Try another category, or check back soon.'
+                              : 'Try another job or category.',
+                          icon: LucideIcons.wrench,
+                        ),
+                      )
+                    : ListView.separated(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.only(
+                          top: r.rh(4),
+                          bottom:
+                              MediaQuery.paddingOf(context).bottom + r.rh(16),
+                        ),
+                        itemCount: list.length,
+                        separatorBuilder: (_, _) => VGapPx(10),
+                        itemBuilder: (context, i) => ServiceProviderCard(
+                          provider: ServicesUiMapper.toServiceProvider(list[i]),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  ServiceDetailScreen(vendor: list[i]),
+                            ),
+                          ),
+                          onCall: () => launchPhoneCall(
+                            list[i].phone,
+                            onError: (message) => ScaffoldMessenger.of(
+                              context,
+                            ).showSnackBar(SnackBar(content: Text(message))),
+                          ),
                         ),
                       ),
-                    ),
-                  if (canBook) ...[
-                    VGapPx(20),
-                    ServicePricingList(
-                      items: pricing,
-                      selectedIndex: _selectedPricingIndex.clamp(
-                        0,
-                        pricing.length - 1,
-                      ),
-                      onSelected: (index) {
-                        setState(() => _selectedPricingIndex = index);
-                      },
-                    ),
-                    VGapPx(22),
-                    ServiceDatePicker(
-                      dates: dates,
-                      selectedDate: _selectedDate,
-                      onSelected: (date) =>
-                          setState(() => _selectedDate = date),
-                    ),
-                    VGapPx(22),
-                    ServiceTimeSlotGrid(
-                      subtitle: _dateLabel(),
-                      slots: ServicesMockData.timeSlots,
-                      selectedSlot: _selectedTimeSlot,
-                      onSelected: (slot) {
-                        setState(() => _selectedTimeSlot = slot);
-                      },
-                    ),
-                    VGapPx(16),
-                  ],
-                ],
               ),
             ),
-            if (canBook)
-              ServiceBookNowBar(
-                serviceLabel: selectedItem.label,
-                price: selectedItem.price,
-                onBook: () {
-                  if (_booking) return;
-                  _bookService(selectedItem);
-                },
-              ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
+
+  Widget _chips(List<ServiceCategory> categories) => ServiceCategoryChips(
+    categories: [_all, ...categories],
+    selectedId: _categoryId,
+    onSelected: (id) => setState(() => _categoryId = id),
+  );
+
+  /// Scrollable, so pull to refresh still works with nothing to list.
+  Widget _message(Widget child) => ListView(
+    physics: const AlwaysScrollableScrollPhysics(),
+    children: [VGapPx(48), child],
+  );
 }

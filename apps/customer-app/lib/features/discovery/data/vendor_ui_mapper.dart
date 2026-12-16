@@ -184,6 +184,7 @@ abstract final class VendorUiMapper {
       name: vendor.name,
       specification: vendor.category ?? 'Shop',
       category: _categoryLabel(vendor),
+      serviceVendor: vendor.vendorKind == 'SERVICE_PROVIDER' ? vendor : null,
       price: vendor.offer ?? '',
       sellerName: vendor.name,
       sellerRating: vendor.rating,

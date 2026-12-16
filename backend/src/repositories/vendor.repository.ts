@@ -9,6 +9,7 @@ import {
   categories,
   favorites,
   products,
+  services,
   orders,
   vendorDeliveryContacts,
   vendorOperatingHours,
@@ -636,6 +637,9 @@ export class VendorRepository {
         ilike(vendors.locality, pattern),
         ilike(vendors.city, pattern),
         ilike(vendors.uniqueNazdikwalaId, pattern),
+        // A provider is also found by a job it offers, or by its trade.
+        sql`exists (select 1 from ${services} where ${services.vendorId} = ${vendors.id} and ${services.isActive} and ${services.isAvailable} and ${services.name} ilike ${pattern})`,
+        sql`exists (select 1 from ${categories} where ${categories.id} = ${vendors.categoryId} and ${categories.vendorKind} = 'SERVICE_PROVIDER' and ${categories.name} ilike ${pattern})`,
       )!,
       ...vendorFilterConditions(options),
     ];

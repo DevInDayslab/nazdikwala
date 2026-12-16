@@ -34,6 +34,8 @@ class GrowthAdsRepositoryImpl {
             budgetMinor: analytics.budgetMinor,
             adType: campaign.adType,
             productId: campaign.productId,
+            imageUrl: campaign.imageUrl,
+            bannerColor: campaign.bannerColor,
             spendLabel:
                 '₹${(analytics.spentMinor / 100).toStringAsFixed(0)} / ₹${(analytics.budgetMinor / 100).toStringAsFixed(0)} spent',
             progress: analytics.budgetMinor > 0
@@ -89,6 +91,7 @@ class GrowthAdsRepositoryImpl {
     String? jobId,
     String? imageUrl,
     String? title,
+    Map<String, dynamic>? design,
     required int budgetMinor,
     int? dailyBudgetMinor,
     required int bidAmountMinor,
@@ -105,6 +108,7 @@ class GrowthAdsRepositoryImpl {
         'jobId': ?jobId,
         'imageUrl': ?imageUrl,
         'title': ?title,
+        'design': ?design,
         'budgetMinor': budgetMinor,
         'dailyBudgetMinor': ?dailyBudgetMinor,
         'bidAmountMinor': bidAmountMinor,
