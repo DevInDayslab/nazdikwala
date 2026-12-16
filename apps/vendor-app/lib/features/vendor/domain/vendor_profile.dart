@@ -34,11 +34,7 @@ class VendorOperatingHourEntry {
 }
 
 class VendorPaymentProfile {
-  const VendorPaymentProfile({
-    this.paymentFlow,
-    this.upiId,
-    this.upiQrUrl,
-  });
+  const VendorPaymentProfile({this.paymentFlow, this.upiId, this.upiQrUrl});
 
   final String? paymentFlow;
   final String? upiId;
@@ -66,6 +62,7 @@ class VendorProfile {
     this.locality,
     this.phone,
     this.coverImageUrl,
+    this.coverMedia = const [],
     this.imageUrl,
     this.isVerified = false,
     this.verificationStatus,
@@ -89,6 +86,9 @@ class VendorProfile {
   final String? locality;
   final String? phone;
   final String? coverImageUrl;
+
+  /// Shop background gallery: photos and short videos, in order.
+  final List<CoverMediaItem> coverMedia;
   final String? imageUrl;
   final bool isVerified;
   final String? verificationStatus;
@@ -110,9 +110,7 @@ class VendorProfile {
           hours.add(VendorOperatingHourEntry.fromJson(entry));
         } else if (entry is Map) {
           hours.add(
-            VendorOperatingHourEntry.fromJson(
-              Map<String, dynamic>.from(entry),
-            ),
+            VendorOperatingHourEntry.fromJson(Map<String, dynamic>.from(entry)),
           );
         }
       }
@@ -131,6 +129,14 @@ class VendorProfile {
       locality: json['locality'] as String?,
       phone: json['phone'] as String?,
       coverImageUrl: ApiUrlResolver.resolve(json['coverImageUrl'] as String?),
+      coverMedia: [
+        for (final item in json['coverMedia'] as List<dynamic>? ?? const [])
+          if (item is Map<String, dynamic> && item['url'] is String)
+            CoverMediaItem(
+              url: ApiUrlResolver.resolve(item['url'] as String) ?? '',
+              isVideo: item['type'] == 'VIDEO',
+            ),
+      ],
       imageUrl: ApiUrlResolver.resolve(json['imageUrl'] as String?),
       isVerified:
           json['isVerified'] as bool? ?? verificationStatus == 'VERIFIED',
@@ -145,10 +151,8 @@ class VendorProfile {
       paymentProfile: payment is Map<String, dynamic>
           ? VendorPaymentProfile.fromJson(payment)
           : payment is Map
-              ? VendorPaymentProfile.fromJson(
-                  Map<String, dynamic>.from(payment),
-                )
-              : null,
+          ? VendorPaymentProfile.fromJson(Map<String, dynamic>.from(payment))
+          : null,
     );
   }
 
@@ -168,6 +172,7 @@ class VendorProfile {
       locality: locality,
       phone: phone,
       coverImageUrl: coverImageUrl,
+      coverMedia: coverMedia,
       imageUrl: imageUrl,
       isVerified: isVerified,
       verificationStatus: verificationStatus,
@@ -249,8 +254,10 @@ int _parseApiTime(String value) {
   if (match24 != null) {
     return int.parse(match24.group(1)!) * 60 + int.parse(match24.group(2)!);
   }
-  final match12 = RegExp(r'^(\d{1,2}):(\d{2})\s*(AM|PM)$', caseSensitive: false)
-      .firstMatch(trimmed);
+  final match12 = RegExp(
+    r'^(\d{1,2}):(\d{2})\s*(AM|PM)$',
+    caseSensitive: false,
+  ).firstMatch(trimmed);
   if (match12 != null) {
     var hours = int.parse(match12.group(1)!) % 12;
     final minutes = int.parse(match12.group(2)!);
@@ -274,3 +281,11 @@ Weekday _weekdayFromApiDay(int dayOfWeek) {
 }
 
 int _apiDayFromWeekday(Weekday day) => (day.index + 1) % 7;
+
+/// One photo or video in the shop background.
+class CoverMediaItem {
+  const CoverMediaItem({required this.url, this.isVideo = false});
+
+  final String url;
+  final bool isVideo;
+}

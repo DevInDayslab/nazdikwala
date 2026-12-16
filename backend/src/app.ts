@@ -97,6 +97,8 @@ export function buildApp() {
     "image/webp",
     "image/heic",
     "image/heif",
+    "video/mp4",
+    "video/quicktime",
     "application/octet-stream",
   ];
   for (const type of binaryTypes) {

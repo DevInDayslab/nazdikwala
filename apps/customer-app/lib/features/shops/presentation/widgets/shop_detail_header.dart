@@ -4,10 +4,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/glass_circle_button.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_back_button.dart';
 import '../../../home/presentation/widgets/home_card_image.dart';
 import '../../data/shops_models.dart';
+import 'shop_cover_carousel.dart';
 
 class ShopDetailHero extends StatelessWidget {
   const ShopDetailHero({
@@ -35,11 +37,19 @@ class ShopDetailHero extends StatelessWidget {
     final topInset = MediaQuery.paddingOf(context).top;
     final coverHeight = coverHeightFor(r);
     final photo = shop.coverImageUrl ?? shop.imageUrl;
-    final hasPhoto = photo != null && photo.isNotEmpty;
+    final hasPhoto =
+        shop.coverMedia.isNotEmpty || (photo != null && photo.isNotEmpty);
 
     return Stack(
       children: [
-        if (hasPhoto)
+        if (shop.coverMedia.isNotEmpty)
+          ShopCoverCarousel(
+            media: shop.coverMedia,
+            height: coverHeight,
+            imageColor: shop.imageColor,
+            placeholderIcon: shop.placeholderIcon,
+          )
+        else if (hasPhoto)
           HomeCardImage(
             width: double.infinity,
             height: coverHeight,
@@ -55,12 +65,14 @@ class ShopDetailHero extends StatelessWidget {
           right: 0,
           top: 0,
           height: topInset + r.rh(88),
-          child: const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x800B1035), Colors.transparent],
+          child: const IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x800B1035), Colors.transparent],
+                ),
               ),
             ),
           ),
@@ -70,27 +82,29 @@ class ShopDetailHero extends StatelessWidget {
             left: 0,
             right: 0,
             bottom: 0,
-            child: DecoratedBox(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.transparent,
-                    Color(0x5512184A),
-                    Color(0xD90B1035),
-                  ],
-                  stops: [0, 0.45, 1],
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Color(0x5512184A),
+                      Color(0xD90B1035),
+                    ],
+                    stops: [0, 0.45, 1],
+                  ),
                 ),
-              ),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  r.screenPadding.left,
-                  r.rh(56),
-                  r.screenPadding.right,
-                  r.rh(40),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    r.screenPadding.left,
+                    r.rh(56),
+                    r.screenPadding.right,
+                    r.rh(40),
+                  ),
+                  child: _ShopBannerOverlay(shop: shop),
                 ),
-                child: _ShopBannerOverlay(shop: shop),
               ),
             ),
           ),
@@ -108,7 +122,7 @@ class ShopDetailHero extends StatelessWidget {
                 onTap: onFavoriteToggle,
               ),
               HGapPx(8),
-              ShopDetailGlassButton(icon: LucideIcons.share2, onTap: onShare),
+              ShopDetailGlassButton(icon: LucideIcons.qrCode, onTap: onShare),
               HGapPx(8),
               ShopDetailGlassButton(
                 icon: LucideIcons.ellipsisVertical,
@@ -191,6 +205,9 @@ class ShopDetailGlassButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!onLightBackground) {
+      return GlassCircleButton(icon: icon, onTap: onTap, filled: filled);
+    }
     final r = context.r;
 
     return SizedBox(
@@ -202,17 +219,11 @@ class ShopDetailGlassButton extends StatelessWidget {
           onTap: onTap,
           customBorder: const CircleBorder(),
           child: Ink(
-            decoration: BoxDecoration(
-              color: onLightBackground
-                  ? AppColors.navySoft
-                  : Colors.white.withValues(alpha: 0.94),
+            decoration: const BoxDecoration(
+              color: AppColors.navySoft,
               shape: BoxShape.circle,
-              border: onLightBackground
-                  ? null
-                  : Border.all(color: Colors.white.withValues(alpha: 0.6)),
             ),
             child: Icon(
-              // Only the save button is ever filled.
               filled ? Icons.favorite_rounded : icon,
               size: r.sp(17),
               color: filled ? AppColors.error : AppColors.navy,
@@ -304,7 +315,7 @@ class ShopDetailCompactBar extends StatelessWidget {
                 ),
                 HGapPx(8),
                 ShopDetailGlassButton(
-                  icon: LucideIcons.share2,
+                  icon: LucideIcons.qrCode,
                   onLightBackground: true,
                   onTap: onShare,
                 ),
@@ -550,7 +561,7 @@ class ShopDetailInfoCard extends StatelessWidget {
   }
 }
 
-/// "★ 4.3 (120)", or "New on Gloxal" for shops without ratings yet.
+/// "★ 4.3 (120)", or a "New" tag for shops without ratings yet.
 class _RatingPill extends StatelessWidget {
   const _RatingPill({required this.shop});
 
@@ -562,6 +573,40 @@ class _RatingPill extends StatelessWidget {
     final rating = shop.rating ?? 0;
     final count = shop.reviewCount;
     final hasRating = rating > 0;
+
+    // A new shop gets a soft orange "New" tag; a rated shop its star score.
+    if (!hasRating) {
+      return Container(
+        padding: EdgeInsets.symmetric(horizontal: r.rw(10), vertical: r.rh(5)),
+        decoration: BoxDecoration(
+          color: AppColors.brandOrange.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: AppColors.brandOrange.withValues(alpha: 0.3),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              LucideIcons.sparkles,
+              size: r.sp(13),
+              color: AppColors.brandOrange,
+            ),
+            HGapPx(4),
+            Text(
+              'New',
+              style: GoogleFonts.figtree(
+                fontSize: r.sp(12.5),
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.3,
+                color: AppColors.brandOrange,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: r.rw(10), vertical: r.rh(7)),
@@ -580,21 +625,17 @@ class _RatingPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            hasRating ? Icons.star_rounded : LucideIcons.sparkles,
-            size: r.sp(hasRating ? 17 : 14),
-            color: hasRating ? AppColors.warning : AppColors.brandOrange,
-          ),
+          Icon(Icons.star_rounded, size: r.sp(17), color: AppColors.warning),
           HGapPx(4),
           Text(
-            hasRating ? rating.toStringAsFixed(1) : 'New on Gloxal',
+            rating.toStringAsFixed(1),
             style: GoogleFonts.figtree(
               fontSize: r.sp(13),
               fontWeight: FontWeight.w800,
               color: AppColors.navy,
             ),
           ),
-          if (hasRating && count != null && count != '0') ...[
+          if (count != null && count != '0') ...[
             HGapPx(3),
             Text(
               '($count)',

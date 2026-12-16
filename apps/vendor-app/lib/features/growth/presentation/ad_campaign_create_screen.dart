@@ -19,6 +19,11 @@ import '../../onboarding/presentation/shop_photo_crop_screen.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
 import '../application/growth_ads_provider.dart';
 import '../domain/growth_ads.dart';
+import 'banner/banner_app_preview.dart';
+import 'banner/banner_canvas.dart';
+import 'banner/banner_design.dart';
+import 'banner/banner_designer_form.dart';
+import 'banner/banner_export.dart';
 
 enum _BannerSource { shop, upload }
 
@@ -35,8 +40,11 @@ class AdCampaignCreateScreen extends ConsumerStatefulWidget {
       _AdCampaignCreateScreenState();
 }
 
-class _AdCampaignCreateScreenState extends ConsumerState<AdCampaignCreateScreen> {
+class _AdCampaignCreateScreenState
+    extends ConsumerState<AdCampaignCreateScreen> {
   final _nameController = TextEditingController();
+  final _banner = BannerDraft();
+  final _bannerKey = GlobalKey();
   final _budgetController = TextEditingController(text: '500');
   final _dailyBudgetController = TextEditingController(text: '200');
   final _bidController = TextEditingController(text: '5');
@@ -60,6 +68,7 @@ class _AdCampaignCreateScreenState extends ConsumerState<AdCampaignCreateScreen>
   @override
   void dispose() {
     _nameController.dispose();
+    _banner.dispose();
     _budgetController.dispose();
     _dailyBudgetController.dispose();
     _bidController.dispose();
@@ -84,7 +93,7 @@ class _AdCampaignCreateScreenState extends ConsumerState<AdCampaignCreateScreen>
     return null;
   }
 
-  Future<void> _pickPoster() async {
+  Future<String?> _pickImage(ImageCropSpec spec) async {
     final source = await showModalBottomSheet<ShopPhotoPickSource>(
       context: context,
       backgroundColor: AppColors.surface,
@@ -102,44 +111,65 @@ class _AdCampaignCreateScreenState extends ConsumerState<AdCampaignCreateScreen>
               ListTile(
                 leading: const Icon(LucideIcons.camera),
                 title: const Text('Take a photo'),
-                onTap: () =>
-                    Navigator.pop(context, ShopPhotoPickSource.camera),
+                onTap: () => Navigator.pop(context, ShopPhotoPickSource.camera),
               ),
             ],
           ),
         );
       },
     );
-    if (!mounted || source == null) return;
+    if (!mounted || source == null) return null;
 
     try {
-      final picked =
-          await ref.read(shopPhotoPickerServiceProvider).pickImage(source);
-      if (!mounted || picked == null) return;
+      final picked = await ref
+          .read(shopPhotoPickerServiceProvider)
+          .pickImage(source);
+      if (!mounted || picked == null) return null;
       final bytes = await File(picked).length();
-      if (!mounted) return;
+      if (!mounted) return null;
       if (bytes > StoreBannerImage.maxBytes) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Poster must be 5 MB or smaller.')),
+          const SnackBar(content: Text('Photos must be 5 MB or smaller.')),
         );
-        return;
+        return null;
       }
       final cropped = await Navigator.of(context).push<String>(
         MaterialPageRoute(
-          builder: (_) => ShopPhotoCropScreen(
-            sourcePath: picked,
-            spec: ImageCropSpec.storeBanner,
-          ),
+          builder: (_) => ShopPhotoCropScreen(sourcePath: picked, spec: spec),
         ),
       );
-      if (!mounted || cropped == null) return;
-      setState(() => _posterPath = cropped);
+      return cropped;
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Couldn’t use this photo. Try another.')),
       );
+      return null;
     }
+  }
+
+  Future<void> _pickPoster() async {
+    final path = await _pickImage(ImageCropSpec.storeBanner);
+    if (!mounted || path == null) return;
+    setState(() => _posterPath = path);
+  }
+
+  Future<void> _pickBannerImage({required bool poster}) async {
+    final path = await _pickImage(
+      poster ? ImageCropSpec.adPoster : ImageCropSpec.adPhoto,
+    );
+    if (path == null) return;
+    final picture = await readPicture(path);
+    if (!mounted) return;
+    setState(() {
+      if (poster) {
+        _banner.posterPath = path;
+        _banner.posterColor = picture.top;
+      } else {
+        _banner.photoPath = path;
+        _banner.cutout = picture.cutout;
+      }
+    });
   }
 
   Future<void> _submit() async {
@@ -165,6 +195,13 @@ class _AdCampaignCreateScreenState extends ConsumerState<AdCampaignCreateScreen>
       );
       return;
     }
+    final isBanner = _type == AdPromotionType.banner;
+    if (isBanner && _banner.problem != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(_banner.problem!)));
+      return;
+    }
     if (_type == AdPromotionType.product && _productId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Select a product to promote')),
@@ -178,14 +215,17 @@ class _AdCampaignCreateScreenState extends ConsumerState<AdCampaignCreateScreen>
       return;
     }
     if (_type == AdPromotionType.job && _jobId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select a job to boost')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Select a job to boost')));
       return;
     }
 
-    final catalog = ref.read(catalogProvider).asData?.value ?? const <CatalogItem>[];
-    if (_bannerSource == _BannerSource.shop) {
+    final catalog =
+        ref.read(catalogProvider).asData?.value ?? const <CatalogItem>[];
+    if (isBanner) {
+      // Checked above.
+    } else if (_bannerSource == _BannerSource.shop) {
       if (_type == AdPromotionType.product &&
           _productPhotoUrl(catalog) == null) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -217,11 +257,15 @@ class _AdCampaignCreateScreenState extends ConsumerState<AdCampaignCreateScreen>
     setState(() => _submitting = true);
     try {
       String? imageUrl;
-      if (_bannerSource == _BannerSource.upload && _posterPath != null) {
-        imageUrl = await ref.read(mediaUploadServiceProvider).uploadImageFile(
-          filePath: _posterPath!,
-          purpose: 'vendor_banner',
-        );
+      final picture = !isBanner
+          ? (_bannerSource == _BannerSource.upload ? _posterPath : null)
+          : _banner.mode == BannerMode.poster
+          ? _banner.posterPath
+          : await exportBanner(_bannerKey, _banner.photoPath);
+      if (picture != null) {
+        imageUrl = await ref
+            .read(mediaUploadServiceProvider)
+            .uploadImageFile(filePath: picture, purpose: 'vendor_banner');
       }
       await createAdCampaign(
         ref,
@@ -231,6 +275,12 @@ class _AdCampaignCreateScreenState extends ConsumerState<AdCampaignCreateScreen>
         categoryId: _categoryId,
         jobId: _jobId,
         imageUrl: imageUrl,
+        title: isBanner
+            ? _banner.title(
+                ref.read(myVendorProvider).asData?.value?.name ?? name,
+              )
+            : null,
+        design: isBanner ? _banner.toJson() : null,
         budgetRupees: budget,
         dailyBudgetRupees: dailyBudget,
         bidRupees: bid,
@@ -239,9 +289,9 @@ class _AdCampaignCreateScreenState extends ConsumerState<AdCampaignCreateScreen>
       );
       if (!mounted) return;
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Submitted for review')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Submitted for review')));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -264,265 +314,439 @@ class _AdCampaignCreateScreenState extends ConsumerState<AdCampaignCreateScreen>
     final previewUrl = _bannerSource == _BannerSource.upload
         ? _posterPath
         : (_type == AdPromotionType.product
-            ? _productPhotoUrl(items)
-            : shopBanner);
-    final showTypeToggle = _type == AdPromotionType.vendor ||
-        _type == AdPromotionType.product;
+              ? _productPhotoUrl(items)
+              : shopBanner);
+    final showTypeToggle =
+        _type == AdPromotionType.vendor || _type == AdPromotionType.product;
+
+    final isBanner = _type == AdPromotionType.banner;
+
+    InputDecoration field(String label, {String? prefix, String? helper}) =>
+        InputDecoration(
+          labelText: label,
+          prefixText: prefix,
+          helperText: helper,
+          helperMaxLines: 2,
+          filled: true,
+          fillColor: AppColors.surface,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(r.rw(12)),
+            borderSide: const BorderSide(color: AppColors.border),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(r.rw(12)),
+            borderSide: const BorderSide(color: AppColors.border),
+          ),
+        );
+
+    Widget select<T>({
+      required String hint,
+      required T? value,
+      required List<({T id, String label})> options,
+      required ValueChanged<T?> onChanged,
+    }) => DropdownButtonFormField<T>(
+      initialValue: value,
+      isExpanded: true,
+      hint: Text(hint),
+      items: [
+        for (final option in options)
+          DropdownMenuItem(
+            value: option.id,
+            child: Text(
+              option.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: onChanged,
+      decoration: field(''),
+    );
+
+    Widget hintText(String text) => Text(
+      text,
+      style: GoogleFonts.inter(
+        fontSize: r.sp(13),
+        color: AppColors.textSecondary,
+      ),
+    );
+
+    final walletLine = wallet.when(
+      data: (data) {
+        final empty = data.balanceRupees <= 0;
+        return Container(
+          key: const Key('ad_wallet_create_balance'),
+          padding: EdgeInsets.symmetric(
+            horizontal: r.rw(14),
+            vertical: r.rh(10),
+          ),
+          decoration: BoxDecoration(
+            color: empty ? AppColors.errorBg : AppColors.infoBg,
+            borderRadius: BorderRadius.circular(r.rw(12)),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                LucideIcons.wallet,
+                size: r.sp(18),
+                color: empty ? AppColors.error : AppColors.info,
+              ),
+              HGapPx(10),
+              Expanded(
+                child: Text(
+                  empty
+                      ? 'Ad Wallet is empty. Top up from Growth & Ads before clicks can be served.'
+                      : 'Ad Wallet balance: ₹${data.balanceRupees}',
+                  style: GoogleFonts.inter(
+                    fontSize: r.sp(13),
+                    fontWeight: FontWeight.w600,
+                    color: empty ? AppColors.error : AppColors.info,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+    );
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
+        backgroundColor: AppColors.background,
+        scrolledUnderElevation: 0,
         title: Text(
-          'Create Campaign',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+          'New campaign',
+          style: GoogleFonts.inter(fontWeight: FontWeight.w800),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: r.screenInsets(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (showTypeToggle)
-              SegmentedButton<AdPromotionType>(
-                segments: const [
-                  ButtonSegment(
-                    value: AdPromotionType.vendor,
-                    label: Text('Shop'),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(r.rw(16), r.rh(8), r.rw(16), r.rh(12)),
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.brandOrange,
+              foregroundColor: Colors.white,
+              minimumSize: Size.fromHeight(r.buttonHeight),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(r.rw(14)),
+              ),
+            ),
+            onPressed: _submitting ? null : _submit,
+            icon: _submitting
+                ? SizedBox(
+                    width: r.rw(16),
+                    height: r.rw(16),
+                    child: const CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Icon(LucideIcons.rocket, size: r.sp(18)),
+            label: const Text('Submit campaign'),
+          ),
+        ),
+      ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (isBanner) _livePreview(context),
+          Expanded(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.fromLTRB(
+                r.rw(16),
+                r.rh(4),
+                r.rw(16),
+                r.rh(24),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    _type.title,
+                    style: GoogleFonts.inter(
+                      fontSize: r.sp(22),
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
-                  ButtonSegment(
-                    value: AdPromotionType.product,
-                    label: Text('Product'),
+                  VGapPx(4),
+                  hintText(_type.description),
+                  VGapPx(14),
+                  walletLine,
+                  VGapPx(18),
+                  if (showTypeToggle) ...[
+                    SegmentedButton<AdPromotionType>(
+                      segments: const [
+                        ButtonSegment(
+                          value: AdPromotionType.vendor,
+                          label: Text('Shop'),
+                        ),
+                        ButtonSegment(
+                          value: AdPromotionType.product,
+                          label: Text('Product'),
+                        ),
+                      ],
+                      selected: {_type},
+                      onSelectionChanged: (value) =>
+                          setState(() => _type = value.first),
+                    ),
+                    VGapPx(18),
+                  ],
+                  if (_type == AdPromotionType.product)
+                    _FormSection(
+                      title: 'Product',
+                      child: catalog.when(
+                        data: (items) => items.isEmpty
+                            ? hintText(
+                                'Add a product in Catalog before promoting one.',
+                              )
+                            : select<String>(
+                                hint: 'Choose a product',
+                                value: _productId,
+                                options: [
+                                  for (final item in items)
+                                    (id: item.id, label: item.name),
+                                ],
+                                onChanged: (value) =>
+                                    setState(() => _productId = value),
+                              ),
+                        loading: () => const LinearProgressIndicator(),
+                        error: (error, _) =>
+                            hintText('Could not load products.'),
+                      ),
+                    ),
+                  if (_type == AdPromotionType.category)
+                    _FormSection(
+                      title: 'Category',
+                      child: categories.when(
+                        data: (items) => items.isEmpty
+                            ? hintText('No categories available yet.')
+                            : select<String>(
+                                hint: 'Choose a category',
+                                value: _categoryId,
+                                options: [
+                                  for (final item in items)
+                                    (id: item.id, label: item.name),
+                                ],
+                                onChanged: (value) =>
+                                    setState(() => _categoryId = value),
+                              ),
+                        loading: () => const LinearProgressIndicator(),
+                        error: (error, _) =>
+                            hintText('Could not load categories.'),
+                      ),
+                    ),
+                  if (_type == AdPromotionType.job)
+                    _FormSection(
+                      title: 'Job',
+                      child: jobs.when(
+                        data: (items) {
+                          final active = items
+                              .where(
+                                (i) => (i['status'] as String?) == 'ACTIVE',
+                              )
+                              .toList();
+                          return active.isEmpty
+                              ? hintText('Post a job before boosting one.')
+                              : select<String>(
+                                  hint: 'Choose a job',
+                                  value: _jobId,
+                                  options: [
+                                    for (final item in active)
+                                      (
+                                        id: item['id'] as String,
+                                        label:
+                                            item['title'] as String? ?? 'Job',
+                                      ),
+                                  ],
+                                  onChanged: (value) =>
+                                      setState(() => _jobId = value),
+                                );
+                        },
+                        loading: () => const LinearProgressIndicator(),
+                        error: (error, _) => hintText('Could not load jobs.'),
+                      ),
+                    ),
+                  if (isBanner)
+                    BannerDesignerForm(
+                      draft: _banner,
+                      onChanged: () => setState(() {}),
+                      onPickPhoto: () => _pickBannerImage(poster: false),
+                      onPickPoster: () => _pickBannerImage(poster: true),
+                    ),
+                  _FormSection(
+                    title: 'Budget and bidding',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          controller: _nameController,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: field('Campaign name'),
+                        ),
+                        VGapPx(12),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _budgetController,
+                                keyboardType: TextInputType.number,
+                                decoration: field('Total budget', prefix: '₹ '),
+                              ),
+                            ),
+                            HGapPx(12),
+                            Expanded(
+                              child: TextField(
+                                controller: _dailyBudgetController,
+                                keyboardType: TextInputType.number,
+                                decoration: field('Daily budget', prefix: '₹ '),
+                              ),
+                            ),
+                          ],
+                        ),
+                        VGapPx(12),
+                        TextField(
+                          controller: _bidController,
+                          keyboardType: TextInputType.number,
+                          decoration: field(
+                            'Bid per click',
+                            prefix: '₹ ',
+                            helper:
+                                'You pay this when someone taps your ad. A higher bid shows your ad more often.',
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                  if (!isBanner)
+                    _FormSection(
+                      title: 'Ad poster',
+                      subtitle: 'Shown on the customer Home sponsored card.',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SegmentedButton<_BannerSource>(
+                            segments: [
+                              ButtonSegment(
+                                value: _BannerSource.shop,
+                                label: Text(
+                                  _type == AdPromotionType.product
+                                      ? 'Product photo'
+                                      : 'Shop banner',
+                                ),
+                              ),
+                              const ButtonSegment(
+                                value: _BannerSource.upload,
+                                label: Text('Upload poster'),
+                              ),
+                            ],
+                            selected: {_bannerSource},
+                            onSelectionChanged: (value) =>
+                                setState(() => _bannerSource = value.first),
+                          ),
+                          VGapPx(12),
+                          _AdBannerPreview(
+                            imageUrl: previewUrl,
+                            emptyLabel: _bannerSource == _BannerSource.upload
+                                ? 'Tap to upload a poster'
+                                : (_type == AdPromotionType.product
+                                      ? 'No product photo yet'
+                                      : 'No shop banner yet'),
+                            onTap: _bannerSource == _BannerSource.upload
+                                ? _pickPoster
+                                : null,
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
-                selected: {_type},
-                onSelectionChanged: (value) {
-                  setState(() => _type = value.first);
-                },
-              )
-            else
-              Text(
-                _type.title,
-                style: GoogleFonts.inter(fontWeight: FontWeight.w700),
               ),
-            VGapPx(16),
-            wallet.when(
-              data: (data) => Text(
-                data.balanceRupees <= 0
-                    ? 'Ad Wallet is empty. Top up from Growth & Ads before clicks can be served.'
-                    : 'Ad Wallet balance: ₹${data.balanceRupees}',
-                key: const Key('ad_wallet_create_balance'),
-                style: GoogleFonts.inter(
-                  color: data.balanceRupees <= 0
-                      ? AppColors.error
-                      : AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Stays on screen while the vendor edits. Drops the header when the keyboard
+  /// is up so the fields keep their room.
+  Widget _livePreview(BuildContext context) {
+    final poster = _banner.mode == BannerMode.poster;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.34,
+        ),
+        child: BannerAppPreview(
+          color: _banner.slideColor,
+          showHeader: !keyboard,
+          banner: poster
+              ? (_banner.posterPath == null
+                    ? const Center(
+                        child: Icon(LucideIcons.image, color: Colors.white),
+                      )
+                    : BannerPicture(source: _banner.posterPath!))
+              : RepaintBoundary(
+                  key: _bannerKey,
+                  child: BannerCanvas(draft: _banner),
                 ),
-              ),
-              loading: () => const SizedBox.shrink(),
-              error: (_, _) => const SizedBox.shrink(),
-            ),
-            VGapPx(12),
-            TextField(
-              controller: _nameController,
-              decoration: const InputDecoration(labelText: 'Campaign name'),
-            ),
-            VGapPx(12),
-            TextField(
-              controller: _budgetController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Total budget (₹)',
-              ),
-            ),
-            VGapPx(12),
-            TextField(
-              controller: _dailyBudgetController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Daily budget (₹)',
-              ),
-            ),
-            VGapPx(12),
-            TextField(
-              controller: _bidController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'CPC bid (₹ per click)',
-              ),
-            ),
-            if (_type == AdPromotionType.product) ...[
-              VGapPx(16),
-              Text(
-                'Select product',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
-              ),
-              VGapPx(8),
-              catalog.when(
-                data: (items) {
-                  if (items.isEmpty) {
-                    return Text(
-                      'Add a product in Catalog before promoting one.',
-                      style: GoogleFonts.inter(color: AppColors.textSecondary),
-                    );
-                  }
-                  return DropdownButtonFormField<String>(
-                    initialValue: _productId,
-                    items: items
-                        .map(
-                          (item) => DropdownMenuItem(
-                            value: item.id,
-                            child: Text(item.name),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) => setState(() => _productId = value),
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                    ),
-                  );
-                },
-                loading: () => const LinearProgressIndicator(),
-                error: (error, _) => Text('Could not load products: $error'),
-              ),
-            ],
-            if (_type == AdPromotionType.category) ...[
-              VGapPx(16),
-              Text(
-                'Select category',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
-              ),
-              VGapPx(8),
-              categories.when(
-                data: (items) {
-                  if (items.isEmpty) {
-                    return Text(
-                      'No categories available yet.',
-                      style: GoogleFonts.inter(color: AppColors.textSecondary),
-                    );
-                  }
-                  return DropdownButtonFormField<String>(
-                    initialValue: _categoryId,
-                    items: items
-                        .map(
-                          (item) => DropdownMenuItem(
-                            value: item.id,
-                            child: Text(item.name),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) => setState(() => _categoryId = value),
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                    ),
-                  );
-                },
-                loading: () => const LinearProgressIndicator(),
-                error: (error, _) => Text('Could not load categories: $error'),
-              ),
-            ],
-            if (_type == AdPromotionType.job) ...[
-              VGapPx(16),
-              Text(
-                'Select job',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
-              ),
-              VGapPx(8),
-              jobs.when(
-                data: (items) {
-                  final active = items
-                      .where((item) => (item['status'] as String?) == 'ACTIVE')
-                      .toList();
-                  if (active.isEmpty) {
-                    return Text(
-                      'Post a job before boosting one.',
-                      style: GoogleFonts.inter(color: AppColors.textSecondary),
-                    );
-                  }
-                  return DropdownButtonFormField<String>(
-                    initialValue: _jobId,
-                    items: active
-                        .map(
-                          (item) => DropdownMenuItem(
-                            value: item['id'] as String?,
-                            child: Text(item['title'] as String? ?? 'Job'),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) => setState(() => _jobId = value),
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                    ),
-                  );
-                },
-                loading: () => const LinearProgressIndicator(),
-                error: (error, _) => Text('Could not load jobs: $error'),
-              ),
-            ],
-            VGapPx(20),
-            Text(
-              'Ad banner',
-              style: GoogleFonts.inter(fontWeight: FontWeight.w600),
-            ),
-            VGapPx(4),
-            Text(
-              'Shown on the customer Home sponsored card.',
-              style: GoogleFonts.inter(color: AppColors.textSecondary),
-            ),
-            VGapPx(10),
-            SegmentedButton<_BannerSource>(
-              segments: [
-                ButtonSegment(
-                  value: _BannerSource.shop,
-                  label: Text(
-                    _type == AdPromotionType.product
-                        ? 'Product photo'
-                        : 'Shop banner',
-                  ),
-                ),
-                const ButtonSegment(
-                  value: _BannerSource.upload,
-                  label: Text('Upload poster'),
-                ),
-              ],
-              selected: {_bannerSource},
-              onSelectionChanged: (value) {
-                setState(() => _bannerSource = value.first);
-              },
-            ),
-            VGapPx(12),
-            _AdBannerPreview(
-              imageUrl: previewUrl,
-              emptyLabel: _bannerSource == _BannerSource.upload
-                  ? 'Tap to upload a poster'
-                  : (_type == AdPromotionType.product
-                      ? 'No product photo yet'
-                      : 'No shop banner yet'),
-              onTap: _bannerSource == _BannerSource.upload ? _pickPoster : null,
-            ),
-            VGapPx(24),
-            FilledButton.icon(
-              onPressed: _submitting ? null : _submit,
-              icon: _submitting
-                  ? SizedBox(
-                      width: r.rw(16),
-                      height: r.rw(16),
-                      child: const CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(LucideIcons.rocket, size: r.sp(18)),
-              label: const Text('Submit campaign'),
-            ),
-          ],
         ),
       ),
     );
   }
 }
 
+/// A titled block of the campaign form.
+class _FormSection extends StatelessWidget {
+  const _FormSection({required this.title, this.subtitle, required this.child});
+
+  final String title;
+  final String? subtitle;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.r;
+    return Padding(
+      padding: EdgeInsets.only(bottom: r.rh(18)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: GoogleFonts.inter(
+              fontSize: r.sp(15),
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          if (subtitle != null) ...[
+            VGapPx(2),
+            Text(
+              subtitle!,
+              style: GoogleFonts.inter(
+                fontSize: r.sp(13),
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+          VGapPx(10),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
 class _AdBannerPreview extends StatelessWidget {
-  const _AdBannerPreview({
-    required this.emptyLabel,
-    this.imageUrl,
-    this.onTap,
-  });
+  const _AdBannerPreview({required this.emptyLabel, this.imageUrl, this.onTap});
 
   final String? imageUrl;
   final String emptyLabel;

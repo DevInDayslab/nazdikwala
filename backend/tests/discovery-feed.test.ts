@@ -6,6 +6,7 @@ import {
   isSearchDiscovery,
   pageSearchSurfaceVendors,
   rankSearchVendors,
+  relevanceScore,
   resolveDiscoveryRadius,
   SEARCH_FREE_SHOP_LIMIT,
   SEARCH_LOCALITY_RADIUS_METERS,
@@ -45,7 +46,7 @@ describe("assembleTenSellerFeed", () => {
     );
   });
 
-  it("returns every candidate when the requested limit covers the pool", () => {
+  it("stops a free browse list at 10 shops", () => {
     const entries = Array.from({ length: 12 }, (_, index) =>
       entry(`shop-${index}`),
     );
@@ -57,7 +58,7 @@ describe("assembleTenSellerFeed", () => {
       new Set(),
     );
 
-    expect(assembled.vendors).toHaveLength(12);
+    expect(assembled.vendors).toHaveLength(10);
   });
 
   it("keeps favorite and sponsored caps and fills the rest organically", () => {
@@ -122,7 +123,7 @@ describe("isSearchDiscovery", () => {
 });
 
 describe("resolveDiscoveryRadius", () => {
-  it("caps free search and browse at 5 km", () => {
+  it("caps free search and browse at 1 km", () => {
     expect(
       resolveDiscoveryRadius({
         surface: "search",
@@ -273,5 +274,26 @@ describe("isAllowedSearchProductShop", () => {
         allowedVendorIds: allowed,
       }),
     ).toBe(true);
+  });
+});
+
+describe("relevanceScore", () => {
+  const base = { radiusMeters: 5000, completedOrders: 0, maxCompletedOrders: 0 };
+
+  it("ranks a 5-star shop 400m away above a 3-star shop 100m away", () => {
+    const far = relevanceScore({ ...base, ratingAverage: 5, distanceMeters: 400 });
+    const near = relevanceScore({ ...base, ratingAverage: 3, distanceMeters: 100 });
+    expect(far).toBeGreaterThan(near);
+  });
+
+  it("stays between 0 and 1 and handles a shop at the radius edge", () => {
+    const edge = relevanceScore({
+      ratingAverage: 0,
+      distanceMeters: 5000,
+      radiusMeters: 5000,
+      completedOrders: 0,
+      maxCompletedOrders: 0,
+    });
+    expect(edge).toBe(0);
   });
 });

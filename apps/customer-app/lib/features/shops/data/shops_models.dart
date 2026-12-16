@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/copy/shop_operational_copy.dart';
+import '../../discovery/data/discovery_models.dart' show CoverMedia;
 import '../../products/data/product_models.dart';
 import '../../products/data/products_mock_data.dart';
 
@@ -31,6 +32,7 @@ class ShopItem {
     required this.placeholderIcon,
     this.imageUrl,
     this.coverImageUrl,
+    this.coverMedia = const [],
     this.offer,
     this.category,
     this.rating,
@@ -60,6 +62,7 @@ class ShopItem {
   final IconData placeholderIcon;
   final String? imageUrl;
   final String? coverImageUrl;
+  final List<CoverMedia> coverMedia;
   final String? offer;
   final String? category;
   final double? rating;

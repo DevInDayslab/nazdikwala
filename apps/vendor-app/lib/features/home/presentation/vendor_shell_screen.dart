@@ -32,6 +32,7 @@ import '../../integrations/billing_baba/application/billing_baba_integration_pro
 import '../../integrations/billing_baba/presentation/billing_baba_integration_screen.dart';
 import '../../jobs/presentation/post_job_screen.dart';
 import '../../jobs/presentation/vendor_posted_jobs_screen.dart';
+import '../../posts/presentation/vendor_posts_screen.dart';
 import '../../stories/presentation/vendor_stories_screen.dart';
 import '../../messages/application/messages_provider.dart';
 import '../../messages/domain/message_thread.dart';
@@ -67,6 +68,8 @@ import '../../store/presentation/payment_fulfillment_screen.dart';
 import '../../store/presentation/shop_qr_screen.dart';
 import '../../store/presentation/store_riders_screen.dart';
 import '../../store/presentation/store_edit_profile_screen.dart';
+import '../../reviews/presentation/vendor_reviews_screen.dart';
+import '../../store/presentation/store_background_screen.dart';
 import '../../store/presentation/store_screen.dart';
 import '../../store/presentation/vendor_preferences_screen.dart';
 import '../../vendor/application/vendor_profile_provider.dart';
@@ -544,16 +547,6 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
             shopId: shopId,
             qrPayload: qrPayload,
           ),
-          onShare: () async {
-            await Clipboard.setData(ClipboardData(text: qrPayload));
-            if (!context.mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Shop link copied to clipboard'),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-          },
         ),
       ),
     );
@@ -575,6 +568,10 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
         _openRiders();
       case StoreMenuItem.bookings:
         _openBookings();
+      case StoreMenuItem.reviews:
+        Navigator.of(context).push<void>(
+          MaterialPageRoute(builder: (_) => const VendorReviewsScreen()),
+        );
       case StoreMenuItem.postJob:
         _openPostJob();
       case StoreMenuItem.postedJobs:
@@ -582,6 +579,10 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
       case StoreMenuItem.stories:
         Navigator.of(context).push<void>(
           MaterialPageRoute(builder: (_) => const VendorStoriesScreen()),
+        );
+      case StoreMenuItem.posts:
+        Navigator.of(context).push<void>(
+          MaterialPageRoute(builder: (_) => const VendorPostsScreen()),
         );
       case StoreMenuItem.growthAds:
         _openGrowthAds();
@@ -685,7 +686,12 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
           ref.invalidate(myVendorProvider);
         }
       },
-      onChangeBanner: () => _editStoreBranding(VendorBrandingSlot.cover),
+      onChangeBanner: () async {
+        final saved = await Navigator.of(context).push<bool>(
+          MaterialPageRoute(builder: (_) => const StoreBackgroundScreen()),
+        );
+        if (saved == true) ref.invalidate(myVendorProvider);
+      },
       onChangePhoto: () => _editStoreBranding(VendorBrandingSlot.profile),
       onDeleteAccount: _deleteVendorAccount,
     );
@@ -1011,9 +1017,13 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
     });
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark.copyWith(
-        statusBarColor: Colors.transparent,
-      ),
+      // The dashboard and store headers are dark, so its status bar icons are light.
+      value:
+          (_selected == VendorNavItem.dashboard ||
+                      _selected == VendorNavItem.store
+                  ? SystemUiOverlayStyle.light
+                  : SystemUiOverlayStyle.dark)
+              .copyWith(statusBarColor: Colors.transparent),
       child: Scaffold(
         backgroundColor: AppColors.background,
         body: Stack(
@@ -1196,6 +1206,7 @@ class _VendorShellScreenState extends ConsumerState<VendorShellScreen>
               : shopId,
           isVerified: profile?.isVerified ?? !AppConfig.useApi,
           bannerImage: bannerImage ?? '',
+          coverMedia: profile?.coverMedia ?? const [],
           ownerPhotoImage: ownerPhoto ?? '',
           integrationsBillingBabaSubtitle: bbSubtitle,
           onMenuItemTap: _onStoreMenuItemTap,

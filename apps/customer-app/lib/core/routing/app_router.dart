@@ -1,3 +1,5 @@
+import '../../features/posts/data/explore_post.dart';
+import '../../features/posts/presentation/post_screen.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -13,6 +15,7 @@ import '../../features/cart/presentation/checkout_confirmation_screen.dart';
 import '../../features/cart/presentation/checkout_screen.dart';
 import '../../features/food/presentation/punjabi_dhaba_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/jobs/presentation/job_detail_screen.dart';
 import '../../features/jobs/presentation/jobs_near_you_screen.dart';
 import '../../features/onboarding/application/startup_routing.dart';
 import '../../features/onboarding/data/onboarding_local_store.dart';
@@ -39,6 +42,7 @@ import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/profile/presentation/premium_upgrade_screen.dart';
 import '../../features/profile/presentation/profile_screens.dart';
 import '../../features/profile/presentation/wallet_screen.dart';
+import '../../features/home/presentation/brands_screen.dart';
 import '../../features/search/presentation/search_screen.dart';
 import '../../features/search/presentation/search_results_screen.dart';
 import '../../features/events/presentation/events_screen.dart';
@@ -173,6 +177,11 @@ GoRouter createAppRouter({
         builder: (context, state) => wrap(const NotificationsScreen()),
       ),
       GoRoute(
+        path: AppRoutes.brands,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => wrap(const BrandsScreen()),
+      ),
+      GoRoute(
         path: AppRoutes.searchResults,
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => wrap(
@@ -249,6 +258,18 @@ GoRouter createAppRouter({
         path: AppRoutes.blockedUsers,
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => wrap(const BlockedUsersScreen()),
+      ),
+      GoRoute(
+        path: '/posts/:postId',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => wrap(
+          PostScreen(
+            postId: state.pathParameters['postId']!,
+            initial: state.extra is ExplorePost
+                ? state.extra as ExplorePost
+                : null,
+          ),
+        ),
       ),
       GoRoute(
         path: '/product-code/:code',
@@ -332,6 +353,14 @@ GoRouter createAppRouter({
                   GoRoute(
                     path: 'jobs',
                     builder: (context, state) => const JobsNearYouScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':jobId',
+                        builder: (context, state) => JobDetailScreen(
+                          jobId: state.pathParameters['jobId']!,
+                        ),
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'services',

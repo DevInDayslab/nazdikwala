@@ -1,3 +1,4 @@
+import type { StoryOverlay } from "../db/schema/stories.js";
 import type { Repositories } from "../repositories/index.js";
 import { notFound, unprocessable } from "../utils/errors.js";
 import { haversineDistanceMeters } from "../utils/geo.js";
@@ -5,10 +6,12 @@ import { toPublicMediaUrl } from "../utils/media-url.js";
 
 const STORY_LIFETIME_MS = 24 * 60 * 60 * 1000;
 const MAX_ACTIVE_STORIES = 10;
+import { SEARCH_LOCALITY_RADIUS_METERS } from "./discovery.service.js";
 
 export type CreateStoryInput =
-  | { type: "text"; text: string; bgColor: string }
-  | { type: "image"; imageUrl: string; text?: string };
+  | { type: "text"; text: string; bgColor: string; overlays?: StoryOverlay[] }
+  | { type: "image"; imageUrl: string; text?: string; overlays?: StoryOverlay[] }
+  | { type: "video"; videoUrl: string; durationMs?: number; text?: string; overlays?: StoryOverlay[] };
 
 type StoryRow = Awaited<
   ReturnType<Repositories["story"]["listActiveForVendor"]>
@@ -20,7 +23,11 @@ function serializeStory(story: StoryRow) {
     type: story.type,
     text: story.text,
     bgColor: story.bgColor,
-    imageUrl: toPublicMediaUrl(story.imageUrl),
+    overlays: story.overlays ?? [],
+    videoDurationMs: story.type === "video" ? story.videoDurationMs : null,
+    imageUrl: story.type === "image" ? toPublicMediaUrl(story.imageUrl) : null,
+    // Videos live in the same column as photos.
+    videoUrl: story.type === "video" ? toPublicMediaUrl(story.imageUrl) : null,
     createdAt: story.createdAt.toISOString(),
     expiresAt: story.expiresAt.toISOString(),
   };
@@ -52,7 +59,14 @@ export class StoryService {
       type: input.type,
       text: input.text?.trim() || null,
       bgColor: input.type === "text" ? input.bgColor : null,
-      imageUrl: input.type === "image" ? input.imageUrl : null,
+      overlays: input.overlays?.length ? input.overlays : null,
+      videoDurationMs: input.type === "video" ? (input.durationMs ?? null) : null,
+      imageUrl:
+        input.type === "image"
+          ? input.imageUrl
+          : input.type === "video"
+            ? input.videoUrl
+            : null,
       expiresAt: new Date(Date.now() + STORY_LIFETIME_MS),
     });
     return serializeStory(story);
@@ -87,7 +101,8 @@ export class StoryService {
     const rows = await this.repos.story.listActive(
       input.following ? input.userId : undefined,
     );
-    const { lat, lng, radiusMeters = 5000 } = input;
+    const { lat, lng, radiusMeters = SEARCH_LOCALITY_RADIUS_METERS } =
+      input;
     const shops = new Map<
       string,
       {

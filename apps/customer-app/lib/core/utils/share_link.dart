@@ -23,6 +23,9 @@ abstract final class ShareLinks {
   static String product(String productId, {String? code}) =>
       code == null ? '$_host/products/$productId' : '$_host/p/$code';
 
+  /// `gloxal.com/posts/<id>`, a shop's post.
+  static String post(String postId) => '$_host/posts/$postId';
+
   /// `gloxal.com/b/A7K9M2X4`, a Buy / Sell ad.
   static String listing(String code) => '$_host/b/$code';
 
@@ -30,6 +33,9 @@ abstract final class ShareLinks {
   static String? route(String path) {
     final shop = RegExp(r'^/((?:GX|NW)-[A-Za-z0-9-]+)/?$').firstMatch(path);
     if (shop != null) return '/shop-code/${shop[1]}';
+
+    final post = RegExp(r'^/posts/([0-9a-fA-F-]{36})/?$').firstMatch(path);
+    if (post != null) return '/posts/${post[1]}';
 
     final listing = RegExp(r'^/b/([A-Za-z0-9]{8})/?$').firstMatch(path);
     if (listing != null) return '/buy-sell/listing/${listing[1]}';

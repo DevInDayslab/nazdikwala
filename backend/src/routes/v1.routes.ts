@@ -26,6 +26,7 @@ import {
   couponValidateBodySchema,
   createOrderBodySchema,
   discoveryQuerySchema,
+  feedQuerySchema,
   nazdikwalaIdParamsSchema,
   orderCancelBodySchema,
   orderIdParamsSchema,
@@ -92,6 +93,9 @@ import {
   reportCreateBodySchema,
   createStoryBodySchema,
   storyFeedQuerySchema,
+  createPostBodySchema,
+  postFeedQuerySchema,
+  postIdParamsSchema,
   storyIdParamsSchema,
   serviceBookingCreateBodySchema,
   serviceBookingStatusBodySchema,
@@ -103,6 +107,7 @@ import {
   adTrackingQuerySchema,
   razorpayVerifyBodySchema,
   subscriptionVerifyBodySchema,
+  appleSubscriptionVerifyBodySchema,
   walletTopUpBodySchema,
   walletTopUpVerifyBodySchema,
   adIdParamsSchema,
@@ -149,6 +154,10 @@ import {
   reservationCreateBodySchema,
 } from "../validators/integration-sync.js";
 import { verifyDevRelocateSecret } from "./admin.routes.js";
+import {
+  resolveDiscoveryRadius,
+  SEARCH_LOCALITY_RADIUS_METERS,
+} from "../services/discovery.service.js";
 
 const paymentOrderBodySchema = z.object({ orderId: z.string().uuid() });
 const notificationIdParamsSchema = z.object({
@@ -158,6 +167,19 @@ const notificationIdParamsSchema = z.object({
 export async function registerV1Routes(app: FastifyInstance) {
   const services = app.services!;
   const repos = app.repos!;
+
+  /** Feeds take a radius from the caller; only Premium may go past the free one. */
+  const allowedRadius = async (userId: string | undefined, radius?: number) => {
+    let isPremium = false;
+    if (userId) {
+      await services.subscription.syncEntitlement(userId);
+      isPremium = (await repos.user.getById(userId))?.isPremium === true;
+    }
+    return resolveDiscoveryRadius({
+      radiusMeters: radius ?? SEARCH_LOCALITY_RADIUS_METERS,
+      isPremium,
+    });
+  };
 
   app.post(
     "/auth/login",
@@ -405,6 +427,18 @@ export async function registerV1Routes(app: FastifyInstance) {
         razorpaySignature: string;
       };
       return services.subscription.verify(user.id, body);
+    },
+  );
+
+  app.post(
+    "/me/subscriptions/apple/verify",
+    {
+      preHandler: [authenticate, validateBody(appleSubscriptionVerifyBodySchema)],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const body = request.body as { transactionId: string };
+      return services.subscription.verifyApple(user.id, body.transactionId);
     },
   );
 
@@ -1107,6 +1141,18 @@ export async function registerV1Routes(app: FastifyInstance) {
   );
 
   app.get(
+    "/feed",
+    { preHandler: [optionalAuthenticate, validateQuery(feedQuerySchema)] },
+    async (request) => {
+      const query = request.query as Parameters<
+        typeof services.feed.feed
+      >[0];
+      const user = (request as AuthenticatedRequest).user;
+      return services.feed.feed({ ...query, userId: user?.id });
+    },
+  );
+
+  app.get(
     "/discovery",
     {
       preHandler: [optionalAuthenticate, validateQuery(discoveryQuerySchema)],
@@ -1125,14 +1171,20 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   app.get(
     "/discovery/trending",
-    { preHandler: validateQuery(discoveryQuerySchema) },
+    {
+      preHandler: [optionalAuthenticate, validateQuery(discoveryQuerySchema)],
+    },
     async (request) => {
       const query = request.query as {
         lat: number;
         lng: number;
         radiusMeters: number;
       };
-      return services.discovery.trending(query);
+      const user = (request as Partial<AuthenticatedRequest>).user;
+      return services.discovery.trending({
+        ...query,
+        radiusMeters: await allowedRadius(user?.id, query.radiusMeters),
+      });
     },
   );
 
@@ -1142,6 +1194,33 @@ export async function registerV1Routes(app: FastifyInstance) {
     async (request) => {
       const query = request.query as { vendorKind?: "SHOP" | "SERVICE_PROVIDER" };
       return { data: await services.discovery.listCategories(query.vendorKind) };
+    },
+  );
+
+  app.get(
+    "/vendors/me/reviews",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const vendor = await services.vendor.getMyVendor(user.id);
+      const query = request.query as { limit?: string; before?: string };
+      return services.order.listVendorReviews(vendor.id, {
+        limit: query.limit ? Number(query.limit) : undefined,
+        before: query.before,
+      });
+    },
+  );
+
+  app.get(
+    "/vendors/:vendorId/reviews",
+    { preHandler: validateParams(vendorIdParamsSchema) },
+    async (request) => {
+      const { vendorId } = request.params as { vendorId: string };
+      const query = request.query as { limit?: string; before?: string };
+      return services.order.listVendorReviews(vendorId, {
+        limit: query.limit ? Number(query.limit) : undefined,
+        before: query.before,
+      });
     },
   );
 
@@ -1170,6 +1249,18 @@ export async function registerV1Routes(app: FastifyInstance) {
         query.lat ? Number(query.lat) : undefined,
         query.lng ? Number(query.lng) : undefined,
       );
+    },
+  );
+
+  app.get(
+    "/vendors/:vendorId/posts",
+    {
+      preHandler: [optionalAuthenticate, validateParams(vendorIdParamsSchema)],
+    },
+    async (request) => {
+      const user = (request as Partial<AuthenticatedRequest>).user;
+      const { vendorId } = request.params as { vendorId: string };
+      return { data: await services.post.listForShop(vendorId, user?.id) };
     },
   );
 
@@ -1542,6 +1633,7 @@ export async function registerV1Routes(app: FastifyInstance) {
           | "visual_search"
           | "upi_qr"
           | "listing_image"
+          | "story_video"
           | "generic";
         contentType: string;
         byteSize?: number;
@@ -1553,6 +1645,8 @@ export async function registerV1Routes(app: FastifyInstance) {
   app.put(
     "/media/:assetId/content",
     {
+      // Story clips are bigger than photos.
+      bodyLimit: 32 * 1024 * 1024,
       preHandler: [authenticate, validateParams(mediaAssetParamsSchema)],
     },
     async (request, reply) => {
@@ -1627,10 +1721,34 @@ export async function registerV1Routes(app: FastifyInstance) {
         user?.role,
         imageSize((request.query as { w?: string }).w),
       );
-      return reply
+      reply
         .header("Content-Type", content.mimeType)
-        .header("Cache-Control", "private, max-age=86400")
-        .send(content.bytes);
+        .header("Cache-Control", "private, max-age=86400");
+      // iOS only plays a video if the server answers byte-range requests.
+      if (content.mimeType.startsWith("video/")) {
+        const total = content.bytes.byteLength;
+        reply.header("Accept-Ranges", "bytes");
+        const match = /^bytes=(\d*)-(\d*)$/.exec(
+          String(request.headers.range ?? ""),
+        );
+        if (match && (match[1] || match[2])) {
+          const start = match[1] ? Number(match[1]) : total - Number(match[2]);
+          const end = match[1] && match[2] ? Number(match[2]) : total - 1;
+          if (start < 0 || start >= total || end < start) {
+            return reply
+              .code(416)
+              .header("Content-Range", `bytes */${total}`)
+              .send();
+          }
+          const last = Math.min(end, total - 1);
+          return reply
+            .code(206)
+            .header("Content-Range", `bytes ${start}-${last}/${total}`)
+            .header("Content-Length", last - start + 1)
+            .send(content.bytes.subarray(start, last + 1));
+        }
+      }
+      return reply.send(content.bytes);
     },
   );
 
@@ -2150,6 +2268,16 @@ export async function registerV1Routes(app: FastifyInstance) {
     return { data };
   });
 
+  app.get(
+    "/jobs/:jobId",
+    { preHandler: [optionalAuthenticate, validateParams(jobIdParamsSchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { jobId } = request.params as { jobId: string };
+      return services.verticals.getJob(jobId, user?.id);
+    },
+  );
+
   app.post(
     "/jobs/:jobId/applications",
     {
@@ -2233,6 +2361,7 @@ export async function registerV1Routes(app: FastifyInstance) {
       return {
         data: await services.story.feed({
           ...query,
+          radiusMeters: await allowedRadius(user?.id, query.radiusMeters),
           following: following === "true",
           userId: user?.id,
         }),
@@ -2280,6 +2409,108 @@ export async function registerV1Routes(app: FastifyInstance) {
       const user = (request as AuthenticatedRequest).user;
       const { storyId } = request.params as { storyId: string };
       return services.story.delete(user.id, storyId);
+    },
+  );
+
+  app.get(
+    "/posts",
+    {
+      preHandler: [optionalAuthenticate, validateQuery(postFeedQuerySchema)],
+    },
+    async (request) => {
+      const user = (request as Partial<AuthenticatedRequest>).user;
+      const query = request.query as Parameters<typeof services.post.feed>[0];
+      return {
+        data: await services.post.feed({
+          ...query,
+          radiusMeters: await allowedRadius(user?.id, query.radiusMeters),
+          userId: user?.id,
+        }),
+      };
+    },
+  );
+
+  app.get(
+    "/posts/liked",
+    { preHandler: [authenticate] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return { data: await services.post.listLiked(user.id) };
+    },
+  );
+
+  app.get(
+    "/posts/:postId",
+    {
+      preHandler: [optionalAuthenticate, validateParams(postIdParamsSchema)],
+    },
+    async (request) => {
+      const user = (request as Partial<AuthenticatedRequest>).user;
+      const { postId } = request.params as { postId: string };
+      return services.post.get(postId, user?.id);
+    },
+  );
+
+  app.put(
+    "/posts/:postId/like",
+    { preHandler: [authenticate, validateParams(postIdParamsSchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { postId } = request.params as { postId: string };
+      return services.post.setLike(user.id, postId, true);
+    },
+  );
+
+  app.delete(
+    "/posts/:postId/like",
+    { preHandler: [authenticate, validateParams(postIdParamsSchema)] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { postId } = request.params as { postId: string };
+      return services.post.setLike(user.id, postId, false);
+    },
+  );
+
+  app.get(
+    "/vendors/me/posts",
+    { preHandler: [authenticate, requireVendor] },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return { data: await services.post.listOwn(user.id) };
+    },
+  );
+
+  app.post(
+    "/vendors/me/posts",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateBody(createPostBodySchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      return services.post.create(
+        user.id,
+        request.body as Parameters<typeof services.post.create>[1],
+      );
+    },
+  );
+
+  app.delete(
+    "/vendors/me/posts/:postId",
+    {
+      preHandler: [
+        authenticate,
+        requireVendor,
+        validateParams(postIdParamsSchema),
+      ],
+    },
+    async (request) => {
+      const user = (request as AuthenticatedRequest).user;
+      const { postId } = request.params as { postId: string };
+      return services.post.delete(user.id, postId);
     },
   );
 

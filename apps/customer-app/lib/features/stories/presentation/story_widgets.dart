@@ -9,7 +9,7 @@ import '../data/stories.dart';
 import '../../profile/application/profile_provider.dart';
 import 'story_viewer_screen.dart';
 
-/// The Explore | Following switch with that view's story strip under it.
+/// The For you | Following switch with that view's story strip under it.
 class ExploreStoriesHeader extends ConsumerWidget {
   const ExploreStoriesHeader({
     super.key,
@@ -30,13 +30,6 @@ class ExploreStoriesHeader extends ConsumerWidget {
       profileProvider.select((profile) => profile.favorites.isEmpty),
     );
 
-    // With nothing to switch between, the pills are only clutter.
-    bool hasStories(bool following) =>
-        ref.watch(storiesProvider(following)).asData?.value.isNotEmpty ?? false;
-    final nearby = hasStories(false);
-    final saved = hasStories(true);
-    if (!nearby && !saved) return const SizedBox.shrink();
-
     return Padding(
       padding: EdgeInsets.only(top: r.rw(10)),
       child: Column(
@@ -47,7 +40,7 @@ class ExploreStoriesHeader extends ConsumerWidget {
             child: Row(
               children: [
                 for (final (value, label) in const [
-                  (false, 'Explore'),
+                  (false, 'For you'),
                   (true, 'Following'),
                 ])
                   Padding(
@@ -93,7 +86,7 @@ class ExploreStoriesHeader extends ConsumerWidget {
                       savedNone
                           ? 'Tap the heart on a shop to follow it. Its '
                                 'stories show up here.'
-                          : 'No new stories from your saved shops right now.',
+                          : 'No new stories from the shops you follow right now.',
                       style: AppText.caption(context, color: AppColors.navy),
                     ),
                   ),

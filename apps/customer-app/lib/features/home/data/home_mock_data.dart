@@ -11,42 +11,68 @@ abstract final class HomeMockData {
       name: 'Samsung',
       domain: 'samsung.com',
       logoAsset: 'assets/images/home/brands/samsung.png',
+      color: Color(0xFF1428A0),
     ),
     HomeBrand(
       name: 'Apple',
       domain: 'apple.com',
       logoAsset: 'assets/images/home/brands/apple.png',
+      color: Color(0xFF000000),
     ),
     HomeBrand(
       name: 'boAt',
       domain: 'boat-lifestyle.com',
       logoAsset: 'assets/images/home/brands/boat.png',
+      color: Color(0xFFE5212E),
     ),
     HomeBrand(
       name: 'Xiaomi',
       domain: 'mi.com',
       logoAsset: 'assets/images/home/brands/xiaomi.png',
+      color: Color(0xFFFF6900),
     ),
     HomeBrand(
       name: 'OnePlus',
       domain: 'oneplus.in',
       logoAsset: 'assets/images/home/brands/oneplus.png',
+      color: Color(0xFFEB0028),
     ),
     HomeBrand(
       name: 'HP',
       domain: 'hp.com',
       logoAsset: 'assets/images/home/brands/hp.png',
+      color: Color(0xFF0096D6),
     ),
     HomeBrand(
       name: 'Sony',
       domain: 'sony.co.in',
       logoAsset: 'assets/images/home/brands/sony.png',
+      color: Color(0xFF000000),
     ),
     HomeBrand(
       name: 'Adidas',
       domain: 'adidas.co.in',
       logoAsset: 'assets/images/home/brands/adidas.png',
+      color: Color(0xFF000000),
     ),
+    // Indian brands: no bundled mark, so the site's own icon is loaded. Only
+    // list a brand whose icon is sharp; blurry or missing ones look broken.
+    HomeBrand(name: 'Tata', domain: 'tata.com'),
+    HomeBrand(name: "Haldiram's", domain: 'haldirams.com'),
+    HomeBrand(name: 'Bikaji', domain: 'bikaji.com'),
+    HomeBrand(name: 'Dabur', domain: 'dabur.com'),
+    HomeBrand(name: 'Crompton', domain: 'crompton.co.in'),
+    HomeBrand(name: 'Cello', domain: 'celloworld.com'),
+    HomeBrand(name: 'Micromax', domain: 'micromaxinfo.com'),
+    HomeBrand(name: 'Zebronics', domain: 'zebronics.com'),
+    HomeBrand(name: 'Titan', domain: 'titan.co.in'),
+    HomeBrand(name: 'Fastrack', domain: 'fastrack.in'),
+    HomeBrand(name: 'Tanishq', domain: 'tanishq.co.in'),
+    HomeBrand(name: 'Bata', domain: 'bata.in'),
+    HomeBrand(name: 'Nykaa', domain: 'nykaa.com'),
+    HomeBrand(name: 'Royal Enfield', domain: 'royalenfield.com'),
+    HomeBrand(name: 'Wildcraft', domain: 'wildcraft.com'),
+    HomeBrand(name: 'Wakefit', domain: 'wakefit.co'),
   ];
 
   static const sponsoredBanners = [

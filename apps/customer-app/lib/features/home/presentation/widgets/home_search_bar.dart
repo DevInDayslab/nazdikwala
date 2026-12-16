@@ -22,6 +22,7 @@ class HomeSearchBar extends StatefulWidget {
     this.sideInset,
     this.onBack,
     this.showCamera = true,
+    this.showMic = true,
   });
 
   final TextEditingController controller;
@@ -41,6 +42,7 @@ class HomeSearchBar extends StatefulWidget {
 
   /// Visual search only finds shop products, so other searches hide it.
   final bool showCamera;
+  final bool showMic;
 
   static double heightFor(BuildContext context) {
     final r = context.r;
@@ -100,6 +102,8 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
         ),
         child: Row(
           children: [
+            // Keeps the height when there is no trailing icon.
+            SizedBox(height: r.rw(32)),
             if (widget.onBack != null)
               _BarIcon(
                 key: const Key('search-bar-back'),
@@ -200,12 +204,31 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
                 ],
               ),
             ),
-            _BarIcon(
-              key: const Key('home-search-mic'),
-              icon: LucideIcons.mic,
-              tooltip: 'Voice search',
-              onTap: _voiceSearch,
+            // Only while there is something to clear.
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: widget.controller,
+              builder: (context, value, _) => value.text.isEmpty
+                  ? const SizedBox.shrink()
+                  // Part of the field, so clearing keeps the keyboard up.
+                  : TextFieldTapRegion(
+                      child: _BarIcon(
+                        key: const Key('search-bar-clear'),
+                        icon: LucideIcons.x,
+                        tooltip: 'Clear search',
+                        onTap: () {
+                          widget.controller.clear();
+                          widget.onChanged?.call('');
+                        },
+                      ),
+                    ),
             ),
+            if (widget.showMic)
+              _BarIcon(
+                key: const Key('home-search-mic'),
+                icon: LucideIcons.mic,
+                tooltip: 'Voice search',
+                onTap: _voiceSearch,
+              ),
             if (widget.showCamera) ...[
               const _BarDivider(),
               _BarIcon(

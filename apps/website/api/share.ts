@@ -13,7 +13,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // function cannot import from the Next.js source.
 const STORE = { android: '', ios: '' };
 
-type Card = { title: string; description: string; image?: string };
+type Card = {
+  title: string;
+  description: string;
+  image?: string;
+  /** Every photo of a post, shown as a swipeable strip. */
+  gallery?: string[];
+};
 
 const escape = (value: string) =>
   value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -54,6 +60,24 @@ async function productCard(id: string): Promise<Card | null> {
     title: product.name,
     description: seller ? `${price} from ${seller}` : price,
     image: imageUrl(product.imageUrl),
+  };
+}
+
+async function postCard(id: string): Promise<Card | null> {
+  if (!UUID.test(id)) return null;
+  const post = await get(`/posts/${id}`);
+  if (!post) return null;
+  const images = ((post.imageUrls ?? []) as string[])
+    .map((url) => imageUrl(url))
+    .filter((url): url is string => Boolean(url));
+  const caption = String(post.caption ?? '').trim().replace(/\s+/g, ' ');
+  const shop = post.vendor?.name ?? 'a shop';
+  return {
+    title: `${shop} on Gloxal`,
+    description:
+      caption.length > 140 ? `${caption.slice(0, 137)}…` : caption || `A new post from ${shop}`,
+    image: images[0],
+    gallery: images.length > 1 ? images : undefined,
   };
 }
 
@@ -101,6 +125,8 @@ function page(path: string, card: Card | null): string {
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f3f4f8;color:#141a4a;font:16px/1.5 system-ui,sans-serif}
 main{box-sizing:border-box;width:min(100% - 32px,400px);background:#fff;border-radius:24px;overflow:hidden;text-align:center;padding-bottom:24px}
 img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.strip{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
+.strip img{flex:0 0 100%;scroll-snap-align:center;aspect-ratio:1}
 img.logo{width:96px;aspect-ratio:1;margin:32px auto 0;border-radius:20px}
 h1{font-size:22px;margin:20px 24px 4px}
 p{margin:0 24px 20px;color:#5b6076}
@@ -111,7 +137,13 @@ a{display:block;margin:12px 24px 0;padding:14px;border-radius:999px;text-decorat
 </head>
 <body>
 <main>
-<img${card?.image ? '' : ' class="logo"'} src="${image}" alt="">
+${
+  card?.gallery
+    ? `<div class="strip">${card.gallery
+        .map((url) => `<img src="${escape(url)}" alt="" loading="lazy">`)
+        .join('')}</div>`
+    : `<img${card?.image ? '' : ' class="logo"'} src="${image}" alt="">`
+}
 <h1>${title}</h1>
 <p>${description}</p>
 <a class="open" href="${escape(`gloxal://www.gloxal.com${path}`)}">View in Gloxal app</a>
@@ -128,14 +160,27 @@ export default async function handler(
   const query = new URL(request.url ?? '/', SITE).searchParams;
   const kind = query.get('kind') ?? '';
   const id = (query.get('id') ?? '').replace(/\/+$/, '');
-  const prefix = { b: '/b/', p: '/p/', products: '/products/', shops: '/shops/', code: '/' }[kind];
+  const prefix = {
+    b: '/b/',
+    p: '/p/',
+    posts: '/posts/',
+    products: '/products/',
+    shops: '/shops/',
+    code: '/',
+  }[kind];
   const valid = prefix !== undefined && /^[A-Za-z0-9-]{1,64}$/.test(id);
 
   let card: Card | null = null;
   if (valid) {
     const isProduct = kind === 'p' || kind === 'products';
     card = await (
-      kind === 'b' ? listingCard(id) : isProduct ? productCard(id) : shopCard(id)
+      kind === 'b'
+        ? listingCard(id)
+        : kind === 'posts'
+          ? postCard(id)
+          : isProduct
+            ? productCard(id)
+            : shopCard(id)
     ).catch(() => null);
   }
 

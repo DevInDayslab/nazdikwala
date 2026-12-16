@@ -7,9 +7,9 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../ads/application/ad_provider.dart';
 import '../../../home/data/home_feed_models.dart';
-import '../../../messages/presentation/messages_navigation.dart';
 import '../../../profile/presentation/widgets/profile_widgets.dart';
 import '../../data/search_models.dart';
+import '../../../shops/presentation/shop_navigation.dart';
 import 'search_locked_section.dart';
 import 'search_popular_section.dart';
 import 'search_premium_card.dart';
@@ -91,6 +91,17 @@ class SearchResultsBody extends StatelessWidget {
   final VoidCallback? onUnlockPremium;
   final bool showPremiumUpsell;
 
+  Widget _card(BuildContext context, SearchResultItem result) {
+    final shopId = result.shopId;
+    return SearchResultCard(
+      item: result,
+      onTap: () => onResultTap?.call(result),
+      onVisitShop: shopId == null
+          ? null
+          : () => openShopDetail(context, shopId),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = context.r;
@@ -119,20 +130,10 @@ class SearchResultsBody extends StatelessWidget {
           (result) => Padding(
             padding: EdgeInsets.only(bottom: r.rh(12)),
             child: result.adId == null
-                ? SearchResultCard(
-                    item: result,
-                    onTap: () => onResultTap?.call(result),
-                    onChatSeller: () =>
-                        openSellerChat(context, result.sellerName),
-                  )
+                ? _card(context, result)
                 : _SponsoredSearchResultTile(
                     adId: result.adId!,
-                    child: SearchResultCard(
-                      item: result,
-                      onTap: () => onResultTap?.call(result),
-                      onChatSeller: () =>
-                          openSellerChat(context, result.sellerName),
-                    ),
+                    child: _card(context, result),
                   ),
           ),
         ),

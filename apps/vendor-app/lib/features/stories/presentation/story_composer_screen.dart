@@ -4,16 +4,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:video_compress/video_compress.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../../core/media/picked_image.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/media_upload_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
+import '../data/story_overlay.dart';
 import '../data/vendor_stories_repository.dart';
+import 'story_overlay_editor.dart';
+import 'story_trim_sheet.dart';
 import 'story_chrome.dart';
 
-/// Text on a colour, or a photo with a caption. Pops true once posted.
+enum _StoryMode { text, photo, video }
+
+/// Text on a colour, a photo, or a short video, with an optional caption. Pops true once posted.
 class StoryComposerScreen extends ConsumerStatefulWidget {
   const StoryComposerScreen({super.key});
 
@@ -23,22 +30,31 @@ class StoryComposerScreen extends ConsumerStatefulWidget {
 }
 
 class _StoryComposerScreenState extends ConsumerState<StoryComposerScreen> {
-  final _text = TextEditingController();
+  final _editor = GlobalKey<StoryOverlayEditorState>();
+  var _overlays = <StoryOverlay>[];
   final _caption = TextEditingController();
-  var _isPhoto = false;
+  var _mode = _StoryMode.text;
+  String? _videoPath;
+  VideoPlayerController? _video;
+  var _preparingVideo = false;
+  bool get _isPhoto => _mode == _StoryMode.photo;
+  bool get _isVideo => _mode == _StoryMode.video;
   var _color = storyColors.first;
   String? _photoPath;
   var _posting = false;
 
   @override
   void dispose() {
-    _text.dispose();
     _caption.dispose();
+    _video?.dispose();
     super.dispose();
   }
 
-  bool get _ready =>
-      _isPhoto ? _photoPath != null : _text.text.trim().isNotEmpty;
+  bool get _ready => _isPhoto
+      ? _photoPath != null
+      : _isVideo
+      ? _videoPath != null && !_preparingVideo
+      : _overlays.isNotEmpty;
 
   void _show(String message) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -65,6 +81,59 @@ class _StoryComposerScreenState extends ConsumerState<StoryComposerScreen> {
     }
   }
 
+  /// A story clip: up to a minute, trimmed by the vendor and squeezed to a
+  /// phone-friendly size.
+  Future<void> _pickVideo(ImageSource source) async {
+    try {
+      final picked = await ImagePicker().pickVideo(
+        source: source,
+        maxDuration: const Duration(seconds: storyMaxVideoSeconds),
+      );
+      if (picked == null || !mounted) return;
+      final trim = await showStoryTrimSheet(context, picked.path);
+      if (trim == null || !mounted) return;
+      setState(() => _preparingVideo = true);
+      String? path;
+      for (final quality in [
+        VideoQuality.MediumQuality,
+        VideoQuality.LowQuality,
+      ]) {
+        final info = await VideoCompress.compressVideo(
+          picked.path,
+          quality: quality,
+          deleteOrigin: false,
+          includeAudio: true,
+          startTime: trim.startSeconds,
+          duration: trim.durationSeconds,
+        );
+        path = info?.path;
+        if (path == null) throw StateError('compress failed');
+        if (await File(path).length() <= 28 * 1024 * 1024) break;
+        if (quality == VideoQuality.LowQuality) {
+          if (mounted) _show('That video is too large. Pick a shorter part.');
+          return;
+        }
+      }
+      final controller = VideoPlayerController.file(File(path!));
+      await controller.initialize();
+      await controller.setLooping(true);
+      await controller.play();
+      await _video?.dispose();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() {
+        _videoPath = path;
+        _video = controller;
+      });
+    } catch (_) {
+      if (mounted) _show('Could not use that video.');
+    } finally {
+      if (mounted) setState(() => _preparingVideo = false);
+    }
+  }
+
   Future<void> _post() async {
     FocusScope.of(context).unfocus();
     setState(() => _posting = true);
@@ -74,9 +143,23 @@ class _StoryComposerScreenState extends ConsumerState<StoryComposerScreen> {
         final url = await ref
             .read(mediaUploadServiceProvider)
             .uploadImageFile(filePath: _photoPath!, purpose: 'vendor_banner');
-        await stories.postImage(url, _caption.text.trim());
+        await stories.postImage(url, _caption.text.trim(), _overlays);
+      } else if (_isVideo) {
+        final url = await ref
+            .read(mediaUploadServiceProvider)
+            .uploadVideoFile(_videoPath!);
+        await stories.postVideo(
+          url,
+          _caption.text.trim(),
+          _overlays,
+          durationMs: _video?.value.duration.inMilliseconds,
+        );
       } else {
-        await stories.postText(_text.text.trim(), _color);
+        await stories.postText(
+          _overlays.map((o) => o.text).join(' ').trim(),
+          _color,
+          _overlays,
+        );
       }
       if (mounted) Navigator.of(context).pop(true);
     } on ApiException catch (error) {
@@ -104,38 +187,59 @@ class _StoryComposerScreenState extends ConsumerState<StoryComposerScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SegmentedButton<bool>(
+                    SegmentedButton<_StoryMode>(
                       style: SegmentedButton.styleFrom(
                         selectedBackgroundColor: storyColors.first,
                         selectedForegroundColor: Colors.white,
                       ),
                       segments: const [
                         ButtonSegment(
-                          value: false,
+                          value: _StoryMode.text,
                           label: Text('Text'),
                           icon: Icon(LucideIcons.type),
                         ),
                         ButtonSegment(
-                          value: true,
+                          value: _StoryMode.photo,
                           label: Text('Photo'),
                           icon: Icon(LucideIcons.image),
                         ),
+                        ButtonSegment(
+                          value: _StoryMode.video,
+                          label: Text('Video'),
+                          icon: Icon(LucideIcons.video),
+                        ),
                       ],
-                      selected: {_isPhoto},
+                      selected: {_mode},
                       onSelectionChanged: (value) =>
-                          setState(() => _isPhoto = value.first),
+                          setState(() => _mode = value.first),
                     ),
                     VGapPx(12),
                     Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(r.rw(16)),
-                        child: _isPhoto
-                            ? _photo(context)
-                            : _textCanvas(context),
+                      child: Center(
+                        child: StoryOverlayEditor(
+                          key: _editor,
+                          overlays: _overlays,
+                          onChanged: (value) =>
+                              setState(() => _overlays = value),
+                          hint: _isPhoto || _isVideo
+                              ? null
+                              : 'Tap "Add text" to start',
+                          child: _isPhoto
+                              ? _photo(context)
+                              : _isVideo
+                              ? _videoCanvas(context)
+                              : ColoredBox(color: _color),
+                        ),
                       ),
                     ),
+                    VGapPx(8),
+                    TextButton.icon(
+                      onPressed: () => _editor.currentState?.addText(),
+                      icon: const Icon(LucideIcons.type),
+                      label: const Text('Add text'),
+                    ),
                     VGapPx(12),
-                    if (_isPhoto)
+                    if (_isPhoto || _isVideo)
                       TextField(
                         controller: _caption,
                         maxLength: 280,
@@ -171,39 +275,59 @@ class _StoryComposerScreenState extends ConsumerState<StoryComposerScreen> {
     );
   }
 
-  Widget _textCanvas(BuildContext context) {
-    final r = context.r;
-    final style = TextStyle(
-      color: Colors.white,
-      fontSize: r.sp(26),
-      fontWeight: FontWeight.w700,
+  Widget _videoCanvas(BuildContext context) {
+    final controller = _video;
+    final pickers = Wrap(
+      alignment: WrapAlignment.center,
+      spacing: context.r.rw(10),
+      children: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: storyColors.first,
+          ),
+          onPressed: _preparingVideo
+              ? null
+              : () => _pickVideo(ImageSource.gallery),
+          icon: const Icon(LucideIcons.video),
+          label: Text(controller == null ? 'Gallery' : 'Change'),
+        ),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: storyColors.first,
+          ),
+          onPressed: _preparingVideo
+              ? null
+              : () => _pickVideo(ImageSource.camera),
+          icon: const Icon(LucideIcons.camera),
+          label: const Text('Record'),
+        ),
+      ],
     );
     return ColoredBox(
-      color: _color,
-      child: Center(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(r.rw(24)),
-          child: TextField(
-            controller: _text,
-            onChanged: (_) => setState(() {}),
-            textAlign: TextAlign.center,
-            textCapitalization: TextCapitalization.sentences,
-            maxLength: 280,
-            maxLines: null,
-            cursorColor: Colors.white,
-            style: style,
-            decoration: InputDecoration(
-              filled: false,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              counterText: '',
-              hintText: 'Type something',
-              hintStyle: style.copyWith(color: Colors.white70),
+      color: AppColors.vendorDark,
+      child: _preparingVideo
+          ? const Center(child: CircularProgressIndicator(color: Colors.white))
+          : controller == null
+          ? Center(child: pickers)
+          : Stack(
+              fit: StackFit.expand,
+              children: [
+                Center(
+                  child: AspectRatio(
+                    aspectRatio: controller.value.aspectRatio,
+                    child: VideoPlayer(controller),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: context.r.rw(8),
+                  child: pickers,
+                ),
+              ],
             ),
-          ),
-        ),
-      ),
     );
   }
 

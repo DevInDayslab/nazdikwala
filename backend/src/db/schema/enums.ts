@@ -164,6 +164,7 @@ export const adTypeEnum = pgEnum("ad_type", [
   "SPONSORED_PRODUCT",
   "CATEGORY_BOOST",
   "JOB_BOOST",
+  "HOMEPAGE_BANNER",
 ]);
 
 export const adStatusEnum = pgEnum("ad_status", [

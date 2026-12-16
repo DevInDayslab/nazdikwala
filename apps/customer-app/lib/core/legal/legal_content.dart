@@ -2,6 +2,7 @@
 /// Contact address matches the existing support email used in the app.
 abstract final class LegalContent {
   static const supportEmail = 'support@gloxal.com';
+  static const supportUrl = 'https://www.gloxal.com/report-an-issue/';
 
   static const termsTitle = 'Terms & Conditions';
   static const privacyTitle = 'Privacy Policy';

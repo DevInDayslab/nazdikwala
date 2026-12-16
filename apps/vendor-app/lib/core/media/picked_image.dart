@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show Size;
@@ -25,6 +26,38 @@ Future<String> importPickedImage(
     throw StateError('Could not decode this photo');
   }
   return writeTempJpeg(limitMaxSide(decoded, maxSide), quality: quality);
+}
+
+/// Like [importPickedImage] for photos shown large (posts): the original is
+/// decoded once, downscaled with a sharper filter and encoded once, all off
+/// the UI thread. Re-encoding an already compressed copy would add a second
+/// round of artefacts, so pass the picker's untouched file.
+Future<String> importPickedPhoto(
+  String sourcePath, {
+  int maxSide = 1600,
+  int quality = 82,
+}) async {
+  final bytes = await Isolate.run(() {
+    final decoded = img.decodeImage(File(sourcePath).readAsBytesSync());
+    if (decoded == null) throw StateError('Could not decode this photo');
+    final oriented = img.bakeOrientation(decoded);
+    final longest = math.max(oriented.width, oriented.height);
+    final resized = longest <= maxSide
+        ? oriented
+        : img.copyResize(
+            oriented,
+            width: oriented.width >= oriented.height ? maxSide : null,
+            height: oriented.width >= oriented.height ? null : maxSide,
+            interpolation: img.Interpolation.average,
+          );
+    return Uint8List.fromList(img.encodeJpg(resized, quality: quality));
+  });
+  final dir = await getTemporaryDirectory();
+  final out = File(
+    '${dir.path}/nw_picked_${DateTime.now().microsecondsSinceEpoch}.jpg',
+  );
+  await out.writeAsBytes(bytes, flush: true);
+  return out.path;
 }
 
 img.Image limitMaxSide(img.Image image, int maxSide) {

@@ -22,9 +22,15 @@ const ALLOWED_MIME = new Set([
   "image/webp",
   "image/heic",
   "image/heif",
+  "video/mp4",
+  "video/quicktime",
 ]);
 
 const MAX_BYTES = 8 * 1024 * 1024;
+/** A short story clip, compressed on the phone first. */
+const MAX_VIDEO_BYTES = 30 * 1024 * 1024;
+const maxBytesFor = (mime: string) =>
+  mime.startsWith("video/") ? MAX_VIDEO_BYTES : MAX_BYTES;
 
 function objectStorageConfigured(config: Env) {
   return Boolean(
@@ -74,6 +80,7 @@ export class MediaService {
         | "visual_search"
         | "upi_qr"
         | "listing_image"
+        | "story_video"
         | "generic";
       contentType: string;
       byteSize?: number;
@@ -82,8 +89,11 @@ export class MediaService {
     if (!ALLOWED_MIME.has(input.contentType)) {
       throw badRequest("Unsupported media content type");
     }
-    if (input.byteSize != null && input.byteSize > MAX_BYTES) {
-      throw badRequest("File exceeds maximum allowed size of 8MB");
+    if (
+      input.byteSize != null &&
+      input.byteSize > maxBytesFor(input.contentType)
+    ) {
+      throw badRequest("File is too large");
     }
 
     const assetId = randomUUID();
@@ -132,8 +142,8 @@ export class MediaService {
     if (body.byteLength === 0) {
       throw badRequest("Empty upload body");
     }
-    if (body.byteLength > MAX_BYTES) {
-      throw badRequest("File exceeds maximum allowed size of 8MB");
+    if (body.byteLength > maxBytesFor(asset.mimeType)) {
+      throw badRequest("File is too large");
     }
     if (contentType && contentType !== asset.mimeType) {
       throw badRequest("Content-Type does not match upload intent");
@@ -417,6 +427,7 @@ const PUBLIC_CATALOG_PURPOSES = new Set([
   "product_image",
   "profile_image",
   "vendor_banner",
+  "story_video",
   "upi_qr",
   "listing_image",
 ]);

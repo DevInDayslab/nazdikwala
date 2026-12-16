@@ -6,6 +6,7 @@ import '../../../core/location/geo_distance.dart';
 import '../../../core/location/location_models.dart';
 import '../../../core/location/location_provider.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_url_resolver.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -44,7 +45,26 @@ final jobsListProvider = FutureProvider<List<JobListing>>((ref) async {
   }
 });
 
+/// One job for its page. Refetched after applying.
+final jobDetailProvider = FutureProvider.autoDispose.family<JobDetail, String>((
+  ref,
+  jobId,
+) async {
+  final coords = ref.watch(currentCoordinatesProvider);
+  final json = await ref.watch(apiClientProvider).getJson('/v1/jobs/$jobId');
+  final application = json['application'] as Map<String, dynamic>?;
+  final vendor = json['vendor'] as Map<String, dynamic>?;
+  return JobDetail(
+    listing: _jobFromJson(json, coords),
+    description: (json['description'] as String?)?.trim() ?? '',
+    vendorPhone: vendor?['phone'] as String?,
+    applicationStatus: application?['status'] as String?,
+    appliedAt: DateTime.tryParse(application?['appliedAt'] as String? ?? ''),
+  );
+});
+
 JobListing _jobFromJson(Map<String, dynamic> json, GeoCoordinates coords) {
+  final vendor = json['vendor'] as Map<String, dynamic>?;
   final salaryMin = json['salaryMinMinor'] as int?;
   final salaryMax = json['salaryMaxMinor'] as int?;
   final salaryLabel = _formatSalary(salaryMin, salaryMax);
@@ -75,6 +95,13 @@ JobListing _jobFromJson(Map<String, dynamic> json, GeoCoordinates coords) {
         ? JobApplyAction.whatsApp
         : JobApplyAction.applyNow,
     whatsappNumber: hasWhatsapp ? vendorWhatsapp.trim() : null,
+    vendorId: json['vendorId'] as String? ?? '',
+    vendorName: vendor?['name'] as String? ?? '',
+    vendorLocality: vendor?['locality'] as String?,
+    vendorImageUrl: ApiUrlResolver.resolve(vendor?['imageUrl'] as String?),
+    vendorVerified: vendor?['isVerified'] as bool? ?? false,
+    vendorRating: (vendor?['ratingAverage'] as num?)?.toDouble() ?? 0,
+    postedAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
     isSponsored:
         json['isSponsored'] as bool? ?? json['isBoosted'] as bool? ?? false,
     adId: json['adId'] as String?,

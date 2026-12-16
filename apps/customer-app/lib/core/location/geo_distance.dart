@@ -4,6 +4,10 @@ String formatDistanceMeters(double meters) {
   if (meters < 0) {
     return '';
   }
+  // Nobody is "0 m" away; under 100 m reads as "100+ m".
+  if (meters < 100) {
+    return '100+ m';
+  }
   if (meters < 1000) {
     return '${meters.round()} m';
   }

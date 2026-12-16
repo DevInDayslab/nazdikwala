@@ -162,6 +162,10 @@ export function serializeVendorDetail(
 ) {
   return {
     ...serializeVendorSummary(vendor, options),
+    coverMedia: (vendor.coverMedia ?? []).map((m) => ({
+      type: m.type,
+      url: toPublicMediaUrl(m.url) ?? m.url,
+    })),
     description: vendor.description,
     about: vendor.about,
     address: vendor.address,
@@ -232,6 +236,7 @@ export function serializeProductSummary(
     masterProductId: product.masterProductId,
     needsReview: product.needsReview,
     requiresPreparation: product.requiresPreparation,
+    createdAt: product.createdAt.toISOString(),
   };
 }
 

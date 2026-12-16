@@ -11,133 +11,152 @@ class SearchResultCard extends StatelessWidget {
     super.key,
     required this.item,
     this.onTap,
-    this.onChatSeller,
+    this.onVisitShop,
   });
 
   final SearchResultItem item;
   final VoidCallback? onTap;
-  final VoidCallback? onChatSeller;
+  final VoidCallback? onVisitShop;
 
   @override
   Widget build(BuildContext context) {
     final r = context.r;
-    final imageSize = r.rw(88);
+    final imageSize = r.rw(84);
     final radius = BorderRadius.circular(r.radiusLg);
+    // A result without a product is the shop itself.
+    final isShop = item.productId == null;
+    // Ads carry "View shop" where a price would be; the button says that.
+    final price = item.price == 'View shop' ? '' : item.price;
+    final subtitle = isShop
+        ? item.category ?? item.specification
+        : item.sellerName;
+    final rating = item.sellerRating > 0
+        ? '★ ${item.sellerRating.toStringAsFixed(1)}'
+        : 'New';
 
     return Padding(
       padding: r.screenPadding.copyWith(top: 0, bottom: 0),
       child: Material(
         color: AppColors.surface,
-        borderRadius: radius,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: const BorderSide(color: AppColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          borderRadius: radius,
-          child: Ink(
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              border: Border.all(
-                color: AppColors.border.withValues(alpha: 0.7),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: r.rw(8),
-                  offset: Offset(0, r.rh(2)),
+          child: Padding(
+            padding: EdgeInsets.all(r.rw(12)),
+            child: Row(
+              children: [
+                HomeCardImage(
+                  width: imageSize,
+                  height: imageSize,
+                  imageColor: item.imageColor,
+                  placeholderIcon: item.placeholderIcon,
+                  imageUrl: item.imageUrl,
+                  borderRadius: BorderRadius.circular(r.radiusMd),
                 ),
-              ],
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(r.rw(12)),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  HomeCardImage(
-                    width: imageSize,
-                    height: imageSize,
-                    imageColor: item.imageColor,
-                    placeholderIcon: item.placeholderIcon,
-                    imageUrl: item.imageUrl,
-                    borderRadius: BorderRadius.circular(r.radiusMd),
-                  ),
-                  HGapPx(12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (item.isSponsored || item.badge != null) ...[
-                          Wrap(
-                            spacing: r.rw(6),
-                            runSpacing: r.rh(4),
-                            children: [
-                              if (item.isSponsored)
-                                _LabelChip(
-                                  label: 'Sponsored',
-                                  bg: AppColors.searchChipBg,
-                                  fg: AppColors.searchChipText,
-                                ),
-                              if (item.badge != null)
-                                _ResultBadge(type: item.badge!),
-                            ],
-                          ),
-                          VGapPx(6),
-                        ],
-                        Text(
-                          item.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.figtree(
-                            fontSize: r.sp(14),
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                            height: 1.2,
-                          ),
-                        ),
-                        VGapPx(4),
-                        Text(
-                          item.specification,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.figtree(
-                            fontSize: r.sp(11),
-                            fontWeight: FontWeight.w400,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                        VGapPx(8),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
+                HGapPx(12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (item.isSponsored || item.badge != null) ...[
+                        Wrap(
+                          spacing: r.rw(6),
+                          runSpacing: r.rh(4),
                           children: [
-                            Expanded(
-                              child: Text(
-                                item.price,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.figtree(
-                                  fontSize: r.sp(16),
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.textPrimary,
-                                ),
+                            if (item.isSponsored)
+                              _LabelChip(
+                                label: 'Sponsored',
+                                bg: AppColors.searchChipBg,
+                                fg: AppColors.searchChipText,
                               ),
-                            ),
-                            _ChatSellerButton(onPressed: onChatSeller),
+                            if (item.badge != null)
+                              _ResultBadge(type: item.badge!),
                           ],
                         ),
-                        VGapPx(4),
-                        Text(
-                          '${item.sellerName} · ${item.sellerRating.toStringAsFixed(1)}★ · ${item.distance}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.figtree(
-                            fontSize: r.sp(11),
-                            fontWeight: FontWeight.w400,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
+                        VGapPx(6),
                       ],
-                    ),
+                      Text(
+                        item.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.figtree(
+                          fontSize: r.sp(15),
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.navy,
+                          height: 1.2,
+                        ),
+                      ),
+                      VGapPx(3),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.figtree(
+                          fontSize: r.sp(12),
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      VGapPx(3),
+                      Text(
+                        '$rating · ${item.distance}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.figtree(
+                          fontSize: r.sp(12),
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      VGapPx(6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              price,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.figtree(
+                                fontSize: r.sp(isShop ? 12 : 16),
+                                fontWeight: FontWeight.w800,
+                                color: isShop
+                                    ? AppColors.brandOrange
+                                    : AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          HGapPx(8),
+                          OutlinedButton(
+                            onPressed: onVisitShop ?? onTap,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.brandOrange,
+                              side: const BorderSide(
+                                color: AppColors.brandOrange,
+                              ),
+                              shape: const StadiumBorder(),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: r.rw(14),
+                              ),
+                              minimumSize: Size(0, r.rh(32)),
+                              // Keeps the card compact; the whole card also
+                              // opens the result.
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              textStyle: GoogleFonts.figtree(
+                                fontSize: r.sp(12),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            child: const Text('Visit shop'),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -203,40 +222,6 @@ class _LabelChip extends StatelessWidget {
           fontSize: r.sp(10),
           fontWeight: FontWeight.w700,
           color: fg,
-        ),
-      ),
-    );
-  }
-}
-
-class _ChatSellerButton extends StatelessWidget {
-  const _ChatSellerButton({this.onPressed});
-
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.r;
-
-    return Material(
-      color: AppColors.homeNavActive,
-      borderRadius: BorderRadius.circular(r.radiusMd),
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(r.radiusMd),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: r.rw(10),
-            vertical: r.rh(7),
-          ),
-          child: Text(
-            'Chat Seller',
-            style: GoogleFonts.figtree(
-              fontSize: r.sp(11),
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
-          ),
         ),
       ),
     );

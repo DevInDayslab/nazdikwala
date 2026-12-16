@@ -1538,6 +1538,50 @@ export class OrderService {
     };
   }
 
+  /** A shop's ratings: the summary, then reviews newest first. */
+  async listVendorReviews(
+    vendorId: string,
+    input: { limit?: number; before?: string },
+  ) {
+    const limit = Math.min(Math.max(input.limit ?? 20, 1), 50);
+    const before = input.before ? new Date(input.before) : undefined;
+    const [rows, breakdownRows] = await Promise.all([
+      this.repos.order.listReviewsForVendor(
+        vendorId,
+        limit + 1,
+        before && !Number.isNaN(before.getTime()) ? before : undefined,
+      ),
+      this.repos.order.reviewBreakdown(vendorId),
+    ]);
+    const page = rows.slice(0, limit);
+    const breakdown: Record<string, number> = { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0 };
+    let total = 0;
+    let sum = 0;
+    for (const row of breakdownRows) {
+      breakdown[String(row.rating)] = row.count;
+      total += row.count;
+      sum += row.rating * row.count;
+    }
+    return {
+      summary: {
+        average: total === 0 ? 0 : Math.round((sum / total) * 10) / 10,
+        count: total,
+        breakdown,
+      },
+      data: page.map((row) => ({
+        id: row.id,
+        rating: row.rating,
+        comment: row.comment?.trim() || null,
+        createdAt: row.createdAt.toISOString(),
+        reviewerName: shortReviewerName(row.userName),
+      })),
+      nextCursor:
+        rows.length > limit && page.length > 0
+          ? page[page.length - 1]!.createdAt.toISOString()
+          : null,
+    };
+  }
+
   private buildActions(
     order: {
       orderStatus: string;
@@ -2402,4 +2446,12 @@ export class NotificationService {
     const rows = await this.repos.notification.deleteAllForUser(userId);
     return { deletedCount: rows.length };
   }
+}
+
+/** "Priya Sharma" shows as "Priya S."; reviewers stay lightly anonymous. */
+function shortReviewerName(name: string | null): string {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "Customer";
+  if (parts.length === 1) return parts[0]!;
+  return `${parts[0]} ${parts[parts.length - 1]![0]!.toUpperCase()}.`;
 }

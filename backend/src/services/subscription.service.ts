@@ -9,6 +9,12 @@ import {
 } from "../utils/errors.js";
 import { fromMinorUnits, parseNumeric, toMinorUnits } from "../utils/money.js";
 import {
+  fetchAppleTransaction,
+  isAppleIapConfigured,
+  transactionIdFromNotification,
+  type AppleTransaction,
+} from "../utils/apple-iap.js";
+import {
   cancelRazorpaySubscription,
   createRazorpayPlan,
   createRazorpaySubscription,
@@ -260,10 +266,123 @@ export class SubscriptionService {
     return this.getMine(userId);
   }
 
+  /**
+   * Activates (or renews) Premium from an Apple purchase. Apple is asked for
+   * the transaction itself, so a forged id from the app buys nothing.
+   */
+  async verifyApple(userId: string, transactionId: string) {
+    const transaction = await this.lookupAppleTransaction(transactionId);
+    if (!transaction) {
+      throw badRequest("Apple purchase could not be verified");
+    }
+    if (transaction.productId !== this.config.appleIap.productId) {
+      throw badRequest("Unknown Premium product");
+    }
+
+    const existing = await this.repos.subscription.findByProviderSubscriptionId(
+      transaction.originalTransactionId,
+    );
+    if (existing && existing.userId !== userId) {
+      throw conflict(
+        "This Apple purchase is already linked to another Gloxal account",
+      );
+    }
+
+    if (existing) {
+      await this.applyAppleTransaction(existing, transaction);
+    } else {
+      const plans = await this.repos.subscription.listActivePlans();
+      const plan =
+        plans[0] ?? (await this.repos.subscription.ensurePremiumPlan());
+      const created = await this.repos.subscription.create({
+        userId,
+        planId: plan.id,
+        status: "PENDING",
+        providerSubscriptionId: transaction.originalTransactionId,
+      });
+      await this.repos.subscription.setProvider(created.id, "APPLE");
+      await this.applyAppleTransaction(created, transaction);
+    }
+    return this.getMine(userId);
+  }
+
+  /** App Store Server Notifications V2: renewals, expiry, refunds. */
+  async handleAppleNotification(signedPayload: string) {
+    const { transactionId } = transactionIdFromNotification(signedPayload);
+    if (!transactionId) return { handled: false };
+    const transaction = await this.lookupAppleTransaction(transactionId);
+    if (!transaction) return { handled: false };
+    const subscription = await this.repos.subscription.findByProviderSubscriptionId(
+      transaction.originalTransactionId,
+    );
+    if (!subscription) return { handled: false };
+    await this.applyAppleTransaction(subscription, transaction);
+    return { handled: true };
+  }
+
+  private async lookupAppleTransaction(
+    transactionId: string,
+  ): Promise<AppleTransaction | null> {
+    if (isAppleIapConfigured(this.config.appleIap)) {
+      return fetchAppleTransaction(this.config.appleIap, transactionId);
+    }
+    if (this.config.apiEnv === "production") {
+      throw unprocessable("Apple in-app purchase is not configured");
+    }
+    // Local development without Apple credentials: accept the StoreKit test
+    // transaction as a one-month purchase.
+    return {
+      transactionId,
+      originalTransactionId: `apple_dev_${transactionId}`,
+      productId: this.config.appleIap.productId,
+      bundleId: this.config.appleIap.bundleId,
+      expiresAt: addMonths(new Date(), 1),
+      purchasedAt: new Date(),
+      revokedAt: null,
+      environment: "Sandbox",
+    };
+  }
+
+  private async applyAppleTransaction(
+    subscription: { id: string; userId: string; expiresAt: Date | null },
+    transaction: AppleTransaction,
+  ) {
+    // Late notifications and restores can carry an earlier renewal. Its past
+    // expiry must not end a period that is already paid for.
+    if (
+      subscription.expiresAt &&
+      transaction.expiresAt &&
+      transaction.expiresAt.getTime() < subscription.expiresAt.getTime()
+    ) {
+      return;
+    }
+    const now = Date.now();
+    const active =
+      !transaction.revokedAt &&
+      transaction.expiresAt !== null &&
+      transaction.expiresAt.getTime() > now;
+    await this.repos.subscription.update(subscription.id, {
+      status: active
+        ? "ACTIVE"
+        : transaction.revokedAt
+          ? "CANCELLED"
+          : "EXPIRED",
+      startsAt: transaction.purchasedAt ?? new Date(),
+      expiresAt: transaction.expiresAt ?? new Date(),
+    });
+    await this.repos.user.setPremium(subscription.userId, active);
+  }
+
   async cancel(userId: string) {
     const current = await this.repos.subscription.findLatestForUser(userId);
     if (!current || (current.status !== "ACTIVE" && current.status !== "PENDING")) {
       throw notFound("No active subscription");
+    }
+
+    if (current.provider === "APPLE") {
+      throw unprocessable(
+        "Apple subscriptions are cancelled in your iPhone's Settings > Subscriptions",
+      );
     }
 
     const skipProviderCancel =

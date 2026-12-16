@@ -17,6 +17,7 @@ import '../../profile/presentation/widgets/wishlist_widgets.dart';
 import '../../cart/data/cart_models.dart';
 import '../../catalog/application/catalog_provider.dart';
 import '../data/shop_catalogue_models.dart';
+import '../../profile/presentation/premium_gate.dart';
 import 'shop_navigation.dart';
 import 'widgets/shop_catalogue_widgets.dart';
 
@@ -322,6 +323,16 @@ class _ShopCatalogueScreenState extends ConsumerState<ShopCatalogueScreen> {
                                           .decrementQuantity(lineKey);
                                     },
                                     onToggleWishlist: () {
+                                      if (!ref
+                                              .read(profileProvider.notifier)
+                                              .isWishlisted(product.id) &&
+                                          !allowSave(
+                                            context,
+                                            ref,
+                                            SaveKind.product,
+                                          )) {
+                                        return;
+                                      }
                                       final added = ref
                                           .read(profileProvider.notifier)
                                           .toggleWishlist(

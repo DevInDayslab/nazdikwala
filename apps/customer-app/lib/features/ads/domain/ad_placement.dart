@@ -8,6 +8,7 @@ class AdPlacement {
     required this.isSponsored,
     required this.label,
     this.imageUrl,
+    this.bannerColor,
     this.productId,
     this.productName,
     this.productPriceMinor,
@@ -24,6 +25,9 @@ class AdPlacement {
   final bool isSponsored;
   final String label;
   final String? imageUrl;
+
+  /// `#RRGGBB` when the picture is a finished banner, drawn with nothing on it.
+  final String? bannerColor;
   final String? productId;
   final String? productName;
   final int? productPriceMinor;
@@ -49,6 +53,8 @@ class AdPlacement {
           json['imageUrl'] as String? ??
           product?['imageUrl'] as String? ??
           vendor?['coverImageUrl'] as String?,
+      bannerColor:
+          (json['design'] as Map<String, dynamic>?)?['color'] as String?,
       productId: product?['id'] as String?,
       productName: product?['name'] as String?,
       productPriceMinor: _asInt(product?['priceMinor']),

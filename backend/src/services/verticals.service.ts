@@ -9,6 +9,38 @@ import {
   unprocessable,
 } from "../utils/errors.js";
 import { fromMinorUnits } from "../utils/money.js";
+import { toPublicMediaUrl } from "../utils/media-url.js";
+
+/** The shop behind a job, as shown on a job card and its page. */
+type JobVendor = {
+  id: string;
+  name: string;
+  locality: string | null;
+  imageUrl: string | null;
+  isVerified: boolean;
+  ratingAverage: number;
+  phone: string | null;
+};
+
+function serializeJobVendor(vendor: {
+  id: string;
+  name: string;
+  locality: string | null;
+  imageUrl: string | null;
+  verificationStatus: string;
+  ratingAverage: string | number;
+  phone: string | null;
+}): JobVendor {
+  return {
+    id: vendor.id,
+    name: vendor.name,
+    locality: vendor.locality,
+    imageUrl: toPublicMediaUrl(vendor.imageUrl),
+    isVerified: vendor.verificationStatus === "VERIFIED",
+    ratingAverage: Number(vendor.ratingAverage),
+    phone: vendor.phone,
+  };
+}
 
 function serializeJob(
   job: {
@@ -27,7 +59,12 @@ function serializeJob(
     expiresAt: Date | null;
     createdAt: Date;
   },
-  extras?: { vendorWhatsapp?: string | null; adId?: string | null; isBoosted?: boolean },
+  extras?: {
+    vendorWhatsapp?: string | null;
+    adId?: string | null;
+    isBoosted?: boolean;
+    vendor?: JobVendor | null;
+  },
 ) {
   return {
     id: job.id,
@@ -51,6 +88,7 @@ function serializeJob(
     expiresAt: job.expiresAt?.toISOString() ?? null,
     createdAt: job.createdAt.toISOString(),
     vendorWhatsapp: extras?.vendorWhatsapp ?? null,
+    vendor: extras?.vendor ?? null,
   };
 }
 
@@ -131,16 +169,27 @@ export class VerticalsService {
         })
       : jobs;
 
-    const vendorCache = new Map<string, string | null>();
+    const vendorCache = new Map<
+      string,
+      { whatsapp: string | null; vendor: JobVendor | null }
+    >();
     const result = [];
     for (const job of filtered) {
-      let vendorWhatsapp = vendorCache.get(job.vendorId);
-      if (vendorWhatsapp === undefined) {
+      let cached = vendorCache.get(job.vendorId);
+      if (cached === undefined) {
         const vendor = await this.repos.vendor.findById(job.vendorId);
-        vendorWhatsapp = vendor?.whatsappNumber ?? null;
-        vendorCache.set(job.vendorId, vendorWhatsapp);
+        cached = {
+          whatsapp: vendor?.whatsappNumber ?? null,
+          vendor: vendor ? serializeJobVendor(vendor) : null,
+        };
+        vendorCache.set(job.vendorId, cached);
       }
-      result.push(serializeJob(job, { vendorWhatsapp }));
+      result.push(
+        serializeJob(job, {
+          vendorWhatsapp: cached.whatsapp,
+          vendor: cached.vendor,
+        }),
+      );
     }
 
     if (!this.ads) {
@@ -173,6 +222,31 @@ export class VerticalsService {
       }
     }
     return [...pinned, ...rest];
+  }
+
+  /** One job with its shop, and the caller's application if there is one. */
+  async getJob(jobId: string, userId?: string) {
+    const job = await this.repos.jobs.findById(jobId);
+    if (!job || job.status !== "ACTIVE") {
+      throw notFound("Job not found");
+    }
+    const vendor = await this.repos.vendor.findById(job.vendorId);
+    const application = userId
+      ? await this.repos.jobApplications.findByJobAndUser(jobId, userId)
+      : null;
+    return {
+      ...serializeJob(job, {
+        vendorWhatsapp: vendor?.whatsappNumber ?? null,
+        vendor: vendor ? serializeJobVendor(vendor) : null,
+      }),
+      application: application
+        ? {
+            id: application.id,
+            status: application.status,
+            appliedAt: application.createdAt.toISOString(),
+          }
+        : null,
+    };
   }
 
   async listVendorJobs(userId: string) {

@@ -16,6 +16,7 @@ import '../../../onboarding/application/onboarding_provider.dart';
 import 'home_card_image.dart';
 import '../../../profile/application/profile_provider.dart';
 import '../../../messages/presentation/widgets/messages_icon_button.dart';
+import '../../../profile/presentation/premium_gate.dart';
 import '../../../../core/network/api_url_resolver.dart';
 
 class HomeTopBar extends ConsumerWidget {
@@ -93,7 +94,8 @@ class HomeTopBar extends ConsumerWidget {
               ),
             ),
           ),
-          const MessagesIconButton(),
+          const PremiumHeaderButton(),
+          MessagesIconButton(onDark: onHero),
         ],
       ),
     );

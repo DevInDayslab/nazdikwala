@@ -34,6 +34,8 @@ class HomeDiscoveryFeed extends ConsumerWidget {
     );
     final discovery = ref.watch(discoveryResultProvider(homeParams));
 
+    final nearYou = ref.watch(nearYouCountProvider);
+
     final sellers = discovery.maybeWhen(
       data: (result) {
         if (result.vendors.isEmpty) {
@@ -68,15 +70,11 @@ class HomeDiscoveryFeed extends ConsumerWidget {
         VGapPx(12),
         HomePromoCards(
           onNearYouTap: () => context.push(AppRoutes.shopsNearYou),
-          onGoBeyondTap: canBuyPremium
+          onGoBeyondTap: canBuyPremium && !isPremium
               ? () => context.push(AppRoutes.profilePremium)
               : null,
-          nearYouCountLoading: discovery.isLoading && !discovery.hasValue,
-          nearYouStoreCount: discovery.maybeWhen(
-            skipLoadingOnReload: true,
-            data: (result) => result.vendors.length,
-            orElse: () => null,
-          ),
+          nearYouCountLoading: nearYou.isLoading && !nearYou.hasValue,
+          nearYouStoreCount: nearYou.asData?.value,
         ),
         VGapPx(18),
         HomeFeedSection(
