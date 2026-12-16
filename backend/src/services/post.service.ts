@@ -32,6 +32,7 @@ function serializePost(
     },
   };
 }
+import { SEARCH_LOCALITY_RADIUS_METERS } from "./discovery.service.js";
 
 export class PostService {
   constructor(private readonly repos: Repositories) {}
@@ -97,7 +98,8 @@ export class PostService {
     limit?: number;
     offset?: number;
   }) {
-    const { lat, lng, radiusMeters = 5000 } = input;
+    const { lat, lng, radiusMeters = SEARCH_LOCALITY_RADIUS_METERS } =
+      input;
     const limit = Math.min(input.limit ?? 20, 50);
     const offset = input.offset ?? 0;
     const [rows, affinity] = await Promise.all([

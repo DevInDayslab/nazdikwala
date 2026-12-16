@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
@@ -8,6 +10,7 @@ import '../../search/data/search_models.dart';
 import '../data/discovery_models.dart';
 import '../data/discovery_repository_impl.dart';
 import '../repository/discovery_repository.dart';
+import '../../profile/application/profile_provider.dart';
 import 'discovery_radius.dart';
 
 final discoveryRepositoryProvider = Provider<DiscoveryRepository>((ref) {
@@ -30,10 +33,17 @@ final discoveryCategoriesProvider =
 final discoveryQueryProvider =
     Provider.family<DiscoveryQuery, DiscoveryQueryParams>((ref, params) {
       final coordinates = ref.watch(currentCoordinatesProvider);
+      // The one place the plan limits are applied to discovery lists.
+      final isPremium = ref.watch(isPremiumProvider);
       return DiscoveryQuery(
         lat: coordinates.latitude,
         lng: coordinates.longitude,
-        radiusMeters: params.radiusMeters,
+        // A list that did not pick a radius gets the Premium one.
+        radiusMeters: !isPremium
+            ? math.min(params.radiusMeters, kFreeDiscoveryRadiusMeters)
+            : params.radiusMeters == kListRadiusMeters
+            ? ref.watch(premiumRadiusMetersProvider)
+            : params.radiusMeters,
         query: params.query,
         category: params.category,
         vendorKind: params.vendorKind,
@@ -42,7 +52,9 @@ final discoveryQueryProvider =
         minRating: params.minRating,
         sortBy: params.sortBy,
         surface: params.surface,
-        limit: params.limit,
+        limit: isPremium
+            ? params.limit
+            : math.min(params.limit, kFreeShopLimit),
         cursor: params.cursor,
       );
     });
@@ -103,7 +115,7 @@ final searchTabResultsProvider = FutureProvider.family<SearchResult, String>((
         trimmed,
         lat: coordinates.latitude,
         lng: coordinates.longitude,
-        radiusMeters: ref.watch(premiumRadiusMetersProvider),
+        radiusMeters: ref.watch(discoveryRadiusProvider),
         limit: kDiscoveryPageLimit,
         surface: kSearchSurface,
       );
@@ -111,9 +123,12 @@ final searchTabResultsProvider = FutureProvider.family<SearchResult, String>((
 
 final searchResultsProvider = searchTabResultsProvider;
 
+/// Radius of a list that has no radius picker of its own.
+const kListRadiusMeters = 5000;
+
 class DiscoveryQueryParams {
   const DiscoveryQueryParams({
-    this.radiusMeters = 5000,
+    this.radiusMeters = kListRadiusMeters,
     this.query,
     this.category,
     this.vendorKind,
@@ -200,7 +215,7 @@ class DiscoveryQueryParams {
 
 const kHomeDiscoveryRadiusMeters = int.fromEnvironment(
   'HOME_DISCOVERY_RADIUS_METERS',
-  defaultValue: 5000,
+  defaultValue: kFreeDiscoveryRadiusMeters,
 );
 
 const homeDiscoveryParams = DiscoveryQueryParams(
@@ -251,7 +266,7 @@ final searchTrendingProvider = FutureProvider<List<SearchTrendingTag>>((
       .trending(
         lat: coordinates.latitude,
         lng: coordinates.longitude,
-        radiusMeters: ref.watch(premiumRadiusMetersProvider),
+        radiusMeters: ref.watch(discoveryRadiusProvider),
       );
   return tags
       .map((tag) => SearchTrendingTag(label: tag.label, query: tag.query))

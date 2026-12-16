@@ -10,7 +10,7 @@ void main() {
     expect(query.toQueryParameters()['lateNight'], isTrue);
   });
 
-  test('search tab explore stays in the 5 km locality', () {
+  test('search tab explore stays in the 1 km locality', () {
     expect(exploreDiscoveryParams.radiusMeters, kSearchTabRadiusMeters);
     expect(exploreDiscoveryParams.surface, kSearchSurface);
     expect(exploreDiscoveryParams.limit, kDiscoveryPageLimit);
@@ -22,10 +22,10 @@ void main() {
       homeDiscoveryParams.radiusMeters,
     );
     expect(kVendorProductsPreviewLimit, 10);
-    expect(kSearchTabRadiusMeters, 5000);
+    expect(kSearchTabRadiusMeters, 1000);
   });
 
-  test('home typed search uses the same 5 km search contract', () {
+  test('home typed search uses the same 1 km search contract', () {
     const query = DiscoveryQuery(
       lat: 23.25,
       lng: 77.41,
@@ -36,7 +36,7 @@ void main() {
     );
 
     expect(query.toQueryParameters()['surface'], 'search');
-    expect(query.toQueryParameters()['radiusMeters'], 5000);
+    expect(query.toQueryParameters()['radiusMeters'], 1000);
     expect(query.toQueryParameters()['query'], 'atta');
     expect(identical(searchResultsProvider, searchTabResultsProvider), isTrue);
   });
@@ -50,6 +50,6 @@ void main() {
     );
 
     expect(query.toQueryParameters()['surface'], 'search');
-    expect(query.toQueryParameters()['radiusMeters'], 5000);
+    expect(query.toQueryParameters()['radiusMeters'], 1000);
   });
 }

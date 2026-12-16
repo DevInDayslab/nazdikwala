@@ -14,6 +14,7 @@ import '../../../../core/widgets/app_loader.dart';
 import '../../../../core/widgets/fill_remaining.dart';
 import '../../../discovery/application/discovery_provider.dart';
 import '../../../discovery/application/discovery_radius.dart';
+import '../../../discovery/presentation/premium_upsell_pill.dart';
 import '../../../discovery/data/discovery_models.dart';
 import '../../../discovery/data/vendor_ui_mapper.dart';
 import '../../../events/application/events_provider.dart';
@@ -45,7 +46,6 @@ class _TopRatedTabState extends ConsumerState<TopRatedTab> {
 
   @override
   Widget build(BuildContext context) {
-    final r = context.r;
     final isPremium = ref.watch(isPremiumProvider);
     final radius = clientDiscoveryRadius(
       isPremium: isPremium,
@@ -69,20 +69,9 @@ class _TopRatedTabState extends ConsumerState<TopRatedTab> {
           onSelected: (value) => setState(() => _category = value),
         ),
         if (!isPremium && canBuyPremium)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => context.push(AppRoutes.profilePremium),
-              icon: Icon(LucideIcons.lock, size: r.rw(14)),
-              label: Text(
-                'Within ${radius ~/ 1000} km · Go Pro to search wider',
-              ),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.brandOrange,
-                padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-                textStyle: AppText.caption(context),
-              ),
-            ),
+          PremiumUpsellPill(
+            label: 'Showing shops within ${radius ~/ 1000} km',
+            onTap: () => context.push(AppRoutes.profilePremium),
           ),
         _Loaded(
           result: result,

@@ -11,13 +11,13 @@ import '../../../core/theme/app_responsive.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../../core/widgets/app_chips.dart';
-import '../../../core/widgets/app_search_bar.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../ads/application/ad_provider.dart';
 import '../../profile/presentation/widgets/profile_widgets.dart';
 import '../application/jobs_provider.dart';
 import '../data/jobs_models.dart';
 import 'widgets/job_cards.dart';
+import '../../home/presentation/widgets/home_search_bar.dart';
 
 enum _JobSort {
   nearest('Nearest first'),
@@ -36,6 +36,14 @@ class JobsNearYouScreen extends ConsumerStatefulWidget {
 
 class _JobsNearYouScreenState extends ConsumerState<JobsNearYouScreen> {
   String _query = '';
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   String _type = '';
   _JobSort _sort = _JobSort.nearest;
 
@@ -95,12 +103,14 @@ class _JobsNearYouScreenState extends ConsumerState<JobsNearYouScreen> {
                 ],
               ),
             ),
-            Padding(
-              padding: r.screenPadding.copyWith(top: r.rw(8), bottom: 0),
-              child: AppSearchBar(
-                hintText: 'Search job title or area',
-                onChanged: (value) => setState(() => _query = value),
-              ),
+            VGapPx(8),
+            HomeSearchBar(
+              controller: _search,
+              hint: 'Search job title or area',
+              sideInset: r.screenPadding.left,
+              showMic: false,
+              showCamera: false,
+              onChanged: (value) => setState(() => _query = value),
             ),
             VGapPx(12),
             // Chips come from the job types actually on offer.

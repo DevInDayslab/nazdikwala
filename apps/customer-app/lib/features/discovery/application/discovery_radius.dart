@@ -1,8 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/storage/local_preferences.dart';
+import '../../profile/application/profile_provider.dart';
 
-const kFreeDiscoveryRadiusMeters = 5000;
+const kFreeDiscoveryRadiusMeters = 1000;
+
+/// Free users see this many shops at most; Premium has no limit.
+const kFreeShopLimit = 10;
 const kPremiumDefaultRadiusMeters = 25000;
 const kPremiumRadiusOptionsMeters = [5000, 10000, 15000, 25000, 50000];
 const premiumRadiusPrefsKey = 'premium_radius_meters';
@@ -39,3 +43,11 @@ class PremiumRadiusNotifier extends Notifier<int> {
 
 final premiumRadiusMetersProvider =
     NotifierProvider<PremiumRadiusNotifier, int>(PremiumRadiusNotifier.new);
+
+/// The radius this user may search: their pick on Premium, else the free one.
+final discoveryRadiusProvider = Provider<int>(
+  (ref) => clientDiscoveryRadius(
+    isPremium: ref.watch(isPremiumProvider),
+    premiumRadiusMeters: ref.watch(premiumRadiusMetersProvider),
+  ),
+);

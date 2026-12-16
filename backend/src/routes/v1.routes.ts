@@ -154,6 +154,10 @@ import {
   reservationCreateBodySchema,
 } from "../validators/integration-sync.js";
 import { verifyDevRelocateSecret } from "./admin.routes.js";
+import {
+  resolveDiscoveryRadius,
+  SEARCH_LOCALITY_RADIUS_METERS,
+} from "../services/discovery.service.js";
 
 const paymentOrderBodySchema = z.object({ orderId: z.string().uuid() });
 const notificationIdParamsSchema = z.object({
@@ -163,6 +167,19 @@ const notificationIdParamsSchema = z.object({
 export async function registerV1Routes(app: FastifyInstance) {
   const services = app.services!;
   const repos = app.repos!;
+
+  /** Feeds take a radius from the caller; only Premium may go past the free one. */
+  const allowedRadius = async (userId: string | undefined, radius?: number) => {
+    let isPremium = false;
+    if (userId) {
+      await services.subscription.syncEntitlement(userId);
+      isPremium = (await repos.user.getById(userId))?.isPremium === true;
+    }
+    return resolveDiscoveryRadius({
+      radiusMeters: radius ?? SEARCH_LOCALITY_RADIUS_METERS,
+      isPremium,
+    });
+  };
 
   app.post(
     "/auth/login",
@@ -1154,14 +1171,20 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   app.get(
     "/discovery/trending",
-    { preHandler: validateQuery(discoveryQuerySchema) },
+    {
+      preHandler: [optionalAuthenticate, validateQuery(discoveryQuerySchema)],
+    },
     async (request) => {
       const query = request.query as {
         lat: number;
         lng: number;
         radiusMeters: number;
       };
-      return services.discovery.trending(query);
+      const user = (request as Partial<AuthenticatedRequest>).user;
+      return services.discovery.trending({
+        ...query,
+        radiusMeters: await allowedRadius(user?.id, query.radiusMeters),
+      });
     },
   );
 
@@ -2338,6 +2361,7 @@ export async function registerV1Routes(app: FastifyInstance) {
       return {
         data: await services.story.feed({
           ...query,
+          radiusMeters: await allowedRadius(user?.id, query.radiusMeters),
           following: following === "true",
           userId: user?.id,
         }),
@@ -2395,9 +2419,11 @@ export async function registerV1Routes(app: FastifyInstance) {
     },
     async (request) => {
       const user = (request as Partial<AuthenticatedRequest>).user;
+      const query = request.query as Parameters<typeof services.post.feed>[0];
       return {
         data: await services.post.feed({
-          ...(request.query as Parameters<typeof services.post.feed>[0]),
+          ...query,
+          radiusMeters: await allowedRadius(user?.id, query.radiusMeters),
           userId: user?.id,
         }),
       };

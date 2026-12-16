@@ -5,10 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/location/location_provider.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_responsive.dart';
 import '../../../core/utils/phone_launcher.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../home/presentation/widgets/home_search_bar.dart';
 import '../../profile/presentation/widgets/profile_widgets.dart';
 import '../../discovery/data/discovery_models.dart';
 import '../application/urban_services_provider.dart';
@@ -49,7 +49,6 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
     _debounce = Timer(const Duration(milliseconds: 300), () {
       if (mounted) setState(() => _query = value.trim());
     });
-    setState(() {});
   }
 
   /// Names and trades match at once from the loaded list; offered jobs come
@@ -92,41 +91,14 @@ class _UrbanServicesScreenState extends ConsumerState<UrbanServicesScreen> {
       child: Column(
         children: [
           VGapPx(4),
-          Padding(
-            padding: r.screenPadding.copyWith(top: 0, bottom: 0),
-            child: TextField(
-              key: const Key('services_search'),
-              controller: _search,
-              onChanged: _onSearchChanged,
-              textInputAction: TextInputAction.search,
-              onTapOutside: (_) => FocusScope.of(context).unfocus(),
-              decoration: InputDecoration(
-                hintText: 'Search a job, e.g. AC repair',
-                prefixIcon: const Icon(LucideIcons.search, size: 18),
-                suffixIcon: _search.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear search',
-                        icon: const Icon(LucideIcons.x, size: 18),
-                        onPressed: () {
-                          _search.clear();
-                          _debounce?.cancel();
-                          setState(() => _query = '');
-                        },
-                      ),
-                isDense: true,
-                filled: true,
-                fillColor: AppColors.surface,
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(r.radiusLg),
-                  borderSide: const BorderSide(color: AppColors.border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(r.radiusLg),
-                  borderSide: const BorderSide(color: AppColors.navy),
-                ),
-              ),
-            ),
+          HomeSearchBar(
+            key: const Key('services_search'),
+            controller: _search,
+            hint: 'Search a job, e.g. AC repair',
+            sideInset: r.screenPadding.left,
+            showMic: false,
+            showCamera: false,
+            onChanged: _onSearchChanged,
           ),
           VGapPx(10),
           categories.when(

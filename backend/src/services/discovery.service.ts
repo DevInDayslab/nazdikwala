@@ -35,7 +35,7 @@ type DiscoverInput = {
 };
 
 export const PREMIUM_DEFAULT_RADIUS_METERS = 25000;
-export const SEARCH_LOCALITY_RADIUS_METERS = 5000;
+export const SEARCH_LOCALITY_RADIUS_METERS = 1000;
 export const SEARCH_FREE_SHOP_LIMIT = 10;
 
 export function isSearchDiscovery(input: {
@@ -842,7 +842,12 @@ export function assembleTenSellerFeed(
     )
     .slice(0, 3);
   const sponsoredIds = new Set(sponsored.map((entry) => entry.vendor.id));
-  const remaining = Math.max(0, limit - favorites.length - sponsored.length);
+  const remaining = Math.max(
+    0,
+    Math.min(limit, SEARCH_FREE_SHOP_LIMIT) -
+      favorites.length -
+      sponsored.length,
+  );
 
   const organic = entries
     .filter(

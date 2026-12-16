@@ -1309,7 +1309,7 @@ const _premiumBenefits = [
   _PremiumBenefit(
     icon: LucideIcons.mapPin,
     title: 'Explore further',
-    subtitle: 'Discover shops within 25 km, or pick 5–50 km',
+    subtitle: 'Free covers 1 km. Go up to 25 km, or pick 5–50 km',
     unlockedSubtitle: 'Browse shops within your chosen radius',
     badge: 'Custom radius',
   ),

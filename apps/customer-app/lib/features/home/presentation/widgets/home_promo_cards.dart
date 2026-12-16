@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_text.dart';
-import '../../../discovery/application/discovery_provider.dart';
+import '../../../discovery/application/discovery_radius.dart';
 import 'home_card_image.dart';
 import 'home_category_row.dart';
 
 /// "Near You" and "Go Beyond Nearby": wide cards in a swipeable row, the next
 /// one peeking in.
-class HomePromoCards extends StatelessWidget {
+class HomePromoCards extends ConsumerWidget {
   const HomePromoCards({
     super.key,
     this.onNearYouTap,
@@ -27,10 +28,10 @@ class HomePromoCards extends StatelessWidget {
   static const _cardHeight = 132.0;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final r = context.r;
     final count = nearYouStoreCount;
-    final radiusKm = kHomeDiscoveryRadiusMeters ~/ 1000;
+    final radiusKm = ref.watch(discoveryRadiusProvider) ~/ 1000;
     // Discovery returns at most 100 shops, so 100 means "at least 100".
     final countLabel = count != null && count >= 100 ? '100+' : '$count';
     final nearYouTitle = count != null && count > 0
@@ -68,11 +69,11 @@ class HomePromoCards extends StatelessWidget {
               width: width,
               child: _PromoCard(
                 key: const Key('home-promo-go-beyond'),
-                badgeLabel: 'PRO',
+                badgeLabel: 'PREMIUM',
                 badgeIcon: LucideIcons.lock,
                 title: 'Go Beyond Nearby',
-                subtitle: 'Compare sellers and get better prices',
-                ctaLabel: 'Explore Pro',
+                subtitle: 'Compare sellers and prices',
+                ctaLabel: 'Explore Premium',
                 colors: const [Color(0xFF12184A), Color(0xFF6D28D9)],
                 illustrationAsset: HomeCategoryAssets.globalSearch,
                 onTap: onGoBeyondTap,
@@ -176,17 +177,22 @@ class _PromoCard extends StatelessWidget {
                       ],
                     ),
                     VGapPx(2),
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.headline(context, color: Colors.white),
+                    // Shrinks on a narrow phone instead of cutting the words.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        title,
+                        style: AppText.headline(context, color: Colors.white),
+                      ),
                     ),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.caption(context, color: Colors.white70),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        subtitle,
+                        style: AppText.caption(context, color: Colors.white70),
+                      ),
                     ),
                     const Spacer(),
                     Container(

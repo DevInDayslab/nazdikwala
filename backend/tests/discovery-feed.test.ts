@@ -46,7 +46,7 @@ describe("assembleTenSellerFeed", () => {
     );
   });
 
-  it("returns every candidate when the requested limit covers the pool", () => {
+  it("stops a free browse list at 10 shops", () => {
     const entries = Array.from({ length: 12 }, (_, index) =>
       entry(`shop-${index}`),
     );
@@ -58,7 +58,7 @@ describe("assembleTenSellerFeed", () => {
       new Set(),
     );
 
-    expect(assembled.vendors).toHaveLength(12);
+    expect(assembled.vendors).toHaveLength(10);
   });
 
   it("keeps favorite and sponsored caps and fills the rest organically", () => {
@@ -123,7 +123,7 @@ describe("isSearchDiscovery", () => {
 });
 
 describe("resolveDiscoveryRadius", () => {
-  it("caps free search and browse at 5 km", () => {
+  it("caps free search and browse at 1 km", () => {
     expect(
       resolveDiscoveryRadius({
         surface: "search",

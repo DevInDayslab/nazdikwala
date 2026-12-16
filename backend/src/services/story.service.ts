@@ -6,6 +6,7 @@ import { toPublicMediaUrl } from "../utils/media-url.js";
 
 const STORY_LIFETIME_MS = 24 * 60 * 60 * 1000;
 const MAX_ACTIVE_STORIES = 10;
+import { SEARCH_LOCALITY_RADIUS_METERS } from "./discovery.service.js";
 
 export type CreateStoryInput =
   | { type: "text"; text: string; bgColor: string; overlays?: StoryOverlay[] }
@@ -100,7 +101,8 @@ export class StoryService {
     const rows = await this.repos.story.listActive(
       input.following ? input.userId : undefined,
     );
-    const { lat, lng, radiusMeters = 5000 } = input;
+    const { lat, lng, radiusMeters = SEARCH_LOCALITY_RADIUS_METERS } =
+      input;
     const shops = new Map<
       string,
       {
