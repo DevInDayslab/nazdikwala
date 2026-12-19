@@ -43,7 +43,9 @@ export default function Providers({ children, fallback }: { children: React.Reac
         provider: () => cache,
         fallback,
         fetcher: (path: string) => api(path),
-        revalidateOnFocus: false,
+        // Coming back to the tab picks up changes made in the apps or by shops.
+        revalidateOnFocus: true,
+        focusThrottleInterval: 30_000,
         dedupingInterval: 30_000,
         keepPreviousData: true,
         errorRetryCount: 2,

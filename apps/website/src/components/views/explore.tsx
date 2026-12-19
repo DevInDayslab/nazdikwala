@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth';
 import { shortDate } from '@/lib/format';
 import { useNear } from '@/lib/near';
 import { cn } from '@/lib/utils';
+import { RadiusBar } from '../shop/premium';
 import { Empty, ErrorState, GridSkeleton, Photo } from '../shop/bits';
 import { type Ring, StoryViewer } from '../shop/story-viewer';
 
@@ -70,17 +71,18 @@ function Stories() {
 }
 
 export default function ExploreView() {
-  const { data, error, mutate } = useNear<{ data: Post[] }>('/posts');
+  const { data, error, mutate, radius } = useNear<{ data: Post[] }>('/posts');
   const anywhere = useSWR<{ data: Post[] }>('/posts');
   const posts = (data ?? anywhere.data)?.data;
   return (
     <div className="space-y-5">
       <h1 className="title-page">Explore</h1>
+      <RadiusBar />
       <Stories />
       {!posts ? (
         error ? <ErrorState message={error.message} retry={() => mutate()} /> : <GridSkeleton />
       ) : !posts.length ? (
-        <Empty art="inbox" title="No posts yet" text="Shops near you will show what’s new here." />
+        <Empty art="inbox" title="No posts yet" text={`No shop within ${radius / 1000} km has posted. Try another location to see more.`} />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{posts.map((p) => <PostCard key={p.id} post={p} />)}</div>
       )}

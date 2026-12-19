@@ -91,3 +91,6 @@ body > div:has(> div > iframe[src*='hcaptcha']) {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
+
+/* Short and long pages keep the same width, so the header does not shift when switching. */
+html { scrollbar-gutter: stable; }
