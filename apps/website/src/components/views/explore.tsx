@@ -6,17 +6,15 @@ import Link from 'next/link';
 import { useState } from 'react';
 import useSWR from 'swr';
 import { toast } from 'sonner';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { mediaUrl, shortDate } from '@/lib/format';
+import { shortDate } from '@/lib/format';
 import { useNear } from '@/lib/near';
 import { cn } from '@/lib/utils';
 import { Empty, ErrorState, GridSkeleton, Photo } from '../shop/bits';
+import { type Ring, StoryViewer } from '../shop/story-viewer';
 
 export type Post = { id: string; caption: string | null; imageUrls: string[]; likeCount: number; liked: boolean; createdAt: string; vendor: { id: string; name: string; imageUrl: string | null } };
-type Story = { id: string; type: string; imageUrl?: string | null; videoUrl?: string | null; text?: string | null; bgColor?: string | null };
-type Ring = { vendorId: string; vendorName: string; imageUrl: string | null; stories: Story[] };
 
 export function PostCard({ post, onChange }: { post: Post; onChange?: () => void }) {
   const { requireAuth } = useAuth();
@@ -52,35 +50,21 @@ export function PostCard({ post, onChange }: { post: Post; onChange?: () => void
 
 function Stories() {
   const { data } = useNear<{ data: Ring[] }>('/stories');
-  const [open, setOpen] = useState<{ ring: Ring; index: number } | null>(null);
+  // The list as it was on opening, so a refresh cannot shift what is playing.
+  const [open, setOpen] = useState<{ rings: Ring[]; start: number } | null>(null);
   if (!data?.data.length) return null;
-  const story = open?.ring.stories[open.index];
-  const next = () => open && setOpen(open.index + 1 < open.ring.stories.length ? { ...open, index: open.index + 1 } : null);
+  const rings = data.data.filter((r) => r.stories.length);
   return (
     <>
       <div className="no-scrollbar flex gap-4 overflow-x-auto">
-        {data.data.map((ring) => (
-          <button key={ring.vendorId} type="button" onClick={() => setOpen({ ring, index: 0 })} className="flex w-20 shrink-0 flex-col items-center gap-1">
+        {rings.map((ring, i) => (
+          <button key={ring.vendorId} type="button" onClick={() => setOpen({ rings, start: i })} className="flex w-20 shrink-0 flex-col items-center gap-1">
             <span className="rounded-full border-2 border-brand p-0.5"><Photo src={ring.imageUrl} alt="" className="size-16 rounded-full" sizes="64px" /></span>
             <span className="w-full truncate text-xs">{ring.vendorName}</span>
           </button>
         ))}
       </div>
-      <Dialog open={Boolean(open)} onOpenChange={(v) => !v && setOpen(null)}>
-        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-sm">
-          <DialogTitle className="p-3 pr-10 text-sm">{open?.ring.vendorName}</DialogTitle>
-          {story && (
-            <div onClick={next} className="relative flex aspect-[9/16] max-h-[75dvh] cursor-pointer items-center justify-center bg-primary text-white" style={story.bgColor ? { background: story.bgColor } : undefined}>
-              {story.type === 'video' ? (
-                <video key={story.id} src={mediaUrl(story.videoUrl) ?? undefined} autoPlay playsInline controls onEnded={next} className="size-full object-contain" />
-              ) : story.imageUrl ? (
-                <Photo src={story.imageUrl} alt="" className="size-full bg-transparent" sizes="384px" contain />
-              ) : null}
-              {story.text && <p className="absolute inset-x-4 bottom-8 text-center text-lg font-semibold drop-shadow">{story.text}</p>}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      {open && <StoryViewer rings={open.rings} start={open.start} onClose={() => setOpen(null)} />}
     </>
   );
 }

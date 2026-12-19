@@ -2,18 +2,22 @@
 
 /* Categories, services, food, jobs, events and Buy / Sell. */
 import Link from 'next/link';
-import { CalendarDays, MapPin, Phone } from 'lucide-react';
+import { CalendarDays, Heart, MapPin, Phone, Share2 } from 'lucide-react';
 import { useState } from 'react';
 import useSWR from 'swr';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { rupees, shortDate } from '@/lib/format';
+import { label, rupees, shortDate } from '@/lib/format';
 import { useLocation } from '@/lib/location';
 import { useNear } from '@/lib/near';
+import { RadiusBar, SaveLimitDialog } from '../shop/premium';
+import { shareLink } from '../shop/shop-qr';
+import { FREE_SAVE_LIMIT, usePremium } from '@/lib/premium';
+import { toggleSaved, useWishlist } from '@/lib/wishlist';
 import type { Category, EventItem, Job, Listing, Shop } from '@/lib/types';
-import { CardGrid, Empty, ErrorState, GridSkeleton, NeedsLocation, Photo } from '../shop/bits';
+import { CategoryArt, CardGrid, Empty, ErrorState, GridSkeleton, NeedsLocation, Photo } from '../shop/bits';
 import { ShopRow } from '../shop/cards';
 import { BuyTicket } from './tickets';
 
@@ -23,14 +27,13 @@ export function CategoriesView() {
   return (
     <div className="space-y-5">
       <h1 className="title-page">All categories</h1>
-      <CardGrid>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
         {data.data.map((c) => (
-          <Link key={c.id} href={`/shops/?category=${c.slug}`} className="surface flex flex-col items-center gap-2 p-4 text-center hover:shadow-md">
-            <Photo src={c.imageUrl} alt="" className="size-24 bg-transparent" sizes="96px" contain />
-            <span className="text-sm font-semibold">{c.name}</span>
+          <Link key={c.id} href={`/shops/?category=${c.slug}`} className="group block overflow-hidden rounded-2xl text-sm shadow-sm transition-shadow hover:shadow-lg sm:text-base">
+            <CategoryArt name={c.name} src={c.imageUrl} sizes="(max-width: 640px) 50vw, 320px" className="aspect-square" />
           </Link>
         ))}
-      </CardGrid>
+      </div>
     </div>
   );
 }
@@ -40,6 +43,7 @@ export function NearbyShopsView({ title, params, art }: { title: string; params:
   return (
     <div className="space-y-4">
       <h1 className="title-page">{title}</h1>
+      <RadiusBar />
       {!located || (place && !data && !error) ? (
         <GridSkeleton />
       ) : !place ? (
@@ -81,7 +85,7 @@ export function JobsView() {
             </div>
             <p className="text-sm">{job.description}</p>
             <p className="text-xs text-muted-foreground">
-              {[job.employmentType, job.location, job.salaryMinMinor && `${rupees(job.salaryMinMinor)}${job.salaryMaxMinor ? ` – ${rupees(job.salaryMaxMinor)}` : ''} / month`].filter(Boolean).join(' • ')}
+              {[job.employmentType && label(job.employmentType), job.location, job.salaryMinMinor && `${rupees(job.salaryMinMinor)}${job.salaryMaxMinor ? ` – ${rupees(job.salaryMaxMinor)}` : ''} / month`].filter(Boolean).join(' • ')}
             </p>
             <div className="flex gap-2">
               <Button size="sm" onClick={() => apply(job.id)}>Apply</Button>
@@ -91,6 +95,25 @@ export function JobsView() {
         ))}
       </div>
     </div>
+  );
+}
+
+function SaveEvent({ event }: { event: EventItem }) {
+  const wishlist = useWishlist();
+  const { isPremium } = usePremium();
+  const [full, setFull] = useState(false);
+  const saved = wishlist.some((x) => x.id === event.id);
+  const toggle = () => {
+    if (!saved && !isPremium && wishlist.filter((x) => x.kind === 'event').length >= FREE_SAVE_LIMIT) return setFull(true);
+    toggleSaved({ kind: 'event', id: event.id, name: event.title, imageUrl: event.imageUrl ?? null, priceMinor: event.ticketPriceMinor });
+  };
+  return (
+    <>
+      <Button variant="outline" size="sm" aria-pressed={saved} onClick={toggle}>
+        <Heart className={saved ? 'fill-destructive text-destructive' : undefined} /> {saved ? 'Saved' : 'Save'}
+      </Button>
+      <SaveLimitDialog open={full} onClose={() => setFull(false)} kind="events" />
+    </>
   );
 }
 
@@ -116,6 +139,10 @@ export function EventsView() {
             <p className="flex items-center gap-2 text-sm"><CalendarDays className="size-4" />{shortDate(e.startsAt)}</p>
             <p className="flex items-center gap-2 text-sm"><MapPin className="size-4" />{e.venueName}, {e.address}</p>
             <p className="font-bold">{e.ticketPriceMinor ? rupees(e.ticketPriceMinor) : 'Free entry'}</p>
+            <div className="flex flex-wrap gap-2">
+              <SaveEvent event={e} />
+              <Button variant="outline" size="sm" onClick={() => shareLink(e.title, `${location.origin}/events/`)}><Share2 /> Share</Button>
+            </div>
             <BuyTicket eventId={e.id} priceMinor={e.ticketPriceMinor} />
           </article>
         ))}

@@ -1,38 +1,84 @@
 'use client';
 
-import { Smartphone } from 'lucide-react';
+import { Bell, ChevronRight, MessageSquare, PackageCheck, Smartphone } from 'lucide-react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { appLinks } from '@/app/(marketing)/app-links';
 
-/** Store buttons once the listings are live; until then the download page. */
+const PERKS = [
+  [PackageCheck, 'Live tracking'],
+  [Bell, 'Order alerts'],
+  [MessageSquare, 'Chat with shops'],
+] as const;
+
+/** A code for this very page, so a visitor at a computer can carry on from their phone. */
+function PhoneCode() {
+  const pathname = usePathname();
+  const [code, setCode] = useState('');
+  useEffect(() => {
+    import('qrcode').then(({ default: QR }) => QR.toDataURL(window.location.href, { margin: 1, width: 320 }).then(setCode));
+  }, [pathname]);
+  return (
+    <div className="hidden shrink-0 flex-col items-center gap-1 md:flex">
+      <div className="size-24 rounded-lg bg-white p-1.5 shadow-lg">
+        {code && <img src={code} alt="QR code for this page" className="size-full" />}
+      </div>
+      <p className="text-[11px] text-white/70">Scan to open this page</p>
+    </div>
+  );
+}
+
+/** What the app adds, with store buttons once the listings are live. */
 export function GetApp({ className }: { className?: string }) {
   const stores = [
     ['Google Play', appLinks.customer.android],
     ['App Store', appLinks.customer.ios],
-  ].filter(([, url]) => url);
+  ];
+  const live = stores.some(([, url]) => url);
   return (
     <div className={className}>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-primary p-5 text-primary-foreground">
-        <div className="flex items-center gap-3">
-          <Smartphone className="size-8 text-brand" />
-          <div>
-            <p className="font-semibold">Gloxal on your phone</p>
-            <p className="text-sm text-white/70">{stores.length ? 'Live order tracking and alerts in the app.' : 'Coming soon to Google Play and the App Store.'}</p>
+      <div className="relative flex items-center justify-between gap-5 overflow-hidden rounded-2xl bg-gradient-to-br from-primary via-[#1d2570] to-[#4a2f86] p-4 text-primary-foreground sm:px-6 sm:py-5">
+        <span aria-hidden className="pointer-events-none absolute -top-24 right-24 size-64 rounded-full bg-brand/30 blur-3xl" />
+        <div className="relative min-w-0 flex-1 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-base font-semibold sm:text-lg">Gloxal on your phone</p>
+            {!live && (
+              <Link href="/get-started/" className="flex shrink-0 items-center text-xs font-semibold text-white/80 hover:text-white md:hidden">
+                About <ChevronRight aria-hidden className="size-4" />
+              </Link>
+            )}
+          </div>
+          <ul className="grid grid-cols-3 gap-2 text-center text-[11px] leading-tight text-white/90 sm:flex sm:flex-wrap sm:gap-x-4 sm:text-sm">
+            {PERKS.map(([Icon, text]) => (
+              <li key={text} className="flex flex-col items-center gap-1.5 rounded-xl bg-white/10 px-1 py-2.5 sm:flex-row sm:rounded-none sm:bg-transparent sm:p-0">
+                <Icon aria-hidden className="size-4 text-brand sm:size-3.5" />
+                {text}
+              </li>
+            ))}
+          </ul>
+          <div className="grid grid-cols-2 items-center gap-2 text-center text-xs sm:flex sm:flex-wrap">
+            {stores.map(([name, url]) =>
+              url ? (
+                <Button key={name} asChild variant="secondary" size="sm">
+                  <a href={url}>{name}</a>
+                </Button>
+              ) : (
+                <span key={name} className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5">
+                  <span className="font-semibold">{name}</span> <span className="text-white/70">soon</span>
+                </span>
+              ),
+            )}
+            {!live && (
+              <Link href="/get-started/" className="hidden px-1 py-1.5 font-semibold underline underline-offset-4 md:block">
+                About the app
+              </Link>
+            )}
           </div>
         </div>
-        <div className="flex gap-2">
-          {stores.length ? (
-            stores.map(([name, url]) => (
-              <Button key={name} asChild variant="secondary">
-                <a href={url}>{name}</a>
-              </Button>
-            ))
-          ) : (
-            <Button asChild variant="secondary">
-              <Link href="/get-started/">Get the app</Link>
-            </Button>
-          )}
+        <div className="relative hidden md:block">
+          <PhoneCode />
         </div>
       </div>
     </div>

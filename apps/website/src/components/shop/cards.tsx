@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { Heart, MapPin } from 'lucide-react';
 import useSWR from 'swr';
@@ -8,14 +9,19 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { Product, Shop } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { SaveLimitDialog } from './premium';
+import { FREE_SAVE_LIMIT, usePremium } from '@/lib/premium';
 import { Photo, Price, QuantityControl, Rating, Verified } from './bits';
 
 export function FavoriteButton({ shopId, className }: { shopId: string; className?: string }) {
   const { signedIn, requireAuth } = useAuth();
-  const { data, mutate } = useSWR<{ data: { id: string }[] }>(signedIn ? '/me/favorites' : null);
-  const saved = Boolean(data?.data.some((s) => s.id === shopId));
+  const { data, mutate } = useSWR<{ data: { vendorId: string }[] }>(signedIn ? '/me/favorites' : null);
+  const saved = Boolean(data?.data.some((s) => s.vendorId === shopId));
+  const { isPremium } = usePremium();
+  const [full, setFull] = useState(false);
   const toggle = () =>
     requireAuth(async () => {
+      if (!saved && !isPremium && (data?.data.length ?? 0) >= FREE_SAVE_LIMIT) return setFull(true);
       try {
         await api(`/me/favorites/${shopId}`, { method: saved ? 'DELETE' : 'POST' });
         await mutate();
@@ -24,6 +30,7 @@ export function FavoriteButton({ shopId, className }: { shopId: string; classNam
       }
     });
   return (
+    <>
     <button
       type="button"
       onClick={toggle}
@@ -33,6 +40,8 @@ export function FavoriteButton({ shopId, className }: { shopId: string; classNam
     >
       <Heart className={cn('size-4', saved && 'fill-destructive text-destructive')} />
     </button>
+      <SaveLimitDialog open={full} onClose={() => setFull(false)} />
+    </>
   );
 }
 
@@ -77,7 +86,7 @@ export function ShopRow({ shop }: { shop: Shop }) {
   return (
     <div className="surface flex items-center gap-3 p-3 transition-shadow hover:shadow-md">
       <Link href={`/shops/${shop.id}/`} className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
-        <Photo src={shop.coverImageUrl ?? shop.imageUrl} alt="" className="size-20 shrink-0 rounded-lg sm:h-24 sm:w-40" sizes="160px" />
+        <Photo src={shop.coverImageUrl ?? shop.imageUrl} alt="" className="size-20 shrink-0 rounded-lg sm:h-24 sm:w-28 xl:w-40" sizes="160px" />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="title-card truncate">{shop.name}</h3>
@@ -94,7 +103,7 @@ export function ShopRow({ shop }: { shop: Shop }) {
           </div>
         </div>
         {shop.offer && (
-          <span className="hidden rounded-lg bg-warning-bg px-3 py-2 text-xs font-semibold text-warning md:block">
+          <span className="hidden rounded-lg bg-warning-bg px-3 py-2 text-xs font-semibold text-warning xl:block">
             {shop.offer}
           </span>
         )}

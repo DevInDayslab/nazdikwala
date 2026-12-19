@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import ContactEmail from './contact-email';
+import { footerColumns } from './footer-links';
 import { Icon, type IconName } from './icons';
 import Reveal from './reveal';
 import SiteHeader from './site-header';
@@ -22,32 +23,14 @@ export function Footer() {
               <Icon name="mail" size={18} /> {SUPPORT_EMAIL}
             </a>
           </div>
-          <div>
-            <h2>Explore</h2>
-            <Link href="/get-started">Get started</Link>
-            <Link href="/about">About</Link>
-            <Link href="/partners">Partners</Link>
-            <Link href="/faq">FAQ</Link>
-            <Link href="/help">Help center</Link>
-          </div>
-          <div>
-            <h2>For business</h2>
-            <Link href="/sell-on-gloxal">Sell on Gloxal</Link>
-            <Link href="/sell-on-gloxal#vendor-app">Get the Partner app</Link>
-            <Link href="/dashboard">Vendor web panel</Link>
-            <Link href="/vendor-terms">Partner terms</Link>
-            <Link href="/contact">Contact</Link>
-            <Link href="/report-an-issue">Report an issue</Link>
-          </div>
-          <div>
-            <h2>Legal</h2>
-            <Link href="/privacy-policy">Privacy policy</Link>
-            <Link href="/terms-and-conditions">Terms &amp; conditions</Link>
-            <Link href="/refund-policy">Refunds &amp; cancellations</Link>
-            <Link href="/delivery-policy">Delivery</Link>
-            <Link href="/cookie-policy">Cookies</Link>
-            <Link href="/community-guidelines">Community guidelines</Link>
-          </div>
+          {footerColumns.map(([title, links]) => (
+            <div key={title}>
+              <h2>{title}</h2>
+              {links.map(([href, text]) => (
+                <Link key={href} href={href}>{text}</Link>
+              ))}
+            </div>
+          ))}
         </div>
         <div className="copyright">
           <span>© 2026 Gloxal. All rights reserved.</span>

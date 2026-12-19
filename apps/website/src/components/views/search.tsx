@@ -6,6 +6,9 @@ import { useState } from 'react';
 import useSWR from 'swr';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useNear } from '@/lib/near';
+import { FREE_SHOP_LIMIT, usePremium } from '@/lib/premium';
+import { Sponsored } from '../shop/ads';
+import { RadiusBar, SearchPremiumCard } from '../shop/premium';
 import type { Product, Shop } from '@/lib/types';
 import { CardGrid, Chip, Empty, ErrorState, GridSkeleton, NeedsLocation, SectionHeader } from '../shop/bits';
 import { ProductCard, ShopRow } from '../shop/cards';
@@ -27,6 +30,7 @@ export default function SearchView() {
   const has = (o: Option) => on.includes(o);
   const toggle = (o: Option) => setOn((v) => (has(o) ? v.filter((x) => x !== o) : [...v, o]));
   const { data, error, mutate, place, located } = useNear<Results>(q ? '/search' : null, { q });
+  const { isPremium } = usePremium();
   const trending = useSWR<{ tags: { label: string; query: string }[] }>(q ? null : '/discovery/trending');
 
   if (!q) {
@@ -48,8 +52,12 @@ export default function SearchView() {
     (!has('open') || shop.isOpen) &&
     (!has('rated') || shop.rating >= 4) &&
     (!has('verified') || shop.isVerified);
-  const products = (data?.data.products ?? []).filter((r) => matches(r.vendor) && (!has('offers') || r.product.discountPercent > 0));
-  const shops = (data?.data.vendors ?? []).filter(matches);
+  const allProducts = (data?.data.products ?? []).filter((r) => matches(r.vendor) && (!has('offers') || r.product.discountPercent > 0));
+  const allShops = (data?.data.vendors ?? []).filter(matches);
+  // Free results come from at most ten shops, as in the app.
+  const allowed = new Set([...new Set([...allShops.map((s) => s.id), ...allProducts.map((r) => r.vendor.id)])].slice(0, isPremium ? undefined : FREE_SHOP_LIMIT));
+  const products = allProducts.filter((r) => allowed.has(r.vendor.id));
+  const shops = allShops.filter((s) => allowed.has(s.id));
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[240px_1fr]">
@@ -70,6 +78,8 @@ export default function SearchView() {
         <div className="no-scrollbar flex gap-2 overflow-x-auto lg:hidden">
           {(Object.keys(options) as Option[]).map((o) => <Chip key={o} active={has(o)} onClick={() => toggle(o)}>{options[o]}</Chip>)}
         </div>
+        <RadiusBar />
+        <Sponsored placement="search" query={{ query: q }} />
         {!located || (place && !data && !error) ? (
           <GridSkeleton />
         ) : !place ? (
@@ -94,6 +104,7 @@ export default function SearchView() {
             )}
           </>
         )}
+        {!isPremium && data && <SearchPremiumCard />}
       </div>
     </div>
   );

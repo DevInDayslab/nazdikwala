@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
+/* Light only: without this, dark: classes follow the computer's dark mode. */
+@custom-variant dark (&:is(.dark *));
+
 /* Light only, on purpose: colours are the customer app's (lib/core/theme/app_colors.dart). */
 :root {
   --background: #ffffff;
@@ -81,4 +84,10 @@
 /* MSG91's security puzzle is added to <body>, outside the login dialog, which would otherwise block clicks on it. */
 body > div:has(> div > iframe[src*='hcaptcha']) {
   pointer-events: auto;
+}
+
+/* The bar above a story. */
+@keyframes story-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }

@@ -1,33 +1,28 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import useSWR from 'swr';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { isExternal, mediaUrl } from '@/lib/format';
 import { useNear } from '@/lib/near';
+import { Banners } from '../shop/banners';
+import { Sponsored } from '../shop/ads';
+import { RadiusBar } from '../shop/premium';
 import type { Category, Product, Shop } from '@/lib/types';
-import { CardGrid, Empty, ErrorState, GridSkeleton, NeedsLocation, Photo, SectionHeader } from '../shop/bits';
+import { CategoryArt, CardGrid, Empty, ErrorState, GridSkeleton, NeedsLocation, Photo, SectionHeader } from '../shop/bits';
 import { ProductCard, ShopCard, ShopRow } from '../shop/cards';
 
 type Discovery = { vendors: Shop[]; sponsored: Shop[]; total: number };
 type Feed = { items: { type: string; id: string; product?: Product; shop: Shop }[] };
-type Banner = { id?: string; imageUrl?: string; title?: string };
 
 export function CategoryStrip({ selected, onSelect }: { selected?: string; onSelect?: (slug: string) => void }) {
   const { data } = useSWR<{ data: Category[] }>('/categories');
-  if (!data) return <Skeleton className="h-28 w-full" />;
+  if (!data) return <Skeleton className="h-36 w-full sm:h-44" />;
   return (
     <div className="no-scrollbar flex gap-2 overflow-x-auto sm:gap-3">
       {data.data.map((c) => {
-        const body = (
-          <>
-            <Photo src={c.imageUrl} alt="" className="mx-auto size-14 rounded-lg bg-transparent sm:size-16" sizes="64px" contain />
-            <span className="line-clamp-2 text-xs font-medium">{c.name}</span>
-          </>
-        );
-        const style = `surface flex w-24 shrink-0 flex-col items-center gap-1.5 p-2 text-center transition-colors hover:border-primary/40 sm:w-28 ${selected === c.slug ? 'border-brand bg-warning-bg' : ''}`;
+        const body = <CategoryArt name={c.name} src={c.imageUrl} sizes="160px" className="aspect-[4/5]" />;
+        const style = `group block w-28 shrink-0 overflow-hidden rounded-xl text-xs shadow-sm transition-shadow hover:shadow-md sm:w-36 sm:text-sm ${selected === c.slug ? 'ring-[3px] ring-inset ring-brand [&>span]:scale-[0.94] [&>span]:overflow-hidden [&>span]:rounded-lg' : ''}`;
         return onSelect ? (
           <button key={c.id} type="button" aria-pressed={selected === c.slug} className={style} onClick={() => onSelect(selected === c.slug ? '' : c.slug)}>
             {body}
@@ -38,21 +33,6 @@ export function CategoryStrip({ selected, onSelect }: { selected?: string; onSel
           </Link>
         );
       })}
-    </div>
-  );
-}
-
-function Banners() {
-  const { data } = useSWR<{ data: Banner[] }>('/home-banners');
-  const banners = (data?.data ?? []).filter((b) => mediaUrl(b.imageUrl));
-  if (!banners.length) return null;
-  return (
-    <div className="no-scrollbar flex snap-x gap-3 overflow-x-auto">
-      {banners.map((b, i) => (
-        <div key={b.id ?? i} className="relative aspect-[21/9] w-[88%] shrink-0 snap-start overflow-hidden rounded-xl sm:w-[48%] lg:w-[32%]">
-          <Image src={mediaUrl(b.imageUrl)!} unoptimized={isExternal(mediaUrl(b.imageUrl)!)} alt={b.title ?? ''} fill priority={i === 0} sizes="(max-width: 640px) 88vw, 420px" className="object-cover" />
-        </div>
-      ))}
     </div>
   );
 }
@@ -69,6 +49,8 @@ export default function HomeView() {
     <div className="space-y-7">
       <h1 className="sr-only">Shops, products and services near you</h1>
       <Banners />
+      <RadiusBar />
+      <Sponsored placement="home" />
       <section>
         <SectionHeader title="Shop by category" href="/categories/" />
         <CategoryStrip />

@@ -150,7 +150,7 @@ function Mine() {
       {data.data.map((ad) => (
         <div key={ad.id} className="surface flex flex-wrap items-center gap-3 p-3">
           <Photo src={ad.images[0]} alt="" className="size-20 rounded-lg" sizes="80px" />
-          <Link href={`/b/${ad.shortCode}/`} className="min-w-0 flex-1 text-sm">
+          <Link href={`/b/${ad.shortCode}/`} className="min-w-0 flex-1 basis-40 text-sm">
             <p className="truncate font-semibold">{ad.title}</p>
             <p>{ad.isFree ? 'Free' : `₹${ad.price.toLocaleString('en-IN')}`}</p>
             <p className="text-xs text-muted-foreground">{label(ad.status.toUpperCase())}</p>

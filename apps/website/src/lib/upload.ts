@@ -14,7 +14,7 @@ async function shrink(file: File): Promise<Blob> {
   );
 }
 
-export async function uploadImage(file: File, purpose: 'payment_screenshot' | 'listing_image' | 'visual_search') {
+export async function uploadImage(file: File, purpose: 'payment_screenshot' | 'listing_image' | 'visual_search' | 'profile_image') {
   const body = await shrink(file);
   const intent = await api<{ assetId: string }>('/media/upload-intents', {
     method: 'POST',

@@ -1,7 +1,8 @@
 'use client';
 
 import Image from 'next/image';
-import { Copy, Star } from 'lucide-react';
+import Link from 'next/link';
+import { Bike, CalendarDays, ChevronUp, CircleX, Copy, MessageCircle, Phone, Star, Store, Wallet } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import useSWR from 'swr';
@@ -10,12 +11,14 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api';
+import { useCart } from '@/lib/cart';
 import { isExternal, label, mediaUrl, rupees, shortDate } from '@/lib/format';
 import { payOnline } from '@/lib/razorpay';
 import { uploadImage } from '@/lib/upload';
 import type { OrderDetail } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { ErrorState, GridSkeleton } from '../shop/bits';
+import { ErrorState, GridSkeleton, Photo } from '../shop/bits';
+import { OrderSteps } from '../shop/order-steps';
 import { LoginGate } from './login-gate';
 import { OrderProblems } from './order-problems';
 import { startChat } from './shop-detail';
@@ -100,6 +103,7 @@ function ReviewForm({ orderId, onDone }: { orderId: string; onDone: () => void }
 function Detail() {
   const params = useSearchParams();
   const router = useRouter();
+  const { set } = useCart();
   const id = params.get('id');
   const { data: order, error, mutate } = useSWR<OrderDetail>(id ? `/orders/${id}` : null, { refreshInterval: 15_000 });
   if (!order) return error || !id ? <ErrorState message={error?.message ?? 'Order not found'} retry={() => mutate()} /> : <GridSkeleton />;
@@ -112,46 +116,131 @@ function Detail() {
     await api(`/orders/${order.id}/cancel`, { method: 'POST', body: {} }).then(() => mutate(), (e) => toast.error(e.message));
   };
   const chat = () => startChat(order.vendorId).then((c) => router.push(`/messages/?c=${c.id}`), (e) => toast.error(e.message));
+  const reorder = () => {
+    for (const i of order.items) {
+      set({ productId: i.productId, name: i.name, imageUrl: i.imageUrl, priceMinor: i.unitPriceMinor, mrpMinor: i.mrpMinor, vendorId: order.vendorId, vendorName: order.shopName }, i.quantity);
+    }
+    router.push('/cart/');
+  };
+
+  const delivery = order.fulfillmentType !== 'SELF_PICKUP';
+  const at = order.deliveryAddress;
+  const address = typeof at === 'string' ? at : [at?.addressLine, at?.city, at?.postalCode].filter(Boolean).join(', ');
+  const ended = ['CANCELLED', 'REJECTED', 'EXPIRED', 'DISPUTED'].includes(order.orderStatus);
+  const blocked =
+    order.orderStatus === 'PACKING' ? 'This order is already being packed'
+      : order.orderStatus === 'OUT_FOR_DELIVERY' ? 'This order is already out for delivery'
+        : delivered ? 'This order has already been completed'
+          : ended ? `This order is already ${label(order.orderStatus).toLowerCase()}` : 'This order can no longer be cancelled';
+  const payment = order.paymentMode === 'COD' ? (delivery ? 'Cash on delivery' : 'Pay at the shop') : order.paymentMode === 'DIRECT_UPI' ? 'UPI to shop' : 'Paid online';
+  const items = order.items.reduce((sum, i) => sum + i.quantity, 0);
+  const bill = order.bill;
+  const rows = [['Item total', bill.subtotalMinor], ['Tax', bill.taxAmountMinor], ['Delivery fee', bill.deliveryFeeMinor], ['Platform fee', bill.platformFeeMinor]] as const;
+  const chip = 'flex items-center gap-3 rounded-xl bg-[#eef0ff] px-4 py-3 text-sm font-medium text-[#4638b8]';
+  const round = 'flex size-11 shrink-0 items-center justify-center rounded-full border bg-card text-primary shadow-sm';
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_340px]">
-      <div className="space-y-4">
-        <section className="surface p-4 sm:p-5">
-          <h1 className="text-xl font-bold text-success">{params.get('placed') ? 'Order placed!' : label(order.orderStatus)}</h1>
-          <p className="text-sm text-muted-foreground">#{order.orderNumber} from {order.shopName} • {shortDate(order.createdAt)}</p>
-          {order.orderStatus === 'PENDING_VENDOR_ACCEPTANCE' && <p className="mt-2 rounded-lg bg-secondary p-3 text-sm">Waiting for the shop to confirm. This page updates by itself.</p>}
-          <ol className="mt-4 space-y-3 border-l pl-4 text-sm">
-            {order.timeline.map((t) => (
-              <li key={`${t.toStatus}${t.createdAt}`} className="relative">
-                <span className="absolute -left-[21px] top-1.5 size-2.5 rounded-full bg-success" />
-                <span className="font-medium">{label(t.toStatus)}</span>
-                <span className="ml-2 text-xs text-muted-foreground">{new Date(t.createdAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</span>
-                {t.reason && <p className="text-xs text-muted-foreground">{t.reason}</p>}
-              </li>
-            ))}
-          </ol>
+    <div className="mx-auto grid max-w-5xl grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <div className="flex items-center gap-3 lg:col-span-2">
+        <div className="min-w-0 flex-1">
+          <h1 className="title-page">{params.get('placed') ? 'Order placed!' : 'Your order'}</h1>
+          <p className="truncate text-sm text-muted-foreground">{delivery ? `Delivering at | ${address || 'your address'}` : `Pickup from ${order.shopName}`}</p>
+        </div>
+        <button type="button" aria-label="Chat with seller" onClick={chat} className={round}><MessageCircle className="size-5" /></button>
+      </div>
+
+      <div className="min-w-0 space-y-4">
+        <section className="surface space-y-3 p-4">
+          {ended ? (
+            <p className="rounded-xl bg-destructive/10 p-3 text-sm font-semibold text-destructive">{label(order.orderStatus)}</p>
+          ) : (
+            <OrderSteps status={order.orderStatus} delivery={delivery} />
+          )}
+          {order.orderStatus === 'PENDING_VENDOR_ACCEPTANCE' && <p className="rounded-lg bg-secondary p-3 text-sm">Waiting for the shop to confirm. This page updates by itself.</p>}
+          {order.timeline.length > 0 && (
+            <details className="text-sm">
+              <summary className="cursor-pointer font-semibold text-primary">Order updates</summary>
+              <ol className="mt-3 space-y-2">
+                {order.timeline.map((t) => (
+                  <li key={`${t.toStatus}${t.createdAt}`} className="flex justify-between gap-3">
+                    <span>{label(t.toStatus)}{t.reason && <span className="block text-xs text-muted-foreground">{t.reason}</span>}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{new Date(t.createdAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</span>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
         </section>
+        {order.riderName && (
+          <div className="surface flex items-center gap-3 p-4 text-sm">
+            <p className="min-w-0 flex-1">Delivery by <b>{order.riderName}</b></p>
+            {order.riderPhone && <a className={round} aria-label={`Call ${order.riderName}`} href={`tel:${order.riderPhone}`}><Phone className="size-5" /></a>}
+          </div>
+        )}
         {can('mark_payment_sent') && <UpiPayment order={order} onDone={() => mutate()} />}
         {unpaidOnline && (
           <Button className="h-11 w-full" onClick={() => payOnline(order.id).then(() => mutate(), (e) => toast.error(e.message))}>Pay {rupees(order.totalAmountMinor)} now</Button>
         )}
         {delivered && !order.rating && <ReviewForm orderId={order.id} onDone={() => mutate()} />}
-        {order.riderName && <p className="surface p-4 text-sm">Delivery by <b>{order.riderName}</b>{order.riderPhone && <> • <a className="underline" href={`tel:${order.riderPhone}`}>{order.riderPhone}</a></>}</p>}
         <OrderProblems order={order} onDone={() => mutate()} />
       </div>
-      <aside className="surface h-fit space-y-3 p-4 text-sm">
-        <h2 className="title-section">Bill</h2>
-        {order.items.map((i) => <p key={i.id} className="flex justify-between gap-3"><span className="text-muted-foreground">{i.quantity} × {i.name}</span><span>{rupees(i.lineTotalMinor)}</span></p>)}
-        <p className="flex justify-between border-t pt-3"><span className="text-muted-foreground">Delivery</span><span>{rupees(order.bill.deliveryFeeMinor)}</span></p>
-        {order.bill.discountAmountMinor > 0 && <p className="flex justify-between text-success"><span>Discount</span><span>−{rupees(order.bill.discountAmountMinor)}</span></p>}
-        <p className="flex justify-between border-t pt-3 text-base font-bold"><span>Total</span><span>{rupees(order.bill.totalAmountMinor)}</span></p>
-        <p className="text-muted-foreground">{order.paymentMode === 'COD' ? 'Cash' : order.paymentMode === 'DIRECT_UPI' ? 'UPI to seller' : 'Online'} • {label(order.paymentStatus)}</p>
-        <div className="grid gap-2 pt-1">
-          <Button variant="secondary" onClick={chat}>Chat with seller</Button>
-          {order.shopPhone && <Button asChild variant="outline"><a href={`tel:${order.shopPhone}`}>Call seller</a></Button>}
-          {can('cancel_order') && <Button variant="outline" className="text-destructive" onClick={cancel}>Cancel order</Button>}
+
+      <details open className="surface group min-w-0 p-4 lg:row-span-2">
+        <summary className="cursor-pointer list-none">
+          <span className="flex items-center justify-between title-section">Order Details<ChevronUp aria-hidden className="size-5 rotate-180 text-muted-foreground transition-transform group-open:rotate-0" /></span>
+          <span className="block text-sm text-muted-foreground">Total Items: {items} · Bill Amount: <b className="text-primary">{rupees(bill.totalAmountMinor)}</b></span>
+        </summary>
+        <div className="mt-4 space-y-4">
+          <div className="flex items-center gap-3 rounded-2xl border p-3">
+            <Link href={`/shops/${order.vendorId}/`} className="flex min-w-0 flex-1 items-center gap-3">
+              <Photo src={order.imageUrl} alt="" className="size-16 shrink-0 rounded-xl" sizes="64px" />
+              <span className="min-w-0">
+                <span className="line-clamp-2 font-semibold">{order.shopName}</span>
+                {order.locality && <span className="block text-sm text-muted-foreground">{order.locality}</span>}
+                {order.nazdikwalaId && <span className="block text-sm font-medium">Gloxal ID: {order.nazdikwalaId}</span>}
+              </span>
+            </Link>
+            {order.shopPhone && <a href={`tel:${order.shopPhone}`} aria-label="Call shop" className={round}><Phone className="size-5" /></a>}
+          </div>
+          <ul className="space-y-3">
+            {order.items.map((i) => (
+              <li key={i.id} className="flex gap-3">
+                <Photo src={i.imageUrl} alt="" className="size-20 shrink-0 rounded-xl" sizes="80px" />
+                <Link href={`/products/${i.productId}/`} className="min-w-0 flex-1">
+                  <span className="line-clamp-2 font-semibold">{i.name}</span>
+                  <span className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+                    {i.isVeg !== undefined && <span aria-label={i.isVeg ? 'Veg' : 'Non veg'} className={cn('size-3.5 rounded-sm', i.isVeg ? 'bg-success' : 'bg-destructive')} />}
+                    Qty {i.quantity}
+                  </span>
+                </Link>
+                <span className="shrink-0 text-right">
+                  {i.mrpMinor > i.unitPriceMinor && <s className="block text-xs text-muted-foreground">{rupees(i.mrpMinor * i.quantity)}</s>}
+                  <b>{rupees(i.lineTotalMinor)}</b>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <dl className="space-y-2 border-t pt-3 text-sm">
+            {rows.map(([text, value], i) => (value > 0 || i === 0) && (
+              <div key={text} className="flex justify-between"><dt className="text-muted-foreground">{text}</dt><dd>{rupees(value)}</dd></div>
+            ))}
+            {bill.discountAmountMinor > 0 && <div className="flex justify-between text-success"><dt>Discount</dt><dd>−{rupees(bill.discountAmountMinor)}</dd></div>}
+            <div className="flex justify-between text-base font-bold"><dt>Total</dt><dd>{rupees(bill.totalAmountMinor)}</dd></div>
+          </dl>
+          <div className="space-y-2">
+            <p className={chip}>{delivery ? <Bike aria-hidden className="size-5" /> : <Store aria-hidden className="size-5" />}{delivery ? 'Shop delivery' : 'Pickup from shop'}</p>
+            <p className={chip}><Wallet aria-hidden className="size-5 shrink-0" />{payment} · {label(order.paymentStatus)}</p>
+            <p className={chip}><CalendarDays aria-hidden className="size-5" />{shortDate(order.createdAt)}</p>
+          </div>
+          <Button variant="secondary" className="h-12 w-full" onClick={reorder}>Reorder</Button>
         </div>
-      </aside>
+      </details>
+
+      <div className="min-w-0 space-y-2 lg:col-start-1">
+        <Button variant="outline" className="h-12 w-full" disabled={!can('cancel_order')} onClick={cancel}><CircleX /> Cancel order</Button>
+        {!can('cancel_order') && <p className="text-xs text-muted-foreground">{blocked}</p>}
+        <Button asChild variant="outline" className="h-12 w-full"><Link href="/help/">Need Help</Link></Button>
+      </div>
     </div>
   );
 }

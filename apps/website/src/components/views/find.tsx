@@ -9,29 +9,29 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useHandoff } from '@/lib/handoff';
 import { useLocation } from '@/lib/location';
-import { RADIUS_METERS } from '@/lib/near';
+import { shopPath } from '@/lib/qr';
+import { usePremium } from '@/lib/premium';
 import type { Product, Shop } from '@/lib/types';
 import { uploadImage } from '@/lib/upload';
-import { CardGrid, NeedsLocation } from '../shop/bits';
+import { cn } from '@/lib/utils';
+import { CardGrid, Empty, GridSkeleton, NeedsLocation } from '../shop/bits';
 import { ProductCard } from '../shop/cards';
+import { ScannerDialog } from '../shop/scanner';
 
-type Detector = { detect: (image: ImageBitmap) => Promise<{ rawValue: string }[]> };
 type Match = { product: Product; vendor?: Shop; shop?: Shop };
 
-/** The shop code inside a QR: a gloxal.com link or the code itself. */
-function shopPath(value: string): string | null {
-  const text = value.trim();
-  const code = text.match(/(?:^|\/)((?:GX|NW)-[A-Za-z0-9-]+)\/?$/i)?.[1];
-  if (code) return `/${code.toUpperCase()}/`;
-  const id = text.match(/\/shops\/([A-Za-z0-9-]+)\/?$/)?.[1];
-  return id ? `/shops/${id}/` : null;
-}
+const TILES = [
+  ['qr', QrCode, 'Scan shop QR', 'Open a shop from its code', 'bg-gradient-to-br from-primary to-[#3b2f86] text-white'],
+  ['photo', Camera, 'Search by photo', 'Snap a product to find it', 'bg-gradient-to-br from-brand to-[#c2410c] text-white'],
+] as const;
 
 export default function FindView() {
   const router = useRouter();
   const { place } = useLocation();
   const { requireAuth } = useAuth();
+  const { radius } = usePremium();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ matches: Match[]; message?: string } | null>(null);
@@ -41,21 +41,13 @@ export default function FindView() {
     if (path) router.push(path);
     else toast.error('That is not a Gloxal shop code.');
   };
-  const scan = async (file?: File) => {
-    if (!file) return;
-    const Ctor = (window as unknown as { BarcodeDetector?: new (o: object) => Detector }).BarcodeDetector;
-    if (!Ctor) return toast.error('This browser can’t read QR photos. Use your phone’s camera, or type the shop ID.');
-    const [found] = await new Ctor({ formats: ['qr_code'] }).detect(await createImageBitmap(file));
-    if (found) go(found.rawValue);
-    else toast.error('No QR code found in that photo.');
-  };
   const identify = (file?: File) => {
     if (!file || !place) return;
     requireAuth(async () => {
       setBusy(true);
       try {
         const { assetId } = await uploadImage(file, 'visual_search');
-        setResult(await api('/visual-search/identify', { method: 'POST', body: { imageAssetId: assetId, lat: place.lat, lng: place.lng, radiusMeters: RADIUS_METERS } }));
+        setResult(await api('/visual-search/identify', { method: 'POST', body: { imageAssetId: assetId, lat: place.lat, lng: place.lng, radiusMeters: radius } }));
       } catch (e) {
         toast.error((e as Error).message);
       } finally {
@@ -64,34 +56,61 @@ export default function FindView() {
     });
   };
 
+  useHandoff((photo) => {
+    if (place) identify(photo);
+    else toast.error('Set your location first, then choose the photo again.');
+  });
+
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="title-page">Quick find</h1>
-      <section className="surface space-y-3 p-4">
-        <h2 className="flex items-center gap-2 title-card"><QrCode className="size-5" /> Shop ID or QR</h2>
+      <div>
+        <h1 className="title-page">Quick find</h1>
+        <p className="text-sm text-muted-foreground">Open a shop or find a product without typing much.</p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        {TILES.map(([mode, Icon, title, text, tone]) => (
+          <ScannerDialog key={mode} mode={mode}>
+            <button type="button" className={cn('flex min-h-36 flex-col items-start justify-between gap-4 rounded-2xl p-4 text-left shadow-sm transition-shadow hover:shadow-lg sm:p-5', tone)}>
+              <span className="flex size-11 items-center justify-center rounded-full bg-white/20">
+                <Icon aria-hidden className="size-6" />
+              </span>
+              <span>
+                <span className="block font-semibold leading-tight sm:text-lg">{title}</span>
+                <span className="mt-1 block text-xs text-white/80 sm:text-sm">{text}</span>
+              </span>
+            </button>
+          </ScannerDialog>
+        ))}
+      </div>
+
+      <section className="surface space-y-3 p-4 sm:p-5">
+        <div>
+          <h2 className="title-card">Have a shop ID?</h2>
+          <p className="text-xs text-muted-foreground sm:text-sm">It’s printed under the shop’s QR code.</p>
+        </div>
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); go(code); }}>
-          <Input aria-label="Shop ID" placeholder="e.g. GX-SHARMA-543210" value={code} onChange={(e) => setCode(e.target.value)} />
-          <Button type="submit" disabled={!code.trim()}>Open</Button>
+          <Input aria-label="Shop ID" placeholder="GX-SHARMA-543210" autoCapitalize="characters" className="h-11" value={code} onChange={(e) => setCode(e.target.value)} />
+          <Button type="submit" className="h-11 px-5" disabled={!code.trim()}>Open</Button>
         </form>
-        <label className="inline-block cursor-pointer text-sm underline">Scan a QR photo
-          <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => scan(e.target.files?.[0])} />
-        </label>
       </section>
-      {!place ? <NeedsLocation /> : (
-        <section className="surface space-y-3 p-4">
-          <h2 className="flex items-center gap-2 title-card"><Camera className="size-5" /> Search with a photo</h2>
-          <label className="inline-flex h-10 cursor-pointer items-center rounded-md border px-4 text-sm font-medium">
-            {busy ? 'Looking…' : 'Choose a photo'}
-            <input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => identify(e.target.files?.[0])} />
-          </label>
-          {result && (
-            result.matches.length ? (
-              <CardGrid>{result.matches.map((m) => <ProductCard key={m.product.id} product={m.product} shop={(m.vendor ?? m.shop)!} />)}</CardGrid>
-            ) : (
-              <p className="text-sm text-muted-foreground">{result.message ?? 'No matching products nearby.'}</p>
-            )
-          )}
-        </section>
+
+      {!place && <NeedsLocation />}
+      {busy && (
+        <div role="status" className="space-y-3">
+          <p className="text-sm text-muted-foreground">Looking for that product nearby…</p>
+          <GridSkeleton />
+        </div>
+      )}
+      {!busy && result && (
+        result.matches.length ? (
+          <section className="space-y-3">
+            <h2 className="title-section">Found nearby</h2>
+            <CardGrid>{result.matches.map((m) => <ProductCard key={m.product.id} product={m.product} shop={(m.vendor ?? m.shop)!} />)}</CardGrid>
+          </section>
+        ) : (
+          <Empty title="No match nearby" text={result.message ?? 'Try a clearer photo of the product.'} />
+        )
       )}
     </div>
   );

@@ -1,91 +1,92 @@
 'use client';
 
-import { ArrowLeft, Send } from 'lucide-react';
+import { MessageCircle, Search } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import useSWR from 'swr';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { Empty, GridSkeleton, Photo } from '../shop/bits';
+import { type Conversation, Thread } from './chat-thread';
 import { LoginGate } from './login-gate';
 
-type Conversation = { id: string; vendorName: string; vendorImageUrl: string | null; lastMessagePreview: string; timeLabel: string; unreadCount: number };
-type Message = { id: string; body: string | null; senderRole: string; createdAt: string };
-
-function Thread({ id, title, onBack }: { id: string; title: string; onBack: () => void }) {
-  const { data, mutate } = useSWR<{ data: Message[] }>(`/conversations/${id}/messages`, { refreshInterval: 5000, dedupingInterval: 0 });
-  const [text, setText] = useState('');
-  const end = useRef<HTMLDivElement>(null);
-  const count = data?.data.length;
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: 'nearest' });
-    if (count) api(`/conversations/${id}/read`, { method: 'POST' }).catch(() => {});
-  }, [id, count]);
-  const send = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const body = text.trim();
-    if (!body) return;
-    setText('');
-    try {
-      await api(`/conversations/${id}/messages`, { method: 'POST', body: { body } });
-      await mutate();
-    } catch (e) {
-      setText(body);
-      toast.error((e as Error).message);
-    }
-  };
-  return (
-    <>
-      <header className="flex items-center gap-2 border-b p-3">
-        <Button variant="ghost" size="icon" className="md:hidden" aria-label="Back to chats" onClick={onBack}><ArrowLeft /></Button>
-        <h2 className="truncate font-semibold">{title}</h2>
-      </header>
-      <div className="flex-1 space-y-2 overflow-y-auto p-3">
-        {!data && <GridSkeleton count={2} />}
-        {data?.data.map((m) => (
-          <p key={m.id} className={cn('w-fit max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm', m.senderRole === 'CUSTOMER' ? 'ml-auto bg-primary text-white' : 'bg-muted', m.senderRole === 'SYSTEM' && 'mx-auto text-xs text-muted-foreground')}>
-            {m.body ?? 'Photo (open in the app)'}
-          </p>
-        ))}
-        <div ref={end} />
-      </div>
-      <form onSubmit={send} className="flex gap-2 border-t p-3">
-        <Input aria-label="Message" placeholder="Write a message" maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} />
-        <Button type="submit" size="icon" aria-label="Send" disabled={!text.trim()}><Send /></Button>
-      </form>
-    </>
-  );
-}
+const FILTERS = [['all', 'All'], ['shops', 'Shops'], ['buySell', 'Buy & Sell']] as const;
 
 function Chats() {
   const router = useRouter();
   const selected = useSearchParams().get('c');
-  const { data } = useSWR<{ data: Conversation[] }>('/conversations?include=p2p', { refreshInterval: 15_000 });
+  const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>('all');
+  const [query, setQuery] = useState('');
+  const { data, mutate } = useSWR<{ data: Conversation[] }>('/conversations?include=p2p', { refreshInterval: 15_000 });
+  const listed = data?.data.find((c) => c.id === selected);
+  // A chat just opened from a shop page may not be in the list yet.
+  const single = useSWR<Conversation>(data && selected && !listed ? `/conversations/${selected}` : null);
+  const chat = listed ?? single.data;
+
   if (!data) return <GridSkeleton count={3} />;
-  if (!data.data.length && !selected) return <Empty art="inbox" title="No messages yet" text="Chats with shops show up here." />;
+  if (!data.data.length && !selected) return <Empty art="inbox" title="No conversations yet" text="Messages from sellers, order updates and support will appear here." />;
+
   const open = (id: string) => router.replace(id ? `/messages/?c=${id}` : '/messages/', { scroll: false });
+  const unread = data.data.reduce((sum, c) => sum + (c.unreadCount ?? 0), 0);
+  const words = query.trim().toLowerCase();
+  const shown = data.data.filter(
+    (c) => (filter === 'all' || (filter === 'buySell') === (c.kind === 'BUY_SELL')) && (!words || `${c.vendorName} ${c.lastMessagePreview}`.toLowerCase().includes(words)),
+  );
+
   return (
-    <div className="surface grid h-[calc(100dvh-16rem)] min-h-96 overflow-hidden md:grid-cols-[300px_1fr]">
-      <ul className={cn('overflow-y-auto md:border-r', selected && 'hidden md:block')}>
-        {data.data.map((c) => (
-          <li key={c.id}>
-            <button type="button" onClick={() => open(c.id)} className={cn('flex w-full items-center gap-3 border-b p-3 text-left', selected === c.id && 'bg-secondary')}>
-              <Photo src={c.vendorImageUrl} alt="" className="size-10 shrink-0 rounded-full" sizes="40px" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{c.vendorName}</span>
-                <span className="block truncate text-xs text-muted-foreground">{c.lastMessagePreview}</span>
-              </span>
-              {c.unreadCount > 0 && <span className="rounded-full bg-brand px-1.5 text-[11px] font-bold text-white">{c.unreadCount}</span>}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <section className={cn('flex min-h-0 flex-col', !selected && 'hidden md:flex')}>
-        {selected ? (
-          <Thread key={selected} id={selected} title={data.data.find((c) => c.id === selected)?.vendorName ?? 'Shop'} onBack={() => open('')} />
+    <div className="surface grid h-[calc(100dvh-17rem)] min-h-[30rem] grid-rows-[minmax(0,1fr)] overflow-hidden md:grid-cols-[320px_1fr]">
+      <div className={cn('flex min-h-0 flex-col md:border-r', selected && 'hidden md:flex')}>
+        <div className="space-y-3 border-b p-3">
+          <div className="flex items-baseline justify-between">
+            <h1 className="title-section">Messages</h1>
+            {unread > 0 && <span className="text-xs font-semibold text-brand">{unread} unread</span>}
+          </div>
+          <label className="flex h-10 items-center gap-2 rounded-full bg-muted px-3 focus-within:ring-2 focus-within:ring-primary/30">
+            <Search aria-hidden className="size-4 text-muted-foreground" />
+            <input aria-label="Search chats" placeholder="Search chats, orders, sellers..." value={query} onChange={(e) => setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+          </label>
+          <div className="flex gap-2">
+            {FILTERS.map(([value, text]) => (
+              <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={cn('rounded-full border px-3 py-1.5 text-xs font-medium', filter === value && 'border-primary bg-primary text-white')}>
+                {text}
+              </button>
+            ))}
+          </div>
+        </div>
+        <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
+          {!shown.length && (
+            <li className="flex flex-col items-center gap-1 px-4 py-10 text-center">
+              <MessageCircle aria-hidden className="size-8 text-muted-foreground" />
+              <p className="text-sm font-semibold">{words ? 'No chats match your search' : `No ${FILTERS.find(([v]) => v === filter)![1].toLowerCase()} chats`}</p>
+              {words && <p className="text-xs text-muted-foreground">Try a different keyword or clear your search.</p>}
+            </li>
+          )}
+          {shown.map((c) => {
+            const fresh = (c.unreadCount ?? 0) > 0;
+            return (
+              <li key={c.id}>
+                <button type="button" onClick={() => open(c.id)} className={cn('flex w-full items-center gap-3 rounded-xl border p-3 text-left hover:border-primary/40', fresh && 'border-primary/20 bg-secondary', selected === c.id && 'border-primary bg-secondary')}>
+                  <Photo src={c.vendorImageUrl} alt="" className="size-12 shrink-0 rounded-full" sizes="48px" />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className={cn('truncate text-sm', fresh ? 'font-bold' : 'font-semibold')}>{c.vendorName}</span>
+                      <span className={cn('shrink-0 text-[11px]', fresh ? 'font-semibold text-brand' : 'text-muted-foreground')}>{c.timeLabel}</span>
+                    </span>
+                    <span className="flex items-center justify-between gap-2">
+                      <span className={cn('truncate text-xs', fresh ? 'font-semibold' : 'text-muted-foreground')}>{c.lastMessagePreview || 'No messages yet'}</span>
+                      {fresh && <span className="flex min-w-5 shrink-0 justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-white">{c.unreadCount! > 99 ? '99+' : c.unreadCount}</span>}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <section className={cn('flex min-h-0 flex-col', selected ? 'fixed inset-0 z-40 bg-card md:static md:z-auto' : 'hidden md:flex')}>
+        {chat ? (
+          <Thread key={chat.id} chat={chat} onBack={() => open('')} onChanged={() => mutate()} onGone={() => { open(''); mutate(); }} />
+        ) : selected ? (
+          <div className="p-3">{single.error ? <p className="text-sm text-muted-foreground">Conversation not found.</p> : <GridSkeleton count={2} />}</div>
         ) : (
           <p className="m-auto text-sm text-muted-foreground">Pick a chat</p>
         )}

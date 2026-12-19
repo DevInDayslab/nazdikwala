@@ -51,7 +51,12 @@ export function WalletPanel() {
   );
 }
 
-const perks = ['Search up to 50 km away', 'See more shops and offers', 'Support local businesses'];
+const perks = [
+  'Explore further: free covers 1 km, Premium 5–50 km',
+  'Every shop nearby, with no 10-shop limit',
+  'Price history and nearby seller comparison',
+  'Save any number of shops, products and events',
+];
 
 function Premium() {
   const { data, mutate } = useSWR<Subscription>('/me/subscription');
@@ -73,7 +78,7 @@ function Premium() {
     run(async () => {
       const start = await api<{ razorpaySubscriptionId: string; keyId: string; alreadyActive: boolean }>('/me/subscriptions', { method: 'POST' });
       if (start.alreadyActive) return;
-      const paid = await openRazorpay({ key: start.keyId, subscription_id: start.razorpaySubscriptionId });
+      const paid = await openRazorpay({ key: start.keyId, subscription_id: start.razorpaySubscriptionId, description: 'Gloxal Premium' });
       if (!paid) return;
       await api('/me/subscriptions/verify', { method: 'POST', body: { razorpaySubscriptionId: paid.razorpay_subscription_id, razorpayPaymentId: paid.razorpay_payment_id, razorpaySignature: paid.razorpay_signature } });
       toast.success('Welcome to Premium');
@@ -96,8 +101,9 @@ function Premium() {
       ) : plan ? (
         <>
           <p className="text-3xl font-bold">{rupees(plan.priceMinor)}<span className="text-sm font-normal text-muted-foreground"> / {plan.billingPeriod.toLowerCase()}</span></p>
-          <Button className="h-11 w-full" disabled={busy} onClick={online}>Upgrade</Button>
-          <Button variant="outline" className="w-full" disabled={busy} onClick={wallet}>Pay with wallet</Button>
+          <Button className="h-11 w-full" disabled={busy} onClick={online}>Pay {rupees(plan.priceMinor)} with Razorpay</Button>
+          <p className="text-xs text-muted-foreground">Razorpay · Auto-renew on. Cancel any time.</p>
+          <Button variant="outline" className="w-full" disabled={busy} onClick={wallet}>Pay one month from wallet</Button>
           <Link href="/account/?tab=wallet" className="text-sm underline">Add money to wallet</Link>
         </>
       ) : (

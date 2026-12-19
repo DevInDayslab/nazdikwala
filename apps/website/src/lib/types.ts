@@ -181,7 +181,10 @@ export type OrderDetail = OrderSummary & {
     discountAmountMinor: number;
     totalAmountMinor: number;
   };
-  items: { id: string; productId: string; name: string; quantity: number; lineTotalMinor: number; imageUrl: string | null }[];
+  items: { id: string; productId: string; name: string; quantity: number; unitPriceMinor: number; mrpMinor: number; lineTotalMinor: number; isVeg?: boolean; imageUrl: string | null }[];
+  nazdikwalaId?: string | null;
+  imageUrl?: string | null;
+  deliveryAddress?: string | { addressLine?: string; landmark?: string | null; city?: string; postalCode?: string } | null;
   timeline: { toStatus: string; createdAt: string; reason: string | null }[];
   actions: string[];
   rating: number | null;

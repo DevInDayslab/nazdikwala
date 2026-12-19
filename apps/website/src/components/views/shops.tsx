@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useNear } from '@/lib/near';
+import { RadiusBar } from '../shop/premium';
 import type { Shop } from '@/lib/types';
 import { Chip, Empty, ErrorState, GridSkeleton, NeedsLocation, SectionHeader } from '../shop/bits';
 import { ShopRow } from '../shop/cards';
@@ -27,7 +28,7 @@ export default function ShopsView({ vendorKind, title = 'Shops near you' }: { ve
   const [sort, setSort] = useState('recommended');
   const has = (f: Filter) => on.includes(f);
 
-  const { data, error, mutate, place, located } = useNear<{ vendors: Shop[] }>('/discovery', {
+  const { data, error, mutate, place, located, radius } = useNear<{ vendors: Shop[] }>('/discovery', {
     category,
     vendorKind,
     openNow: has('openNow') || undefined,
@@ -49,8 +50,9 @@ export default function ShopsView({ vendorKind, title = 'Shops near you' }: { ve
     <div className="space-y-5">
       <div>
         <h1 className="title-page">{title}</h1>
-        <p className="text-sm text-muted-foreground">{place ? `Within 10 km of ${place.label}` : 'Find the best shops around you'}</p>
+        <p className="text-sm text-muted-foreground">{place ? `Within ${radius / 1000} km of ${place.label}` : 'Find the best shops around you'}</p>
       </div>
+      <RadiusBar />
       <div className="no-scrollbar flex gap-2 overflow-x-auto">
         {(Object.keys(filters) as Filter[]).map((f) => (
           <Chip key={f} active={has(f)} onClick={() => setOn((v) => (has(f) ? v.filter((x) => x !== f) : [...v, f]))}>

@@ -61,8 +61,8 @@ export function Empty({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
-      <Image src={`/img/app/${art}.webp`} alt="" width={180} height={180} />
+    <div className="flex min-h-[45dvh] flex-col items-center justify-center gap-2 px-6 py-8 text-center">
+      <Image src={`/img/app/${art}.webp`} alt="" width={280} height={280} sizes="280px" className="h-auto w-[clamp(200px,32vmin,260px)]" />
       <h2 className="title-section">{title}</h2>
       {text && <p className="max-w-sm text-sm text-muted-foreground">{text}</p>}
       {action && <div className="mt-3">{action}</div>}
@@ -77,6 +77,18 @@ export function ErrorState({ message, retry }: { message: string; retry: () => v
       text={message}
       action={<Button onClick={retry}>Try again</Button>}
     />
+  );
+}
+
+/** A category as one full picture with its name over it. Sits inside a link or button marked `group`. */
+export function CategoryArt({ name, src, sizes, className }: { name: string; src: string | null | undefined; sizes: string; className?: string }) {
+  return (
+    <span className="relative block">
+      <Photo src={src} alt="" sizes={sizes} className={cn('w-full [&_img]:transition-transform [&_img]:duration-300 group-hover:[&_img]:scale-105', className)} />
+      <span className="absolute inset-0 flex items-end bg-gradient-to-t from-primary/90 via-transparent via-55% to-transparent p-2 sm:p-3">
+        <span className="line-clamp-2 text-left font-semibold leading-tight text-white">{name}</span>
+      </span>
+    </span>
   );
 }
 

@@ -3227,3 +3227,14 @@ a.store-btn:hover {
   color: inherit;
   text-decoration: none;
 }
+
+/* With the menu closed up, Log in sits beside the menu button instead of floating mid-bar. */
+@media (max-width: 900px) {
+  .header-login {
+    margin-right: -6px;
+  }
+
+  .menu-toggle {
+    margin-left: 0;
+  }
+}
