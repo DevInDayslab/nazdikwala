@@ -54,13 +54,23 @@ export async function searchPlaces(query: string, signal?: AbortSignal): Promise
   return places.filter((place, i) => places.findIndex((o) => o.label === place.label && o.detail === place.detail) === i);
 }
 
+const UNNAMED = 'Current location';
+
+/** The locality and district a visitor is standing in. */
 async function nameOf(lat: number, lng: number): Promise<string> {
-  try {
-    const url = `${GEO}/reverse?format=jsonv2&zoom=16&lat=${lat.toFixed(3)}&lon=${lng.toFixed(3)}`;
-    return shortName(await (await fetch(url)).json());
-  } catch {
-    return 'Current location';
+  const url = `${GEO}/reverse?format=jsonv2&addressdetails=1&zoom=16&lat=${lat.toFixed(3)}&lon=${lng.toFixed(3)}`;
+  // The free geocoder sometimes turns a request away, so it is asked once more.
+  for (const wait of [0, 1200]) {
+    await new Promise((done) => setTimeout(done, wait));
+    try {
+      const result: Osm = await (await fetch(url)).json();
+      const a = result.address ?? {};
+      const locality = a.neighbourhood ?? a.suburb ?? a.village ?? a.town ?? a.city_district;
+      const district = a.state_district ?? a.city ?? a.county;
+      return [...new Set([locality, district].filter(Boolean))].join(', ') || shortName(result);
+    } catch {}
   }
+  return UNNAMED;
 }
 
 export function LocationProvider({ children }: { children: React.ReactNode }) {
@@ -109,7 +119,13 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
     setPlace(saved);
     setReady(true);
     if (!saved) detect();
-  }, [detect]);
+    // A place saved while the address lookup was failing gets its name now.
+    else if (saved.label === UNNAMED) {
+      nameOf(saved.lat, saved.lng).then((label) => {
+        if (label !== UNNAMED) choose({ ...saved, label });
+      });
+    }
+  }, [detect, choose]);
 
   const value = useMemo(
     () => ({ place, ready, detecting, error, detect, choose, pickerOpen, setPickerOpen }),
