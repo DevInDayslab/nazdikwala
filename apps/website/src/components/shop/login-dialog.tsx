@@ -33,7 +33,7 @@ function GoogleButton({ onSession, onError }: { onSession: (s: Session) => void;
               .then((s) => handlers.current.onSession(s))
               .catch((e: Error) => handlers.current.onError(e.message)),
         });
-        if (ref.current) id.renderButton(ref.current, { theme: 'outline', size: 'large', width: 320, text: 'continue_with' });
+        if (ref.current) id.renderButton(ref.current, { theme: 'outline', size: 'large', width: 303, text: 'continue_with' });
       })
       .catch(() => {});
   }, []);
@@ -103,18 +103,19 @@ export function LoginForm() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <form onSubmit={submit} className="flex flex-col gap-4">
+    // The security check is a fixed 303px wide, so every control shares that width and edge.
+    <div className="mx-auto flex w-full min-w-0 max-w-[303px] flex-col gap-4">
+      <form onSubmit={submit} className="flex min-w-0 flex-col gap-4">
         {!sent ? (
           <label className="flex flex-col gap-2 text-sm font-medium">
             Mobile number
-            <span className="flex items-center gap-2">
-              <span className="flex h-12 items-center rounded-md border bg-muted px-3 text-sm">+91</span>
+            <span className="flex h-12 overflow-hidden rounded-md border border-input bg-card focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+              <span className="flex items-center border-r bg-muted px-4 text-base text-muted-foreground">+91</span>
               <Input
                 autoFocus
                 inputMode="numeric"
                 autoComplete="tel-national"
-                className="h-12"
+                className="h-full rounded-none border-0 text-base shadow-none focus-visible:ring-0 md:text-base"
                 placeholder="10-digit number"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
@@ -139,8 +140,8 @@ export function LoginForm() {
             </div>
           </div>
         )}
-        {/* The security check has a fixed width, so it is centred rather than stretched. */}
-        {usesMsg91 && <div id={CAPTCHA_ID} className="flex min-h-[78px] justify-center" />}
+        {/* Scaled down on the narrowest phones, where 303px does not fit. */}
+        {usesMsg91 && <div id={CAPTCHA_ID} className="flex min-h-[78px] min-w-0 justify-center max-[359px]:*:origin-top max-[359px]:*:scale-[0.88]" />}
         {error && <p role="alert" className="text-center text-sm text-destructive">{error}</p>}
         <Button type="submit" className="h-12 w-full" disabled={busy || (sent ? otp.length !== 6 : phone.length !== 10)}>
           {busy ? 'Please wait…' : sent ? 'Verify and continue' : 'Send code'}
@@ -165,7 +166,7 @@ export default function LoginDialog() {
   return (
     <Dialog open={loginOpen} onOpenChange={setLoginOpen}>
       {/* The security check's puzzle opens outside the dialog; clicking it must not close this. */}
-      <DialogContent className="max-h-[90dvh] overflow-y-auto px-4 sm:max-w-sm sm:px-6" onInteractOutside={(e) => e.preventDefault()}>
+      <DialogContent className="max-h-[90dvh] max-w-[calc(100%-1.5rem)] overflow-x-hidden overflow-y-auto rounded-2xl px-3 sm:max-w-sm sm:px-6" onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader className="items-center">
           <Image src="/img/mark.webp" alt="" width={56} height={56} />
           <DialogTitle>Log in to Gloxal</DialogTitle>
