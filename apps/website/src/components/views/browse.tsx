@@ -12,7 +12,7 @@ import { useAuth } from '@/lib/auth';
 import { label, rupees, shortDate } from '@/lib/format';
 import { useLocation } from '@/lib/location';
 import { useNear } from '@/lib/near';
-import { RadiusBar, SaveLimitDialog } from '../shop/premium';
+import { RadiusBar, SaveLimitDialog, UpgradeCard } from '../shop/premium';
 import { shareLink } from '../shop/shop-qr';
 import { FREE_SAVE_LIMIT, usePremium } from '@/lib/premium';
 import { toggleSaved, useWishlist } from '@/lib/wishlist';
@@ -55,6 +55,7 @@ export function NearbyShopsView({ title, params, art }: { title: string; params:
       ) : (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{data.vendors.map((s) => <ShopRow key={s.id} shop={s} />)}</div>
       )}
+      <UpgradeCard />
     </div>
   );
 }

@@ -30,21 +30,25 @@ export function CrownButton() {
   );
 }
 
-/** Free: how far the list reaches, with the way out. Premium: choose the distance. */
+/** Premium members choose the distance, above the list. */
 export function RadiusBar() {
   const { isPremium, ready, radius } = usePremium();
-  if (!ready) return null;
-  if (isPremium) {
-    return (
-      <div role="group" aria-label="Search distance" className="no-scrollbar flex gap-2 overflow-x-auto">
-        {RADIUS_OPTIONS.map((meters) => (
-          <button key={meters} type="button" aria-pressed={radius === meters} onClick={() => setRadius(meters)} className={cn('shrink-0 rounded-full border bg-card px-3 py-1.5 text-xs font-medium', radius === meters && 'border-primary bg-primary text-white')}>
-            {meters / 1000} km
-          </button>
-        ))}
-      </div>
-    );
-  }
+  if (!ready || !isPremium) return null;
+  return (
+    <div role="group" aria-label="Search distance" className="no-scrollbar flex gap-2 overflow-x-auto">
+      {RADIUS_OPTIONS.map((meters) => (
+        <button key={meters} type="button" aria-pressed={radius === meters} onClick={() => setRadius(meters)} className={cn('shrink-0 rounded-full border bg-card px-3 py-1.5 text-xs font-medium', radius === meters && 'border-primary bg-primary text-white')}>
+          {meters / 1000} km
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Free: shown where the list ends, saying how far it reached and the way out. */
+export function UpgradeCard() {
+  const { isPremium, ready, radius } = usePremium();
+  if (!ready || isPremium) return null;
   return (
     <Link href="/premium/" className={cn('flex items-center gap-3 rounded-2xl p-3', gradient)}>
       <Badge className="size-9" />

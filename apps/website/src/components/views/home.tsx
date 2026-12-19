@@ -6,8 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useNear } from '@/lib/near';
 import { Banners } from '../shop/banners';
-import { Sponsored } from '../shop/ads';
-import { RadiusBar } from '../shop/premium';
+import { RadiusBar, UpgradeCard } from '../shop/premium';
 import type { Category, Product, Shop } from '@/lib/types';
 import { CategoryArt, CardGrid, Empty, ErrorState, GridSkeleton, NeedsLocation, Photo, SectionHeader } from '../shop/bits';
 import { ProductCard, ShopCard, ShopRow } from '../shop/cards';
@@ -50,7 +49,6 @@ export default function HomeView() {
       <h1 className="sr-only">Shops, products and services near you</h1>
       <Banners />
       <RadiusBar />
-      <Sponsored placement="home" />
       <section>
         <SectionHeader title="Shop by category" href="/categories/" />
         <CategoryStrip />
@@ -95,6 +93,7 @@ export default function HomeView() {
           </section>
         </>
       )}
+      <UpgradeCard />
     </div>
   );
 }

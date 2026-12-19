@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useNear } from '@/lib/near';
-import { RadiusBar } from '../shop/premium';
+import { RadiusBar, UpgradeCard } from '../shop/premium';
 import type { Shop } from '@/lib/types';
 import { Chip, Empty, ErrorState, GridSkeleton, NeedsLocation, SectionHeader } from '../shop/bits';
 import { ShopRow } from '../shop/cards';
@@ -24,7 +24,8 @@ export default function ShopsView({ vendorKind, title = 'Shops near you' }: { ve
   const params = useSearchParams();
   const router = useRouter();
   const category = params.get('category') ?? '';
-  const [on, setOn] = useState<Filter[]>([]);
+  // The home banner for late deals arrives with its filter already on.
+  const [on, setOn] = useState<Filter[]>(params.get('lateNight') === 'true' ? ['lateNight'] : []);
   const [sort, setSort] = useState('recommended');
   const has = (f: Filter) => on.includes(f);
 
@@ -85,6 +86,7 @@ export default function ShopsView({ vendorKind, title = 'Shops near you' }: { ve
           {shops.map((shop) => <ShopRow key={shop.id} shop={shop} />)}
         </div>
       )}
+      <UpgradeCard />
     </div>
   );
 }
