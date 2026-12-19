@@ -1,0 +1,84 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* Light only, on purpose: colours are the customer app's (lib/core/theme/app_colors.dart). */
+:root {
+  --background: #ffffff;
+  --foreground: #1a1a2e;
+  --card: #ffffff;
+  --card-foreground: #1a1a2e;
+  --popover: #ffffff;
+  --popover-foreground: #1a1a2e;
+  --primary: #12184a;
+  --primary-foreground: #ffffff;
+  --secondary: #eef0f8;
+  --secondary-foreground: #12184a;
+  --muted: #f3f4f8;
+  --muted-foreground: #6b7280;
+  --accent: #eef0f8;
+  --accent-foreground: #12184a;
+  --brand: #f97316;
+  --page: #f5f6fa;
+  --success: #15803d;
+  --success-bg: #ecfdf5;
+  --warning: #b45309;
+  --warning-bg: #fff7ed;
+  --destructive: #dc2626;
+  --border: #e5e7eb;
+  --input: #e5e7eb;
+  --ring: #12184a;
+  --radius: 0.75rem;
+}
+
+@theme inline {
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-brand: var(--brand);
+  --color-page: var(--page);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { color-scheme: light; }
+  body { @apply bg-page text-foreground font-sans antialiased; }
+  button:not(:disabled), [role='button']:not(:disabled) { cursor: pointer; }
+}
+
+/* Type scale: page title, section heading, card title. Body is text-sm, meta is text-xs. */
+@utility title-page { @apply text-xl font-bold tracking-tight text-primary sm:text-2xl; }
+@utility title-section { @apply text-base font-semibold tracking-tight text-primary sm:text-lg; }
+@utility title-card { @apply text-sm font-semibold text-primary; }
+
+@utility page { @apply mx-auto w-full max-w-[1280px] px-4 sm:px-6; }
+@utility surface { @apply rounded-xl border bg-card; }
+@utility no-scrollbar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+
+/* MSG91's security puzzle is added to <body>, outside the login dialog, which would otherwise block clicks on it. */
+body > div:has(> div > iframe[src*='hcaptcha']) {
+  pointer-events: auto;
+}

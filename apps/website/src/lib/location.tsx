@@ -1,0 +1,110 @@
+'use client';
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+
+export type Place = { lat: number; lng: number; label: string };
+
+type LocationState = {
+  /** Null until the visitor shares or picks a place. */
+  place: Place | null;
+  /** False until the saved place has been read, so nothing flashes. */
+  ready: boolean;
+  detecting: boolean;
+  error: string | null;
+  detect: () => void;
+  choose: (place: Place) => void;
+  pickerOpen: boolean;
+  setPickerOpen: (open: boolean) => void;
+};
+
+const KEY = 'gloxal.place';
+const Context = createContext<LocationState | null>(null);
+
+// OpenStreetMap geocoder: no key needed. Coordinates are rounded to about 100 m before they leave.
+const GEO = 'https://nominatim.openstreetmap.org';
+
+type Osm = { lat: string; lon: string; display_name: string; address?: Record<string, string> };
+
+function shortName(result: Osm): string {
+  const a = result.address ?? {};
+  const area = a.suburb ?? a.neighbourhood ?? a.village ?? a.town ?? a.city_district;
+  const city = a.city ?? a.town ?? a.state_district ?? a.county;
+  const name = [...new Set([area, city].filter(Boolean))].join(', ');
+  return name || result.display_name.split(',').slice(0, 2).join(',');
+}
+
+export async function searchPlaces(query: string, signal?: AbortSignal): Promise<Place[]> {
+  const url = `${GEO}/search?format=jsonv2&addressdetails=1&limit=6&countrycodes=in&q=${encodeURIComponent(query)}`;
+  const results: Osm[] = await (await fetch(url, { signal })).json();
+  return results.map((r) => ({ lat: Number(r.lat), lng: Number(r.lon), label: shortName(r) }));
+}
+
+async function nameOf(lat: number, lng: number): Promise<string> {
+  try {
+    const url = `${GEO}/reverse?format=jsonv2&zoom=16&lat=${lat.toFixed(3)}&lon=${lng.toFixed(3)}`;
+    return shortName(await (await fetch(url)).json());
+  } catch {
+    return 'Current location';
+  }
+}
+
+export function LocationProvider({ children }: { children: React.ReactNode }) {
+  const [place, setPlace] = useState<Place | null>(null);
+  const [ready, setReady] = useState(false);
+  const [detecting, setDetecting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  const choose = useCallback((next: Place) => {
+    setPlace(next);
+    setError(null);
+    setPickerOpen(false);
+    localStorage.setItem(KEY, JSON.stringify(next));
+  }, []);
+
+  const detect = useCallback(() => {
+    if (!navigator.geolocation) {
+      setError('This browser cannot share location. Search for your area instead.');
+      return;
+    }
+    setDetecting(true);
+    setError(null);
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords }) => {
+        const { latitude: lat, longitude: lng } = coords;
+        choose({ lat, lng, label: await nameOf(lat, lng) });
+        setDetecting(false);
+      },
+      () => {
+        setDetecting(false);
+        setError('Location is blocked. Search for your area instead.');
+        setPickerOpen(true);
+      },
+      { timeout: 10_000, maximumAge: 300_000 },
+    );
+  }, [choose]);
+
+  useEffect(() => {
+    let saved: Place | null = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    } catch {}
+    // Reading storage after mount keeps the server and first client render identical.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPlace(saved);
+    setReady(true);
+    if (!saved) detect();
+  }, [detect]);
+
+  const value = useMemo(
+    () => ({ place, ready, detecting, error, detect, choose, pickerOpen, setPickerOpen }),
+    [place, ready, detecting, error, detect, choose, pickerOpen],
+  );
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
+export function useLocation() {
+  const value = useContext(Context);
+  if (!value) throw new Error('useLocation needs LocationProvider');
+  return value;
+}
