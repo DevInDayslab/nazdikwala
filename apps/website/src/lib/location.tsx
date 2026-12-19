@@ -3,6 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 export type Place = { lat: number; lng: number; label: string };
+/** A search result, with the line that tells places of the same name apart. */
+export type FoundPlace = Place & { detail: string };
 
 type LocationState = {
   /** Null until the visitor shares or picks a place. */
@@ -33,10 +35,23 @@ function shortName(result: Osm): string {
   return name || result.display_name.split(',').slice(0, 2).join(',');
 }
 
-export async function searchPlaces(query: string, signal?: AbortSignal): Promise<Place[]> {
+// As in the mobile app: the street and district under the name, plus the state.
+function detailOf(result: Osm, label: string): string {
+  const a = result.address ?? {};
+  const named = label.split(', ');
+  const parts = [a.road, a.state_district ?? a.county, a.state];
+  return [...new Set(parts.filter((part): part is string => Boolean(part) && !named.includes(part!)))].join(', ');
+}
+
+export async function searchPlaces(query: string, signal?: AbortSignal): Promise<FoundPlace[]> {
   const url = `${GEO}/search?format=jsonv2&addressdetails=1&limit=6&countrycodes=in&q=${encodeURIComponent(query)}`;
   const results: Osm[] = await (await fetch(url, { signal })).json();
-  return results.map((r) => ({ lat: Number(r.lat), lng: Number(r.lon), label: shortName(r) }));
+  const places = results.map((r) => {
+    const label = shortName(r);
+    return { lat: Number(r.lat), lng: Number(r.lon), label, detail: detailOf(r, label) };
+  });
+  // A city, its district and its tehsil read the same, so only the first is offered.
+  return places.filter((place, i) => places.findIndex((o) => o.label === place.label && o.detail === place.detail) === i);
 }
 
 async function nameOf(lat: number, lng: number): Promise<string> {

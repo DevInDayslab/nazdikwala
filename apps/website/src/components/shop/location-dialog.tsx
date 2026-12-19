@@ -5,12 +5,12 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { searchPlaces, useLocation, type Place } from '@/lib/location';
+import { searchPlaces, useLocation, type FoundPlace } from '@/lib/location';
 
 export default function LocationDialog() {
   const { pickerOpen, setPickerOpen, detect, detecting, error, choose } = useLocation();
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<{ query: string; places: Place[] }>({ query: '', places: [] });
+  const [results, setResults] = useState<{ query: string; places: FoundPlace[] }>({ query: '', places: [] });
   const term = query.trim();
 
   useEffect(() => {
@@ -51,11 +51,14 @@ export default function LocationDialog() {
             <li key={`${place.lat},${place.lng}`}>
               <button
                 type="button"
-                onClick={() => { choose(place); setQuery(''); }}
+                onClick={() => { choose({ lat: place.lat, lng: place.lng, label: place.label }); setQuery(''); }}
                 className="flex w-full items-center gap-2 rounded-md px-2 py-2.5 text-left text-sm hover:bg-muted"
               >
                 <MapPin className="size-4 shrink-0 text-muted-foreground" />
-                {place.label}
+                <span className="min-w-0">
+                  <span className="block truncate">{place.label}</span>
+                  {place.detail && <span className="block truncate text-xs text-muted-foreground">{place.detail}</span>}
+                </span>
               </button>
             </li>
           ))}
