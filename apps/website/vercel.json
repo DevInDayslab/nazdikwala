@@ -1,5 +1,6 @@
 {
-  "outputDirectory": "out",
+  "framework": "nextjs",
+  "outputDirectory": ".next",
   "cleanUrls": true,
   "trailingSlash": true,
   "redirects": [
@@ -33,36 +34,6 @@
           "value": "public, max-age=86400, stale-while-revalidate=604800"
         }
       ]
-    }
-  ],
-  "rewrites": [
-    {
-      "source": "/shops/(.*)",
-      "destination": "/api/share?kind=shops&id=$1"
-    },
-    {
-      "source": "/products/(.*)",
-      "destination": "/api/share?kind=products&id=$1"
-    },
-    {
-      "source": "/posts/(.*)",
-      "destination": "/api/share?kind=posts&id=$1"
-    },
-    {
-      "source": "/b/(.*)",
-      "destination": "/api/share?kind=b&id=$1"
-    },
-    {
-      "source": "/p/(.*)",
-      "destination": "/api/share?kind=p&id=$1"
-    },
-    {
-      "source": "/GX-(.*)",
-      "destination": "/api/share?kind=code&id=GX-$1"
-    },
-    {
-      "source": "/NW-(.*)",
-      "destination": "/api/share?kind=code&id=NW-$1"
     }
   ]
 }

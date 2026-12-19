@@ -18,6 +18,7 @@ class HomeCardImage extends StatelessWidget {
     this.badge,
     this.borderRadius,
     this.fit = BoxFit.cover,
+    this.fallback,
   });
 
   final double width;
@@ -28,6 +29,9 @@ class HomeCardImage extends StatelessWidget {
   final Widget? badge;
   final BorderRadius? borderRadius;
   final BoxFit fit;
+
+  /// Shown when the picture cannot be loaded, in place of the icon box.
+  final Widget? fallback;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +54,8 @@ class HomeCardImage extends StatelessWidget {
 
   Widget _buildImage(BuildContext context) {
     Widget placeholder() {
-      return _Placeholder(icon: placeholderIcon, width: width, height: height);
+      return fallback ??
+          _Placeholder(icon: placeholderIcon, width: width, height: height);
     }
 
     final raw = imageUrl?.trim();
