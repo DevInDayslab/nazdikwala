@@ -25,7 +25,7 @@ export function WalletPanel() {
     try {
       const order = await api<{ razorpayOrderId: string; amountMinor: number; currency: string; keyId: string }>('/me/wallet/top-ups', { method: 'POST', body: { amountMinor } });
       const paid = await openRazorpay({ key: order.keyId, order_id: order.razorpayOrderId, amount: order.amountMinor, currency: order.currency });
-      if (!paid) return;
+      if (!paid) return void toast('Payment cancelled');
       await api('/me/wallet/top-ups/verify', { method: 'POST', body: signed(paid) });
       toast.success('Money added');
       await mutate();
@@ -79,7 +79,7 @@ function Premium() {
       const start = await api<{ razorpaySubscriptionId: string; keyId: string; alreadyActive: boolean }>('/me/subscriptions', { method: 'POST' });
       if (start.alreadyActive) return;
       const paid = await openRazorpay({ key: start.keyId, subscription_id: start.razorpaySubscriptionId, description: 'Gloxal Premium' });
-      if (!paid) return;
+      if (!paid) return void toast('Payment cancelled');
       await api('/me/subscriptions/verify', { method: 'POST', body: { razorpaySubscriptionId: paid.razorpay_subscription_id, razorpayPaymentId: paid.razorpay_payment_id, razorpaySignature: paid.razorpay_signature } });
       toast.success('Welcome to Premium');
     });

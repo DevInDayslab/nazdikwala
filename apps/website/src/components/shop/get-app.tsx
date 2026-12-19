@@ -20,7 +20,9 @@ function PhoneCode() {
   const pathname = usePathname();
   const [code, setCode] = useState('');
   useEffect(() => {
-    import('qrcode').then(({ default: QR }) => QR.toDataURL(window.location.href, { margin: 1, width: 320 }).then(setCode));
+    import('qrcode').then(({ default: QR }) => // The released app opens /shops/ links but has no screen for the list, so that
+    // page's code leads to the home page instead.
+    QR.toDataURL(pathname === '/shops/' ? `${window.location.origin}/` : window.location.href, { margin: 1, width: 320 }).then(setCode));
   }, [pathname]);
   return (
     <div className="hidden shrink-0 flex-col items-center gap-1 md:flex">

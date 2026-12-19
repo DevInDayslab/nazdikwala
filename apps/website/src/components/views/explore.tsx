@@ -57,9 +57,9 @@ function Stories() {
     <>
       <div className="no-scrollbar flex gap-4 overflow-x-auto">
         {rings.map((ring, i) => (
-          <button key={ring.vendorId} type="button" onClick={() => setOpen({ rings, start: i })} className="flex w-20 shrink-0 flex-col items-center gap-1">
+          <button key={ring.vendorId} type="button" onClick={() => setOpen({ rings, start: i })} className="flex w-20 shrink-0 flex-col items-center justify-start gap-1">
             <span className="rounded-full border-2 border-brand p-0.5"><Photo src={ring.imageUrl} alt="" className="size-16 rounded-full" sizes="64px" /></span>
-            <span className="w-full truncate text-xs">{ring.vendorName}</span>
+            <span className="w-full break-words text-center text-xs leading-tight">{ring.vendorName}</span>
           </button>
         ))}
       </div>

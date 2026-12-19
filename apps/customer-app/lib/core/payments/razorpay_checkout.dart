@@ -27,6 +27,21 @@ class RazorpayCheckoutResult {
   final String signature;
 }
 
+/// A payment that did not complete, in words fit to show the customer. The
+/// gateway's own message is often raw JSON.
+class PaymentNotCompleted extends StateError {
+  PaymentNotCompleted(int? code)
+    : super(switch (code) {
+        Razorpay.PAYMENT_CANCELLED => 'Payment cancelled',
+        Razorpay.NETWORK_ERROR =>
+          'No connection. Check your internet and try again.',
+        _ => 'Payment did not go through. Please try again.',
+      });
+
+  @override
+  String toString() => message;
+}
+
 class RazorpayCheckout {
   Future<RazorpayCheckoutResult> open({
     required String keyId,
@@ -63,9 +78,7 @@ class RazorpayCheckout {
       PaymentFailureResponse response,
     ) {
       if (!completer.isCompleted) {
-        completer.completeError(
-          StateError(response.message ?? 'Payment was cancelled'),
-        );
+        completer.completeError(PaymentNotCompleted(response.code));
       }
       clear();
     });

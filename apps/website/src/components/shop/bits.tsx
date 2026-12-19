@@ -3,7 +3,7 @@
 /* Small pieces every storefront page shares: photos, prices, states and the quantity stepper. */
 import Image from 'next/image';
 import Link from 'next/link';
-import { BadgeCheck, MapPin, Minus, Plus, Star, Store } from 'lucide-react';
+import { BadgeCheck, MapPin, Minus, Plus, Star } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -40,10 +40,11 @@ export function Photo({
           sizes={sizes}
           priority={priority}
           onError={() => setFailed(url)}
-          className={contain ? 'object-contain' : 'object-cover'}
+          // Catalogue icons are drawn edge to edge, so they get room around them.
+          className={url.includes('/static/master-catalog/') ? 'object-contain p-[20%]' : contain ? 'object-contain' : 'object-cover'}
         />
       ) : (
-        <Store aria-hidden className="absolute inset-0 m-auto size-8 text-muted-foreground/40" />
+        <Image src="/img/no-photo.webp" alt="" fill sizes={sizes} className="object-contain" />
       )}
     </div>
   );

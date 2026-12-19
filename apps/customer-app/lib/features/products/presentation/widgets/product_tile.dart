@@ -143,13 +143,23 @@ class ProductTile extends StatelessWidget {
                     ),
                     child: ApiUrlResolver.resolve(imageUrl) == null
                         ? const _NoPhoto()
-                        : HomeCardImage(
-                            width: side,
-                            height: side,
-                            imageColor: imageColor,
-                            placeholderIcon: placeholderIcon,
-                            imageUrl: imageUrl,
-                            borderRadius: BorderRadius.zero,
+                        // Catalogue icons are drawn edge to edge, so they
+                        // get room around them.
+                        : Padding(
+                            padding: EdgeInsets.all(
+                              imageUrl!.contains('/static/master-catalog/')
+                                  ? side * 0.2
+                                  : 0,
+                            ),
+                            child: HomeCardImage(
+                              width: side,
+                              height: side,
+                              imageColor: imageColor,
+                              placeholderIcon: placeholderIcon,
+                              imageUrl: imageUrl,
+                              fallback: const _NoPhoto(),
+                              borderRadius: BorderRadius.zero,
+                            ),
                           ),
                   ),
                   if (imageAction != null)
@@ -265,27 +275,10 @@ class _NoPhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final r = context.r;
-    final art = r.rw(56);
-    return Container(
+    return Image.asset(
+      'assets/images/empty/no-photo.webp',
       key: const Key('product-tile-no-photo'),
-      decoration: const BoxDecoration(
-        gradient: RadialGradient(
-          radius: 0.8,
-          colors: [Color(0xFFFFF7ED), Color(0xFFF3F4F8)],
-        ),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Image.asset(
-            'assets/images/home/icons3d/parcel-box.png',
-            width: art,
-            height: art,
-            cacheWidth: cachePx(art, MediaQuery.devicePixelRatioOf(context)),
-          ),
-        ],
-      ),
+      fit: BoxFit.cover,
     );
   }
 }
