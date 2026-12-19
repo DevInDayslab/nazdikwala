@@ -10,7 +10,7 @@
  *            (com.gloxal.customer and com.gloxal.vendor)
  */
 export const appLinks = {
-  customer: { ios: '', android: '' },
+  customer: { ios: '', android: 'https://play.google.com/store/apps/details?id=com.gloxal.customer' },
   vendor: { ios: '', android: '' },
 };
 

@@ -1,11 +1,13 @@
 'use client';
 
 import { Bell, ChevronRight, MessageSquare, PackageCheck, Smartphone } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { appLinks } from '@/app/(marketing)/app-links';
+import { AppleMark, PlayMark } from '@/components/shop/store-marks';
 
 const PERKS = [
   [PackageCheck, 'Live tracking'],
@@ -33,17 +35,22 @@ function PhoneCode() {
 /** What the app adds, with store buttons once the listings are live. */
 export function GetApp({ className }: { className?: string }) {
   const stores = [
-    ['Google Play', appLinks.customer.android],
-    ['App Store', appLinks.customer.ios],
+    { name: 'Google Play', url: appLinks.customer.android, Mark: PlayMark },
+    { name: 'App Store', url: appLinks.customer.ios, Mark: AppleMark },
   ];
-  const live = stores.some(([, url]) => url);
+  const live = stores.some((s) => s.url);
   return (
     <div className={className}>
       <div className="relative flex items-center justify-between gap-5 overflow-hidden rounded-2xl bg-gradient-to-br from-primary via-[#1d2570] to-[#4a2f86] p-4 text-primary-foreground sm:px-6 sm:py-5">
         <span aria-hidden className="pointer-events-none absolute -top-24 right-24 size-64 rounded-full bg-brand/30 blur-3xl" />
         <div className="relative min-w-0 flex-1 space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-base font-semibold sm:text-lg">Gloxal on your phone</p>
+            <p className="flex items-center gap-2 text-base font-semibold sm:text-lg">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white">
+                <Image src="/img/mark.webp" alt="" width={22} height={22} />
+              </span>
+              Get Gloxal on your phone
+            </p>
             {!live && (
               <Link href="/get-started/" className="flex shrink-0 items-center text-xs font-semibold text-white/80 hover:text-white md:hidden">
                 About <ChevronRight aria-hidden className="size-4" />
@@ -59,13 +66,17 @@ export function GetApp({ className }: { className?: string }) {
             ))}
           </ul>
           <div className="grid grid-cols-2 items-center gap-2 text-center text-xs sm:flex sm:flex-wrap">
-            {stores.map(([name, url]) =>
+            {stores.map(({ name, url, Mark }) =>
               url ? (
                 <Button key={name} asChild variant="secondary" size="sm">
-                  <a href={url}>{name}</a>
+                  <a href={url} className="[&_svg]:size-4">
+                    <Mark />
+                    {name}
+                  </a>
                 </Button>
               ) : (
-                <span key={name} className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5">
+                <span key={name} className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-white/20 bg-white/10 px-3 [&_svg]:size-4">
+                  <Mark />
                   <span className="font-semibold">{name}</span> <span className="text-white/70">soon</span>
                 </span>
               ),

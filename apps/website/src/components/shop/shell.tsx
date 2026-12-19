@@ -117,7 +117,7 @@ function AccountMenu() {
   const { user, signedIn, ready, requireAuth, signOut } = useAuth();
   if (!ready) return <span className="h-10 w-20" />;
   if (!signedIn) return <Button className="h-10" onClick={() => requireAuth()}>Log in</Button>;
-  const name = user?.name?.split(' ')[0] || 'Account';
+  const name = user?.name?.trim().split(/\s+/)[0] || 'Account';
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="flex h-10 items-center gap-2 text-sm font-medium" aria-label="Account menu">
