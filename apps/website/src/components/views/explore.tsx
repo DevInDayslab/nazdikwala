@@ -9,9 +9,7 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { shortDate } from '@/lib/format';
-import { useNear } from '@/lib/near';
 import { cn } from '@/lib/utils';
-import { RadiusBar } from '../shop/premium';
 import { Empty, ErrorState, GridSkeleton, Photo } from '../shop/bits';
 import { type Ring, StoryViewer } from '../shop/story-viewer';
 
@@ -50,7 +48,7 @@ export function PostCard({ post, onChange }: { post: Post; onChange?: () => void
 }
 
 function Stories() {
-  const { data } = useNear<{ data: Ring[] }>('/stories');
+  const { data } = useSWR<{ data: Ring[] }>('/stories');
   // The list as it was on opening, so a refresh cannot shift what is playing.
   const [open, setOpen] = useState<{ rings: Ring[]; start: number } | null>(null);
   if (!data?.data.length) return null;
@@ -71,18 +69,17 @@ function Stories() {
 }
 
 export default function ExploreView() {
-  const { data, error, mutate, radius } = useNear<{ data: Post[] }>('/posts');
-  const anywhere = useSWR<{ data: Post[] }>('/posts');
-  const posts = (data ?? anywhere.data)?.data;
+  // No location is sent: the server holds free users to 1 km, which leaves Explore blank for most.
+  const { data, error, mutate } = useSWR<{ data: Post[] }>('/posts');
+  const posts = data?.data;
   return (
     <div className="space-y-5">
       <h1 className="title-page">Explore</h1>
-      <RadiusBar />
       <Stories />
       {!posts ? (
         error ? <ErrorState message={error.message} retry={() => mutate()} /> : <GridSkeleton />
       ) : !posts.length ? (
-        <Empty art="inbox" title="No posts yet" text={`No shop within ${radius / 1000} km has posted. Try another location to see more.`} />
+        <Empty art="inbox" title="No posts yet" text="Shops will show what’s new here." />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{posts.map((p) => <PostCard key={p.id} post={p} />)}</div>
       )}

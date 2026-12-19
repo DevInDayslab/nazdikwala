@@ -29,9 +29,12 @@ export default function SearchView() {
   const [on, setOn] = useState<Option[]>([]);
   const has = (o: Option) => on.includes(o);
   const toggle = (o: Option) => setOn((v) => (has(o) ? v.filter((x) => x !== o) : [...v, o]));
-  const { data, error, mutate, place, located } = useNear<Results>(q ? '/search' : null, { q });
+  const { data, error, mutate, place, located, radius } = useNear<Results>(q ? '/search' : null, { q });
   const { isPremium } = usePremium();
   const trending = useSWR<{ tags: { label: string; query: string }[] }>(q ? null : '/discovery/trending');
+
+  // Free results already stop at 1 km, so a 3 km filter would do nothing.
+  const filters = (Object.keys(options) as Option[]).filter((o) => isPremium || o !== 'nearby');
 
   if (!q) {
     return (
@@ -47,7 +50,9 @@ export default function SearchView() {
     );
   }
 
+  // The server does not apply the distance to search, so the free limit is applied here.
   const matches = (shop: Shop) =>
+    (isPremium || shop.distanceMeters <= radius) &&
     (!has('nearby') || shop.distanceMeters <= 3000) &&
     (!has('open') || shop.isOpen) &&
     (!has('rated') || shop.rating >= 4) &&
@@ -63,7 +68,7 @@ export default function SearchView() {
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[240px_1fr]">
       <aside className="surface hidden h-fit space-y-3 p-4 lg:block">
         <h2 className="title-card">Filters</h2>
-        {(Object.keys(options) as Option[]).map((o) => (
+        {filters.map((o) => (
           <label key={o} className="flex cursor-pointer items-center gap-2 text-sm">
             <Checkbox checked={has(o)} onCheckedChange={() => toggle(o)} />
             {options[o]}
@@ -76,7 +81,7 @@ export default function SearchView() {
           {data && <p className="text-sm text-muted-foreground">{products.length} products and {shops.length} shops near you</p>}
         </div>
         <div className="no-scrollbar flex gap-2 overflow-x-auto lg:hidden">
-          {(Object.keys(options) as Option[]).map((o) => <Chip key={o} active={has(o)} onClick={() => toggle(o)}>{options[o]}</Chip>)}
+          {filters.map((o) => <Chip key={o} active={has(o)} onClick={() => toggle(o)}>{options[o]}</Chip>)}
         </div>
         <RadiusBar />
         <Sponsored placement="search" query={{ query: q }} />
